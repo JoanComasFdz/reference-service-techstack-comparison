@@ -142,7 +142,7 @@ This comparison prioritizes **fairness over performance**:
 | **Rust** | Native | 8100 | `implementations/rust/` |
 | **Java 25 Spring Boot** | JVM | 8101 | `implementations/java25springboot/` |
 | **Java 25 Spring Boot** | GraalVM Native | 8102 | `implementations/java25springbootgraal/` |
-| **Java 25 Quarkus** ⚠️ | GraalVM Native | 8103 | `implementations/java25quarkusgraal/` |
+| **Java 25 Quarkus** | GraalVM Native | 8103 | `implementations/java25quarkusgraal/` |
 
 **Shared Libraries:**
 
