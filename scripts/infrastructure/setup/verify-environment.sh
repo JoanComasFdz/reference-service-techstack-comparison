@@ -242,10 +242,10 @@ check_mise_tools() {
     # Check Maven
     print_info "Checking Maven..."
     if mise list maven 2>/dev/null | grep -q "maven"; then
-        check_tool_version "mvn" "3.9.11" "mvn --version"
+        check_tool_version "mvn" "3.10.3" "mvn --version"
     else
         print_failure "Maven is not installed via mise"
-        print_info "Install with: mise install maven@3.9.11"
+        print_info "Install with: mise install maven@3.10.3"
     fi
 
     # Check Go
@@ -279,7 +279,7 @@ check_mise_tools() {
     # Check Python
     print_info "Checking Python 3.13+..."
     if mise list python 2>/dev/null | grep -q "python"; then
-        check_tool_version "python3" "3.13.8" "python3 --version"
+        check_tool_version "python3" "3.13.18" "python3 --version"
 
         # Check pip via mise's Python
         if mise exec python -- python -c "import pip" &> /dev/null; then
@@ -301,16 +301,16 @@ check_mise_tools() {
         fi
     else
         print_failure "Python is not installed via mise"
-        print_info "Install with: mise install python@3.13.8"
+        print_info "Install with: mise install python@3.13.18"
     fi
 
     # Check Bun
     print_info "Checking Bun..."
     if mise list bun 2>/dev/null | grep -q "bun"; then
-        check_tool_version "bun" "1.3.1" "bun --version"
+        check_tool_version "bun" "1.4.5" "bun --version"
     else
         print_failure "Bun is not installed via mise"
-        print_info "Install with: mise install bun@1.3.1"
+        print_info "Install with: mise install bun@1.4.5"
     fi
 
     # Check .NET (managed by mise)
