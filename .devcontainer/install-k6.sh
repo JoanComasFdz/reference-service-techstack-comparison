@@ -9,7 +9,7 @@ echo "========================================="
 echo "Installing k6 Load Testing Tool"
 echo "========================================="
 
-K6_VERSION="v0.51.0"
+K6_VERSION="v2.4.0"
 K6_BIN="$HOME/.local/bin/k6"
 
 # Check if k6 is already installed

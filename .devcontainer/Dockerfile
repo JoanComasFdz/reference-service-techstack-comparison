@@ -1,4 +1,5 @@
-FROM node:20
+# Node.js 26 LTS on Debian 13 (trixie). Node 20 reached end of life in April 2026.
+FROM node:26-trixie
 
 ARG TZ
 ENV TZ="$TZ"
@@ -47,16 +48,14 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
 # Install .NET SDKs: 9 for implementations/dotnet9*, 11 for performance-tester-dotnet.
-# SDK 11 goes into the same /usr/share/dotnet root as the apt-installed SDK 9 so one
-# `dotnet` host sees both.
-RUN wget https://packages.microsoft.com/config/debian/12/packages-microsoft-prod.deb -O packages-microsoft-prod.deb && \
-  dpkg -i packages-microsoft-prod.deb && \
-  rm packages-microsoft-prod.deb && \
-  apt-get update && \
-  apt-get install -y dotnet-sdk-9.0 && \
-  apt-get clean && rm -rf /var/lib/apt/lists/* && \
-  wget https://dot.net/v1/dotnet-install.sh -O /tmp/dotnet-install.sh && \
-  bash /tmp/dotnet-install.sh --channel 11.0 --install-dir /usr/share/dotnet && \
+# Both go into one /usr/share/dotnet root so one `dotnet` host sees both. Installed with Microsoft's
+# dotnet-install script rather than its apt repository, which is per Debian release; the base image already has
+# .NET's native dependencies (ICU, OpenSSL).
+ENV DOTNET_ROOT=/usr/share/dotnet
+RUN wget https://dot.net/v1/dotnet-install.sh -O /tmp/dotnet-install.sh && \
+  bash /tmp/dotnet-install.sh --channel 11.0 --install-dir "$DOTNET_ROOT" && \
+  bash /tmp/dotnet-install.sh --channel 9.0 --install-dir "$DOTNET_ROOT" && \
+  ln -s "$DOTNET_ROOT/dotnet" /usr/bin/dotnet && \
   rm /tmp/dotnet-install.sh
 
 # Ensure default node user has access to /usr/local/share
@@ -80,7 +79,7 @@ RUN mkdir -p /workspace /home/node/.claude && \
 
 WORKDIR /workspace
 
-ARG GIT_DELTA_VERSION=0.18.2
+ARG GIT_DELTA_VERSION=0.23.0
 RUN ARCH=$(dpkg --print-architecture) && \
   wget "https://github.com/dandavison/delta/releases/download/${GIT_DELTA_VERSION}/git-delta_${GIT_DELTA_VERSION}_${ARCH}.deb" && \
   sudo dpkg -i "git-delta_${GIT_DELTA_VERSION}_${ARCH}.deb" && \
@@ -101,12 +100,11 @@ ENV EDITOR=nano
 ENV VISUAL=nano
 
 # Default powerline10k theme
-ARG ZSH_IN_DOCKER_VERSION=1.2.0
+ARG ZSH_IN_DOCKER_VERSION=1.2.1
 RUN sh -c "$(wget -O- https://github.com/deluan/zsh-in-docker/releases/download/v${ZSH_IN_DOCKER_VERSION}/zsh-in-docker.sh)" -- \
   -p git \
   -p fzf \
-  -a "source /usr/share/doc/fzf/examples/key-bindings.zsh" \
-  -a "source /usr/share/doc/fzf/examples/completion.zsh" \
+  -a 'source <(fzf --zsh)' \
   -a "export PROMPT_COMMAND='history -a' && export HISTFILE=/commandhistory/.bash_history" \
   -x
 
