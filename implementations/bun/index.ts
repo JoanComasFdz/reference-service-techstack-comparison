@@ -14,6 +14,18 @@ const ROUTING_KEY_KPI_UPDATED = process.env.ROUTING_KEY_KPI_UPDATED || "instrume
 
 const HTTP_PORT = parseInt(process.env.HTTP_PORT || "8090", 10);
 
+// PostgreSQL: DATABASE_URL (Prisma's own variable) wins; without it, the URL is built from the same POSTGRES_*
+// variables, with the same docker-compose.yml defaults, as every other implementation.
+const POSTGRES_HOST = process.env.POSTGRES_HOST || "localhost";
+const POSTGRES_PORT = parseInt(process.env.POSTGRES_PORT || "5432", 10);
+const POSTGRES_USER = process.env.POSTGRES_USER || "admin";
+const POSTGRES_PASSWORD = process.env.POSTGRES_PASSWORD || "admin";
+const POSTGRES_DB = process.env.POSTGRES_DB || "bun_db";
+const DATABASE_URL =
+  process.env.DATABASE_URL ||
+  `postgresql://${encodeURIComponent(POSTGRES_USER)}:${encodeURIComponent(POSTGRES_PASSWORD)}` +
+    `@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}?schema=public`;
+
 // Event type constants
 const EVENT_TYPE_KPI_UPDATED = "instrumentstatus.kpi.updated";
 
@@ -54,7 +66,7 @@ interface InstrumentStatusKpiUpdatedEvent extends CloudEvent {
 }
 
 // Prisma Client instance
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({ datasourceUrl: DATABASE_URL });
 
 // HTTP server instance for graceful shutdown
 let httpServer: ReturnType<typeof Bun.serve> | null = null;
