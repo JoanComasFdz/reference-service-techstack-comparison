@@ -4,7 +4,7 @@
 [![Languages](https://img.shields.io/badge/languages-6-orange.svg)]()
 [![Implementations](https://img.shields.io/badge/tech%20stacks-12-green.svg)]()
 
-A comprehensive performance comparison of identical microservice implementations across 14 different tech stacks, frameworks, and runtime configurations. Each implementation follows the same specification to enable fair, apples-to-apples comparison of framework efficiency, resource usage, and developer experience.
+A comprehensive performance comparison of identical microservice implementations across 16 different tech stacks, frameworks, and runtime configurations. Each implementation follows the same specification to enable fair, apples-to-apples comparison of framework efficiency, resource usage, and developer experience.
 
 ## Overview
 
@@ -145,6 +145,8 @@ This comparison prioritizes **fairness over performance**:
 | **Java 25 Quarkus** | GraalVM Native | 8103 | `implementations/java25quarkusgraal/` |
 | **.NET 10** | JIT | 8104 | `implementations/dotnet10/` |
 | **.NET 10 AOT** | Native AOT | 8105 | `implementations/dotnet10aot/` |
+| **.NET 11** | JIT | 8106 | `implementations/dotnet11/` |
+| **.NET 11 AOT** | Native AOT | 8107 | `implementations/dotnet11aot/` |
 
 **Shared Libraries:**
 
@@ -227,7 +229,7 @@ For a completely automated experience from zero to test results:
 
 1. Installs all tools and runtimes (mise, Java 21/25, Go, Rust, .NET, Bun, Python, k6)
 2. Verifies the installation
-3. Builds all 14 service implementations
+3. Builds all 16 service implementations
 4. Runs comprehensive performance tests
 5. Generates comparison reports
 
@@ -287,6 +289,9 @@ mise exec java@25 -- java -version
 │   ├── dotnet10/                # .NET 10 with EF Core
 │   ├── dotnet10.events/         # Shared .NET 10 event models
 │   ├── dotnet10aot/             # .NET 10 Native AOT with raw SQL
+│   ├── dotnet11/                # .NET 11 with EF Core
+│   ├── dotnet11.events/         # Shared .NET 11 event models
+│   ├── dotnet11aot/             # .NET 11 Native AOT with raw SQL
 │   ├── go/                      # Go 1.23 + GORM
 │   ├── java21.events/           # Shared Java 21 event models
 │   ├── java21quarkusgraal/      # Quarkus + GraalVM Native

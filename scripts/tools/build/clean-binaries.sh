@@ -28,7 +28,7 @@ format_size() {
 }
 
 # Array to store service names and sizes
-declare -a services=("implementations/bun" "implementations/dotnet9" "implementations/dotnet9.events" "implementations/dotnet9aot" "implementations/dotnet10" "implementations/dotnet10.events" "implementations/dotnet10aot" "implementations/go" "implementations/java21.events" "implementations/java21quarkusgraal" "implementations/java21springboot" "implementations/java21springbootgraal" "implementations/java25.events" "implementations/java25quarkusgraal" "implementations/java25springboot" "implementations/java25springbootgraal" "implementations/python" "implementations/rust")
+declare -a services=("implementations/bun" "implementations/dotnet9" "implementations/dotnet9.events" "implementations/dotnet9aot" "implementations/dotnet10" "implementations/dotnet10.events" "implementations/dotnet10aot" "implementations/dotnet11" "implementations/dotnet11.events" "implementations/dotnet11aot" "implementations/go" "implementations/java21.events" "implementations/java21quarkusgraal" "implementations/java21springboot" "implementations/java21springbootgraal" "implementations/java25.events" "implementations/java25quarkusgraal" "implementations/java25springboot" "implementations/java25springbootgraal" "implementations/python" "implementations/rust")
 declare -A before_sizes
 declare -A after_sizes
 
@@ -67,7 +67,7 @@ cd ../..
 echo ""
 
 # .NET services: dotnet<v>, dotnet<v>.events and dotnet<v>aot for each version
-for v in 9 10; do
+for v in 9 10 11; do
     for dir in "dotnet$v" "dotnet$v.events" "dotnet${v}aot"; do
         echo "🔷 Cleaning $dir..."
         cd "implementations/$dir"
