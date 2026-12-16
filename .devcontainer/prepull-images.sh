@@ -21,12 +21,21 @@ echo "=========================================="
 echo ""
 
 # Images used by docker-compose
-echo "Pulling postgres:15..."
-docker pull postgres:15
+echo "Pulling postgres:19.0..."
+docker pull postgres:19.0
 
 echo ""
-echo "Pulling rabbitmq:3-management..."
-docker pull rabbitmq:3-management
+echo "Pulling rabbitmq:4.4.2-management..."
+docker pull rabbitmq:4.4.2-management
+
+echo ""
+# Images used by the .NET tester's Testcontainers (PerformanceTester.IntegrationTesting/ContainerManager.cs)
+echo "Pulling postgres:19.0-alpine..."
+docker pull postgres:19.0-alpine
+
+echo ""
+echo "Pulling rabbitmq:4.4.2-management-alpine..."
+docker pull rabbitmq:4.4.2-management-alpine
 
 echo ""
 echo "=========================================="

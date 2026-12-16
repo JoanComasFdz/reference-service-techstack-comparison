@@ -28,7 +28,7 @@ namespace PerformanceTester.IntegrationTesting;
 /// Manual cleanup commands:
 ///   docker rm -f performance-tester-postgres performance-tester-rabbitmq
 ///   docker network rm performance-tester-testcontainers-network
-///   docker volume rm performance-tester-postgres-testcontainers-data performance-tester-rabbitmq-testcontainers-data
+///   docker volume rm performance-tester-postgres18plus-testcontainers-data performance-tester-rabbitmq4-testcontainers-data
 /// </summary>
 internal sealed class ContainerManager
 {
@@ -39,6 +39,15 @@ internal sealed class ContainerManager
     private const string NetworkName = "performance-tester-testcontainers-network";
     private const string PostgresContainerName = "performance-tester-postgres";
     private const string RabbitMqContainerName = "performance-tester-rabbitmq";
+
+    // The same versions as scripts/infrastructure/docker-compose.yml, in their Alpine variant.
+    private const string PostgresImage = "postgres:19.0-alpine";
+    private const string RabbitMqImage = "rabbitmq:4.4.2-management-alpine";
+
+    // Named after the data layout they hold: PostgreSQL 18+ mounts /var/lib/postgresql (not .../data), and
+    // RabbitMQ 4 doesn't start on RabbitMQ 3 data. Volumes of older versions are left behind, unused.
+    private const string PostgresVolume = "performance-tester-postgres18plus-testcontainers-data";
+    private const string RabbitMqVolume = "performance-tester-rabbitmq4-testcontainers-data";
     private PostgreSqlContainer? _postgresContainer;
     private RabbitMqContainer? _rabbitMqContainer;
     private readonly SemaphoreSlim _startLock = new(1, 1);
@@ -92,7 +101,7 @@ internal sealed class ContainerManager
             output?.WriteLine($"Ensuring Docker network '{NetworkName}' exists...");
             await EnsureNetworkExistsAsync(output, ct);
 
-            output?.WriteLine("Configuring PostgreSQL container (postgres:16-alpine)...");
+            output?.WriteLine($"Configuring PostgreSQL container ({PostgresImage})...");
             // Build PostgreSQL container with reuse enabled
             // WithReuse(true) keeps the container running after tests complete
             // Container will be reused on subsequent test runs
@@ -100,7 +109,7 @@ internal sealed class ContainerManager
             // NOTE: We don't use .WithNetwork(INetwork) because Testcontainers' INetwork
             // has a bug where CreateAsync throws even on reuse. Instead, we connect
             // containers to the network after startup using Docker API.
-            _postgresContainer = new PostgreSqlBuilder("postgres:16-alpine")
+            _postgresContainer = new PostgreSqlBuilder(PostgresImage)
                 .WithDatabase("testdb")
                 .WithUsername("testuser")
                 .WithPassword("testpass")
@@ -108,15 +117,15 @@ internal sealed class ContainerManager
                 .WithLabel("com.docker.compose.project", "performance-tester-testcontainers") // Group in Docker Desktop
                 .WithLabel("com.docker.compose.service", "postgres") // Service name for grouping
                 .WithPortBinding(20000, 5432) // Fixed host port for reuse
-                .WithVolumeMount("performance-tester-postgres-testcontainers-data", "/var/lib/postgresql/data") // Named volume for data persistence
+                .WithVolumeMount(PostgresVolume, "/var/lib/postgresql") // Named volume for data persistence
                 .WithReuse(true) // Keep container running and reuse it
                 .WithCleanUp(false) // Never remove the container
                 .Build();
 
-            output?.WriteLine("Configuring RabbitMQ container (rabbitmq:3.13-management-alpine)...");
+            output?.WriteLine($"Configuring RabbitMQ container ({RabbitMqImage})...");
             // Build RabbitMQ container with reuse enabled
             // Using fixed ports for consistency across test runs
-            _rabbitMqContainer = new RabbitMqBuilder("rabbitmq:3.13-management-alpine")
+            _rabbitMqContainer = new RabbitMqBuilder(RabbitMqImage)
                 .WithUsername("testuser")
                 .WithPassword("testpass")
                 .WithName(RabbitMqContainerName) // Consistent name for reuse
@@ -124,7 +133,7 @@ internal sealed class ContainerManager
                 .WithLabel("com.docker.compose.service", "rabbitmq") // Service name for grouping
                 .WithPortBinding(20001, 5672)  // Fixed host port for AMQP
                 .WithPortBinding(20002, 15672) // Fixed host port for Management UI
-                .WithVolumeMount("performance-tester-rabbitmq-testcontainers-data", "/var/lib/rabbitmq") // Named volume for data persistence
+                .WithVolumeMount(RabbitMqVolume, "/var/lib/rabbitmq") // Named volume for data persistence
                 .WithReuse(true) // Keep container running and reuse it
                 .WithCleanUp(false) // Never remove the container
                 .Build();
