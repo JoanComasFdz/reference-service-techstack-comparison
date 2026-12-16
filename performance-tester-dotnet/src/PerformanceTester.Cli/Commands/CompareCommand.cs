@@ -1,6 +1,4 @@
 using System.CommandLine;
-using System.CommandLine.Hosting;
-using System.CommandLine.Invocation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -16,38 +14,37 @@ namespace PerformanceTester.Cli.Commands;
 /// </summary>
 public static class CompareCommand
 {
-    public static Command Create()
+    internal static Command Create(RunWithHostDelegate runWithHost)
     {
-        var folderOption = new Option<string>(
-            aliases: ["--folder", "-f"],
-            getDefaultValue: () => "./test-results",
-            description: "Folder containing test result JSON files");
+        var folderOption = new Option<string>("--folder", "-f")
+        {
+            DefaultValueFactory = _ => "./test-results",
+            Description = "Folder containing test result JSON files"
+        };
 
         var command = new Command("compare", "Generate comparison report from test results")
         {
             folderOption
         };
 
-        command.SetHandler(async (InvocationContext context) =>
+        command.SetAction((parseResult, cancellationToken) => runWithHost(async (services, ct) =>
         {
-            var host = context.GetHost();
-            var consoleWriter = host.Services.GetRequiredService<ConsoleWriter>();
+            var consoleWriter = services.GetRequiredService<ConsoleWriter>();
 
-            var folderResult = ResultsSourceFolder.Create(context.ParseResult.GetValueForOption(folderOption)!);
+            var folderResult = ResultsSourceFolder.Create(parseResult.GetValue(folderOption)!);
             if (folderResult.IsFailure)
             {
                 consoleWriter.WriteError(folderResult.FailureError);
-                context.ExitCode = 1;
-                return;
+                return 1;
             }
 
-            context.ExitCode = await ExecuteAsync(
+            return await ExecuteAsync(
                 folderResult.SuccessValue,
-                host.Services.GetRequiredService<ILogger<Program>>(),
+                services.GetRequiredService<ILogger<Program>>(),
                 consoleWriter,
-                host.Services.GetRequiredService<ComparisonReportGenerator>(),
-                context.GetCancellationToken());
-        });
+                services.GetRequiredService<ComparisonReportGenerator>(),
+                ct);
+        }, cancellationToken));
 
         return command;
     }

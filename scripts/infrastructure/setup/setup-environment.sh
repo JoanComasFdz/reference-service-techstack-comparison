@@ -237,7 +237,7 @@ trust_mise_config() {
 # Install all mise-managed tools
 install_all_mise_tools() {
     log "Installing all tools via mise (this will take 10-15 minutes)..."
-    log_info "Tools to install: Maven, Go, Rust, .NET 9, Bun, Python 3.13"
+    log_info "Tools to install: Maven, Go, Rust, .NET 9 + 11, Bun, Python 3.13"
     log_info "Note: Java (GraalVM distributions) will be installed separately via install-graalvm.sh"
 
     # Change to script directory (where .mise.toml is located)
@@ -258,8 +258,10 @@ install_all_mise_tools() {
     # to avoid redundantly downloading ~500MB. Only applies to devcontainers (not WSL2).
     # Devcontainers set REMOTE_CONTAINERS or CODESPACES environment variables.
     if [[ -n "${REMOTE_CONTAINERS:-}" ]] || [[ -n "${CODESPACES:-}" ]] || [[ -f "/.dockerenv" && -d "/vscode" ]]; then
-        if command -v dotnet &>/dev/null && [[ "$(dotnet --version 2>/dev/null)" == 9.* ]]; then
-            log_info "Devcontainer detected with dotnet $(dotnet --version), configuring mise to skip dotnet install"
+        if command -v dotnet &>/dev/null \
+            && dotnet --list-sdks 2>/dev/null | grep -q '^9\.' \
+            && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then
+            log_info "Devcontainer detected with dotnet SDKs 9 and 11, configuring mise to skip dotnet install"
             local local_config="${ROOT_DIR}/.mise.local.toml"
 
             if [[ -f "$local_config" ]] && grep -q 'disable_tools.*dotnet' "$local_config"; then

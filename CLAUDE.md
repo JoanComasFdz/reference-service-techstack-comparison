@@ -249,7 +249,7 @@ The `run-all-tests.sh` script automates:
 
 **Requirements:**
 - Service running on its port
-- .NET 9 SDK
+- .NET 11 SDK (the tester targets net11.0; see `performance-tester-dotnet/global.json`)
 - k6 installed (`sudo snap install k6`)
 
 ```bash
@@ -511,7 +511,7 @@ docker logs performancetest-rabbitmq
 - Apache Maven
 - Go 1.23+
 - Rust
-- .NET 9 SDK
+- .NET 9 SDK (dotnet9 / dotnet9aot services) + .NET 11 SDK (performance-tester-dotnet)
 - Bun runtime
 - Python 3.13+ with pip
 - k6 (for performance testing via snap)

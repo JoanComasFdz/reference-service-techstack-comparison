@@ -84,7 +84,7 @@ internal static class DockerStatsModule
             ? new Uri("npipe://./pipe/docker_engine")
             : new Uri("unix:///var/run/docker.sock");
 
-        var client = new DockerClientConfiguration(uri).CreateClient();
+        var client = new DockerClientBuilder().WithEndpoint(uri).Build();
         var cache = new ConcurrentDictionary<string, string>();
 
         return new Dependencies(
@@ -227,8 +227,11 @@ internal static class DockerStatsModule
         NonEmptyString containerName,
         DateTime timestamp)
     {
-        // Skip first stats push — Docker zeroes PreCPUStats on initial response
-        if (stats.PreCPUStats.SystemUsage <= 0)
+        // Skip first stats push — Docker zeroes PreCPUStats on initial response.
+        // Docker.DotNet.Enhanced models every field as nullable: incomplete pushes are skipped too.
+        if (stats.ID is not { } id
+            || stats.MemoryStats?.Usage is not { } memoryUsage
+            || stats.PreCPUStats?.SystemUsage is not > 0)
         {
             return new None();
         }
@@ -236,10 +239,10 @@ internal static class DockerStatsModule
         return new Some(new DockerMetrics
         {
             Timestamp = timestamp,
-            ContainerId = ContainerId.FromString(stats.ID),
+            ContainerId = ContainerId.FromString(id),
             ContainerName = containerName,
             CpuPercent = CpuPercent.FromDouble(CalculateCpuPercent(stats)),
-            MemoryMB = MemoryMB.FromDouble(Math.Round(stats.MemoryStats.Usage / 1024.0 / 1024.0, 2))
+            MemoryMB = MemoryMB.FromDouble(Math.Round(memoryUsage / 1024.0 / 1024.0, 2))
         });
     }
 
@@ -253,18 +256,18 @@ internal static class DockerStatsModule
     /// </remarks>
     private static double CalculateCpuPercent(ContainerStatsResponse stats)
     {
-        var cpuDelta = stats.CPUStats.CPUUsage.TotalUsage -
-                       stats.PreCPUStats.CPUUsage.TotalUsage;
+        var cpuDelta = (double)(stats.CPUStats?.CPUUsage?.TotalUsage ?? 0) -
+                       (stats.PreCPUStats?.CPUUsage?.TotalUsage ?? 0);
 
-        var systemDelta = stats.CPUStats.SystemUsage -
-                          stats.PreCPUStats.SystemUsage;
+        var systemDelta = (double)(stats.CPUStats?.SystemUsage ?? 0) -
+                          (stats.PreCPUStats?.SystemUsage ?? 0);
 
         if (systemDelta <= 0 || cpuDelta <= 0)
         {
             return 0.0;
         }
 
-        var cpuCount = stats.CPUStats.OnlineCPUs;
-        return Math.Round((double)cpuDelta / systemDelta * cpuCount * 100.0, 2);
+        var cpuCount = stats.CPUStats?.OnlineCPUs ?? 0;
+        return Math.Round(cpuDelta / systemDelta * cpuCount * 100.0, 2);
     }
 }

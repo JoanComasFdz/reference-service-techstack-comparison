@@ -58,7 +58,8 @@ dotnet test
 
 ## Prerequisites
 
-- .NET 9.0 SDK
+- .NET 11.0 SDK (pinned in `global.json`)
+- k6 (API load testing tests)
 - Docker (for Testcontainers)
 - Docker must be running before executing tests
 

@@ -3,6 +3,7 @@ using System.Net;
 using Docker.DotNet;
 using Docker.DotNet.Models;
 using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Npgsql;
 using RabbitMQ.Client;
 using Testcontainers.PostgreSql;
@@ -36,6 +37,8 @@ internal sealed class ContainerManager
     public static ContainerManager Instance => s_instance.Value;
 
     private const string NetworkName = "performance-tester-testcontainers-network";
+    private const string PostgresContainerName = "performance-tester-postgres";
+    private const string RabbitMqContainerName = "performance-tester-rabbitmq";
     private PostgreSqlContainer? _postgresContainer;
     private RabbitMqContainer? _rabbitMqContainer;
     private readonly SemaphoreSlim _startLock = new(1, 1);
@@ -97,12 +100,11 @@ internal sealed class ContainerManager
             // NOTE: We don't use .WithNetwork(INetwork) because Testcontainers' INetwork
             // has a bug where CreateAsync throws even on reuse. Instead, we connect
             // containers to the network after startup using Docker API.
-            _postgresContainer = new PostgreSqlBuilder()
-                .WithImage("postgres:16-alpine")
+            _postgresContainer = new PostgreSqlBuilder("postgres:16-alpine")
                 .WithDatabase("testdb")
                 .WithUsername("testuser")
                 .WithPassword("testpass")
-                .WithName("performance-tester-postgres") // Consistent name for reuse
+                .WithName(PostgresContainerName) // Consistent name for reuse
                 .WithLabel("com.docker.compose.project", "performance-tester-testcontainers") // Group in Docker Desktop
                 .WithLabel("com.docker.compose.service", "postgres") // Service name for grouping
                 .WithPortBinding(20000, 5432) // Fixed host port for reuse
@@ -114,11 +116,10 @@ internal sealed class ContainerManager
             output?.WriteLine("Configuring RabbitMQ container (rabbitmq:3.13-management-alpine)...");
             // Build RabbitMQ container with reuse enabled
             // Using fixed ports for consistency across test runs
-            _rabbitMqContainer = new RabbitMqBuilder()
-                .WithImage("rabbitmq:3.13-management-alpine")
+            _rabbitMqContainer = new RabbitMqBuilder("rabbitmq:3.13-management-alpine")
                 .WithUsername("testuser")
                 .WithPassword("testpass")
-                .WithName("performance-tester-rabbitmq") // Consistent name for reuse
+                .WithName(RabbitMqContainerName) // Consistent name for reuse
                 .WithLabel("com.docker.compose.project", "performance-tester-testcontainers") // Group in Docker Desktop
                 .WithLabel("com.docker.compose.service", "rabbitmq") // Service name for grouping
                 .WithPortBinding(20001, 5672)  // Fixed host port for AMQP
@@ -131,10 +132,15 @@ internal sealed class ContainerManager
             output?.WriteLine("Starting containers in parallel...");
             // Start both containers in parallel for faster initialization
             // If containers already exist and are running, this will reuse them
-            await Task.WhenAll(
-                _postgresContainer.StartAsync(ct),
-                _rabbitMqContainer.StartAsync(ct)
-            );
+            // Test projects run as parallel processes sharing these named containers:
+            // serialize startup so the first process creates them and the others reuse them.
+            using (await AcquireStartupLockAsync(output, ct))
+            {
+                await Task.WhenAll(
+                    StartReplacingStaleContainerAsync(_postgresContainer, PostgresContainerName, output, ct),
+                    StartReplacingStaleContainerAsync(_rabbitMqContainer, RabbitMqContainerName, output, ct)
+                );
+            }
             output?.WriteLine("✓ Containers started");
 
             // Connect containers to the shared network using Docker API
@@ -181,6 +187,81 @@ internal sealed class ContainerManager
             RabbitMqConnectionString = string.Empty;
 
             throw; // Re-throw to caller
+        }
+    }
+
+    /// <summary>
+    /// Starts a reusable container. If a container with the same fixed name exists but was
+    /// created with a different configuration (Testcontainers reuse hash mismatch, e.g. after a
+    /// Testcontainers upgrade), Docker rejects the create with 409 Conflict: the stale container
+    /// is removed and the start retried once. Data survives in the named volumes.
+    /// Must be called while holding <see cref="AcquireStartupLockAsync"/>.
+    /// </summary>
+    private static async Task StartReplacingStaleContainerAsync(
+        IContainer container,
+        string containerName,
+        ITestOutputHelper? output,
+        CancellationToken ct)
+    {
+        try
+        {
+            await container.StartAsync(ct);
+        }
+        catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            output?.WriteLine($"  ⚠ Stale '{containerName}' container (reuse hash mismatch), replacing it");
+            await RemoveContainerIfPresentAsync(containerName, ct);
+            await container.StartAsync(ct);
+        }
+    }
+
+    /// <summary>
+    /// Acquires a machine-wide lock (exclusive handle on a file in the temp directory) that
+    /// serializes container startup across concurrently running test processes.
+    /// The lock is released when the returned handle is disposed or the process exits.
+    /// </summary>
+    private static async Task<IDisposable> AcquireStartupLockAsync(ITestOutputHelper? output, CancellationToken ct)
+    {
+        var lockPath = Path.Combine(Path.GetTempPath(), "performance-tester-testcontainers.lock");
+        var waitedForLock = false;
+
+        while (true)
+        {
+            try
+            {
+                return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException)
+            {
+                if (!waitedForLock)
+                {
+                    output?.WriteLine("Waiting for another test process to finish starting containers...");
+                    waitedForLock = true;
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(200), ct);
+            }
+        }
+    }
+
+    private static bool IsAlreadyRemovedOrBeingRemoved(Exception ex) =>
+        ex is DockerContainerNotFoundException
+        || (ex is DockerApiException apiException && apiException.StatusCode == HttpStatusCode.Conflict);
+
+    private static async Task RemoveContainerIfPresentAsync(string containerName, CancellationToken ct)
+    {
+        using var dockerClient = new DockerClientBuilder().Build();
+
+        try
+        {
+            await dockerClient.Containers.RemoveContainerAsync(
+                containerName,
+                new ContainerRemoveParameters { Force = true },
+                ct);
+        }
+        catch (Exception ex) when (IsAlreadyRemovedOrBeingRemoved(ex))
+        {
+            // Already removed, or removal already in progress in a sibling test process
         }
     }
 
@@ -254,7 +335,7 @@ internal sealed class ContainerManager
     /// </summary>
     private static async Task EnsureNetworkExistsAsync(ITestOutputHelper? output, CancellationToken ct)
     {
-        using var dockerClient = new DockerClientConfiguration().CreateClient();
+        using var dockerClient = new DockerClientBuilder().Build();
 
         // Check if network already exists
         var networks = await dockerClient.Networks.ListNetworksAsync(
@@ -302,7 +383,7 @@ internal sealed class ContainerManager
         ITestOutputHelper? output,
         CancellationToken ct)
     {
-        using var dockerClient = new DockerClientConfiguration().CreateClient();
+        using var dockerClient = new DockerClientBuilder().Build();
 
         try
         {

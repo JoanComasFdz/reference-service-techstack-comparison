@@ -42,7 +42,7 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
             await network.CreateAsync();
 
             // Assert - Verify network exists
-            using var dockerClient = new DockerClientConfiguration().CreateClient();
+            using var dockerClient = new DockerClientBuilder().Build();
             var networks = await dockerClient.Networks.ListNetworksAsync(
                 new NetworksListParameters
                 {
@@ -78,7 +78,7 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
         try
         {
             // Create the network first time
-            using var dockerClient = new DockerClientConfiguration().CreateClient();
+            using var dockerClient = new DockerClientBuilder().Build();
             await dockerClient.Networks.CreateNetworkAsync(new NetworksCreateParameters
             {
                 Name = networkName,
@@ -122,7 +122,7 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
         try
         {
             // Create network first time using Docker client
-            using var dockerClient = new DockerClientConfiguration().CreateClient();
+            using var dockerClient = new DockerClientBuilder().Build();
             var firstCreate = await dockerClient.Networks.CreateNetworkAsync(new NetworksCreateParameters
             {
                 Name = networkName,
@@ -206,7 +206,7 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
             }
 
             // Assert - Network should exist
-            using var dockerClient = new DockerClientConfiguration().CreateClient();
+            using var dockerClient = new DockerClientBuilder().Build();
             var networks = await dockerClient.Networks.ListNetworksAsync(
                 new NetworksListParameters
                 {
@@ -262,7 +262,7 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
     {
         try
         {
-            using var dockerClient = new DockerClientConfiguration().CreateClient();
+            using var dockerClient = new DockerClientBuilder().Build();
             await dockerClient.Networks.DeleteNetworkAsync(networkName);
             _output.WriteLine($"✓ Cleaned up test network: {networkName}");
         }

@@ -1,7 +1,4 @@
 using System.CommandLine;
-using System.CommandLine.Builder;
-using System.CommandLine.Hosting;
-using System.CommandLine.Parsing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -12,6 +9,13 @@ using PerformanceTester.Orchestration;
 using Serilog;
 
 namespace PerformanceTester.Cli;
+
+/// <summary>
+/// Runs a command action inside a started generic host and returns its exit code.
+/// </summary>
+internal delegate Task<int> RunWithHostDelegate(
+    Func<IServiceProvider, CancellationToken, Task<int>> action,
+    CancellationToken cancellationToken);
 
 /// <summary>
 /// CLI entry point for performance testing tool.
@@ -35,13 +39,8 @@ public partial class Program
             // Build command tree
             var rootCommand = BuildRootCommand();
 
-            // Build and invoke
-            var parser = new CommandLineBuilder(rootCommand)
-                .UseDefaults()
-                .UseHost(_ => Host.CreateDefaultBuilder(args), ConfigureHost)
-                .Build();
-
-            return await parser.InvokeAsync(args);
+            // Parse and invoke (help, version and parse errors never build the host)
+            return await rootCommand.Parse(args).InvokeAsync();
         }
         catch (Exception ex)
         {
@@ -56,18 +55,38 @@ public partial class Program
 
     private static RootCommand BuildRootCommand()
     {
-        var rootCommand = new RootCommand("Performance testing tool for microservice comparison")
-        {
-            Name = "performance-tester"
-        };
+        var rootCommand = new RootCommand("Performance testing tool for microservice comparison");
 
         // Add test command
-        rootCommand.AddCommand(TestCommand.Create());
+        rootCommand.Subcommands.Add(TestCommand.Create(RunWithHostAsync));
 
         // Add compare command
-        rootCommand.AddCommand(CompareCommand.Create());
+        rootCommand.Subcommands.Add(CompareCommand.Create(RunWithHostAsync));
 
         return rootCommand;
+    }
+
+    /// <summary>
+    /// Builds and starts the generic host, runs a command action against its services,
+    /// then stops the host. Replaces the retired System.CommandLine.Hosting <c>UseHost</c>.
+    /// </summary>
+    private static async Task<int> RunWithHostAsync(
+        Func<IServiceProvider, CancellationToken, Task<int>> action,
+        CancellationToken cancellationToken)
+    {
+        var hostBuilder = Host.CreateDefaultBuilder();
+        ConfigureHost(hostBuilder);
+        using var host = hostBuilder.Build();
+
+        await host.StartAsync(cancellationToken);
+        try
+        {
+            return await action(host.Services, cancellationToken);
+        }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
     }
 
     private static void ConfigureHost(IHostBuilder hostBuilder)

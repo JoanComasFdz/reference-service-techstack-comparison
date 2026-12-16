@@ -314,20 +314,25 @@ check_mise_tools() {
     fi
 
     # Check .NET (managed by mise)
-    print_info "Checking .NET 9..."
-    if mise list dotnet 2>/dev/null | grep -q "dotnet"; then
-        check_tool_version "dotnet" "9.0" "dotnet --version"
-    elif command -v dotnet &> /dev/null; then
-        local dotnet_version
-        dotnet_version=$(dotnet --version 2>/dev/null)
-        if [[ "$dotnet_version" == 9.* ]]; then
-            print_success "dotnet is installed: $dotnet_version (system)"
-        else
-            print_warning "dotnet version $dotnet_version found, expected 9.x"
-        fi
+    # SDK 9 builds implementations/dotnet9*, SDK 11 builds performance-tester-dotnet
+    print_info "Checking .NET SDKs 9 and 11..."
+    if command -v dotnet &> /dev/null; then
+        local sdks
+        sdks=$(dotnet --list-sdks 2>/dev/null)
+        local major
+        for major in 9 11; do
+            local sdk_version
+            sdk_version=$(echo "$sdks" | awk '{print $1}' | grep "^${major}\." | tail -1)
+            if [[ -n "$sdk_version" ]]; then
+                print_success ".NET SDK ${major} is installed: $sdk_version"
+            else
+                print_failure ".NET SDK ${major} is not installed"
+                print_info "Install with: mise install (see dotnet in .mise.toml)"
+            fi
+        done
     else
         print_failure ".NET is not installed"
-        print_info "Install with: mise install dotnet@9.0.306"
+        print_info "Install with: mise install (see dotnet in .mise.toml)"
     fi
 }
 

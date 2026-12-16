@@ -30,7 +30,7 @@ MAX_SERVICE_STARTUP_WAIT=90  # Maximum time (in seconds) to wait for a service t
 RESULTS_FOLDER=""  # Set after argument parsing based on tester type
 
 DOTNET_TESTER_DIR="$ROOT_DIR/performance-tester-dotnet/src/PerformanceTester.Cli"
-DOTNET_TESTER_BIN="$DOTNET_TESTER_DIR/bin/Release/net9.0/performance-tester"
+DOTNET_TESTER_BIN="$DOTNET_TESTER_DIR/bin/Release/net11.0/performance-tester"
 
 # Queue names for each service (used for deleting queues after tests)
 # These must match the queue names declared by each service implementation

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a **specialized .NET 9 subsystem** of the larger cross-language performance comparison project. It provides shared infrastructure and testing utilities written in idiomatic .NET 9, following **Vertical Slice Architecture (VSA)** principles.
+This is a **specialized .NET 11 subsystem** of the larger cross-language performance comparison project. It provides shared infrastructure and testing utilities written in idiomatic .NET 11, following **Vertical Slice Architecture (VSA)** principles.
 
 **Purpose:** Reusable .NET libraries for:
 - Integration testing infrastructure (Testcontainers lifecycle management)
@@ -18,7 +18,8 @@ This is a **specialized .NET 9 subsystem** of the larger cross-language performa
 
 ### Prerequisites
 
-- .NET 9.0 SDK
+- .NET 11.0 SDK
+- k6 (for API load testing tests)
 - Docker (must be running)
 - Docker Compose (for infrastructure)
 
@@ -241,7 +242,7 @@ var metrics = await publisher.PublishEventsAsync(count: 1000);
 **Deliverables:**
 - `IDockerMonitor` - Container monitoring interface
 - `DockerMonitorService` - BackgroundService for container stats
-- `DockerClientWrapper` - Docker API interaction via Docker.DotNet
+- `DockerClientWrapper` - Docker API interaction via Docker.DotNet.Enhanced
 - Multiple container concurrent monitoring
 - Integration tests (all passing)
 
@@ -882,31 +883,37 @@ public static class EventConsumingAssertions
 
 ### Required Tools
 
-- **.NET 9.0 SDK** (minimum version: 9.0.0)
+- **.NET 11.0 SDK** (pinned via `global.json`, `rollForward: latestFeature`)
+  - The benchmarked services `implementations/dotnet9*` still need the .NET 9 SDK; both are installed side by side
 - **Docker** (minimum version: 20.10)
 - **Docker Compose** (for infrastructure)
+- **k6** (API load testing slice and its integration tests)
 
 ### Key NuGet Packages
 
 **Phase 0 (IntegrationTesting):**
-- Testcontainers 3.11.0
-- xUnit 2.6.6
-- Microsoft.Extensions.Logging 9.0.0
+- Testcontainers.PostgreSql / Testcontainers.RabbitMq 4.17.0 (brings Docker.DotNet.Enhanced 4.x)
+- xUnit 2.9.3
+- Microsoft.Extensions.Logging 11.0.1
 
 **Phase 1 (Infrastructure):**
-- Npgsql 9.0.3
-- RabbitMQ.Client 7.0.0
-- Microsoft.Extensions.DependencyInjection 9.0.0
+- Npgsql 11.0.0
+- RabbitMQ.Client 7.3.1
+- Microsoft.Extensions.DependencyInjection 11.0.1
 
-**Phase 2 (EventPublishing):**
-- CloudNative.CloudEvents 2.8.0
-- CloudNative.CloudEvents.SystemTextJson 2.8.0
-- RabbitMQ.Client 7.0.0
+**Phase 2 (EventPublishing / DockerMonitoring):**
+- CloudNative.CloudEvents 2.9.0
+- CloudNative.CloudEvents.SystemTextJson 2.9.0
+- Docker.DotNet.Enhanced 4.6.0 (the original Docker.DotNet is unmaintained)
+
+**Phase 5 (CLI):**
+- System.CommandLine 3.0.1 (`System.CommandLine.Hosting` is retired; `Program.RunWithHostAsync` builds and starts the host per command)
+- Serilog 4.4.2, Serilog.Extensions.Hosting 11.0.1
 
 **Testing (all test projects):**
-- xUnit 2.6.6
-- FluentAssertions 7.0.0
-- Microsoft.Extensions.Hosting 9.0.0
+- xUnit 2.9.3 + xunit.runner.visualstudio 4.0.2
+- FluentAssertions 7.2.0 (**do not upgrade to 8.x**: v8 requires a paid commercial license)
+- Microsoft.NET.Test.Sdk 18.13.0
 
 ### Docker Infrastructure
 
@@ -948,7 +955,7 @@ docker-compose -f scripts/infrastructure/docker-compose.yml up -d
 │   ├── CLAUDE.md                    # This file
 │   ├── README.md                    # Quick overview
 │   ├── docs/                        # Comprehensive design docs
-│   └── src/                         # .NET 9 implementation
+│   └── src/                         # .NET 11 implementation
 └── scripts/                         # Build/test automation
     ├── infrastructure/              # Docker Compose, database setup
     └── tools/                       # Cross-language testing scripts
@@ -1044,7 +1051,7 @@ docker-compose -f scripts/infrastructure/docker-compose.yml up -d
 - .NET-specific development
 - Integration testing best practices
 - Reusable .NET libraries
-- Modern .NET 9 patterns
+- Modern .NET 11 patterns
 
 ### From Traditional .NET Project Perspective
 
@@ -1070,4 +1077,4 @@ docker-compose -f scripts/infrastructure/docker-compose.yml up -d
 
 **Last Updated:** 2026-02-17
 **Status:** All phases COMPLETE (Phases 0-5)
-**Target Framework:** .NET 9.0
+**Target Framework:** .NET 11.0

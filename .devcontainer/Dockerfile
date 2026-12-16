@@ -46,13 +46,18 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
 # Using official distroless image for reliability and reproducibility
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
-# Install .NET 9 SDK
+# Install .NET SDKs: 9 for implementations/dotnet9*, 11 for performance-tester-dotnet.
+# SDK 11 goes into the same /usr/share/dotnet root as the apt-installed SDK 9 so one
+# `dotnet` host sees both.
 RUN wget https://packages.microsoft.com/config/debian/12/packages-microsoft-prod.deb -O packages-microsoft-prod.deb && \
   dpkg -i packages-microsoft-prod.deb && \
   rm packages-microsoft-prod.deb && \
   apt-get update && \
   apt-get install -y dotnet-sdk-9.0 && \
-  apt-get clean && rm -rf /var/lib/apt/lists/*
+  apt-get clean && rm -rf /var/lib/apt/lists/* && \
+  wget https://dot.net/v1/dotnet-install.sh -O /tmp/dotnet-install.sh && \
+  bash /tmp/dotnet-install.sh --channel 11.0 --install-dir /usr/share/dotnet && \
+  rm /tmp/dotnet-install.sh
 
 # Ensure default node user has access to /usr/local/share
 RUN mkdir -p /usr/local/share/npm-global && \
