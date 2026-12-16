@@ -113,10 +113,13 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
         await System.WaitForServiceHealthyAsync(port: testPort);
 
+        // A directory can never be created underneath a regular file, regardless of OS or
+        // privileges (an absolute "/nonexistent/..." path is happily created when running as root).
+        var blockingFile = Path.GetTempFileName();
+
         try
         {
-            // Use an invalid path that should fail on any OS
-            var invalidResultsFolder = "/nonexistent/readonly/path/results";
+            var invalidResultsFolder = Path.Combine(blockingFile, "results");
 
             var config = new TestConfigurationBuilder()
                 .WithEventCount(eventCount)
@@ -147,6 +150,7 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         }
         finally
         {
+            File.Delete(blockingFile);
             await System.ConfigurableReferenceService.DisconnectAsync();
             await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
         }
