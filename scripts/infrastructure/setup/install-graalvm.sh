@@ -14,8 +14,10 @@ source "${ROOT_DIR}/scripts/common.sh"
 MISE_INSTALLS_DIR="$HOME/.local/share/mise/installs/java"
 
 # GraalVM versions to install
+# 21.0.2 is the last GraalVM Community build for JDK 21: later JDK 21 updates ship only as Oracle GraalVM, under a
+# license that is no longer free. 25.0.2 is the latest Community build for JDK 25.
 GRAALVM_21_VERSION="21.0.2"
-GRAALVM_25_VERSION="25.0.1"
+GRAALVM_25_VERSION="25.0.2"
 
 # GitHub release URLs
 GRAALVM_21_URL="https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-${GRAALVM_21_VERSION}/graalvm-community-jdk-${GRAALVM_21_VERSION}_linux-x64_bin.tar.gz"
@@ -90,7 +92,7 @@ main() {
     echo "=========================================="
     echo ""
     log "This script will install GraalVM CE builds as additional Java versions"
-    log "These will be available in mise as 'graalvm-jdk-21.0.2' and 'graalvm-jdk-25.0.1'"
+    log "These will be available in mise as 'graalvm-jdk-21.0.2' and 'graalvm-jdk-25.0.2'"
     echo ""
 
     # Check if mise is installed
@@ -122,7 +124,7 @@ main() {
     log ""
     log "Usage:"
     log "  mise use java@graalvm-jdk-21.0.2    # Switch to GraalVM 21"
-    log "  mise use java@graalvm-jdk-25.0.1    # Switch to GraalVM 25"
+    log "  mise use java@graalvm-jdk-25.0.2    # Switch to GraalVM 25"
     log "  mise use java@21                     # Switch to regular Java 21"
     log "  mise use java@25                     # Switch to regular Java 25"
     log ""

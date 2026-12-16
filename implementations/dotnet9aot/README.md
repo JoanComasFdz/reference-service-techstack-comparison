@@ -284,7 +284,7 @@ dotnet9aot/
 
 ## Dependencies
 
-- **RabbitMQ.Client 7.1.2**: RabbitMQ client library for .NET (AOT-compatible)
+- **RabbitMQ.Client 7.3.1**: RabbitMQ client library for .NET (AOT-compatible)
 - **Npgsql 9.0.4**: PostgreSQL driver for .NET (used for raw SQL, fully AOT-compatible)
 
 ## AOT-Specific Implementation Details

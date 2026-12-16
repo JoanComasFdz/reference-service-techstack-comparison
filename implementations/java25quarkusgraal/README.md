@@ -1,18 +1,12 @@
 # Performance Test - Java 25 Quarkus with GraalVM Native Image
 
-## EXPERIMENTAL WARNING
+## Java 25 support
 
-**This implementation uses Java 25, which is NOT officially supported by Quarkus yet.**
-
-Quarkus 3.16.3 officially supports Java 21 as the maximum version. Using Java 25 is experimental and may result in:
-- Compiler warnings or errors
-- Runtime compatibility issues
-- GraalVM native image build problems
-- Unexpected behavior in production
-
-**This implementation is for testing and evaluation purposes only. Do not use in production.**
-
-For production use, consider the Java 21 implementation instead.
+Java 25 is fully supported: Quarkus 3.40.2, used here, recommends it. Its build parent declares
+`<recommended-java-version>25</recommended-java-version>`, its CI tests on JDK 25, and its native-image guide
+benchmarks JDK 25.0.2 with GraalVM 25.0.2 CE. The implementation used to be marked experimental: it was written
+against Quarkus 3.16.3, which only supported up to Java 21, and needed the Byte Buddy
+`-Dnet.bytebuddy.experimental=true` workaround. Neither applies any more.
 
 ---
 
@@ -45,8 +39,8 @@ This is the Java 25 Quarkus implementation of the performance test reference ser
 
 Before you start, ensure you have:
 
-1. **Java 25** - Required for both regular and native builds (EXPERIMENTAL)
-2. **GraalVM for Java 25** with Native Image tools (if available)
+1. **Java 25** - Required for both regular and native builds
+2. **GraalVM for Java 25** with Native Image tools (GraalVM CE 25.0.2)
 3. **Maven** - Build tool
 4. **PostgreSQL** - Database (same as other performance test services)
 5. **RabbitMQ** - Message broker (same as other performance test services)
@@ -54,9 +48,7 @@ Before you start, ensure you have:
 
 ### Install GraalVM (if not already installed)
 
-**Note**: GraalVM for Java 25 may not be officially released yet. You may need to use Java 21 GraalVM or wait for official support.
-
-Quick version for Linux/WSL2 (assuming Java 25 GraalVM is available):
+Quick version for Linux/WSL2:
 
 ```bash
 # Install SDKMAN if not already installed
@@ -145,14 +137,12 @@ mvn clean package
 java -jar target/javaQuarkusReferenceService25.jar
 ```
 
-### Option 2: Build as Native Image (Experimental)
+### Option 2: Build as Native Image
 
 Build a native executable using GraalVM Native Image:
 
-**Warning**: Native image compilation with Java 25 may not work if GraalVM doesn't support Java 25 yet.
-
 ```bash
-# Build native image (this will take 5-10 minutes, if it works)
+# Build native image (this will take 5-10 minutes)
 # You can use either -Dnative or -Pnative (profile) syntax
 mvn clean package -Pnative
 
@@ -194,7 +184,7 @@ docker ps
 ./target/javaQuarkusReferenceService25-runner
 ```
 
-**Startup time**: ~50-100ms (vs. 2-5 seconds for JVM) - if it works with Java 25
+**Startup time**: ~50-100ms (vs. 2-5 seconds for JVM)
 
 **Expected output (if successful):**
 ```
@@ -202,7 +192,7 @@ __  ____  __  _____   ___  __ ____  ______
  --/ __ \/ / / / _ | / _ \/ //_/ / / / __/
  -/ /_/ / /_/ / __ |/ , _/ ,< / /_/ /\ \
 --\___\_\____/_/ |_/_/|_/_/|_|\____/___/
-INFO  [io.quarkus] (main) java25QuarkusGraalReferenceService 1.0.0 native (powered by Quarkus 3.16.3) started in 0.052s
+INFO  [io.quarkus] (main) java25QuarkusGraalReferenceService 1.0.0 native (powered by Quarkus 3.40.2) started in 0.052s
 INFO  [io.quarkus] (main) Profile prod activated.
 INFO  [io.quarkus] (main) Installed features: [cdi, hibernate-orm, hibernate-orm-panache, jdbc-postgresql, narayana-jta, rest, rest-jackson, smallrye-context-propagation, smallrye-reactive-messaging, smallrye-reactive-messaging-rabbitmq]
 ```
@@ -373,13 +363,11 @@ mvn clean package -Dnative
 ## Summary
 
 This Quarkus + GraalVM native image implementation demonstrates:
-- Ultra-fast startup times (~50ms) ideal for cloud-native deployments (if Java 25 works)
+- Ultra-fast startup times (~50ms) ideal for cloud-native deployments
 - Minimal memory footprint (~50-80MB) for better resource efficiency
 - Same functionality as Spring Boot implementations
 - Modern reactive programming with SmallRye Reactive Messaging
 - Simplified persistence with Hibernate ORM Panache
 - Developer-friendly with live reload and unified configuration
 
-**IMPORTANT**: This is an EXPERIMENTAL implementation using Java 25, which is not officially supported by Quarkus 3.16.3. For production use, please use the Java 21 implementation instead.
-
-The combination of Quarkus and GraalVM Native Image provides the best balance of developer experience and runtime performance for cloud-native Java applications - but only when using officially supported Java versions.
+The combination of Quarkus and GraalVM Native Image provides the best balance of developer experience and runtime performance for cloud-native Java applications.

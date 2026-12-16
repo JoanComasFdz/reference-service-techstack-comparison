@@ -5,17 +5,15 @@ name: performance-tester-dotnet
 
 on:
   push:
-    branches: [rewrite/dotnet, main]
+    branches: [main]
     paths:
       - performance-tester-dotnet/**
       - implementations/dotnet9.events/** # referenced by the orchestration integration tests
       - .github/workflows/performance-tester-dotnet.yml
+  # Every pull request, unfiltered: main requires this check, and a path-filtered workflow that doesn't run leaves a
+  # required check pending forever.
   pull_request:
-    branches: [rewrite/dotnet, main]
-    paths:
-      - performance-tester-dotnet/**
-      - implementations/dotnet9.events/**
-      - .github/workflows/performance-tester-dotnet.yml
+    branches: [main]
   workflow_dispatch:
 
 permissions:

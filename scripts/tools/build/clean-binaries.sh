@@ -152,7 +152,7 @@ cd ../..
 echo ""
 
 # Java25quarkusgraal service
-echo "☕ Cleaning Java 25 Quarkus GraalVM service (Experimental)..."
+echo "☕ Cleaning Java 25 Quarkus GraalVM service..."
 cd implementations/java25quarkusgraal
 safe_remove "target" "target directory"
 cd ../..
