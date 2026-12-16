@@ -109,7 +109,7 @@ SERVICES TESTED:
     9. Java 21 Quarkus GraalVM (port 8096)
    10. Java 25 Spring Boot (port 8101)
    11. Java 25 Spring Boot GraalVM (port 8102)
-   12. Java 25 Quarkus GraalVM (port 8103) [Experimental]
+   12. Java 25 Quarkus GraalVM (port 8103)
 
 EOF
 }
@@ -758,34 +758,32 @@ main() {
 
     # Build Java 25 Quarkus GraalVM
     if [ "$GRAAL_MODE" = "native" ]; then
-        log_section "Building Java 25 Quarkus GraalVM Native Binary (Experimental)"
+        log_section "Building Java 25 Quarkus GraalVM Native Binary"
         if [ -d "$ROOT_DIR/implementations/java25quarkusgraal" ]; then
             log_info "Using Java 25 ($JAVA_25_VERSION)"
             cd "$ROOT_DIR/implementations/java25quarkusgraal"
             log_info "Building Java 25 Quarkus GraalVM native binary (this will take ~5 minutes)..."
-            log_warn "Java 25 is not officially supported by Quarkus - may have warnings"
-            mise exec "java@$JAVA_25_VERSION" -- mvn package -Pnative -q -DskipTests -Dnet.bytebuddy.experimental=true
+            mise exec "java@$JAVA_25_VERSION" -- mvn package -Pnative -q -DskipTests
             log_success "Java 25 Quarkus GraalVM native binary built successfully"
         fi
 
-        # 8. Java 25 Quarkus GraalVM (fast startup with native executable) [Experimental]
+        # 8. Java 25 Quarkus GraalVM (fast startup with native executable)
         run_test "java25QuarkusReferenceService" 8103 \
             "./target/java25QuarkusReferenceService-runner" \
             "$ROOT_DIR/implementations/java25quarkusgraal" \
             "$MAX_SERVICE_STARTUP_WAIT"
         delete_queue "$QUEUE_NAME_JAVA25_QUARKUS_GRAAL" || true
     else
-        log_section "Building Java 25 Quarkus GraalVM JAR (Experimental)"
+        log_section "Building Java 25 Quarkus GraalVM JAR"
         if [ -d "$ROOT_DIR/implementations/java25quarkusgraal" ]; then
             log_info "Using Java 25 ($JAVA_25_VERSION)"
             cd "$ROOT_DIR/implementations/java25quarkusgraal"
             log_info "Building Java 25 Quarkus GraalVM JAR (quick mode)..."
-            log_warn "Java 25 is not officially supported by Quarkus - may have warnings"
-            mise exec "java@$JAVA_25_VERSION" -- mvn clean package -q -DskipTests -Dnet.bytebuddy.experimental=true
+            mise exec "java@$JAVA_25_VERSION" -- mvn clean package -q -DskipTests
             log_success "Java 25 Quarkus GraalVM JAR built successfully"
         fi
 
-        # 8. Java 25 Quarkus GraalVM (running on JVM for quick testing) [Experimental]
+        # 8. Java 25 Quarkus GraalVM (running on JVM for quick testing)
         run_test "java25QuarkusReferenceService" 8103 \
             "mise exec java@$JAVA_25_VERSION -- java -jar target/java25QuarkusReferenceService.jar" \
             "$ROOT_DIR/implementations/java25quarkusgraal" \

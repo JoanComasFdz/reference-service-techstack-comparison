@@ -150,8 +150,6 @@ This comparison prioritizes **fairness over performance**:
 - `implementations/java25.events/` - Shared Java 25 event models
 - `implementations/dotnet9.events/` - Shared .NET event models
 
-⚠️ **Note**: Java 25 Quarkus is experimental - Quarkus does not officially support Java 25 yet.
-
 ## Key Architectural Differences
 
 ### .NET 9 AOT - Raw SQL
@@ -290,7 +288,7 @@ mise exec java@25 -- java -version
 │   ├── java21springboot/        # Spring Boot on JVM
 │   ├── java21springbootgraal/   # Spring Boot + GraalVM Native
 │   ├── java25.events/           # Shared Java 25 event models
-│   ├── java25quarkusgraal/      # Quarkus + GraalVM Native (experimental)
+│   ├── java25quarkusgraal/      # Quarkus + GraalVM Native
 │   ├── java25springboot/        # Spring Boot on JVM
 │   ├── java25springbootgraal/   # Spring Boot + GraalVM Native
 │   ├── python/                  # Python 3.13+ + SQLAlchemy + pika
@@ -330,7 +328,7 @@ mise exec java@25 -- java -version
   │   ├── rust/                    [1.6 GB] ████████████████
   │   ├── java/                    [1.3 GB] █████████████
   │   │   ├── graalvm-jdk-21.0.2/  [~650 MB] (with Native Image)
-  │   │   └── graalvm-jdk-25.0.1/  [~650 MB] (with Native Image)
+  │   │   └── graalvm-jdk-25.0.2/  [~650 MB] (with Native Image)
   │   ├── dotnet/                  [578 MB] ██████
   │   ├── python/                  [330 MB] ███
   │   ├── go/                      [269 MB] ███
