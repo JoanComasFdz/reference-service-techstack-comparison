@@ -30,7 +30,7 @@ This is a comprehensive performance comparison of **11 identical microservice im
 ├── java25.events/         # Shared Java 25 event models library
 ├── java25springboot/      # Spring Boot on JVM (port 8101)
 ├── java25springbootgraal/ # Spring Boot + GraalVM Native (port 8102)
-├── java25quarkusgraal/    # Quarkus + GraalVM Native (port 8103, experimental)
+├── java25quarkusgraal/    # Quarkus + GraalVM Native (port 8103)
 ├── python/                # Python 3.13+ + SQLAlchemy + pika (port 8099)
 └── rust/                  # Rust + Actix-web + SeaORM (port 8100)
 
@@ -550,7 +550,7 @@ mise list
 mise list java
 # Expected output:
 # java    graalvm-jdk-21.0.2  ~/.local/share/mise/installs/java/graalvm-jdk-21.0.2
-# java    graalvm-jdk-25.0.1  ~/.local/share/mise/installs/java/graalvm-jdk-25.0.1
+# java    graalvm-jdk-25.0.2  ~/.local/share/mise/installs/java/graalvm-jdk-25.0.2
 ```
 
 **How the Scripts Work (mise exec):**
@@ -642,7 +642,7 @@ Each implementation has a dedicated port:
 - 8100: Rust
 - 8101: Java 25 Spring Boot JVM
 - 8102: Java 25 Spring Boot GraalVM
-- 8103: Java 25 Quarkus GraalVM (experimental)
+- 8103: Java 25 Quarkus GraalVM
 
 ## Docker Services
 

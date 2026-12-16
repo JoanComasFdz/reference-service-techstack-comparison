@@ -179,7 +179,7 @@ __  ____  __  _____   ___  __ ____  ______
  --/ __ \/ / / / _ | / _ \/ //_/ / / / __/
  -/ /_/ / /_/ / __ |/ , _/ ,< / /_/ /\ \
 --\___\_\____/_/ |_/_/|_/_/|_|\____/___/
-INFO  [io.quarkus] (main) java21QuarkusGraalReferenceService 1.0.0 native (powered by Quarkus 3.16.3) started in 0.052s
+INFO  [io.quarkus] (main) java21QuarkusGraalReferenceService 1.0.0 native (powered by Quarkus 3.35.4) started in 0.052s
 INFO  [io.quarkus] (main) Profile prod activated.
 INFO  [io.quarkus] (main) Installed features: [cdi, hibernate-orm, hibernate-orm-panache, jdbc-postgresql, narayana-jta, rest, rest-jackson, smallrye-context-propagation, smallrye-reactive-messaging, smallrye-reactive-messaging-rabbitmq]
 ```
