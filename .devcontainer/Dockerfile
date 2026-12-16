@@ -53,7 +53,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 # .NET's native dependencies (ICU, OpenSSL).
 ENV DOTNET_ROOT=/usr/share/dotnet
 RUN wget https://dot.net/v1/dotnet-install.sh -O /tmp/dotnet-install.sh && \
-  for channel in 11.0 10.0 9.0; do \
+  for channel in 11.0 10.0 9.0 8.0; do \
     bash /tmp/dotnet-install.sh --channel "$channel" --install-dir "$DOTNET_ROOT" || exit 1; \
   done && \
   ln -s "$DOTNET_ROOT/dotnet" /usr/bin/dotnet && \

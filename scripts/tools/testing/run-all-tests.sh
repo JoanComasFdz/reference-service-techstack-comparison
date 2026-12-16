@@ -37,9 +37,9 @@ DOTNET_TESTER_BIN="$DOTNET_TESTER_DIR/bin/Release/net11.0/performance-tester"
 QUEUE_NAME_BUN="bun"
 # .NET: one JIT and one Native AOT implementation per version, implementations/dotnet<v> and dotnet<v>aot.
 # Their queues are named dotnet<v> and dotnet<v>aot.
-DOTNET_VERSIONS=(9 10 11)
-declare -A DOTNET_JIT_PORTS=([9]=8092 [10]=8104 [11]=8106)
-declare -A DOTNET_AOT_PORTS=([9]=8093 [10]=8105 [11]=8107)
+DOTNET_VERSIONS=(8 9 10 11)
+declare -A DOTNET_JIT_PORTS=([8]=8108 [9]=8092 [10]=8104 [11]=8106)
+declare -A DOTNET_AOT_PORTS=([8]=8109 [9]=8093 [10]=8105 [11]=8107)
 QUEUE_NAME_GO="go"
 QUEUE_NAME_PYTHON="pythonFastAPI"
 QUEUE_NAME_RUST="rustActix"
@@ -106,7 +106,7 @@ SERVICES TESTED:
     3. Go (port 8094)
     4. Rust (port 8100)
     5. .NET JIT and Native AOT, one pair per version:
-       .NET 9 (ports 8092 / 8093), .NET 10 (ports 8104 / 8105), .NET 11 (ports 8106 / 8107)
+       .NET 8 (ports 8108 / 8109), .NET 9 (ports 8092 / 8093), .NET 10 (ports 8104 / 8105), .NET 11 (ports 8106 / 8107)
     6. Java 21 Spring Boot (port 8097)
     7. Java 21 Spring Boot GraalVM (port 8098)
     8. Java 21 Quarkus GraalVM (port 8096)
