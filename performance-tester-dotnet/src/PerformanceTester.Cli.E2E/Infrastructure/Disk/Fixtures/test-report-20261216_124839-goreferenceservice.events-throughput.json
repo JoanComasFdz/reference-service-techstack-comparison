@@ -1,0 +1,40 @@
+{
+  "test_date": "2026-12-16 12:48:39",
+  "sampling_interval_ms": 100,
+  "samples": [
+    {
+      "timestamp": "2026-12-16T12:48:45.590093",
+      "elapsed_seconds": 5.994,
+      "total_events": 201,
+      "events_per_second": 0.39
+    },
+    {
+      "timestamp": "2026-12-16T12:48:46.090613",
+      "elapsed_seconds": 6.494,
+      "total_events": 622,
+      "events_per_second": 841.12
+    },
+    {
+      "timestamp": "2026-12-16T12:48:46.591209",
+      "elapsed_seconds": 6.995,
+      "total_events": 1044,
+      "events_per_second": 843
+    },
+    {
+      "timestamp": "2026-12-16T12:48:46.727748",
+      "elapsed_seconds": 7.131,
+      "total_events": 1200,
+      "events_per_second": 1142.53
+    }
+  ],
+  "summary": {
+    "avg_events_per_second": 706.76,
+    "peak_events_per_second": 1142.53,
+    "min_events_per_second": 0.39,
+    "std_dev_events_per_second": 491.76,
+    "cv_events_per_second": 69.6,
+    "avg_response_time_ms": 1.415,
+    "total_samples": 4,
+    "total_events": 1200
+  }
+}

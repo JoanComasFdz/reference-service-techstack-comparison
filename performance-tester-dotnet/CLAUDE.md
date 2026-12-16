@@ -109,7 +109,7 @@ PerformanceTester.sln (25 projects)
 │
 └── Phase 5: CLI
     ├── PerformanceTester.Cli/                     # Command-line interface (test + compare)
-    └── PerformanceTester.Cli.Tests/
+    └── PerformanceTester.Cli.E2E/                 # Runs the real CLI end to end (see its E2E-TEST-CODE-RULES.md)
 ```
 
 ### Project Dependencies
@@ -286,7 +286,7 @@ var metrics = await publisher.PublishEventsAsync(count: 1000);
 - System.CommandLine for argument parsing
 - Serilog for structured logging with progress-aware console sink
 - Host builder wiring all services together
-- `PerformanceTester.Cli.Tests` - Unit tests for CLI components
+- `PerformanceTester.Cli.E2E` - End-to-end scenarios running the real CLI against a fake reference service (rules: `src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md`)
 
 ## Common Development Tasks
 

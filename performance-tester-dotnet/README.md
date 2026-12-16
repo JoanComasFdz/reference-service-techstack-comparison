@@ -63,6 +63,24 @@ dotnet test
 - Docker (for Testcontainers)
 - Docker must be running before executing tests
 
+## CLI configuration
+
+The `performance-tester` CLI reads where RabbitMQ and PostgreSQL are from environment variables. A `PERFTEST_`
+variable wins over the same variable without the prefix (which the reference services share).
+
+| Variable | Default |
+|----------|---------|
+| `PERFTEST_POSTGRES_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `_DB` | `localhost` / `5432` / `admin` / `admin` / `postgres` |
+| `PERFTEST_RABBITMQ_HOST` / `_PORT` / `_USER` / `_PASS` | `localhost` / `5672` / `admin` / `admin` |
+| `PERFTEST_RABBITMQ_VHOST` | `/` (the CLI purges every queue of this vhost before it measures) |
+| `PERFTEST_RABBITMQ_CONTAINER` / `PERFTEST_POSTGRES_CONTAINER` | `performancetest-rabbitmq` / `performancetest-postgres` |
+
+`test --rabbitmq-container` and `--postgres-container` override the container variables for one run: the
+containers they name are the ones monitored and reported. `compare` needs none of this: it only reads report files.
+
+The CLI's end-to-end tests (`src/PerformanceTester.Cli.E2E`, rules in its `E2E-TEST-CODE-RULES.md`) run the real
+executable against a fake reference service and the test containers: `dotnet test src/PerformanceTester.Cli.E2E`.
+
 ## Key Design Decisions
 
 ### Container Lifecycle

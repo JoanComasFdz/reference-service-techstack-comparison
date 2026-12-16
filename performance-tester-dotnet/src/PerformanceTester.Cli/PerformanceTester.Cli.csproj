@@ -11,10 +11,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="PerformanceTester.Cli.Tests" />
-  </ItemGroup>
-
-  <ItemGroup>
     <!-- CLI Parsing -->
     <PackageReference Include="System.CommandLine" Version="3.0.1" />
 

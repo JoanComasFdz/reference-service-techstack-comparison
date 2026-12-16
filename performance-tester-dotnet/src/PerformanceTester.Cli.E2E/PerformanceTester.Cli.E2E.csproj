@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- End-to-end tests of the performance-tester CLI: each scenario runs the real executable, as a user does in a
+       terminal, against a fake reference service and the shared RabbitMQ/PostgreSQL test containers.
+       Its own code rules: E2E-TEST-CODE-RULES.md. -->
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="10.1.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="JoanComasFdz.AssertingThat" Version="1.0.0" />
+    <PackageReference Include="Dunet" Version="1.16.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>compile; runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="CloudNative.CloudEvents.SystemTextJson" Version="2.9.0" />
+    <PackageReference Include="Npgsql" Version="11.0.0" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.3.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PerformanceTester.IntegrationTesting\PerformanceTester.IntegrationTesting.csproj" />
+    <!-- Built before the scenarios run them; never referenced as an assembly: a scenario only runs the executable. -->
+    <ProjectReference Include="..\PerformanceTester.Cli\PerformanceTester.Cli.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Where the CLI under test is built, read by Shell/PerformanceTesterCli. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>PerformanceTesterCliPath</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)..\PerformanceTester.Cli\bin\$(Configuration)\$(TargetFramework)\performance-tester.dll</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Xunit.Abstractions" />
+    <Using Include="JoanComasFdz.AssertingThat" />
+    <Using Include="PerformanceTester.Cli.E2E.Infrastructure" />
+    <Using Include="PerformanceTester.Cli.E2E.Infrastructure.Vocabulary" />
+    <Using Include="PerformanceTester.Cli.E2E.Infrastructure.Shell" />
+    <Using Include="PerformanceTester.Cli.E2E.Infrastructure.Fakes" />
+    <Using Include="PerformanceTester.Cli.E2E.Infrastructure.Disk" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The scenarios' own code, which ScenarioShapeTests reads. -->
+    <EmbeddedResource Include="Scenarios/**/*.cs" LogicalName="Scenarios/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- A finished test run's reports, for the compare scenarios' "the results folder has reports". -->
+    <EmbeddedResource Include="Infrastructure/Disk/Fixtures/*.json" LogicalName="Fixtures/%(Filename)%(Extension)" />
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

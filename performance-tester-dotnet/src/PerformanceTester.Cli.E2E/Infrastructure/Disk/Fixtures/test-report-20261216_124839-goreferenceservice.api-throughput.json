@@ -1,0 +1,46 @@
+{
+  "test_date": "2026-12-16 12:48:39",
+  "sampling_interval_ms": 100,
+  "samples": [
+    {
+      "timestamp": "2026-12-16T12:48:47.824044",
+      "elapsed_seconds": 8.228,
+      "total_calls": 1188,
+      "calls_per_second": 1139.01
+    },
+    {
+      "timestamp": "2026-12-16T12:48:48.824353",
+      "elapsed_seconds": 9.228,
+      "total_calls": 2376,
+      "calls_per_second": 1187.63
+    },
+    {
+      "timestamp": "2026-12-16T12:48:49.824017",
+      "elapsed_seconds": 10.228,
+      "total_calls": 3622,
+      "calls_per_second": 1246.42
+    },
+    {
+      "timestamp": "2026-12-16T12:48:50.824118",
+      "elapsed_seconds": 11.228,
+      "total_calls": 4756,
+      "calls_per_second": 1133.89
+    },
+    {
+      "timestamp": "2026-12-16T12:48:51.824233",
+      "elapsed_seconds": 12.228,
+      "total_calls": 5985,
+      "calls_per_second": 1228.86
+    }
+  ],
+  "summary": {
+    "avg_calls_per_second": 1187.16,
+    "peak_calls_per_second": 1246.42,
+    "min_calls_per_second": 1133.89,
+    "std_dev_calls_per_second": 51.01,
+    "cv_calls_per_second": 4.3,
+    "avg_response_time_ms": 0.842,
+    "total_samples": 5,
+    "total_calls": 5985
+  }
+}
