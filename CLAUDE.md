@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a comprehensive performance comparison of **11 identical microservice implementations** across different programming languages, frameworks, and runtime configurations. Each service follows an identical specification to enable fair, apples-to-apples comparison of framework efficiency, resource usage, and developer experience.
+This is a comprehensive performance comparison of **16 identical microservice implementations** across different programming languages, frameworks, and runtime configurations. Each service follows an identical specification to enable fair, apples-to-apples comparison of framework efficiency, resource usage, and developer experience.
 
 **Core Reference Service Specification:**
 - Consumes events from RabbitMQ (`instrument.status.changed`)
@@ -22,6 +22,12 @@ This is a comprehensive performance comparison of **11 identical microservice im
 ├── dotnet9/               # .NET 9 with EF Core (port 8092)
 ├── dotnet9.events/        # Shared .NET event models library
 ├── dotnet9aot/            # .NET 9 Native AOT with raw SQL (port 8093)
+├── dotnet10/              # .NET 10 with EF Core (port 8104)
+├── dotnet10.events/       # Shared .NET 10 event models library
+├── dotnet10aot/           # .NET 10 Native AOT with raw SQL (port 8105)
+├── dotnet11/              # .NET 11 with EF Core (port 8106)
+├── dotnet11.events/       # Shared .NET 11 event models library
+├── dotnet11aot/           # .NET 11 Native AOT with raw SQL (port 8107)
 ├── go/                    # Go 1.23 + GORM (port 8094)
 ├── java21.events/         # Shared Java 21 event models library
 ├── java21quarkusgraal/    # Quarkus + GraalVM Native (port 8096)
@@ -84,6 +90,8 @@ bun install                    # Install dependencies (Prisma)
 bunx prisma generate           # Generate Prisma client
 bun build --compile index.ts --outfile bunReferenceService
 ```
+
+Every .NET version builds the same way, in `implementations/dotnet<v>` (JIT) and `implementations/dotnet<v>aot` (Native AOT); .NET 9 shown.
 
 **.NET 9 JIT:**
 ```bash
@@ -643,6 +651,10 @@ Each implementation has a dedicated port:
 - 8101: Java 25 Spring Boot JVM
 - 8102: Java 25 Spring Boot GraalVM
 - 8103: Java 25 Quarkus GraalVM
+- 8104: .NET 10 JIT
+- 8105: .NET 10 AOT
+- 8106: .NET 11 JIT
+- 8107: .NET 11 AOT
 
 ## Docker Services
 

@@ -47,14 +47,15 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
 # Using official distroless image for reliability and reproducibility
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
-# Install .NET SDKs: 9 for implementations/dotnet9*, 11 for performance-tester-dotnet.
-# Both go into one /usr/share/dotnet root so one `dotnet` host sees both. Installed with Microsoft's
+# Install .NET SDKs: one per benchmarked .NET version (implementations/dotnet<v>*); 11 also builds
+# performance-tester-dotnet. All go into one /usr/share/dotnet root so one `dotnet` host sees them all. Installed with Microsoft's
 # dotnet-install script rather than its apt repository, which is per Debian release; the base image already has
 # .NET's native dependencies (ICU, OpenSSL).
 ENV DOTNET_ROOT=/usr/share/dotnet
 RUN wget https://dot.net/v1/dotnet-install.sh -O /tmp/dotnet-install.sh && \
-  bash /tmp/dotnet-install.sh --channel 11.0 --install-dir "$DOTNET_ROOT" && \
-  bash /tmp/dotnet-install.sh --channel 9.0 --install-dir "$DOTNET_ROOT" && \
+  for channel in 11.0 10.0 9.0; do \
+    bash /tmp/dotnet-install.sh --channel "$channel" --install-dir "$DOTNET_ROOT" || exit 1; \
+  done && \
   ln -s "$DOTNET_ROOT/dotnet" /usr/bin/dotnet && \
   rm /tmp/dotnet-install.sh
 
