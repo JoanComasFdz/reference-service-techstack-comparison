@@ -1,0 +1,58 @@
+{
+  "test_date": "2026-12-16 12:48:39",
+  "container_info": {
+    "name": "performancetest-rabbitmq",
+    "id": "unknown"
+  },
+  "samples": [
+    {
+      "timestamp": "2026-12-16T12:48:45.576246",
+      "elapsed_seconds": 5.98,
+      "cpu_percent": 0.43,
+      "memory_mb": 168.79
+    },
+    {
+      "timestamp": "2026-12-16T12:48:46.585212",
+      "elapsed_seconds": 6.989,
+      "cpu_percent": 49.72,
+      "memory_mb": 186.65
+    },
+    {
+      "timestamp": "2026-12-16T12:48:47.589585",
+      "elapsed_seconds": 7.993,
+      "cpu_percent": 7.98,
+      "memory_mb": 186.2
+    },
+    {
+      "timestamp": "2026-12-16T12:48:48.595118",
+      "elapsed_seconds": 8.999,
+      "cpu_percent": 0.48,
+      "memory_mb": 185.26
+    },
+    {
+      "timestamp": "2026-12-16T12:48:49.601375",
+      "elapsed_seconds": 10.005,
+      "cpu_percent": 0.83,
+      "memory_mb": 183.54
+    },
+    {
+      "timestamp": "2026-12-16T12:48:50.607084",
+      "elapsed_seconds": 11.011,
+      "cpu_percent": 0.55,
+      "memory_mb": 181.25
+    },
+    {
+      "timestamp": "2026-12-16T12:48:51.611372",
+      "elapsed_seconds": 12.015,
+      "cpu_percent": 90.83,
+      "memory_mb": 229.39
+    }
+  ],
+  "summary": {
+    "avg_cpu_percent": 21.55,
+    "peak_cpu_percent": 90.83,
+    "avg_memory_mb": 188.73,
+    "peak_memory_mb": 229.39,
+    "total_samples": 7
+  }
+}

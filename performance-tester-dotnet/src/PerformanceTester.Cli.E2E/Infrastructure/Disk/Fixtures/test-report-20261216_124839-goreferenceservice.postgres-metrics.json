@@ -1,0 +1,58 @@
+{
+  "test_date": "2026-12-16 12:48:39",
+  "container_info": {
+    "name": "performancetest-postgres",
+    "id": "unknown"
+  },
+  "samples": [
+    {
+      "timestamp": "2026-12-16T12:48:45.577394",
+      "elapsed_seconds": 5.981,
+      "cpu_percent": 0.03,
+      "memory_mb": 273.34
+    },
+    {
+      "timestamp": "2026-12-16T12:48:46.586378",
+      "elapsed_seconds": 6.99,
+      "cpu_percent": 27.06,
+      "memory_mb": 273.54
+    },
+    {
+      "timestamp": "2026-12-16T12:48:47.592959",
+      "elapsed_seconds": 7.997,
+      "cpu_percent": 28.45,
+      "memory_mb": 273.52
+    },
+    {
+      "timestamp": "2026-12-16T12:48:48.598354",
+      "elapsed_seconds": 9.002,
+      "cpu_percent": 27.57,
+      "memory_mb": 273.65
+    },
+    {
+      "timestamp": "2026-12-16T12:48:49.602925",
+      "elapsed_seconds": 10.007,
+      "cpu_percent": 27.03,
+      "memory_mb": 273.61
+    },
+    {
+      "timestamp": "2026-12-16T12:48:50.607802",
+      "elapsed_seconds": 11.011,
+      "cpu_percent": 27.19,
+      "memory_mb": 273.93
+    },
+    {
+      "timestamp": "2026-12-16T12:48:51.613257",
+      "elapsed_seconds": 12.017,
+      "cpu_percent": 24.31,
+      "memory_mb": 273.56
+    }
+  ],
+  "summary": {
+    "avg_cpu_percent": 23.09,
+    "peak_cpu_percent": 28.45,
+    "avg_memory_mb": 273.59,
+    "peak_memory_mb": 273.93,
+    "total_samples": 7
+  }
+}

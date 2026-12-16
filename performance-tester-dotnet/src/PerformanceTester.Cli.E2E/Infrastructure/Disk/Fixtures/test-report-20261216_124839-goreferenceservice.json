@@ -1,0 +1,62 @@
+{
+  "test_date": "2026-12-16 12:48:39",
+  "total_runtime_seconds": 12.297,
+  "system": {
+    "os": "Linux",
+    "os_release": "Ubuntu 24.04.5 LTS",
+    "os_version": "Unix 6.18.44.2641",
+    "cpu": {
+      "model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+      "logical_processors": 4,
+      "physical_processors": 1,
+      "speed_mhz": 2100
+    },
+    "ram": {
+      "total_gb": 15.71
+    },
+    "disks": []
+  },
+  "phase_timestamps": {
+    "phase1_start": 5.983,
+    "phase1_end": 6.024,
+    "phase2_start": 5.983,
+    "phase2_end": 7.131,
+    "phase3_start": 7.134,
+    "phase3_end": 12.296
+  },
+  "monitored_process": {
+    "name": "goReferenceService",
+    "pid": 19706,
+    "port": 8094
+  },
+  "configuration": {
+    "num_events": 1000,
+    "api_duration": "5s",
+    "api_concurrent_workers": 1,
+    "rabbitmq_exchange": "referenceservice.comparison",
+    "consumer_queue": "instrument-status-changed",
+    "api_endpoint": "http://localhost:8094/kpi",
+    "publish_event_type": "com.referenceservice.instrument.status.changed",
+    "consume_event_type": "com.referenceservice.instrumentstatus.kpi.updated"
+  },
+  "results": {
+    "phase1_publish": {
+      "duration_seconds": 0.04,
+      "throughput_events_per_sec": 24879.83
+    },
+    "phase2_consume": {
+      "duration_seconds": 1.148,
+      "throughput_events_per_sec": 871.08
+    },
+    "phase3_api": {
+      "duration_seconds": 5.083,
+      "total_requests": 5987,
+      "throughput_calls_per_sec": 1177.75,
+      "success_count": 5987,
+      "success_percentage": 100,
+      "error_count": 0,
+      "error_percentage": 0,
+      "was_aborted": false
+    }
+  }
+}

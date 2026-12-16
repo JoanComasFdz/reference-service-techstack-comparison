@@ -1,0 +1,82 @@
+# Builds and tests the .NET performance tester (performance-tester-dotnet/):
+# formatting, a warning-free build, the unit and integration tests (RabbitMQ and PostgreSQL in Testcontainers),
+# and the CLI's end-to-end scenarios (the real CLI, k6 included).
+name: performance-tester-dotnet
+
+on:
+  push:
+    branches: [rewrite/dotnet, main]
+    paths:
+      - performance-tester-dotnet/**
+      - implementations/dotnet9.events/** # referenced by the orchestration integration tests
+      - .github/workflows/performance-tester-dotnet.yml
+  pull_request:
+    branches: [rewrite/dotnet, main]
+    paths:
+      - performance-tester-dotnet/**
+      - implementations/dotnet9.events/**
+      - .github/workflows/performance-tester-dotnet.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  K6_NO_USAGE_REPORT: "true"
+
+defaults:
+  run:
+    working-directory: performance-tester-dotnet/src
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # SDK 11 builds the tester (pinned by global.json). SDK 9 builds implementations/dotnet9.events, which the
+      # orchestration integration tests reference.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: performance-tester-dotnet/global.json
+          dotnet-version: 9.0.x
+
+      # k6 runs the API load tests; lsof finds the service listening on a port.
+      - name: Install k6 and lsof
+        run: |
+          curl -fsSL https://dl.k6.io/key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/k6-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" \
+            | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install -y k6 lsof
+          k6 version
+
+      - name: Restore
+        run: dotnet restore PerformanceTester.sln
+
+      - name: Check formatting
+        run: dotnet format PerformanceTester.sln --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build PerformanceTester.sln --no-restore --configuration Release
+
+      - name: Test
+        run: >-
+          dotnet test PerformanceTester.sln --no-build --configuration Release
+          --logger "trx;LogFilePrefix=results"
+          --results-directory ${{ github.workspace }}/test-results
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: ${{ github.workspace }}/test-results
+          if-no-files-found: ignore

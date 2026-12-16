@@ -1,0 +1,86 @@
+using System.Reflection;
+using Xunit.Abstractions;
+
+namespace PerformanceTester.Cli.E2E.Infrastructure.Shell;
+
+/// <summary>
+/// The performance-tester CLI in the terminal: the user runs it, waits until it finishes, and reads what it showed.
+/// One class per part of its output the user reads.
+/// </summary>
+public sealed class PerformanceTesterCli : IAsyncDisposable
+{
+    private static readonly string s_cliPath = typeof(PerformanceTesterCli).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(attribute => attribute.Key == "PerformanceTesterCliPath").Value!;
+
+    // `dotnet test` tells its test host where the dotnet it runs on is.
+    private static readonly string s_dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
+
+    private readonly string _currentFolder;
+    private readonly IReadOnlyDictionary<string, string> _environment;
+    private readonly ITestOutputHelper _output;
+    private CliRun? _run;
+
+    internal PerformanceTesterCli(string currentFolder, IReadOnlyDictionary<string, string> environment, ITestOutputHelper output)
+    {
+        _currentFolder = currentFolder;
+        _environment = environment;
+        _output = output;
+        Help = new Help(FinishedRun);
+        ConfigurationTable = new ConfigurationTable(FinishedRun);
+        ResultsTable = new ResultsTable(FinishedRun);
+        Messages = new Messages(FinishedRun);
+        Exit = new Exit(FinishedRun);
+    }
+
+    /// <summary>The help a command (or the tool) prints for <c>--help</c>.</summary>
+    public Help Help { get; }
+
+    /// <summary>"=== Performance Test Configuration ===": what <c>test</c> is about to run.</summary>
+    public ConfigurationTable ConfigurationTable { get; }
+
+    /// <summary>"=== Test Results ===": what <c>test</c> measured.</summary>
+    public ResultsTable ResultsTable { get; }
+
+    /// <summary>The [OK], [WARN] and [ERROR] lines, and the log's errors.</summary>
+    public Messages Messages { get; }
+
+    /// <summary>How the CLI ended: its exit code.</summary>
+    public Exit Exit { get; }
+
+    /// <summary>Types <c>performance-tester &lt;command&gt; &lt;options&gt;</c> and presses Enter.</summary>
+    public Task RunAsync(Command command, params Option[] options) =>
+        StartAsync([command.ToShownText(), .. options.SelectMany(option => option.ToArguments())]);
+
+    /// <summary>Types <c>performance-tester &lt;options&gt;</c>, with no command, and presses Enter.</summary>
+    public Task RunAsync(params Option[] options) =>
+        StartAsync(options.SelectMany(option => option.ToArguments()));
+
+    /// <summary>Waits until the CLI exits and the prompt is back.</summary>
+    public Task WaitUntilFinishedAsync() =>
+        (_run ?? throw new InvalidOperationException("The CLI wasn't run.")).WaitUntilFinishedAsync();
+
+    private async Task StartAsync(IEnumerable<string> arguments)
+    {
+        if (_run is not null)
+        {
+            await _run.DisposeAsync();
+        }
+
+        _run = CliRun.Start(s_dotnet, s_cliPath, arguments, _currentFolder, _environment, _output);
+    }
+
+    // Snapshots don't wait: a scenario waits until the CLI finished before it reads.
+    private CliRun FinishedRun() =>
+        _run is { HasFinished: true } run
+            ? run
+            : throw new InvalidOperationException("Read before the CLI finished: wait with WaitUntilFinishedAsync() first.");
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_run is not null)
+        {
+            await _run.DisposeAsync();
+        }
+    }
+}
