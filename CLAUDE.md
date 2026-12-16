@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a comprehensive performance comparison of **18 identical microservice implementations** across different programming languages, frameworks, and runtime configurations. Each service follows an identical specification to enable fair, apples-to-apples comparison of framework efficiency, resource usage, and developer experience.
+This is a comprehensive performance comparison of **19 identical microservice implementations** across different programming languages, frameworks, and runtime configurations. Each service follows an identical specification to enable fair, apples-to-apples comparison of framework efficiency, resource usage, and developer experience.
 
 **Core Reference Service Specification:**
 - Consumes events from RabbitMQ (`instrument.status.changed`)
@@ -31,6 +31,8 @@ This is a comprehensive performance comparison of **18 identical microservice im
 ├── dotnet8/               # .NET 8 with EF Core (port 8108)
 ├── dotnet8.events/        # Shared .NET 8 event models library
 ├── dotnet8aot/            # .NET 8 Native AOT with raw SQL (port 8109)
+├── dotnet7/               # .NET 7 with EF Core (port 8110)
+├── dotnet7.events/        # Shared .NET 7 event models library
 ├── go/                    # Go 1.23 + GORM (port 8094)
 ├── java21.events/         # Shared Java 21 event models library
 ├── java21quarkusgraal/    # Quarkus + GraalVM Native (port 8096)
@@ -660,6 +662,7 @@ Each implementation has a dedicated port:
 - 8107: .NET 11 AOT
 - 8108: .NET 8 JIT
 - 8109: .NET 8 AOT
+- 8110: .NET 7 JIT
 
 ## Docker Services
 

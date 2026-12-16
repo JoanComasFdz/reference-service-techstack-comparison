@@ -29,6 +29,9 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet8_db')\gexec
 SELECT 'CREATE DATABASE dotnet8aot_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet8aot_db')\gexec
 
+SELECT 'CREATE DATABASE dotnet7_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet7_db')\gexec
+
 SELECT 'CREATE DATABASE python_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'python_db')\gexec
 

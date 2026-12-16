@@ -4,7 +4,7 @@
 [![Languages](https://img.shields.io/badge/languages-6-orange.svg)]()
 [![Implementations](https://img.shields.io/badge/tech%20stacks-12-green.svg)]()
 
-A comprehensive performance comparison of identical microservice implementations across 18 different tech stacks, frameworks, and runtime configurations. Each implementation follows the same specification to enable fair, apples-to-apples comparison of framework efficiency, resource usage, and developer experience.
+A comprehensive performance comparison of identical microservice implementations across 19 different tech stacks, frameworks, and runtime configurations. Each implementation follows the same specification to enable fair, apples-to-apples comparison of framework efficiency, resource usage, and developer experience.
 
 ## Overview
 
@@ -149,6 +149,7 @@ This comparison prioritizes **fairness over performance**:
 | **.NET 11 AOT** | Native AOT | 8107 | `implementations/dotnet11aot/` |
 | **.NET 8** | JIT | 8108 | `implementations/dotnet8/` |
 | **.NET 8 AOT** | Native AOT | 8109 | `implementations/dotnet8aot/` |
+| **.NET 7** | JIT | 8110 | `implementations/dotnet7/` |
 
 **Shared Libraries:**
 
@@ -231,7 +232,7 @@ For a completely automated experience from zero to test results:
 
 1. Installs all tools and runtimes (mise, Java 21/25, Go, Rust, .NET, Bun, Python, k6)
 2. Verifies the installation
-3. Builds all 18 service implementations
+3. Builds all 19 service implementations
 4. Runs comprehensive performance tests
 5. Generates comparison reports
 
@@ -297,6 +298,8 @@ mise exec java@25 -- java -version
 │   ├── dotnet8/                 # .NET 8 with EF Core
 │   ├── dotnet8.events/          # Shared .NET 8 event models
 │   ├── dotnet8aot/              # .NET 8 Native AOT with raw SQL
+│   ├── dotnet7/                 # .NET 7 with EF Core
+│   ├── dotnet7.events/          # Shared .NET 7 event models
 │   ├── go/                      # Go 1.23 + GORM
 │   ├── java21.events/           # Shared Java 21 event models
 │   ├── java21quarkusgraal/      # Quarkus + GraalVM Native

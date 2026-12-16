@@ -222,7 +222,7 @@ test_java25_quarkus() {
 }
 
 # .NET: one JIT and one Native AOT implementation per version, implementations/dotnet<v> and dotnet<v>aot
-DOTNET_VERSIONS=(8 9 10 11)
+DOTNET_VERSIONS=(7 8 9 10 11)
 
 # Test .NET <v> (JIT): implementations/dotnet<v>
 test_dotnet() {
@@ -412,7 +412,10 @@ main() {
     local dotnet_version
     for dotnet_version in "${DOTNET_VERSIONS[@]}"; do
         test_dotnet "$dotnet_version"
-        test_dotnet_aot "$dotnet_version"
+        # .NET 7 has no Native AOT implementation (ASP.NET Core AOT needs .NET 8+)
+        if [[ -d "$ROOT_DIR/implementations/dotnet${dotnet_version}aot" ]]; then
+            test_dotnet_aot "$dotnet_version"
+        fi
     done
     test_go
     test_rust

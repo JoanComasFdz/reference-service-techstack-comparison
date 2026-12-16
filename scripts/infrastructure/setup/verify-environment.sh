@@ -315,7 +315,7 @@ check_mise_tools() {
 
     # Check .NET (managed by mise)
     # One SDK per benchmarked .NET version (implementations/dotnet<v>*); SDK 11 also builds performance-tester-dotnet
-    local dotnet_majors="8 9 10 11"
+    local dotnet_majors="7 8 9 10 11"
     print_info "Checking .NET SDKs $dotnet_majors..."
     if command -v dotnet &> /dev/null; then
         local sdks
