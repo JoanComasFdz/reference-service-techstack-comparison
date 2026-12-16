@@ -52,6 +52,9 @@ internal sealed partial class K6Executor
             CreateNoWindow = true
         };
 
+        // k6 reports its usage to Grafana by default: a benchmark run sends nothing anywhere but the service.
+        startInfo.Environment["K6_NO_USAGE_REPORT"] = "true";
+
         using var process = new Process { StartInfo = startInfo };
         var stderrBuilder = new StringBuilder();
         var metrics = new List<K6Metric>();

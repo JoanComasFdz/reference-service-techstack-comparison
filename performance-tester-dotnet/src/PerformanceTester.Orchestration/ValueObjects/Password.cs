@@ -12,5 +12,5 @@ public sealed record Password : NonEmptyString
     public static Password FromString(string value) => new(value);
 
     /// <summary>Never expose password in logs or ToString().</summary>
-    public override string ToString() => "***";
+    protected override string Shown => "***";
 }

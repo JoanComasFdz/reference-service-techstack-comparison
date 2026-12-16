@@ -40,5 +40,7 @@ public partial record DurationValue
         };
     }
 
-    public override string ToString() => Value.ToString();
+    // Sealed: a derived record would otherwise print itself as "Name { Value = … }".
+
+    public sealed override string ToString() => Value.ToString();
 }

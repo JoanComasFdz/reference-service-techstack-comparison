@@ -15,7 +15,8 @@ public record Url
     protected Url(string value) => Value = value;
 
     /// <inheritdoc/>
-    public override string ToString() => Value;
+    // Sealed: a derived record would otherwise print itself as "Name { Value = … }".
+    public sealed override string ToString() => Value;
 
     /// <summary>
     /// Creates a derived <typeparamref name="T"/> from a raw string.

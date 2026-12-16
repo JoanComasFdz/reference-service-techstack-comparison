@@ -1,8 +1,8 @@
 using System.CommandLine;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Cli.Output;
+using PerformanceTester.Reporting;
 using PerformanceTester.Reporting.ComparisonGeneration;
 using PerformanceTester.Reporting.ReportGeneration;
 using PerformanceTester.Reporting.ValueObjects;
@@ -27,24 +27,28 @@ public static class CompareCommand
             folderOption
         };
 
-        command.SetAction((parseResult, cancellationToken) => runWithHost(async (services, ct) =>
+        command.SetAction((parseResult, cancellationToken) =>
         {
-            var consoleWriter = services.GetRequiredService<ConsoleWriter>();
+            var consoleWriter = new ConsoleWriter();
 
             var folderResult = ResultsSourceFolder.Create(parseResult.GetValue(folderOption)!);
             if (folderResult.IsFailure)
             {
                 consoleWriter.WriteError(folderResult.FailureError);
-                return 1;
+                return Task.FromResult(1);
             }
 
-            return await ExecuteAsync(
-                folderResult.SuccessValue,
-                services.GetRequiredService<ILogger<Program>>(),
-                consoleWriter,
-                services.GetRequiredService<ComparisonReportGenerator>(),
-                ct);
-        }, cancellationToken));
+            // Comparing reads report files: it needs reporting only, never RabbitMQ or PostgreSQL.
+            return runWithHost(
+                services => services.AddReporting(),
+                (services, ct) => ExecuteAsync(
+                    folderResult.SuccessValue,
+                    services.GetRequiredService<ILogger<Program>>(),
+                    consoleWriter,
+                    services.GetRequiredService<ComparisonReportGenerator>(),
+                    ct),
+                cancellationToken);
+        });
 
         return command;
     }
@@ -63,7 +67,7 @@ public static class CompareCommand
 
             if (testReports.Count == 0)
             {
-                consoleWriter.WriteWarning($"No test report files found in: {folder}");
+                consoleWriter.WriteWarning($"No test report files found in: {folder.Value}");
                 consoleWriter.WriteLine("Run 'performance-tester test' first to generate reports.");
                 return 1;
             }

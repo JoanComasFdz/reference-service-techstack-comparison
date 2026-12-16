@@ -14,8 +14,14 @@ public record NonEmptyString
     /// <summary>Initializes a new instance with the given value.</summary>
     protected NonEmptyString(string value) => Value = value;
 
-    /// <inheritdoc/>
-    public override string ToString() => Value;
+    /// <summary>
+    /// The value. Sealed: a derived record would otherwise print itself as <c>Name { Value = … }</c> in logs and
+    /// console output. A value that must not be shown overrides <see cref="Shown"/> instead.
+    /// </summary>
+    public sealed override string ToString() => Shown;
+
+    /// <summary>What <see cref="ToString"/> shows: the value, unless a derived record hides it.</summary>
+    protected virtual string Shown => Value;
 
     /// <summary>
     /// Creates a derived <typeparamref name="T"/> from a raw string.

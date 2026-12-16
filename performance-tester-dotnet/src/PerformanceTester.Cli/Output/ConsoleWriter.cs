@@ -51,14 +51,14 @@ public sealed class ConsoleWriter
         var rows = new[]
         {
             ("Events", config.EventCount.Value.ToString("N0")),
-            ("API Duration", config.ApiDuration.ToString()),
-            ("API Workers", config.ApiWorkers.ToString()),
-            ("Port", config.ServicePort.ToString()),
-            ("Database", config.DatabaseName.ToString()),
-            ("Results Folder", config.ResultsFolder.ToString()),
+            ("API Duration", FormatDuration(config.ApiDuration.Value)),
+            ("API Workers", config.ApiWorkers.Value.ToString()),
+            ("Port", config.ServicePort.Value.ToString()),
+            ("Database", config.DatabaseName.Value),
+            ("Results Folder", config.ResultsFolder.Value),
             ("Warmup Events", config.WarmupEventCount.Value.ToString("N0")),
-            ("Warmup API Calls", config.WarmupApiCallCount.ToString()),
-            ("Inactivity Timeout", config.InactivityTimeout.Value.ToString())
+            ("Warmup API Calls", config.WarmupApiCallCount.Value.ToString()),
+            ("Inactivity Timeout", FormatDuration(config.InactivityTimeout.Value))
         };
 
         WriteTable(rows);
@@ -97,6 +97,14 @@ public sealed class ConsoleWriter
 
         WriteTable(rows);
     }
+
+    /// <summary>A duration as the user types it: whole hours, minutes or seconds ("2h", "5m", "30s").</summary>
+    internal static string FormatDuration(TimeSpan duration) => duration switch
+    {
+        { TotalHours: >= 1 } when duration.TotalHours % 1 == 0 => $"{duration.TotalHours:0}h",
+        { TotalMinutes: >= 1 } when duration.TotalMinutes % 1 == 0 => $"{duration.TotalMinutes:0}m",
+        _ => $"{duration.TotalSeconds:0.###}s"
+    };
 
     private void WriteTable(IEnumerable<(string Label, string Value)> rows)
     {

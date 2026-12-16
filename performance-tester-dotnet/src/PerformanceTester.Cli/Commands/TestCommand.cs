@@ -1,11 +1,11 @@
 using System.CommandLine;
-using PerformanceTester.Functional;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Cli.Output;
-using PerformanceTester.Orchestration;
 using PerformanceTester.DockerMonitoring.ValueObjects;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.Orchestration;
 using PerformanceTester.Orchestration.ValueObjects;
 using PerformanceTester.Reporting.ValueObjects;
 
@@ -16,7 +16,7 @@ namespace PerformanceTester.Cli.Commands;
 /// </summary>
 public static class TestCommand
 {
-    internal static Command Create(RunWithHostDelegate runWithHost)
+    internal static Command Create(LoadAppConfigurationDelegate loadConfiguration, RunWithHostDelegate runWithHost)
     {
         var eventsOption = new System.CommandLine.Option<int>("--events", "-e")
         {
@@ -78,16 +78,15 @@ public static class TestCommand
             Description = "Warmup consumer inactivity timeout (e.g., 30s, 1m)"
         };
 
+        // No default of their own: without them, the environment's containers (PERFTEST_RABBITMQ_CONTAINER, ...).
         var rabbitMqContainerOption = new System.CommandLine.Option<string>("--rabbitmq-container")
         {
-            DefaultValueFactory = _ => "performancetest-rabbitmq",
-            Description = "RabbitMQ Docker container name"
+            Description = "RabbitMQ Docker container name [default: $PERFTEST_RABBITMQ_CONTAINER, else performancetest-rabbitmq]"
         };
 
         var postgresContainerOption = new System.CommandLine.Option<string>("--postgres-container")
         {
-            DefaultValueFactory = _ => "performancetest-postgres",
-            Description = "PostgreSQL Docker container name"
+            Description = "PostgreSQL Docker container name [default: $PERFTEST_POSTGRES_CONTAINER, else performancetest-postgres]"
         };
 
         var maxConsecutiveApiFailuresOption = new System.CommandLine.Option<int>("--max-api-failures")
@@ -113,9 +112,19 @@ public static class TestCommand
             maxConsecutiveApiFailuresOption
         };
 
-        command.SetAction((parseResult, cancellationToken) => runWithHost(async (services, ct) =>
+        command.SetAction((parseResult, cancellationToken) =>
         {
-            var consoleWriter = services.GetRequiredService<ConsoleWriter>();
+            var consoleWriter = new ConsoleWriter();
+
+            // Everything is validated before a host starts: a rejected input shows only its reason.
+            var appConfigResult = loadConfiguration();
+            if (appConfigResult.IsFailure)
+            {
+                consoleWriter.WriteError($"Configuration error: {appConfigResult.FailureError}");
+                return Task.FromResult(1);
+            }
+
+            var appConfig = appConfigResult.SuccessValue;
 
             // Parse and validate all CLI options into value objects (first failure short-circuits)
             var configResult =
@@ -129,8 +138,12 @@ public static class TestCommand
                 from InactivityTimeout in InactivityTimeout.Create(parseResult.GetValue(inactivityTimeoutOption)!)
                 from WarmupInactivityTimeout in InactivityTimeout.Create(parseResult.GetValue(warmupInactivityTimeoutOption)!)
                 from ResultsFolder in ResultsOutputFolder.Create(parseResult.GetValue(resultsFolderOption)!)
-                from RabbitMqContainer in RabbitMqContainerName.Create(parseResult.GetValue(rabbitMqContainerOption)!)
-                from PostgresContainer in PostgresContainerName.Create(parseResult.GetValue(postgresContainerOption)!)
+                from RabbitMqContainer in parseResult.GetValue(rabbitMqContainerOption) is { } rabbitMqContainer
+                    ? RabbitMqContainerName.Create(rabbitMqContainer)
+                    : new Result<RabbitMqContainerName, string>.Success(appConfig.RabbitMqContainerName)
+                from PostgresContainer in parseResult.GetValue(postgresContainerOption) is { } postgresContainer
+                    ? PostgresContainerName.Create(postgresContainer)
+                    : new Result<PostgresContainerName, string>.Success(appConfig.PostgresContainerName)
                 from MaxConsecutiveApiFailures in MaxConsecutiveFailures.Create(parseResult.GetValue(maxConsecutiveApiFailuresOption))
                 select new TestConfiguration(
                     EventCount,
@@ -150,17 +163,31 @@ public static class TestCommand
             if (configResult.IsFailure)
             {
                 consoleWriter.WriteError(configResult.FailureError);
-                return 1;
+                return Task.FromResult(1);
             }
 
-            return await ExecuteAsync(
-                configResult.SuccessValue,
-                services.GetRequiredService<ILogger<Program>>(),
-                consoleWriter,
-                services.GetRequiredService<ProgressReporter>(),
-                services,
-                ct);
-        }, cancellationToken));
+            var config = configResult.SuccessValue;
+
+            return runWithHost(
+                services =>
+                {
+                    // The containers the options chose are the ones monitored AND the ones reported.
+                    services.AddOrchestration(
+                        postgresConnectionString: appConfig.PostgresConnectionString,
+                        rabbitMqConnectionString: appConfig.RabbitMqConnectionString,
+                        rabbitMqContainerName: config.RabbitMqContainerName,
+                        postgresContainerName: config.PostgresContainerName);
+                    services.AddSingleton<ProgressReporter>();
+                },
+                (services, ct) => ExecuteAsync(
+                    config,
+                    services.GetRequiredService<ILogger<Program>>(),
+                    consoleWriter,
+                    services.GetRequiredService<ProgressReporter>(),
+                    services,
+                    ct),
+                cancellationToken);
+        });
 
         return command;
     }
@@ -197,7 +224,14 @@ public static class TestCommand
                     consoleWriter.WriteHeader("Test Results");
                     consoleWriter.WriteResultsTable(s.Value);
                     consoleWriter.WriteLine();
-                    consoleWriter.WriteSuccess($"Reports saved to: {config.ResultsFolder}");
+                    if (s.Value.Results.Phase3Api.WasAborted)
+                    {
+                        // The run still completes (its reports record the abort), but its API numbers are partial.
+                        consoleWriter.WriteWarning(
+                            $"API load test aborted after {config.MaxConsecutiveApiFailures.Value} consecutive failed requests");
+                    }
+
+                    consoleWriter.WriteSuccess($"Reports saved to: {config.ResultsFolder.Value}");
                     return 0;
                 },
                 failure: f =>

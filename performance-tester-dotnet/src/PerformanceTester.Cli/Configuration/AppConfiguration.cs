@@ -1,6 +1,6 @@
-using PerformanceTester.Functional;
 using Microsoft.Extensions.Configuration;
 using PerformanceTester.DockerMonitoring.ValueObjects;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.ValueObjects;
 
@@ -8,7 +8,7 @@ namespace PerformanceTester.Cli.Configuration;
 
 /// <summary>
 /// Application configuration loaded from environment variables and appsettings.json.
-/// Environment variables are prefixed with PERFTEST_ (e.g., PERFTEST_POSTGRES_HOST).
+/// Environment variables are prefixed with PERFTEST_ (e.g., PERFTEST_POSTGRES_HOST, PERFTEST_RABBITMQ_VHOST).
 /// </summary>
 public sealed class AppConfiguration
 {
@@ -42,15 +42,26 @@ public sealed class AppConfiguration
             from rmqPort in Port.Create(configuration["RABBITMQ_PORT"] ?? "5672")
             from rmqUser in Username.Create(configuration["RABBITMQ_USER"] ?? "admin")
             from rmqPassword in Password.Create(configuration["RABBITMQ_PASS"] ?? "admin")
-                // Container names
+            let rmqVhost = configuration["RABBITMQ_VHOST"] ?? "/"
+            // Container names
             from rmqContainer in RabbitMqContainerName.Create(configuration["RABBITMQ_CONTAINER"] ?? "performancetest-rabbitmq")
             from pgContainer in PostgresContainerName.Create(configuration["POSTGRES_CONTAINER"] ?? "performancetest-postgres")
             select new AppConfiguration
             {
                 PostgresConnectionString = $"Host={pgHost.Value};Port={pgPort.Value};Database={pgDatabase.Value};Username={pgUser.Value};Password={pgPassword.Value}",
-                RabbitMqConnectionString = $"amqp://{rmqUser.Value}:{rmqPassword.Value}@{rmqHost.Value}:{rmqPort.Value}",
+                RabbitMqConnectionString = BuildRabbitMqUri(rmqUser, rmqPassword, rmqHost, rmqPort, rmqVhost),
                 RabbitMqContainerName = rmqContainer,
                 PostgresContainerName = pgContainer
             };
+    }
+
+    /// <summary>
+    /// The AMQP URI: user and password escaped, and the vhost as its path ("/" is RabbitMQ's default vhost, which
+    /// the URI leaves out).
+    /// </summary>
+    private static string BuildRabbitMqUri(Username user, Password password, Host host, Port port, string vhost)
+    {
+        var path = vhost == "/" ? string.Empty : "/" + Uri.EscapeDataString(vhost);
+        return $"amqp://{Uri.EscapeDataString(user.Value)}:{Uri.EscapeDataString(password.Value)}@{host.Value}:{port.Value}{path}";
     }
 }

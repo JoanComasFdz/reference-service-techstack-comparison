@@ -1,5 +1,6 @@
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.EventConsuming;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.Orchestration;
@@ -161,7 +162,24 @@ internal static class TestReportBuilder
             ProcessResourceSamples = processResourceSamples,
             SystemResourceSamples = systemResourceSamples,
             RabbitMqResourceSamples = rabbitMqResourceSamples,
-            PostgresResourceSamples = postgresResourceSamples
+            PostgresResourceSamples = postgresResourceSamples,
+            RabbitMqContainerInfo = ContainerInfoOf(config.RabbitMqContainerName, rabbitMqMetrics),
+            PostgresContainerInfo = ContainerInfoOf(config.PostgresContainerName, postgresMetrics)
+        };
+    }
+
+    /// <summary>
+    /// The monitored container: the name it was monitored by, and the short Docker id (as <c>docker ps</c> shows it)
+    /// its samples carry; "unknown" when it gave no sample.
+    /// </summary>
+    private static ContainerInfo ContainerInfoOf(NonEmptyString containerName, IReadOnlyCollection<DockerMetrics> metrics)
+    {
+        const int shortIdLength = 12;
+        var id = metrics.FirstOrDefault()?.ContainerId.Value;
+        return new ContainerInfo
+        {
+            Name = containerName.Value,
+            Id = id is null ? "unknown" : id[..Math.Min(shortIdLength, id.Length)]
         };
     }
 }
