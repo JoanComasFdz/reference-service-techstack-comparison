@@ -10,14 +10,14 @@ public override string ToString() => Value.ToString();
 var names = items.Select(x => x.Name);
 
 // ✅ Good - multi-param declaration with each param on its own line, expression on => line
-public static Result<EventCount, string> Create(
+public static Result<EventCount, string> Parse(
     int value,
     int maxValue) => value is >= 1 and <= maxValue
         ? new Success(new EventCount(value))
         : new Failure($"Invalid (got: {value})");
 
 // ✅ Good - when the expression is complex, open a block body instead
-public static Result<EventCount, string> Create(int value)
+public static Result<EventCount, string> Parse(int value)
 {
     if (value is < 1 or > 1_000_000)
     {
@@ -42,21 +42,19 @@ public int GetTotal(int a, int b) =>
 
 ```csharp
 // ✅ Good - expression-bodied delegation: => at end of line is acceptable
-public static Result<ApiDuration, string> Create(string duration) =>
-    Create(duration, "API duration", v => new ApiDuration(v));
+public static Result<ApiDuration, string> Parse(string duration) =>
+    Parse(duration, "API duration", v => new ApiDuration(v));
 
-// ✅ Good - lambda delegation in factory wiring
-SharedPhaseDelegates.TrackEventsDelegate trackEvents = (count, timeout, reportProgress) =>
-    eventConsumer.StartTrackingEventsAsync(
-        count,
-        timeout,
-        reportProgress,
-        ct);
+// ✅ Good - lambda that forwards to another call
+services.AddSingleton(sp =>
+    new ProcessMonitor(
+        samplingInterval,
+        sp.GetRequiredService<ILogger<ProcessMonitor>>()));
 
 // ❌ Avoid - wrapping a simple delegation in braces adds noise
-public static Result<ApiDuration, string> Create(string duration)
+public static Result<ApiDuration, string> Parse(string duration)
 {
-    return Create(duration, "API duration", v => new ApiDuration(v));
+    return Parse(duration, "API duration", v => new ApiDuration(v));
 }
 ```
 
