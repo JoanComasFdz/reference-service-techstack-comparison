@@ -1,0 +1,94 @@
+# Functional architecture: from delegates and modules to shell and core
+
+**Date:** 2026-12-16
+**Status:** Decided. Docs updated; code migration not started.
+**Baseline:** [coding-rules-csharp.md](../coding-guidelines/coding-rules-csharp.md) (copied from the [Coding Playbook](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/coding-rules-csharp.md)), with project rules in [project-rules.md](../coding-guidelines/project-rules.md).
+
+## Why
+
+Five slices (Infrastructure, EventPublishing, ProcessMonitoring, DockerMonitoring, Orchestration) replaced their interfaces with named delegates and moved their logic into `XxxModule` static classes. The other four (EventConsuming, SystemMonitoring, ApiLoadTesting, Reporting) still expose interfaces. The delegate style did not make the code more functional:
+
+- **A delegate is a one-method interface.** `StartProcessMonitoringDelegate` is registered as `monitor.StartMonitoringAsync`, an instance method of a stateful singleton. The dependency is the same; only the syntax changed. Several delegates are declared twice, once per consumer (`ClearDatabaseDelegate`, `FindServiceProcessIdDelegate`, `PublishEventsDelegate`, `StartProcessMonitoringDelegate`, `StartDockerMonitoringDelegate`), and "go to implementation" no longer works.
+- **A module is static, not pure.** `ProcessMonitorModule` reads `/proc`, calls `Process.GetProcessById`, logs, reads the clock and mutates its context. That is shell code moved into a static class.
+- **The context record is the shell's fields, moved.** `MonitorContext` is a `record` with setters, a `ConcurrentBag` and `TaskCompletionSource`s, passed into the static module that mutates it.
+- **`BuildDependencies` is ceremony.** `WarmupPhaseModule.BuildDependencies` returns its four arguments in a record. The phase factories resolve services from `IServiceProvider` (a service locator). `TestOrchestrationModule.BuildDependencies` builds three layers of closures to bind a `CancellationToken`.
+- **Many types per file.** `ConnectionModule.cs` has about 14 types, `ReportingPhaseModule.cs` about 10, and each slice has an `Api.cs` grab bag.
+
+The pure code is small: CPU calculation, `ProcessNameExtractor`, `TestReportBuilder`, `ConnectionModule.StateMachine.Transition`. Everything else is shell, and the shell is allowed to be ordinary object-oriented code.
+
+## What others do
+
+| Source | Position |
+|---|---|
+| Mark Seemann, [Partial application is dependency injection](https://blog.ploeh.dk/2017/01/30/partial-application-is-dependency-injection/) | A partially applied function compiles to a class with a constructor. Injected impure functions make everything impure. |
+| Mark Seemann, [Dependency rejection](https://blog.ploeh.dk/2017/02/02/dependency-rejection/) | The fix is to turn dependencies into input values and return values. |
+| Mark Seemann, [Pendulum swing: pure by default](https://blog.ploeh.dk/2021/03/15/pendulum-swing-pure-by-default/) | In C# he still uses interfaces and DI for real dependencies, and moves decisions into pure functions (the impureim sandwich). |
+| Mark Seemann, [Delegates are anonymous interfaces](https://blog.ploeh.dk/2009/05/28/DelegatesAreAnonymousInterfaces/) | A `Func` is a one-method interface; a second method needs a real interface. |
+| Scott Wlaschin, [Six approaches to dependency injection](https://fsharpforfunandprofit.com/posts/dependencies/) | Use dependency rejection wherever possible. A record of functions is an interface; hard-coding the database at the edge is fine. |
+| Vladimir Khorikov, [Domain model purity vs completeness](https://enterprisecraftsmanship.com/posts/domain-model-purity-completeness/) | "Replacing it with a delegate won't help either." Purity comes from moving I/O to the edges. |
+| Jimmy Bogard, [Vertical slice architecture](https://www.jimmybogard.com/vertical-slice-architecture/) | High coupling inside a slice, low between slices; layer abstractions melt away. |
+| Coding Playbook, axioms [13](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-13-impureim.md), [26](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-26-session-context.md), [27](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-27-stateful-shell.md) | The shell is classes with constructor injection and state. A session context holds working memory, never dependencies. |
+
+## Decisions
+
+1. **A slice exposes a public concrete class**, owned by the slice and registered in DI (for example `ProcessMonitor` with `StartAsync` and `GetMetrics`). No named delegates at the slice boundary.
+2. **Interfaces only where there are several implementations.** `ISystemInfoDetector` (Linux and Windows) stays. `IEventConsumer`, `IMetricsCollector`, `ISystemMonitor` and `IApiLoadTester` each have one implementation and go. Tests run against real dependencies, so nothing needs a seam for mocking.
+3. **The shell is ordinary classes with constructor injection.** Entry points (`BackgroundService`s, CLI commands) gather, call pure code, and act. Their state is private fields. Dependencies are never bundled into records of functions or passed through a context object.
+4. **Pure code lives in static classes named after what they hold**, with no suffix. Every method in them is pure.
+5. **One type per file.** A Dunet union is one type: its cases are nested `partial record`s, so the whole union lives in one file named after it.
+6. **No "Module".** The suffix, the concept and the term are gone from code and docs.
+7. **A process that only moves forward is a `Result` railway, not a state machine.** The test run always goes Setup → Warmup → EventTest → ApiTest → Teardown → Reporting, and a failure leaves the run. It never goes back or retries, so it is composed with `Bind` (or a LINQ query, so later phases can see earlier outputs). A process that can go back (the Docker connection: Connected → Disconnected → Connecting) stays a state machine. See [project-rules.md](../coding-guidelines/project-rules.md#forward-only-processes).
+
+## Target shape of a slice
+
+Example for ProcessMonitoring:
+
+```
+PerformanceTester.ProcessMonitoring/
+  ProcessMonitor.cs               // public shell: BackgroundService, private state, constructor-injected logger
+  ProcessMetrics.cs               // record
+  ProcessMonitorProgress.cs       // Dunet union, replaces the Phase enum + State enum + nullable fields
+  CpuSample.cs                    // record: CPU time and timestamp
+  CpuUsage.cs                     // static, pure: Calculate(previous, current, processorCount)
+  ServiceName.cs                  // static, pure: FromCommandLine(baseName, arguments)
+  ValueObjects/SampleCount.cs
+  ServiceCollectionExtensions.cs
+```
+
+The clock and `Environment.ProcessorCount` are read in the shell and passed in.
+
+Orchestration becomes one shell class that runs the phases as a railway. The phase classes, `SharedPhaseDelegates`, the `Dependencies` records, `BuildDependencies` and the 33 delegates go. Cleanup stays in a `finally`.
+
+## Code that conflicts with the baseline
+
+Found while writing this plan; each is fixed as part of the slice that contains it.
+
+| Conflict | Where | Baseline rule |
+|---|---|---|
+| `Option<T>` for absence | 3 files outside `Functional` | Absence is `T?` |
+| Value objects named `Create(...)` | 27 value objects | A value object has a `Parse` that returns a `Result` |
+| `if (result.IsFailure) return ...` | 19 places in production code | `Result`s are composed, not checked |
+| Status enum plus nullable fields | `ProcessMonitorPhaseInfo` and its siblings in other slices | Cases with different data are a discriminated union |
+| Clock read inside data types | `ProcessMonitorPhaseInfo.Starting`, `TimestampOrNow` | A pure function reads only its parameters |
+| Comments that cite old guideline numbers | 17 source files | Old guidelines are removed |
+
+`PerformanceTester.Functional` is missing combinators the baseline relies on. It has `Select`/`SelectMany` (LINQ), `BindAsync`, `MapError`, `Tap`, `TapError` and `Ensure`, but no plain `Map` and `Bind`, no `Combine` for accumulating validation errors, and no async `SelectMany` over `Task<Result<T, E>>`. The last one is what lets the Orchestration railway read as a LINQ query.
+
+## Migration order
+
+Each step is its own PR, with the build at zero warnings and all tests green.
+
+1. **Docs.** Adopt the baseline, write the project rules, remove the delegate and module guidelines, fix `CLAUDE.md`. (This PR.)
+2. **ProcessMonitoring (pilot).** About 820 lines; consumed only by Orchestration and its own tests. Proves the slice shape.
+3. **DockerMonitoring.** Split `ConnectionModule.cs` into `ConnectionState.cs`, `StreamEvent.cs` and a state-machine file. Same shell/core split as the pilot.
+4. **Infrastructure and EventPublishing.** Replace the boundary delegates with concrete classes.
+5. **EventConsuming, SystemMonitoring, ApiLoadTesting.** Replace the single-implementation interfaces with concrete classes.
+6. **Orchestration.** Add the missing combinators to `PerformanceTester.Functional`, then replace the phase classes with one railway.
+7. **Cross-cutting.** `Option<T>` → `T?`, `Create` → `Parse`, remove the remaining guideline-number comments.
+8. **Enforcement.** Enable StyleCop SA1402 (all type kinds in `topLevelTypes`) and SA1649.
+
+About 28 integration-test lookups of delegates (`GetRequiredService<…Delegate>`) change along the way, in the step for the slice they belong to.
+
+## Open questions
+
+- **Known-valid factories.** Value objects also have `FromInt` / `FromString`, which skip validation. The baseline says a value object is parsed where it enters and has a private constructor. Decide during step 7 whether these stay (for counts taken from a collection, for example) or go.
