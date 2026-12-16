@@ -1,8 +1,8 @@
 using JoanComasFdz.AssertingThat;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using PerformanceTester.DockerMonitoring.IntegrationTests.Infrastructure;
 using PerformanceTester.DockerMonitoring;
+using PerformanceTester.DockerMonitoring.IntegrationTests.Infrastructure;
 using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Infrastructure.ValueObjects;
 using Xunit.Abstractions;

@@ -1,10 +1,10 @@
-using PerformanceTester.Functional;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.ApiLoadTesting;
+using PerformanceTester.Functional;
+using PerformanceTester.Orchestration;
 using PerformanceTester.Orchestration.ValueObjects;
 using PerformanceTester.Reporting.ValueObjects;
-using PerformanceTester.Orchestration;
 using Serilog.Context;
 using static PerformanceTester.Functional.Result<PerformanceTester.Orchestration.Internal.ApiTestPhaseModule.Output, string>;
 

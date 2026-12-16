@@ -2,15 +2,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.DockerMonitoring;
+using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Infrastructure;
-using PerformanceTester.DockerMonitoring.ValueObjects;
+using PerformanceTester.Orchestration.Internal;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.SystemMonitoring;
-
-using PerformanceTester.Orchestration.Internal;
 
 namespace PerformanceTester.Orchestration;
 

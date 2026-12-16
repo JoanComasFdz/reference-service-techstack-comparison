@@ -1,10 +1,10 @@
+using Microsoft.Extensions.Logging;
 using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.ValueObjects;
 using PerformanceTester.Reporting;
 using PerformanceTester.Reporting.ValueObjects;
-using Microsoft.Extensions.Logging;
 
 namespace PerformanceTester.Orchestration;
 

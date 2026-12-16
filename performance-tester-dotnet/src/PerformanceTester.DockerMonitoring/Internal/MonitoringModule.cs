@@ -218,34 +218,34 @@ internal static class MonitoringModule
         public static DockerMonitorPhaseInfo ToPhaseInfo(
             ConnectionState state,
             NonEmptyString containerName) => state switch
-        {
-            ConnectionState.Connecting { AttemptNumber.Value: 0 } => DockerMonitorPhaseInfo.Starting(
-                DockerMonitorPhase.StreamConnecting,
-                containerName,
-                message: $"Connecting to {containerName}..."),
+            {
+                ConnectionState.Connecting { AttemptNumber.Value: 0 } => DockerMonitorPhaseInfo.Starting(
+                    DockerMonitorPhase.StreamConnecting,
+                    containerName,
+                    message: $"Connecting to {containerName}..."),
 
-            ConnectionState.Connecting c => DockerMonitorPhaseInfo.Starting(
-                DockerMonitorPhase.StreamConnecting,
-                containerName,
-                message: $"Reconnecting to {containerName} (attempt {c.AttemptNumber + 1})..."),
+                ConnectionState.Connecting c => DockerMonitorPhaseInfo.Starting(
+                    DockerMonitorPhase.StreamConnecting,
+                    containerName,
+                    message: $"Reconnecting to {containerName} (attempt {c.AttemptNumber + 1})..."),
 
-            ConnectionState.Connected => DockerMonitorPhaseInfo.Completed(
-                DockerMonitorPhase.StreamConnected,
-                containerName,
-                message: $"Connected to {containerName}"),
+                ConnectionState.Connected => DockerMonitorPhaseInfo.Completed(
+                    DockerMonitorPhase.StreamConnected,
+                    containerName,
+                    message: $"Connected to {containerName}"),
 
-            ConnectionState.Disconnected d => DockerMonitorPhaseInfo.Failed(
-                DockerMonitorPhase.StreamDisconnected,
-                containerName,
-                message: $"Disconnected, retrying in {d.NextBackoff.TotalSeconds:F1}s " +
-                         $"(attempt {d.ConsecutiveFailures}/{ConnectionModule.StreamingConstants.MaxReconnectAttempts})"),
+                ConnectionState.Disconnected d => DockerMonitorPhaseInfo.Failed(
+                    DockerMonitorPhase.StreamDisconnected,
+                    containerName,
+                    message: $"Disconnected, retrying in {d.NextBackoff.TotalSeconds:F1}s " +
+                             $"(attempt {d.ConsecutiveFailures}/{ConnectionModule.StreamingConstants.MaxReconnectAttempts})"),
 
-            ConnectionState.Failed f => DockerMonitorPhaseInfo.Failed(
-                DockerMonitorPhase.StreamFailed,
-                containerName,
-                message: $"Connection failed permanently after {f.TotalAttempts} attempts"),
+                ConnectionState.Failed f => DockerMonitorPhaseInfo.Failed(
+                    DockerMonitorPhase.StreamFailed,
+                    containerName,
+                    message: $"Connection failed permanently after {f.TotalAttempts} attempts"),
 
-            _ => throw new ArgumentOutOfRangeException(nameof(state))
-        };
+                _ => throw new ArgumentOutOfRangeException(nameof(state))
+            };
     }
 }

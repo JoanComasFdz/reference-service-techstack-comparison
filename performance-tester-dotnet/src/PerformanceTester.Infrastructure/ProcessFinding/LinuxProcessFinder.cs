@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
-using PerformanceTester.Functional;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using static PerformanceTester.Functional.Result<PerformanceTester.Infrastructure.ValueObjects.ProcessId, string>;
 

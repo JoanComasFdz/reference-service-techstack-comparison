@@ -1,10 +1,10 @@
-using PerformanceTester.Functional;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.EventPublishing;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Database;
 using PerformanceTester.Infrastructure.ValueObjects;
-using PerformanceTester.Orchestration.ValueObjects;
 using PerformanceTester.Orchestration;
+using PerformanceTester.Orchestration.ValueObjects;
 using Serilog.Context;
 using static PerformanceTester.Functional.Result<PerformanceTester.Functional.Unit, string>;
 

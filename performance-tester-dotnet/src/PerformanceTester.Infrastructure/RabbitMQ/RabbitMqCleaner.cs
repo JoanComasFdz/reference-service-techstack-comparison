@@ -1,8 +1,8 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
-using PerformanceTester.Functional;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using static PerformanceTester.Functional.Result<PerformanceTester.Functional.Unit, string>;
 

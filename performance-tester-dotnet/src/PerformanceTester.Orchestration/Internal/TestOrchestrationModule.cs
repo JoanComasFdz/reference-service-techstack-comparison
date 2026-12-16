@@ -1,16 +1,16 @@
-using PerformanceTester.Functional;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure;
 using PerformanceTester.Infrastructure.RabbitMQ;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.Orchestration;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
-using PerformanceTester.Orchestration;
 using Serilog.Context;
 
 namespace PerformanceTester.Orchestration.Internal;

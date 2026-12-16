@@ -1,6 +1,6 @@
-using PerformanceTester.Functional;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using static PerformanceTester.Functional.Result<PerformanceTester.Functional.Unit, PerformanceTester.Infrastructure.Database.ClearDatabaseError>;
 

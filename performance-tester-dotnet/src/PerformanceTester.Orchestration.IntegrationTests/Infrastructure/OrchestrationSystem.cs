@@ -1,6 +1,6 @@
 using Npgsql;
-using PerformanceTester.IntegrationTesting;
 using PerformanceTester.DockerMonitoring.ValueObjects;
+using PerformanceTester.IntegrationTesting;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;

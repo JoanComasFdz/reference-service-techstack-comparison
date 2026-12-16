@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
-using PerformanceTester.Functional;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
 
 namespace PerformanceTester.ApiLoadTesting;
 

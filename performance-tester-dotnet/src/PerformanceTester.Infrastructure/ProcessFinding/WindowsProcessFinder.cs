@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using PerformanceTester.Functional;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using static PerformanceTester.Functional.Result<PerformanceTester.Infrastructure.ValueObjects.ProcessId, string>;
 

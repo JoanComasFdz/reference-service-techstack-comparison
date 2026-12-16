@@ -1,6 +1,6 @@
 using System.Net.NetworkInformation;
-using PerformanceTester.Functional;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.Infrastructure.ProcessFinding;

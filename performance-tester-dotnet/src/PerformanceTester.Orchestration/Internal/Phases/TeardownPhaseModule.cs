@@ -1,8 +1,8 @@
-using PerformanceTester.Functional;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.EventPublishing;
+using PerformanceTester.Functional;
 using Serilog.Context;
 using static PerformanceTester.Functional.Result<PerformanceTester.Functional.Unit, string>;
 

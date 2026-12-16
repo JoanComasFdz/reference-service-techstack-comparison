@@ -1,9 +1,9 @@
-using PerformanceTester.Functional;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using PerformanceTester.EventConsuming;
 using PerformanceTester.DockerMonitoring.ValueObjects;
+using PerformanceTester.EventConsuming;
+using PerformanceTester.Functional;
 using PerformanceTester.IntegrationTesting.Logging;
 using PerformanceTester.Reporting;
 using Xunit.Abstractions;

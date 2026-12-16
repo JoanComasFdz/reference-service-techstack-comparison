@@ -14,12 +14,12 @@ global using System.Threading.Tasks;
 // MathNet.Numerics
 global using MathNet.Numerics.Statistics;
 global using PerformanceTester.ApiLoadTesting;
-// Common Library
-global using PerformanceTester.Infrastructure;
 global using PerformanceTester.DockerMonitoring;
 global using PerformanceTester.EventConsuming;
 // Phase 2 Models
 global using PerformanceTester.EventPublishing;
+// Common Library
+global using PerformanceTester.Infrastructure;
 global using PerformanceTester.ProcessMonitoring;
 // ScottPlot
 global using ScottPlot;

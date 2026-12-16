@@ -174,52 +174,52 @@ internal static class ConnectionModule
             StreamEvent streamEvent,
             NonNegativeInt maxReconnectAttempts,
             TimeSpan maxReconnectDelay) => (current, streamEvent) switch
-        {
-            // Connecting + valid stats → Connected
-            (ConnectionState.Connecting c, StreamEvent.StatsReceived) => new ConnectionState.Connected(c.ContainerId),
+            {
+                // Connecting + valid stats → Connected
+                (ConnectionState.Connecting c, StreamEvent.StatsReceived) => new ConnectionState.Connected(c.ContainerId),
 
-            // Connecting + error (under limit) → Disconnected
-            (ConnectionState.Connecting c, StreamEvent.Error e) when ReconnectionPolicy.ShouldRetry(c.AttemptNumber + 1, maxReconnectAttempts) =>
-                new ConnectionState.Disconnected(
-                    c.ContainerId,
-                    c.AttemptNumber + 1,
-                    c.NextBackoff,
-                    e.Exception),
+                // Connecting + error (under limit) → Disconnected
+                (ConnectionState.Connecting c, StreamEvent.Error e) when ReconnectionPolicy.ShouldRetry(c.AttemptNumber + 1, maxReconnectAttempts) =>
+                    new ConnectionState.Disconnected(
+                        c.ContainerId,
+                        c.AttemptNumber + 1,
+                        c.NextBackoff,
+                        e.Exception),
 
-            // Connecting + error (at limit) → Failed
-            (ConnectionState.Connecting c, StreamEvent.Error e) =>
-                new ConnectionState.Failed(c.AttemptNumber + 1, e.Exception),
+                // Connecting + error (at limit) → Failed
+                (ConnectionState.Connecting c, StreamEvent.Error e) =>
+                    new ConnectionState.Failed(c.AttemptNumber + 1, e.Exception),
 
-            // Connected + error → Disconnected (reset to count=1, initial backoff)
-            (ConnectionState.Connected c, StreamEvent.Error e) => new ConnectionState.Disconnected(
-                    c.ContainerId,
-                    AttemptCount.FromInt(1),
-                    StreamingConstants.InitialReconnectDelay,
-                    e.Exception),
+                // Connected + error → Disconnected (reset to count=1, initial backoff)
+                (ConnectionState.Connected c, StreamEvent.Error e) => new ConnectionState.Disconnected(
+                        c.ContainerId,
+                        AttemptCount.FromInt(1),
+                        StreamingConstants.InitialReconnectDelay,
+                        e.Exception),
 
-            // Disconnected + valid stats → Connected (reset)
-            (ConnectionState.Disconnected d, StreamEvent.StatsReceived) =>
-                new ConnectionState.Connected(d.ContainerId),
+                // Disconnected + valid stats → Connected (reset)
+                (ConnectionState.Disconnected d, StreamEvent.StatsReceived) =>
+                    new ConnectionState.Connected(d.ContainerId),
 
-            // Disconnected + error (under limit) → Disconnected with incremented count
-            (ConnectionState.Disconnected d, StreamEvent.Error e)
-                when ReconnectionPolicy.ShouldRetry(d.ConsecutiveFailures + 1, maxReconnectAttempts) =>
-                d with
-                {
-                    ConsecutiveFailures = d.ConsecutiveFailures + 1,
-                    NextBackoff = ReconnectionPolicy.CalculateBackoff(d.NextBackoff, maxReconnectDelay).NextBackoff,
-                    LastError = e.Exception
-                },
+                // Disconnected + error (under limit) → Disconnected with incremented count
+                (ConnectionState.Disconnected d, StreamEvent.Error e)
+                    when ReconnectionPolicy.ShouldRetry(d.ConsecutiveFailures + 1, maxReconnectAttempts) =>
+                    d with
+                    {
+                        ConsecutiveFailures = d.ConsecutiveFailures + 1,
+                        NextBackoff = ReconnectionPolicy.CalculateBackoff(d.NextBackoff, maxReconnectDelay).NextBackoff,
+                        LastError = e.Exception
+                    },
 
-            // Disconnected + error (at limit) → Failed
-            (ConnectionState.Disconnected d, StreamEvent.Error e) => new ConnectionState.Failed(d.ConsecutiveFailures + 1, e.Exception),
+                // Disconnected + error (at limit) → Failed
+                (ConnectionState.Disconnected d, StreamEvent.Error e) => new ConnectionState.Failed(d.ConsecutiveFailures + 1, e.Exception),
 
-            // Any state + Cancelled → no-op
-            (_, StreamEvent.Cancelled) => current,
+                // Any state + Cancelled → no-op
+                (_, StreamEvent.Cancelled) => current,
 
-            // Default: no-op (safety net)
-            _ => current
-        };
+                // Default: no-op (safety net)
+                _ => current
+            };
     }
 
     // ── Reconnection Policy ───────────────────────────────────────────────────

@@ -1,14 +1,14 @@
 using System.Diagnostics;
-using PerformanceTester.Functional;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.Orchestration;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.SystemMonitoring;
-using PerformanceTester.Orchestration;
 using Serilog.Context;
 using static PerformanceTester.Functional.Result<PerformanceTester.Orchestration.Internal.EventTestPhaseModule.Output, string>;
 
