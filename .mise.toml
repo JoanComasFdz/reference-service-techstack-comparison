@@ -20,7 +20,7 @@ rust = "stable"
 # 11.x: performance-tester-dotnet (pinned via its global.json)
 # One SDK per benchmarked .NET version (implementations/dotnet<v> and dotnet<v>aot), for its runtime.
 # mise installs all dotnet versions into one shared DOTNET_ROOT, so the SDKs coexist.
-dotnet = ["11.0.101", "10.0.405", "9.0.321", "8.0.428"]
+dotnet = ["11.0.101", "10.0.405", "9.0.321", "8.0.428", "7.0.410"]
 
 # Bun (TypeScript/JavaScript runtime)
 bun = "1.4.5"

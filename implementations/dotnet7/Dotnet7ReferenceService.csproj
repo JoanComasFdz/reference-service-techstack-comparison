@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net7.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>dotnet7ReferenceService</AssemblyName>
+    <!-- .NET 7 has been out of support since May 2024. Benchmarking it is deliberate, so the SDK's NETSDK1138
+         end-of-life warning is turned off here rather than left as noise. -->
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 7.2.2 is the newest RabbitMQ.Client for .NET 7: 7.3+ depends on System.Diagnostics.DiagnosticSource 9, which needs .NET 8. -->
+    <PackageReference Include="RabbitMQ.Client" Version="7.2.2" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="7.0.18" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="7.0.20">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\dotnet7.events\Dotnet7.Events.csproj" />
+  </ItemGroup>
+
+</Project>
