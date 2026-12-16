@@ -222,7 +222,7 @@ test_java25_quarkus() {
 }
 
 # .NET: one JIT and one Native AOT implementation per version, implementations/dotnet<v> and dotnet<v>aot
-DOTNET_VERSIONS=(9 10 11)
+DOTNET_VERSIONS=(8 9 10 11)
 
 # Test .NET <v> (JIT): implementations/dotnet<v>
 test_dotnet() {

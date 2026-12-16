@@ -259,7 +259,7 @@ install_all_mise_tools() {
     # Devcontainers set REMOTE_CONTAINERS or CODESPACES environment variables.
     if [[ -n "${REMOTE_CONTAINERS:-}" ]] || [[ -n "${CODESPACES:-}" ]] || [[ -f "/.dockerenv" && -d "/vscode" ]]; then
         # Every .NET SDK the project needs (see dotnet in .mise.toml)
-        local required_dotnet_majors="9 10 11" has_all_dotnet_sdks=true major
+        local required_dotnet_majors="8 9 10 11" has_all_dotnet_sdks=true major
         for major in $required_dotnet_majors; do
             dotnet --list-sdks 2>/dev/null | grep -q "^${major}\." || has_all_dotnet_sdks=false
         done
