@@ -221,10 +221,14 @@ test_java25_quarkus() {
     return $result
 }
 
-# Test .NET 9
-test_dotnet9() {
-    log_info "Testing .NET 9..."
-    cd "$ROOT_DIR/implementations/dotnet9" || return 1
+# .NET: one JIT and one Native AOT implementation per version, implementations/dotnet<v> and dotnet<v>aot
+DOTNET_VERSIONS=(9 10)
+
+# Test .NET <v> (JIT): implementations/dotnet<v>
+test_dotnet() {
+    local v=$1
+    log_info "Testing .NET $v..."
+    cd "$ROOT_DIR/implementations/dotnet$v" || return 1
 
     if [[ "$VERBOSE" == "true" ]]; then
         dotnet build
@@ -234,14 +238,15 @@ test_dotnet9() {
 
     local result=$?
     cd "$SCRIPT_DIR"
-    test_result ".NET 9 (JIT)" $result
+    test_result ".NET $v (JIT)" $result
     return $result
 }
 
-# Test .NET 9 AOT
-test_dotnet9_aot() {
-    log_info "Testing .NET 9 AOT..."
-    cd "$ROOT_DIR/implementations/dotnet9aot" || return 1
+# Test .NET <v> AOT: implementations/dotnet<v>aot
+test_dotnet_aot() {
+    local v=$1
+    log_info "Testing .NET $v AOT..."
+    cd "$ROOT_DIR/implementations/dotnet${v}aot" || return 1
 
     if [[ "$VERBOSE" == "true" ]]; then
         dotnet build
@@ -251,7 +256,7 @@ test_dotnet9_aot() {
 
     local result=$?
     cd "$SCRIPT_DIR"
-    test_result ".NET 9 AOT" $result
+    test_result ".NET $v AOT" $result
     return $result
 }
 
@@ -404,8 +409,11 @@ main() {
     test_java25_quarkus
 
     # Test all non-Java implementations
-    test_dotnet9
-    test_dotnet9_aot
+    local dotnet_version
+    for dotnet_version in "${DOTNET_VERSIONS[@]}"; do
+        test_dotnet "$dotnet_version"
+        test_dotnet_aot "$dotnet_version"
+    done
     test_go
     test_rust
     test_python

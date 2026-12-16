@@ -35,8 +35,11 @@ DOTNET_TESTER_BIN="$DOTNET_TESTER_DIR/bin/Release/net11.0/performance-tester"
 # Queue names for each service (used for deleting queues after tests)
 # These must match the queue names declared by each service implementation
 QUEUE_NAME_BUN="bun"
-QUEUE_NAME_DOTNET9="dotnet9"
-QUEUE_NAME_DOTNET9AOT="dotnet9aot"
+# .NET: one JIT and one Native AOT implementation per version, implementations/dotnet<v> and dotnet<v>aot.
+# Their queues are named dotnet<v> and dotnet<v>aot.
+DOTNET_VERSIONS=(9 10)
+declare -A DOTNET_JIT_PORTS=([9]=8092 [10]=8104)
+declare -A DOTNET_AOT_PORTS=([9]=8093 [10]=8105)
 QUEUE_NAME_GO="go"
 QUEUE_NAME_PYTHON="pythonFastAPI"
 QUEUE_NAME_RUST="rustActix"
@@ -102,14 +105,14 @@ SERVICES TESTED:
     2. Python (port 8099)
     3. Go (port 8094)
     4. Rust (port 8100)
-    5. .NET 9 (port 8092)
-    6. .NET 9 AOT (port 8093)
-    7. Java 21 Spring Boot (port 8097)
-    8. Java 21 Spring Boot GraalVM (port 8098)
-    9. Java 21 Quarkus GraalVM (port 8096)
-   10. Java 25 Spring Boot (port 8101)
-   11. Java 25 Spring Boot GraalVM (port 8102)
-   12. Java 25 Quarkus GraalVM (port 8103)
+    5. .NET JIT and Native AOT, one pair per version:
+       .NET 9 (ports 8092 / 8093), .NET 10 (ports 8104 / 8105)
+    6. Java 21 Spring Boot (port 8097)
+    7. Java 21 Spring Boot GraalVM (port 8098)
+    8. Java 21 Quarkus GraalVM (port 8096)
+    9. Java 25 Spring Boot (port 8101)
+   10. Java 25 Spring Boot GraalVM (port 8102)
+   11. Java 25 Quarkus GraalVM (port 8103)
 
 EOF
 }
@@ -459,7 +462,7 @@ run_test() {
     # .NET-specific configuration overrides (uses double underscore for nested config)
     # Connection string (used by some .NET services)
     export ConnectionStrings__DefaultConnection="Host=${POSTGRES_HOST};Port=5432;Database=${db_name};Username=admin;Password=admin"
-    # Individual Postgres settings (used by dotnet9 which builds its own connection string)
+    # Individual Postgres settings (used by the dotnet<v> services, which build their own connection string)
     export Postgres__Host="$POSTGRES_HOST"
     export Postgres__Port="5432"
     export Postgres__Database="$db_name"
@@ -518,6 +521,39 @@ run_test() {
 }
 
 # Main execution
+# Builds and tests implementations/dotnet<v> (JIT) and implementations/dotnet<v>aot (Native AOT).
+test_dotnet_version() {
+    local v=$1
+
+    log_section "Building .NET $v Binary"
+    if [ -d "$ROOT_DIR/implementations/dotnet$v" ]; then
+        cd "$ROOT_DIR/implementations/dotnet$v"
+        log_info "Building .NET $v release binary..."
+        dotnet build -c Release -v quiet
+        log_success ".NET $v binary built successfully"
+    fi
+
+    run_test "dotnet${v}ReferenceService" "${DOTNET_JIT_PORTS[$v]}" \
+        "dotnet bin/Release/net$v.0/dotnet${v}ReferenceService.dll" \
+        "$ROOT_DIR/implementations/dotnet$v" \
+        "$MAX_SERVICE_STARTUP_WAIT"
+    delete_queue "dotnet$v" || true
+
+    log_section "Building .NET $v AOT Native Binary"
+    if [ -d "$ROOT_DIR/implementations/dotnet${v}aot" ]; then
+        cd "$ROOT_DIR/implementations/dotnet${v}aot"
+        log_info "Building .NET $v AOT native binary..."
+        dotnet publish -c Release -v quiet
+        log_success ".NET $v AOT native binary built successfully"
+    fi
+
+    run_test "dotnet${v}AotReferenceService" "${DOTNET_AOT_PORTS[$v]}" \
+        "./bin/Release/net$v.0/linux-x64/publish/dotnet${v}AotReferenceService" \
+        "$ROOT_DIR/implementations/dotnet${v}aot" \
+        "$MAX_SERVICE_STARTUP_WAIT"
+    delete_queue "dotnet${v}aot" || true
+}
+
 main() {
     # Parse command-line arguments
     parse_args "$@"
@@ -589,37 +625,11 @@ main() {
         "$MAX_SERVICE_STARTUP_WAIT"
     delete_queue "$QUEUE_NAME_BUN" || true
 
-    # Build .NET 9 binary
-    log_section "Building .NET 9 Binary"
-    if [ -d "$ROOT_DIR/implementations/dotnet9" ]; then
-        cd "$ROOT_DIR/implementations/dotnet9"
-        log_info "Building .NET 9 release binary..."
-        dotnet build -c Release -v quiet
-        log_success ".NET 9 binary built successfully"
-    fi
-
-    # 2. .NET 9 (fast startup with pre-built binary)
-    run_test "dotnet9ReferenceService" 8092 \
-        "dotnet bin/Release/net9.0/dotnet9ReferenceService.dll" \
-        "$ROOT_DIR/implementations/dotnet9" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_DOTNET9" || true
-
-    # Build .NET 9 AOT native binary
-    log_section "Building .NET 9 AOT Native Binary"
-    if [ -d "$ROOT_DIR/implementations/dotnet9aot" ]; then
-        cd "$ROOT_DIR/implementations/dotnet9aot"
-        log_info "Building .NET 9 AOT native binary..."
-        dotnet publish -c Release -v quiet
-        log_success ".NET 9 AOT native binary built successfully"
-    fi
-
-    # 3. .NET 9 AOT (fast startup with pre-built native binary)
-    run_test "dotnet9AotReferenceService" 8093 \
-        "./bin/Release/net9.0/linux-x64/publish/dotnet9AotReferenceService" \
-        "$ROOT_DIR/implementations/dotnet9aot" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_DOTNET9AOT" || true
+    # .NET: JIT then Native AOT, for each version
+    local dotnet_version
+    for dotnet_version in "${DOTNET_VERSIONS[@]}"; do
+        test_dotnet_version "$dotnet_version"
+    done
 
     # Build Go binary
     log_section "Building Go Binary"

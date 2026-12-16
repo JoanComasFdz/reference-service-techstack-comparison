@@ -258,10 +258,13 @@ install_all_mise_tools() {
     # to avoid redundantly downloading ~500MB. Only applies to devcontainers (not WSL2).
     # Devcontainers set REMOTE_CONTAINERS or CODESPACES environment variables.
     if [[ -n "${REMOTE_CONTAINERS:-}" ]] || [[ -n "${CODESPACES:-}" ]] || [[ -f "/.dockerenv" && -d "/vscode" ]]; then
-        if command -v dotnet &>/dev/null \
-            && dotnet --list-sdks 2>/dev/null | grep -q '^9\.' \
-            && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then
-            log_info "Devcontainer detected with dotnet SDKs 9 and 11, configuring mise to skip dotnet install"
+        # Every .NET SDK the project needs (see dotnet in .mise.toml)
+        local required_dotnet_majors="9 10 11" has_all_dotnet_sdks=true major
+        for major in $required_dotnet_majors; do
+            dotnet --list-sdks 2>/dev/null | grep -q "^${major}\." || has_all_dotnet_sdks=false
+        done
+        if command -v dotnet &>/dev/null && [[ "$has_all_dotnet_sdks" == "true" ]]; then
+            log_info "Devcontainer detected with dotnet SDKs $required_dotnet_majors, configuring mise to skip dotnet install"
             local local_config="${ROOT_DIR}/.mise.local.toml"
 
             if [[ -f "$local_config" ]] && grep -q 'disable_tools.*dotnet' "$local_config"; then

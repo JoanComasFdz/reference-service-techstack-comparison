@@ -314,13 +314,14 @@ check_mise_tools() {
     fi
 
     # Check .NET (managed by mise)
-    # SDK 9 builds implementations/dotnet9*, SDK 11 builds performance-tester-dotnet
-    print_info "Checking .NET SDKs 9 and 11..."
+    # One SDK per benchmarked .NET version (implementations/dotnet<v>*); SDK 11 also builds performance-tester-dotnet
+    local dotnet_majors="9 10 11"
+    print_info "Checking .NET SDKs $dotnet_majors..."
     if command -v dotnet &> /dev/null; then
         local sdks
         sdks=$(dotnet --list-sdks 2>/dev/null)
         local major
-        for major in 9 11; do
+        for major in $dotnet_majors; do
             local sdk_version
             sdk_version=$(echo "$sdks" | awk '{print $1}' | grep "^${major}\." | tail -1)
             if [[ -n "$sdk_version" ]]; then
