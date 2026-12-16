@@ -1,0 +1,94 @@
+using System.CommandLine;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using PerformanceTester.Cli.Output;
+using PerformanceTester.Reporting;
+using PerformanceTester.Reporting.ComparisonGeneration;
+using PerformanceTester.Reporting.ReportGeneration;
+using PerformanceTester.Reporting.ValueObjects;
+
+namespace PerformanceTester.Cli.Commands;
+
+/// <summary>
+/// The 'compare' command generates comparison reports from test results.
+/// </summary>
+public static class CompareCommand
+{
+    internal static Command Create(RunWithHostDelegate runWithHost)
+    {
+        var folderOption = new Option<string>("--folder", "-f")
+        {
+            DefaultValueFactory = _ => "./test-results",
+            Description = "Folder containing test result JSON files"
+        };
+
+        var command = new Command("compare", "Generate comparison report from test results")
+        {
+            folderOption
+        };
+
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            var consoleWriter = new ConsoleWriter();
+
+            var folderResult = ResultsSourceFolder.Create(parseResult.GetValue(folderOption)!);
+            if (folderResult.IsFailure)
+            {
+                consoleWriter.WriteError(folderResult.FailureError);
+                return Task.FromResult(1);
+            }
+
+            // Comparing reads report files: it needs reporting only, never RabbitMQ or PostgreSQL.
+            return runWithHost(
+                services => services.AddReporting(),
+                (services, ct) => ExecuteAsync(
+                    folderResult.SuccessValue,
+                    services.GetRequiredService<ILogger<Program>>(),
+                    consoleWriter,
+                    services.GetRequiredService<ComparisonReportGenerator>(),
+                    ct),
+                cancellationToken);
+        });
+
+        return command;
+    }
+
+    private static async Task<int> ExecuteAsync(
+        ResultsSourceFolder folder,
+        ILogger<Program> logger,
+        ConsoleWriter consoleWriter,
+        ComparisonReportGenerator comparisonGenerator,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var testReports = await TestReportLoader.LoadFromFolderAsync(
+                folder, cancellationToken);
+
+            if (testReports.Count == 0)
+            {
+                consoleWriter.WriteWarning($"No test report files found in: {folder.Value}");
+                consoleWriter.WriteLine("Run 'performance-tester test' first to generate reports.");
+                return 1;
+            }
+
+            consoleWriter.WriteInfo($"Loaded {testReports.Count} test report(s)");
+
+            var outputPath = await comparisonGenerator.GenerateComparisonReportAsync(folder, testReports, cancellationToken);
+            consoleWriter.WriteSuccess($"Comparison report saved to: {outputPath}");
+
+            return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            consoleWriter.WriteWarning("Operation cancelled by user");
+            return 130;
+        }
+        catch (Exception ex)
+        {
+            consoleWriter.WriteError($"Error generating comparison: {ex.Message}");
+            logger.LogError(ex, "Failed to generate comparison report");
+            return 1;
+        }
+    }
+}

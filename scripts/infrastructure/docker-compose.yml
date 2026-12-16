@@ -1,0 +1,53 @@
+services:
+  rabbitmq:
+    # Exact versions: every benchmark run measures against the same broker and database.
+    image: rabbitmq:4.4.2-management
+    container_name: performancetest-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin
+    volumes:
+      # RabbitMQ 4 does not start on RabbitMQ 3 data: a volume of its own (the old one can be removed:
+      # docker volume rm infrastructure_performancetest_rabbitmq_data).
+      - performancetest_rabbitmq4_data:/var/lib/rabbitmq
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - performance-infra
+
+  postgres:
+    image: postgres:19.0
+    container_name: performancetest-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: performancetest_db
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+    volumes:
+      # PostgreSQL 18+ keeps each major version's cluster in /var/lib/postgresql/<major>/docker and is mounted at
+      # /var/lib/postgresql. A volume of its own: an older major's data can't be reused without pg_upgrade (the old
+      # one can be removed: docker volume rm infrastructure_performancetest_postgres_data). A fresh cluster needs
+      # its databases: scripts/infrastructure/create-databases.sql.
+      - performancetest_postgres18plus_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d performancetest_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - performance-infra
+
+volumes:
+  performancetest_postgres18plus_data:
+  performancetest_rabbitmq4_data:
+
+networks:
+  performance-infra:
+    name: performance-infra
