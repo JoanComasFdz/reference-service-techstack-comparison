@@ -1,102 +1,57 @@
-using PerformanceTester.Reporting.ChartGeneration.Configuration;
 using ScottPlot;
 
-namespace PerformanceTester.Reporting.ChartGeneration.PlotConfiguration;
+namespace PerformanceTester.Reporting.Charts;
 
 /// <summary>
-/// Renders phase boundaries and labels on plots.
+/// Where the phases are on the chart's time axis: lines where consuming starts and ends and where the API test starts
+/// and ends, and a label for each of the two.
 /// </summary>
-internal static class PhaseOverlayRenderer
+internal static class PhaseMarks
 {
-    /// <summary>
-    /// Adds phase boundary vertical lines to a plot.
-    /// </summary>
-    public static void AddPhaseBoundaries(Plot plot, TestReport testReport, ChartConfig config)
+    /// <summary>The four phase lines.</summary>
+    public static IReadOnlyList<PhaseLine> Lines(TestReport report)
     {
-        var phase1Start = testReport.TestDate.AddSeconds(testReport.PhaseTimestamps.Phase1Start);
-        var phase2End = testReport.TestDate.AddSeconds(testReport.PhaseTimestamps.Phase2End);
-        var phase3Start = testReport.TestDate.AddSeconds(testReport.PhaseTimestamps.Phase3Start);
-        var phase3End = testReport.TestDate.AddSeconds(testReport.PhaseTimestamps.Phase3End);
-
-        var boundaries = new[]
-        {
-            (Time: phase1Start, Color: ChartColors.ConsumePhase),
-            (Time: phase2End, Color: ChartColors.ConsumeBoundary),
-            (Time: phase3Start, Color: ChartColors.ApiPhase),
-            (Time: phase3End, Color: ChartColors.ApiPhase)
-        };
-
-        foreach (var (time, color) in boundaries)
-        {
-            var oaDate = time.ToOADate();
-            var vline = plot.Add.VerticalLine(oaDate);
-            vline.Color = color.WithAlpha(0.6);
-            vline.LinePattern = LinePattern.Dotted;
-            vline.LineWidth = config.Line.BoundaryLineWidth;
-        }
+        var phases = report.PhaseTimestamps;
+        var consumeStart = Time(report, phases.Phase1Start);
+        var consumeEnd = Time(report, phases.Phase2End);
+        var apiStart = Time(report, phases.Phase3Start);
+        var apiEnd = Time(report, phases.Phase3End);
+        return
+        [
+            new PhaseLine(consumeStart, ChartColors.ConsumePhase),
+            new PhaseLine(consumeEnd, ChartColors.ConsumeBoundary),
+            new PhaseLine(apiStart, ChartColors.ApiPhase),
+            new PhaseLine(apiEnd, ChartColors.ApiPhase),
+        ];
     }
 
     /// <summary>
-    /// Adds phase labels to the top plot (throughput plot).
+    /// The two phase labels: "Consume: {events}" and "API: {duration} ({workers}w)", each halfway through its phase.
     /// </summary>
-    public static void AddPhaseLabels(Plot plot, TestReport testReport, double yMax, ChartConfig config)
+    public static IReadOnlyList<PhaseLabel> Labels(TestReport report)
     {
-        var phase1Start = testReport.TestDate.AddSeconds(testReport.PhaseTimestamps.Phase1Start);
-        var phase2End = testReport.TestDate.AddSeconds(testReport.PhaseTimestamps.Phase2End);
-        var phase3Start = testReport.TestDate.AddSeconds(testReport.PhaseTimestamps.Phase3Start);
-        var phase3End = testReport.TestDate.AddSeconds(testReport.PhaseTimestamps.Phase3End);
-
-        var labelYPosition = yMax * 0.95;
-
-        AddConsumeLabel(plot, phase1Start, phase2End, testReport.Configuration.NumEvents, labelYPosition, config);
-        AddApiLabel(plot, phase3Start, phase3End, testReport.Configuration, labelYPosition, config);
+        var phases = report.PhaseTimestamps;
+        var configuration = report.Configuration;
+        var consumeMiddle = Time(report, (phases.Phase1Start + phases.Phase2End) / 2);
+        var apiMiddle = Time(report, (phases.Phase3Start + phases.Phase3End) / 2);
+        var consume = configuration.NumEvents > 0 ? $"Consume: {configuration.NumEvents}" : "Consume";
+        var api = ApiLabel(configuration);
+        return
+        [
+            new PhaseLabel(consume, consumeMiddle, ChartColors.ConsumePhase),
+            new PhaseLabel(api, apiMiddle, ChartColors.ApiPhase),
+        ];
     }
 
-    /// <summary>
-    /// Adds title to the top plot.
-    /// </summary>
-    public static void AddTitle(Plot plot, TestReport testReport, ChartConfig config)
+    private static string ApiLabel(TestConfiguration configuration) =>
+        string.IsNullOrEmpty(configuration.ApiDuration) ? "API"
+        : configuration.ApiConcurrentWorkers > 0 ? $"API: {configuration.ApiDuration} ({configuration.ApiConcurrentWorkers}w)"
+        : $"API: {configuration.ApiDuration}";
+
+    /// <summary><paramref name="secondsSinceStart"/> on the time axis.</summary>
+    private static double Time(TestReport report, double secondsSinceStart)
     {
-        var humanDate = testReport.TestDate.ToString("MMMM dd, yyyy");
-        var humanTime = testReport.TestDate.ToString("HH:mm:ss");
-        var title = $"Performance Metrics - {testReport.MonitoredProcess.Name} - {humanDate} at {humanTime}";
-
-        plot.Axes.Title.Label.Text = title;
-        plot.Axes.Title.Label.FontSize = config.Font.TitleFontSize;
-        plot.Axes.Title.Label.FontName = config.Font.FontName;
-        plot.Axes.Title.Label.Bold = true;
-    }
-
-    private static void AddConsumeLabel(Plot plot, DateTime phase1Start, DateTime phase2End, int numEvents, double yPosition, ChartConfig config)
-    {
-        var midTime = phase1Start.AddTicks((phase2End - phase1Start).Ticks / 2);
-        var label = numEvents > 0 ? $"Consume: {numEvents}" : "Consume";
-
-        var text = plot.Add.Text(label, midTime.ToOADate(), yPosition);
-        text.LabelFontColor = ChartColors.ConsumePhase;
-        text.LabelFontSize = config.Font.PhaseLabelFontSize;
-        text.LabelFontName = config.Font.FontName;
-        text.LabelBold = true;
-        text.LabelAlignment = Alignment.UpperCenter;
-    }
-
-    private static void AddApiLabel(Plot plot, DateTime phase3Start, DateTime phase3End, TestConfiguration config, double yPosition, ChartConfig chartConfig)
-    {
-        var midTime = phase3Start.AddTicks((phase3End - phase3Start).Ticks / 2);
-        var label = "API";
-
-        if (!string.IsNullOrEmpty(config.ApiDuration))
-        {
-            label = config.ApiConcurrentWorkers > 0
-                ? $"API: {config.ApiDuration} ({config.ApiConcurrentWorkers}w)"
-                : $"API: {config.ApiDuration}";
-        }
-
-        var text = plot.Add.Text(label, midTime.ToOADate(), yPosition);
-        text.LabelFontColor = ChartColors.ApiPhase;
-        text.LabelFontSize = chartConfig.Font.PhaseLabelFontSize;
-        text.LabelFontName = chartConfig.Font.FontName;
-        text.LabelBold = true;
-        text.LabelAlignment = Alignment.UpperCenter;
+        var at = report.TestDate.AddSeconds(secondsSinceStart);
+        return at.ToOADate();
     }
 }

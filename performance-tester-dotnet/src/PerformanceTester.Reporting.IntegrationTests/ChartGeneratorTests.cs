@@ -1,6 +1,5 @@
-using System.Text.Json;
-using PerformanceTester.Reporting.ChartGeneration;
-using PerformanceTester.Reporting.Files;
+using PerformanceTester.Functional;
+using PerformanceTester.Reporting.Charts;
 using PerformanceTester.Reporting.IntegrationTests.Builders;
 using PerformanceTester.Reporting.IntegrationTests.Infrastructure;
 using PerformanceTester.Reporting.ValueObjects;
@@ -74,7 +73,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 }
             })
             .Build();
-        var outputPath = new TestReportFileBuilder(testDir, testReport)
+        var chartReport = new ChartReportBuilder(testReport)
             .WithEvents(new ThroughputReportBuilder(testReport.TestDate)
                 .WithSampleCount(200)
                 .WithStatisticalVariation(targetAverage: 2500.0, targetCv: 5.0)
@@ -98,11 +97,11 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .WithSystem(new ResourceMetricsReportBuilder(testReport.TestDate, "system")
                 .WithSampleCount(130)
                 .WithPhaseBasedVariation(targetAvgCpu: 45.0, targetAvgMemory: 125.0)
-                .Build())
+                .BuildSystem())
             .Build();
 
         // Act
-        await ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), testReport, System.Reporting.Logger);
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
 
         // Assert
         Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
@@ -178,7 +177,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 }
             })
             .Build();
-        var outputPath = new TestReportFileBuilder(testDir, testReport)
+        var chartReport = new ChartReportBuilder(testReport)
             .WithEvents(new ThroughputReportBuilder(testReport.TestDate)
                 .WithSampleCount(200)
                 .WithStatisticalVariation(targetAverage: 2500.0, targetCv: 5.0)
@@ -202,25 +201,19 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .WithSystem(new ResourceMetricsReportBuilder(testReport.TestDate, "system")
                 .WithSampleCount(130)
                 .WithPhaseBasedVariation(targetAvgCpu: 45.0, targetAvgMemory: 125.0)
-                .Build())
+                .BuildSystem())
             .Build();
 
         // Act
-        await ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), testReport, System.Reporting.Logger);
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
 
-        // Assert - Verify all 6 data files exist and loaded
-        var basePath = outputPath.Replace(".chart.png", "");
-        Assert.True(File.Exists($"{basePath}.events-throughput.json"), "Events throughput data should exist");
-        Assert.True(File.Exists($"{basePath}.api-throughput.json"), "API throughput data should exist");
-        Assert.True(File.Exists($"{basePath}.resource-metrics.json"), "Service resource data should exist");
-        Assert.True(File.Exists($"{basePath}.rabbitmq-metrics.json"), "RabbitMQ data should exist");
-        Assert.True(File.Exists($"{basePath}.postgres-metrics.json"), "PostgreSQL data should exist");
-        Assert.True(File.Exists($"{basePath}.system-metrics.json"), "System data should exist");
+        // Assert: the throughput panel and four resource panels, stacked.
+        var dimensions = ChartConfig.Default.Dimensions;
+        var expectedHeight = dimensions.ThroughputHeight + (4 * dimensions.Height);
+        using var bitmap = SKBitmap.Decode(outputPath);
+        Assert.Equal(expectedHeight, bitmap.Height);
 
-        // Verify chart generated (implies all subplots created)
-        Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
-
-        Output.WriteLine("Chart contains all 5 subplots (verified via data files)");
+        Output.WriteLine($"Chart is {bitmap.Height} px tall: 5 stacked panels");
     }
 
     [Fact]
@@ -277,7 +270,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 }
             })
             .Build();
-        var outputPath = new TestReportFileBuilder(testDir, testReport)
+        var chartReport = new ChartReportBuilder(testReport)
             .WithService(new ProcessResourceMetricsReportBuilder(testReport.TestDate)
                 .WithSampleCount(130)
                 .WithPhaseBasedVariation(targetAvgCpu: 45.0, targetAvgMemory: 125.0)
@@ -293,24 +286,22 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .WithSystem(new ResourceMetricsReportBuilder(testReport.TestDate, "system")
                 .WithSampleCount(130)
                 .WithPhaseBasedVariation(targetAvgCpu: 45.0, targetAvgMemory: 125.0)
-                .Build())
+                .BuildSystem())
             .Build();
 
         // Act
-        await ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), testReport, System.Reporting.Logger);
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
 
         // Assert
         Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
 
-        // Verify all 4 resource data files loaded
-        var basePath = outputPath.Replace(".chart.png", "");
-        var serviceJson = await File.ReadAllTextAsync($"{basePath}.resource-metrics.json");
-        var serviceData = JsonSerializer.Deserialize<ProcessResourceMetricsReport>(serviceJson,
-            new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
-        Assert.NotNull(serviceData);
-        Assert.NotEmpty(serviceData.Samples);
-        Assert.NotNull(serviceData.CpuSummary);
-        Assert.NotNull(serviceData.MemorySummary);
+        // Every resource panel draws CPU on the left axis and RAM on the right.
+        var chart = ChartContent.Build(chartReport, ChartConfig.Default);
+        foreach (var panel in chart.Panels.Skip(1))
+        {
+            Assert.IsType<Option<AxisLabel>.Some>(panel.Right);
+            Assert.Equal([YAxis.Left, YAxis.Right], panel.Series.Select(series => series.Axis));
+        }
 
         Output.WriteLine("All 4 resource subplots have CPU and RAM data (dual Y-axes)");
     }
@@ -405,7 +396,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 }
             })
             .Build();
-        var outputPath = new TestReportFileBuilder(testDir, testReport)
+        var chartReport = new ChartReportBuilder(testReport)
             .WithEvents(new ThroughputReportBuilder(testReport.TestDate)
                 .WithSampleCount(200)
                 .WithStatisticalVariation(targetAverage: 2500.0, targetCv: 5.0)
@@ -429,11 +420,11 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .WithSystem(new ResourceMetricsReportBuilder(testReport.TestDate, "system")
                 .WithSampleCount(130)
                 .WithPhaseBasedVariation(targetAvgCpu: 45.0, targetAvgMemory: 125.0)
-                .Build())
+                .BuildSystem())
             .Build();
 
         // Act
-        await ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), testReport, System.Reporting.Logger);
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
 
         // Assert
         Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
@@ -508,7 +499,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             })
             .Build();
 
-        var outputPath = new TestReportFileBuilder(testDir, testReport)
+        var chartReport = new ChartReportBuilder(testReport)
             .WithEvents(new ThroughputReportBuilder(testReport.TestDate)
                 .WithSampleCount(200)
                 .WithStatisticalVariation(targetAverage: 2500.0, targetCv: 5.0)
@@ -532,66 +523,20 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .WithSystem(new ResourceMetricsReportBuilder(testReport.TestDate, "system")
                 .WithSampleCount(130)
                 .WithPhaseBasedVariation(targetAvgCpu: 45.0, targetAvgMemory: 125.0)
-                .Build())
+                .BuildSystem())
             .Build();
 
         // Expected title format
         var expectedTitle = "Performance Metrics - dotnet9aotreferenceservice - January 13, 2025 at 14:25:30";
 
         // Act
-        await ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), testReport, System.Reporting.Logger);
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
 
         // Assert
         Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
 
         Output.WriteLine($"Expected title: {expectedTitle}");
         Output.WriteLine("Visual inspection required: Verify title format in PNG");
-    }
-
-    [Fact]
-    public void LegendFormatters_ShouldMatchSpecification()
-    {
-        // Arrange
-        var throughputLegend = ChartLegendFormatter.FormatThroughputLegend(
-            prefix: "Events",
-            avg: 2543.1,
-            responseTimeMs: 0.39,
-            min: 2100.5,
-            max: 2890.2,
-            mode: 2550,
-            stdDev: 125.4,
-            cv: 4.9);
-
-        var expectedThroughputLegend =
-            "Events Avg: 2543.1 (0.39ms)\n" +
-            "Min: 2100.5\n" +
-            "Max: 2890.2\n" +
-            "Mode: 2550\n" +
-            "Std Dev: 125.4\n" +
-            "CV: 4.9%";
-
-        Assert.Equal(expectedThroughputLegend, throughputLegend);
-
-        var resourceLegend = ChartLegendFormatter.FormatResourceLegend(
-            avg: 25.3,
-            min: 18.2,
-            max: 42.1,
-            mode: 24,
-            unit: "%");
-
-        var expectedResourceLegend =
-            "Avg: 25.3 %\n" +
-            "Min: 18.2 %\n" +
-            "Max: 42.1 %\n" +
-            "Mode: 24 %";
-
-        Assert.Equal(expectedResourceLegend, resourceLegend);
-
-        Output.WriteLine("Throughput legend format:");
-        Output.WriteLine(throughputLegend);
-        Output.WriteLine("");
-        Output.WriteLine("Resource legend format:");
-        Output.WriteLine(resourceLegend);
     }
 
     [Fact]
@@ -648,7 +593,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 }
             })
             .Build();
-        var outputPath = new TestReportFileBuilder(testDir, testReport)
+        var chartReport = new ChartReportBuilder(testReport)
             .WithEvents(new ThroughputReportBuilder(testReport.TestDate)
                 .WithSampleCount(200)
                 .WithStatisticalVariation(targetAverage: 2500.0, targetCv: 5.0)
@@ -672,11 +617,11 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .WithSystem(new ResourceMetricsReportBuilder(testReport.TestDate, "system")
                 .WithSampleCount(130)
                 .WithPhaseBasedVariation(targetAvgCpu: 45.0, targetAvgMemory: 125.0)
-                .Build())
+                .BuildSystem())
             .Build();
 
         // Act
-        await ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), testReport, System.Reporting.Logger);
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
 
         // Assert - Verify PNG dimensions
         using var bitmap = SKBitmap.Decode(outputPath);
@@ -748,7 +693,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 }
             })
             .Build();
-        var outputPath = new TestReportFileBuilder(testDir, testReport)
+        var chartReport = new ChartReportBuilder(testReport)
             .WithEvents(new ThroughputReportBuilder(testReport.TestDate)
                 .WithSampleCount(200)
                 .WithStatisticalVariation(targetAverage: 2500.0, targetCv: 5.0)
@@ -772,11 +717,11 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .WithSystem(new ResourceMetricsReportBuilder(testReport.TestDate, "system")
                 .WithSampleCount(130)
                 .WithPhaseBasedVariation(targetAvgCpu: 45.0, targetAvgMemory: 125.0)
-                .Build())
+                .BuildSystem())
             .Build();
 
         // Act
-        await ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), testReport, System.Reporting.Logger);
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
 
         // Assert
         using var bitmap = SKBitmap.Decode(outputPath);
@@ -792,7 +737,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateChartAsync_WithNoDataFiles_ShouldThrowInvalidOperationException()
+    public async Task GenerateChartAsync_WithNoSamples_ShouldDrawEmptyPanels()
     {
         // Arrange
         var testDir = System.FileSystem.CreateTempDirectory("PerformanceTestCharts");
@@ -846,18 +791,14 @@ public sealed class ChartGeneratorTests : IntegrationTest
             })
             .Build();
 
-        // Don't create any data files
-        var outputPath = Path.Combine(testDir,
-            $"test-report-20250113_142530-{testReport.MonitoredProcess.Name.ToLowerInvariant()}.chart.png");
+        // Act: a report without a sample
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), testReport)).OrThrow();
 
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-        {
-            await ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), testReport, System.Reporting.Logger);
-        });
-
-        Assert.Contains("No metrics data files", exception.Message);
-
-        Output.WriteLine($"Expected exception thrown: {exception.Message}");
+        // Assert: the five panels are drawn, empty
+        var dimensions = ChartConfig.Default.Dimensions;
+        var expectedHeight = dimensions.ThroughputHeight + (4 * dimensions.Height);
+        using var bitmap = SKBitmap.Decode(outputPath);
+        Assert.Equal(expectedHeight, bitmap.Height);
+        Output.WriteLine($"Empty chart drawn: {outputPath}");
     }
 }

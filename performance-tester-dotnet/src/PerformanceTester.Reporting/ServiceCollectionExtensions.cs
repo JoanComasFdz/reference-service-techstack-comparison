@@ -39,6 +39,11 @@ public static class ServiceCollectionExtensions
         // Register report generators
         services.AddSingleton<ReportGenerator>();
         services.AddSingleton<TestReportLoader>();
+        services.AddSingleton(sp =>
+        {
+            var logger = sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ChartGenerator>>();
+            return new ChartGenerator(logger);
+        });
         services.AddSingleton<ComparisonReportGenerator>();
 
         return services;

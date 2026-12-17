@@ -1,5 +1,4 @@
 using PerformanceTester.Reporting;
-using PerformanceTester.Reporting.Files;
 
 namespace PerformanceTester.Reporting.IntegrationTests.Builders;
 
@@ -86,7 +85,7 @@ internal class ThroughputReportBuilder
     /// </summary>
     /// <returns>Complete ThroughputReport with samples and summary</returns>
     /// <exception cref="InvalidOperationException">Thrown if neither mode is configured</exception>
-    public ThroughputReport Build()
+    public IReadOnlyList<ThroughputMetricSample> Build()
     {
         // Validate configuration first
         if (_targetAverage is null && _startRate is null)
@@ -100,9 +99,9 @@ internal class ThroughputReportBuilder
             : BuildLinear();
     }
 
-    private ThroughputReport BuildStatistical()
+    private IReadOnlyList<ThroughputMetricSample> BuildStatistical()
     {
-        var jsonSamples = new List<ThroughputSampleJson>();
+        var samples = new List<ThroughputMetricSample>();
         var random = new Random(42);
         var variance = _targetAverage!.Value * (_targetCv!.Value / 100.0);
 
@@ -113,21 +112,21 @@ internal class ThroughputReportBuilder
             var rate = _targetAverage.Value + ((random.NextDouble() - 0.5) * 2 * variance);
             rate = Math.Max(0, rate);
 
-            jsonSamples.Add(new ThroughputSampleJson
+            samples.Add(new ThroughputMetricSample
             {
                 Timestamp = timestamp,
                 ElapsedSeconds = Math.Round(elapsed, 3),
-                EventsPerSecond = Math.Round(rate, 2),
-                TotalEvents = (int)(rate * (i + 1))
+                Rate = Math.Round(rate, 2),
+                CumulativeCount = (int)(rate * (i + 1))
             });
         }
 
-        return CreateReportWithSummary(jsonSamples);
+        return samples;
     }
 
-    private ThroughputReport BuildLinear()
+    private IReadOnlyList<ThroughputMetricSample> BuildLinear()
     {
-        var jsonSamples = new List<ThroughputSampleJson>();
+        var samples = new List<ThroughputMetricSample>();
 
         for (int i = 0; i < _sampleCount; i++)
         {
@@ -135,40 +134,15 @@ internal class ThroughputReportBuilder
             var timestamp = _baseTime.AddSeconds(elapsed);
             var rate = _startRate!.Value + (i * _rateIncrement!.Value);
 
-            jsonSamples.Add(new ThroughputSampleJson
+            samples.Add(new ThroughputMetricSample
             {
                 Timestamp = timestamp,
                 ElapsedSeconds = Math.Round(elapsed, 3),
-                EventsPerSecond = Math.Round(rate, 2),
-                TotalEvents = (i + 1) * 10
+                Rate = Math.Round(rate, 2),
+                CumulativeCount = (i + 1) * 10
             });
         }
 
-        return CreateReportWithSummary(jsonSamples);
-    }
-
-    private ThroughputReport CreateReportWithSummary(List<ThroughputSampleJson> jsonSamples)
-    {
-        // Calculate summary statistics
-        var rates = jsonSamples.Select(s => s.ThroughputRate).ToList();
-        var summary = new ThroughputSummary
-        {
-            AvgRate = Math.Round(rates.Average(), 2),
-            PeakRate = Math.Round(rates.Max(), 2),
-            MinRate = Math.Round(rates.Where(r => r > 0).Min(), 2),
-            StdDevRate = Math.Round(StatisticsCalculator.CalculateStdDev(rates), 2),
-            CvRate = Math.Round(StatisticsCalculator.CalculateCV(rates), 1),
-            AvgResponseTimeMs = Math.Round(1000.0 / rates.Average(), 3),
-            TotalSamples = _sampleCount,
-            TotalCount = jsonSamples.Last().CumulativeCount
-        };
-
-        return new ThroughputReport
-        {
-            TestDate = _baseTime,
-            SamplingIntervalMs = _samplingIntervalMs,
-            Samples = jsonSamples,
-            Summary = summary
-        };
+        return samples;
     }
 }

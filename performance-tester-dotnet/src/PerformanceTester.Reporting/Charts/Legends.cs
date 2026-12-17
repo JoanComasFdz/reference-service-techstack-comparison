@@ -1,45 +1,33 @@
-using PerformanceTester.Reporting.Files;
+using System.Globalization;
+using PerformanceTester.Reporting.Summaries;
 
-namespace PerformanceTester.Reporting.ChartGeneration.Toolbox;
+namespace PerformanceTester.Reporting.Charts;
 
 /// <summary>
-/// Pure functions for formatting legend text in plots.
+/// The text of a series' legend: its name, then its summary, one value per line, in the invariant culture.
 /// </summary>
-internal static class LegendFormatters
+internal static class Legends
 {
-    /// <summary>
-    /// Formats resource summary for legend (CPU or RAM).
-    /// </summary>
-    public static string FormatResourceLegend(ResourceSummary summary)
-    {
-        return $"Avg: {summary.Avg:F1} {summary.Unit}\n" +
-               $"Min: {summary.Min:F1} {summary.Unit}\n" +
-               $"Max: {summary.Max:F1} {summary.Unit}\n" +
-               $"Mode: {summary.Mode} {summary.Unit}\n";
-    }
+    /// <summary>A resource series: average, minimum, maximum and mode, with the unit.</summary>
+    public static string Resource(string title, ResourceSummary summary) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{title}\n" +
+        $"Avg: {summary.Avg:F1} {summary.Unit}\n" +
+        $"Min: {summary.Min:F1} {summary.Unit}\n" +
+        $"Max: {summary.Max:F1} {summary.Unit}\n" +
+        $"Mode: {summary.Mode} {summary.Unit}\n");
 
     /// <summary>
-    /// Formats throughput summary for legend.
+    /// A throughput series: average (with its response time), minimum, maximum, the average rounded as the mode,
+    /// standard deviation and coefficient of variation.
     /// </summary>
-    public static string FormatThroughputLegend(ThroughputSummary summary)
-    {
-        return $"Avg: {summary.AvgRate:F1} ({summary.AvgResponseTimeMs:F2}ms)\n" +
-               $"Min: {summary.MinRate:F1}\n" +
-               $"Max: {summary.PeakRate:F1}\n" +
-               $"Mode: {(int)Math.Round(summary.AvgRate)}\n" +
-               $"Std Dev: {summary.StdDevRate:F1}\n" +
-               $"CV: {summary.CvRate:F1}%\n";
-    }
-
-    /// <summary>
-    /// Creates a legend entry with title and stats.
-    /// </summary>
-    public static string WithTitle(string title, ResourceSummary summary)
-        => $"{title}\n{FormatResourceLegend(summary)}";
-
-    /// <summary>
-    /// Creates a legend entry with title and throughput stats.
-    /// </summary>
-    public static string WithTitle(string title, ThroughputSummary summary)
-        => $"{title}\n{FormatThroughputLegend(summary)}";
+    public static string Throughput(string title, ThroughputSummary summary) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{title}\n" +
+        $"Avg: {summary.AvgRate:F1} ({summary.AvgResponseTimeMs:F2}ms)\n" +
+        $"Min: {summary.MinRate:F1}\n" +
+        $"Max: {summary.PeakRate:F1}\n" +
+        $"Mode: {(int)Math.Round(summary.AvgRate)}\n" +
+        $"Std Dev: {summary.StdDevRate:F1}\n" +
+        $"CV: {summary.CvRate:F1}%\n");
 }

@@ -13,7 +13,6 @@ using PerformanceTester.Orchestration.Results;
 using PerformanceTester.Orchestration.Run;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
-using PerformanceTester.Reporting.ChartGeneration;
 using PerformanceTester.SystemMonitoring;
 using Serilog.Context;
 
@@ -46,6 +45,7 @@ public sealed class Orchestrator
     private readonly ApiLoadTester _apiLoadTester;
     private readonly ISystemInfoDetector _systemInfoDetector;
     private readonly ReportGenerator _reportGenerator;
+    private readonly ChartGenerator _chartGenerator;
     private readonly IHost _host;
     private readonly IHostApplicationLifetime _lifetime;
     private readonly ILogger<Orchestrator> _logger;
@@ -62,6 +62,7 @@ public sealed class Orchestrator
         ApiLoadTester apiLoadTester,
         ISystemInfoDetector systemInfoDetector,
         ReportGenerator reportGenerator,
+        ChartGenerator chartGenerator,
         IHost host,
         IHostApplicationLifetime lifetime,
         ILogger<Orchestrator> logger)
@@ -77,6 +78,7 @@ public sealed class Orchestrator
         _apiLoadTester = apiLoadTester;
         _systemInfoDetector = systemInfoDetector;
         _reportGenerator = reportGenerator;
+        _chartGenerator = chartGenerator;
         _host = host;
         _lifetime = lifetime;
         _logger = logger;
@@ -533,17 +535,9 @@ public sealed class Orchestrator
 
     private async Task<Result<TestReport, string>> WriteChartAsync(TestReport report, TestConfiguration config, CancellationToken cancellationToken)
     {
-        try
-        {
-            _logger.LogInformation("Generating chart to {Folder}", config.ResultsFolder);
-            var chartPath = await ChartGenerator.GenerateChartAsync(config.ResultsFolder, report, _logger, cancellationToken);
-            _logger.LogInformation("Metrics chart saved to: {Path}", chartPath);
-            return new Result<TestReport, string>.Success(report);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return new Result<TestReport, string>.Failure($"Couldn't write the chart to {config.ResultsFolder}: {ex.Message}");
-        }
+        _logger.LogInformation("Generating chart to {Folder}", config.ResultsFolder);
+        var written = await _chartGenerator.GenerateChartAsync(config.ResultsFolder, report, cancellationToken);
+        return written.Select(_ => report);
     }
 
     private void LogSucceeded(Guid testRunId, TestReport report) =>

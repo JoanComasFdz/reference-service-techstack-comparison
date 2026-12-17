@@ -150,4 +150,35 @@ public sealed class ReportFilesTests
         var failure = Assert.IsType<Result<TestReport, string>.Failure>(read);
         Assert.StartsWith("test-report-x.json isn't a valid report file", failure.Error);
     }
+
+    [Fact]
+    public void Read_ShouldReadTheContainersWhenTheirFilesArePresent()
+    {
+        var at = Reports.TestDate.AddSeconds(6);
+        var sample = new ContainerResourceSample { Timestamp = at, ElapsedSeconds = 6, CpuPercent = 8.5, MemoryMb = 141.25 };
+        var container = new ContainerInfo { Name = "rabbit", Id = "3f2a9c1d8e7b" };
+        var report = Reports.WithSamples() with { RabbitMqResourceSamples = [sample], RabbitMqContainerInfo = container };
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
+        Assert.Equal(container, loaded.RabbitMqContainerInfo);
+        Assert.Equal([141.25], loaded.RabbitMqResourceSamples.Select(container => container.MemoryMb));
+    }
+
+    [Fact]
+    public void Read_WhenTheContainerFilesAreMissing_ShouldHaveNoContainerSamples()
+    {
+        var report = Reports.WithSamples();
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+        supplementary.Remove("rabbitmq-metrics");
+        supplementary.Remove("postgres-metrics");
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
+        Assert.Empty(loaded.RabbitMqResourceSamples);
+        Assert.Null(loaded.PostgresContainerInfo);
+    }
 }

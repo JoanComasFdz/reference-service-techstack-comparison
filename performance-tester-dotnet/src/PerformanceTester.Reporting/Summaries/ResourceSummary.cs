@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace PerformanceTester.Reporting.Files;
+namespace PerformanceTester.Reporting.Summaries;
 
 /// <summary>
 /// Statistical summary of a resource metric (CPU or memory).

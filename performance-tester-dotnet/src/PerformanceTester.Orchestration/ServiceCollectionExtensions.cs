@@ -34,7 +34,7 @@ public static class ServiceCollectionExtensions
     /// <list type="bullet">
     /// <item><description>Phase 1: Infrastructure (ServiceDiscovery, Database, RabbitMQ)</description></item>
     /// <item><description>Phase 2: Data Collection (EventPublishing, EventConsuming, DockerMonitoring, ApiLoadTesting)</description></item>
-    /// <item><description>Phase 3: Reporting (SystemInfo, ReportGenerator, ChartGenerator)</description></item>
+    /// <item><description>Phase 3: Reporting (system info, report files, chart)</description></item>
     /// </list>
     /// <para>
     /// ProcessMonitoring uses deferred start pattern - the process ID is provided after IHost.StartAsync()
@@ -93,6 +93,7 @@ public static class ServiceCollectionExtensions
             var apiLoadTester = sp.GetRequiredService<ApiLoadTester>();
             var systemInfoDetector = sp.GetRequiredService<ISystemInfoDetector>();
             var reportGenerator = sp.GetRequiredService<ReportGenerator>();
+            var chartGenerator = sp.GetRequiredService<ChartGenerator>();
             var host = sp.GetRequiredService<IHost>();
             var lifetime = sp.GetRequiredService<IHostApplicationLifetime>();
             var logger = sp.GetRequiredService<ILogger<Orchestrator>>();
@@ -108,6 +109,7 @@ public static class ServiceCollectionExtensions
                 apiLoadTester,
                 systemInfoDetector,
                 reportGenerator,
+                chartGenerator,
                 host,
                 lifetime,
                 logger);

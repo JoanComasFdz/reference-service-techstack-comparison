@@ -1,60 +1,49 @@
-using PerformanceTester.Reporting.ChartGeneration.Configuration;
 using ScottPlot;
 using SkiaSharp;
 
-namespace PerformanceTester.Reporting.ChartGeneration.ImageComposition;
+namespace PerformanceTester.Reporting.Charts;
 
 /// <summary>
-/// Composes multiple plots into a single vertically-stacked image.
+/// Renders the panels' plots and stacks them, top to bottom, into one PNG image, in memory.
 /// </summary>
-internal static class ChartImageComposer
+internal static class ChartImage
 {
-    /// <summary>
-    /// Renders a plot to a bitmap with the specified height.
-    /// </summary>
-    public static SKBitmap RenderPlotToBitmap(Plot plot, int height, PlotDimensions dimensions)
+    private const int PngQuality = 100;
+
+    /// <summary>The PNG bytes of <paramref name="plots"/> stacked; each panel as tall as <paramref name="chart"/> says.</summary>
+    public static byte[] Encode(IReadOnlyList<Plot> plots, Chart chart, ChartConfig config)
     {
-        var image = plot.GetImage(dimensions.Width, height);
-        return SKBitmap.Decode(image.GetImageBytes());
+        var width = config.Dimensions.Width;
+        var bitmaps = plots.Select((plot, index) => Render(plot, width, chart.Panels[index].Height)).ToList();
+        try
+        {
+            var height = bitmaps.Sum(bitmap => bitmap.Height);
+            using var combined = new SKBitmap(width, height);
+            using var canvas = new SKCanvas(combined);
+            canvas.Clear(SKColors.White);
+            var top = 0;
+            foreach (var bitmap in bitmaps)
+            {
+                canvas.DrawBitmap(bitmap, 0, top);
+                top += bitmap.Height;
+            }
+
+            using var data = combined.Encode(SKEncodedImageFormat.Png, PngQuality);
+            return data.ToArray();
+        }
+        finally
+        {
+            foreach (var bitmap in bitmaps)
+            {
+                bitmap.Dispose();
+            }
+        }
     }
 
-    /// <summary>
-    /// Combines multiple bitmaps vertically and saves to file.
-    /// </summary>
-    public static void CombineAndSave(IReadOnlyList<SKBitmap> bitmaps, string outputPath)
+    private static SKBitmap Render(Plot plot, int width, int height)
     {
-        if (bitmaps.Count == 0)
-        {
-            throw new ArgumentException("No bitmaps to combine", nameof(bitmaps));
-        }
-
-        var totalHeight = bitmaps.Sum(b => b.Height);
-        var width = bitmaps[0].Width;
-
-        using var combinedBitmap = new SKBitmap(width, totalHeight);
-        using var canvas = new SKCanvas(combinedBitmap);
-
-        canvas.Clear(SKColors.White);
-
-        int yOffset = 0;
-        foreach (var bitmap in bitmaps)
-        {
-            canvas.DrawBitmap(bitmap, 0, yOffset);
-            yOffset += bitmap.Height;
-        }
-
-        using var fileStream = File.OpenWrite(outputPath);
-        combinedBitmap.Encode(fileStream, SKEncodedImageFormat.Png, 100);
-    }
-
-    /// <summary>
-    /// Disposes all bitmaps in the list.
-    /// </summary>
-    public static void DisposeBitmaps(IReadOnlyList<SKBitmap> bitmaps)
-    {
-        foreach (var bitmap in bitmaps)
-        {
-            bitmap.Dispose();
-        }
+        var image = plot.GetImage(width, height);
+        var bytes = image.GetImageBytes();
+        return SKBitmap.Decode(bytes);
     }
 }

@@ -4,7 +4,6 @@ namespace PerformanceTester.Reporting.Files;
 
 /// <summary>
 /// Individual throughput sample for JSON input/output.
-/// Used for chart generation - stores normalized values.
 /// </summary>
 internal sealed record ThroughputSampleJson
 {
@@ -28,16 +27,4 @@ internal sealed record ThroughputSampleJson
     /// Throughput rate (events/s or calls/s) - normalized from source data.
     /// </summary>
     public double EventsPerSecond { get; init; }
-
-    /// <summary>
-    /// Gets the throughput rate for chart generation.
-    /// </summary>
-    [JsonIgnore]
-    public double ThroughputRate => EventsPerSecond;
-
-    /// <summary>
-    /// Gets the cumulative count for chart generation.
-    /// </summary>
-    [JsonIgnore]
-    public int CumulativeCount => TotalEvents;
 }

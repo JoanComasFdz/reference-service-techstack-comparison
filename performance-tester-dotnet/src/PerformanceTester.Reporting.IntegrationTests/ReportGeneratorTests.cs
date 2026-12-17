@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using PerformanceTester.Reporting.ChartGeneration;
+using PerformanceTester.Functional;
 using PerformanceTester.Reporting.IntegrationTests.Builders;
 using PerformanceTester.Reporting.IntegrationTests.Infrastructure;
 using PerformanceTester.Reporting.ValueObjects;
@@ -480,9 +480,10 @@ public sealed class ReportGeneratorTests : IntegrationTest
             // Act - Step 1: Generate all JSON reports using production ReportGenerator
             await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
 
-            // Act - Step 2: Generate chart using production ChartGenerator (reads the JSON files)
-            var chartPath = await ChartGenerator.GenerateChartAsync(
-                ResultsOutputFolder.FromString(outputDirectory), testReport, System.Reporting.Logger);
+            // Act - Step 2: read the report back from its files, and draw its chart: the path a chart from old results takes
+            var loaded = (await System.Reporting.TestReportLoader.LoadFromFolderAsync(ResultsSourceFolder.FromString(outputDirectory))).OrThrow();
+            var chartPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(
+                ResultsOutputFolder.FromString(outputDirectory), loaded.Single())).OrThrow();
 
             // Assert - Verify chart was created successfully
             Assert.True(File.Exists(chartPath), "Chart PNG file should exist after round-trip");

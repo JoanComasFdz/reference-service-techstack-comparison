@@ -1,5 +1,4 @@
 using PerformanceTester.Reporting;
-using PerformanceTester.Reporting.Files;
 
 namespace PerformanceTester.Reporting.IntegrationTests.Builders;
 
@@ -92,7 +91,7 @@ internal class ResourceMetricsReportBuilder
     /// </summary>
     /// <returns>Complete ResourceMetricsReport with samples and summaries</returns>
     /// <exception cref="InvalidOperationException">Thrown if neither mode is configured</exception>
-    public ResourceMetricsReport Build()
+    public IReadOnlyList<ContainerResourceSample> Build()
     {
         // Determine which mode to use
         if (_targetAvgCpu.HasValue && _targetAvgMemory.HasValue)
@@ -110,13 +109,13 @@ internal class ResourceMetricsReportBuilder
         }
     }
 
-    private ResourceMetricsReport BuildPhaseBasedVariation()
+    private IReadOnlyList<ContainerResourceSample> BuildPhaseBasedVariation()
     {
         // Determine sampling interval based on resource type (matches Python behavior)
         var samplingIntervalMs = (_resourceType == "service" || _resourceType == "system") ? 500 : 3000;
         var samplingIntervalSec = samplingIntervalMs / 1000.0;
 
-        var jsonSamples = new List<ResourceSampleJson>();
+        var samples = new List<ContainerResourceSample>();
         var random = new Random(42);
 
         for (int i = 0; i < _sampleCount; i++)
@@ -131,7 +130,7 @@ internal class ResourceMetricsReportBuilder
             // Memory grows over time with some variance
             var ram = _targetAvgMemory!.Value + (elapsed * 0.5) + random.Next(-2, 2);
 
-            jsonSamples.Add(new ResourceSampleJson
+            samples.Add(new ContainerResourceSample
             {
                 Timestamp = timestamp,
                 ElapsedSeconds = Math.Round(elapsed, 3),
@@ -140,22 +139,22 @@ internal class ResourceMetricsReportBuilder
             });
         }
 
-        return CreateReportWithSummaries(jsonSamples, samplingIntervalMs);
+        return samples;
     }
 
-    private ResourceMetricsReport BuildLinear()
+    private IReadOnlyList<ContainerResourceSample> BuildLinear()
     {
         // Default to service interval for linear mode
         var samplingIntervalMs = 500;
         var samplingIntervalSec = samplingIntervalMs / 1000.0;
-        var jsonSamples = new List<ResourceSampleJson>();
+        var samples = new List<ContainerResourceSample>();
 
         for (int i = 0; i < _sampleCount; i++)
         {
             var elapsed = i * samplingIntervalSec;
             var timestamp = _baseTime.AddSeconds(elapsed);
 
-            jsonSamples.Add(new ResourceSampleJson
+            samples.Add(new ContainerResourceSample
             {
                 Timestamp = timestamp,
                 ElapsedSeconds = Math.Round(elapsed, 3),
@@ -164,40 +163,20 @@ internal class ResourceMetricsReportBuilder
             });
         }
 
-        return CreateReportWithSummaries(jsonSamples, samplingIntervalMs);
+        return samples;
     }
 
-    private ResourceMetricsReport CreateReportWithSummaries(List<ResourceSampleJson> jsonSamples, int samplingIntervalMs)
-    {
-        // Calculate CPU summary statistics
-        var cpuValues = jsonSamples.Select(s => s.CpuPercent).ToList();
-        var cpuSummary = new ResourceSummary
+    /// <summary>
+    /// The same samples as the machine's: the memory used out of 16 GB.
+    /// </summary>
+    public IReadOnlyList<SystemResourceSample> BuildSystem() =>
+        Build().Select(sample => new SystemResourceSample
         {
-            Avg = Math.Round(cpuValues.Average(), 2),
-            Min = Math.Round(cpuValues.Min(), 2),
-            Max = Math.Round(cpuValues.Max(), 2),
-            Mode = (int)Math.Round(cpuValues.Average()),
-            Unit = "%"
-        };
-
-        // Calculate memory summary statistics
-        var ramValues = jsonSamples.Select(s => s.MemoryMb).ToList();
-        var memorySummary = new ResourceSummary
-        {
-            Avg = Math.Round(ramValues.Average(), 2),
-            Min = Math.Round(ramValues.Min(), 2),
-            Max = Math.Round(ramValues.Max(), 2),
-            Mode = (int)Math.Round(ramValues.Average()),
-            Unit = "MB"
-        };
-
-        return new ResourceMetricsReport
-        {
-            TestDate = _baseTime,
-            SamplingIntervalMs = samplingIntervalMs,
-            Samples = jsonSamples,
-            CpuSummary = cpuSummary,
-            MemorySummary = memorySummary
-        };
-    }
+            Timestamp = sample.Timestamp,
+            ElapsedSeconds = sample.ElapsedSeconds,
+            CpuPercent = sample.CpuPercent,
+            MemoryUsedMb = sample.MemoryMb,
+            MemoryTotalMb = 16000,
+            MemoryPercent = Math.Round(sample.MemoryMb / 160.0, 2),
+        }).ToList();
 }
