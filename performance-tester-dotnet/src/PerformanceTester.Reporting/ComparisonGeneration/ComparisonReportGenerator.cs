@@ -1,5 +1,5 @@
 using System.Text;
-using PerformanceTester.Reporting.Shared.Utilities;
+using PerformanceTester.Reporting.Summaries;
 using PerformanceTester.Reporting.ValueObjects;
 
 namespace PerformanceTester.Reporting.ComparisonGeneration;
@@ -218,7 +218,7 @@ public sealed class ComparisonReportGenerator
         // Prepare data with event throughput metrics
         var eventsData = reports.Select(r =>
         {
-            var eventsSummary = StatisticsCalculator.CalculateThroughputSummary(
+            var eventsSummary = SampleStatistics.CalculateThroughputSummary(
                 r.EventsThroughputSamples,
                 s => s.Rate,
                 s => s.CumulativeCount);
@@ -278,7 +278,7 @@ public sealed class ComparisonReportGenerator
         // Prepare data with API throughput metrics
         var apiData = reports.Select(r =>
         {
-            var apiSummary = StatisticsCalculator.CalculateThroughputSummary(
+            var apiSummary = SampleStatistics.CalculateThroughputSummary(
                 r.ApiThroughputSamples,
                 s => s.Rate,
                 s => s.CumulativeCount);
@@ -345,7 +345,7 @@ public sealed class ComparisonReportGenerator
         var cpuData = reports.Select(r =>
         {
             var cpuValues = r.ProcessResourceSamples.Select(s => s.CpuPercent).ToList();
-            var avgCpu = StatisticsCalculator.CalculateAverage(cpuValues);
+            var avgCpu = SampleStatistics.CalculateAverage(cpuValues);
             var peakCpu = cpuValues.Any() ? cpuValues.Max() : 0.0;
 
             return new
@@ -387,7 +387,7 @@ public sealed class ComparisonReportGenerator
         var memoryData = reports.Select(r =>
         {
             var memoryValues = r.ProcessResourceSamples.Select(s => s.MemoryRssMb).ToList();
-            var avgMemory = StatisticsCalculator.CalculateAverage(memoryValues);
+            var avgMemory = SampleStatistics.CalculateAverage(memoryValues);
             var peakMemory = memoryValues.Any() ? memoryValues.Max() : 0.0;
 
             return new
@@ -431,9 +431,9 @@ public sealed class ComparisonReportGenerator
             var cpuValues = r.SystemResourceSamples.Select(s => s.CpuPercent).ToList();
             var memoryValues = r.SystemResourceSamples.Select(s => s.MemoryUsedMb).ToList();
 
-            var avgCpu = StatisticsCalculator.CalculateAverage(cpuValues);
+            var avgCpu = SampleStatistics.CalculateAverage(cpuValues);
             var peakCpu = cpuValues.Any() ? cpuValues.Max() : 0.0;
-            var avgMemory = StatisticsCalculator.CalculateAverage(memoryValues);
+            var avgMemory = SampleStatistics.CalculateAverage(memoryValues);
 
             return new
             {
@@ -478,12 +478,12 @@ public sealed class ComparisonReportGenerator
         // Collect all metrics
         var metricsData = reports.Select(r =>
         {
-            var eventsSummary = StatisticsCalculator.CalculateThroughputSummary(
+            var eventsSummary = SampleStatistics.CalculateThroughputSummary(
                 r.EventsThroughputSamples,
                 s => s.Rate,
                 s => s.CumulativeCount);
 
-            var apiSummary = StatisticsCalculator.CalculateThroughputSummary(
+            var apiSummary = SampleStatistics.CalculateThroughputSummary(
                 r.ApiThroughputSamples,
                 s => s.Rate,
                 s => s.CumulativeCount);
@@ -498,7 +498,7 @@ public sealed class ComparisonReportGenerator
                 EventsCv = eventsSummary.CvRate,
                 ApiThroughput = apiSummary.AvgRate,
                 ApiCv = apiSummary.CvRate,
-                AvgCpu = StatisticsCalculator.CalculateAverage(cpuValues),
+                AvgCpu = SampleStatistics.CalculateAverage(cpuValues),
                 PeakMemory = memoryValues.Any() ? memoryValues.Max() : 0.0
             };
         }).ToList();

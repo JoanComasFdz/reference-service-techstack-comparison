@@ -5,6 +5,7 @@ using PerformanceTester.Reporting.ChartGeneration.ImageComposition;
 using PerformanceTester.Reporting.ChartGeneration.PlotBuilders;
 using PerformanceTester.Reporting.ChartGeneration.PlotConfiguration;
 using PerformanceTester.Reporting.ChartGeneration.Toolbox;
+using PerformanceTester.Reporting.Files;
 using PerformanceTester.Reporting.ValueObjects;
 using ScottPlot;
 

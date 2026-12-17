@@ -1,5 +1,6 @@
 using System.Text.Json;
 using PerformanceTester.Reporting.ChartGeneration;
+using PerformanceTester.Reporting.Files;
 using PerformanceTester.Reporting.IntegrationTests.Builders;
 using PerformanceTester.Reporting.IntegrationTests.Infrastructure;
 using PerformanceTester.Reporting.ValueObjects;

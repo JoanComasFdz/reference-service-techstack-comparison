@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Reporting works</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1f2328; --muted: #5f6670; --line: #d9d6cf;
+    --shell: #3b6fd8; --shell-bg: #e8effc;
+    --pure: #1f9d6b; --pure-bg: #e3f5ec;
+    --data: #b7791f; --data-bg: #fbf0dc;
+    --os: #7a5bd1; --os-bg: #efeafb;
+    --bad: #c8463d; --bad-bg: #fbe6e4;
+    --code-bg: #f3f1ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1d2024; --ink: #e6e3dc; --muted: #a2a7ae; --line: #34383e;
+      --shell: #7fa6f2; --shell-bg: #1f2b44;
+      --pure: #5cc99b; --pure-bg: #183327;
+      --data: #e0aa58; --data-bg: #3a2c15;
+      --os: #b19cf0; --os-bg: #2b2442;
+      --bad: #ef7d74; --bad-bg: #42201d;
+      --code-bg: #262a2f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  p { margin: 8px 0; max-width: 72ch; }
+  .lede { color: var(--muted); font-size: 1.05rem; }
+  code { font: 0.88em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg);
+    padding: 1px 5px; border-radius: 4px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; }
+  .legend { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; font-size: 0.9rem; }
+  .legend span { display: block; padding-left: 22px; text-indent: -22px; }
+  .legend .sw { vertical-align: -2px; margin-right: 8px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; display: inline-block; }
+  .sw.shell { background: var(--shell-bg); border-color: var(--shell); }
+  .sw.pure { background: var(--pure-bg); border-color: var(--pure); }
+  .sw.data { background: var(--data-bg); border-color: var(--data); }
+  .sw.os { background: var(--os-bg); border-color: var(--os); }
+  button { font: inherit; font-size: 0.92rem; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button:hover:not(:disabled) { border-color: var(--shell); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--shell); border-color: var(--shell); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .hint { color: var(--muted); font-size: 0.88rem; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { fill: var(--ink); font: 13px system-ui, sans-serif; }
+  svg .small { font-size: 11px; fill: var(--muted); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .box-shell { fill: var(--shell-bg); stroke: var(--shell); stroke-width: 2; }
+  .box-pure { fill: var(--pure-bg); stroke: var(--pure); stroke-width: 2; }
+  .box-data { fill: var(--data-bg); stroke: var(--data); stroke-width: 2; }
+  .box-os { fill: var(--os-bg); stroke: var(--os); stroke-width: 2; }
+  .box-bad { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 2; }
+  .edge { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+  .edge.active { stroke: var(--shell); stroke-width: 2.6; }
+  .flash { animation: flash 0.7s ease-out; }
+  @keyframes flash { 0% { filter: drop-shadow(0 0 0 transparent); } 30% { filter: drop-shadow(0 0 8px var(--shell)); } 100% { filter: none; } }
+  .state { transition: opacity .3s; }
+  .state.dim { opacity: 0.35; }
+  .state.on rect { stroke-width: 3.5; }
+  .grid2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+  .log { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; height: 230px; overflow: auto;
+    background: var(--code-bg); border-radius: 8px; padding: 8px 10px; }
+  .log div { white-space: pre-wrap; }
+  .log .ev { color: var(--shell); }
+  .log .pure { color: var(--pure); }
+  .log .bad { color: var(--bad); }
+  .log .muted { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .queue { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0; min-height: 70px; }
+  .sample { flex: 0 0 auto; border: 2px solid var(--data); background: var(--data-bg); border-radius: 6px;
+    padding: 4px 8px; font: 11.5px/1.35 ui-monospace, Menlo, monospace; animation: drop .45s ease-out; }
+  @keyframes drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; border: 1px solid; }
+  .pill.shell { color: var(--shell); border-color: var(--shell); }
+  .pill.pure { color: var(--pure); border-color: var(--pure); }
+  .pill.data { color: var(--data); border-color: var(--data); }
+  .slider { display: grid; grid-template-columns: 210px 1fr 90px; gap: 10px; align-items: center; margin: 6px 0; }
+  .slider input { width: 100%; }
+  .big { font-size: 1.6rem; font-weight: 700; }
+  .bar { height: 18px; border-radius: 4px; background: var(--code-bg); position: relative; overflow: hidden; }
+  .bar > div { position: absolute; inset: 0 auto 0 0; background: var(--pure); transition: width .25s; }
+  .bar .core { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .args { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .arg { font: 13px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line);
+    transition: all .3s; }
+  .arg.skip { opacity: 0.4; text-decoration: line-through; }
+  .arg.hit { border-color: var(--pure); background: var(--pure-bg); font-weight: 700; }
+  select { font: inherit; padding: 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .timeline { position: relative; height: 140px; }
+  .note { border-left: 3px solid var(--pure); padding: 4px 12px; background: var(--pure-bg); border-radius: 0 6px 6px 0; margin: 12px 0; }
+  .note.warn { border-color: var(--data); background: var(--data-bg); }
+  pre.code { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--code-bg);
+    border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  table.dt td { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  table.dt td:hover, table.dt td:focus { background: var(--pure-bg); outline: none; }
+  table.dt td.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .dt-out { margin-top: 10px; min-height: 84px; }
+  .dt-out p { margin: 3px 0; }
+  .state-sm.on rect { stroke-width: 4; filter: drop-shadow(0 0 6px var(--shell)); }
+  .dt2 td.obs { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  .dt2 td.obs:hover, .dt2 td.obs:focus { background: var(--pure-bg); outline: none; }
+  .dt2 td.obs.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .bars > div { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+  .bars .b { width: 100%; background: var(--shell-bg); border: 2px solid var(--shell); border-radius: 4px 4px 0 0; transition: height .35s; position: relative; }
+  .bars .j { position: absolute; left: 0; right: 0; top: 0; background: var(--data); opacity: .7; }
+  .bars .lbl { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); margin-top: 4px; }
+  .bars .val { font: 11px ui-monospace, Menlo, monospace; margin-bottom: 3px; }
+  .pill.bad { color: var(--bad); border-color: var(--bad); }
+  .world { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.9rem; margin: 6px 0 10px; }
+  .panel { overflow-x: auto; }
+  td code { white-space: nowrap; }
+  @media (max-width: 600px) {
+    main { padding: 20px 12px 60px; }
+    .panel { padding: 10px; }
+    table { font-size: 0.82rem; }
+    th, td { padding: 5px 4px; }
+    .slider { grid-template-columns: 1fr 70px; }
+    .slider label { grid-column: 1 / -1; }
+  }
+  .world b { font-family: ui-monospace, Menlo, monospace; }
+  .window { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 8px 0; }
+  .window i { height: 16px; border-radius: 3px; background: var(--code-bg); border: 1px solid var(--line); transition: background .15s; }
+  .window i.on { background: var(--shell-bg); border-color: var(--shell); }
+  .window i.done { background: var(--pure-bg); border-color: var(--pure); }
+  .stats { display: flex; flex-wrap: wrap; gap: 18px; margin: 8px 0; font-size: 0.92rem; }
+  .stats b { font-family: ui-monospace, Menlo, monospace; }
+  .result { font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 6px; margin-top: 8px; }
+  .result.ok { background: var(--pure-bg); border-left: 3px solid var(--pure); }
+  .result.fail { background: var(--data-bg); border-left: 3px solid var(--data); }
+  .result.throw { background: var(--bad-bg); border-left: 3px solid var(--bad); }
+  input[type=text] { font: 13px ui-monospace, Menlo, monospace; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 100%; max-width: 560px; }
+  .json { white-space: pre-wrap; word-break: break-all; }
+  .json .k { color: var(--shell); }
+  .json .s { color: var(--pure); }
+  .json .hl { background: var(--data-bg); border-radius: 3px; transition: background .4s; }
+  textarea { font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 100%; resize: vertical; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  .node { padding: 8px 12px; border-radius: 8px; border: 2px solid var(--line); background: var(--panel); font-size: 0.9rem; transition: all .25s; }
+  .node.shell { border-color: var(--shell); background: var(--shell-bg); }
+  .node.os { border-color: var(--os); background: var(--os-bg); }
+  .node.active { box-shadow: 0 0 0 3px var(--shell); transform: translateY(-2px); }
+  .node.ok { box-shadow: 0 0 0 3px var(--pure); }
+  .node.bad { box-shadow: 0 0 0 3px var(--bad); }
+  .node.off { opacity: .35; }
+  .arrowtxt { color: var(--muted); }
+  .queues { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+  .q { border: 2px solid var(--os); background: var(--os-bg); border-radius: 8px; padding: 8px; font-size: 0.85rem; }
+  .q.failed { border-color: var(--bad); background: var(--bad-bg); }
+  .q .bar { margin-top: 6px; }
+  .q .bar > div { background: var(--os); }
+  .timeline2 { display: flex; align-items: center; gap: 0; margin: 12px 0; overflow-x: auto; padding-bottom: 4px; }
+  .timeline2 .a { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    font: 12px ui-monospace, Menlo, monospace; border: 2px solid var(--shell); background: var(--shell-bg); }
+  .timeline2 .w { flex: 0 0 auto; height: 4px; background: var(--line); }
+  .kv { display: grid; grid-template-columns: 170px 1fr; gap: 4px 12px; font-size: 0.9rem; margin-top: 8px; }
+  .kv b { font-weight: 600; color: var(--muted); }
+  .kv code { word-break: break-all; }
+  .axis { position: relative; height: 110px; border-bottom: 2px solid var(--line); margin: 14px 10px 30px; }
+  .axis .ev { position: absolute; bottom: 0; width: 3px; height: 26px; background: var(--os); border-radius: 2px; }
+  .axis .tick { position: absolute; bottom: -20px; font: 11px ui-monospace, Menlo, monospace; color: var(--muted); transform: translateX(-50%); }
+  .axis .win { position: absolute; bottom: 0; top: 34px; border-left: 2px dashed var(--shell); }
+  .axis .win span { position: absolute; top: -18px; left: 3px; font: 11px ui-monospace, Menlo, monospace; color: var(--shell); white-space: nowrap; }
+  .meter { height: 20px; border-radius: 4px; background: var(--code-bg); position: relative; overflow: hidden; margin: 6px 0; }
+  .meter > div { position: absolute; inset: 0 auto 0 0; background: var(--pure); transition: width .2s linear; }
+  .meter.hot > div { background: var(--data); }
+  .meter.over > div { background: var(--bad); }
+  .meter .limit { position: absolute; top: 0; bottom: 0; right: 0; width: 2px; background: var(--bad); }
+  a { color: var(--shell); }
+  .box-later { fill: var(--panel); stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .filebtn.sel { box-shadow: 0 0 0 2px var(--shell); }
+  .names { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+  .names label { font: 12.5px ui-monospace, Menlo, monospace; }
+  .names .main { color: var(--pure); font-weight: 700; }
+  .names .supp { color: var(--muted); }
+  .disk { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; min-height: 34px; }
+  .disk span { font: 11.5px ui-monospace, Menlo, monospace; border: 2px solid var(--os); background: var(--os-bg); border-radius: 6px; padding: 3px 7px; animation: drop .45s ease-out; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>How Reporting works</h1>
+<p class="lede">
+  Reporting turns a test run into files: a JSON report (a main file and six series of samples), a PNG chart, and a
+  Markdown comparison of several runs. It also detects the machine the test ran on. This page covers the
+  <strong>report files</strong>, the part migrated so far; the chart, the comparison and the machine detection are
+  added as each is migrated. The animations are simulations written in this page; they do not run the real code.
+</p>
+
+<div class="legend">
+  <span><i class="sw shell"></i> Shell: does I/O (<code>ReportGenerator</code>, <code>TestReportLoader</code>, and their callers)</span>
+  <span><i class="sw pure"></i> Pure function: values in, value out</span>
+  <span><i class="sw data"></i> Data: record, union or value object</span>
+  <span><i class="sw os"></i> The results folder on disk</span>
+</div>
+
+<!-- ============================================================ -->
+<h2>1. The big picture</h2>
+<p>
+  Orchestration builds the <code>TestReport</code> and asks <code>ReportGenerator</code> to write it. The pure
+  <code>ReportFiles.Write</code> decides the seven files' names and JSON; the shell only writes text to the folder.
+  To compare runs, the CLI asks <code>TestReportLoader</code> to read them back: the shell reads the files' text, and
+  the pure <code>ReportFiles.Read</code> turns it into reports. Dashed boxes are not migrated yet.
+</p>
+<div class="panel">
+<svg viewBox="0 0 1000 360" role="img" aria-label="Components of the report files">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color: var(--muted)"></path>
+    </marker>
+  </defs>
+  <rect class="box-shell" x="10" y="30" width="170" height="60" rx="8"></rect>
+  <text x="95" y="56" text-anchor="middle">Orchestration</text>
+  <text x="95" y="74" text-anchor="middle" class="small">after a measured run</text>
+  <rect class="box-data" x="10" y="130" width="170" height="56" rx="8"></rect>
+  <text x="95" y="154" text-anchor="middle">TestReport</text>
+  <text x="95" y="172" text-anchor="middle" class="small">results + samples</text>
+
+  <rect class="box-shell" x="230" y="30" width="190" height="60" rx="8"></rect>
+  <text x="325" y="56" text-anchor="middle">ReportGenerator</text>
+  <text x="325" y="74" text-anchor="middle" class="small">GenerateReportAsync</text>
+  <rect class="box-pure" x="470" y="30" width="190" height="60" rx="8"></rect>
+  <text x="565" y="56" text-anchor="middle">ReportFiles.Write</text>
+  <text x="565" y="74" text-anchor="middle" class="small">names + JSON, rounded</text>
+  <rect class="box-data" x="470" y="130" width="190" height="56" rx="8"></rect>
+  <text x="565" y="154" text-anchor="middle">7 × ReportFile</text>
+  <text x="565" y="172" text-anchor="middle" class="small">(Name, Json)</text>
+
+  <rect class="box-os" x="740" y="110" width="250" height="100" rx="8"></rect>
+  <text x="865" y="136" text-anchor="middle">results folder</text>
+  <text x="865" y="158" text-anchor="middle" class="small mono">test-report-…json</text>
+  <text x="865" y="174" text-anchor="middle" class="small mono">+ 6 supplementary files</text>
+  <text x="865" y="196" text-anchor="middle" class="small">and the chart (7b)</text>
+
+  <rect class="box-shell" x="10" y="270" width="170" height="60" rx="8"></rect>
+  <text x="95" y="296" text-anchor="middle">CLI compare</text>
+  <text x="95" y="314" text-anchor="middle" class="small">several runs</text>
+  <rect class="box-shell" x="230" y="270" width="190" height="60" rx="8"></rect>
+  <text x="325" y="296" text-anchor="middle">TestReportLoader</text>
+  <text x="325" y="314" text-anchor="middle" class="small">LoadFromFolderAsync</text>
+  <rect class="box-pure" x="470" y="270" width="190" height="60" rx="8"></rect>
+  <text x="565" y="296" text-anchor="middle">ReportFiles.Read</text>
+  <text x="565" y="314" text-anchor="middle" class="small">text → TestReport</text>
+  <rect class="box-later" x="740" y="270" width="250" height="60" rx="8"></rect>
+  <text x="865" y="296" text-anchor="middle">ComparisonReportGenerator</text>
+  <text x="865" y="314" text-anchor="middle" class="small">Markdown (7c)</text>
+
+  <path class="edge" d="M95,90 L95,128" marker-end="url(#arrow)"></path>
+  <path id="p-gen" class="edge" d="M180,158 L205,158 L205,60 L228,60" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M420,60 L468,60" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M565,90 L565,128" marker-end="url(#arrow)"></path>
+  <path id="p-write" class="edge" d="M660,158 L738,158" marker-end="url(#arrow)"></path>
+  <text x="700" y="150" text-anchor="middle" class="small">write</text>
+  <path class="edge" d="M180,300 L228,300" marker-end="url(#arrow)"></path>
+  <path id="p-read" class="edge" d="M865,210 L865,240 L325,240 L325,268" marker-end="url(#arrow)"></path>
+  <text x="600" y="234" text-anchor="middle" class="small">read the files' text</text>
+  <path class="edge" d="M420,300 L468,300" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M660,300 L738,300" marker-end="url(#arrow)"></path>
+  <text x="700" y="292" text-anchor="middle" class="small">reports</text>
+  <g class="motion">
+    <circle r="5" fill="var(--data)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-gen"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--os)"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#p-write"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--os)"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#p-read"></mpath></animateMotion></circle>
+  </g>
+</svg>
+</div>
+
+<!-- ============================================================ -->
+<h2>2. Writing a report</h2>
+<p>
+  <code>ReportFiles.Write</code> builds all seven files before anything touches the disk; then the shell creates the
+  folder and writes them. A folder or file that can't be written (no permission, a full disk) is a
+  <code>Result</code> failure with the reason, which fails the run's Reporting phase. Write one:
+</p>
+<div class="panel">
+  <div class="controls">
+    <button id="wr-go" class="primary">▶ GenerateReportAsync</button>
+    <label class="hint"><input type="checkbox" id="wr-deny"> the folder is read-only</label>
+    <label for="wr-speed">Speed:</label>
+    <select id="wr-speed">
+      <option value="700" selected>slow</option>
+      <option value="350">normal</option>
+      <option value="100">fast</option>
+    </select>
+  </div>
+  <div class="hint">The results folder:</div>
+  <div class="disk" id="wr-disk"></div>
+  <div id="wr-out"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>3. What each file holds</h2>
+<p>
+  The format is the original Python tester's, so reports from both can be compared: snake_case names, two-space
+  indentation, values rounded half to even. Pick a file to see what <code>Write</code> puts in it for an example run:
+</p>
+<div class="panel">
+  <div class="controls" id="fl-buttons"></div>
+  <pre class="code" id="fl-json"></pre>
+</div>
+
+<!-- ============================================================ -->
+<h2>4. Names, rounding and dates</h2>
+<h3>The file name</h3>
+<p>
+  The service's process name is made safe for a file name by <code>ReportFileName.Sanitize</code>: the extension
+  (<code>.jar</code>, <code>.dll</code>, <code>.exe</code>) goes, other characters become dashes, and the result is
+  lowercase.
+</p>
+<div class="panel">
+  <input type="text" id="nm-in" value="dotnet9AotReferenceService.exe" aria-label="Process name">
+  <div class="result ok" id="nm-out"></div>
+</div>
+<h3>Rounding and dates</h3>
+<p>
+  Rates are rounded to 2 decimals, times to 3, percentages in the main file to 1, half to even, as Python's
+  <code>round</code>: 50.625 becomes 50.62. Dates are written with the invariant culture. Before, they used the
+  machine's: in a culture whose time separator is a dot, such as Finnish, <code>09:05:07</code> became
+  <code>09.05.07</code>.
+</p>
+<div class="panel">
+  <div class="slider"><label for="rd-in">Value</label><input type="range" id="rd-in" min="50" max="51" step="0.001" value="50.625"><span id="rd-in-v"></span></div>
+  <div class="kv" id="rd-out"></div>
+  <div class="controls" style="margin-top:10px">
+    <label for="cu-pick">Machine culture</label>
+    <select id="cu-pick">
+      <option value="en">English</option>
+      <option value="fi" selected>Finnish</option>
+    </select>
+  </div>
+  <div class="kv" id="cu-out"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>5. Reading reports back</h2>
+<p>
+  <code>TestReportLoader</code> lists the folder's <code>test-report-*.json</code> files and keeps the main ones
+  (<code>ReportFiles.IsMainReport</code>: not one of the six supplementary suffixes). For each, it reads the main file
+  and the supplementary files next to it, and <code>ReportFiles.Read</code> builds the report, with the samples the
+  comparison uses. The first report that can't be read stops the load with its reason. Before, the filter matched the
+  suffixes anywhere in the path, so a folder named after one hid every report. Pick what the folder holds:
+</p>
+<div class="panel">
+  <div class="names" id="ld-names"></div>
+  <div class="controls">
+    <button id="ld-go" class="primary">▶ LoadFromFolderAsync</button>
+  </div>
+  <div id="ld-out"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>6. The series' summaries</h2>
+<p>
+  <code>SampleStatistics</code> summarises each series of throughput samples. The minimum leaves zeros out (the first
+  samples, before anything arrived, would always win); the average keeps them. The coefficient of variation is the
+  standard deviation as a share of the average; the response time is 1000 / average. Edit the rates:
+</p>
+<div class="panel">
+  <textarea id="st-in" rows="2" aria-label="Rates">0, 0, 120, 340, 410, 395, 402, 388, 120</textarea>
+  <div class="kv" id="st-out"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>7. Files</h2>
+<p>The project root holds what consumers use: the two shell classes and the report. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<div class="panel">
+<table>
+  <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
+  <tr><td><code>ReportGenerator.cs</code></td><td><span class="pill shell">shell</span></td><td>Writes the files <code>ReportFiles.Write</code> gives; I/O failures are a <code>Result</code>.</td></tr>
+  <tr><td><code>TestReportLoader.cs</code></td><td><span class="pill shell">shell</span></td><td>Reads every report in a folder; registered in DI (it was a static class).</td></tr>
+  <tr><td><code>TestReport.cs</code>, its parts and the samples</td><td><span class="pill data">data</span></td><td>The report, one type per file (they were 9 types in one file).</td></tr>
+  <tr><td><code>Files/ReportFiles.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Write</code>, <code>Read</code>, <code>BaseName</code>, <code>IsMainReport</code>.</td></tr>
+  <tr><td><code>Files/ReportFileName.cs</code></td><td><span class="pill pure">pure</span></td><td>The service's name, safe for a file name.</td></tr>
+  <tr><td><code>Files/ReportJson.cs</code>, <code>Iso8601DateTimeConverter.cs</code></td><td><span class="pill data">data</span></td><td>The serializer options; sample times without a time zone.</td></tr>
+  <tr><td><code>Files/*Json.cs</code>, <code>*Report.cs</code>, <code>*Summary.cs</code></td><td><span class="pill data">data</span></td><td>The files' shapes, one per file. The charts still read through a second set of shapes; merging them goes with the charts (7b).</td></tr>
+  <tr><td><code>Summaries/SampleStatistics.cs</code></td><td><span class="pill pure">pure</span></td><td>Averages, deviations, percentiles, the series' summaries.</td></tr>
+</table>
+</div>
+<p class="hint">The pure code has unit tests in <code>PerformanceTester.Reporting.Tests</code>; the integration tests write and read real files and check each one against the Python tester's format.</p>
+
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) { document.querySelectorAll("svg .motion").forEach(group => group.remove()); }
+
+  // ---- Pure functions, mirrored from the C# ----
+  function roundHalfEven(x, decimals) {
+    const m = 10 ** decimals;
+    const v = x * m;
+    const f = Math.floor(v);
+    const diff = v - f;
+    if (Math.abs(diff - 0.5) < 1e-9) { return (f % 2 === 0 ? f : f + 1) / m; }
+    return Math.round(v) / m;
+  }
+  function sanitize(name) {
+    if (!name.trim()) { return ""; }
+    return name.replace(/\.(jar|dll|exe)$/i, "").replace(/[^a-zA-Z0-9.-]+/g, "-").replace(/-+/g, "-").replace(/^-+|-+$/g, "").toLowerCase();
+  }
+  const SUFFIXES = ["events-throughput", "api-throughput", "resource-metrics", "system-metrics", "rabbitmq-metrics", "postgres-metrics"];
+  const NEEDED = ["events-throughput", "api-throughput", "resource-metrics", "system-metrics"];
+  const isMainReport = name => name.startsWith("test-report-") && name.endsWith(".json") && !SUFFIXES.some(s => name.endsWith(`.${s}.json`));
+  function summary(rates) {
+    if (rates.length === 0) { return { avg: 0, peak: 0, min: 0, std: 0, cv: 0, rt: 0, n: 0 }; }
+    const avg = rates.reduce((a, b) => a + b, 0) / rates.length;
+    const nonZero = rates.filter(r => r > 0);
+    const min = nonZero.length ? Math.min(...nonZero) : 0;
+    const std = rates.length > 1 ? Math.sqrt(rates.reduce((a, r) => a + (r - avg) ** 2, 0) / (rates.length - 1)) : 0;
+    const cv = avg > 0 ? (std / avg) * 100 : 0;
+    const rt = avg > 0 ? 1000 / avg : 0;
+    return { avg: roundHalfEven(avg, 2), peak: roundHalfEven(Math.max(...rates), 2), min: roundHalfEven(min, 2), std: roundHalfEven(std, 2), cv: roundHalfEven(cv, 1), rt: roundHalfEven(rt, 3), n: rates.length };
+  }
+
+  // ---- 2. Writing ----
+  const BASE = "test-report-20261217_090507-dotnet9aotreferenceservice";
+  const NAMES = [`${BASE}.json`, ...SUFFIXES.map(s => `${BASE}.${s}.json`)];
+  let writing = false;
+  $("wr-go").addEventListener("click", async () => {
+    if (writing) { return; }
+    writing = true;
+    $("wr-go").disabled = true;
+    const step = Number($("wr-speed").value);
+    $("wr-disk").innerHTML = "";
+    $("wr-out").innerHTML = '<div class="result ok">ReportFiles.Write(report): 7 files built in memory</div>';
+    await sleep(step);
+    if ($("wr-deny").checked) {
+      $("wr-out").insertAdjacentHTML("beforeend", '<div class="result fail">Failure("Couldn\'t write the report to ./test-results: Access to the path \'./test-results\' is denied.")</div>');
+    } else {
+      for (const name of NAMES) {
+        $("wr-disk").insertAdjacentHTML("beforeend", `<span>${esc(name.replace(BASE, "…"))}</span>`);
+        await sleep(step / 2);
+      }
+      $("wr-out").insertAdjacentHTML("beforeend", '<div class="result ok">Success(Unit)</div>');
+    }
+    writing = false;
+    $("wr-go").disabled = false;
+  });
+
+  // ---- 3. Files ----
+  const EXAMPLES = {
+    "main": `{
+  "test_date": "2026-12-17 09:05:07",
+  "total_runtime_seconds": 41.235,
+  "system": { "os": "Linux", "cpu": { "model": "…", "logical_processors": 8, … }, … },
+  "phase_timestamps": { "phase1_start": 5.123, "phase1_end": 7.5, "phase2_start": 5.123, "phase2_end": 10, "phase3_start": 11, "phase3_end": 41 },
+  "monitored_process": { "name": "dotnet9AotReferenceService", "pid": 4242, "port": 8093 },
+  "configuration": { "num_events": 10000, "api_duration": "30s", "api_concurrent_workers": 1, … },
+  "results": {
+    "phase1_publish": { "duration_seconds": 2.346, "throughput_events_per_sec": 4262.68 },
+    "phase2_consume": { "duration_seconds": 4.9, "throughput_events_per_sec": 2040.82 },
+    "phase3_api": { "duration_seconds": 30, "total_requests": 3000, "throughput_calls_per_sec": 100, "success_count": 2999, "success_percentage": 100, "error_count": 1, "error_percentage": 0 }
+  }
+}`,
+    "events-throughput": `{
+  "test_date": "2026-12-17 09:05:07",
+  "sampling_interval_ms": 100,
+  "samples": [
+    { "timestamp": "2026-12-17T09:05:13.000000", "elapsed_seconds": 6, "total_events": 0, "events_per_second": 0 },
+    { "timestamp": "2026-12-17T09:05:14.000000", "elapsed_seconds": 7, "total_events": 2050, "events_per_second": 2050.13 }
+  ],
+  "summary": { "avg_events_per_second": 1025.07, "peak_events_per_second": 2050.13, "min_events_per_second": 2050.13,
+               "std_dev_events_per_second": 1449.68, "cv_events_per_second": 141.4, "avg_response_time_ms": 0.976,
+               "total_samples": 2, "total_events": 2050 }
+}`,
+    "api-throughput": `{
+  "test_date": "2026-12-17 09:05:07",
+  "sampling_interval_ms": 100,
+  "samples": [ { "timestamp": "…", "elapsed_seconds": 12, "total_calls": 100, "calls_per_second": 100 }, … ],
+  "summary": { "avg_calls_per_second": 110, "peak_calls_per_second": 120, "min_calls_per_second": 100, …, "total_calls": 220 }
+}`,
+    "resource-metrics": `{
+  "test_date": "2026-12-17 09:05:07",
+  "process_info": { "pid": 4242, "name": "dotnet9AotReferenceService", "port": 8093 },
+  "sampling_interval_ms": 500,
+  "samples": [ { "timestamp": "…", "elapsed_seconds": 6, "cpu_percent": 12.35, "memory_rss_mb": 40.12, "threads": 9 }, … ],
+  "summary": { "avg_cpu_percent": 16.17, "peak_cpu_percent": 20, "avg_memory_rss_mb": 40.56, "peak_memory_rss_mb": 41, "total_samples": 2 }
+}`,
+    "system-metrics": `{
+  "test_date": "2026-12-17 09:05:07",
+  "cpu_count": 8,
+  "sampling_interval_ms": 500,
+  "samples": [ { "timestamp": "…", "cpu_percent": 30, "memory_used_mb": 8000, "memory_total_mb": 16000, "memory_percent": 50 }, … ],
+  "summary": { "avg_cpu_percent": 35, "peak_cpu_percent": 40, "min_cpu_percent": 30, …, "total_samples": 2 },
+  "is_wsl2": false
+}`,
+    "rabbitmq-metrics": `{
+  "test_date": "2026-12-17 09:05:07",
+  "container_info": { "name": "performancetest-rabbitmq", "id": "3f2a9c1d8e7b" },
+  "samples": [ { "timestamp": "…", "elapsed_seconds": 6, "cpu_percent": 8.5, "memory_mb": 141.2 }, … ],
+  "summary": { "avg_cpu_percent": 9.1, "peak_cpu_percent": 12.4, "avg_memory_mb": 141.6, "peak_memory_mb": 142, "total_samples": 30 }
+}`,
+    "postgres-metrics": `{
+  "test_date": "2026-12-17 09:05:07",
+  "container_info": { "name": "performancetest-postgres", "id": "unknown" },
+  "samples": [],
+  "summary": { "avg_cpu_percent": 0, "peak_cpu_percent": 0, "avg_memory_mb": 0, "peak_memory_mb": 0, "total_samples": 0 }
+}`,
+  };
+  const NOTES = {
+    "main": "The run itself. The API test's abort isn't written here; its counts show it.",
+    "postgres-metrics": "A container that gave no sample keeps its default name and an unknown ID.",
+  };
+  function showFile(key) {
+    document.querySelectorAll(".filebtn").forEach(b => b.classList.toggle("sel", b.dataset.key === key));
+    const name = key === "main" ? `${BASE}.json` : `${BASE}.${key}.json`;
+    $("fl-json").innerHTML = `<span class="hint">${esc(name)}</span>\n\n${esc(EXAMPLES[key])}` + (NOTES[key] ? `\n\n<span class="hint">${esc(NOTES[key])}</span>` : "");
+  }
+  $("fl-buttons").innerHTML = ["main", ...SUFFIXES].map(k => `<button class="filebtn" data-key="${k}">${k === "main" ? ".json" : k}</button>`).join("");
+  document.querySelectorAll(".filebtn").forEach(b => b.addEventListener("click", () => showFile(b.dataset.key)));
+  showFile("main");
+
+  // ---- 4. Names, rounding, dates ----
+  const showName = () => { $("nm-out").textContent = `test-report-20261217_090507-${sanitize($("nm-in").value)}.json`; };
+  $("nm-in").addEventListener("input", showName);
+  showName();
+  function showRounding() {
+    const x = Number($("rd-in").value);
+    $("rd-in-v").textContent = x.toFixed(3);
+    $("rd-out").innerHTML =
+      `<b>2 decimals (rates, %)</b><code>${roundHalfEven(x, 2)}</code>` +
+      `<b>1 decimal (main %)</b><code>${roundHalfEven(x, 1)}</code>` +
+      `<b>away from zero</b><code>${Math.round(x * 100) / 100} (not used)</code>`;
+  }
+  $("rd-in").addEventListener("input", showRounding);
+  showRounding();
+  function showCulture() {
+    const finnish = $("cu-pick").value === "fi";
+    const before = finnish ? "2026-12-17 09.05.07" : "2026-12-17 09:05:07";
+    $("cu-out").innerHTML =
+      `<b>before</b><code>"test_date": "${before}"</code>` +
+      `<b>now</b><code>"test_date": "2026-12-17 09:05:07"</code>`;
+  }
+  $("cu-pick").addEventListener("change", showCulture);
+  showCulture();
+
+  // ---- 5. Reading back ----
+  const RUNS = ["test-report-20261217_090507-go", "test-report-20261217_093011-rust"];
+  const FOLDER = [...RUNS.flatMap(run => [`${run}.json`, ...SUFFIXES.map(s => `${run}.${s}.json`)]), "comparison-report-20261217.md"];
+  $("ld-names").innerHTML = FOLDER.map((name, i) =>
+    `<label class="${isMainReport(name) ? "main" : "supp"}"><input type="checkbox" data-i="${i}" checked> ${esc(name)}</label>`).join("") +
+    '<label><input type="checkbox" id="ld-corrupt"> the rust run\'s main file is truncated</label>';
+  $("ld-go").addEventListener("click", () => {
+    const present = new Set([...document.querySelectorAll("#ld-names input[data-i]")].filter(c => c.checked).map(c => FOLDER[Number(c.dataset.i)]));
+    const mains = [...present].filter(isMainReport).sort();
+    const lines = [];
+    for (const main of mains) {
+      if (main.includes("rust") && $("ld-corrupt").checked) {
+        $("ld-out").innerHTML = `<div class="result fail">${esc(`Failure("${main} isn't a valid report file: Expected depth to be zero at the end of the JSON payload…")`)}</div>`;
+        return;
+      }
+      const missing = NEEDED.map(s => main.replace(".json", `.${s}.json`)).find(name => !present.has(name));
+      if (missing) {
+        $("ld-out").innerHTML = `<div class="result fail">${esc(`Failure("${missing} is missing")`)}</div>`;
+        return;
+      }
+      lines.push(main.replace("test-report-", "").replace(".json", ""));
+    }
+    $("ld-out").innerHTML = `<div class="result ok">${esc(`Success([${lines.map(l => `TestReport(${l})`).join(", ")}])`)}</div>` +
+      `<p class="hint">${mains.length === 0 ? "No main file: an empty list, and the CLI says there is nothing to compare." : "The RabbitMQ and PostgreSQL files aren't needed to compare."}</p>`;
+  });
+
+  // ---- 6. Summaries ----
+  function showStats() {
+    const rates = $("st-in").value.split(/[\s,;]+/).map(Number).filter(Number.isFinite);
+    const s = summary(rates);
+    $("st-out").innerHTML =
+      `<b>avg</b><code>${s.avg}</code><b>peak</b><code>${s.peak}</code><b>min (no zeros)</b><code>${s.min}</code>` +
+      `<b>std dev</b><code>${s.std}</code><b>cv %</b><code>${s.cv}</code><b>avg response ms</b><code>${s.rt}</code><b>samples</b><code>${s.n}</code>`;
+  }
+  $("st-in").addEventListener("input", showStats);
+  showStats();
+})();
+</script>
+</body>
+</html>
