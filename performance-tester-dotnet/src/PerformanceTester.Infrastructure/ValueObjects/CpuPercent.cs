@@ -12,10 +12,4 @@ public sealed record CpuPercent : NonNegativeDouble
 
     /// <summary>Parses <paramref name="value"/>. Fails when it is negative.</summary>
     public static Result<CpuPercent, string> Parse(double value) => Parse(value, "CPU percent", v => new CpuPercent(v));
-
-    /// <summary>Same as <see cref="Parse"/>. Kept for DockerMonitoring until step 7 of the plan.</summary>
-    public static Result<CpuPercent, string> Create(double value) => Create(value, "CPU percent", v => new CpuPercent(v));
-
-    /// <summary>Builds a value without checking it. Kept for DockerMonitoring until step 7; new code uses <see cref="Parse"/>.</summary>
-    public static CpuPercent FromDouble(double value) => new(value);
 }

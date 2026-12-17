@@ -23,19 +23,19 @@ public record NonEmptyString
     /// <summary>What <see cref="ToString"/> shows: the value, unless a derived record hides it.</summary>
     protected virtual string Shown => Value;
 
-    /// <summary>
-    /// Shared check for derived value objects' <c>Parse</c>. Same rule as <c>Create</c>, which stays until every
-    /// slice has moved to <c>Parse</c> (step 7 of the functional architecture plan).
-    /// </summary>
-    protected static Result<T, string> Parse<T>(string value, string displayName, Func<string, T> factory)
-        where T : NonEmptyString => Create(value, displayName, factory);
 
     /// <summary>
-    /// Creates a derived <typeparamref name="T"/> from a raw string.
-    /// Returns Failure if the value is null, empty, or whitespace.
+    /// The check shared by derived value objects' <c>Parse</c>.
     /// </summary>
-    protected static Result<T, string> Create<T>(string value, string displayName, Func<string, T> factory)
+    protected static Result<T, string> Parse<T>(string value, string displayName, Func<string, T> factory)
         where T : NonEmptyString => !string.IsNullOrWhiteSpace(value)
             ? new Result<T, string>.Success(factory(value.Trim()))
             : new Result<T, string>.Failure($"{displayName} cannot be empty");
+
+    /// <summary>
+    /// Same as <c>Parse</c>, for the value objects not yet moved to it. Removed in step 7 of the functional
+    /// architecture plan.
+    /// </summary>
+    protected static Result<T, string> Create<T>(string value, string displayName, Func<string, T> factory)
+        where T : NonEmptyString => Parse(value, displayName, factory);
 }

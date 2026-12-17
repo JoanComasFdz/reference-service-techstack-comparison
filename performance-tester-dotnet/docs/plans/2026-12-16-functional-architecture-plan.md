@@ -109,7 +109,7 @@ Each step is its own PR, with the build at zero warnings and all tests green. Ea
 4. **Infrastructure and EventPublishing.** Replace the boundary delegates with concrete classes.
 5. **EventConsuming, SystemMonitoring, ApiLoadTesting.** Replace the single-implementation interfaces with concrete classes.
 6. **Orchestration.** Add the missing combinators to `PerformanceTester.Functional`, then replace the phase classes with one railway.
-7. **Cross-cutting.** `Create` → `Parse` everywhere, then remove `Create` and the protected `Create<T>` helpers from the base classes. Remove the remaining `FromX` factories (`CpuPercent.FromDouble`, `MemoryMB.FromDouble`, `CpuCount.FromInt` and the others) as their slices are migrated. Fix `NonNegativeInt` / `NonNegativeDouble` arithmetic: its operators clamp at zero (`5 - 7` becomes `0`), which hides bugs, and return the base type, so a `SampleCount` loses its type after `+`. Remove the remaining guideline-number comments.
+7. **Cross-cutting.** `Create` → `Parse` everywhere, then remove `Create` and the protected `Create<T>` helpers from the base classes. Remove the remaining `FromX` factories as their slices are migrated (`CpuCount`, `CpuPercent` and `MemoryMB` already have only `Parse`). Fix `NonNegativeInt` / `NonNegativeDouble` arithmetic: its operators clamp at zero (`5 - 7` becomes `0`), which hides bugs, and return the base type, so a `SampleCount` loses its type after `+`. Remove the remaining guideline-number comments.
 8. **Enforcement.** Enable StyleCop SA1402 (all type kinds in `topLevelTypes`) and SA1649.
 
 About 28 integration-test lookups of delegates (`GetRequiredService<…Delegate>`) change along the way, in the step for the slice they belong to.
