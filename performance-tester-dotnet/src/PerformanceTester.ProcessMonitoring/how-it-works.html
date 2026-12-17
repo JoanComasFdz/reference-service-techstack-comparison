@@ -468,19 +468,21 @@
 
 <!-- ============================================================ -->
 <h2>8. Files</h2>
+<p>The project root holds what consumers use: <code>ProcessMonitor</code>, the data it returns and the events it reports. Everything else is grouped in folders named after a concept, each a namespace.</p>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>ProcessMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, opens the process, runs the loop (observe, call <code>Sampler.Decide</code>, carry out the actions), keeps the samples.</td></tr>
-  <tr><td><code>Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table of the loop. <code>ToProcessMetrics</code>: builds a rounded sample.</td></tr>
-  <tr><td><code>CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings.</td></tr>
-  <tr><td><code>ServiceName.cs</code></td><td><span class="pill pure">pure</span></td><td>Picks the service name from the command line.</td></tr>
-  <tr><td><code>SamplerState.cs</code></td><td><span class="pill data">data</span></td><td>Union of the states the loop acts on: Starting, Sampling.</td></tr>
-  <tr><td><code>Observation.cs</code></td><td><span class="pill data">data</span></td><td>Union of what the shell observed: Running, Exited, Unreadable, Cancelled.</td></tr>
-  <tr><td><code>SamplerStep.cs</code></td><td><span class="pill data">data</span></td><td>Union of what <code>Decide</code> returns: KeepSampling (next state, actions) or StopSampling (actions).</td></tr>
-  <tr><td><code>SamplerAction.cs</code></td><td><span class="pill data">data</span></td><td>Union of the effects the shell carries out: RecordSample, Report, SignalFirstSample, LogProcessExited, LogReadFailed.</td></tr>
+  <tr><td><code>Sampling/Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table of the loop. <code>ToProcessMetrics</code>: builds a rounded sample.</td></tr>
+  <tr><td><code>Sampling/CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings.</td></tr>
+  <tr><td><code>Naming/ServiceName.cs</code></td><td><span class="pill pure">pure</span></td><td>Picks the service name from the command line.</td></tr>
+  <tr><td><code>Sampling/SamplerState.cs</code></td><td><span class="pill data">data</span></td><td>Union of the states the loop acts on: Starting, Sampling.</td></tr>
+  <tr><td><code>Sampling/Observation.cs</code></td><td><span class="pill data">data</span></td><td>Union of what the shell observed: Running, Exited, Unreadable, Cancelled.</td></tr>
+  <tr><td><code>Sampling/SamplerStep.cs</code></td><td><span class="pill data">data</span></td><td>Union of what <code>Decide</code> returns: KeepSampling (next state, actions) or StopSampling (actions).</td></tr>
+  <tr><td><code>Sampling/SamplerAction.cs</code></td><td><span class="pill data">data</span></td><td>Union of the effects the shell carries out: RecordSample, Report, SignalFirstSample, LogProcessExited, LogReadFailed.</td></tr>
   <tr><td><code>ProcessMonitorProgress.cs</code></td><td><span class="pill data">data</span></td><td>Union of the progress events in section 7.</td></tr>
-  <tr><td><code>ProcessMetrics.cs</code>, <code>CpuSample.cs</code>, <code>SamplingTarget.cs</code>, <code>MonitoringRequest.cs</code></td><td><span class="pill data">data</span></td><td>Records: one sample, one CPU reading, the facts that stay fixed for a session, the request handed to the loop.</td></tr>
+  <tr><td><code>ProcessMetrics.cs</code></td><td><span class="pill data">data</span></td><td>Record: one sample, as consumers receive it.</td></tr>
+  <tr><td><code>Sampling/CpuSample.cs</code>, <code>Sampling/SamplingTarget.cs</code>, <code>Sampling/MonitoringRequest.cs</code></td><td><span class="pill data">data</span></td><td>Records: one CPU reading, the facts that stay fixed for a session, the request handed to the loop.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddProcessMonitoring()</code>: registers the monitor as a singleton and hosted service.</td></tr>
 </table>
 </div>

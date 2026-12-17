@@ -1,8 +1,9 @@
 using System.ComponentModel;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.ProcessMonitoring.Sampling;
 using PerformanceTester.ProcessMonitoring.ValueObjects;
 
-namespace PerformanceTester.ProcessMonitoring.Tests;
+namespace PerformanceTester.ProcessMonitoring.Tests.Sampling;
 
 public sealed class SamplerTests
 {

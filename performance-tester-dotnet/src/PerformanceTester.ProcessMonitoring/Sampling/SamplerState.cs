@@ -1,7 +1,7 @@
 using Dunet;
 using PerformanceTester.ProcessMonitoring.ValueObjects;
 
-namespace PerformanceTester.ProcessMonitoring;
+namespace PerformanceTester.ProcessMonitoring.Sampling;
 
 /// <summary>
 /// The states the sampling loop acts on. Each state implies the effect the shell carries out next.

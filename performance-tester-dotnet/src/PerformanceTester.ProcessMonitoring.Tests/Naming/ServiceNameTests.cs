@@ -1,4 +1,6 @@
-namespace PerformanceTester.ProcessMonitoring.Tests;
+using PerformanceTester.ProcessMonitoring.Naming;
+
+namespace PerformanceTester.ProcessMonitoring.Tests.Naming;
 
 public sealed class ServiceNameTests
 {

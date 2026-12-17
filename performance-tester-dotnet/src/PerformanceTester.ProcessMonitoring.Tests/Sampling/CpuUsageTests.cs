@@ -1,4 +1,6 @@
-namespace PerformanceTester.ProcessMonitoring.Tests;
+using PerformanceTester.ProcessMonitoring.Sampling;
+
+namespace PerformanceTester.ProcessMonitoring.Tests.Sampling;
 
 public sealed class CpuUsageTests
 {

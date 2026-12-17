@@ -92,7 +92,7 @@ Rounds, in order (earlier answers shape later ones):
 |---|---|---|
 | 1 | **The shell.** Does `ProcessMonitor` respect the sandwich, and are its try/catch blocks in the right place? | Done: the sampling loop is a state machine (pure `Sampler.Decide` returning actions), cancellation is a value, and only expected exceptions are caught. |
 | 2 | **Shared state in tests.** Is `ProcessMonitorProgressAwaiter` (a lock, a list, a dictionary of waiters) acceptable under the playbook, and what replaces it if not? | To do |
-| 3 | **File organisation.** One flat folder, or folders by role (for example the public types in one folder)? | To do |
+| 3 | **File organisation.** One flat folder, or folders by role (for example the public types in one folder)? | Done: the root holds the public API; everything else lives in folders named after a concept (`Sampling/`, `Naming/`), each a namespace. Done before round 2. |
 | 4 | **More value objects.** When does a primitive become a value object? Candidates in the pilot: processor count, sampling interval, CPU percentage, memory, thread count, service name. | To do |
 | 5 | **No inline construction as an argument.** For example `reportProgress(new ProcessMonitorProgress.MonitoringRequested(processId))` becomes a named value first, then the call. | To do |
 | 6 | **Partial application** (split from round 1). With a proper sandwich, are `Dependencies` records, `BuildDependencies` and lambdas that bind the `CancellationToken` still needed? ProcessMonitoring has none left, so this is decided as a rule and applied when the slices that have it are migrated (DockerMonitoring, Infrastructure, EventPublishing, Orchestration). It must be decided before step 3 resumes. | To do |

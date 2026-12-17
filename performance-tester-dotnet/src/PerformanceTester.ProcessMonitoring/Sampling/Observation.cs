@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using Dunet;
 
-namespace PerformanceTester.ProcessMonitoring;
+namespace PerformanceTester.ProcessMonitoring.Sampling;
 
 /// <summary>
 /// What the shell observed about the monitored process on one step of the sampling loop.

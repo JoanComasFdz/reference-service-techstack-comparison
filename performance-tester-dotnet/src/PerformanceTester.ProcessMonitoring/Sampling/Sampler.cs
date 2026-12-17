@@ -1,6 +1,6 @@
 using PerformanceTester.ProcessMonitoring.ValueObjects;
 
-namespace PerformanceTester.ProcessMonitoring;
+namespace PerformanceTester.ProcessMonitoring.Sampling;
 
 /// <summary>
 /// The decisions of the sampling loop: given the current state and what the shell observed,

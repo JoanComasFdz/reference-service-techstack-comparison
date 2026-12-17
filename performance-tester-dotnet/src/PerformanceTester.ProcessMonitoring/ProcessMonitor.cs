@@ -5,6 +5,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.ProcessMonitoring.Naming;
+using PerformanceTester.ProcessMonitoring.Sampling;
 using PerformanceTester.ProcessMonitoring.ValueObjects;
 
 namespace PerformanceTester.ProcessMonitoring;

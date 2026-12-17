@@ -1,6 +1,6 @@
 using PerformanceTester.Infrastructure.ValueObjects;
 
-namespace PerformanceTester.ProcessMonitoring;
+namespace PerformanceTester.ProcessMonitoring.Sampling;
 
 /// <summary>
 /// The facts about the monitored process that stay the same for the whole session.

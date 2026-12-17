@@ -1,6 +1,6 @@
 using Dunet;
 
-namespace PerformanceTester.ProcessMonitoring;
+namespace PerformanceTester.ProcessMonitoring.Sampling;
 
 /// <summary>
 /// What <see cref="Sampler.Decide"/> returns: whether to keep sampling, and the actions to carry out now.
