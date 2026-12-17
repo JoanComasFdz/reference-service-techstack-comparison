@@ -15,7 +15,4 @@ public sealed record EventsPerSecond : NonNegativeDouble
     /// </summary>
     public static Result<EventsPerSecond, string> Create(double value) =>
         Create(value, "Events per second", v => new EventsPerSecond(v));
-
-    /// <summary>Creates an <see cref="EventsPerSecond"/> from a raw double without validation.</summary>
-    public static EventsPerSecond FromDouble(double value) => new(value);
 }

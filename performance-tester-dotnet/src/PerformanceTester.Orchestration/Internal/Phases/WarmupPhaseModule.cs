@@ -66,7 +66,13 @@ internal static class WarmupPhaseModule
                 reportProgress: _ => { });
 
             // Publish warmup events
-            var publishMetrics = await deps.PublishEvents(config.WarmupEventCount);
+            var publishResult = await deps.PublishEvents(config.WarmupEventCount);
+            if (publishResult.IsFailure)
+            {
+                return new Failure($"Warmup: {publishResult.FailureError}");
+            }
+
+            var publishMetrics = publishResult.SuccessValue;
 
             logger.LogInformation(
                 "Warmup: Published {Count} events in {Duration:F2}s ({Rate:F2} events/s)",

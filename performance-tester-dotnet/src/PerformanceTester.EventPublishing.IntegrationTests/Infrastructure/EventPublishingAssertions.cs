@@ -1,39 +1,101 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 using Xunit;
 
 namespace PerformanceTester.EventPublishing.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Custom assertion extensions for EventPublishing integration tests.
-/// Makes tests more readable by expressing assertions in domain language.
-/// Uses AssertingThat pattern for fluent chaining with xUnit Assert methods internally.
+/// Assertions on <see cref="EventPublisher"/>. Each one calls the publisher and checks what it returned or threw.
 /// </summary>
 public static class EventPublishingAssertions
 {
     /// <summary>
-    /// Asserts that publish metrics indicate successful publishing.
+    /// Asserts that publishing <paramref name="count"/> events succeeds, reports that count, and took some time.
     /// </summary>
-    public static AssertingThat<PublishMetrics> HasPublishedSuccessfully(
-        this AssertingThat<PublishMetrics> assertingThat,
-        int expectedCount)
+    public static async Task PublishesEvents(this AssertingThat<EventPublisher> assertingThat, EventCount count)
     {
-        Assert.NotNull(assertingThat.InstanceToAssert);
-        Assert.Equal(expectedCount, assertingThat.InstanceToAssert.EventCount.Value);
-        Assert.True(assertingThat.InstanceToAssert.Duration.TotalMilliseconds > 0);
-        Assert.True(assertingThat.InstanceToAssert.EventsPerSecond > 0);
-        return assertingThat;
+        var metrics = await PublishSuccessfullyAsync(assertingThat.InstanceToAssert, count);
+        Assert.True(metrics.Duration > TimeSpan.Zero, $"Expected a positive duration, but was {metrics.Duration}");
     }
 
     /// <summary>
-    /// Asserts that throughput meets minimum expected rate.
+    /// Asserts that publishing <paramref name="count"/> events succeeds at
+    /// <paramref name="minimumEventsPerSecond"/> or more.
     /// </summary>
-    public static AssertingThat<PublishMetrics> HasMinimumThroughput(
-        this AssertingThat<PublishMetrics> assertingThat,
+    public static async Task PublishesEventsAtLeastAt(
+        this AssertingThat<EventPublisher> assertingThat,
+        EventCount count,
         double minimumEventsPerSecond)
     {
+        var metrics = await PublishSuccessfullyAsync(assertingThat.InstanceToAssert, count);
         Assert.True(
-            assertingThat.InstanceToAssert.EventsPerSecond >= minimumEventsPerSecond,
-            $"Expected throughput >= {minimumEventsPerSecond} events/sec, but was {assertingThat.InstanceToAssert.EventsPerSecond.Value:F2}");
-        return assertingThat;
+            metrics.EventsPerSecond >= minimumEventsPerSecond,
+            $"Expected throughput >= {minimumEventsPerSecond} events/sec, but was {metrics.EventsPerSecond.Value:F2}");
+    }
+
+    /// <summary>
+    /// Asserts that publishing no events succeeds, with a count and a throughput of 0.
+    /// </summary>
+    public static async Task PublishesNothing(this AssertingThat<EventPublisher> assertingThat)
+    {
+        var none = EventCount.Create(0).OrThrow();
+        var metrics = await PublishSuccessfullyAsync(assertingThat.InstanceToAssert, none);
+        Assert.Equal(0.0, metrics.EventsPerSecond.Value);
+    }
+
+    /// <summary>
+    /// Asserts that publishing is cancelled with an <see cref="OperationCanceledException"/> (not wrapped in another
+    /// exception) when <paramref name="cancellationToken"/> is cancelled while publishing.
+    /// </summary>
+    public static async Task ThrowsOperationCanceledWhilePublishing(
+        this AssertingThat<EventPublisher> assertingThat,
+        EventCount count,
+        CancellationToken cancellationToken)
+    {
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => assertingThat.InstanceToAssert.PublishEventsAsync(count, cancellationToken));
+    }
+
+    /// <summary>
+    /// Asserts that publishing throws <see cref="InvalidOperationException"/> because the publisher isn't connected.
+    /// </summary>
+    public static async Task ThrowsNotConnectedWhenPublishing(this AssertingThat<EventPublisher> assertingThat)
+    {
+        var one = EventCount.Create(1).OrThrow();
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => assertingThat.InstanceToAssert.PublishEventsAsync(one));
+        Assert.Contains("Not connected", exception.Message);
+    }
+
+    /// <summary>
+    /// Asserts that connecting succeeds.
+    /// </summary>
+    public static async Task Connects(this AssertingThat<EventPublisher> assertingThat)
+    {
+        var connected = await assertingThat.InstanceToAssert.ConnectAsync();
+        connected.Match(
+            success => Unit.Value,
+            failure => throw new Xunit.Sdk.XunitException($"Expected to connect, but failed: {failure.Error}"));
+    }
+
+    /// <summary>
+    /// Asserts that connecting returns a failure (not an exception) that says the connection failed.
+    /// </summary>
+    public static async Task FailsToConnect(this AssertingThat<EventPublisher> assertingThat)
+    {
+        var connected = await assertingThat.InstanceToAssert.ConnectAsync();
+        var error = connected.Match(success => "", failure => failure.Error);
+        Assert.StartsWith("Failed to connect to RabbitMQ", error);
+    }
+
+    private static async Task<PublishMetrics> PublishSuccessfullyAsync(EventPublisher publisher, EventCount count)
+    {
+        var published = await publisher.PublishEventsAsync(count);
+        var metrics = published.Match(
+            success => success.Value,
+            failure => throw new Xunit.Sdk.XunitException($"Expected publishing to succeed, but it failed: {failure.Error}"));
+        Assert.Equal(count, metrics.EventCount);
+        return metrics;
     }
 }

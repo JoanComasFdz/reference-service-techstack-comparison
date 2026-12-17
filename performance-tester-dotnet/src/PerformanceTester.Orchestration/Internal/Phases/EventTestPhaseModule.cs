@@ -144,7 +144,13 @@ internal static class EventTestPhaseModule
 
             // Wait for both to complete
             await Task.WhenAll(consumerTask, publisherTask);
-            var publishMetrics = await publisherTask; // Get result from publisher task
+            var publishResult = await publisherTask; // Get result from publisher task
+            if (publishResult.IsFailure)
+            {
+                return new Failure(publishResult.FailureError);
+            }
+
+            var publishMetrics = publishResult.SuccessValue;
 
             stopwatch.Stop();
             var endTime = DateTime.UtcNow;

@@ -61,6 +61,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PerformanceTester.ProcessMo
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PerformanceTester.DockerMonitoring.Tests", "PerformanceTester.DockerMonitoring.Tests\PerformanceTester.DockerMonitoring.Tests.csproj", "{D35400C0-EDF5-4352-9EC1-86D4BE54FEA0}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PerformanceTester.EventPublishing.Tests", "PerformanceTester.EventPublishing.Tests\PerformanceTester.EventPublishing.Tests.csproj", "{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -419,6 +421,18 @@ Global
 		{D35400C0-EDF5-4352-9EC1-86D4BE54FEA0}.Release|x64.Build.0 = Release|Any CPU
 		{D35400C0-EDF5-4352-9EC1-86D4BE54FEA0}.Release|x86.ActiveCfg = Release|Any CPU
 		{D35400C0-EDF5-4352-9EC1-86D4BE54FEA0}.Release|x86.Build.0 = Release|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Debug|x64.Build.0 = Debug|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Debug|x86.Build.0 = Debug|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Release|x64.ActiveCfg = Release|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Release|x64.Build.0 = Release|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Release|x86.ActiveCfg = Release|Any CPU
+		{564D8CD4-587D-432F-8DCC-26E3CFC55CA7}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

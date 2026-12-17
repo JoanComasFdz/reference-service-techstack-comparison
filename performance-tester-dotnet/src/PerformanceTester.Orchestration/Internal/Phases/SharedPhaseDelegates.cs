@@ -24,9 +24,9 @@ internal static class SharedPhaseDelegates
     public delegate Task<Result<Unit, string>> ClearAllQueuesDelegate();
 
     /// <summary>
-    /// Publishes the specified number of events and returns publish metrics.
+    /// Publishes the specified number of events and returns publish metrics, or an error message on failure.
     /// </summary>
-    public delegate Task<PublishMetrics> PublishEventsDelegate(EventCount eventCount);
+    public delegate Task<Result<PublishMetrics, string>> PublishEventsDelegate(EventCount eventCount);
 
     /// <summary>
     /// Tracks consumed events until expected count is reached or inactivity timeout expires.

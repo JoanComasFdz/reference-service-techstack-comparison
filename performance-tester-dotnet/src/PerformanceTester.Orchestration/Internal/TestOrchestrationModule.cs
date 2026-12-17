@@ -104,7 +104,7 @@ internal static class TestOrchestrationModule
         // Resolve interfaces needed for shared operation-level delegates
         var clearDatabaseAsync = services.GetRequiredService<Infrastructure.Database.ClearDatabaseDelegate>();
         var clearAllQueuesOp = services.GetRequiredService<ClearAllQueuesDelegate>();
-        var publishEventsOp = services.GetRequiredService<PublishEventsDelegate>();
+        var eventPublisher = services.GetRequiredService<EventPublisher>();
         var eventConsumer = services.GetRequiredService<IEventConsumer>();
 
         // Shared operation-level delegates (reused across phases)
@@ -117,7 +117,7 @@ internal static class TestOrchestrationModule
             return result;
         };
 
-        SharedPhaseDelegates.PublishEventsDelegate publishEvents = (count) => publishEventsOp(count, ct);
+        SharedPhaseDelegates.PublishEventsDelegate publishEvents = (count) => eventPublisher.PublishEventsAsync(count, ct);
 
         SharedPhaseDelegates.TrackEventsDelegate trackEvents = (count, timeout, reportProgress) =>
             eventConsumer.StartTrackingEventsAsync(

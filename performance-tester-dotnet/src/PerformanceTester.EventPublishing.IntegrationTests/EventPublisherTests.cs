@@ -1,5 +1,6 @@
 using JoanComasFdz.AssertingThat;
 using PerformanceTester.EventPublishing.IntegrationTests.Infrastructure;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using RabbitMQ.Client;
 using Xunit;
@@ -9,81 +10,52 @@ namespace PerformanceTester.EventPublishing.IntegrationTests;
 
 public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationTest(output)
 {
+    // Nothing listens on port 1, so connecting there is refused straight away.
+    private const string UnreachableBroker = "amqp://guest:guest@localhost:1";
+
     [Fact]
     public async Task PublishEventsAsync_WhenPublishing10Events_ShouldSucceed()
     {
-        // Arrange
-        var eventCount = EventCount.Create(10).SuccessValue;
-
-        // Act
-        var metrics = await System.EventPublishing.PublishEvents(eventCount);
-
-        // Assert
-        Asserting.That(metrics).HasPublishedSuccessfully(eventCount.Value);
+        var eventCount = EventCount.Create(10).OrThrow();
+        await Asserting.That(System.Publisher).PublishesEvents(eventCount);
     }
 
     [Fact]
-    public async Task PublishEventsAsync_WhenPublishing100Events_ShouldHaveReasonableThroughput()
+    public async Task PublishEventsAsync_WhenPublishing500Events_ShouldHaveReasonableThroughput()
     {
-        // Arrange
-        var eventCount = EventCount.Create(500).SuccessValue;
-
-        // Act
-        var metrics = await System.EventPublishing.PublishEvents(eventCount);
-
-        // Assert - Should publish at least 500 events/sec with pipelined publishing
-        Asserting.That(metrics)
-            .HasPublishedSuccessfully(eventCount.Value)
-            .HasMinimumThroughput(500.0);
+        // Pipelined publishing manages far more than 500 events/sec.
+        var eventCount = EventCount.Create(500).OrThrow();
+        await Asserting.That(System.Publisher).PublishesEventsAtLeastAt(eventCount, minimumEventsPerSecond: 500.0);
     }
 
     [Fact]
-    public void PublishEventsAsync_WhenCountIsZero_ShouldBeAcceptedByEventCount()
+    public async Task PublishEventsAsync_WhenPublishingNoEvents_ShouldSucceedWithZeroThroughput()
     {
-        // Act & Assert — EventCount.Create accepts zero (non-negative constraint only)
-        var result = EventCount.Create(0);
-        Assert.True(result.IsSuccess);
-    }
-
-    [Fact]
-    public void PublishEventsAsync_WhenCountIsNegative_ShouldBeRejectedByEventCount()
-    {
-        // Act & Assert — EventCount.Create rejects negative values at construction
-        var result = EventCount.Create(-1);
-        Assert.True(result.IsFailure);
+        await Asserting.That(System.Publisher).PublishesNothing();
     }
 
     [Fact]
     public async Task PublishEventsAsync_WhenPublishing_ShouldCreateMessagesInRabbitMQ()
     {
-        // Arrange
-        var eventCount = EventCount.Create(5).SuccessValue;
+        // Arrange: a queue bound to the exchange, empty
+        var eventCount = EventCount.Create(5).OrThrow();
         const string queueName = "instrument.status.changed";
         const string exchangeName = "referenceservice.comparison";
         const string routingKey = "instrument.status.changed";
-
-        // Create queue and bind to exchange
-        var factory = new ConnectionFactory { Uri = new Uri(System.RabbitMQ.ConnectionString) };
+        var brokerUri = new Uri(System.RabbitMQ.ConnectionString);
+        var factory = new ConnectionFactory { Uri = brokerUri };
         await using var connection = await factory.CreateConnectionAsync();
         await using var channel = await connection.CreateChannelAsync();
-
-        // Declare exchange (idempotent)
         await channel.ExchangeDeclareAsync(exchangeName, "topic", durable: true, autoDelete: false);
-
-        // Declare queue and bind to exchange
         await channel.QueueDeclareAsync(queueName, durable: true, exclusive: false, autoDelete: false);
         await channel.QueueBindAsync(queueName, exchangeName, routingKey);
-
-        // Clear queue before test
         await channel.QueuePurgeAsync(queueName);
 
         // Act
-        await System.EventPublishing.PublishEvents(eventCount);
+        await Asserting.That(System.Publisher).PublishesEvents(eventCount);
 
-        // Wait a bit for messages to route
+        // Assert: the messages reached the queue (give them a moment to route)
         await Task.Delay(100);
-
-        // Assert - Verify messages appeared in queue
         var queueInfo = await channel.QueueDeclarePassiveAsync(queueName);
         Assert.True(
             queueInfo.MessageCount >= eventCount.Value,
@@ -93,17 +65,40 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     [Fact]
     public async Task PublishEventsAsync_WhenCancelled_ShouldThrowOperationCanceledException()
     {
-        // Arrange
-        var largeEventCount = EventCount.Create(10000).SuccessValue; // Large count to ensure cancellation happens during publishing
+        // A large count, so the cancellation happens while publishing.
+        var largeEventCount = EventCount.Create(10000).OrThrow();
         using var cts = new CancellationTokenSource();
-        cts.CancelAfter(TimeSpan.FromMilliseconds(100)); // Cancel after 100ms
+        cts.CancelAfter(TimeSpan.FromMilliseconds(100));
+        await Asserting.That(System.Publisher).ThrowsOperationCanceledWhilePublishing(largeEventCount, cts.Token);
+    }
 
-        // Act & Assert
-        // Verify that cancellation is NOT wrapped in InvalidOperationException
-        // Use ThrowsAnyAsync to accept OperationCanceledException or derived types (e.g., TaskCanceledException)
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-        {
-            await System.EventPublishing.PublishEvents(largeEventCount, cts.Token);
-        });
+    [Fact]
+    public async Task PublishEventsAsync_WhenNotConnected_ShouldThrowInvalidOperationException()
+    {
+        var publisher = System.CreateUnconnectedPublisher(System.RabbitMQ.ConnectionString);
+        await Asserting.That(publisher).ThrowsNotConnectedWhenPublishing();
+    }
+
+    [Fact]
+    public async Task PublishEventsAsync_AfterDisconnecting_ShouldThrowInvalidOperationException()
+    {
+        var publisher = System.CreateUnconnectedPublisher(System.RabbitMQ.ConnectionString);
+        await Asserting.That(publisher).Connects();
+        await publisher.DisconnectAsync();
+        await publisher.DisconnectAsync(); // a second disconnect does nothing
+        await Asserting.That(publisher).ThrowsNotConnectedWhenPublishing();
+    }
+
+    [Fact]
+    public async Task ConnectAsync_WhenAlreadyConnected_ShouldSucceed()
+    {
+        await Asserting.That(System.Publisher).Connects();
+    }
+
+    [Fact]
+    public async Task ConnectAsync_WhenBrokerIsUnreachable_ShouldReturnFailure()
+    {
+        var publisher = System.CreateUnconnectedPublisher(UnreachableBroker);
+        await Asserting.That(publisher).FailsToConnect();
     }
 }

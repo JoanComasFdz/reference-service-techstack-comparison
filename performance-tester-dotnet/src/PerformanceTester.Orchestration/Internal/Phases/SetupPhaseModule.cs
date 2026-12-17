@@ -42,7 +42,7 @@ internal static class SetupPhaseModule
     /// <summary>
     /// Establishes connection to RabbitMQ for event publishing.
     /// </summary>
-    public delegate Task ConnectEventPublisherDelegate();
+    public delegate Task<Result<Unit, string>> ConnectEventPublisherDelegate();
 
     /// <summary>
     /// Bundles all phase-level and shared delegates needed by <see cref="ExecuteAsync"/>.
@@ -70,7 +70,7 @@ internal static class SetupPhaseModule
         var hostLifetime = services.GetRequiredService<IHostApplicationLifetime>();
         var host = services.GetRequiredService<IHost>();
         var dockerMonitor = services.GetRequiredService<DockerMonitor>();
-        var connectPublisher = services.GetRequiredService<ConnectPublisherDelegate>();
+        var eventPublisher = services.GetRequiredService<EventPublisher>();
         return new Dependencies(
             FindServiceProcessId: () => findServiceProcessId(
                 config.ServicePort,
@@ -81,7 +81,7 @@ internal static class SetupPhaseModule
             WarmupDockerApi: () => dockerMonitor.WarmupAsync(ct),
             ClearDatabase: clearDatabase,
             ClearAllQueues: clearAllQueues,
-            ConnectEventPublisher: () => connectPublisher(ct));
+            ConnectEventPublisher: () => eventPublisher.ConnectAsync(ct));
     }
 
     public static async Task<Result<ProcessId, string>> ExecuteAsync(
@@ -147,7 +147,12 @@ internal static class SetupPhaseModule
 
         // Step 6: Connect event publisher
         logger.LogInformation("Connecting to RabbitMQ event publisher...");
-        await deps.ConnectEventPublisher();
+        var connectResult = await deps.ConnectEventPublisher();
+        if (connectResult.IsFailure)
+        {
+            return new Failure(connectResult.FailureError);
+        }
+
         logger.LogInformation("RabbitMQ event publisher connected");
 
         logger.LogInformation("Setup phase complete");

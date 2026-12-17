@@ -70,7 +70,7 @@ This project follows **Vertical Slice Architecture** rather than traditional lay
 ### Solution Structure
 
 ```
-PerformanceTester.sln (29 projects)
+PerformanceTester.sln (30 projects)
 │
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
@@ -87,6 +87,7 @@ PerformanceTester.sln (29 projects)
 ├── Phase 2: Data Collection Slices
 │   ├── PerformanceTester.EventPublishing/         # CloudEvents to RabbitMQ
 │   ├── PerformanceTester.EventPublishing.IntegrationTests/
+│   ├── PerformanceTester.EventPublishing.Tests/      # Unit tests for its pure functions
 │   ├── PerformanceTester.EventConsuming/          # RabbitMQ consumer with inactivity timeout
 │   ├── PerformanceTester.EventConsuming.IntegrationTests/
 │   ├── PerformanceTester.ProcessMonitoring/       # CPU, memory, threads monitoring
@@ -147,7 +148,7 @@ All phases (0–5) are complete. The architecture is being migrated from named d
 | IntegrationTesting | Testcontainers lifecycle (`ContainerManager`, `IntegrationTestBase`) for test projects | classes | n/a |
 | Functional | `Result<TSuccess, TFailure>`, `Unit`, `Option<T>`, combinators | types | n/a |
 | Infrastructure | Service discovery (finds the PID listening on a port), database clearing, RabbitMQ queue purging | delegates (`FindServiceProcessIdDelegate`, `ClearDatabaseDelegate`, `ClearAllQueuesDelegate`) | no |
-| EventPublishing | CloudEvents publishing to RabbitMQ (`CloudEvent`, `PublishMetrics`) | delegates (`ConnectPublisherDelegate`, `PublishEventsDelegate`, `DisconnectPublisherDelegate`) | no |
+| EventPublishing | CloudEvents publishing to RabbitMQ (`PublishMetrics`) | class (`EventPublisher`) | yes |
 | EventConsuming | Consumption with inactivity timeout, throughput samples | interfaces (`IEventConsumer`, `IMetricsCollector`) | no |
 | ProcessMonitoring | Process CPU, memory, threads (`ProcessMetrics`) | class (`ProcessMonitor`) | yes |
 | DockerMonitoring | Container stats for RabbitMQ and PostgreSQL (`DockerMetrics`), reconnecting with backoff | class (`DockerMonitor`) | yes |
