@@ -1,5 +1,5 @@
 using JoanComasFdz.AssertingThat;
-using PerformanceTester.Functional;
+using Microsoft.Extensions.DependencyInjection;
 using PerformanceTester.Infrastructure.IntegrationTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
@@ -7,14 +7,14 @@ using Xunit.Abstractions;
 namespace PerformanceTester.Infrastructure.IntegrationTests;
 
 [Collection("RabbitMQ Tests")]
-public sealed class RabbitMqCleanerTests(ITestOutputHelper output) : IntegrationTest(output)
+public sealed class QueueCleanerTests(ITestOutputHelper output) : IntegrationTest(output)
 {
     private readonly string _testPrefix = $"test_{Guid.NewGuid():N}_";
 
     private string GetTestQueueName(string baseName) => _testPrefix + baseName;
 
     [Fact]
-    public async Task ClearAllQueuesAsync_WhenQueuesHaveMessages_ShouldPurgeAllQueues()
+    public async Task ClearAllAsync_WhenQueuesHaveMessages_ShouldPurgeAllQueues()
     {
         // Arrange - Create test queue with unique name and publish messages
         var testQueue = GetTestQueueName("single_queue");
@@ -23,10 +23,9 @@ public sealed class RabbitMqCleanerTests(ITestOutputHelper output) : Integration
         await Asserting.That(System.RabbitMQ).QueueHasMessageCount(testQueue, 10);
 
         // Act
-        var result = await System.Infrastructure.ClearAllQueues();
+        await Asserting.That(System.QueueCleaner).ClearsAllQueues();
 
-        // Assert - Queue should still exist but have no messages
-        Assert.IsType<Result<Unit, string>.Success>(result);
+        // Assert
         await Asserting.That(System.RabbitMQ).QueueHasNoMessages(testQueue);
 
         // Cleanup
@@ -34,20 +33,19 @@ public sealed class RabbitMqCleanerTests(ITestOutputHelper output) : Integration
     }
 
     [Fact]
-    public async Task ClearAllQueuesAsync_WhenNoQueuesExist_ShouldNotThrow()
+    public async Task ClearAllAsync_WhenNoQueuesExist_ShouldNotThrow()
     {
         // Arrange - No queues created for this test (ClearAllQueuesAsync should handle empty state gracefully)
         // Note: We intentionally don't delete all queues to avoid interfering with parallel tests
 
         // Act
-        var result = await System.Infrastructure.ClearAllQueues();
+        await Asserting.That(System.QueueCleaner).ClearsAllQueues();
 
         // Assert
-        Assert.IsType<Result<Unit, string>.Success>(result);
     }
 
     [Fact]
-    public async Task ClearAllQueuesAsync_WhenMultipleQueuesExist_ShouldPurgeAll()
+    public async Task ClearAllAsync_WhenMultipleQueuesExist_ShouldPurgeAll()
     {
         // Arrange - Create multiple test queues with unique names
         var queue1 = GetTestQueueName("queue1");
@@ -65,10 +63,9 @@ public sealed class RabbitMqCleanerTests(ITestOutputHelper output) : Integration
         await Asserting.That(System.RabbitMQ).QueueHasMessageCount(queue3, 7);
 
         // Act
-        var result = await System.Infrastructure.ClearAllQueues();
+        await Asserting.That(System.QueueCleaner).ClearsAllQueues();
 
-        // Assert - All queues should have no messages
-        Assert.IsType<Result<Unit, string>.Success>(result);
+        // Assert
         await Asserting.That(System.RabbitMQ).QueueHasNoMessages(queue1);
         await Asserting.That(System.RabbitMQ).QueueHasNoMessages(queue2);
         await Asserting.That(System.RabbitMQ).QueueHasNoMessages(queue3);
@@ -80,7 +77,7 @@ public sealed class RabbitMqCleanerTests(ITestOutputHelper output) : Integration
     }
 
     [Fact]
-    public async Task ClearAllQueuesAsync_WhenQueueNamesHaveSpecialCharacters_ShouldHandleCorrectly()
+    public async Task ClearAllAsync_WhenQueueNamesHaveSpecialCharacters_ShouldHandleCorrectly()
     {
         // Arrange - Create queues with special characters that need URL encoding
         // Note: Using unique prefix to avoid interference with parallel tests
@@ -93,10 +90,9 @@ public sealed class RabbitMqCleanerTests(ITestOutputHelper output) : Integration
         await System.RabbitMQ.CreateQueueWithMessagesAsync(queue3, 2);
 
         // Act
-        var result = await System.Infrastructure.ClearAllQueues();
+        await Asserting.That(System.QueueCleaner).ClearsAllQueues();
 
-        // Assert - All queues should have no messages
-        Assert.IsType<Result<Unit, string>.Success>(result);
+        // Assert
         await Asserting.That(System.RabbitMQ).QueueHasNoMessages(queue1);
         await Asserting.That(System.RabbitMQ).QueueHasNoMessages(queue2);
         await Asserting.That(System.RabbitMQ).QueueHasNoMessages(queue3);
@@ -108,7 +104,7 @@ public sealed class RabbitMqCleanerTests(ITestOutputHelper output) : Integration
     }
 
     [Fact]
-    public async Task ClearAllQueuesAsync_WhenEmptyQueuesExist_ShouldNotThrow()
+    public async Task ClearAllAsync_WhenEmptyQueuesExist_ShouldNotThrow()
     {
         // Arrange - Create empty queues with unique names
         var queue1 = GetTestQueueName("empty_queue_1");
@@ -118,15 +114,23 @@ public sealed class RabbitMqCleanerTests(ITestOutputHelper output) : Integration
         await System.RabbitMQ.CreateQueueWithMessagesAsync(queue2, 0);
 
         // Act
-        var result = await System.Infrastructure.ClearAllQueues();
+        await Asserting.That(System.QueueCleaner).ClearsAllQueues();
 
         // Assert
-        Assert.IsType<Result<Unit, string>.Success>(result);
         await Asserting.That(System.RabbitMQ).QueueHasNoMessages(queue1);
         await Asserting.That(System.RabbitMQ).QueueHasNoMessages(queue2);
 
         // Cleanup
         await System.RabbitMQ.DeleteQueueAsync(queue1);
         await System.RabbitMQ.DeleteQueueAsync(queue2);
+    }
+
+    [Fact]
+    public async Task ClearAllAsync_WhenTheManagementApiIsUnreachable_ShouldFailInsteadOfSkippingThePurge()
+    {
+        // Nothing listens on port 1: the queues can't be listed, so nothing could be purged.
+        var services = System.BuildServices(System.PostgreSQL.ConnectionString, managementPort: 1);
+        var cleaner = services.GetRequiredService<QueueCleaner>();
+        await Asserting.That(cleaner).FailsToListQueues();
     }
 }

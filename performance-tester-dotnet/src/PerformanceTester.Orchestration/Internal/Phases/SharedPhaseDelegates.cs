@@ -1,7 +1,7 @@
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Functional;
-using PerformanceTester.Infrastructure.Database;
+using PerformanceTester.Infrastructure;
 using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.Orchestration.Internal;

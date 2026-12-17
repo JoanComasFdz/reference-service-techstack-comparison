@@ -1,31 +1,35 @@
 using PerformanceTester.Functional;
 
-namespace PerformanceTester.Infrastructure.ProcessFinding;
+namespace PerformanceTester.Infrastructure.Polling;
 
 /// <summary>
-/// A bounded poll loop expressed as a lazy pipeline: run an attempt, and while it fails, wait
-/// <c>interval</c> and try again — up to <c>⌈timeout / interval⌉</c> attempts (always at least one).
-/// The attempt arrives as a function (a higher-order step, like a LINQ predicate — not an injected
-/// dependency). No wall-clock is read: the attempt count is derived once from the two durations, so the
-/// number of attempts is independent of how long any single attempt takes.
+/// Runs an attempt until it succeeds, at most a given number of times, waiting between attempts. A lazy pipeline:
+/// the next attempt (and the wait before it) only happens when the previous one failed, and there is no wait after
+/// the last one. No clock is read: the number of attempts is fixed up front, so it doesn't depend on how long any
+/// attempt takes.
 /// </summary>
-internal static class Poll
+internal static class Retry
 {
     /// <summary>
-    /// Runs <paramref name="attempt"/> at most <c>⌈timeout / interval⌉</c> times, spaced by
-    /// <paramref name="interval"/>, returning the first success or — if none succeed — the last failure.
+    /// How many attempts <paramref name="interval"/> apart fit in <paramref name="timeout"/>:
+    /// <c>⌈timeout / interval⌉</c>, and always at least one.
     /// </summary>
-    public static Task<Result<T, string>> UntilSuccessOrTimeoutAsync<T>(
-        Func<CancellationToken, Task<Result<T, string>>> attempt,
-        TimeSpan interval,
-        TimeSpan timeout,
-        CancellationToken cancellationToken)
-    {
-        var maxAttempts = Math.Max(1, (int)Math.Ceiling(timeout / interval));
+    public static int AttemptsWithin(TimeSpan timeout, TimeSpan interval) =>
+        Math.Max(1, (int)Math.Ceiling(timeout / interval));
 
-        return interval.Tick(cancellationToken)
+    /// <summary>
+    /// Runs <paramref name="attempt"/> up to <paramref name="maxAttempts"/> times, waiting
+    /// <paramref name="interval"/> after each failure, and returns the first success or, if none succeeds, the last
+    /// failure. The attempt receives its number, from 1.
+    /// </summary>
+    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    public static Task<Result<T, TError>> UntilSuccessAsync<T, TError>(
+        Func<int, CancellationToken, Task<Result<T, TError>>> attempt,
+        int maxAttempts,
+        TimeSpan interval,
+        CancellationToken cancellationToken) =>
+        interval.Tick(cancellationToken)
             .Take(maxAttempts)
-            .SelectAwait(_ => attempt(cancellationToken))
+            .SelectAwait(tick => attempt(tick + 1, cancellationToken))
             .FirstSuccessOrLastAsync(cancellationToken);
-    }
 }

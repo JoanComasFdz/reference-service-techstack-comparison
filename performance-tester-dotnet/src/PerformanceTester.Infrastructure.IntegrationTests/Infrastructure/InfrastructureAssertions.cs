@@ -1,6 +1,5 @@
 using JoanComasFdz.AssertingThat;
 using PerformanceTester.Functional;
-using PerformanceTester.Infrastructure.Database;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting;
 using Xunit;
@@ -13,45 +12,89 @@ namespace PerformanceTester.Infrastructure.IntegrationTests.Infrastructure;
 /// </summary>
 public static class InfrastructureAssertions
 {
-
     /// <summary>
-    /// Asserts that the delegate finds the current process ID on the specified port.
+    /// Asserts that the current process is found listening on <paramref name="port"/>.
     /// </summary>
     public static async Task FindsCurrentProcessOnPort(
-        this AssertingThat<FindServiceProcessIdDelegate> assertingThat,
+        this AssertingThat<ServiceDiscovery> assertingThat,
         Port port,
         TimeSpan timeout)
     {
-        var result = await assertingThat.InstanceToAssert(port, timeout);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(Environment.ProcessId, result.SuccessValue.Value);
+        var found = await assertingThat.InstanceToAssert.FindProcessIdAsync(port, timeout);
+        var processId = found.Match(
+            success => success.Value,
+            failure => throw new Xunit.Sdk.XunitException($"Expected to find the process, but: {failure.Error}"));
+        Assert.Equal(Environment.ProcessId, processId.Value);
     }
 
     /// <summary>
-    /// Asserts that the delegate returns a failure when no service is running on the port.
+    /// Asserts that no process is found on <paramref name="port"/> within <paramref name="timeout"/>.
     /// </summary>
     public static async Task FindsNoProcessOnPort(
-        this AssertingThat<FindServiceProcessIdDelegate> assertingThat,
+        this AssertingThat<ServiceDiscovery> assertingThat,
         Port port,
         TimeSpan timeout)
     {
-        var result = await assertingThat.InstanceToAssert(port, timeout);
-        Assert.True(result.IsFailure);
+        var found = await assertingThat.InstanceToAssert.FindProcessIdAsync(port, timeout);
+        var failure = Assert.IsType<Result<ProcessId, string>.Failure>(found);
+        Assert.Equal($"No service found on port {port} within {timeout}", failure.Error);
     }
 
     /// <summary>
-    /// Asserts that calling ClearDatabase with non-existent database returns DatabaseNotFound failure.
+    /// Asserts that clearing <paramref name="databaseName"/> succeeds.
     /// </summary>
-    public static async Task ClearDatabaseAsyncReturnsDatabaseNotFound(
-        this AssertingThat<ClearDatabaseDelegate> assertingThat,
+    public static async Task Clears(this AssertingThat<DatabaseCleaner> assertingThat, DatabaseName databaseName)
+    {
+        var cleared = await assertingThat.InstanceToAssert.ClearAsync(databaseName);
+        cleared.Match(
+            success => Unit.Value,
+            failure => throw new Xunit.Sdk.XunitException($"Expected to clear the database, but: {failure.Error.Describe()}"));
+    }
+
+    /// <summary>
+    /// Asserts that clearing <paramref name="databaseName"/> fails because it doesn't exist.
+    /// </summary>
+    public static async Task FailsWithDatabaseNotFound(
+        this AssertingThat<DatabaseCleaner> assertingThat,
         DatabaseName databaseName)
     {
-        var result = await assertingThat.InstanceToAssert(databaseName);
-
-        var failure = Assert.IsType<Result<Unit, ClearDatabaseError>.Failure>(result);
+        var cleared = await assertingThat.InstanceToAssert.ClearAsync(databaseName);
+        var failure = Assert.IsType<Result<Unit, ClearDatabaseError>.Failure>(cleared);
         var error = Assert.IsType<ClearDatabaseError.DatabaseNotFound>(failure.Error);
         Assert.Equal(databaseName, error.Name);
+    }
+
+    /// <summary>
+    /// Asserts that clearing any database fails because the server can't be reached (a value, not an exception).
+    /// </summary>
+    public static async Task FailsWithServerUnreachable(this AssertingThat<DatabaseCleaner> assertingThat)
+    {
+        var anyDatabase = DatabaseName.Create("any_db").OrThrow();
+        var cleared = await assertingThat.InstanceToAssert.ClearAsync(anyDatabase);
+        var failure = Assert.IsType<Result<Unit, ClearDatabaseError>.Failure>(cleared);
+        Assert.IsType<ClearDatabaseError.ServerUnreachable>(failure.Error);
+    }
+
+    /// <summary>
+    /// Asserts that clearing every queue succeeds.
+    /// </summary>
+    public static async Task ClearsAllQueues(this AssertingThat<QueueCleaner> assertingThat)
+    {
+        var cleared = await assertingThat.InstanceToAssert.ClearAllAsync();
+        cleared.Match(
+            success => Unit.Value,
+            failure => throw new Xunit.Sdk.XunitException($"Expected to clear the queues, but: {failure.Error}"));
+    }
+
+    /// <summary>
+    /// Asserts that clearing the queues fails because they can't be listed (instead of reporting success, as it used
+    /// to when the Management API was unreachable).
+    /// </summary>
+    public static async Task FailsToListQueues(this AssertingThat<QueueCleaner> assertingThat)
+    {
+        var cleared = await assertingThat.InstanceToAssert.ClearAllAsync();
+        var failure = Assert.IsType<Result<Unit, string>.Failure>(cleared);
+        Assert.StartsWith("Failed to list RabbitMQ queues", failure.Error);
     }
 
     /// <summary>

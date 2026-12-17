@@ -1,80 +1,65 @@
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using PerformanceTester.Infrastructure.Database;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ProcessFinding;
-using PerformanceTester.Infrastructure.RabbitMQ;
+using PerformanceTester.Infrastructure.Queues;
 using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.Infrastructure;
 
 /// <summary>
-/// Extension methods for registering Infrastructure services with dependency injection.
+/// Registers the Infrastructure slice.
 /// </summary>
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds Infrastructure services to the service collection.
+    /// Registers <see cref="ServiceDiscovery"/>, <see cref="DatabaseCleaner"/> and <see cref="QueueCleaner"/> as
+    /// singletons.
     /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="postgresConnectionString">PostgreSQL connection string.</param>
-    /// <param name="rabbitMqConnectionString">RabbitMQ AMQP connection string (format: amqp://user:password@host:port).</param>
-    /// <param name="rabbitMqManagementPort">Optional RabbitMQ Management API port. If not specified, infers from AMQP port.</param>
-    /// <returns>The service collection for chaining.</returns>
+    /// <param name="services">Service collection.</param>
+    /// <param name="postgresConnectionString">PostgreSQL connection string to the server.</param>
+    /// <param name="rabbitMqConnectionString">RabbitMQ connection string, <c>amqp://user:password@host:port/vhost</c>.</param>
+    /// <param name="rabbitMqManagementPort">The RabbitMQ Management API port; inferred from the AMQP port when not given.</param>
+    /// <returns>The service collection, for chaining.</returns>
+    /// <exception cref="PlatformNotSupportedException">When not running on Linux or Windows.</exception>
+    /// <exception cref="ArgumentException">When a connection string is invalid.</exception>
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         string postgresConnectionString,
         string rabbitMqConnectionString,
         Port? rabbitMqManagementPort = null)
     {
-        // Platform detection determines which static finder to use (Guideline 02-03: delegates for internal wiring)
-        var platformResult = OSPlatformDetector.GetCurrentPlatform();
+        // The host can't run on another platform or with an invalid connection string, so they fail the registration.
+        var isLinux = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
+        var isWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+        var platform = SupportedPlatform.Of(isLinux, isWindows, RuntimeInformation.OSDescription).Match(
+            success => success.Value,
+            failure => throw new PlatformNotSupportedException(failure.Error));
+        var postgres = PostgresConnectionString.Parse(postgresConnectionString).Match(
+            success => success.Value,
+            failure => throw new ArgumentException(failure.Error, nameof(postgresConnectionString)));
+        Option<Port> managementPort = rabbitMqManagementPort is { } port
+            ? new Option<Port>.Some(port)
+            : new Option<Port>.None();
+        var managementApi = ManagementApi.Parse(rabbitMqConnectionString, managementPort).Match(
+            success => success.Value,
+            failure => throw new ArgumentException(failure.Error, nameof(rabbitMqConnectionString)));
 
-        // Unsupported platform is a deployment error — the app cannot function without a process finder
-        if (platformResult.IsFailure)
+        services.AddSingleton(sp =>
         {
-            throw new PlatformNotSupportedException(platformResult.FailureError);
-        }
-
-        var platform = platformResult.SuccessValue;
-
-        // No adapter class — the closure IS the implementation (Guideline 02-01)
-        services.AddSingleton<FindServiceProcessIdDelegate>(sp =>
-        {
-            var discoveryLogger = sp.GetRequiredService<ILoggerFactory>()
-                .CreateLogger(typeof(ServiceDiscovery).FullName!);
-
-            return (port, timeout, ct) => ServiceDiscovery.FindServiceProcessIdAsync(
-                port,
-                timeout,
-                platform,
-                discoveryLogger,
-                ct);
+            var logger = sp.GetRequiredService<ILogger<ServiceDiscovery>>();
+            return new ServiceDiscovery(platform, logger);
         });
-
-        // No adapter class — the closure IS the implementation (Guidelines 1, 2, 12)
-        services.AddSingleton<ClearDatabaseDelegate>(sp =>
+        services.AddSingleton(sp =>
         {
-            var logger = sp.GetRequiredService<ILoggerFactory>()
-                .CreateLogger(typeof(DatabaseCleaner).FullName!);
-            return (databaseName, ct) =>
-                DatabaseCleaner.ClearDatabaseAsync(
-                    databaseName,
-                    postgresConnectionString,
-                    logger,
-                    ct);
+            var logger = sp.GetRequiredService<ILogger<DatabaseCleaner>>();
+            return new DatabaseCleaner(postgres, logger);
         });
-
-        // No adapter class — the closure IS the implementation (Guidelines 1, 2, 12)
-        services.AddSingleton<ClearAllQueuesDelegate>(sp =>
+        services.AddSingleton(sp =>
         {
-            var logger = sp.GetRequiredService<ILoggerFactory>()
-                .CreateLogger(typeof(RabbitMqCleaner).FullName!);
-            return (ct) =>
-                RabbitMqCleaner.ClearAllQueuesAsync(
-                    rabbitMqConnectionString,
-                    rabbitMqManagementPort,
-                    logger,
-                    ct);
+            var logger = sp.GetRequiredService<ILogger<QueueCleaner>>();
+            return new QueueCleaner(managementApi, logger);
         });
 
         return services;

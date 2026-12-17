@@ -1,6 +1,7 @@
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Polling;
 
-namespace PerformanceTester.Infrastructure.Tests;
+namespace PerformanceTester.Infrastructure.Tests.Polling;
 
 public sealed class AsyncEnumerableExtensionsTests
 {
@@ -17,7 +18,7 @@ public sealed class AsyncEnumerableExtensionsTests
     public async Task Take_YieldsAtMostCountElements()
     {
         var taken = new List<int>();
-        await foreach (var x in ToAsync(new[] { 1, 2, 3, 4, 5 }).Take(3))
+        await foreach (var x in AsyncEnumerableExtensions.Take(ToAsync(new[] { 1, 2, 3, 4, 5 }), 3))
         {
             taken.Add(x);
         }
@@ -29,7 +30,7 @@ public sealed class AsyncEnumerableExtensionsTests
     public async Task Take_WhenCountIsZero_YieldsNothing()
     {
         var taken = new List<int>();
-        await foreach (var x in ToAsync(new[] { 1, 2, 3 }).Take(0))
+        await foreach (var x in AsyncEnumerableExtensions.Take(ToAsync(new[] { 1, 2, 3 }), 0))
         {
             taken.Add(x);
         }

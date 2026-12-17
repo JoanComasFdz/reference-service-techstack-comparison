@@ -1,142 +1,169 @@
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Database;
+using PerformanceTester.Infrastructure.Polling;
 using PerformanceTester.Infrastructure.ValueObjects;
-using static PerformanceTester.Functional.Result<PerformanceTester.Functional.Unit, PerformanceTester.Infrastructure.Database.ClearDatabaseError>;
 
-namespace PerformanceTester.Infrastructure.Database;
+namespace PerformanceTester.Infrastructure;
 
 /// <summary>
-/// Pure functions for clearing PostgreSQL databases during performance testing.
-/// Discovers tables dynamically and truncates with CASCADE.
-/// Static class with explicit parameters (Guidelines 1, 2).
+/// Empties a service's database between test runs: every table in the <c>public</c> schema, discovered at run time,
+/// so no table names are hard-coded. The tables themselves are kept; the services create them on startup.
 /// </summary>
-internal static class DatabaseCleaner
+public sealed class DatabaseCleaner
 {
-    private const int MaxRetries = 2;
+    private const int MaxAttempts = 2;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(2);
 
+    private readonly PostgresConnectionString _connectionString;
+    private readonly ILogger<DatabaseCleaner> _logger;
+
+    internal DatabaseCleaner(PostgresConnectionString connectionString, ILogger<DatabaseCleaner> logger)
+    {
+        _connectionString = connectionString;
+        _logger = logger;
+    }
+
     /// <summary>
-    /// Clears all data from the specified database by truncating all tables.
-    /// Accepts <see cref="DatabaseName"/> value object — name is guaranteed non-empty (Guideline 04-01).
+    /// Truncates every table of <paramref name="databaseName"/>, trying twice, 2 seconds apart, if PostgreSQL reports
+    /// an error.
     /// </summary>
-    public static async Task<Result<Unit, ClearDatabaseError>> ClearDatabaseAsync(
+    /// <returns>A failure when the server can't be reached, the database doesn't exist, or both attempts fail.</returns>
+    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    public async Task<Result<Unit, ClearDatabaseError>> ClearAsync(
         DatabaseName databaseName,
-        string connectionString,
-        ILogger logger,
         CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("=== Clearing database: {DatabaseName} ===", databaseName);
-
-        // Verify database exists before retrying
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!await DatabaseExistsAsync(databaseName, connectionString, cancellationToken))
-        {
-            return new Failure(new ClearDatabaseError.DatabaseNotFound(databaseName));
-        }
-
-        Exception? lastException = null;
-
-        for (int attempt = 1; attempt <= MaxRetries; attempt++)
-        {
-            try
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                // Get connection string for target database
-                var dbConnectionString = new NpgsqlConnectionStringBuilder(connectionString)
-                {
-                    Database = databaseName.Value
-                }.ConnectionString;
-
-                // Discover and truncate all tables
-                await TruncateAllTablesAsync(dbConnectionString, logger, cancellationToken);
-
-                logger.LogInformation("✓ Database {DatabaseName} cleared successfully", databaseName);
-
-                return new Success(Unit.Value);
-            }
-            catch (Exception ex) when (attempt < MaxRetries && ex is not OperationCanceledException)
-            {
-                lastException = ex;
-                logger.LogWarning(
-                    ex,
-                    "⚠️ Attempt {Attempt}/{MaxRetries} failed, retrying in {DelaySeconds}s...",
-                    attempt,
-                    MaxRetries,
-                    RetryDelay.TotalSeconds);
-                await Task.Delay(RetryDelay, cancellationToken);
-            }
-        }
-
-        return new Failure(
-            new ClearDatabaseError.RetriesExhausted(MaxRetries, lastException!));
+        _logger.LogInformation("=== Clearing database: {DatabaseName} ===", databaseName);
+        var exists = await DatabaseExistsAsync(databaseName, cancellationToken);
+        return await exists.Match(
+            success => success.Value
+                ? TruncateWithRetryAsync(databaseName, cancellationToken)
+                : NotFound(databaseName),
+            failure => Unreachable(failure.Error));
     }
 
-    private static async Task<bool> DatabaseExistsAsync(
+    private async Task<Result<bool, NpgsqlException>> DatabaseExistsAsync(
         DatabaseName databaseName,
-        string connectionString,
         CancellationToken cancellationToken)
     {
-        await using var conn = new NpgsqlConnection(connectionString);
-        await conn.OpenAsync(cancellationToken);
-
-        await using var cmd = new NpgsqlCommand(
-            "SELECT 1 FROM pg_database WHERE datname = @dbName",
-            conn);
-        cmd.Parameters.AddWithValue("@dbName", databaseName.Value);
-
-        var result = await cmd.ExecuteScalarAsync(cancellationToken);
-        return result != null;
-    }
-
-    private static async Task TruncateAllTablesAsync(
-        string connectionString,
-        ILogger logger,
-        CancellationToken cancellationToken)
-    {
-        await using var conn = new NpgsqlConnection(connectionString);
-        await conn.OpenAsync(cancellationToken);
-
-        // Discover all tables in public schema
-        var tables = await DiscoverTablesAsync(conn, cancellationToken);
-
-        if (tables.Count == 0)
+        try
         {
-            logger.LogDebug("No tables found (normal for empty database)");
-            return;
+            await using var connection = new NpgsqlConnection(_connectionString.Value);
+            await connection.OpenAsync(cancellationToken);
+            await using var command = new NpgsqlCommand("SELECT 1 FROM pg_database WHERE datname = @name", connection);
+            command.Parameters.AddWithValue("@name", databaseName.Value);
+            var found = await command.ExecuteScalarAsync(cancellationToken);
+            return new Result<bool, NpgsqlException>.Success(found is not null);
         }
-
-        logger.LogDebug("Discovered {TableCount} tables: {Tables}", tables.Count, string.Join(", ", tables));
-
-        // Build TRUNCATE command for all tables with CASCADE
-        // Quote identifiers to handle special characters and ensure proper SQL
-        var quotedTables = tables.Select(t => $"\"{t}\"");
-        var truncateCommand = $"TRUNCATE TABLE {string.Join(", ", quotedTables)} CASCADE";
-
-        logger.LogDebug("Executing TRUNCATE command: {TruncateCommand}", truncateCommand);
-        await using var cmd = new NpgsqlCommand(truncateCommand, conn);
-        await cmd.ExecuteNonQueryAsync(cancellationToken);
-
-        logger.LogDebug("Truncated {TableCount} tables", tables.Count);
+        catch (NpgsqlException ex)
+        {
+            return new Result<bool, NpgsqlException>.Failure(ex);
+        }
     }
 
-    private static async Task<List<string>> DiscoverTablesAsync(
-        NpgsqlConnection conn,
+    private async Task<Result<Unit, ClearDatabaseError>> TruncateWithRetryAsync(
+        DatabaseName databaseName,
+        CancellationToken cancellationToken)
+    {
+        var truncated = await Retry.UntilSuccessAsync(
+            (attempt, ct) => TruncateAllTablesAsync(databaseName, attempt, ct),
+            MaxAttempts,
+            RetryDelay,
+            cancellationToken);
+        return truncated.Match<Result<Unit, ClearDatabaseError>>(
+            success => Cleared(databaseName),
+            failure => Exhausted(failure.Error));
+    }
+
+    private async Task<Result<Unit, NpgsqlException>> TruncateAllTablesAsync(
+        DatabaseName databaseName,
+        int attempt,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var databaseConnectionString = _connectionString.ForDatabase(databaseName);
+            await using var connection = new NpgsqlConnection(databaseConnectionString);
+            await connection.OpenAsync(cancellationToken);
+            var tables = await ListTablesAsync(connection, cancellationToken);
+            var statement = TruncateStatement.For(tables);
+            await statement.Match(
+                some => ExecuteAsync(connection, some.Value, tables.Count, cancellationToken),
+                none => LogNoTables());
+            return new Result<Unit, NpgsqlException>.Success(Unit.Value);
+        }
+        catch (NpgsqlException ex)
+        {
+            _logger.LogWarning(ex, "Attempt {Attempt}/{MaxAttempts} to clear the database failed", attempt, MaxAttempts);
+            return new Result<Unit, NpgsqlException>.Failure(ex);
+        }
+    }
+
+    private static async Task<IReadOnlyList<string>> ListTablesAsync(
+        NpgsqlConnection connection,
         CancellationToken cancellationToken)
     {
         var tables = new List<string>();
-
-        await using var cmd = new NpgsqlCommand(
-            "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
-            conn);
-
-        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(TruncateStatement.ListTables, connection);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            tables.Add(reader.GetString(0));
+            var name = reader.GetString(0);
+            tables.Add(name);
         }
 
         return tables;
+    }
+
+    private async Task ExecuteAsync(
+        NpgsqlConnection connection,
+        string statement,
+        int tableCount,
+        CancellationToken cancellationToken)
+    {
+        _logger.LogDebug("Executing: {Statement}", statement);
+        await using var command = new NpgsqlCommand(statement, connection);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+        _logger.LogDebug("Truncated {TableCount} tables", tableCount);
+    }
+
+    private Task LogNoTables()
+    {
+        _logger.LogDebug("No tables found (normal for an empty database)");
+        return Task.CompletedTask;
+    }
+
+    private Result<Unit, ClearDatabaseError> Cleared(DatabaseName databaseName)
+    {
+        _logger.LogInformation("✓ Database {DatabaseName} cleared successfully", databaseName);
+        return new Result<Unit, ClearDatabaseError>.Success(Unit.Value);
+    }
+
+    private Task<Result<Unit, ClearDatabaseError>> NotFound(DatabaseName databaseName)
+    {
+        var notFound = new ClearDatabaseError.DatabaseNotFound(databaseName);
+        return Failed(notFound);
+    }
+
+    private Task<Result<Unit, ClearDatabaseError>> Unreachable(NpgsqlException error)
+    {
+        var unreachable = new ClearDatabaseError.ServerUnreachable(error);
+        return Failed(unreachable);
+    }
+
+    private Result<Unit, ClearDatabaseError> Exhausted(NpgsqlException last)
+    {
+        var exhausted = new ClearDatabaseError.RetriesExhausted(MaxAttempts, last);
+        _logger.LogError(last, "Failed to clear the database: {Reason}", exhausted.Describe());
+        return new Result<Unit, ClearDatabaseError>.Failure(exhausted);
+    }
+
+    private Task<Result<Unit, ClearDatabaseError>> Failed(ClearDatabaseError error)
+    {
+        _logger.LogError("Failed to clear the database: {Reason}", error.Describe());
+        var failure = new Result<Unit, ClearDatabaseError>.Failure(error);
+        return Task.FromResult<Result<Unit, ClearDatabaseError>>(failure);
     }
 }

@@ -1,6 +1,6 @@
 using JoanComasFdz.AssertingThat;
+using Microsoft.Extensions.DependencyInjection;
 using PerformanceTester.Functional;
-using PerformanceTester.Infrastructure.Database;
 using PerformanceTester.Infrastructure.IntegrationTests.Infrastructure;
 using PerformanceTester.Infrastructure.ValueObjects;
 using Xunit;
@@ -10,22 +10,24 @@ namespace PerformanceTester.Infrastructure.IntegrationTests;
 
 public sealed class DatabaseCleanerTests(ITestOutputHelper output) : IntegrationTest(output)
 {
+    // Nothing listens on port 1, so connecting there is refused straight away.
+    private const string UnreachableServer = "Host=localhost;Port=1;Username=admin;Password=admin;Timeout=2";
+
     [Fact]
-    public async Task ClearDatabaseAsync_WhenDatabaseHasData_ShouldTruncateAllTables()
+    public async Task ClearAsync_WhenDatabaseHasData_ShouldTruncateAllTables()
     {
-        // Arrange - Clean up any previous state, create a test table and insert data
+        // Arrange - a database with a table holding data
         var testDbName = $"test_infrastructure_db_{Guid.NewGuid():N}";
-        await System.PostgreSQL.DropTestDatabaseAsync(testDbName); // Ensure clean state
+        await System.PostgreSQL.DropTestDatabaseAsync(testDbName);
         await System.PostgreSQL.CreateTestDatabaseAsync(testDbName);
         await System.PostgreSQL.CreateTestTableWithDataAsync(testDbName, "test_table");
-
         await Asserting.That(System.PostgreSQL).DatabaseTableHasRows(testDbName, "test_table");
 
         // Act
-        var result = await System.Infrastructure.ClearDatabase(DatabaseName.FromString(testDbName));
+        var databaseName = DatabaseName.Create(testDbName).OrThrow();
+        await Asserting.That(System.DatabaseCleaner).Clears(databaseName);
 
         // Assert
-        Assert.IsType<Result<Unit, ClearDatabaseError>.Success>(result);
         await Asserting.That(System.PostgreSQL).DatabaseTableHasNoRows(testDbName, "test_table");
 
         // Cleanup
@@ -33,30 +35,30 @@ public sealed class DatabaseCleanerTests(ITestOutputHelper output) : Integration
     }
 
     [Fact]
-    public async Task ClearDatabaseAsync_WhenDatabaseIsEmpty_ShouldSucceed()
+    public async Task ClearAsync_WhenDatabaseIsEmpty_ShouldSucceed()
     {
-        // Arrange - Clean up any previous state
         var testDbName = $"test_empty_db_{Guid.NewGuid():N}";
-        await System.PostgreSQL.DropTestDatabaseAsync(testDbName); // Ensure clean state
+        await System.PostgreSQL.DropTestDatabaseAsync(testDbName);
         await System.PostgreSQL.CreateTestDatabaseAsync(testDbName);
 
-        // Act
-        var result = await System.Infrastructure.ClearDatabase(DatabaseName.FromString(testDbName));
+        var databaseName = DatabaseName.Create(testDbName).OrThrow();
+        await Asserting.That(System.DatabaseCleaner).Clears(databaseName);
 
-        // Assert
-        Assert.IsType<Result<Unit, ClearDatabaseError>.Success>(result);
-
-        // Cleanup
         await System.PostgreSQL.DropTestDatabaseAsync(testDbName);
     }
 
     [Fact]
-    public async Task ClearDatabaseAsync_WhenDatabaseDoesNotExist_ShouldReturnDatabaseNotFound()
+    public async Task ClearAsync_WhenDatabaseDoesNotExist_ShouldReturnDatabaseNotFound()
     {
-        // Arrange
-        const string nonExistentDb = "database_that_does_not_exist_12345";
+        var nonExistentDb = DatabaseName.Create("database_that_does_not_exist_12345").OrThrow();
+        await Asserting.That(System.DatabaseCleaner).FailsWithDatabaseNotFound(nonExistentDb);
+    }
 
-        // Act & Assert
-        await Asserting.That(System.Infrastructure.ClearDatabase).ClearDatabaseAsyncReturnsDatabaseNotFound(DatabaseName.FromString(nonExistentDb));
+    [Fact]
+    public async Task ClearAsync_WhenServerIsUnreachable_ShouldReturnServerUnreachable()
+    {
+        var services = System.BuildServices(UnreachableServer, managementPort: 15672);
+        var cleaner = services.GetRequiredService<DatabaseCleaner>();
+        await Asserting.That(cleaner).FailsWithServerUnreachable();
     }
 }

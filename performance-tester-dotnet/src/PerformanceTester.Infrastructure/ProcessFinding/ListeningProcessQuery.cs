@@ -1,135 +1,87 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
-using Microsoft.Extensions.Logging;
+using Dunet;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
-using static PerformanceTester.Functional.Result<PerformanceTester.Infrastructure.ValueObjects.ProcessId, string>;
 
 namespace PerformanceTester.Infrastructure.ProcessFinding;
 
 /// <summary>
-/// Linux-specific process finder using lsof or ss command.
-/// Tries lsof first, falls back to ss if lsof is not available.
+/// A command that asks the operating system which process listens on a port, and how to read its answer.
+/// Describes the command; <see cref="ServiceDiscovery"/> runs it.
 /// </summary>
-internal static partial class LinuxProcessFinder
+[Union]
+internal partial record ListeningProcessQuery
 {
+    /// <summary><c>lsof -ti :PORT</c>: prints the process IDs, one per line.</summary>
+    partial record Lsof(Port Port);
+
+    /// <summary><c>ss -tlnp sport = :PORT</c>: prints the listening socket, with <c>pid=NNN</c> in its users column.</summary>
+    partial record Ss(Port Port);
+
+    /// <summary>PowerShell's <c>Get-NetTCPConnection</c>: prints the owning process ID.</summary>
+    partial record GetNetTcpConnection(Port Port);
+
     /// <summary>
-    /// Finds the process ID listening on the specified port using Linux tools.
+    /// The commands to try on <paramref name="platform"/>, in order: on Linux <c>lsof</c>, then <c>ss</c> (lsof is
+    /// missing from some minimal images); on Windows <c>Get-NetTCPConnection</c>.
     /// </summary>
-    public static async Task<Result<ProcessId, string>> FindProcessOnPortAsync(
-        Port port,
-        ILogger logger,
-        CancellationToken cancellationToken)
+    public static IReadOnlyList<ListeningProcessQuery> For(SupportedPlatform platform, Port port) =>
+        platform.Match<IReadOnlyList<ListeningProcessQuery>>(
+            windows: _ => [new GetNetTcpConnection(port)],
+            linux: _ => [new Lsof(port), new Ss(port)]);
+
+    /// <summary>The program to run.</summary>
+    public string FileName =>
+        Match(
+            lsof => "lsof",
+            ss => "ss",
+            getNetTcpConnection => "powershell.exe");
+
+    /// <summary>Its arguments.</summary>
+    public string Arguments =>
+        Match(
+            lsof => $"-ti :{lsof.Port}",
+            ss => $"-tlnp sport = :{ss.Port}",
+            getNetTcpConnection => $"-NoProfile -Command \"Get-NetTCPConnection -LocalPort {getNetTcpConnection.Port} -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty OwningProcess\"");
+
+    /// <summary>
+    /// The process ID in what the command printed, or <c>None</c> when it failed (a non-zero exit code), printed
+    /// nothing, or printed something that isn't a valid process ID.
+    /// </summary>
+    public Option<ProcessId> ParseOutput(CommandOutput output)
     {
-        // Try lsof first (most reliable)
-        var pid = await TryFindWithLsofAsync(port, logger, cancellationToken);
-        if (pid.HasValue)
+        if (output.ExitCode != 0)
         {
-            return new Success(ProcessId.FromInt(pid.Value));
+            return new Option<ProcessId>.None();
         }
 
-        // Fallback to ss (available in most Linux distributions)
-        pid = await TryFindWithSsAsync(port, logger, cancellationToken);
-        if (pid.HasValue)
-        {
-            return new Success(ProcessId.FromInt(pid.Value));
-        }
-
-        return new Failure($"No process found listening on port {port}");
+        var text = output.StandardOutput;
+        return Match(
+            lsof => FirstLine(text),
+            ss => PidField(text),
+            getNetTcpConnection => FirstLine(text));
     }
 
-    private static async Task<int?> TryFindWithLsofAsync(
-        Port port,
-        ILogger logger,
-        CancellationToken cancellationToken)
+    private static Option<ProcessId> FirstLine(string text)
     {
-        try
-        {
-            // Use lsof command: lsof -ti :PORT
-            using var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "lsof",
-                    Arguments = $"-ti :{port.Value}",
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
-            };
-
-            process.Start();
-            var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
-
-            if (process.ExitCode == 0 && !string.IsNullOrWhiteSpace(output))
-            {
-                return ParsePidFromLsofOutput(output);
-            }
-
-            return null;
-        }
-        catch (Exception ex)
-        {
-            logger.LogDebug(ex, "lsof command failed for port {Port} (may not be installed)", port.Value);
-            return null;
-        }
+        var lines = text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        return lines.Length > 0 ? ToProcessId(lines[0]) : new Option<ProcessId>.None();
     }
 
-    private static async Task<int?> TryFindWithSsAsync(
-        Port port,
-        ILogger logger,
-        CancellationToken cancellationToken)
+    private static Option<ProcessId> PidField(string text)
     {
-        try
-        {
-            // Use ss command: ss -tlnp sport = :PORT
-            using var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "ss",
-                    Arguments = $"-tlnp sport = :{port.Value}",
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
-            };
-
-            process.Start();
-            var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
-
-            if (process.ExitCode == 0 && !string.IsNullOrWhiteSpace(output))
-            {
-                return ParsePidFromSsOutput(output);
-            }
-
-            return null;
-        }
-        catch (Exception ex)
-        {
-            logger.LogDebug(ex, "ss command failed for port {Port}", port.Value);
-            return null;
-        }
+        var match = PidPattern().Match(text);
+        return match.Success ? ToProcessId(match.Groups[1].Value) : new Option<ProcessId>.None();
     }
 
-    // Pure: parse lsof's PID-per-line output. Private — only the impure finder calls it.
-    private static int? ParsePidFromLsofOutput(string output)
-    {
-        var pidString = output.Trim().Split('\n').FirstOrDefault();
-        return int.TryParse(pidString, out var pid) ? pid : null;
-    }
+    // The text comes from another program: it may not be a number, or not a valid process ID.
+    private static Option<ProcessId> ToProcessId(string text) =>
+        int.TryParse(text, out var number)
+            ? ProcessId.Create(number).Match<Option<ProcessId>>(
+                valid => new Option<ProcessId>.Some(valid.Value),
+                invalid => new Option<ProcessId>.None())
+            : new Option<ProcessId>.None();
 
-    // Pure: extract pid=NNN from ss output. Private — only the impure finder calls it.
-    private static int? ParsePidFromSsOutput(string output)
-    {
-        var match = PidRegex().Match(output);
-        return match.Success && int.TryParse(match.Groups[1].Value, out var pid) ? pid : null;
-    }
-
-    [GeneratedRegex(@"pid=(\d+)", RegexOptions.Compiled)]
-    private static partial Regex PidRegex();
+    [GeneratedRegex(@"pid=(\d+)")]
+    private static partial Regex PidPattern();
 }

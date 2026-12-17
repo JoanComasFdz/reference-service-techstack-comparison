@@ -1,4 +1,6 @@
-namespace PerformanceTester.Infrastructure.Tests;
+using PerformanceTester.Infrastructure.Polling;
+
+namespace PerformanceTester.Infrastructure.Tests.Polling;
 
 public sealed class TimeSpanExtensionsTests
 {
