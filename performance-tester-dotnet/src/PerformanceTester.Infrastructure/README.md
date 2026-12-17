@@ -43,7 +43,7 @@ The root holds what consumers use; the rest is grouped by concept.
 | `ServiceDiscovery.cs`, `DatabaseCleaner.cs`, `QueueCleaner.cs` | Shells: the three public classes. Each reads from the outside world (the OS, PostgreSQL, the Management API), calls pure code, and returns a `Result`. |
 | `ClearDatabaseError.cs` | Public data: why clearing a database failed. |
 | `ServiceCollectionExtensions.cs` | `AddInfrastructure(…)`: detects the platform and parses the connection strings once, then registers the three classes. |
-| `ProcessFinding/` | `ListeningProcessQuery` (pure union: the command for each platform and how to read its output), `SupportedPlatform` (union, with the pure `Of` that maps the runtime's answer), `CommandOutput` (record). |
+| `ProcessFinding/` | `ListeningProcessQuery` (pure union: the command for each platform and how to read its output), `SupportedPlatform` (union: Linux or Windows, detected once by `AddInfrastructure`), `CommandOutput` (record). |
 | `Database/` | `TruncateStatement` (pure: the table query, and the `TRUNCATE` with each name safely quoted). |
 | `Queues/` | `ManagementApi` (pure: the API's address, credentials and vhost from the connection string, and its URLs), `PurgeSummary` (pure: the result of purging every queue), `QueuePurge` and `QueueInfo` (records). |
 | `Polling/` | `Retry` (runs an attempt until it succeeds, a fixed number of times, waiting between attempts) and the lazy async operators it is built from. |

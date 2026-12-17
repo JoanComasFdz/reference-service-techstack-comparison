@@ -31,11 +31,10 @@ public static class ServiceCollectionExtensions
         Port? rabbitMqManagementPort = null)
     {
         // The host can't run on another platform or with an invalid connection string, so they fail the registration.
-        var isLinux = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
-        var isWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
-        var platform = SupportedPlatform.Of(isLinux, isWindows, RuntimeInformation.OSDescription).Match(
-            success => success.Value,
-            failure => throw new PlatformNotSupportedException(failure.Error));
+        SupportedPlatform platform = OperatingSystem.IsLinux() ? new SupportedPlatform.Linux()
+            : OperatingSystem.IsWindows() ? new SupportedPlatform.Windows()
+            : throw new PlatformNotSupportedException(
+                $"Platform {RuntimeInformation.OSDescription} is not supported. Only Linux and Windows are supported.");
         var postgres = PostgresConnectionString.Parse(postgresConnectionString).Match(
             success => success.Value,
             failure => throw new ArgumentException(failure.Error, nameof(postgresConnectionString)));
