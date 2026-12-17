@@ -5,7 +5,7 @@ Two files define how code in performance-tester-dotnet is written. Both are requ
 | File | What it is | Edit it? |
 |---|---|---|
 | [coding-rules-csharp.md](coding-rules-csharp.md) | **The baseline.** The C# rules of the [Coding Playbook, Chapter 2](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/README.md), copied unchanged. Each rule links to the axiom that explains it. | No. Replace it with a newer copy from the playbook. |
-| [project-rules.md](project-rules.md) | **Project rules.** How slices, files, `Result`s, value objects, formatting and tests work in this repository, and the one exception to the baseline (forward-only processes are `Result` railways). | Yes. |
+| [project-rules.md](project-rules.md) | **Project rules.** How slices, files, `Result`s, value objects, formatting and tests work in this repository, and the two exceptions to the baseline: forward-only processes are `Result` railways, and absence is `Option<T>`. | Yes. |
 
 The formatting rules referenced from the project rules are in [06-formatting/](06-formatting/).
 

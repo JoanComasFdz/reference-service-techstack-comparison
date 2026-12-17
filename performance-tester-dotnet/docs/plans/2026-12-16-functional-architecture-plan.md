@@ -38,6 +38,7 @@ The pure code is small: CPU calculation, `ProcessNameExtractor`, `TestReportBuil
 5. **One type per file.** A Dunet union is one type: its cases are nested `partial record`s, so the whole union lives in one file named after it.
 6. **No "Module".** The suffix, the concept and the term are gone from code and docs.
 7. **A process that only moves forward is a `Result` railway, not a state machine.** The test run always goes Setup → Warmup → EventTest → ApiTest → Teardown → Reporting, and a failure leaves the run. It never goes back or retries, so it is composed with `Bind` (or a LINQ query, so later phases can see earlier outputs). A process that can go back (the Docker connection: Connected → Disconnected → Connecting) stays a state machine. See [project-rules.md](../coding-guidelines/project-rules.md#forward-only-processes).
+8. **Absence stays `Option<T>`, not `T?`.** The baseline asks for `T?`, but C# has no built-in option type and `T?` behaves differently for reference and value types. `Option<T>` stays for now; `T?` only at framework boundaries. See [project-rules.md](../coding-guidelines/project-rules.md#absence).
 
 ## Target shape of a slice
 
@@ -65,7 +66,6 @@ Found while writing this plan; each is fixed as part of the slice that contains 
 
 | Conflict | Where | Baseline rule |
 |---|---|---|
-| `Option<T>` for absence | 3 files outside `Functional` | Absence is `T?` |
 | Value objects named `Create(...)` | 27 value objects | A value object has a `Parse` that returns a `Result` |
 | `if (result.IsFailure) return ...` | 19 places in production code | `Result`s are composed, not checked |
 | Status enum plus nullable fields | `ProcessMonitorPhaseInfo` and its siblings in other slices | Cases with different data are a discriminated union |
@@ -84,7 +84,7 @@ Each step is its own PR, with the build at zero warnings and all tests green.
 4. **Infrastructure and EventPublishing.** Replace the boundary delegates with concrete classes.
 5. **EventConsuming, SystemMonitoring, ApiLoadTesting.** Replace the single-implementation interfaces with concrete classes.
 6. **Orchestration.** Add the missing combinators to `PerformanceTester.Functional`, then replace the phase classes with one railway.
-7. **Cross-cutting.** `Option<T>` → `T?`, `Create` → `Parse`, remove the remaining guideline-number comments.
+7. **Cross-cutting.** `Create` → `Parse`, remove the remaining guideline-number comments.
 8. **Enforcement.** Enable StyleCop SA1402 (all type kinds in `topLevelTypes`) and SA1649.
 
 About 28 integration-test lookups of delegates (`GetRequiredService<…Delegate>`) change along the way, in the step for the slice they belong to.

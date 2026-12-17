@@ -1,6 +1,6 @@
 # Project rules
 
-Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md](coding-rules-csharp.md), the baseline, and never contradict it. Where existing code disagrees with either file, the code is wrong; [the migration plan](../plans/2026-12-16-functional-architecture-plan.md) lists the known cases.
+Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md](coding-rules-csharp.md), the baseline. They override it in two places only, each stated as an exception: [forward-only processes](#forward-only-processes) and [absence](#absence). Where existing code disagrees with either file, the code is wrong; [the migration plan](../plans/2026-12-16-functional-architecture-plan.md) lists the known cases.
 
 ## Slices
 
@@ -31,7 +31,13 @@ The baseline asks for a finite state machine when a lifecycle has more than two 
 
 The test run in Orchestration is forward-only: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting.
 
-## Results
+## Absence
+
+The baseline says absence is `T?`. This project keeps `Option<T>` from `PerformanceTester.Functional` instead, for now:
+
+- **A value that may be absent as part of the domain is `Option<T>`.** It forces the caller to handle both cases and composes like `Result` (LINQ `Select`/`SelectMany`). C# has no built-in option type, and `T?` means different things for reference and value types ([Axiom 14](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-14-maybe.md) covers the differences).
+- **`T?` stays at framework boundaries,** where an API already returns or expects `null`. Convert to `Option<T>` where the value enters the slice's own code.
+
 
 - **`Result<TSuccess, TFailure>` comes from `PerformanceTester.Functional`,** a Dunet union. Consume it with `Match` or the combinators; add a missing combinator to `PerformanceTester.Functional` rather than checking `IsSuccess` or `IsFailure`.
 - **Use `using static` to shorten construction** in a file that produces `Result`s:
