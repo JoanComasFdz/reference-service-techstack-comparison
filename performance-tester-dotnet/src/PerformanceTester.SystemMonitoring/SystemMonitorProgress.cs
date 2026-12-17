@@ -1,50 +1,27 @@
+using Dunet;
+using PerformanceTester.SystemMonitoring.ValueObjects;
+
 namespace PerformanceTester.SystemMonitoring;
 
 /// <summary>
-/// Phase information for system monitor progress reporting.
+/// What happens while <see cref="SystemMonitor"/> monitors the system, reported to the progress callback passed to
+/// <see cref="SystemMonitor.StartMonitoringAsync"/>.
 /// </summary>
-public enum SystemMonitorPhase
+[Union]
+public partial record SystemMonitorProgress
 {
-    /// <summary>Monitoring has been requested but not yet started.</summary>
-    MonitoringRequested,
+    /// <summary>Monitoring was requested.</summary>
+    partial record MonitoringRequested;
 
-    /// <summary>First sample has been collected.</summary>
-    FirstSampleCollected,
+    /// <summary>The first sample was collected: monitoring works. Reported once, before its SampleCollected.</summary>
+    partial record FirstSampleCollected(SampleCount Count);
 
-    /// <summary>A regular sample has been collected.</summary>
-    SampleCollected,
+    /// <summary>A sample was collected.</summary>
+    partial record SampleCollected(SampleCount Count);
 
-    /// <summary>Monitoring has been stopped.</summary>
-    MonitoringStopped
-}
+    /// <summary>The system couldn't be read; monitoring stopped.</summary>
+    partial record Failed(string Reason);
 
-/// <summary>
-/// Progress information for system monitor phases.
-/// </summary>
-/// <param name="Phase">Current phase.</param>
-/// <param name="IsCompleted">Whether the phase is completed.</param>
-/// <param name="IsFailed">Whether the phase failed with an error.</param>
-/// <param name="SampleCount">Number of samples collected so far.</param>
-/// <param name="Message">Optional message.</param>
-public sealed record SystemMonitorPhaseInfo(
-    SystemMonitorPhase Phase,
-    bool IsCompleted,
-    bool IsFailed = false,
-    int SampleCount = 0,
-    string? Message = null)
-{
-    /// <summary>
-    /// Creates a starting phase info.
-    /// </summary>
-    public static SystemMonitorPhaseInfo Starting(SystemMonitorPhase phase, string? message = null) => new(phase, false, false, 0, message);
-
-    /// <summary>
-    /// Creates a completed phase info.
-    /// </summary>
-    public static SystemMonitorPhaseInfo Completed(SystemMonitorPhase phase, int sampleCount = 0, string? message = null) => new(phase, true, false, sampleCount, message);
-
-    /// <summary>
-    /// Creates a failed phase info.
-    /// </summary>
-    public static SystemMonitorPhaseInfo Failed(SystemMonitorPhase phase, int sampleCount = 0, string? message = null) => new(phase, false, true, sampleCount, message);
+    /// <summary>Monitoring stopped, whatever the reason. Always the last event.</summary>
+    partial record MonitoringStopped(SampleCount Count);
 }

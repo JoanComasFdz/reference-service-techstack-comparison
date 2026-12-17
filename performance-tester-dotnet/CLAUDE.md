@@ -99,7 +99,7 @@ PerformanceTester.sln (31 projects)
 │   ├── PerformanceTester.DockerMonitoring.Tests/     # Unit tests for its pure functions
 │   ├── PerformanceTester.SystemMonitoring/        # System-wide CPU, memory, disk monitoring
 │   ├── PerformanceTester.SystemMonitoring.IntegrationTests/
-│   ├── PerformanceTester.SystemMonitoring.Tests/
+│   ├── PerformanceTester.SystemMonitoring.Tests/     # Unit tests for its pure functions
 │   ├── PerformanceTester.ApiLoadTesting/          # k6 integration
 │   └── PerformanceTester.ApiLoadTesting.IntegrationTests/
 │
@@ -153,7 +153,7 @@ All phases (0–5) are complete. The architecture is being migrated from named d
 | EventConsuming | Consumption with inactivity timeout, throughput samples (`EventThroughputSample`) | class (`EventConsumer`) | yes |
 | ProcessMonitoring | Process CPU, memory, threads (`ProcessMetrics`) | class (`ProcessMonitor`) | yes |
 | DockerMonitoring | Container stats for RabbitMQ and PostgreSQL (`DockerMetrics`), reconnecting with backoff | class (`DockerMonitor`) | yes |
-| SystemMonitoring | System-wide CPU and memory (`SystemMetrics`) | interface (`ISystemMonitor`) | no |
+| SystemMonitoring | System-wide CPU and memory (`SystemMetrics`), from `/proc` or the Windows host | class (`SystemMonitor`) | yes |
 | ApiLoadTesting | k6 load test (`ApiLoadTestResult`) | interface (`IApiLoadTester`) | no |
 | Reporting | JSON reports, PNG charts, Markdown comparison, system info | classes (`ReportGenerator`, `ChartGenerator`, `ComparisonReportGenerator`, `TestReportLoader`) and `ISystemInfoDetector` (Linux and Windows) | no |
 | Orchestration | The test run: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting (`TestConfiguration`, `TestReport`) | delegate (`RunPerformanceTestDelegate`) | no |

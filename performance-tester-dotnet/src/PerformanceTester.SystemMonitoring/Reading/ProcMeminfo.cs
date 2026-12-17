@@ -1,88 +1,43 @@
-namespace PerformanceTester.SystemMonitoring;
+using PerformanceTester.Functional;
+
+namespace PerformanceTester.SystemMonitoring.Reading;
 
 /// <summary>
-/// Reads system memory information from /proc/meminfo.
+/// Reads the memory usage from the text of <c>/proc/meminfo</c>.
 /// </summary>
-/// <remarks>
-/// /proc/meminfo format:
-/// MemTotal:       32768000 kB
-/// MemFree:        16384000 kB
-/// MemAvailable:   20000000 kB
-/// ...
-///
-/// We use MemTotal and MemAvailable (same as Python's psutil):
-/// Used = MemTotal - MemAvailable
-/// Percent = (Used / MemTotal) * 100
-/// </remarks>
-internal sealed class ProcMeminfoReader
+internal static class ProcMeminfo
 {
-    private const string ProcMeminfoPath = "/proc/meminfo";
+    /// <summary>The file's path.</summary>
+    public const string Path = "/proc/meminfo";
 
     /// <summary>
-    /// Reads current memory information.
+    /// The usage from <c>MemTotal</c> and <c>MemAvailable</c> (as Python's psutil computes it), or <c>MemFree</c> on
+    /// kernels without <c>MemAvailable</c>. Fails when <c>MemTotal</c> is missing or zero.
     /// </summary>
-    /// <returns>Memory info with total, used, and percent values in MB.</returns>
-    public MemoryInfo Read()
+    public static Result<MemoryUsage, string> Parse(string text)
     {
-        try
+        var kilobytes = text.Split('\n')
+            .Select(line => line.Split(':', 2))
+            .Where(parts => parts.Length == 2)
+            .Select(parts => (Key: parts[0].Trim(), Value: FirstNumber(parts[1])))
+            .Where(field => field.Value >= 0)
+            .GroupBy(field => field.Key)
+            .ToDictionary(group => group.Key, group => group.First().Value);
+        if (!kilobytes.TryGetValue("MemTotal", out var totalKb) || totalKb <= 0)
         {
-            var lines = File.ReadAllLines(ProcMeminfoPath);
-            var memInfo = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var line in lines)
-            {
-                // Format: "MemTotal:       32768000 kB"
-                var colonIndex = line.IndexOf(':');
-                if (colonIndex <= 0)
-                {
-                    continue;
-                }
-
-                var key = line[..colonIndex].Trim();
-                var valuePart = line[(colonIndex + 1)..].Trim();
-
-                // Extract numeric value (ignore "kB" suffix)
-                var valueStr = valuePart.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-                if (valueStr != null && long.TryParse(valueStr, out var valueKb))
-                {
-                    memInfo[key] = valueKb;
-                }
-            }
-
-            if (!memInfo.TryGetValue("MemTotal", out var memTotalKb))
-            {
-                throw new InvalidOperationException("MemTotal not found in /proc/meminfo");
-            }
-
-            // Use MemAvailable if present (preferred), otherwise fall back to MemFree
-            long memAvailableKb;
-            if (!memInfo.TryGetValue("MemAvailable", out memAvailableKb))
-            {
-                memAvailableKb = memInfo.GetValueOrDefault("MemFree", 0);
-            }
-
-            var usedKb = memTotalKb - memAvailableKb;
-            var totalMb = memTotalKb / 1024.0;
-            var usedMb = usedKb / 1024.0;
-            var percent = (memTotalKb > 0) ? (usedKb * 100.0 / memTotalKb) : 0;
-
-            return new MemoryInfo(
-                TotalMb: Math.Round(totalMb, 2),
-                UsedMb: Math.Round(usedMb, 2),
-                Percent: Math.Round(percent, 2));
+            return new Result<MemoryUsage, string>.Failure($"{Path} has no positive MemTotal");
         }
-        catch (Exception ex) when (ex is not InvalidOperationException)
-        {
-            // Return zeros on error (e.g., file not accessible)
-            return new MemoryInfo(0, 0, 0);
-        }
+
+        var freeKb = kilobytes.GetValueOrDefault("MemFree", 0);
+        var availableKb = kilobytes.GetValueOrDefault("MemAvailable", freeKb);
+        var usage = MemoryUsage.FromKilobytes(totalKb, availableKb);
+        return new Result<MemoryUsage, string>.Success(usage);
     }
 
-    /// <summary>
-    /// Memory information from /proc/meminfo.
-    /// </summary>
-    /// <param name="TotalMb">Total system memory in MB.</param>
-    /// <param name="UsedMb">Used memory in MB (Total - Available).</param>
-    /// <param name="Percent">Usage percentage (0-100).</param>
-    public sealed record MemoryInfo(double TotalMb, double UsedMb, double Percent);
+    // "   32768000 kB" → 32768000; -1 when the value isn't a number.
+    private static long FirstNumber(string value)
+    {
+        var first = value.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+        return long.TryParse(first, out var number) ? number : -1;
+    }
 }

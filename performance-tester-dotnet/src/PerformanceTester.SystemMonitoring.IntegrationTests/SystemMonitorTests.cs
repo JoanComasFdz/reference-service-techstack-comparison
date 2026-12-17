@@ -1,4 +1,5 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.IntegrationTesting.Progress;
 using PerformanceTester.SystemMonitoring.IntegrationTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
@@ -6,141 +7,89 @@ using Xunit.Abstractions;
 namespace PerformanceTester.SystemMonitoring.IntegrationTests;
 
 /// <summary>
-/// Integration tests for SystemMonitor functionality.
-/// Tests the complete public API with real /proc filesystem reads.
+/// Integration tests for <see cref="SystemMonitor"/>, reading the real system (<c>/proc</c> here).
 /// </summary>
-public sealed class SystemMonitorIntegrationTests(ITestOutputHelper output) : IntegrationTest(output)
+public sealed class SystemMonitorTests(ITestOutputHelper output) : IntegrationTest(output)
 {
-    [Fact]
-    public async Task GetCollectedMetrics_WhenMonitoring_ShouldCollectMetrics()
+    private async Task MonitorForAsync(TimeSpan samplingInterval, TimeSpan duration, Action<SystemMonitorProgress> reportProgress)
     {
-        // Arrange
-        System.CreateSystemMonitoring(samplingInterval: TimeSpan.FromMilliseconds(100));
+        System.CreateSystemMonitoring(samplingInterval);
         await System.SystemMonitoring.StartAsync();
-
-        // Act - Start monitoring and wait
-        await System.SystemMonitoring.Monitor.StartMonitoringAsync();
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Asserting.That(System.SystemMonitoring.Monitor).StartsMonitoring(reportProgress);
+        await Task.Delay(duration);
         await System.SystemMonitoring.StopAsync();
+    }
 
-        // Assert
+    [Fact]
+    public async Task GetMetrics_WhenMonitoring_ShouldCollectMetrics()
+    {
+        await MonitorForAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1), _ => { });
         Asserting.That(System.SystemMonitoring.Monitor).HasCollectedMetrics();
     }
 
     [Fact]
-    public async Task GetCollectedMetrics_WithFastSampling_ShouldCollectMultipleSamples()
+    public async Task GetMetrics_WithFastSampling_ShouldCollectMultipleSamples()
     {
-        // Arrange - Fast sampling
-        System.CreateSystemMonitoring(samplingInterval: TimeSpan.FromMilliseconds(50));
-        await System.SystemMonitoring.StartAsync();
-
-        // Act - Monitor for 500ms
-        await System.SystemMonitoring.Monitor.StartMonitoringAsync();
-        await Task.Delay(TimeSpan.FromMilliseconds(500));
-        await System.SystemMonitoring.StopAsync();
-
-        // Assert - Should have at least 5 samples
+        await MonitorForAsync(TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(500), _ => { });
         Asserting.That(System.SystemMonitoring.Monitor).HasAtLeastMetrics(5);
     }
 
     [Fact]
-    public async Task GetCollectedMetrics_WhenMonitoring_ShouldHaveValidMetrics()
+    public async Task GetMetrics_WhenMonitoring_ShouldHaveValidMetrics()
     {
-        // Arrange
-        System.CreateSystemMonitoring(samplingInterval: TimeSpan.FromMilliseconds(100));
-        await System.SystemMonitoring.StartAsync();
-
-        // Act
-        await System.SystemMonitoring.Monitor.StartMonitoringAsync();
-        await Task.Delay(TimeSpan.FromMilliseconds(500));
-        await System.SystemMonitoring.StopAsync();
-
-        // Assert
+        await MonitorForAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(500), _ => { });
         Asserting.That(System.SystemMonitoring.Monitor).HasValidMetrics();
     }
 
     [Fact]
-    public async Task GetCollectedMetrics_WhenMonitoring_ShouldHaveChronologicalTimestamps()
+    public async Task GetMetrics_WhenMonitoring_ShouldHaveChronologicalTimestamps()
     {
-        // Arrange
-        System.CreateSystemMonitoring(samplingInterval: TimeSpan.FromMilliseconds(100));
-        await System.SystemMonitoring.StartAsync();
-
-        // Act
-        await System.SystemMonitoring.Monitor.StartMonitoringAsync();
-        await Task.Delay(TimeSpan.FromSeconds(1));
-        await System.SystemMonitoring.StopAsync();
-
-        // Assert
+        await MonitorForAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1), _ => { });
         Asserting.That(System.SystemMonitoring.Monitor).HasChronologicalTimestamps();
     }
 
     [Fact]
-    public async Task CpuCount_ShouldBePositive()
+    public async Task GetMetrics_WhenMonitoring_ShouldHavePlausibleMemory()
     {
-        // Arrange
+        await MonitorForAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(300), _ => { });
+        Asserting.That(System.SystemMonitoring.Monitor).HasPlausibleMemory();
+    }
+
+    [Fact]
+    public async Task StartMonitoringAsync_ShouldReportTheLifecycleInOrder()
+    {
+        var progress = new ProgressRecorder<SystemMonitorProgress>();
+        await MonitorForAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(500), progress.Report);
+        await progress.WaitUntilAsync(SystemMonitorProgressQueries.HasStopped, TimeSpan.FromSeconds(10));
+        Asserting.That(progress).ReportedTheLifecycleInOrder();
+    }
+
+    [Fact]
+    public async Task StartMonitoringAsync_WhenCalledTwice_ShouldIgnoreTheSecondCall()
+    {
+        System.CreateSystemMonitoring(TimeSpan.FromMilliseconds(100));
+        await System.SystemMonitoring.StartAsync();
+        await Asserting.That(System.SystemMonitoring.Monitor).StartsMonitoring(_ => { });
+        await Asserting.That(System.SystemMonitoring.Monitor).StartsMonitoring(_ => { });
+        await System.SystemMonitoring.StopAsync();
+        Asserting.That(System.SystemMonitoring.Monitor).HasCollectedMetrics();
+    }
+
+    [Fact]
+    public async Task CpuCount_ShouldBeTheProcessorCount()
+    {
         System.CreateSystemMonitoring();
         await System.SystemMonitoring.StartAsync();
-
-        // Act & Assert
         Asserting.That(System.SystemMonitoring.Monitor).HasValidCpuCount();
-
         await System.SystemMonitoring.StopAsync();
     }
 
     [Fact]
-    public async Task IsWsl2_ShouldBeDetectable()
+    public async Task GetMetrics_BeforeStartMonitoringAsync_ShouldBeEmpty()
     {
-        // Arrange
         System.CreateSystemMonitoring();
         await System.SystemMonitoring.StartAsync();
-
-        // Act
-        var isWsl2 = System.SystemMonitoring.Monitor.IsWsl2;
-
-        // Assert - Just verify it doesn't throw
-        Output.WriteLine($"IsWsl2: {isWsl2}");
-
         await System.SystemMonitoring.StopAsync();
-    }
-
-    [Fact]
-    public async Task GetCollectedMetrics_BeforeStartMonitoringAsync_ShouldReturnEmpty()
-    {
-        // Arrange
-        System.CreateSystemMonitoring();
-        await System.SystemMonitoring.StartAsync();
-
-        // Act - Don't call StartMonitoringAsync
-        var metrics = System.SystemMonitoring.Monitor.GetCollectedMetrics();
-
-        // Assert
-        Assert.NotNull(metrics);
-        Assert.Empty(metrics);
-
-        await System.SystemMonitoring.StopAsync();
-    }
-
-    [Fact]
-    public async Task MemoryMetrics_ShouldHaveValidValues()
-    {
-        // Arrange
-        System.CreateSystemMonitoring(samplingInterval: TimeSpan.FromMilliseconds(100));
-        await System.SystemMonitoring.StartAsync();
-
-        // Act
-        await System.SystemMonitoring.Monitor.StartMonitoringAsync();
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
-        await System.SystemMonitoring.StopAsync();
-
-        // Assert
-        var metrics = System.SystemMonitoring.Monitor.GetCollectedMetrics();
-        Assert.NotEmpty(metrics);
-
-        var sample = metrics.First();
-        Output.WriteLine($"Memory: {sample.MemoryUsedMb:F2} MB / {sample.MemoryTotalMb:F2} MB ({sample.MemoryPercent:F1}%)");
-
-        Assert.True(sample.MemoryTotalMb > 1000, "Total memory should be > 1GB");
-        Assert.True(sample.MemoryUsedMb > 0, "Used memory should be > 0");
+        Asserting.That(System.SystemMonitoring.Monitor).HasNoMetrics();
     }
 }

@@ -1,395 +1,355 @@
+using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.SystemMonitoring.Platform;
+using PerformanceTester.SystemMonitoring.Reading;
+using PerformanceTester.SystemMonitoring.Sampling;
+using PerformanceTester.SystemMonitoring.ValueObjects;
 
 namespace PerformanceTester.SystemMonitoring;
 
 /// <summary>
-/// BackgroundService that monitors system-wide CPU and memory usage.
-/// Implements deferred start pattern: waits for StartMonitoringAsync() call.
-///
-/// Platform behavior:
-/// - Windows native or WSL2: Queries Windows host for both CPU and memory via PowerShell
-/// - Native Linux: Uses /proc/stat for CPU and /proc/meminfo for memory
+/// Samples the whole system's CPU and memory usage while the test runs, as the machine's background load next to the
+/// service's own.
 /// </summary>
-internal sealed class SystemMonitorService : BackgroundService, ISystemMonitor
+/// <remarks>
+/// A hosted service with a deferred start: the host starts it, and it waits until
+/// <see cref="StartMonitoringAsync"/> is called. It reads <c>/proc</c> on Linux and in containers, and queries the
+/// Windows host through PowerShell on Windows and from WSL2. When the host stops, it takes two final samples, so the
+/// series ends with the other monitors'.
+/// </remarks>
+public sealed class SystemMonitor : BackgroundService
 {
-    private readonly TimeSpan _samplingInterval;
-    private readonly ILogger<SystemMonitorService> _logger;
-    private readonly List<SystemMetrics> _collectedMetrics = [];
-    private readonly Lock _metricsLock = new();
-    private readonly TaskCompletionSource _startRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource _firstSampleCollected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static readonly TimeSpan FinalSampleTimeout = TimeSpan.FromSeconds(15);
 
-    private volatile IProgress<SystemMonitorPhaseInfo>? _progress;
-    private DateTimeOffset _monitoringStartTime;
+    private readonly SystemSource _source;
+    private readonly SamplingInterval _samplingInterval;
+    private readonly ILogger<SystemMonitor> _logger;
+    private readonly ConcurrentQueue<SystemMetrics> _metrics = new();
+    private readonly TaskCompletionSource<Action<SystemMonitorProgress>> _request = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<Result<Unit, string>> _firstSample = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    // Lazy-initialized readers (created on first use to avoid startup cost)
-    private ProcStatReader? _cpuReader;
-    private ProcMeminfoReader? _memoryReader;
+    internal SystemMonitor(SystemSource source, bool isWsl2, SamplingInterval samplingInterval, ILogger<SystemMonitor> logger)
+    {
+        _source = source;
+        IsWsl2 = isWsl2;
+        _samplingInterval = samplingInterval;
+        _logger = logger;
+        // The runtime never reports fewer than one processor.
+        CpuCount = CpuCount.Parse(Environment.ProcessorCount).OrThrow();
+    }
 
-    /// <inheritdoc />
+    /// <summary>Whether the tester runs in WSL2 (whatever the source of the metrics).</summary>
     public bool IsWsl2 { get; }
 
-    /// <inheritdoc />
-    public int CpuCount { get; }
+    /// <summary>The logical processors the runtime reports.</summary>
+    public CpuCount CpuCount { get; }
 
     /// <summary>
-    /// Gets whether this system should use Windows queries (native Windows or WSL2).
+    /// Starts monitoring, and waits until the first sample is collected. A second call is ignored.
     /// </summary>
-    private bool UseWindowsQueries { get; }
-
-    public SystemMonitorService(
-        TimeSpan samplingInterval,
-        ILogger<SystemMonitorService> logger)
-    {
-        if (samplingInterval <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(samplingInterval), samplingInterval, "Sampling interval must be positive");
-        }
-
-        _samplingInterval = samplingInterval;
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-
-        // Detect environment at construction
-        IsWsl2 = Wsl2Detector.IsWsl2();
-        CpuCount = Environment.ProcessorCount;
-
-        // Container-first detection: containers always use /proc for accurate container metrics
-        if (ContainerDetector.IsContainer)
-        {
-            UseWindowsQueries = false;
-            _logger.LogInformation(
-                "Container environment detected - using /proc monitoring (container metrics). Kernel: {Kernel}",
-                IsWsl2 ? "WSL2" : "Linux");
-        }
-        else if (OperatingSystem.IsWindows())
-        {
-            UseWindowsQueries = true;
-            _logger.LogInformation("Windows detected - using PowerShell monitoring");
-        }
-        else if (IsWsl2 && PowerShellHelper.IsAvailable)
-        {
-            UseWindowsQueries = true;
-            var psPath = PowerShellHelper.GetPowerShellPath();
-            _logger.LogInformation(
-                "WSL2 detected with PowerShell access - using Windows host metrics via {PowerShellPath}", psPath);
-        }
-        else
-        {
-            UseWindowsQueries = false;
-            if (IsWsl2)
-            {
-                _logger.LogInformation(
-                    "WSL2 kernel detected but PowerShell not accessible - using /proc monitoring");
-            }
-            else
-            {
-                _logger.LogInformation("Native Linux detected - using /proc monitoring");
-            }
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task StartMonitoringAsync(
-        IProgress<SystemMonitorPhaseInfo>? progress = null,
+    /// <returns>A failure, with the reason, when monitoring stopped before collecting a sample.</returns>
+    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    public async Task<Result<Unit, string>> StartMonitoringAsync(
+        Action<SystemMonitorProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
-        _progress = progress;
-
-        _progress?.Report(SystemMonitorPhaseInfo.Starting(
-            SystemMonitorPhase.MonitoringRequested,
-            message: "Starting system-wide monitoring"));
-
-        _startRequested.TrySetResult();
-        _logger.LogInformation("StartMonitoringAsync called, waiting for first sample...");
-
-        // Wait for the first sample to be collected
-        await _firstSampleCollected.Task.WaitAsync(cancellationToken);
-
-        _logger.LogInformation("First system sample collected");
-    }
-
-    /// <inheritdoc />
-    public IReadOnlyCollection<SystemMetrics> GetCollectedMetrics()
-    {
-        lock (_metricsLock)
+        if (!_request.TrySetResult(reportProgress))
         {
-            return _collectedMetrics.AsReadOnly();
+            _logger.LogWarning("StartMonitoringAsync called again, system monitoring is already active");
+            return new Result<Unit, string>.Success(Unit.Value);
         }
+
+        var requested = new SystemMonitorProgress.MonitoringRequested();
+        reportProgress(requested);
+        _logger.LogInformation("System monitoring requested, waiting for the first sample...");
+        var started = await _firstSample.Task.WaitAsync(cancellationToken);
+        _logger.LogInformation("First system sample collected");
+        return started;
     }
 
+    /// <summary>The samples collected so far, oldest first. Read them after the host has stopped.</summary>
+    public IReadOnlyCollection<SystemMetrics> GetMetrics() => _metrics.ToArray();
+
+    /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        _logger.LogInformation("SystemMonitor started, waiting for StartMonitoringAsync()... Source: {Source}", _source.Describe());
+        var request = await WaitForRequestAsync(stoppingToken);
+        await request.Match(
+            some => MonitorAsync(some.Value, stoppingToken),
+            none => LogStoppedBeforeRequest());
+    }
+
+    /// <summary>
+    /// Waits for <see cref="StartMonitoringAsync"/>. <c>None</c> when the host stops first. Cancellation is a value
+    /// here, not an exception.
+    /// </summary>
+    private async Task<Option<Action<SystemMonitorProgress>>> WaitForRequestAsync(CancellationToken stoppingToken)
+    {
+        var waiting = _request.Task.WaitAsync(stoppingToken);
+        await ((Task)waiting).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        return waiting.IsCompletedSuccessfully
+            ? new Option<Action<SystemMonitorProgress>>.Some(waiting.Result)
+            : new Option<Action<SystemMonitorProgress>>.None();
+    }
+
+    private Task LogStoppedBeforeRequest()
+    {
+        _logger.LogInformation("SystemMonitor stopped before StartMonitoringAsync() was called");
+        return Task.CompletedTask;
+    }
+
+    private async Task MonitorAsync(Action<SystemMonitorProgress> reportProgress, CancellationToken stoppingToken)
     {
         try
         {
-            _logger.LogInformation("SystemMonitor BackgroundService started, waiting for StartMonitoringAsync() call...");
-
-            // Wait for StartMonitoringAsync() to be called
-            try
+            _logger.LogInformation(
+                "SystemMonitor sampling every {Interval} ms, CPU cores: {CpuCount}",
+                _samplingInterval.Value.TotalMilliseconds,
+                CpuCount);
+            using var timer = new PeriodicTimer(_samplingInterval.Value);
+            var starting = new SamplerState.Starting();
+            SamplerStep step = new SamplerStep.KeepSampling(starting, []);
+            while (step is SamplerStep.KeepSampling keepSampling)
             {
-                await _startRequested.Task.WaitAsync(stoppingToken);
+                var observation = await ObserveAsync(keepSampling.State, timer, stoppingToken);
+                step = Sampler.Decide(keepSampling.State, observation);
+                var actions = step.Match(keep => keep.Actions, stop => stop.Actions);
+                CarryOut(actions, reportProgress);
             }
-            catch (OperationCanceledException)
-            {
-                _logger.LogInformation("SystemMonitor stopped before StartMonitoringAsync() was called");
-                return;
-            }
-
-            _logger.LogInformation("SystemMonitor starting, sampling every {IntervalMs}ms, CPU cores: {CpuCount}, UseWindowsQueries: {UseWindows}",
-                _samplingInterval.TotalMilliseconds,
-                CpuCount,
-                UseWindowsQueries);
-
-            // Initialize Linux readers for native Linux (WSL2 uses Windows queries via PowerShell)
-            if (OperatingSystem.IsLinux())
-            {
-                _cpuReader = new ProcStatReader();
-                _memoryReader = new ProcMeminfoReader();
-
-                // Initialize CPU reader (first sample returns 0.0)
-                _cpuReader.Sample();
-            }
-
-            _monitoringStartTime = DateTimeOffset.UtcNow;
-
-            // Create timer for periodic sampling
-            using var timer = new PeriodicTimer(_samplingInterval);
-
-            // Sample until cancellation
-            while (await timer.WaitForNextTickAsync(stoppingToken))
-            {
-                try
-                {
-                    var metrics = await SampleMetricsAsync(stoppingToken);
-                    int currentCount;
-                    lock (_metricsLock)
-                    {
-                        _collectedMetrics.Add(metrics);
-                        currentCount = _collectedMetrics.Count;
-                    }
-
-                    // Signal first sample
-                    var isFirstSample = _firstSampleCollected.TrySetResult();
-                    if (isFirstSample)
-                    {
-                        _progress?.Report(SystemMonitorPhaseInfo.Completed(
-                            SystemMonitorPhase.FirstSampleCollected,
-                            sampleCount: currentCount,
-                            message: "First system sample collected"));
-                    }
-
-                    // Report progress every 10 samples
-                    if (currentCount % 10 == 0)
-                    {
-                        _logger.LogDebug("Collected {Count} system metrics", currentCount);
-                        _progress?.Report(SystemMonitorPhaseInfo.Completed(
-                            SystemMonitorPhase.SampleCollected,
-                            sampleCount: currentCount,
-                            message: $"Collected {currentCount} samples"));
-                    }
-                }
-                catch (SystemMonitoringException ex)
-                {
-                    // Fatal monitoring error - stop with clear message
-                    _logger.LogError("SYSTEM MONITORING FAILED on {Platform}: {Message}", ex.Platform, ex.Message);
-                    _logger.LogError("Cannot continue without {MetricType} metrics. Stopping system monitor.", ex.MetricType);
-
-                    int sampleCount;
-                    lock (_metricsLock)
-                    {
-                        sampleCount = _collectedMetrics.Count;
-                    }
-                    _progress?.Report(SystemMonitorPhaseInfo.Failed(
-                        SystemMonitorPhase.MonitoringStopped,
-                        sampleCount: sampleCount,
-                        message: $"FATAL: {ex.Platform} {ex.MetricType} monitoring failed - {ex.Message}"));
-
-                    _firstSampleCollected.TrySetException(ex);
-                    throw; // Re-throw to propagate the failure
-                }
-                catch (OperationCanceledException)
-                {
-                    // Normal cancellation (e.g., test ending) - don't log as error
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    // Unexpected error - log but continue trying (might be transient)
-                    _logger.LogWarning(ex, "Unexpected error sampling system metrics, will retry next interval");
-                }
-            }
-
-            _logger.LogInformation("SystemMonitor stopping gracefully");
-        }
-        catch (OperationCanceledException)
-        {
-            // Normal cancellation (e.g., test ending)
-            // Try to collect final sample before stopping
-            await CollectFinalSampleAsync();
-            _logger.LogInformation("SystemMonitor cancelled");
         }
         catch (Exception ex)
         {
+            // Unexpected: fail the caller waiting in StartMonitoringAsync instead of leaving it waiting.
             _logger.LogError(ex, "SystemMonitor failed");
-            _firstSampleCollected.TrySetException(ex);
+            _firstSample.TrySetException(ex);
             throw;
         }
         finally
         {
-            int finalCount;
-            lock (_metricsLock)
-            {
-                finalCount = _collectedMetrics.Count;
-            }
-            _logger.LogInformation("SystemMonitor completed: {Count} samples collected", finalCount);
-
-            _progress?.Report(SystemMonitorPhaseInfo.Completed(
-                SystemMonitorPhase.MonitoringStopped,
-                sampleCount: finalCount,
-                message: $"System monitoring stopped, collected {finalCount} samples"));
+            var stoppedEarly = new Result<Unit, string>.Failure("System monitoring stopped before collecting a sample");
+            _firstSample.TrySetResult(stoppedEarly);
+            // A count of stored samples is never negative.
+            var count = SampleCount.Parse(_metrics.Count).OrThrow();
+            _logger.LogInformation("SystemMonitor completed: {Count} samples collected", count);
+            var stopped = new SystemMonitorProgress.MonitoringStopped(count);
+            reportProgress(stopped);
         }
     }
 
     /// <summary>
-    /// Samples current system metrics (CPU and memory).
+    /// The effect <paramref name="state"/> implies: read now (Starting), wait for the tick then read (Sampling), or
+    /// read now with a fresh timeout, because the host's token is already cancelled (Finishing).
     /// </summary>
-    private async Task<SystemMetrics> SampleMetricsAsync(CancellationToken cancellationToken)
+    private Task<Observation> ObserveAsync(SamplerState state, PeriodicTimer timer, CancellationToken stoppingToken) =>
+        state.Match(
+            starting => ReadAsync(stoppingToken),
+            sampling => ReadAfterTickAsync(timer, stoppingToken),
+            finishing => ReadFinalSampleAsync());
+
+    private async Task<Observation> ReadAfterTickAsync(PeriodicTimer timer, CancellationToken stoppingToken)
     {
-        var timestamp = DateTimeOffset.UtcNow;
-        var elapsedSeconds = (timestamp - _monitoringStartTime).TotalSeconds;
+        var ticking = timer.WaitForNextTickAsync(stoppingToken).AsTask();
+        await ((Task)ticking).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        return ticking.IsCompletedSuccessfully && ticking.Result
+            ? await ReadAsync(stoppingToken)
+            : new Observation.Cancelled();
+    }
 
-        double cpuPercent;
-        double memoryUsedMb, memoryTotalMb, memoryPercent;
-
-        if (UseWindowsQueries)
-        {
-            // Query Windows host for CPU and memory (in parallel for better performance)
-            var cpuTask = WindowsCpuQuery.QueryAsync(cancellationToken, _logger);
-            var memoryTask = WindowsMemoryQuery.QueryAsync(cancellationToken, _logger);
-            await Task.WhenAll(cpuTask, memoryTask);
-
-            var windowsCpu = await cpuTask;
-            var windowsMemory = await memoryTask;
-
-            // If cancellation was requested, don't treat query failures as errors
-            // (they likely failed due to the cancellation, not a real monitoring issue)
-            if (cancellationToken.IsCancellationRequested)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
-            // Fail clearly if Windows queries fail - no fallbacks, no 0 values
-            if (!windowsCpu.HasValue)
-            {
-                throw SystemMonitoringException.WindowsCpuQueryFailed(IsWsl2);
-            }
-            cpuPercent = windowsCpu.Value;
-
-            if (windowsMemory == null)
-            {
-                throw SystemMonitoringException.WindowsMemoryQueryFailed(IsWsl2);
-            }
-            memoryTotalMb = windowsMemory.TotalMb;
-            memoryUsedMb = windowsMemory.UsedMb;
-            memoryPercent = windowsMemory.Percent;
-        }
-        else
-        {
-            // Native Linux: use /proc/stat for CPU and /proc/meminfo for memory
-            // Fail clearly if readers are not initialized or fail - no fallbacks
-            if (_cpuReader is null)
-            {
-                throw new InvalidOperationException("CPU reader not initialized for Linux platform. This indicates a bug in SystemMonitorService initialization.");
-            }
-
-            if (_memoryReader is null)
-            {
-                throw new InvalidOperationException("Memory reader not initialized for Linux platform. This indicates a bug in SystemMonitorService initialization.");
-            }
-
-            try
-            {
-                cpuPercent = _cpuReader.Sample();
-                if (double.IsNaN(cpuPercent) || cpuPercent < 0)
-                {
-                    throw SystemMonitoringException.LinuxCpuReadFailed();
-                }
-            }
-            catch (SystemMonitoringException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                throw SystemMonitoringException.LinuxCpuReadFailed(ex);
-            }
-
-            try
-            {
-                var memory = _memoryReader.Read();
-                if (memory.TotalMb <= 0)
-                {
-                    throw SystemMonitoringException.LinuxMemoryReadFailed();
-                }
-                memoryTotalMb = memory.TotalMb;
-                memoryUsedMb = memory.UsedMb;
-                memoryPercent = memory.Percent;
-            }
-            catch (SystemMonitoringException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                throw SystemMonitoringException.LinuxMemoryReadFailed(ex);
-            }
-        }
-
-        return new SystemMetrics(
-            Timestamp: timestamp,
-            ElapsedSeconds: Math.Round(elapsedSeconds, 3),
-            CpuPercent: Math.Round(cpuPercent, 2),
-            MemoryUsedMb: memoryUsedMb,
-            MemoryTotalMb: memoryTotalMb,
-            MemoryPercent: memoryPercent);
+    private async Task<Observation> ReadFinalSampleAsync()
+    {
+        using var timeout = new CancellationTokenSource(FinalSampleTimeout);
+        return await ReadAsync(timeout.Token);
     }
 
     /// <summary>
-    /// Attempts to collect final samples before stopping.
-    /// Uses a fresh timeout instead of the cancelled token to ensure we get the last measurements.
-    /// Collects 2 samples to ensure enough data points for chart alignment with other monitors.
+    /// Reads the system from <see cref="_source"/>. Cancellation is a value here, not an exception.
     /// </summary>
-    private async Task CollectFinalSampleAsync()
+    private async Task<Observation> ReadAsync(CancellationToken cancellationToken)
     {
-        const int finalSampleCount = 2;
+        var reading = _source.Match(
+            proc => ReadProcAsync(cancellationToken),
+            windowsHost => ReadWindowsHostAsync(windowsHost.PowerShellPath, cancellationToken));
+        await ((Task)reading).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        return reading.IsCanceled ? new Observation.Cancelled() : await reading;
+    }
 
-        for (var i = 0; i < finalSampleCount; i++)
+    private static async Task<Observation> ReadProcAsync(CancellationToken cancellationToken)
+    {
+        var at = DateTimeOffset.UtcNow;
+        var stat = await ReadFileAsync(ProcStat.Path, cancellationToken);
+        var meminfo = await ReadFileAsync(ProcMeminfo.Path, cancellationToken);
+        var read = from statText in stat
+                   from meminfoText in meminfo
+                   from counters in ProcStat.Parse(statText)
+                   from memory in ProcMeminfo.Parse(meminfoText)
+                   select ToRead(at, counters, memory);
+        return read.Match(
+            success => success.Value,
+            failure => Unreadable(failure.Error));
+    }
+
+    private static Observation ToRead(DateTimeOffset at, CpuCounters counters, MemoryUsage memory)
+    {
+        var cpu = new CpuReading.Counters(counters);
+        return new Observation.Read(at, cpu, memory);
+    }
+
+    private static async Task<Result<string, string>> ReadFileAsync(string path, CancellationToken cancellationToken)
+    {
+        try
         {
-            try
-            {
-                _logger.LogDebug("Collecting final system sample {Current}/{Total} before stopping...", i + 1, finalSampleCount);
-
-                // Use a fresh cancellation token with timeout (not the cancelled one)
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-
-                var metrics = await SampleMetricsAsync(cts.Token);
-                lock (_metricsLock)
-                {
-                    _collectedMetrics.Add(metrics);
-                }
-
-                _logger.LogDebug("Final system sample {Current}/{Total} collected successfully", i + 1, finalSampleCount);
-            }
-            catch (OperationCanceledException)
-            {
-                _logger.LogDebug("Final sample {Current}/{Total} timed out (15s), stopping", i + 1, finalSampleCount);
-                break; // Stop trying if we timeout
-            }
-            catch (Exception ex)
-            {
-                // Don't fail the shutdown for final samples - just log and continue
-                _logger.LogDebug(ex, "Could not collect final sample {Current}/{Total}, continuing", i + 1, finalSampleCount);
-            }
+            var text = await File.ReadAllTextAsync(path, cancellationToken);
+            return new Result<string, string>.Success(text);
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new Result<string, string>.Failure($"Couldn't read {path}: {ex.Message}");
+        }
+    }
+
+    private async Task<Observation> ReadWindowsHostAsync(string powerShellPath, CancellationToken cancellationToken)
+    {
+        var at = DateTimeOffset.UtcNow;
+        var querying = RunPowerShellAsync(powerShellPath, WindowsQueries.CpuCommand, WindowsQueries.CpuTimeout, cancellationToken);
+        var memoryQuerying = RunPowerShellAsync(powerShellPath, WindowsQueries.MemoryCommand, WindowsQueries.MemoryTimeout, cancellationToken);
+        var cpuOutput = await querying;
+        var memoryOutput = await memoryQuerying;
+        var read = from cpuText in cpuOutput
+                   from memoryText in memoryOutput
+                   from load in WindowsQueries.ParseCpu(cpuText)
+                   from memory in WindowsQueries.ParseMemory(memoryText)
+                   select ToRead(at, load, memory);
+        return read.Match(
+            success => success.Value,
+            failure => Unreadable(failure.Error));
+    }
+
+    private static Observation ToRead(DateTimeOffset at, double load, MemoryUsage memory)
+    {
+        var cpu = new CpuReading.Percent(load);
+        return new Observation.Read(at, cpu, memory);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="command"/> in PowerShell, waiting at most <paramref name="timeout"/>.
+    /// </summary>
+    /// <returns>Its standard output, or a failure when it couldn't start, timed out, or exited with an error.</returns>
+    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    private async Task<Result<string, string>> RunPowerShellAsync(
+        string powerShellPath,
+        string command,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = powerShellPath,
+            Arguments = $"-NoProfile -Command \"{command}\"",
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        using var process = new Process { StartInfo = startInfo };
+        try
+        {
+            process.Start();
+        }
+        catch (Win32Exception ex)
+        {
+            return new Result<string, string>.Failure($"PowerShell couldn't be started at {powerShellPath}: {ex.Message}");
+        }
+
+        using var timeLimit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeLimit.CancelAfter(timeout);
+        var readingOutput = process.StandardOutput.ReadToEndAsync(timeLimit.Token);
+        var readingError = process.StandardError.ReadToEndAsync(timeLimit.Token);
+        var exiting = Task.WhenAll(readingOutput, readingError, process.WaitForExitAsync(timeLimit.Token));
+        await exiting.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (exiting.IsCanceled)
+        {
+            StopTimedOut(process);
+            cancellationToken.ThrowIfCancellationRequested();
+            return new Result<string, string>.Failure($"A PowerShell query timed out after {timeout.TotalSeconds}s");
+        }
+
+        // Anything other than cancellation is unexpected: let it propagate.
+        await exiting;
+        return process.ExitCode == 0
+            ? new Result<string, string>.Success(readingOutput.Result)
+            : new Result<string, string>.Failure($"A PowerShell query exited with {process.ExitCode}: {readingError.Result.Trim()}");
+    }
+
+    private void StopTimedOut(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // It exited between the timeout and the kill: nothing left to stop.
+            _logger.LogDebug(ex, "PowerShell exited before it could be stopped");
+        }
+    }
+
+    private static Observation Unreadable(string reason) => new Observation.Unreadable(reason);
+
+    private void CarryOut(IReadOnlyList<SamplerAction> actions, Action<SystemMonitorProgress> reportProgress)
+    {
+        foreach (var action in actions)
+        {
+            action.Match(
+                recordSample => Record(recordSample.Metrics),
+                report => Report(reportProgress, report.Progress),
+                signalFirstSample => Signal(),
+                failFirstSample => Fail(failFirstSample.Reason),
+                logReadFailed => LogReadFailed(logReadFailed.Reason),
+                logFinalSampleSkipped => LogFinalSampleSkipped());
+        }
+    }
+
+    private Unit Record(SystemMetrics metrics)
+    {
+        _metrics.Enqueue(metrics);
+        return Unit.Value;
+    }
+
+    private static Unit Report(Action<SystemMonitorProgress> reportProgress, SystemMonitorProgress progress)
+    {
+        reportProgress(progress);
+        return Unit.Value;
+    }
+
+    private Unit Signal()
+    {
+        var started = new Result<Unit, string>.Success(Unit.Value);
+        _firstSample.TrySetResult(started);
+        return Unit.Value;
+    }
+
+    private Unit Fail(string reason)
+    {
+        var failed = new Result<Unit, string>.Failure(reason);
+        _firstSample.TrySetResult(failed);
+        return Unit.Value;
+    }
+
+    private Unit LogReadFailed(string reason)
+    {
+        _logger.LogError("SYSTEM MONITORING FAILED, stopping the system monitor: {Reason}", reason);
+        return Unit.Value;
+    }
+
+    private Unit LogFinalSampleSkipped()
+    {
+        _logger.LogDebug("A final system sample couldn't be read in time; stopping");
+        return Unit.Value;
     }
 }

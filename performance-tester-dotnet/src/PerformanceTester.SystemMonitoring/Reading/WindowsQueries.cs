@@ -1,67 +1,63 @@
-using Microsoft.Extensions.Logging;
+using System.Globalization;
+using PerformanceTester.Functional;
 
-namespace PerformanceTester.SystemMonitoring;
+namespace PerformanceTester.SystemMonitoring.Reading;
 
 /// <summary>
-/// Queries Windows host CPU usage via PowerShell.
-/// Used in WSL2 or Windows to get actual Windows system CPU usage.
+/// The PowerShell commands that read the Windows host's CPU and memory, and how to read their output. Used on
+/// Windows, and from WSL2 to measure the Windows host instead of WSL's own limited view.
 /// </summary>
-internal static class WindowsCpuQuery
+internal static class WindowsQueries
 {
-    private const int TimeoutSeconds = 10;
-    private const string Command = "Get-CimInstance Win32_Processor | Select-Object -ExpandProperty LoadPercentage";
+    /// <summary>
+    /// The CPU load of each processor, one per line. Fast, unlike <c>Get-Counter</c>, which samples for a second.
+    /// </summary>
+    public const string CpuCommand = "Get-CimInstance Win32_Processor | Select-Object -ExpandProperty LoadPercentage";
+
+    /// <summary>The total and free physical memory, in kilobytes: <c>total,free</c>.</summary>
+    public const string MemoryCommand =
+        "$os = Get-CimInstance Win32_OperatingSystem; Write-Output \"$($os.TotalVisibleMemorySize),$($os.FreePhysicalMemory)\"";
+
+    /// <summary>The longest wait for the CPU query.</summary>
+    public static TimeSpan CpuTimeout { get; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>The longest wait for the memory query, which WMI can be slow to answer.</summary>
+    public static TimeSpan MemoryTimeout { get; } = TimeSpan.FromSeconds(15);
 
     /// <summary>
-    /// Queries Windows host CPU usage via PowerShell Get-CimInstance.
+    /// The average of the processors' loads, rounded to two decimals. Fails when no line is a number.
     /// </summary>
-    /// <returns>CPU percentage (0-100), or null if query fails.</returns>
-    /// <remarks>
-    /// Uses 'Get-CimInstance Win32_Processor | Select-Object -ExpandProperty LoadPercentage'
-    /// which is fast (unlike Get-Counter which requires ~1 second sampling).
-    /// Returns average CPU load across all processors.
-    /// </remarks>
-    public static async Task<double?> QueryAsync(
-        CancellationToken cancellationToken = default,
-        ILogger? logger = null)
+    public static Result<double, string> ParseCpu(string output)
     {
-        var result = await PowerShellExecutor.ExecuteAsync(Command, TimeoutSeconds, cancellationToken, logger);
-
-        if (result is null)
+        var loads = output.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => double.TryParse(line, NumberStyles.Float, CultureInfo.InvariantCulture, out var load) ? load : double.NaN)
+            .Where(load => !double.IsNaN(load))
+            .ToList();
+        if (loads.Count == 0)
         {
-            return null;
+            return new Result<double, string>.Failure($"The Windows CPU query printed no load: '{output.Trim()}'");
         }
 
-        if (!result.Success)
-        {
-            logger?.LogWarning("Windows CPU query failed with exit code {ExitCode}: {Error}", result.ExitCode, result.Error);
-            return null;
-        }
-
-        return ParseCpuOutput(result.Output, logger);
+        var average = Math.Round(loads.Average(), 2);
+        return new Result<double, string>.Success(average);
     }
 
-    private static double? ParseCpuOutput(string output, ILogger? logger)
+    /// <summary>
+    /// The memory usage from <c>total,free</c> in kilobytes. Fails unless there are exactly two numbers and the total
+    /// is positive.
+    /// </summary>
+    public static Result<MemoryUsage, string> ParseMemory(string output)
     {
-        var lines = output.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
-        var cpuValues = new List<double>();
-
-        foreach (var line in lines)
+        var parts = output.Trim().Split([',', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length != 2
+            || !long.TryParse(parts[0], out var totalKb)
+            || !long.TryParse(parts[1], out var freeKb)
+            || totalKb <= 0)
         {
-            var trimmed = line.Trim();
-            if (!string.IsNullOrEmpty(trimmed) && double.TryParse(trimmed, out var cpuPercent))
-            {
-                cpuValues.Add(cpuPercent);
-            }
+            return new Result<MemoryUsage, string>.Failure($"The Windows memory query printed '{output.Trim()}', not 'total,free'");
         }
 
-        if (cpuValues.Count == 0)
-        {
-            logger?.LogWarning("Windows CPU query returned no valid values: '{Output}'", output.Trim());
-            return null;
-        }
-
-        var avgCpu = cpuValues.Average();
-        logger?.LogDebug("Windows CPU query succeeded: {CpuPercent:F1}%", avgCpu);
-        return Math.Round(avgCpu, 2);
+        var usage = MemoryUsage.FromKilobytes(totalKb, freeKb);
+        return new Result<MemoryUsage, string>.Success(usage);
     }
 }
