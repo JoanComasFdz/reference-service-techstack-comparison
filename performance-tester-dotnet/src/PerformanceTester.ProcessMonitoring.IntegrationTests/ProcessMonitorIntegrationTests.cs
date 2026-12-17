@@ -1,5 +1,6 @@
 using JoanComasFdz.AssertingThat;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.IntegrationTesting.Progress;
 using PerformanceTester.ProcessMonitoring.IntegrationTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
@@ -24,17 +25,17 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         await System.ProcessMonitoring.StartAsync();
 
         // Collect progress for deterministic synchronization
-        var progressAwaiter = new ProcessMonitorProgressAwaiter();
+        var progress = new ProgressRecorder<ProcessMonitorProgress>();
 
         // Start monitoring the current process (waits for first sample - returns after first sample collected)
-        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progressAwaiter.Report);
+        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report);
 
         // Stop BackgroundServices (allows metrics collection to complete)
         await System.ProcessMonitoring.StopAsync();
 
         // Assert
         Asserting.That(System.ProcessMonitoring.Monitor).HasCollectedMetrics();
-        progressAwaiter.AssertFirstSampleCollectedReceived();
+        Asserting.That(progress).HasReportedFirstSample();
     }
 
     [Fact]
@@ -48,20 +49,20 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         await System.ProcessMonitoring.StartAsync();
 
         // Collect progress for deterministic synchronization
-        var progressAwaiter = new ProcessMonitorProgressAwaiter();
+        var progress = new ProgressRecorder<ProcessMonitorProgress>();
 
         // Start monitoring the current process
-        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progressAwaiter.Report);
+        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report);
 
         // Act - Wait for exactly 5 samples (deterministic, no timing assumption)
-        await progressAwaiter.WaitForSampleCountAsync(minimumSampleCount: 5);
+        await progress.WaitUntilAsync(received => ProcessMonitorProgressQueries.CountSamples(received) >= 5);
 
         // Stop monitoring
         await System.ProcessMonitoring.StopAsync();
 
         // Assert - Verify we have at least 5 samples
         Asserting.That(System.ProcessMonitoring.Monitor).HasAtLeastMetrics(5);
-        progressAwaiter.AssertSampleCountAtLeast(5);
+        Asserting.That(progress).HasReportedAtLeastSamples(5);
     }
 
     [Fact]
@@ -74,13 +75,13 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         await System.ProcessMonitoring.StartAsync();
 
         // Collect progress for deterministic synchronization
-        var progressAwaiter = new ProcessMonitorProgressAwaiter();
+        var progress = new ProgressRecorder<ProcessMonitorProgress>();
 
         // Start monitoring
-        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progressAwaiter.Report);
+        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report);
 
         // Wait for first sample before generating load
-        await progressAwaiter.WaitForSampleCountAsync(minimumSampleCount: 1);
+        await progress.WaitUntilAsync(received => ProcessMonitorProgressQueries.CountSamples(received) >= 1);
 
         // Act - Generate some CPU load
         for (int i = 0; i < 1000000; i++)
@@ -89,7 +90,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         }
 
         // Wait for more samples after load (to capture CPU metrics during load)
-        await progressAwaiter.WaitForSampleCountAsync(minimumSampleCount: 3);
+        await progress.WaitUntilAsync(received => ProcessMonitorProgressQueries.CountSamples(received) >= 3);
 
         await System.ProcessMonitoring.StopAsync();
 
@@ -107,13 +108,13 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         await System.ProcessMonitoring.StartAsync();
 
         // Collect progress for deterministic synchronization
-        var progressAwaiter = new ProcessMonitorProgressAwaiter();
+        var progress = new ProgressRecorder<ProcessMonitorProgress>();
 
         // Start monitoring
-        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progressAwaiter.Report);
+        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report);
 
         // Act - Wait for at least 3 samples to verify chronological order
-        await progressAwaiter.WaitForSampleCountAsync(minimumSampleCount: 3);
+        await progress.WaitUntilAsync(received => ProcessMonitorProgressQueries.CountSamples(received) >= 3);
 
         await System.ProcessMonitoring.StopAsync();
 
