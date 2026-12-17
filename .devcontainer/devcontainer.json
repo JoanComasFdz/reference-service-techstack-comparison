@@ -20,7 +20,8 @@
         "ms-dotnettools.csharp",
         "ms-dotnettools.csdevkit",
         "bierner.markdown-mermaid",
-        "ms-azuretools.vscode-docker"
+        "ms-azuretools.vscode-docker",
+        "letmaik.git-tree-compare"
       ],
       "settings": {
         "editor.formatOnSave": true,
