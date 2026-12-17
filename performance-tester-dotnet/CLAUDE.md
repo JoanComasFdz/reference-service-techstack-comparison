@@ -70,7 +70,7 @@ This project follows **Vertical Slice Architecture** rather than traditional lay
 ### Solution Structure
 
 ```
-PerformanceTester.sln (26 projects)
+PerformanceTester.sln (29 projects)
 │
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
@@ -94,6 +94,7 @@ PerformanceTester.sln (26 projects)
 │   ├── PerformanceTester.ProcessMonitoring.Tests/    # Unit tests for its pure functions
 │   ├── PerformanceTester.DockerMonitoring/        # Docker container stats
 │   ├── PerformanceTester.DockerMonitoring.IntegrationTests/
+│   ├── PerformanceTester.DockerMonitoring.Tests/     # Unit tests for its pure functions
 │   ├── PerformanceTester.SystemMonitoring/        # System-wide CPU, memory, disk monitoring
 │   ├── PerformanceTester.SystemMonitoring.IntegrationTests/
 │   ├── PerformanceTester.SystemMonitoring.Tests/
@@ -149,7 +150,7 @@ All phases (0–5) are complete. The architecture is being migrated from named d
 | EventPublishing | CloudEvents publishing to RabbitMQ (`CloudEvent`, `PublishMetrics`) | delegates (`ConnectPublisherDelegate`, `PublishEventsDelegate`, `DisconnectPublisherDelegate`) | no |
 | EventConsuming | Consumption with inactivity timeout, throughput samples | interfaces (`IEventConsumer`, `IMetricsCollector`) | no |
 | ProcessMonitoring | Process CPU, memory, threads (`ProcessMetrics`) | class (`ProcessMonitor`) | yes |
-| DockerMonitoring | Container stats for RabbitMQ and PostgreSQL (`DockerMetrics`) | delegates (`StartDockerMonitoringDelegate`, `GetDockerMetricsDelegate`, `WarmupDockerMonitorsDelegate`) | no |
+| DockerMonitoring | Container stats for RabbitMQ and PostgreSQL (`DockerMetrics`), reconnecting with backoff | class (`DockerMonitor`) | yes |
 | SystemMonitoring | System-wide CPU and memory (`SystemMetrics`) | interface (`ISystemMonitor`) | no |
 | ApiLoadTesting | k6 load test (`ApiLoadTestResult`) | interface (`IApiLoadTester`) | no |
 | Reporting | JSON reports, PNG charts, Markdown comparison, system info | classes (`ReportGenerator`, `ChartGenerator`, `ComparisonReportGenerator`, `TestReportLoader`) and `ISystemInfoDetector` (Linux and Windows) | no |

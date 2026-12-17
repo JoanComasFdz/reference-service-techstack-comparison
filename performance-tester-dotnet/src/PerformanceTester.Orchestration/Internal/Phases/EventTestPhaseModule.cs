@@ -42,7 +42,7 @@ internal static class EventTestPhaseModule
     /// Starts all Docker container monitors.
     /// Returns when first samples have been collected from all containers.
     /// </summary>
-    public delegate Task StartDockerMonitoringDelegate(ReportDockerMonitorProgressDelegate reportProgress);
+    public delegate Task StartDockerMonitoringDelegate(Action<DockerMonitorProgress> reportProgress);
 
     /// <summary>
     /// Success output of the event test phase.
@@ -80,8 +80,7 @@ internal static class EventTestPhaseModule
         var systemMonitor = services.GetRequiredService<ISystemMonitor>();
         var metricsCollector = services.GetRequiredService<IMetricsCollector>();
         var processMonitor = services.GetRequiredService<ProcessMonitor>();
-        var startDockerMonitoring = services.GetRequiredService<DockerMonitoring.StartDockerMonitoringDelegate>();
-
+        var dockerMonitor = services.GetRequiredService<DockerMonitor>();
         return new Dependencies(
             // The system monitor reports Environment.ProcessorCount, which is always at least 1.
             SystemCpuCount: CpuCount.Parse(systemMonitor.CpuCount).OrThrow(),
@@ -89,7 +88,7 @@ internal static class EventTestPhaseModule
             ClearSamples: metricsCollector.ClearSamples,
             StartProcessMonitoring: (pid, progress) => processMonitor.StartMonitoringAsync(pid, progress, ct),
             StartSystemMonitoring: () => systemMonitor.StartMonitoringAsync(cancellationToken: ct),
-            StartDockerMonitoring: (progress) => startDockerMonitoring(progress, ct),
+            StartDockerMonitoring: (progress) => dockerMonitor.StartMonitoringAsync(progress, ct),
             TrackEvents: trackEvents,
             PublishEvents: publishEvents,
             ReportConsumerProgress: CreateConsumerProgressCallback(reportProgress, config.EventCount));

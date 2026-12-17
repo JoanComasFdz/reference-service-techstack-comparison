@@ -1,5 +1,6 @@
 using Npgsql;
 using PerformanceTester.DockerMonitoring.ValueObjects;
+using PerformanceTester.Functional;
 using PerformanceTester.IntegrationTesting;
 using Xunit.Abstractions;
 
@@ -49,11 +50,13 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
 
         // Initialize orchestration facade (creates IHost with all services)
         base.Output?.WriteLine("[INIT] Creating Orchestration (IHost)...");
+        var rabbitMqContainerName = RabbitMqContainerName.Parse("performance-tester-rabbitmq").OrThrow();
+        var postgresContainerName = PostgresContainerName.Parse("performance-tester-postgres").OrThrow();
         this.Orchestration = new Orchestration(
             postgresConnectionString: base.PostgreSQL.ConnectionString,
             rabbitMqConnectionString: base.RabbitMQ.ConnectionString,
-            rabbitMqContainerName: RabbitMqContainerName.FromString("performance-tester-rabbitmq"),
-            postgresContainerName: PostgresContainerName.FromString("performance-tester-postgres"),
+            rabbitMqContainerName: rabbitMqContainerName,
+            postgresContainerName: postgresContainerName,
             output: base.Output);
         base.Output?.WriteLine("[INIT] ✓ Orchestration (IHost) created");
 

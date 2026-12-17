@@ -69,9 +69,8 @@ internal static class SetupPhaseModule
         var findServiceProcessId = services.GetRequiredService<PerformanceTester.Infrastructure.FindServiceProcessIdDelegate>();
         var hostLifetime = services.GetRequiredService<IHostApplicationLifetime>();
         var host = services.GetRequiredService<IHost>();
-        var warmupDockerMonitors = services.GetRequiredService<WarmupDockerMonitorsDelegate>();
+        var dockerMonitor = services.GetRequiredService<DockerMonitor>();
         var connectPublisher = services.GetRequiredService<ConnectPublisherDelegate>();
-
         return new Dependencies(
             FindServiceProcessId: () => findServiceProcessId(
                 config.ServicePort,
@@ -79,7 +78,7 @@ internal static class SetupPhaseModule
                 ct),
             IsMonitoringStarted: () => hostLifetime.ApplicationStarted.IsCancellationRequested,
             StartMonitoring: () => host.StartAsync(ct),
-            WarmupDockerApi: () => warmupDockerMonitors(ct),
+            WarmupDockerApi: () => dockerMonitor.WarmupAsync(ct),
             ClearDatabase: clearDatabase,
             ClearAllQueues: clearAllQueues,
             ConnectEventPublisher: () => connectPublisher(ct));

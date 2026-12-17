@@ -4,14 +4,14 @@ using PerformanceTester.Infrastructure.ValueObjects;
 namespace PerformanceTester.DockerMonitoring.ValueObjects;
 
 /// <summary>
-/// Value object for Docker container IDs (full SHA256 hash).
-/// Wraps the raw string from <c>ContainerStatsResponse.ID</c>.
+/// A Docker container ID (the full SHA-256). Never empty.
 /// </summary>
 public sealed record ContainerId : NonEmptyString
 {
     private ContainerId(string value) : base(value) { }
 
-    public static Result<ContainerId, string> Create(string value) => Create(value, "Container ID", v => new ContainerId(v));
-
-    public static ContainerId FromString(string value) => new(value);
+    /// <summary>
+    /// Parses <paramref name="value"/>. Fails when it is empty or only whitespace; trims it otherwise.
+    /// </summary>
+    public static Result<ContainerId, string> Parse(string value) => Parse(value, "Container ID", v => new ContainerId(v));
 }

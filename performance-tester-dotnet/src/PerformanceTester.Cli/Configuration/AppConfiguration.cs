@@ -44,8 +44,8 @@ public sealed class AppConfiguration
             from rmqPassword in Password.Create(configuration["RABBITMQ_PASS"] ?? "admin")
             let rmqVhost = configuration["RABBITMQ_VHOST"] ?? "/"
             // Container names
-            from rmqContainer in RabbitMqContainerName.Create(configuration["RABBITMQ_CONTAINER"] ?? "performancetest-rabbitmq")
-            from pgContainer in PostgresContainerName.Create(configuration["POSTGRES_CONTAINER"] ?? "performancetest-postgres")
+            from rmqContainer in RabbitMqContainerName.Parse(configuration["RABBITMQ_CONTAINER"] ?? "performancetest-rabbitmq")
+            from pgContainer in PostgresContainerName.Parse(configuration["POSTGRES_CONTAINER"] ?? "performancetest-postgres")
             select new AppConfiguration
             {
                 PostgresConnectionString = $"Host={pgHost.Value};Port={pgPort.Value};Database={pgDatabase.Value};Username={pgUser.Value};Password={pgPassword.Value}",

@@ -107,6 +107,8 @@ public class TestConfigurationBuilder
 
     public TestConfiguration Build()
     {
+        var rabbitMqContainerName = RabbitMqContainerName.Parse(_rabbitMqContainerName).OrThrow();
+        var postgresContainerName = PostgresContainerName.Parse(_postgresContainerName).OrThrow();
         return new TestConfiguration(
             EventCount: Unwrap(EventCount.Create(_eventCount)),
             ApiDuration: ApiDuration.FromTimeSpan(_apiDuration),
@@ -118,8 +120,8 @@ public class TestConfigurationBuilder
             WarmupApiCallCount: WarmupApiCallsCount.FromInt(_warmupApiCallCount),
             WarmupInactivityTimeout: InactivityTimeout.FromTimeSpan(_warmupInactivityTimeout),
             ResultsFolder: ResultsOutputFolder.FromString(_resultsFolder),
-            RabbitMqContainerName: RabbitMqContainerName.FromString(_rabbitMqContainerName),
-            PostgresContainerName: PostgresContainerName.FromString(_postgresContainerName),
+            RabbitMqContainerName: rabbitMqContainerName,
+            PostgresContainerName: postgresContainerName,
             MaxConsecutiveApiFailures: MaxConsecutiveFailures.FromInt(_maxConsecutiveApiFailures));
     }
 

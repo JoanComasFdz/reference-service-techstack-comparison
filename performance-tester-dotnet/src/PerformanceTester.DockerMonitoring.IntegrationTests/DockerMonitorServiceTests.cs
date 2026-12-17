@@ -1,228 +1,151 @@
 using JoanComasFdz.AssertingThat;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using PerformanceTester.DockerMonitoring;
 using PerformanceTester.DockerMonitoring.IntegrationTests.Infrastructure;
 using PerformanceTester.DockerMonitoring.ValueObjects;
-using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.Functional;
+using PerformanceTester.IntegrationTesting.Progress;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.DockerMonitoring.IntegrationTests;
 
 /// <summary>
-/// Integration tests for DockerMonitorService BackgroundService.
-/// Tests lifecycle management and metrics collection with real Docker containers
-/// using streaming mode.
+/// Integration tests for <see cref="DockerMonitor"/> against the real test containers.
 /// </summary>
 public sealed class DockerMonitorServiceTests : IntegrationTest
 {
-    private static readonly NonEmptyString PostgresName = DockerMonitoringSystem.PostgresName;
-    private static readonly NonEmptyString RabbitMqName = DockerMonitoringSystem.RabbitMqName;
+    private static readonly PostgresContainerName PostgresName = DockerMonitoringSystem.PostgresName;
+    private static readonly RabbitMqContainerName RabbitMqName = DockerMonitoringSystem.RabbitMqName;
 
     public DockerMonitorServiceTests(ITestOutputHelper output) : base(output)
     {
     }
 
+    private static Task WaitForSamplesAsync(ProgressRecorder<DockerMonitorProgress> progress, int minimumCount) =>
+        progress.WaitUntilAsync(received =>
+            DockerMonitorProgressQueries.CountSamples(received, PostgresName) >= minimumCount
+            && DockerMonitorProgressQueries.CountSamples(received, RabbitMqName) >= minimumCount);
+
     [Fact]
-    public async Task StartMonitoringAsync_WhenCalled_ShouldStartBackgroundServices()
+    public async Task StartMonitoringAsync_WhenCalled_ShouldCollectMetricsForBothContainers()
     {
-        // Arrange
-        var phaseAwaiter = new DockerMonitorPhaseAwaiter();
+        var progress = new ProgressRecorder<DockerMonitorProgress>();
+        await System.StartMonitoringAsync(progress.Report);
 
-        // Act
-        await System.StartMonitoringAsync(phaseAwaiter.Report);
-
-        // Wait for connection (lifecycle phase)
-        await phaseAwaiter.WaitForPhaseAsync(
-            "performance-tester-postgres",
-            DockerMonitorPhase.StreamConnected,
-            DockerMonitorPhaseState.Completed);
-
-        // Wait for samples (explicit, per-container)
-        await System.GetDockerMetrics.WaitForSampleCountAsync(PostgresName, 1);
-        await System.GetDockerMetrics.WaitForSampleCountAsync(RabbitMqName, 1);
-
+        await progress.WaitUntilAsync(received => DockerMonitorProgressQueries.HasReported<DockerMonitorProgress.Connected>(received, PostgresName));
+        await WaitForSamplesAsync(progress, minimumCount: 1);
         await System.StopMonitoringAsync();
 
-        // Assert - should have collected metrics from both containers
-        Asserting.That(System.GetDockerMetrics).HasCollectedMetricsFor(PostgresName);
-        Asserting.That(System.GetDockerMetrics).HasCollectedMetricsFor(RabbitMqName);
-
-        Output.WriteLine($"PostgreSQL: {System.GetDockerMetrics(PostgresName).Count} samples");
-        Output.WriteLine($"RabbitMQ: {System.GetDockerMetrics(RabbitMqName).Count} samples");
+        Asserting.That(System.Monitor).HasCollectedMetricsFor(PostgresName);
+        Asserting.That(System.Monitor).HasCollectedMetricsFor(RabbitMqName);
     }
 
     [Fact]
-    public async Task StopMonitoringAsync_WhenCalled_ShouldCompleteGracefully()
+    public async Task StopMonitoringAsync_WhenCalled_ShouldKeepTheCollectedMetrics()
     {
-        // Arrange
-        var phaseAwaiter = new DockerMonitorPhaseAwaiter();
-        await System.StartMonitoringAsync(phaseAwaiter.Report);
+        var progress = new ProgressRecorder<DockerMonitorProgress>();
+        await System.StartMonitoringAsync(progress.Report);
+        await WaitForSamplesAsync(progress, minimumCount: 1);
 
-        // Wait for first sample (explicit, per-container)
-        await System.GetDockerMetrics.WaitForSampleCountAsync(PostgresName, 1);
-        await System.GetDockerMetrics.WaitForSampleCountAsync(RabbitMqName, 1);
-
-        // Act
         await System.StopMonitoringAsync();
-
-        // Assert - metrics should be retrievable after stop
-        Asserting.That(System.GetDockerMetrics).HasCollectedMetricsFor(PostgresName);
-        Asserting.That(System.GetDockerMetrics).HasCollectedMetricsFor(RabbitMqName);
-
-        Output.WriteLine($"PostgreSQL: {System.GetDockerMetrics(PostgresName).Count} samples");
-        Output.WriteLine($"RabbitMQ: {System.GetDockerMetrics(RabbitMqName).Count} samples");
+        Asserting.That(System.Monitor).HasCollectedMetricsFor(PostgresName);
+        Asserting.That(System.Monitor).HasCollectedMetricsFor(RabbitMqName);
     }
 
     [Fact]
-    public async Task DockerMonitorService_ShouldCollectMetricsOnEachDockerPush()
+    public async Task DockerMonitor_ShouldCollectMetricsOnEachDockerPush()
     {
-        // Arrange
-        var phaseAwaiter = new DockerMonitorPhaseAwaiter();
-        await System.StartMonitoringAsync(phaseAwaiter.Report);
+        var progress = new ProgressRecorder<DockerMonitorProgress>();
+        await System.StartMonitoringAsync(progress.Report);
 
-        // Act - Wait for exactly 3 samples (explicit, per-container)
-        await System.GetDockerMetrics.WaitForSampleCountAsync(PostgresName, 3);
-        await System.GetDockerMetrics.WaitForSampleCountAsync(RabbitMqName, 3);
-
+        await WaitForSamplesAsync(progress, minimumCount: 3);
         await System.StopMonitoringAsync();
 
-        // Assert - now we know we have at least 3 samples
-        Asserting.That(System.GetDockerMetrics).HasMinimumSampleCountFor(PostgresName, expectedMinimum: 3);
-        Asserting.That(System.GetDockerMetrics).HasMinimumSampleCountFor(RabbitMqName, expectedMinimum: 3);
+        Asserting.That(System.Monitor).HasMinimumSampleCountFor(PostgresName, expectedMinimum: 3);
+        Asserting.That(System.Monitor).HasMinimumSampleCountFor(RabbitMqName, expectedMinimum: 3);
     }
 
     [Fact]
-    public async Task DockerMonitorService_ShouldHandleContainerNotFound_Gracefully()
+    public async Task DockerMonitor_WhenContainerDoesNotExist_ShouldReportFailedAndCollectNothing()
     {
-        // Arrange - add monitoring for non-existent container
-        var phaseAwaiter = new DockerMonitorPhaseAwaiter();
-        var nonexistentRmq = RabbitMqContainerName.FromString("nonexistent-container");
-        var nonexistentPg = PostgresContainerName.FromString("nonexistent-container-pg");
-
+        var progress = new ProgressRecorder<DockerMonitorProgress>();
+        var nonexistentRabbitMq = RabbitMqContainerName.Parse("nonexistent-container").OrThrow();
+        var nonexistentPostgres = PostgresContainerName.Parse("nonexistent-container-pg").OrThrow();
         var builder = Host.CreateApplicationBuilder();
-        builder.Services.AddDockerMonitoring(nonexistentRmq, nonexistentPg);
-        var host = builder.Build();
-
-        var startDockerMonitoring = host.Services.GetRequiredService<StartDockerMonitoringDelegate>();
-        var getDockerMetrics = host.Services.GetRequiredService<GetDockerMetricsDelegate>();
-
-        // Act - should not throw
+        builder.Services.AddDockerMonitoring(nonexistentRabbitMq, nonexistentPostgres);
+        using var host = builder.Build();
+        var monitor = host.Services.GetRequiredService<DockerMonitor>();
         await host.StartAsync();
-        await startDockerMonitoring(phaseAwaiter.Report, CancellationToken.None);
 
-        // Wait for StreamFailed phase (container not found is reported as StreamFailed)
-        await phaseAwaiter.WaitForPhaseAsync(
-            "nonexistent-container",
-            DockerMonitorPhase.StreamFailed,
-            DockerMonitorPhaseState.Failed);
-
+        await monitor.StartMonitoringAsync(progress.Report);
+        await progress.WaitUntilAsync(received => DockerMonitorProgressQueries.HasReported<DockerMonitorProgress.Failed>(received, nonexistentRabbitMq));
         await host.StopAsync();
 
-        // Assert - verify the phase was received and no metrics collected
-        phaseAwaiter.AssertPhaseReceived(
-            "nonexistent-container",
-            DockerMonitorPhase.StreamFailed);
-        Asserting.That(getDockerMetrics).HasNotCollectedMetricsFor(nonexistentRmq);
+        Asserting.That(progress).HasReported<DockerMonitorProgress.Failed>(nonexistentRabbitMq);
+        Asserting.That(monitor).HasNotCollectedMetricsFor(nonexistentRabbitMq);
     }
 
     [Fact]
-    public async Task DockerMonitorService_ShouldCalculateCpuPercent_Correctly()
+    public async Task DockerMonitor_ShouldCalculateCpuPercent_WithinReasonableBounds()
     {
-        // Arrange
-        var phaseAwaiter = new DockerMonitorPhaseAwaiter();
-        await System.StartMonitoringAsync(phaseAwaiter.Report);
+        var progress = new ProgressRecorder<DockerMonitorProgress>();
+        await System.StartMonitoringAsync(progress.Report);
 
-        // Wait for at least 1 sample to validate CPU calculations
-        await System.GetDockerMetrics.WaitForSampleCountAsync(PostgresName, 1);
-        await System.GetDockerMetrics.WaitForSampleCountAsync(RabbitMqName, 1);
-
+        await WaitForSamplesAsync(progress, minimumCount: 1);
         await System.StopMonitoringAsync();
 
-        // Assert
-        Asserting.That(System.GetDockerMetrics).HasValidCpuPercentagesFor(PostgresName);
-        Asserting.That(System.GetDockerMetrics).HasValidCpuPercentagesFor(RabbitMqName);
+        Asserting.That(System.Monitor).HasValidCpuPercentagesFor(PostgresName);
+        Asserting.That(System.Monitor).HasValidCpuPercentagesFor(RabbitMqName);
     }
 
     [Fact]
-    public async Task DockerMonitorService_ShouldCalculateMemoryMB_Correctly()
+    public async Task DockerMonitor_ShouldCalculateMemoryMB_WithinReasonableBounds()
     {
-        // Arrange
-        var phaseAwaiter = new DockerMonitorPhaseAwaiter();
-        await System.StartMonitoringAsync(phaseAwaiter.Report);
+        var progress = new ProgressRecorder<DockerMonitorProgress>();
+        await System.StartMonitoringAsync(progress.Report);
 
-        // Wait for at least 1 sample to validate memory calculations
-        await System.GetDockerMetrics.WaitForSampleCountAsync(PostgresName, 1);
-        await System.GetDockerMetrics.WaitForSampleCountAsync(RabbitMqName, 1);
-
+        await WaitForSamplesAsync(progress, minimumCount: 1);
         await System.StopMonitoringAsync();
 
-        // Assert
-        Asserting.That(System.GetDockerMetrics).HasValidMemoryMeasurementsFor(PostgresName);
-        Asserting.That(System.GetDockerMetrics).HasValidMemoryMeasurementsFor(RabbitMqName);
+        Asserting.That(System.Monitor).HasValidMemoryMeasurementsFor(PostgresName);
+        Asserting.That(System.Monitor).HasValidMemoryMeasurementsFor(RabbitMqName);
     }
 
     [Fact]
-    public async Task GetCollectedMetrics_ShouldReturnChronologicalOrder()
+    public async Task GetMetrics_ShouldReturnChronologicalOrder()
     {
-        // Arrange
-        var phaseAwaiter = new DockerMonitorPhaseAwaiter();
-        await System.StartMonitoringAsync(phaseAwaiter.Report);
+        var progress = new ProgressRecorder<DockerMonitorProgress>();
+        await System.StartMonitoringAsync(progress.Report);
 
-        // Wait for at least 2 samples to verify chronological order
-        await System.GetDockerMetrics.WaitForSampleCountAsync(PostgresName, 2);
-        await System.GetDockerMetrics.WaitForSampleCountAsync(RabbitMqName, 2);
-
+        await WaitForSamplesAsync(progress, minimumCount: 2);
         await System.StopMonitoringAsync();
 
-        // Assert
-        Asserting.That(System.GetDockerMetrics).HasMetricsInChronologicalOrderFor(PostgresName);
-        Asserting.That(System.GetDockerMetrics).HasMetricsInChronologicalOrderFor(RabbitMqName);
+        Asserting.That(System.Monitor).HasMetricsInChronologicalOrderFor(PostgresName);
+        Asserting.That(System.Monitor).HasMetricsInChronologicalOrderFor(RabbitMqName);
     }
 
     [Fact]
-    public async Task ShouldReportStreamConnectedPhase()
+    public async Task DockerMonitor_ShouldReportConnectingThenConnected()
     {
-        // Arrange
-        var phaseAwaiter = new DockerMonitorPhaseAwaiter();
+        var progress = new ProgressRecorder<DockerMonitorProgress>();
+        await System.StartMonitoringAsync(progress.Report);
 
-        // Act
-        await System.StartMonitoringAsync(phaseAwaiter.Report);
-
-        await phaseAwaiter.WaitForPhaseAsync(
-            "performance-tester-postgres",
-            DockerMonitorPhase.StreamConnected,
-            DockerMonitorPhaseState.Completed);
-
+        await progress.WaitUntilAsync(received => DockerMonitorProgressQueries.HasReported<DockerMonitorProgress.Connected>(received, PostgresName));
         await System.StopMonitoringAsync();
 
-        // Assert - verify lifecycle phases were received
-        phaseAwaiter.AssertPhaseReceived(
-            "performance-tester-postgres",
-            DockerMonitorPhase.StreamConnecting);
-        phaseAwaiter.AssertPhaseReceived(
-            "performance-tester-postgres",
-            DockerMonitorPhase.StreamConnected);
+        Asserting.That(progress).HasReported<DockerMonitorProgress.Connecting>(PostgresName);
+        Asserting.That(progress).HasReported<DockerMonitorProgress.Connected>(PostgresName);
     }
 
     [Fact]
-    public async Task ShouldReportMonitoringCompletedOnNormalShutdown()
+    public async Task DockerMonitor_ShouldReportMonitoringCompletedOnNormalShutdown()
     {
-        // Arrange
-        var phaseAwaiter = new DockerMonitorPhaseAwaiter();
-        await System.StartMonitoringAsync(phaseAwaiter.Report);
+        var progress = new ProgressRecorder<DockerMonitorProgress>();
+        await System.StartMonitoringAsync(progress.Report);
+        await WaitForSamplesAsync(progress, minimumCount: 2);
 
-        await System.GetDockerMetrics.WaitForSampleCountAsync(PostgresName, 2);
-
-        // Act
         await System.StopMonitoringAsync();
-
-        // Allow time for completion phase to be reported
-        await Task.Delay(100);
-
-        // Assert
-        phaseAwaiter.AssertPhaseReceived(
-            "performance-tester-postgres",
-            DockerMonitorPhase.MonitoringCompleted);
+        Asserting.That(progress).HasReported<DockerMonitorProgress.MonitoringCompleted>(PostgresName);
+        Asserting.That(progress).HasReported<DockerMonitorProgress.MonitoringCompleted>(RabbitMqName);
     }
 }

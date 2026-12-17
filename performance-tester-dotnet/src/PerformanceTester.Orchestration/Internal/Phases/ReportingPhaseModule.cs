@@ -84,7 +84,7 @@ internal static class ReportingPhaseModule
         var metricsCollector = services.GetRequiredService<IMetricsCollector>();
         var processMonitor = services.GetRequiredService<ProcessMonitor>();
         var systemMonitor = services.GetRequiredService<ISystemMonitor>();
-        var getDockerMetrics = services.GetRequiredService<GetDockerMetricsDelegate>();
+        var dockerMonitor = services.GetRequiredService<DockerMonitor>();
         var systemInfoDetector = services.GetRequiredService<ISystemInfoDetector>();
         var reportGenerator = services.GetRequiredService<ReportGenerator>();
 
@@ -92,8 +92,8 @@ internal static class ReportingPhaseModule
             GetThroughputSamples: metricsCollector.GetThroughputSamples,
             GetProcessMetrics: processMonitor.GetMetrics,
             GetSystemMetrics: systemMonitor.GetCollectedMetrics,
-            GetRabbitMqMetrics: () => getDockerMetrics(config.RabbitMqContainerName),
-            GetPostgresMetrics: () => getDockerMetrics(config.PostgresContainerName),
+            GetRabbitMqMetrics: () => dockerMonitor.GetMetrics(config.RabbitMqContainerName),
+            GetPostgresMetrics: () => dockerMonitor.GetMetrics(config.PostgresContainerName),
             GetSystemInfo: async () =>
             {
                 var info = await systemInfoDetector.GetSystemInfoAsync(ct);
