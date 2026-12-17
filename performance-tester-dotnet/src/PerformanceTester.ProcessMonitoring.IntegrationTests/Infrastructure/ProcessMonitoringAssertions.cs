@@ -1,5 +1,6 @@
 using JoanComasFdz.AssertingThat;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.IntegrationTesting.Progress;
 using Xunit;
 
 namespace PerformanceTester.ProcessMonitoring.IntegrationTests.Infrastructure;
@@ -121,14 +122,14 @@ public static class ProcessMonitoringAssertions
         ProcessId processId)
     {
         var monitor = assertingThat.InstanceToAssert.Monitor;
-        var progressAwaiter = new ProcessMonitorProgressAwaiter();
+        var progress = new ProgressRecorder<ProcessMonitorProgress>();
 
         // First call — normal start
-        await monitor.StartMonitoringAsync(processId, progressAwaiter.Report);
+        await monitor.StartMonitoringAsync(processId, progress.Report);
 
         // Second call — should not throw
         var exception = await Record.ExceptionAsync(() =>
-            monitor.StartMonitoringAsync(processId, progressAwaiter.Report));
+            monitor.StartMonitoringAsync(processId, progress.Report));
 
         Assert.Null(exception);
 
