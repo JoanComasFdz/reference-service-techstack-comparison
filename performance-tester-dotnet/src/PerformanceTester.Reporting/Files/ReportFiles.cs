@@ -79,11 +79,18 @@ internal static class ReportFiles
     /// <summary>
     /// The report read back from its main file and its supplementary files, or why it couldn't be. The throughput, process
     /// and system files are needed; the container files are optional (a report without them has no container samples).
+    /// Its text is cleaned (<see cref="ReportText.Clean"/>): a file someone edited can't put a line break in a name.
     /// </summary>
     /// <param name="mainName">The main file's name, for the failure.</param>
     /// <param name="mainJson">The main file.</param>
     /// <param name="supplementaryJson">The supplementary files' text, by suffix.</param>
-    public static Result<TestReport, string> Read(string mainName, string mainJson, IReadOnlyDictionary<string, string> supplementaryJson) =>
+    public static Result<TestReport, string> Read(string mainName, string mainJson, IReadOnlyDictionary<string, string> supplementaryJson)
+    {
+        var read = Combine(mainName, mainJson, supplementaryJson);
+        return read.Select(ReportText.Clean);
+    }
+
+    private static Result<TestReport, string> Combine(string mainName, string mainJson, IReadOnlyDictionary<string, string> supplementaryJson) =>
         from main in Deserialize<TestReport>(mainName, mainJson)
         from events in Supplementary<EventsThroughputReportJson>(mainName, "events-throughput", supplementaryJson)
         from api in Supplementary<ApiThroughputReportJson>(mainName, "api-throughput", supplementaryJson)

@@ -20,23 +20,26 @@ public sealed class ComparisonReportGenerator
     /// <c>test-report-{latest run's date}-summary.md</c>.
     /// </summary>
     /// <returns>The comparison's path; a failure, with the reason, when it can't be written.</returns>
-    public async Task<Result<string, string>> GenerateComparisonReportAsync(
+    public async Task<Result<FilePath, string>> GenerateComparisonReportAsync(
         ResultsSourceFolder sourceFolder,
         ReportsToCompare testReports,
         CancellationToken cancellationToken = default)
     {
         var generatedAt = DateTime.UtcNow;
         var lines = ComparisonMarkdown.Lines(testReports, generatedAt, Environment.Version);
+        var texts = lines.Select(line => line.Value);
         var fileName = ComparisonMarkdown.FileName(testReports);
         var path = Path.Combine(sourceFolder.Value, fileName);
         try
         {
-            await File.WriteAllLinesAsync(path, lines, cancellationToken);
-            return new Result<string, string>.Success(path);
+            await File.WriteAllLinesAsync(path, texts, cancellationToken);
+            // The file was just written there, so the path is valid.
+            var written = FilePath.Parse(path).OrThrow();
+            return new Result<FilePath, string>.Success(written);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new Result<string, string>.Failure($"Couldn't write the comparison to {sourceFolder}: {ex.Message}");
+            return new Result<FilePath, string>.Failure($"Couldn't write the comparison to {sourceFolder}: {ex.Message}");
         }
     }
 }

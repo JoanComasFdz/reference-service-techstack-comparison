@@ -55,7 +55,7 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var folder = System.FileSystem.SourceFolder(outputDirectory);
             var toCompare = reports.ToCompare();
             var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputFilePath = written.OrThrow();
+            var outputFilePath = written.OrThrow().Value;
 
             var markdown = await File.ReadAllTextAsync(outputFilePath);
 
@@ -108,7 +108,7 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var folder = System.FileSystem.SourceFolder(outputDirectory);
             var toCompare = reports.ToCompare();
             var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputFilePath = written.OrThrow();
+            var outputFilePath = written.OrThrow().Value;
 
             var markdown = await File.ReadAllTextAsync(outputFilePath);
             var lines = markdown.Split('\n');
@@ -150,7 +150,7 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var folder = System.FileSystem.SourceFolder(outputDirectory);
             var toCompare = reports.ToCompare();
             var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputFilePath = written.OrThrow();
+            var outputFilePath = written.OrThrow().Value;
 
             var markdown = await File.ReadAllTextAsync(outputFilePath);
 
@@ -193,7 +193,7 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var folder = System.FileSystem.SourceFolder(outputDirectory);
             var toCompare = reports.ToCompare();
             var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputFilePath = written.OrThrow();
+            var outputFilePath = written.OrThrow().Value;
 
             var markdown = await File.ReadAllTextAsync(outputFilePath);
 
@@ -231,7 +231,7 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var folder = System.FileSystem.SourceFolder(outputDirectory);
             var toCompare = reports.ToCompare();
             var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputFilePath = written.OrThrow();
+            var outputFilePath = written.OrThrow().Value;
 
             var markdown = await File.ReadAllTextAsync(outputFilePath);
 
@@ -271,7 +271,7 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var folder = System.FileSystem.SourceFolder(outputDirectory);
             var toCompare = reports.ToCompare();
             var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputFilePath = written.OrThrow();
+            var outputFilePath = written.OrThrow().Value;
 
             var markdown = await File.ReadAllTextAsync(outputFilePath);
 
@@ -312,7 +312,7 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var folder = System.FileSystem.SourceFolder(outputDirectory);
             var toCompare = reports.ToCompare();
             var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputFilePath = written.OrThrow();
+            var outputFilePath = written.OrThrow().Value;
 
             var markdown = await File.ReadAllTextAsync(outputFilePath);
 
@@ -349,7 +349,7 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var folder = System.FileSystem.SourceFolder(outputDirectory);
             var toCompare = reports.ToCompare();
             var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputFilePath = written.OrThrow();
+            var outputFilePath = written.OrThrow().Value;
 
             var markdown = await File.ReadAllTextAsync(outputFilePath);
 
@@ -389,7 +389,7 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var folder = System.FileSystem.SourceFolder(outputDirectory);
             var toCompare = reports.ToCompare();
             var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputFilePath = written.OrThrow();
+            var outputFilePath = written.OrThrow().Value;
 
             var markdown = await File.ReadAllTextAsync(outputFilePath);
 
@@ -425,7 +425,7 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var folder = System.FileSystem.SourceFolder(outputDirectory);
             var toCompare = reports.ToCompare();
             var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputFilePath = written.OrThrow();
+            var outputFilePath = written.OrThrow().Value;
 
             var markdown = await File.ReadAllTextAsync(outputFilePath);
 
@@ -467,7 +467,7 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var folder = System.FileSystem.SourceFolder(outputDirectory);
             var toCompare = reports.ToCompare();
             var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputFilePath = written.OrThrow();
+            var outputFilePath = written.OrThrow().Value;
 
             var markdown = await File.ReadAllTextAsync(outputFilePath);
 

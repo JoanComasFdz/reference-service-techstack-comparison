@@ -1,5 +1,7 @@
 using System.Globalization;
+using PerformanceTester.Functional;
 using PerformanceTester.Reporting.ValueObjects;
+using Line = PerformanceTester.Reporting.ValueObjects.Line;
 
 namespace PerformanceTester.Reporting.Comparisons;
 
@@ -21,11 +23,11 @@ internal static class ComparisonMarkdown
         return $"test-report-{timestamp}-summary.md";
     }
 
-    /// <summary>The comparison's lines, the same in every culture.</summary>
+    /// <summary>The comparison's lines, the same in every culture, each without a line break.</summary>
     /// <param name="reports">The runs compared.</param>
     /// <param name="generatedAt">When the comparison is made (UTC).</param>
     /// <param name="runtimeVersion">The .NET version the comparison runs on.</param>
-    public static IReadOnlyList<string> Lines(ReportsToCompare reports, DateTime generatedAt, System.Version runtimeVersion)
+    public static IReadOnlyList<Line> Lines(ReportsToCompare reports, DateTime generatedAt, System.Version runtimeVersion)
     {
         var runs = reports.Value.Select(Metrics.Measure).ToList();
         var generated = Formatting.Date(generatedAt);
@@ -37,7 +39,7 @@ internal static class ComparisonMarkdown
         var memory = MarkdownTable.Lines(Tables.Memory, runs);
         var systemWide = MarkdownTable.Lines(Tables.SystemWide, runs);
         var highlights = Highlights.Lines(runs);
-        return
+        IReadOnlyList<string> texts =
         [
             "# Test Results Comparison Report",
             string.Empty,
@@ -56,5 +58,11 @@ internal static class ComparisonMarkdown
             .. systemWide,
             .. highlights,
         ];
+        return texts.Select(ToLine).ToList();
     }
+
+    private static Line ToLine(string text) =>
+        // The text in a report is cleaned where it enters (ServiceName when the service is measured, the report loader
+        // when a file is read back), and the machine is read line by line: a line break here is a bug.
+        Line.Parse(text).OrThrow();
 }

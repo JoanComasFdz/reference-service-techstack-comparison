@@ -484,7 +484,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
             var loaded = (await System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder)).OrThrow();
             var chartPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(
-                ResultsOutputFolder.FromString(outputDirectory), loaded.Single())).OrThrow();
+                ResultsOutputFolder.FromString(outputDirectory), loaded.Single())).OrThrow().Value;
 
             // Assert - Verify chart was created successfully
             Assert.True(File.Exists(chartPath), "Chart PNG file should exist after round-trip");

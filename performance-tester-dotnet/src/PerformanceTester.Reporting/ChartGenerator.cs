@@ -26,7 +26,7 @@ public sealed class ChartGenerator
     /// Writes the chart of <paramref name="testReport"/> to <paramref name="outputFolder"/>, creating it if needed.
     /// </summary>
     /// <returns>The chart's path; a failure, with the reason, when it can't be written.</returns>
-    public async Task<Result<string, string>> GenerateChartAsync(
+    public async Task<Result<FilePath, string>> GenerateChartAsync(
         ResultsOutputFolder outputFolder,
         TestReport testReport,
         CancellationToken cancellationToken = default)
@@ -42,11 +42,13 @@ public sealed class ChartGenerator
             Directory.CreateDirectory(outputFolder.Value);
             await File.WriteAllBytesAsync(path, png, cancellationToken);
             _logger.LogInformation("Metrics chart saved to: {OutputPath}", path);
-            return new Result<string, string>.Success(path);
+            // The file was just written there, so the path is valid.
+            var written = FilePath.Parse(path).OrThrow();
+            return new Result<FilePath, string>.Success(written);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new Result<string, string>.Failure($"Couldn't write the chart to {outputFolder}: {ex.Message}");
+            return new Result<FilePath, string>.Failure($"Couldn't write the chart to {outputFolder}: {ex.Message}");
         }
     }
 }

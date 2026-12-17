@@ -363,7 +363,8 @@
   <code>TestReportLoader</code> lists the folder's <code>test-report-*.json</code> files and keeps the main ones
   (<code>ReportFiles.IsMainReport</code>: not one of the six supplementary suffixes). For each, it reads the main file
   and the supplementary files next to it, and <code>ReportFiles.Read</code> builds the report, with the samples the
-  comparison uses. The first report that can't be read stops the load with its reason. Before, the filter matched the
+  comparison uses, and <code>ReportText.Clean</code> turns each run of control characters in its text into a space: a
+  file someone edited can't put a line break in a name. The first report that can't be read stops the load with its reason. Before, the filter matched the
   suffixes anywhere in the path, so a folder named after one hid every report. Pick what the folder holds:
 </p>
 <div class="panel">
@@ -451,7 +452,9 @@
   <code>RunMetrics</code>: its throughput summaries and the averages and peaks of its samples. The six tables are
   <em>data</em> (<code>Tables</code>): their columns, which columns are ranked and which way, and how the rows are
   sorted. <code>MarkdownTable.Lines</code> writes any of them. <code>ComparisonMarkdown.Lines</code> puts the
-  sections together. The shell only reads the clock and the .NET version, passes them in, and writes the lines. Watch
+  sections together, as <code>Line</code>s: values that hold no line break, because a name with one would split a
+  table's row in two. The text was cleaned where it entered (<code>ServiceName</code>, the loader), so a break there
+  is a bug. The shell returns the file's <code>FilePath</code>. The shell only reads the clock and the .NET version, passes them in, and writes the lines. Watch
   one comparison:
 </p>
 <div class="panel">
@@ -548,6 +551,8 @@
   <tr><td><code>Comparisons/ComparisonMarkdown.cs</code></td><td><span class="pill pure">pure</span></td><td>The comparison's lines, section by section, and its file name.</td></tr>
   <tr><td><code>Comparisons/Metrics.cs</code>, <code>TestEnvironment.cs</code>, <code>Highlights.cs</code></td><td><span class="pill pure">pure</span></td><td>A run's numbers; the machine and runs section; the best run on six measures.</td></tr>
   <tr><td><code>Comparisons/Tables.cs</code>, <code>MarkdownTable.cs</code>, <code>Medals.cs</code>, <code>Formatting.cs</code></td><td><span class="pill pure">pure</span></td><td>The six tables as data; writing a table; the podium and its medals; numbers, dates and durations in the invariant culture.</td></tr>
+  <tr><td><code>ValueObjects/FilePath.cs</code>, <code>Line.cs</code></td><td><span class="pill data">data</span></td><td>A file the slice wrote (the chart, the comparison); one line of text, without a line break.</td></tr>
+  <tr><td><code>Files/ReportText.cs</code></td><td><span class="pill pure">pure</span></td><td>Cleans the text of a report read back: control characters become spaces.</td></tr>
   <tr><td><code>ValueObjects/ReportsToCompare.cs</code></td><td><span class="pill data">data</span></td><td>The reports to compare: <code>Parse</code> fails when there is none, so the comparison never gets an empty list.</td></tr>
   <tr><td><code>Comparisons/RunMetrics.cs</code>, <code>Table.cs</code>, <code>Column.cs</code>, <code>Podium.cs</code></td><td><span class="pill data">data</span></td><td>A run's numbers; a table; a column (a union: shown as it is, or ranked); the best three values.</td></tr>
   <tr><td><code>Summaries/SampleStatistics.cs</code></td><td><span class="pill pure">pure</span></td><td>Averages, deviations, percentiles, the series' summaries.</td></tr>
@@ -775,7 +780,7 @@
       $(id).classList.remove("active");
       $(id).classList.add("ok");
     }
-    $("ch-out").textContent = "Success(path). A folder that can't be written is a Failure with the reason.";
+    $("ch-out").textContent = "Success(FilePath). A folder that can't be written is a Failure with the reason.";
     charting = false;
     $("ch-go").disabled = false;
   });
@@ -901,7 +906,7 @@
           cmLog("Failure(\"Couldn't write the comparison to …\"). The CLI shows it as an error and exits with 1.", "bad");
           break;
         }
-        cmLog("Success(path): test-report-20261217_091007-summary.md, named after the latest run.", "pure");
+        cmLog("Success(FilePath): test-report-20261217_091007-summary.md, named after the latest run.", "pure");
       } else {
         cmLog(CM_TEXT[id], index === 3 || index === 1 ? "pure" : "ev");
       }

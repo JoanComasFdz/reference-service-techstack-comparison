@@ -92,7 +92,7 @@ internal static class ReportingAssertions
     {
         var expectedPath = Path.Combine(folder.Value, expectedFileName);
         var written = await assertingThat.InstanceToAssert.GenerateComparisonReportAsync(folder, reports);
-        var path = written.OrThrow();
+        var path = written.OrThrow().Value;
         Assert.Equal(expectedPath, path);
         var markdown = await File.ReadAllTextAsync(path);
         Assert.All(reports.Value, report => Assert.Contains($"| {report.MonitoredProcess.Name} |", markdown));
@@ -109,7 +109,7 @@ internal static class ReportingAssertions
         string expectedReason)
     {
         var written = await assertingThat.InstanceToAssert.GenerateComparisonReportAsync(folder, reports);
-        var failure = Assert.IsType<Result<string, string>.Failure>(written);
+        var failure = Assert.IsType<Result<FilePath, string>.Failure>(written);
         Assert.Contains(expectedReason, failure.Error);
     }
 }

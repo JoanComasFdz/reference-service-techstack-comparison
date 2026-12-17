@@ -1,20 +1,30 @@
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Text;
 using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.ProcessMonitoring.ValueObjects;
 
 /// <summary>
 /// The name of the service running in a process: the JAR, DLL or script it runs instead of "java", "dotnet"
-/// or "python". Never empty.
+/// or "python". Never empty, and always one line: the operating system allows any character but <c>/</c> in a file
+/// name, line breaks included, so control characters become spaces (<see cref="ControlCharacters.Clean"/>).
 /// </summary>
 public sealed record ServiceName : NonEmptyString
 {
     private ServiceName(string value) : base(value) { }
 
+    /// <summary>The name of a service whose name is nothing but control characters.</summary>
+    public static readonly ServiceName Unknown = new("unknown");
+
     /// <summary>
-    /// Parses <paramref name="value"/>. Fails when it is empty or only whitespace; trims it otherwise.
+    /// Parses <paramref name="value"/>: each run of control characters becomes a space, then it is trimmed. Fails
+    /// when nothing is left.
     /// </summary>
-    public static Result<ServiceName, string> Parse(string value) => Parse(value, "Service name", v => new ServiceName(v));
+    public static Result<ServiceName, string> Parse(string value)
+    {
+        var cleaned = ControlCharacters.Clean(value);
+        return Parse(cleaned, "Service name", v => new ServiceName(v));
+    }
 
     /// <summary>
     /// Finds the service name in <paramref name="commandLine"/>, or returns <paramref name="operatingSystemName"/>
@@ -24,8 +34,9 @@ public sealed record ServiceName : NonEmptyString
     /// <param name="commandLine">The process's command line arguments; empty when unknown.</param>
     public static ServiceName FromCommandLine(ServiceName operatingSystemName, IReadOnlyList<string> commandLine) =>
         FindCandidates(operatingSystemName.Value, commandLine)
-            .Where(candidate => !string.IsNullOrWhiteSpace(candidate))
-            .Select(candidate => new ServiceName(candidate.Trim()))
+            .Select(ControlCharacters.Clean)
+            .Where(candidate => candidate.Length > 0)
+            .Select(candidate => new ServiceName(candidate))
             .Append(operatingSystemName)
             .First();
 

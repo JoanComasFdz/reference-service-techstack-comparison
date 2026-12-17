@@ -101,7 +101,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow().Value;
 
         // Assert
         Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
@@ -205,7 +205,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow().Value;
 
         // Assert: the throughput panel and four resource panels, stacked.
         var dimensions = ChartConfig.Default.Dimensions;
@@ -290,7 +290,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow().Value;
 
         // Assert
         Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
@@ -424,7 +424,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow().Value;
 
         // Assert
         Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
@@ -530,7 +530,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
         var expectedTitle = "Performance Metrics - dotnet9aotreferenceservice - January 13, 2025 at 14:25:30";
 
         // Act
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow().Value;
 
         // Assert
         Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
@@ -621,7 +621,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow().Value;
 
         // Assert - Verify PNG dimensions
         using var bitmap = SKBitmap.Decode(outputPath);
@@ -721,7 +721,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow();
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), chartReport)).OrThrow().Value;
 
         // Assert
         using var bitmap = SKBitmap.Decode(outputPath);
@@ -792,7 +792,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act: a report without a sample
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), testReport)).OrThrow();
+        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(ResultsOutputFolder.FromString(testDir), testReport)).OrThrow().Value;
 
         // Assert: the five panels are drawn, empty
         var dimensions = ChartConfig.Default.Dimensions;

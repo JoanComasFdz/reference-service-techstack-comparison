@@ -41,7 +41,7 @@ public sealed class ComparisonMarkdownTests
             "## Performance Highlights",
         ];
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime);
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         Assert.Equal(expected, lines.Where(line => line.StartsWith('#')));
         Assert.Equal("**Generated:** 2026-12-18 07:00:01", lines[2]);
     }
@@ -56,6 +56,16 @@ public sealed class ComparisonMarkdownTests
 
         var german = Cultures.Under(Cultures.German, () => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
         Assert.Equal(invariant, german);
-        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 🥇 | 100 | 30s | 1 |", german);
+        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 🥇 | 100 | 30s | 1 |", german.Select(line => line.Value));
+    }
+
+    [Fact]
+    public void Lines_WhenAReportHoldsALineBreak_ShouldThrow()
+    {
+        // Text is cleaned where it enters; a report built in memory with a line break is a bug in its caller.
+        var broken = Runs.Of("my\nservice", runtime: 30, cpu: 10);
+        var reports = Runs.ToCompare(broken);
+
+        Assert.Throws<InvalidOperationException>(() => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
     }
 }

@@ -114,7 +114,7 @@ public static class CompareCommand
         return 1;
     }
 
-    private static int ComparisonSaved(string path, ConsoleWriter consoleWriter)
+    private static int ComparisonSaved(FilePath path, ConsoleWriter consoleWriter)
     {
         consoleWriter.WriteSuccess($"Comparison report saved to: {path}");
         return 0;
