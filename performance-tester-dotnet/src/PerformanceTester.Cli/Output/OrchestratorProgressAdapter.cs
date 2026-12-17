@@ -5,9 +5,8 @@ using PerformanceTester.Orchestration.ValueObjects;
 namespace PerformanceTester.Cli.Output;
 
 /// <summary>
-/// Adapts orchestrator PhaseInfo to TestProgress for the progress reporter.
-/// Instance class - has mutable tracking state (CODING_GUIDELINES: Static Classes for Pure Logic - this has state).
-/// Uses PhaseInfoConverter for pure conversions (CODING_GUIDELINES: Toolbox Pattern).
+/// Turns the orchestrator's <see cref="TestRunProgress"/> into the progress bar's <see cref="TestProgress"/>. Keeps the
+/// last counts, so a phase that completes or fails shows where it got to.
 /// </summary>
 public sealed class OrchestratorProgressAdapter
 {
@@ -15,7 +14,6 @@ public sealed class OrchestratorProgressAdapter
     private readonly EventCount _totalEventCount;
     private readonly ApiDuration _apiDuration;
 
-    // Mutable tracking state
     private int _currentEventCount;
     private int _apiRequestCount;
 
@@ -29,74 +27,48 @@ public sealed class OrchestratorProgressAdapter
         _apiDuration = apiDuration;
     }
 
-    public void Report(PhaseInfo value)
+    public void Report(TestRunProgress value)
     {
-        var status = PhaseInfoConverter.ConvertState(value.State);
-
-        // Convert to TestProgress - explicit switch, no hidden logic
-        var progress = value.Phase switch
-        {
-            TestPhase.Setup => PhaseInfoConverter.CreateSetupProgress(status, value.Message),
-
-            TestPhase.Warmup => PhaseInfoConverter.CreateWarmupProgress(status, value.Message),
-
-            TestPhase.EventTest => CreateEventProgressFromMessage(status, value.Message),
-
-            TestPhase.ApiTest => CreateApiProgressFromMessage(status, value.Message),
-
-            _ => new TestProgress("Unknown", 0, 4, status, Message: value.Message)
-        };
-
+        var progress = value.Match(
+            started => ForPhase(started.Phase, PhaseStatus.InProgress, started.Message),
+            consumed => EventsConsumed(consumed),
+            counted => ApiRequestsCounted(counted),
+            completed => ForPhase(completed.Phase, PhaseStatus.Completed, completed.Message),
+            failed => ForPhase(failed.Phase, PhaseStatus.Failed, failed.Message));
         _progressReporter.ReportProgress(progress);
     }
 
-    private TestProgress CreateEventProgressFromMessage(PhaseStatus status, string? message)
+    private TestProgress EventsConsumed(TestRunProgress.EventsConsumed consumed)
     {
-        // Try to parse real-time progress from message
-        if (status == PhaseStatus.InProgress)
-        {
-            var parsed = ProgressMessageParser.TryParseEventProgress(message);
-            if (parsed.HasValue)
-            {
-                _currentEventCount = parsed.Value.Current;
-                return PhaseInfoConverter.CreateEventProgress(
-                    status,
-                    currentEvents: parsed.Value.Current,
-                    totalEvents: parsed.Value.Total);
-            }
-        }
+        _currentEventCount = consumed.Received.Value;
+        return PhaseProgress.CreateEventProgress(PhaseStatus.InProgress, consumed.Received.Value, consumed.Expected.Value);
+    }
 
-        // Fallback to stored values
-        return PhaseInfoConverter.CreateEventProgress(
+    private TestProgress ApiRequestsCounted(TestRunProgress.ApiRequestsCounted counted)
+    {
+        _apiRequestCount = counted.Requests.Value;
+        return PhaseProgress.CreateApiProgress(
+            PhaseStatus.InProgress,
+            counted.Elapsed.TotalSeconds,
+            counted.Duration.Value.TotalSeconds,
+            counted.Requests.Value);
+    }
+
+    private TestProgress ForPhase(TestPhase phase, PhaseStatus status, string message) => phase switch
+    {
+        TestPhase.Setup => PhaseProgress.CreateSetupProgress(status, message),
+        TestPhase.Warmup => PhaseProgress.CreateWarmupProgress(status, message),
+        TestPhase.EventTest => PhaseProgress.CreateEventProgress(
             status,
             currentEvents: status == PhaseStatus.Completed ? _totalEventCount.Value : _currentEventCount,
             totalEvents: _totalEventCount.Value,
-            message: message);
-    }
-
-    private TestProgress CreateApiProgressFromMessage(PhaseStatus status, string? message)
-    {
-        // Try to parse real-time progress from message
-        if (status == PhaseStatus.InProgress)
-        {
-            var parsed = ProgressMessageParser.TryParseApiProgress(message);
-            if (parsed.HasValue)
-            {
-                _apiRequestCount = parsed.Value.Requests;
-                return PhaseInfoConverter.CreateApiProgress(
-                    status,
-                    elapsedSeconds: parsed.Value.Elapsed,
-                    totalSeconds: parsed.Value.Total,
-                    requestCount: parsed.Value.Requests);
-            }
-        }
-
-        // Fallback to stored values
-        return PhaseInfoConverter.CreateApiProgress(
+            message: message),
+        TestPhase.ApiTest => PhaseProgress.CreateApiProgress(
             status,
             elapsedSeconds: status == PhaseStatus.Completed ? _apiDuration.Value.TotalSeconds : 0,
             totalSeconds: _apiDuration.Value.TotalSeconds,
             requestCount: _apiRequestCount,
-            message: message);
-    }
+            message: message),
+        _ => new TestProgress("Unknown", 0, 4, status, Message: message),
+    };
 }

@@ -1,27 +1,12 @@
-using PerformanceTester.Orchestration;
-
 namespace PerformanceTester.Cli.Output;
 
 /// <summary>
-/// Converts orchestrator PhaseInfo to TestProgress.
-/// Static class - pure conversion functions (CODING_GUIDELINES: Static Classes for Pure Logic).
+/// The progress bar's lines for each phase of the run. Pure.
 /// </summary>
-internal static class PhaseInfoConverter
+internal static class PhaseProgress
 {
     /// <summary>
-    /// Converts PhaseState to PhaseStatus.
-    /// </summary>
-    public static PhaseStatus ConvertState(PhaseState state) => state switch
-    {
-        PhaseState.Starting => PhaseStatus.InProgress,
-        PhaseState.Completed => PhaseStatus.Completed,
-        PhaseState.Failed => PhaseStatus.Failed,
-        _ => PhaseStatus.Pending
-    };
-
-    /// <summary>
     /// Creates TestProgress for Setup phase.
-    /// Explicit parameters - no hidden state (CODING_GUIDELINES: Explicit Parameters).
     /// </summary>
     public static TestProgress CreateSetupProgress(PhaseStatus status, string? message)
         => new("Setup", PhaseNumber: 1, TotalPhases: 4, status, Message: message);
@@ -34,7 +19,6 @@ internal static class PhaseInfoConverter
 
     /// <summary>
     /// Creates TestProgress for Event Processing phase.
-    /// All values explicit at call site.
     /// </summary>
     public static TestProgress CreateEventProgress(
         PhaseStatus status,
@@ -53,7 +37,6 @@ internal static class PhaseInfoConverter
 
     /// <summary>
     /// Creates TestProgress for API Load Testing phase.
-    /// All values explicit at call site.
     /// </summary>
     public static TestProgress CreateApiProgress(
         PhaseStatus status,

@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Orchestration works</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1f2328; --muted: #5f6670; --line: #d9d6cf;
+    --shell: #3b6fd8; --shell-bg: #e8effc;
+    --pure: #1f9d6b; --pure-bg: #e3f5ec;
+    --data: #b7791f; --data-bg: #fbf0dc;
+    --os: #7a5bd1; --os-bg: #efeafb;
+    --bad: #c8463d; --bad-bg: #fbe6e4;
+    --code-bg: #f3f1ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1d2024; --ink: #e6e3dc; --muted: #a2a7ae; --line: #34383e;
+      --shell: #7fa6f2; --shell-bg: #1f2b44;
+      --pure: #5cc99b; --pure-bg: #183327;
+      --data: #e0aa58; --data-bg: #3a2c15;
+      --os: #b19cf0; --os-bg: #2b2442;
+      --bad: #ef7d74; --bad-bg: #42201d;
+      --code-bg: #262a2f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  p { margin: 8px 0; max-width: 72ch; }
+  .lede { color: var(--muted); font-size: 1.05rem; }
+  code { font: 0.88em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg);
+    padding: 1px 5px; border-radius: 4px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; }
+  .legend { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; font-size: 0.9rem; }
+  .legend span { display: block; padding-left: 22px; text-indent: -22px; }
+  .legend .sw { vertical-align: -2px; margin-right: 8px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; display: inline-block; }
+  .sw.shell { background: var(--shell-bg); border-color: var(--shell); }
+  .sw.pure { background: var(--pure-bg); border-color: var(--pure); }
+  .sw.data { background: var(--data-bg); border-color: var(--data); }
+  .sw.os { background: var(--os-bg); border-color: var(--os); }
+  button { font: inherit; font-size: 0.92rem; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button:hover:not(:disabled) { border-color: var(--shell); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--shell); border-color: var(--shell); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .hint { color: var(--muted); font-size: 0.88rem; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { fill: var(--ink); font: 13px system-ui, sans-serif; }
+  svg .small { font-size: 11px; fill: var(--muted); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .box-shell { fill: var(--shell-bg); stroke: var(--shell); stroke-width: 2; }
+  .box-pure { fill: var(--pure-bg); stroke: var(--pure); stroke-width: 2; }
+  .box-data { fill: var(--data-bg); stroke: var(--data); stroke-width: 2; }
+  .box-os { fill: var(--os-bg); stroke: var(--os); stroke-width: 2; }
+  .box-bad { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 2; }
+  .edge { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+  .edge.active { stroke: var(--shell); stroke-width: 2.6; }
+  .flash { animation: flash 0.7s ease-out; }
+  @keyframes flash { 0% { filter: drop-shadow(0 0 0 transparent); } 30% { filter: drop-shadow(0 0 8px var(--shell)); } 100% { filter: none; } }
+  .state { transition: opacity .3s; }
+  .state.dim { opacity: 0.35; }
+  .state.on rect { stroke-width: 3.5; }
+  .grid2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+  .log { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; height: 230px; overflow: auto;
+    background: var(--code-bg); border-radius: 8px; padding: 8px 10px; }
+  .log div { white-space: pre-wrap; }
+  .log .ev { color: var(--shell); }
+  .log .pure { color: var(--pure); }
+  .log .bad { color: var(--bad); }
+  .log .muted { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .queue { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0; min-height: 70px; }
+  .sample { flex: 0 0 auto; border: 2px solid var(--data); background: var(--data-bg); border-radius: 6px;
+    padding: 4px 8px; font: 11.5px/1.35 ui-monospace, Menlo, monospace; animation: drop .45s ease-out; }
+  @keyframes drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; border: 1px solid; }
+  .pill.shell { color: var(--shell); border-color: var(--shell); }
+  .pill.pure { color: var(--pure); border-color: var(--pure); }
+  .pill.data { color: var(--data); border-color: var(--data); }
+  .slider { display: grid; grid-template-columns: 210px 1fr 90px; gap: 10px; align-items: center; margin: 6px 0; }
+  .slider input { width: 100%; }
+  .big { font-size: 1.6rem; font-weight: 700; }
+  .bar { height: 18px; border-radius: 4px; background: var(--code-bg); position: relative; overflow: hidden; }
+  .bar > div { position: absolute; inset: 0 auto 0 0; background: var(--pure); transition: width .25s; }
+  .bar .core { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .args { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .arg { font: 13px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line);
+    transition: all .3s; }
+  .arg.skip { opacity: 0.4; text-decoration: line-through; }
+  .arg.hit { border-color: var(--pure); background: var(--pure-bg); font-weight: 700; }
+  select { font: inherit; padding: 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .timeline { position: relative; height: 140px; }
+  .note { border-left: 3px solid var(--pure); padding: 4px 12px; background: var(--pure-bg); border-radius: 0 6px 6px 0; margin: 12px 0; }
+  .note.warn { border-color: var(--data); background: var(--data-bg); }
+  pre.code { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--code-bg);
+    border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  table.dt td { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  table.dt td:hover, table.dt td:focus { background: var(--pure-bg); outline: none; }
+  table.dt td.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .dt-out { margin-top: 10px; min-height: 84px; }
+  .dt-out p { margin: 3px 0; }
+  .state-sm.on rect { stroke-width: 4; filter: drop-shadow(0 0 6px var(--shell)); }
+  .dt2 td.obs { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  .dt2 td.obs:hover, .dt2 td.obs:focus { background: var(--pure-bg); outline: none; }
+  .dt2 td.obs.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .bars > div { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+  .bars .b { width: 100%; background: var(--shell-bg); border: 2px solid var(--shell); border-radius: 4px 4px 0 0; transition: height .35s; position: relative; }
+  .bars .j { position: absolute; left: 0; right: 0; top: 0; background: var(--data); opacity: .7; }
+  .bars .lbl { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); margin-top: 4px; }
+  .bars .val { font: 11px ui-monospace, Menlo, monospace; margin-bottom: 3px; }
+  .pill.bad { color: var(--bad); border-color: var(--bad); }
+  .world { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.9rem; margin: 6px 0 10px; }
+  .panel { overflow-x: auto; }
+  td code { white-space: nowrap; }
+  @media (max-width: 600px) {
+    main { padding: 20px 12px 60px; }
+    .panel { padding: 10px; }
+    table { font-size: 0.82rem; }
+    th, td { padding: 5px 4px; }
+    .slider { grid-template-columns: 1fr 70px; }
+    .slider label { grid-column: 1 / -1; }
+  }
+  .world b { font-family: ui-monospace, Menlo, monospace; }
+  .window { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 8px 0; }
+  .window i { height: 16px; border-radius: 3px; background: var(--code-bg); border: 1px solid var(--line); transition: background .15s; }
+  .window i.on { background: var(--shell-bg); border-color: var(--shell); }
+  .window i.done { background: var(--pure-bg); border-color: var(--pure); }
+  .stats { display: flex; flex-wrap: wrap; gap: 18px; margin: 8px 0; font-size: 0.92rem; }
+  .stats b { font-family: ui-monospace, Menlo, monospace; }
+  .result { font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 6px; margin-top: 8px; }
+  .result.ok { background: var(--pure-bg); border-left: 3px solid var(--pure); }
+  .result.fail { background: var(--data-bg); border-left: 3px solid var(--data); }
+  .result.throw { background: var(--bad-bg); border-left: 3px solid var(--bad); }
+  input[type=text] { font: 13px ui-monospace, Menlo, monospace; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 100%; max-width: 560px; }
+  .json { white-space: pre-wrap; word-break: break-all; }
+  .json .k { color: var(--shell); }
+  .json .s { color: var(--pure); }
+  .json .hl { background: var(--data-bg); border-radius: 3px; transition: background .4s; }
+  textarea { font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 100%; resize: vertical; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  .node { padding: 8px 12px; border-radius: 8px; border: 2px solid var(--line); background: var(--panel); font-size: 0.9rem; transition: all .25s; }
+  .node.shell { border-color: var(--shell); background: var(--shell-bg); }
+  .node.os { border-color: var(--os); background: var(--os-bg); }
+  .node.active { box-shadow: 0 0 0 3px var(--shell); transform: translateY(-2px); }
+  .node.ok { box-shadow: 0 0 0 3px var(--pure); }
+  .node.bad { box-shadow: 0 0 0 3px var(--bad); }
+  .node.off { opacity: .35; }
+  .arrowtxt { color: var(--muted); }
+  .queues { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+  .q { border: 2px solid var(--os); background: var(--os-bg); border-radius: 8px; padding: 8px; font-size: 0.85rem; }
+  .q.failed { border-color: var(--bad); background: var(--bad-bg); }
+  .q .bar { margin-top: 6px; }
+  .q .bar > div { background: var(--os); }
+  .timeline2 { display: flex; align-items: center; gap: 0; margin: 12px 0; overflow-x: auto; padding-bottom: 4px; }
+  .timeline2 .a { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    font: 12px ui-monospace, Menlo, monospace; border: 2px solid var(--shell); background: var(--shell-bg); }
+  .timeline2 .w { flex: 0 0 auto; height: 4px; background: var(--line); }
+  .kv { display: grid; grid-template-columns: 170px 1fr; gap: 4px 12px; font-size: 0.9rem; margin-top: 8px; }
+  .kv b { font-weight: 600; color: var(--muted); }
+  .kv code { word-break: break-all; }
+  .axis { position: relative; height: 110px; border-bottom: 2px solid var(--line); margin: 14px 10px 30px; }
+  .axis .ev { position: absolute; bottom: 0; width: 3px; height: 26px; background: var(--os); border-radius: 2px; }
+  .axis .tick { position: absolute; bottom: -20px; font: 11px ui-monospace, Menlo, monospace; color: var(--muted); transform: translateX(-50%); }
+  .axis .win { position: absolute; bottom: 0; top: 34px; border-left: 2px dashed var(--shell); }
+  .axis .win span { position: absolute; top: -18px; left: 3px; font: 11px ui-monospace, Menlo, monospace; color: var(--shell); white-space: nowrap; }
+  .meter { height: 20px; border-radius: 4px; background: var(--code-bg); position: relative; overflow: hidden; margin: 6px 0; }
+  .meter > div { position: absolute; inset: 0 auto 0 0; background: var(--pure); transition: width .2s linear; }
+  .meter.hot > div { background: var(--data); }
+  .meter.over > div { background: var(--bad); }
+  .meter .limit { position: absolute; top: 0; bottom: 0; right: 0; width: 2px; background: var(--bad); }
+  a { color: var(--shell); }
+  .station { min-width: 104px; text-align: center; }
+  .station small { display: block; color: var(--muted); font-size: 0.76rem; }
+  .node.warn { box-shadow: 0 0 0 3px var(--data); }
+  .steps { margin: 8px 0 0; padding-left: 20px; }
+  .steps li { margin: 4px 0; }
+  .lane { position: relative; height: 54px; border-bottom: 1px solid var(--line); margin: 8px 0; }
+  .lane .dot { position: absolute; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--os); transform: translateX(-50%); }
+  .lane .dot.rep { top: 30px; width: 12px; height: 12px; background: var(--shell); }
+  .lane .lbl { position: absolute; left: 0; top: -2px; font-size: 0.75rem; color: var(--muted); }
+  .gantt { position: relative; margin: 10px 0 26px; }
+  .gantt .row { position: relative; height: 26px; margin: 4px 0; }
+  .gantt .bar { position: absolute; top: 3px; height: 20px; border-radius: 4px; font: 11px/20px ui-monospace, Menlo, monospace; padding: 0 6px; white-space: nowrap; overflow: hidden; }
+  .gantt .name { position: absolute; left: 0; width: 120px; font-size: 0.82rem; line-height: 26px; color: var(--muted); }
+  .phasebtn.sel { box-shadow: 0 0 0 2px var(--shell); }
+  .gantt .bar.box-data { background: var(--data-bg); border: 2px solid var(--data); }
+  .gantt .bar.box-shell { background: var(--shell-bg); border: 2px solid var(--shell); }
+  .gantt .bar.box-pure { background: var(--pure-bg); border: 2px solid var(--pure); }
+  .gantt .bar.box-os { background: var(--os-bg); border: 2px solid var(--os); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>How Orchestration works</h1>
+<p class="lede">
+  <code>Orchestrator</code> runs a performance test against one service. It composes every other slice into six phases:
+  Setup → Warmup → EventTest → ApiTest → Teardown → Reporting. Then it writes the report. This page shows how the
+  slices fit together, how a run moves forward and how it ends, what each phase does, and how progress and the report
+  are built. The animations are simulations written in this page; they do not run the real code.
+</p>
+
+<div class="legend">
+  <span><i class="sw shell"></i> Shell: does I/O, holds state (<code>Orchestrator</code>, the CLI)</span>
+  <span><i class="sw pure"></i> Pure function: values in, value out</span>
+  <span><i class="sw data"></i> Data: record, union or value object</span>
+  <span><i class="sw os"></i> The other slices, which the orchestrator composes</span>
+</div>
+
+<!-- ============================================================ -->
+<h2>1. The big picture</h2>
+<p>
+  The slices are <code>Orchestrator</code>'s constructor dependencies; the configuration, the progress callback and the
+  token are parameters of each run. Each phase is a private method that calls slices. The decisions that need no I/O are
+  pure: <code>RunProgress</code> turns the slices' progress into the run's, and <code>TestReportContent</code> turns
+  what was measured into the report.
+</p>
+<div class="panel">
+<svg viewBox="0 0 1000 420" role="img" aria-label="Components of the Orchestration slice">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color: var(--muted)"></path>
+    </marker>
+  </defs>
+  <rect class="box-shell" x="10" y="40" width="150" height="100" rx="8"></rect>
+  <text x="85" y="68" text-anchor="middle">CLI (test)</text>
+  <text x="85" y="90" text-anchor="middle" class="small">RunAsync(config,</text>
+  <text x="85" y="104" text-anchor="middle" class="small">progress, token)</text>
+  <rect class="box-data" x="10" y="290" width="150" height="70" rx="8"></rect>
+  <text x="85" y="316" text-anchor="middle">TestReport</text>
+  <text x="85" y="334" text-anchor="middle" class="small">or TestRunError</text>
+  <text x="85" y="348" text-anchor="middle" class="small">(phase, message)</text>
+
+  <rect class="box-shell" x="200" y="10" width="420" height="400" rx="10"></rect>
+  <text x="410" y="34" text-anchor="middle" style="font-weight:700">Orchestrator</text>
+  <text x="410" y="50" text-anchor="middle" class="small">the slices are constructor dependencies</text>
+
+  <rect class="box-shell" x="220" y="66" width="380" height="96" rx="6"></rect>
+  <text x="410" y="86" text-anchor="middle">the railway: PhaseAsync for each phase</text>
+  <text x="410" y="108" text-anchor="middle" class="small mono">Setup → Warmup → EventTest → ApiTest</text>
+  <text x="410" y="126" text-anchor="middle" class="small mono">→ Teardown (always) → Reporting</text>
+  <text x="410" y="148" text-anchor="middle" class="small">the first failure ends the run</text>
+
+  <rect class="box-pure" x="220" y="190" width="180" height="56" rx="6"></rect>
+  <text x="310" y="213" text-anchor="middle">RunProgress</text>
+  <text x="310" y="231" text-anchor="middle" class="small">FromEvents, FromApi</text>
+  <rect class="box-data" x="420" y="190" width="180" height="56" rx="6"></rect>
+  <text x="510" y="213" text-anchor="middle">RunResult</text>
+  <text x="510" y="231" text-anchor="middle" class="small">the measured phases</text>
+  <rect class="box-data" x="220" y="276" width="180" height="56" rx="6"></rect>
+  <text x="310" y="299" text-anchor="middle">TestRunProgress</text>
+  <text x="310" y="317" text-anchor="middle" class="small">union</text>
+  <rect class="box-pure" x="420" y="276" width="180" height="56" rx="6"></rect>
+  <text x="510" y="299" text-anchor="middle">TestReportContent</text>
+  <text x="510" y="317" text-anchor="middle" class="small">.Build</text>
+  <text x="410" y="372" text-anchor="middle" class="small">Teardown: disconnect, stop the host (in a finally)</text>
+  <text x="410" y="390" text-anchor="middle" class="small">Reporting: collect samples, write JSON and chart</text>
+
+  <g id="slices">
+    <rect class="box-os" x="680" y="14" width="310" height="40" rx="6"></rect><text x="835" y="39" text-anchor="middle">Infrastructure: find, clear</text>
+    <rect class="box-os" x="680" y="64" width="310" height="40" rx="6"></rect><text x="835" y="89" text-anchor="middle">EventPublisher / EventConsumer</text>
+    <rect class="box-os" x="680" y="114" width="310" height="40" rx="6"></rect><text x="835" y="139" text-anchor="middle">Process, System, Docker monitors</text>
+    <rect class="box-os" x="680" y="164" width="310" height="40" rx="6"></rect><text x="835" y="189" text-anchor="middle">ApiLoadTester (k6)</text>
+    <rect class="box-os" x="680" y="214" width="310" height="40" rx="6"></rect><text x="835" y="239" text-anchor="middle">Reporting: system info, JSON, chart</text>
+    <rect class="box-os" x="680" y="264" width="310" height="40" rx="6"></rect><text x="835" y="289" text-anchor="middle">IHost: starts and stops the monitors</text>
+  </g>
+
+  <path id="p-call" class="edge" d="M160,90 L198,90" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M600,80 C640,80 640,34 678,34" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M600,96 C640,96 640,84 678,84" marker-end="url(#arrow)"></path>
+  <path id="p-slice" class="edge" d="M600,112 L678,134" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M600,128 C640,128 640,184 678,184" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M600,144 C650,144 640,234 678,234" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M600,156 C660,156 640,284 678,284" marker-end="url(#arrow)"></path>
+  <path id="p-prog-in" class="edge" d="M678,198 L620,198 L620,180 L330,180 L330,188" marker-end="url(#arrow)"></path>
+  <text x="450" y="174" text-anchor="middle" class="small">slices' progress</text>
+  <path class="edge" d="M310,246 L310,274" marker-end="url(#arrow)"></path>
+  <path id="p-prog-out" class="edge" d="M220,304 L180,304 L180,124 L162,124" marker-end="url(#arrow)"></path>
+  <text x="186" y="214" class="small" transform="rotate(-90 186 214)" text-anchor="middle">progress</text>
+  <path class="edge" d="M510,162 L510,188" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M510,246 L510,274" marker-end="url(#arrow)"></path>
+  <path id="p-report" class="edge" d="M510,332 C510,350 470,354 420,354 L170,354 L162,340" marker-end="url(#arrow)"></path>
+  <text x="300" y="350" text-anchor="middle" class="small">returns</text>
+  <g class="motion">
+    <circle r="5" fill="var(--shell)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-call"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--shell)"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#p-slice"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--os)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-prog-in"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--shell)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-prog-out"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--data)"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#p-report"></mpath></animateMotion></circle>
+  </g>
+</svg>
+</div>
+
+<!-- ============================================================ -->
+<h2>2. A run, phase by phase</h2>
+<p>
+  The run only moves forward, so it is a <code>Result</code> railway, written as one LINQ query: each phase hands its
+  output to the next (Setup's process ID to the event test, every phase's times to the report). The first failure ends
+  the run with a <code>TestRunError</code> naming the phase. Teardown runs in a <code>finally</code>: once, whatever
+  ended the measured phases, and not cancellable, so the monitors always stop and the publisher always disconnects.
+  Reporting runs only after a measured run. Pick what happens:
+</p>
+<div class="panel">
+  <div class="controls">
+    <select id="rn-case" aria-label="What happens">
+      <option value="ok">Everything works</option>
+      <option value="nosvc">Nothing listens on the port</option>
+      <option value="warmup">The warmup events never arrive</option>
+      <option value="events">The service stops consuming</option>
+      <option value="abort">The service starts failing during the API test</option>
+      <option value="nok6">k6 isn't installed</option>
+      <option value="cancel">Ctrl+C during the event test</option>
+      <option value="disk">The results folder can't be written</option>
+    </select>
+    <button id="rn-go" class="primary">▶ RunAsync</button>
+    <label for="rn-speed">Speed:</label>
+    <select id="rn-speed">
+      <option value="1500" selected>slow</option>
+      <option value="800">normal</option>
+      <option value="300">fast</option>
+    </select>
+  </div>
+  <div class="flow" id="rn-flow">
+    <span class="node station" id="rn-Setup">Setup</span><span class="arrowtxt">→</span>
+    <span class="node station" id="rn-Warmup">Warmup</span><span class="arrowtxt">→</span>
+    <span class="node station" id="rn-EventTest">EventTest</span><span class="arrowtxt">→</span>
+    <span class="node station" id="rn-ApiTest">ApiTest</span><span class="arrowtxt">→</span>
+    <span class="node station" id="rn-Teardown">Teardown<small>finally</small></span><span class="arrowtxt">→</span>
+    <span class="node station" id="rn-Reporting">Reporting</span>
+  </div>
+  <div class="grid2">
+    <div>
+      <div class="hint">Progress reported (<code>TestRunProgress</code>):</div>
+      <div class="log" id="rn-log" style="height:200px"></div>
+    </div>
+    <div>
+      <div class="hint">What <code>RunAsync</code> returns:</div>
+      <div id="rn-out"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<h2>3. What each phase does</h2>
+<p>
+  Each phase is a private method of <code>Orchestrator</code> that calls the slices. Most are railways themselves:
+  Setup composes its steps with the same LINQ query, so a database that can't be cleared ends it before the
+  publisher connects. Pick a phase:
+</p>
+<div class="panel">
+  <div class="controls" id="ph-buttons"></div>
+  <ol class="steps" id="ph-steps"></ol>
+  <div class="note" id="ph-note"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>4. Progress from the slices</h2>
+<p>
+  While the event test runs, the consumer reports every event, on RabbitMQ's thread. The pure
+  <code>RunProgress.FromEvents(lastReport, now, progress)</code> decides what the run reports: the events consumed, at
+  most every 200&nbsp;ms, and the event test completed when the last one arrives. The shell keeps <code>lastReport</code>
+  under a lock. The API load tester's counts pass through <code>RunProgress.FromApi</code>. The CLI reads the counts
+  straight from the union; before, it parsed them back out of the message text. Send some events:
+</p>
+<div class="panel">
+  <div class="controls">
+    <button id="ev-go" class="primary">▶ Consume 60 events</button>
+    <label for="ev-speed">Arrival:</label>
+    <select id="ev-speed">
+      <option value="steady" selected>steady, 25 ms apart</option>
+      <option value="bursty">in bursts</option>
+    </select>
+  </div>
+  <div class="lane" id="ev-lane"><span class="lbl">events (small) and reports (large), over 1.5 s</span></div>
+  <div class="log" id="ev-log" style="height:120px"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>5. The report</h2>
+<p>
+  <code>TestReportContent.Build</code> is pure: the run's result, the configuration, the samples and the machine go in,
+  and the <code>TestReport</code> comes out, with every time in seconds since the run started. Phase 1 is publishing,
+  phase 2 consuming (they start together), phase 3 the API test. Drag the run's times:
+</p>
+<div class="panel">
+  <div class="slider"><label for="rp-warm">Warmup takes (s)</label><input type="range" id="rp-warm" min="1" max="20" value="4"><span id="rp-warm-v"></span></div>
+  <div class="slider"><label for="rp-pub">Publishing takes (s)</label><input type="range" id="rp-pub" min="1" max="30" value="6"><span id="rp-pub-v"></span></div>
+  <div class="slider"><label for="rp-con">Consuming takes (s)</label><input type="range" id="rp-con" min="1" max="40" value="14"><span id="rp-con-v"></span></div>
+  <div class="slider"><label for="rp-api">API duration (s)</label><input type="range" id="rp-api" min="5" max="150" step="5" value="90"><span id="rp-api-v"></span></div>
+  <div class="gantt" id="rp-gantt"></div>
+  <div class="kv" id="rp-out"></div>
+</div>
+<div class="note warn">
+  <strong>Fixed.</strong> The report's <code>api_duration</code> used the largest whole unit, cutting the rest: a 90-second
+  test was reported as <code>1m</code>. It now uses the largest unit that divides the duration exactly
+  (<code>90s</code>, <code>2m</code>, <code>1h</code>). The success and error percentages are 0 instead of NaN when the
+  API test made no request.
+</div>
+
+<!-- ============================================================ -->
+<h2>6. What it reports</h2>
+<p>The progress callback passed to <code>RunAsync</code> receives a <code>TestRunProgress</code>, a union:</p>
+<div class="panel">
+<table>
+  <tr><th>Case</th><th>Carries</th><th>When</th></tr>
+  <tr><td><code>PhaseStarted</code></td><td>Phase, Message</td><td>A phase starts. Teardown only after a measured run.</td></tr>
+  <tr><td><code>EventsConsumed</code></td><td>Received, Expected</td><td>During the event test, at most every 200&nbsp;ms.</td></tr>
+  <tr><td><code>ApiRequestsCounted</code></td><td>Elapsed, Duration, Requests</td><td>During the API test, at most every 500&nbsp;ms.</td></tr>
+  <tr><td><code>PhaseCompleted</code></td><td>Phase, Message</td><td>A phase completed. The event test twice: when the last event arrives, then with the rate.</td></tr>
+  <tr><td><code>PhaseFailed</code></td><td>Phase, Message</td><td>A phase failed and the run stops; or the API test was aborted, and the run goes on.</td></tr>
+</table>
+</div>
+<div class="note">
+  <strong>What changed.</strong> The run was a static module whose dependencies were 33 delegates, bundled into
+  <code>Dependencies</code> records by <code>BuildDependencies</code> factories that read the service provider and
+  captured the token. Progress was a <code>PhaseInfo</code> struct (an enum, a nullable message and the clock read
+  inside it), and the counts travelled as text. Every phase caught every exception; now only the expected ones are
+  values (an unwritable results folder, a failed warmup call), and bugs propagate. Teardown ran twice (as a phase and as
+  cleanup); now it runs once.
+</div>
+
+<!-- ============================================================ -->
+<h2>7. Files</h2>
+<p>The project root holds what consumers use: <code>Orchestrator</code>, its configuration, the progress it reports and the error it returns. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<div class="panel">
+<table>
+  <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
+  <tr><td><code>Orchestrator.cs</code></td><td><span class="pill shell">shell</span></td><td>The run: the railway, <code>PhaseAsync</code>, one private method per phase, Teardown in a <code>finally</code>.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddOrchestration</code>: every slice, and <code>Orchestrator</code>.</td></tr>
+  <tr><td><code>TestConfiguration.cs</code>, <code>TestRunProgress.cs</code>, <code>TestRunError.cs</code>, <code>TestPhase.cs</code></td><td><span class="pill data">data</span></td><td>The settings; the progress union; the failure; the phases.</td></tr>
+  <tr><td><code>Run/RunResult.cs</code>, <code>PhaseWindow.cs</code>, <code>EventTestOutput.cs</code>, <code>ApiTestOutput.cs</code></td><td><span class="pill data">data</span></td><td>What the measured phases produced, with their times.</td></tr>
+  <tr><td><code>Progress/RunProgress.cs</code></td><td><span class="pill pure">pure</span></td><td>The slices' progress into the run's, throttled.</td></tr>
+  <tr><td><code>Progress/EventProgressStep.cs</code></td><td><span class="pill data">data</span></td><td>The last report, and what to report now.</td></tr>
+  <tr><td><code>Results/TestReportContent.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Build</code>: the report; <code>DurationText</code>, <code>Percentage</code>.</td></tr>
+  <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td>The configuration's value objects, each with <code>Parse</code>.</td></tr>
+</table>
+</div>
+<p class="hint">The pure code has unit tests in <code>PerformanceTester.Orchestration.Tests</code>; the shell is covered by the integration tests, which run whole tests against a configurable fake service, with RabbitMQ and PostgreSQL in Testcontainers.</p>
+
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) { document.querySelectorAll("svg .motion").forEach(group => group.remove()); }
+
+  // ---- 2. The run ----
+  const PHASES = ["Setup", "Warmup", "EventTest", "ApiTest", "Teardown", "Reporting"];
+  const STARTS = {
+    Setup: "Starting service discovery and infrastructure setup",
+    Warmup: "Starting warmup with 50 events",
+    EventTest: "Starting event test with 10000 events",
+    ApiTest: "Starting API test for 30s",
+    Teardown: "Disconnecting publisher and stopping monitors",
+    Reporting: "Starting metrics collection and report generation",
+  };
+  const DONE = {
+    Setup: "Setup complete, service PID: 4242",
+    Warmup: "Warmup complete",
+    EventTest: "Event test complete: 812.40 events/s",
+    ApiTest: "API test complete: 1203.55 req/s",
+    Teardown: "Teardown complete",
+    Reporting: "Report generation complete",
+  };
+  const CASES = {
+    ok: {},
+    nosvc: { fail: "Setup", reason: "Service not found on port 8094 within 30s" },
+    warmup: { fail: "Warmup", reason: "Inactivity timeout expired: 0/50 events received" },
+    events: { fail: "EventTest", reason: "Inactivity timeout expired: 3120/10000 events received" },
+    abort: { abort: true },
+    nok6: { fail: "ApiTest", reason: "API load test failed: k6 was not found (tried k6, ~/.local/bin/k6, /usr/local/bin/k6)…" },
+    cancel: { cancel: "EventTest" },
+    disk: { fail: "Reporting", reason: "Couldn't write the report to ./test-results: Access to the path is denied." },
+  };
+  let running = false;
+  function log(cls, text) {
+    $("rn-log").insertAdjacentHTML("beforeend", `<div class="${cls}">${esc(text)}</div>`);
+    $("rn-log").scrollTop = $("rn-log").scrollHeight;
+  }
+  function node(phase, ...classes) {
+    const n = $(`rn-${phase}`);
+    n.classList.remove("active", "ok", "bad", "off", "warn");
+    n.classList.add(...classes);
+  }
+  $("rn-go").addEventListener("click", async () => {
+    if (running) { return; }
+    running = true;
+    $("rn-go").disabled = true;
+    const scenario = CASES[$("rn-case").value];
+    const step = Number($("rn-speed").value);
+    PHASES.forEach(p => node(p));
+    $("rn-log").innerHTML = "";
+    $("rn-out").innerHTML = "";
+    let measured = true;
+    let thrown = false;
+    let failure = null;
+    for (const phase of ["Setup", "Warmup", "EventTest", "ApiTest"]) {
+      node(phase, "active");
+      log("ev", `PhaseStarted(${phase}, "${STARTS[phase]}")`);
+      await sleep(step);
+      if (phase === "EventTest" && !scenario.fail && !scenario.cancel) {
+        log("muted", "EventsConsumed(2400, 10000) … every 200 ms");
+        await sleep(step / 2);
+        log("ev", 'PhaseCompleted(EventTest, "Complete")');
+      }
+      if (phase === "ApiTest" && !scenario.fail) {
+        log("muted", "ApiRequestsCounted(12.5s, 30s, 15044) … every 500 ms");
+        await sleep(step / 2);
+      }
+      if (scenario.cancel === phase) {
+        log("bad", "Ctrl+C: the token is cancelled");
+        node(phase, "bad");
+        measured = false;
+        thrown = true;
+        break;
+      }
+      if (scenario.fail === phase) {
+        log("bad", `PhaseFailed(${phase}, "${scenario.reason}")`);
+        node(phase, "bad");
+        measured = false;
+        failure = `Failure(TestRunError(${phase}, "${scenario.reason}"))`;
+        break;
+      }
+      if (phase === "ApiTest" && scenario.abort) {
+        log("bad", 'PhaseFailed(ApiTest, "Aborting: 3 consecutive failures detected")');
+        log("muted", "… the run goes on with what it measured");
+        node(phase, "warn");
+        continue;
+      }
+      log("ev", `PhaseCompleted(${phase}, "${DONE[phase]}")`);
+      node(phase, "ok");
+    }
+    const skipped = ["Setup", "Warmup", "EventTest", "ApiTest"].filter(p => !$(`rn-${p}`).className.match(/ok|bad|warn/));
+    skipped.forEach(p => node(p, "off"));
+    // Teardown: always, in a finally
+    node("Teardown", "active");
+    if (measured) { log("ev", `PhaseStarted(Teardown, "${STARTS.Teardown}")`); }
+    else { log("muted", "finally: disconnect the publisher, stop the host (not reported: cleanup)"); }
+    await sleep(step);
+    if (measured) { log("ev", `PhaseCompleted(Teardown, "${DONE.Teardown}")`); }
+    node("Teardown", "ok");
+    if (!measured) {
+      node("Reporting", "off");
+      $("rn-out").innerHTML = thrown
+        ? '<div class="result throw">throws OperationCanceledException (after Teardown)</div>'
+        : `<div class="result fail">${esc(failure)}</div>`;
+    } else {
+      node("Reporting", "active");
+      log("ev", `PhaseStarted(Reporting, "${STARTS.Reporting}")`);
+      await sleep(step);
+      if (scenario.fail === "Reporting") {
+        log("bad", `PhaseFailed(Reporting, "${scenario.reason}")`);
+        node("Reporting", "bad");
+        $("rn-out").innerHTML = `<div class="result fail">${esc(`Failure(TestRunError(Reporting, "${scenario.reason}"))`)}</div>`;
+      } else {
+        log("ev", `PhaseCompleted(Reporting, "${DONE.Reporting}")`);
+        node("Reporting", "ok");
+        const aborted = scenario.abort ? "WasAborted = true, AbortReason = \"Aborting: 3 consecutive failures detected\"" : "WasAborted = false";
+        $("rn-out").innerHTML = `<div class="result ok">${esc(`Success(TestReport { …, Phase3Api = { ${aborted} } })`)}</div>` +
+          '<p class="hint">The JSON files and the chart are in the results folder.</p>';
+      }
+    }
+    running = false;
+    $("rn-go").disabled = false;
+  });
+
+  // ---- 3. Phases ----
+  const DETAILS = {
+    Setup: {
+      steps: [
+        "<code>ServiceDiscovery.FindProcessIdAsync</code>: the process listening on the service's port, waiting up to 30&nbsp;s.",
+        "<code>IHost.StartAsync</code>, unless the host already runs: the monitors' hosted services start and wait to be asked.",
+        "<code>DockerMonitor.WarmupAsync</code>: the first Docker API call is slow, so it is made now, not while measuring.",
+        "<code>DatabaseCleaner.ClearAsync</code>: empty the service's tables.",
+        "<code>QueueCleaner.ClearAllAsync</code>, then 500&nbsp;ms for the consumers to recover.",
+        "<code>EventPublisher.ConnectAsync</code>.",
+      ],
+      note: "A LINQ query over the five steps: the first failure ends Setup with its reason. The process ID is the phase's output.",
+    },
+    Warmup: {
+      steps: [
+        "<code>EventConsumer.TrackEventsAsync</code> for the warmup events, started first so none is missed.",
+        "<code>EventPublisher.PublishEventsAsync</code> for the warmup events.",
+        "Wait until they are consumed, or the warmup inactivity timeout expires.",
+        "Call the API the configured number of times with an <code>HttpClient</code>. A failed call is logged, not a failure: the API test measures failures.",
+        "Clear the database and the queues again, so the measured test starts empty.",
+      ],
+      note: "Not measured: it warms the service, the broker and the database up. Its start and end go into the report.",
+    },
+    EventTest: {
+      steps: [
+        "<code>EventConsumer.ClearSamples</code>: drop the warmup's throughput samples.",
+        "<code>ProcessMonitor.StartMonitoringAsync</code> for the service's process, then <code>SystemMonitor</code> (a failure to read the machine fails the phase), then <code>DockerMonitor</code>. Each returns once it has its first sample.",
+        "Start tracking and publishing at the same time: the service consumes while the events arrive.",
+        "Wait for both. The consumer's failure (an inactivity timeout, with how many arrived) comes first, then the publisher's.",
+      ],
+      note: "The measured times start just before publishing, after the monitors have started, so the charts line up with the test.",
+    },
+    ApiTest: {
+      steps: [
+        "Convert the configuration to the load tester's value objects (<code>TargetUrl</code>, <code>LoadDuration</code>, …). A value it rejects, such as an API duration of <code>0s</code>, fails the phase.",
+        "<code>ApiLoadTester.RunAsync</code>: k6 against <code>/kpi</code>, its script written to the results folder.",
+        "An abort after consecutive failures is a result, not a failure: reported as <code>PhaseFailed</code>, and the run goes on.",
+      ],
+      note: "The API test's end is the end of the measured run.",
+    },
+    Teardown: {
+      steps: [
+        "<code>EventPublisher.DisconnectAsync</code>.",
+        "<code>IHost.StopAsync</code>: every monitor stops, taking its final samples, so the series end together.",
+      ],
+      note: "Runs in a finally, once, with no token: after a failure or Ctrl+C too, so nothing keeps running. Reported as a phase only after a measured run.",
+    },
+    Reporting: {
+      steps: [
+        "Collect the samples: throughput, process, system, RabbitMQ and PostgreSQL containers.",
+        "<code>ISystemInfoDetector.GetSystemInfoAsync</code>: the machine. Without it there is no report.",
+        "<code>TestReportContent.Build</code> (pure): the report.",
+        "<code>ReportGenerator.GenerateReportAsync</code> (the JSON files) and <code>ChartGenerator.GenerateChartAsync</code> (the PNG). A folder that can't be written fails the phase.",
+      ],
+      note: "Only after a measured run: the samples are complete because Teardown has stopped the monitors.",
+    },
+  };
+  function showPhase(phase) {
+    document.querySelectorAll(".phasebtn").forEach(b => b.classList.toggle("sel", b.dataset.phase === phase));
+    $("ph-steps").innerHTML = DETAILS[phase].steps.map(s => `<li>${s}</li>`).join("");
+    $("ph-note").innerHTML = DETAILS[phase].note;
+  }
+  $("ph-buttons").innerHTML = PHASES.map(p => `<button class="phasebtn" data-phase="${p}">${p}</button>`).join("");
+  document.querySelectorAll(".phasebtn").forEach(b => b.addEventListener("click", () => showPhase(b.dataset.phase)));
+  showPhase("Setup");
+
+  // ---- 4. Event progress ----
+  const INTERVAL = 200;
+  function fromEvents(lastReport, now, progress) {
+    if (progress.kind === "EventReceived") {
+      return now - lastReport >= INTERVAL ? { last: now, report: `EventsConsumed(${progress.received}, ${progress.expected})` } : { last: lastReport, report: null };
+    }
+    if (progress.kind === "TargetReached") { return { last: lastReport, report: 'PhaseCompleted(EventTest, "Complete")' }; }
+    return { last: lastReport, report: null };
+  }
+  let eventsRunning = false;
+  $("ev-go").addEventListener("click", async () => {
+    if (eventsRunning) { return; }
+    eventsRunning = true;
+    $("ev-go").disabled = true;
+    const lane = $("ev-lane");
+    lane.querySelectorAll(".dot").forEach(d => d.remove());
+    $("ev-log").innerHTML = "";
+    const total = 60;
+    const bursty = $("ev-speed").value === "bursty";
+    const times = [];
+    let t = 0;
+    for (let i = 0; i < total; i++) {
+      t += bursty ? (i % 15 === 0 && i > 0 ? 260 : 4) : 25;
+      times.push(t);
+    }
+    const span = Math.max(1500, t + 20);
+    let last = -Infinity;
+    let reports = 0;
+    for (let i = 0; i < total; i++) {
+      const now = times[i];
+      const dot = document.createElement("i");
+      dot.className = "dot";
+      dot.style.left = `${(now / span) * 100}%`;
+      lane.appendChild(dot);
+      const step = fromEvents(last, now, { kind: "EventReceived", received: i + 1, expected: total });
+      last = step.last;
+      if (step.report) {
+        reports++;
+        const rep = document.createElement("i");
+        rep.className = "dot rep";
+        rep.style.left = `${(now / span) * 100}%`;
+        lane.appendChild(rep);
+        $("ev-log").insertAdjacentHTML("beforeend", `<div>${now} ms: ${esc(step.report)}</div>`);
+        $("ev-log").scrollTop = $("ev-log").scrollHeight;
+      }
+      await sleep(reduceMotion ? 0 : 45);
+    }
+    const final = fromEvents(last, t, { kind: "TargetReached" });
+    $("ev-log").insertAdjacentHTML("beforeend", `<div class="ev">${t} ms: ${esc(final.report)}</div>`);
+    $("ev-log").insertAdjacentHTML("beforeend", `<div class="muted">${total} events, ${reports} reports.</div>`);
+    $("ev-log").scrollTop = $("ev-log").scrollHeight;
+    eventsRunning = false;
+    $("ev-go").disabled = false;
+  });
+
+  // ---- 5. The report ----
+  function durationText(seconds) {
+    if (seconds > 0 && seconds % 3600 === 0) { return `${seconds / 3600}h`; }
+    if (seconds > 0 && seconds % 60 === 0) { return `${seconds / 60}m`; }
+    return `${seconds}s`;
+  }
+  function showReport() {
+    const warm = Number($("rp-warm").value);
+    const pub = Number($("rp-pub").value);
+    const con = Math.max(Number($("rp-con").value), pub);
+    const api = Number($("rp-api").value);
+    ["warm", "pub", "con", "api"].forEach(k => { $(`rp-${k}-v`).textContent = $(`rp-${k}`).value; });
+    const setup = 1;
+    const warmStart = setup;
+    const eventStart = warmStart + warm + 1.5;
+    const eventEnd = eventStart + con;
+    const apiStart = eventEnd + 0.5;
+    const apiEnd = apiStart + api;
+    const total = apiEnd;
+    const bar = (name, from, to, cls) =>
+      `<div class="row"><span class="name">${name}</span><div class="bar ${cls}" style="left:calc(120px + (100% - 120px) * ${from / total});width:calc((100% - 120px) * ${(to - from) / total})">${(to - from).toFixed(1)} s</div></div>`;
+    $("rp-gantt").innerHTML =
+      bar("Warmup", warmStart, warmStart + warm, "box-data") +
+      bar("1 Publishing", eventStart, eventStart + pub, "box-shell") +
+      bar("2 Consuming", eventStart, eventEnd, "box-pure") +
+      bar("3 API test", apiStart, apiEnd, "box-os");
+    $("rp-out").innerHTML =
+      `<b>phase1</b><code>${eventStart.toFixed(1)} → ${(eventStart + pub).toFixed(1)}</code>` +
+      `<b>phase2</b><code>${eventStart.toFixed(1)} → ${eventEnd.toFixed(1)}</code>` +
+      `<b>phase3</b><code>${apiStart.toFixed(1)} → ${apiEnd.toFixed(1)}</code>` +
+      `<b>total_runtime</b><code>${total.toFixed(1)} s</code>` +
+      `<b>api_duration</b><code>"${durationText(api)}"</code>` +
+      `<b>consume rate</b><code>10000 / ${con} s = ${(10000 / con).toFixed(1)} events/s</code>`;
+  }
+  ["rp-warm", "rp-pub", "rp-con", "rp-api"].forEach(id => $(id).addEventListener("input", showReport));
+  showReport();
+})();
+</script>
+</body>
+</html>

@@ -11,20 +11,13 @@ using Xunit.Abstractions;
 namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Facade for accessing TestOrchestrationModule.
-/// Creates IHost with all Phase 1-3 services registered via AddOrchestration().
-/// Wraps TestOrchestrationModule.BuildDependencies() + TestOrchestrationModule.RunTestAsync() into a single public method.
+/// The Orchestration slice as production registers it: an IHost with every slice, through AddOrchestration().
 /// </summary>
-public sealed class Orchestration : IDisposable
+public sealed class OrchestrationFacade : IDisposable
 {
     private IHost? _host;
 
-    /// <summary>
-    /// Logger for orchestrator output, configured to write to xUnit test output.
-    /// </summary>
-    public ILogger Logger { get; private set; } = null!;
-
-    public Orchestration(
+    public OrchestrationFacade(
         string postgresConnectionString,
         string rabbitMqConnectionString,
         RabbitMqContainerName rabbitMqContainerName,
@@ -60,22 +53,15 @@ public sealed class Orchestration : IDisposable
         _host = builder.Build();
         output?.WriteLine("[ORCH] ✓ IHost built");
 
-        // Create logger for orchestrator
-        this.Logger = _host.Services.GetRequiredService<ILoggerFactory>()
-            .CreateLogger("PerformanceTester.Orchestration.Internal.TestOrchestrationModule");
-
         output?.WriteLine("[ORCH] ✅ Orchestration IHost creation complete");
     }
 
     /// <summary>
-    /// Builds phase delegates and runs the full test orchestration.
-    /// Wraps TestOrchestrationModule.BuildDependencies() + TestOrchestrationModule.RunTestAsync().
+    /// Runs the test through the slice's <see cref="Orchestrator"/>.
     /// </summary>
-    private static readonly ReportPhaseProgressDelegate NoOpProgress = static (_) => { };
-
     public Task<Result<TestReport, TestRunError>> RunTestAsync(
         TestConfiguration config,
-        ReportPhaseProgressDelegate? progress = null,
+        Action<TestRunProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         if (_host == null)
@@ -83,8 +69,8 @@ public sealed class Orchestration : IDisposable
             throw new InvalidOperationException("Host not initialized");
         }
 
-        var runTest = _host.Services.GetRequiredService<RunPerformanceTestDelegate>();
-        return runTest(_host.Services, config, progress ?? NoOpProgress, Logger, cancellationToken);
+        var orchestrator = _host.Services.GetRequiredService<Orchestrator>();
+        return orchestrator.RunAsync(config, progress ?? (_ => { }), cancellationToken);
     }
 
     /// <summary>

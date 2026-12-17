@@ -1,5 +1,5 @@
 using JoanComasFdz.AssertingThat;
-using PerformanceTester.Orchestration;  // For TestPhase, PhaseState
+using PerformanceTester.IntegrationTesting.Progress;
 using PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
@@ -50,13 +50,13 @@ public sealed class OrchestratorCompleteWorkflowTests(ITestOutputHelper output)
                 .Build();
 
             // Arrange: Create phase awaiter for deterministic phase tracking
-            var phaseAwaiter = new PhaseAwaiter();
+            var progress = new ProgressRecorder<TestRunProgress>();
 
             // ====================================================================
             // ACT
             // ====================================================================
 
-            var result = await System.Orchestration.RunTestAsync(config, progress: phaseAwaiter.Report);
+            var result = await System.Orchestration.RunTestAsync(config, progress: progress.Report);
             Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
             var report = result.SuccessValue;
 
@@ -128,19 +128,19 @@ public sealed class OrchestratorCompleteWorkflowTests(ITestOutputHelper output)
             // ====================================================================
 
             // Verify all phases completed in correct order
-            phaseAwaiter.AssertPhasesReceivedInOrder(
-                (TestPhase.Setup, PhaseState.Starting),
-                (TestPhase.Setup, PhaseState.Completed),
-                (TestPhase.Warmup, PhaseState.Starting),
-                (TestPhase.Warmup, PhaseState.Completed),
-                (TestPhase.EventTest, PhaseState.Starting),
-                (TestPhase.EventTest, PhaseState.Completed),
-                (TestPhase.ApiTest, PhaseState.Starting),
-                (TestPhase.ApiTest, PhaseState.Completed),
-                (TestPhase.Teardown, PhaseState.Starting),
-                (TestPhase.Teardown, PhaseState.Completed),
-                (TestPhase.Reporting, PhaseState.Starting),
-                (TestPhase.Reporting, PhaseState.Completed));
+            Asserting.That(progress).ReportedPhasesInOrder(
+                (TestPhase.Setup, PhaseEvent.Started),
+                (TestPhase.Setup, PhaseEvent.Completed),
+                (TestPhase.Warmup, PhaseEvent.Started),
+                (TestPhase.Warmup, PhaseEvent.Completed),
+                (TestPhase.EventTest, PhaseEvent.Started),
+                (TestPhase.EventTest, PhaseEvent.Completed),
+                (TestPhase.ApiTest, PhaseEvent.Started),
+                (TestPhase.ApiTest, PhaseEvent.Completed),
+                (TestPhase.Teardown, PhaseEvent.Started),
+                (TestPhase.Teardown, PhaseEvent.Completed),
+                (TestPhase.Reporting, PhaseEvent.Started),
+                (TestPhase.Reporting, PhaseEvent.Completed));
 
             // Verify API metrics collected
             Assert.True(report.Results.Phase3Api.TotalRequests > 0,

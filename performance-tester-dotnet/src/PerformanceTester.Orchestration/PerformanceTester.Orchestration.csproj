@@ -10,6 +10,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="PerformanceTester.Orchestration.IntegrationTests" />
     <InternalsVisibleTo Include="performance-tester" />
+    <InternalsVisibleTo Include="PerformanceTester.Orchestration.Tests" />
   </ItemGroup>
 
   <ItemGroup>

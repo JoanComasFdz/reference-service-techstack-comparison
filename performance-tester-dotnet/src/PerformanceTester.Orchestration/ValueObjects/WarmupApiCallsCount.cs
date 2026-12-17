@@ -14,8 +14,6 @@ public sealed record WarmupApiCallsCount : NonNegativeInt
     /// Creates a <see cref="WarmupApiCallsCount"/> from a raw integer.
     /// Returns Failure if the value is negative.
     /// </summary>
-    public static Result<WarmupApiCallsCount, string> Create(int value) =>
-        Create(value, "Warmup API call count", v => new WarmupApiCallsCount(v));
-
-    public static WarmupApiCallsCount FromInt(int value) => new(value);
+    public static Result<WarmupApiCallsCount, string> Parse(int value) =>
+        Parse(value, "Warmup API call count", v => new WarmupApiCallsCount(v));
 }

@@ -9,7 +9,7 @@ namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 /// <summary>
 /// System under test for Orchestration integration tests.
 /// Provides access to:
-/// - Orchestration facade (wraps TestOrchestrationModule)
+/// - Orchestration facade (runs the Orchestrator)
 /// - ConfigurableReferenceService (bi-directional mock service for testing)
 /// - IEventConsumer (direct access for testing consumer timeout behavior)
 /// - Infrastructure helpers (PostgreSQL, RabbitMQ)
@@ -22,7 +22,7 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
     /// </summary>
     public const string IntegrationTestDatabaseName = "dotnet9aot_perftest_integrationtest_db";
 
-    public Orchestration Orchestration { get; private set; } = null!;
+    public OrchestrationFacade Orchestration { get; private set; } = null!;
     public ConfigurableReferenceService ConfigurableReferenceService { get; private set; } = null!;
 
     protected override async Task InitializeSystemAsync()
@@ -52,7 +52,7 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
         base.Output?.WriteLine("[INIT] Creating Orchestration (IHost)...");
         var rabbitMqContainerName = RabbitMqContainerName.Parse("performance-tester-rabbitmq").OrThrow();
         var postgresContainerName = PostgresContainerName.Parse("performance-tester-postgres").OrThrow();
-        this.Orchestration = new Orchestration(
+        this.Orchestration = new OrchestrationFacade(
             postgresConnectionString: base.PostgreSQL.ConnectionString,
             rabbitMqConnectionString: base.RabbitMQ.ConnectionString,
             rabbitMqContainerName: rabbitMqContainerName,

@@ -70,7 +70,7 @@ This project follows **Vertical Slice Architecture** rather than traditional lay
 ### Solution Structure
 
 ```
-PerformanceTester.sln (32 projects)
+PerformanceTester.sln (33 projects)
 │
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
@@ -110,7 +110,8 @@ PerformanceTester.sln (32 projects)
 │
 ├── Phase 4: Orchestration
 │   ├── PerformanceTester.Orchestration/           # Test workflow coordination
-│   └── PerformanceTester.Orchestration.IntegrationTests/
+│   ├── PerformanceTester.Orchestration.IntegrationTests/
+│   └── PerformanceTester.Orchestration.Tests/        # Unit tests for its pure functions
 │
 └── Phase 5: CLI
     ├── PerformanceTester.Cli/                     # Command-line interface (test + compare)
@@ -157,7 +158,7 @@ All phases (0–5) are complete. The architecture is being migrated from named d
 | SystemMonitoring | System-wide CPU and memory (`SystemMetrics`), from `/proc` or the Windows host | class (`SystemMonitor`) | yes |
 | ApiLoadTesting | k6 load test (`ApiLoadTestResult`), aborted after consecutive failures | class (`ApiLoadTester`) | yes |
 | Reporting | JSON reports, PNG charts, Markdown comparison, system info | classes (`ReportGenerator`, `ChartGenerator`, `ComparisonReportGenerator`, `TestReportLoader`) and `ISystemInfoDetector` (Linux and Windows) | no |
-| Orchestration | The test run: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting (`TestConfiguration`, `TestReport`) | delegate (`RunPerformanceTestDelegate`) | no |
+| Orchestration | The test run: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting (`TestConfiguration`, `TestRunProgress`, `TestReport`) | class (`Orchestrator`) | yes |
 | Cli | `test` and `compare` commands; `Cli.E2E` runs the real CLI against a fake service (rules: `src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md`) | executable | n/a |
 
 Behaviour worth knowing:

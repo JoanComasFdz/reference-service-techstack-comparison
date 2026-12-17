@@ -11,7 +11,7 @@ public partial record DurationValue
     [GeneratedRegex(@"^(\d+)([smh])$", RegexOptions.Compiled)]
     private static partial Regex DurationPattern();
 
-    protected static Result<T, string> Create<T>(string duration, string displayName, Func<TimeSpan, T> factory)
+    protected static Result<T, string> Parse<T>(string duration, string displayName, Func<TimeSpan, T> factory)
         where T : DurationValue
     {
         if (string.IsNullOrWhiteSpace(duration))
@@ -30,14 +30,15 @@ public partial record DurationValue
         var value = int.Parse(match.Groups[1].Value);
         var unit = match.Groups[2].Value;
 
-        return unit switch
+        // The pattern only matches s, m or h.
+        var time = unit switch
         {
-            "s" => new Result<T, string>.Success(factory(TimeSpan.FromSeconds(value))),
-            "m" => new Result<T, string>.Success(factory(TimeSpan.FromMinutes(value))),
-            "h" => new Result<T, string>.Success(factory(TimeSpan.FromHours(value))),
-            _ => new Result<T, string>.Failure(
-                $"Invalid {displayName} format: '{duration}'. Expected format: <number><unit> (e.g., 30s, 5m, 2h)")
+            "s" => TimeSpan.FromSeconds(value),
+            "m" => TimeSpan.FromMinutes(value),
+            _ => TimeSpan.FromHours(value),
         };
+        var parsed = factory(time);
+        return new Result<T, string>.Success(parsed);
     }
 
     // Sealed: a derived record would otherwise print itself as "Name { Value = … }".

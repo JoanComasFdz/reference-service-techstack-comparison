@@ -11,11 +11,6 @@ public sealed record MaxConsecutiveFailures : NonNegativeInt
 {
     private MaxConsecutiveFailures(int value) : base(value) { }
 
-    public static Result<MaxConsecutiveFailures, string> Create(int value) =>
-        Create(value, "Max consecutive API failures", v => new MaxConsecutiveFailures(v));
-
-    /// <summary>
-    /// Bypass validation for trusted sources (e.g., default values).
-    /// </summary>
-    public static MaxConsecutiveFailures FromInt(int value) => new(value);
+    public static Result<MaxConsecutiveFailures, string> Parse(int value) =>
+        Parse(value, "Max consecutive API failures", v => new MaxConsecutiveFailures(v));
 }

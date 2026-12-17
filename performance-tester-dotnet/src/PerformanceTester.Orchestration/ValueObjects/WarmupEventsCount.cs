@@ -11,8 +11,6 @@ public sealed record WarmupEventsCount : EventCount
 {
     private WarmupEventsCount(int value) : base(value) { }
 
-    public static new Result<WarmupEventsCount, string> Create(int value) =>
-        Create(value, "Warmup event count", v => new WarmupEventsCount(v));
-
-    public static WarmupEventsCount FromInt(int value) => new(value);
+    public static Result<WarmupEventsCount, string> Parse(int value) =>
+        Parse(value, "Warmup event count", v => new WarmupEventsCount(v));
 }

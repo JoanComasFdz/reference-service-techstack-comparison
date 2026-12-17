@@ -67,6 +67,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PerformanceTester.EventCons
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PerformanceTester.ApiLoadTesting.Tests", "PerformanceTester.ApiLoadTesting.Tests\PerformanceTester.ApiLoadTesting.Tests.csproj", "{22F2A6F7-1B4C-425C-AFFA-D7F9458A863C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PerformanceTester.Orchestration.Tests", "PerformanceTester.Orchestration.Tests\PerformanceTester.Orchestration.Tests.csproj", "{12D38894-0588-48DA-A864-F8E91FAC51A3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -461,6 +463,18 @@ Global
 		{22F2A6F7-1B4C-425C-AFFA-D7F9458A863C}.Release|x64.Build.0 = Release|Any CPU
 		{22F2A6F7-1B4C-425C-AFFA-D7F9458A863C}.Release|x86.ActiveCfg = Release|Any CPU
 		{22F2A6F7-1B4C-425C-AFFA-D7F9458A863C}.Release|x86.Build.0 = Release|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Debug|x64.Build.0 = Debug|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Debug|x86.Build.0 = Debug|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Release|x64.ActiveCfg = Release|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Release|x64.Build.0 = Release|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Release|x86.ActiveCfg = Release|Any CPU
+		{12D38894-0588-48DA-A864-F8E91FAC51A3}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

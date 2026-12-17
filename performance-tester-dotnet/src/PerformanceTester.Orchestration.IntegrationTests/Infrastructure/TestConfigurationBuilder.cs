@@ -109,23 +109,33 @@ public class TestConfigurationBuilder
     {
         var rabbitMqContainerName = RabbitMqContainerName.Parse(_rabbitMqContainerName).OrThrow();
         var postgresContainerName = PostgresContainerName.Parse(_postgresContainerName).OrThrow();
+        var eventCount = EventCount.Create(_eventCount).OrThrow();
+        var apiDuration = ApiDuration.Parse(Seconds(_apiDuration)).OrThrow();
+        var apiWorkers = WorkerCount.Parse(_apiWorkers).OrThrow();
+        var servicePort = Port.Create(_servicePort).OrThrow();
+        var databaseName = DatabaseName.Create(_databaseName).OrThrow();
+        var inactivityTimeout = InactivityTimeout.Parse(Seconds(_inactivityTimeout)).OrThrow();
+        var warmupEventCount = WarmupEventsCount.Parse(_warmupEventCount).OrThrow();
+        var warmupApiCallCount = WarmupApiCallsCount.Parse(_warmupApiCallCount).OrThrow();
+        var warmupInactivityTimeout = InactivityTimeout.Parse(Seconds(_warmupInactivityTimeout)).OrThrow();
+        var resultsFolder = ResultsOutputFolder.Create(_resultsFolder).OrThrow();
+        var maxConsecutiveApiFailures = MaxConsecutiveFailures.Parse(_maxConsecutiveApiFailures).OrThrow();
         return new TestConfiguration(
-            EventCount: Unwrap(EventCount.Create(_eventCount)),
-            ApiDuration: ApiDuration.FromTimeSpan(_apiDuration),
-            ApiWorkers: Unwrap(WorkerCount.Create(_apiWorkers)),
-            ServicePort: Port.Create(_servicePort).OrThrow(),
-            DatabaseName: DatabaseName.Create(_databaseName).OrThrow(),
-            InactivityTimeout: InactivityTimeout.FromTimeSpan(_inactivityTimeout),
-            WarmupEventCount: WarmupEventsCount.FromInt(_warmupEventCount),
-            WarmupApiCallCount: WarmupApiCallsCount.FromInt(_warmupApiCallCount),
-            WarmupInactivityTimeout: InactivityTimeout.FromTimeSpan(_warmupInactivityTimeout),
-            ResultsFolder: ResultsOutputFolder.FromString(_resultsFolder),
+            EventCount: eventCount,
+            ApiDuration: apiDuration,
+            ApiWorkers: apiWorkers,
+            ServicePort: servicePort,
+            DatabaseName: databaseName,
+            InactivityTimeout: inactivityTimeout,
+            WarmupEventCount: warmupEventCount,
+            WarmupApiCallCount: warmupApiCallCount,
+            WarmupInactivityTimeout: warmupInactivityTimeout,
+            ResultsFolder: resultsFolder,
             RabbitMqContainerName: rabbitMqContainerName,
             PostgresContainerName: postgresContainerName,
-            MaxConsecutiveApiFailures: MaxConsecutiveFailures.FromInt(_maxConsecutiveApiFailures));
+            MaxConsecutiveApiFailures: maxConsecutiveApiFailures);
     }
 
-    private static T Unwrap<T, TError>(Result<T, TError> result) => result.Match(
-            success: s => s.Value,
-            failure: f => throw new ArgumentException($"Invalid test value: {f.Error}"));
+    /// <summary>The duration as the CLI takes it, in whole seconds (<c>30s</c>).</summary>
+    private static string Seconds(TimeSpan duration) => $"{(long)duration.TotalSeconds}s";
 }

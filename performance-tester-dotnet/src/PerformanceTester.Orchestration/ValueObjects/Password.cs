@@ -7,9 +7,7 @@ public sealed record Password : NonEmptyString
 {
     private Password(string value) : base(value) { }
 
-    public static Result<Password, string> Create(string value) => Create(value, "Password", v => new Password(v));
-
-    public static Password FromString(string value) => new(value);
+    public static Result<Password, string> Parse(string value) => Parse(value, "Password", v => new Password(v));
 
     /// <summary>Never expose password in logs or ToString().</summary>
     protected override string Shown => "***";

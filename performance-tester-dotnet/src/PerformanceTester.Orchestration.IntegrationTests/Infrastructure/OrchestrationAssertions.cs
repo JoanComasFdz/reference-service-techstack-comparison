@@ -1,4 +1,5 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.IntegrationTesting.Progress;
 using PerformanceTester.Reporting;
 using Xunit;
 
@@ -79,5 +80,32 @@ public static class OrchestrationAssertions
 
         Assert.InRange(actualDuration, minDuration, maxDuration);
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Asserts that <paramref name="expected"/> was reported in this order, other reports allowed in between.
+    /// </summary>
+    public static AssertingThat<ProgressRecorder<TestRunProgress>> ReportedPhasesInOrder(
+        this AssertingThat<ProgressRecorder<TestRunProgress>> assertingThat,
+        params (TestPhase Phase, PhaseEvent Event)[] expected)
+    {
+        var received = assertingThat.InstanceToAssert.Received;
+        var events = string.Join(", ", TestRunProgressQueries.PhaseEvents(received).Select(e => $"{e.Phase}/{e.Event}"));
+        Assert.True(
+            TestRunProgressQueries.ReportedInOrder(received, expected),
+            $"Expected [{string.Join(", ", expected.Select(e => $"{e.Phase}/{e.Event}"))}] in order, but received: [{events}]");
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that <paramref name="phase"/> was reported failed.
+    /// </summary>
+    public static AssertingThat<ProgressRecorder<TestRunProgress>> ReportedPhaseFailed(
+        this AssertingThat<ProgressRecorder<TestRunProgress>> assertingThat,
+        TestPhase phase)
+    {
+        var received = assertingThat.InstanceToAssert.Received;
+        Assert.Contains((phase, PhaseEvent.Failed), TestRunProgressQueries.PhaseEvents(received));
+        return assertingThat;
     }
 }

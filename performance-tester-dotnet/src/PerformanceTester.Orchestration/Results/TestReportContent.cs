@@ -2,20 +2,30 @@ using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.Infrastructure.ValueObjects;
-using PerformanceTester.Orchestration;
+using PerformanceTester.Orchestration.Run;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.SystemMonitoring;
 
-namespace PerformanceTester.Orchestration.Internal;
+namespace PerformanceTester.Orchestration.Results;
 
 /// <summary>
-/// Transforms raw TestResult and collected metrics into the final TestReport.
+/// The report's content, from what the run measured and the samples the monitors collected. Times become seconds since
+/// the run started.
 /// </summary>
-internal static class TestReportBuilder
+internal static class TestReportContent
 {
+    private const string Exchange = "referenceservice.comparison";
+    private const string ConsumerQueue = "instrument-status-changed";
+    private const string PublishEventType = "com.referenceservice.instrument.status.changed";
+    private const string ConsumeEventType = "com.referenceservice.instrumentstatus.kpi.updated";
+    private const int ShortContainerIdLength = 12;
+
+    /// <summary>
+    /// The report for <paramref name="run"/>.
+    /// </summary>
     public static TestReport Build(
-        TestResult testResult,
+        RunResult run,
         TestConfiguration config,
         IReadOnlyCollection<EventThroughputSample> throughputSamples,
         IReadOnlyCollection<ProcessMetrics> processMetrics,
@@ -24,150 +34,182 @@ internal static class TestReportBuilder
         IReadOnlyCollection<DockerMetrics> postgresMetrics,
         SystemInfo systemInfo)
     {
-        // Calculate phase durations
-        var warmupDuration = testResult.WarmupEndTime - testResult.WarmupStartTime;
-        var eventTestDuration = testResult.EventTestEndTime - testResult.EventTestStartTime;
-        var apiTestDuration = testResult.ApiTestEndTime - testResult.ApiTestStartTime;
-        var totalDuration = testResult.TestEndTime - testResult.TestStartTime;
-
-        // Get process name from first sample
-        var serviceName = processMetrics.FirstOrDefault()?.ProcessName.Value ?? "unknown";
-
-        // Calculate elapsed times from test start
-        var testStartTime = testResult.TestStartTime;
-        var eventTestElapsedStart = (testResult.EventTestStartTime - testStartTime).TotalSeconds;
-        var phase1Start = eventTestElapsedStart;  // Publisher starts when event test starts
-        var phase1End = eventTestElapsedStart + testResult.PublishMetrics.Duration.TotalSeconds;  // Publisher completes after its duration
-        var phase2Start = eventTestElapsedStart;  // Consumer starts concurrently with publisher
-        var phase2End = (testResult.EventTestEndTime - testStartTime).TotalSeconds;
-        var phase3Start = (testResult.ApiTestStartTime - testStartTime).TotalSeconds;
-        var phase3End = (testResult.ApiTestEndTime - testStartTime).TotalSeconds;
-
-        // Convert metrics to report sample formats
-        var processResourceSamples = processMetrics.Select(m => new ProcessResourceSample
-        {
-            Timestamp = m.Timestamp.UtcDateTime,
-            ElapsedSeconds = (m.Timestamp - testStartTime).TotalSeconds,
-            CpuPercent = m.CpuPercent.Value,
-            MemoryRssMb = m.MemoryMB.Value,
-            Threads = m.ThreadCount.Value
-        }).ToList();
-
-        var rabbitMqResourceSamples = rabbitMqMetrics.Select(m => new ContainerResourceSample
-        {
-            Timestamp = m.Timestamp,
-            ElapsedSeconds = (m.Timestamp - testStartTime).TotalSeconds,
-            CpuPercent = m.CpuPercent.Value,
-            MemoryMb = m.MemoryMB.Value
-        }).ToList();
-
-        var postgresResourceSamples = postgresMetrics.Select(m => new ContainerResourceSample
-        {
-            Timestamp = m.Timestamp,
-            ElapsedSeconds = (m.Timestamp - testStartTime).TotalSeconds,
-            CpuPercent = m.CpuPercent.Value,
-            MemoryMb = m.MemoryMB.Value
-        }).ToList();
-
-        // Convert system metrics to SystemResourceSample
-        var systemResourceSamples = systemMetrics.Select(m => new SystemResourceSample
-        {
-            Timestamp = m.Timestamp.UtcDateTime,
-            ElapsedSeconds = (m.Timestamp - testStartTime).TotalSeconds,
-            CpuPercent = m.CpuPercent,
-            MemoryUsedMb = m.MemoryUsedMb,
-            MemoryTotalMb = m.MemoryTotalMb,
-            MemoryPercent = m.MemoryPercent
-        }).ToList();
-
-        // Convert event throughput samples
-        var eventThroughputSamples = throughputSamples.Select(s => new Reporting.ThroughputMetricSample
-        {
-            Timestamp = s.Timestamp.UtcDateTime,
-            ElapsedSeconds = (s.Timestamp - testResult.TestStartTime).TotalSeconds,
-            Rate = s.ThroughputEventsPerSecond,
-            CumulativeCount = s.CumulativeEventCount
-        }).ToList();
-
-        // Convert API throughput samples
-        var apiThroughputSamples = testResult.ApiLoadTestResult.ThroughputSamples.Select(s => new Reporting.ThroughputMetricSample
-        {
-            Timestamp = s.Timestamp.UtcDateTime,
-            ElapsedSeconds = (s.Timestamp - testResult.TestStartTime).TotalSeconds,
-            Rate = s.RequestsPerSecond,
-            CumulativeCount = s.CumulativeRequestCount
-        }).ToList();
-
+        var start = run.TestStartTime;
+        var totalDuration = run.TestEndTime - start;
+        var phaseTimestamps = PhaseTimestampsOf(run);
+        var monitoredProcess = MonitoredProcessOf(run, config, processMetrics);
+        var configuration = ConfigurationOf(config);
+        var results = ResultsOf(run, config);
         return new TestReport
         {
-            TestDate = testResult.TestStartTime,
+            TestDate = start,
             TotalRuntimeSeconds = totalDuration.TotalSeconds,
-            PhaseTimestamps = new PhaseTimestamps
-            {
-                Phase1Start = phase1Start,
-                Phase1End = phase1End,
-                Phase2Start = phase2Start,
-                Phase2End = phase2End,
-                Phase3Start = phase3Start,
-                Phase3End = phase3End
-            },
-            MonitoredProcess = new MonitoredProcess
-            {
-                Name = serviceName,
-                Pid = testResult.ServiceProcessId.Value,
-                Port = config.ServicePort.Value
-            },
+            PhaseTimestamps = phaseTimestamps,
+            MonitoredProcess = monitoredProcess,
             System = systemInfo,
-            Configuration = new Reporting.TestConfiguration
-            {
-                NumEvents = config.EventCount.Value,
-                ApiDuration = config.ApiDuration.Value.TotalHours >= 1
-                    ? $"{(int)config.ApiDuration.Value.TotalHours}h"
-                    : config.ApiDuration.Value.TotalMinutes >= 1
-                        ? $"{(int)config.ApiDuration.Value.TotalMinutes}m"
-                        : $"{(int)config.ApiDuration.Value.TotalSeconds}s",
-                ApiConcurrentWorkers = config.ApiWorkers.Value,
-                RabbitmqExchange = "referenceservice.comparison",
-                ConsumerQueue = "instrument-status-changed",
-                ApiEndpoint = config.ApiUrl.Value,
-                PublishEventType = "com.referenceservice.instrument.status.changed",
-                ConsumeEventType = "com.referenceservice.instrumentstatus.kpi.updated"
-            },
-            Results = new TestResults
-            {
-                Phase1Publish = new PublishResults
-                {
-                    DurationSeconds = testResult.PublishMetrics.Duration.TotalSeconds,
-                    ThroughputEventsPerSec = testResult.PublishMetrics.EventsPerSecond.Value
-                },
-                Phase2Consume = new ConsumeResults
-                {
-                    DurationSeconds = eventTestDuration.TotalSeconds,
-                    ThroughputEventsPerSec = config.EventCount.Value / eventTestDuration.TotalSeconds
-                },
-                Phase3Api = new ApiResults
-                {
-                    DurationSeconds = testResult.ApiLoadTestResult.TotalDuration.TotalSeconds,
-                    TotalRequests = testResult.ApiLoadTestResult.TotalRequests,
-                    ThroughputCallsPerSec = testResult.ApiLoadTestResult.RequestsPerSecond,
-                    SuccessCount = testResult.ApiLoadTestResult.TotalRequests - testResult.ApiLoadTestResult.FailedRequests,
-                    SuccessPercentage = ((testResult.ApiLoadTestResult.TotalRequests - testResult.ApiLoadTestResult.FailedRequests) / (double)testResult.ApiLoadTestResult.TotalRequests) * 100,
-                    ErrorCount = testResult.ApiLoadTestResult.FailedRequests,
-                    ErrorPercentage = (testResult.ApiLoadTestResult.FailedRequests / (double)testResult.ApiLoadTestResult.TotalRequests) * 100,
-                    WasAborted = testResult.ApiLoadTestResult.Outcome is ApiLoadTestOutcome.Aborted,
-                    AbortReason = testResult.ApiLoadTestResult.Outcome.Match<string?>(completed => null, aborted => aborted.Reason)
-                }
-            },
-            EventsThroughputSamples = eventThroughputSamples,
-            ApiThroughputSamples = apiThroughputSamples,
-            ProcessResourceSamples = processResourceSamples,
-            SystemResourceSamples = systemResourceSamples,
-            RabbitMqResourceSamples = rabbitMqResourceSamples,
-            PostgresResourceSamples = postgresResourceSamples,
+            Configuration = configuration,
+            Results = results,
+            EventsThroughputSamples = throughputSamples.Select(sample => EventSample(sample, start)).ToList(),
+            ApiThroughputSamples = run.ApiTest.Result.ThroughputSamples.Select(sample => ApiSample(sample, start)).ToList(),
+            ProcessResourceSamples = processMetrics.Select(metrics => ProcessSample(metrics, start)).ToList(),
+            SystemResourceSamples = systemMetrics.Select(metrics => SystemSample(metrics, start)).ToList(),
+            RabbitMqResourceSamples = rabbitMqMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
+            PostgresResourceSamples = postgresMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
             RabbitMqContainerInfo = ContainerInfoOf(config.RabbitMqContainerName, rabbitMqMetrics),
-            PostgresContainerInfo = ContainerInfoOf(config.PostgresContainerName, postgresMetrics)
+            PostgresContainerInfo = ContainerInfoOf(config.PostgresContainerName, postgresMetrics),
         };
     }
+
+    /// <summary>
+    /// <paramref name="duration"/> in the largest unit that divides it exactly: <c>2m</c>, <c>90s</c>, <c>1h</c>.
+    /// </summary>
+    public static string DurationText(TimeSpan duration)
+    {
+        var seconds = (long)duration.TotalSeconds;
+        return seconds switch
+        {
+            > 0 when seconds % 3600 == 0 => $"{seconds / 3600}h",
+            > 0 when seconds % 60 == 0 => $"{seconds / 60}m",
+            _ => $"{seconds}s",
+        };
+    }
+
+    /// <summary>
+    /// The share of <paramref name="part"/> in <paramref name="total"/>, in percent; zero when there is no total.
+    /// </summary>
+    public static double Percentage(int part, int total) => total > 0 ? part * 100.0 / total : 0;
+
+    /// <summary>
+    /// When the publisher (phase 1), the consumer (phase 2) and the API test (phase 3) ran, in seconds since the run
+    /// started. Publishing and consuming start together; publishing ends after its own duration.
+    /// </summary>
+    private static PhaseTimestamps PhaseTimestampsOf(RunResult run)
+    {
+        var start = run.TestStartTime;
+        var eventTestStart = (run.EventTest.Start - start).TotalSeconds;
+        return new PhaseTimestamps
+        {
+            Phase1Start = eventTestStart,
+            Phase1End = eventTestStart + run.EventTest.PublishMetrics.Duration.TotalSeconds,
+            Phase2Start = eventTestStart,
+            Phase2End = (run.EventTest.End - start).TotalSeconds,
+            Phase3Start = (run.ApiTest.Start - start).TotalSeconds,
+            Phase3End = (run.ApiTest.End - start).TotalSeconds,
+        };
+    }
+
+    /// <summary>The service: its name from the first process sample ("unknown" without one), its PID and port.</summary>
+    private static MonitoredProcess MonitoredProcessOf(RunResult run, TestConfiguration config, IReadOnlyCollection<ProcessMetrics> processMetrics)
+    {
+        var name = processMetrics.FirstOrDefault()?.ProcessName.Value ?? "unknown";
+        return new MonitoredProcess
+        {
+            Name = name,
+            Pid = run.ServiceProcessId.Value,
+            Port = config.ServicePort.Value,
+        };
+    }
+
+    private static Reporting.TestConfiguration ConfigurationOf(TestConfiguration config)
+    {
+        var apiDuration = DurationText(config.ApiDuration.Value);
+        return new Reporting.TestConfiguration
+        {
+            NumEvents = config.EventCount.Value,
+            ApiDuration = apiDuration,
+            ApiConcurrentWorkers = config.ApiWorkers.Value,
+            RabbitmqExchange = Exchange,
+            ConsumerQueue = ConsumerQueue,
+            ApiEndpoint = config.ApiUrl.Value,
+            PublishEventType = PublishEventType,
+            ConsumeEventType = ConsumeEventType,
+        };
+    }
+
+    private static TestResults ResultsOf(RunResult run, TestConfiguration config)
+    {
+        var publish = new PublishResults
+        {
+            DurationSeconds = run.EventTest.PublishMetrics.Duration.TotalSeconds,
+            ThroughputEventsPerSec = run.EventTest.PublishMetrics.EventsPerSecond.Value,
+        };
+        var consumeDuration = run.EventTest.End - run.EventTest.Start;
+        var consume = new ConsumeResults
+        {
+            DurationSeconds = consumeDuration.TotalSeconds,
+            ThroughputEventsPerSec = config.EventCount.Value / consumeDuration.TotalSeconds,
+        };
+        var api = ApiResultsOf(run.ApiTest.Result);
+        return new TestResults
+        {
+            Phase1Publish = publish,
+            Phase2Consume = consume,
+            Phase3Api = api,
+        };
+    }
+
+    private static ApiResults ApiResultsOf(ApiLoadTestResult result)
+    {
+        var successes = result.TotalRequests - result.FailedRequests;
+        var successPercentage = Percentage(successes, result.TotalRequests);
+        var errorPercentage = Percentage(result.FailedRequests, result.TotalRequests);
+        var abortReason = result.Outcome.Match<string?>(completed => null, aborted => aborted.Reason);
+        return new ApiResults
+        {
+            DurationSeconds = result.TotalDuration.TotalSeconds,
+            TotalRequests = result.TotalRequests,
+            ThroughputCallsPerSec = result.RequestsPerSecond,
+            SuccessCount = successes,
+            SuccessPercentage = successPercentage,
+            ErrorCount = result.FailedRequests,
+            ErrorPercentage = errorPercentage,
+            WasAborted = result.Outcome is ApiLoadTestOutcome.Aborted,
+            AbortReason = abortReason,
+        };
+    }
+
+    private static ThroughputMetricSample EventSample(EventThroughputSample sample, DateTime start) => new()
+    {
+        Timestamp = sample.Timestamp.UtcDateTime,
+        ElapsedSeconds = (sample.Timestamp - start).TotalSeconds,
+        Rate = sample.ThroughputEventsPerSecond,
+        CumulativeCount = sample.CumulativeEventCount,
+    };
+
+    private static ThroughputMetricSample ApiSample(ApiThroughputSample sample, DateTime start) => new()
+    {
+        Timestamp = sample.Timestamp.UtcDateTime,
+        ElapsedSeconds = (sample.Timestamp - start).TotalSeconds,
+        Rate = sample.RequestsPerSecond,
+        CumulativeCount = sample.CumulativeRequestCount,
+    };
+
+    private static ProcessResourceSample ProcessSample(ProcessMetrics metrics, DateTime start) => new()
+    {
+        Timestamp = metrics.Timestamp.UtcDateTime,
+        ElapsedSeconds = (metrics.Timestamp - start).TotalSeconds,
+        CpuPercent = metrics.CpuPercent.Value,
+        MemoryRssMb = metrics.MemoryMB.Value,
+        Threads = metrics.ThreadCount.Value,
+    };
+
+    private static SystemResourceSample SystemSample(SystemMetrics metrics, DateTime start) => new()
+    {
+        Timestamp = metrics.Timestamp.UtcDateTime,
+        ElapsedSeconds = (metrics.Timestamp - start).TotalSeconds,
+        CpuPercent = metrics.CpuPercent,
+        MemoryUsedMb = metrics.MemoryUsedMb,
+        MemoryTotalMb = metrics.MemoryTotalMb,
+        MemoryPercent = metrics.MemoryPercent,
+    };
+
+    private static ContainerResourceSample ContainerSample(DockerMetrics metrics, DateTime start) => new()
+    {
+        Timestamp = metrics.Timestamp,
+        ElapsedSeconds = (metrics.Timestamp - start).TotalSeconds,
+        CpuPercent = metrics.CpuPercent.Value,
+        MemoryMb = metrics.MemoryMB.Value,
+    };
 
     /// <summary>
     /// The monitored container: the name it was monitored by, and the short Docker id (as <c>docker ps</c> shows it)
@@ -175,12 +217,12 @@ internal static class TestReportBuilder
     /// </summary>
     private static ContainerInfo ContainerInfoOf(NonEmptyString containerName, IReadOnlyCollection<DockerMetrics> metrics)
     {
-        const int shortIdLength = 12;
         var id = metrics.FirstOrDefault()?.ContainerId.Value;
+        var shortId = id is null ? "unknown" : id[..Math.Min(ShortContainerIdLength, id.Length)];
         return new ContainerInfo
         {
             Name = containerName.Value,
-            Id = id is null ? "unknown" : id[..Math.Min(shortIdLength, id.Length)]
+            Id = shortId,
         };
     }
 }
