@@ -206,6 +206,7 @@ Behaviour worth knowing:
    - ✅ Provide DI extension method (`AddYourSlice()`)
    - ✅ Keep slice independent (no project references to other slices)
    - ✅ Shell classes gather, call pure static functions, and act; one type per file
+   - ✅ Add a `how-it-works.html` that explains the slice, linked from its README (see the project rules' Documentation section)
 
 ### Test Project Dependencies (Anti-Pattern Warning)
 

@@ -76,10 +76,10 @@ Found while writing this plan; each is fixed as part of the slice that contains 
 
 ## Migration order
 
-Each step is its own PR, with the build at zero warnings and all tests green.
+Each step is its own PR, with the build at zero warnings and all tests green. Each slice step also adds the slice's `how-it-works.html` (see [project-rules.md](../coding-guidelines/project-rules.md#documentation)).
 
-1. **Docs.** Adopt the baseline, write the project rules, remove the delegate and module guidelines, fix `CLAUDE.md`. (This PR.)
-2. **ProcessMonitoring (pilot).** Done. About 820 lines; consumed only by Orchestration and its own tests. Proves the slice shape.
+1. **Docs.** Adopt the baseline, write the project rules, remove the delegate and module guidelines, fix `CLAUDE.md`. Done (#9).
+2. **ProcessMonitoring (pilot).** Done, including the first `how-it-works.html`. About 820 lines; consumed only by Orchestration and its own tests. Proves the slice shape.
 3. **DockerMonitoring.** Split `ConnectionModule.cs` into `ConnectionState.cs`, `StreamEvent.cs` and a state-machine file. Same shell/core split as the pilot.
 4. **Infrastructure and EventPublishing.** Replace the boundary delegates with concrete classes.
 5. **EventConsuming, SystemMonitoring, ApiLoadTesting.** Replace the single-implementation interfaces with concrete classes.
