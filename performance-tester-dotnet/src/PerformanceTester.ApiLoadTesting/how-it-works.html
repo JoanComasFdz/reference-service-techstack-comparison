@@ -34,6 +34,7 @@
   h3 { font-size: 1.05rem; margin: 20px 0 6px; }
   p { margin: 8px 0; max-width: 72ch; }
   .lede { color: var(--muted); font-size: 1.05rem; }
+  a { color: var(--shell); }
   code { font: 0.88em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg);
     padding: 1px 5px; border-radius: 4px; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; }
@@ -207,7 +208,7 @@
 
 <h1>How ApiLoadTesting works</h1>
 <p class="lede">
-  After the event test, <code>ApiLoadTester</code> loads the service's <code>GET /kpi</code> endpoint with k6: virtual
+  After the event test, <code>ApiLoadTester</code> loads the service's <code>GET /kpi</code> endpoint with <a href="https://grafana.com/docs/k6/latest/" target="_blank" rel="noopener">k6</a>: virtual
   users call it in a loop for a set duration. The result says how many requests were made, how many failed, how long
   they took and how fast they went. This page shows a run step by step, how k6's output is read while it runs, the
   script, the summary and k6's exit codes. The animations are simulations written in this page; they do not run k6 or
