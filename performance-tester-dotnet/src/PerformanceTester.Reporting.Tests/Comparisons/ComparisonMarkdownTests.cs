@@ -14,7 +14,7 @@ public sealed class ComparisonMarkdownTests
         var first = Runs.Of("go", runtime: 30, cpu: 10);
         var later = first.TestDate.AddMinutes(5);
         var second = Runs.Of("rust", runtime: 20, cpu: 10) with { TestDate = later };
-        IReadOnlyList<TestReport> reports = [second, first];
+        var reports = Runs.ToCompare(second, first);
         var thai = CultureInfo.GetCultureInfo("th-TH");
 
         var fileName = Cultures.Under(thai, () => ComparisonMarkdown.FileName(reports));
@@ -24,7 +24,8 @@ public sealed class ComparisonMarkdownTests
     [Fact]
     public void Lines_ShouldHaveTheSectionsInOrder()
     {
-        IReadOnlyList<TestReport> reports = [Runs.Of("go", runtime: 30, cpu: 10)];
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var reports = Runs.ToCompare(go);
         string[] expected =
         [
             "# Test Results Comparison Report",
@@ -48,7 +49,9 @@ public sealed class ComparisonMarkdownTests
     [Fact]
     public void Lines_ShouldBeTheSameInEveryCulture()
     {
-        IReadOnlyList<TestReport> reports = [Runs.Of("go", runtime: 30.5, cpu: 10.25), Runs.Of("rust", runtime: 20.75, cpu: 4.5)];
+        var go = Runs.Of("go", runtime: 30.5, cpu: 10.25);
+        var rust = Runs.Of("rust", runtime: 20.75, cpu: 4.5);
+        var reports = Runs.ToCompare(go, rust);
         var invariant = Cultures.Under(CultureInfo.InvariantCulture, () => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
 
         var german = Cultures.Under(Cultures.German, () => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));

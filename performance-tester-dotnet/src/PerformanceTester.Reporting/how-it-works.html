@@ -440,7 +440,8 @@
 <h2>8. The comparison</h2>
 <p>
   The CLI's <code>compare</code> command reads every report in a results folder with <code>TestReportLoader</code>,
-  then asks <code>ComparisonReportGenerator</code> to write their Markdown comparison next to them, as
+  and parses them into a <code>ReportsToCompare</code>, which can't be empty: a folder without reports is told apart
+  there, once, and the CLI warns that there is nothing to compare. Then it asks <code>ComparisonReportGenerator</code> to write their Markdown comparison next to them, as
   <code>test-report-{latest run's date}-summary.md</code>. It has the format of the original Python tester's
   <code>compare_test_results.py</code>: the machine and the runs, six tables that rank the runs with medals, and the
   highlights.
@@ -465,7 +466,7 @@
     </select>
   </div>
   <div class="flow">
-    <span class="node station" id="cm-reports">3 × TestReport<small> from the loader</small></span><span class="arrowtxt">→</span>
+    <span class="node station" id="cm-reports">ReportsToCompare<small> 3 reports, never none</small></span><span class="arrowtxt">→</span>
     <span class="node station" id="cm-measure">Metrics.Measure<small> pure</small></span><span class="arrowtxt">→</span>
     <span class="node station" id="cm-runs">3 × RunMetrics<small> summaries, averages, peaks</small></span><span class="arrowtxt">→</span>
     <span class="node station" id="cm-lines">ComparisonMarkdown.Lines<small> pure: tables, medals, highlights</small></span><span class="arrowtxt">→</span>
@@ -547,6 +548,7 @@
   <tr><td><code>Comparisons/ComparisonMarkdown.cs</code></td><td><span class="pill pure">pure</span></td><td>The comparison's lines, section by section, and its file name.</td></tr>
   <tr><td><code>Comparisons/Metrics.cs</code>, <code>TestEnvironment.cs</code>, <code>Highlights.cs</code></td><td><span class="pill pure">pure</span></td><td>A run's numbers; the machine and runs section; the best run on six measures.</td></tr>
   <tr><td><code>Comparisons/Tables.cs</code>, <code>MarkdownTable.cs</code>, <code>Medals.cs</code>, <code>Formatting.cs</code></td><td><span class="pill pure">pure</span></td><td>The six tables as data; writing a table; the podium and its medals; numbers, dates and durations in the invariant culture.</td></tr>
+  <tr><td><code>ValueObjects/ReportsToCompare.cs</code></td><td><span class="pill data">data</span></td><td>The reports to compare: <code>Parse</code> fails when there is none, so the comparison never gets an empty list.</td></tr>
   <tr><td><code>Comparisons/RunMetrics.cs</code>, <code>Table.cs</code>, <code>Column.cs</code>, <code>Podium.cs</code></td><td><span class="pill data">data</span></td><td>A run's numbers; a table; a column (a union: shown as it is, or ranked); the best three values.</td></tr>
   <tr><td><code>Summaries/SampleStatistics.cs</code></td><td><span class="pill pure">pure</span></td><td>Averages, deviations, percentiles, the series' summaries.</td></tr>
 </table>

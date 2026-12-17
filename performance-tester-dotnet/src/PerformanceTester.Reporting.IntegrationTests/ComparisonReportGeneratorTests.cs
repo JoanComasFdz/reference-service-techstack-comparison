@@ -44,7 +44,8 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         {
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, reports);
+            var toCompare = reports.ToCompare();
+            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var outputPath = written.OrThrow();
 
             // Assert
@@ -122,7 +123,8 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         {
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, reports);
+            var toCompare = reports.ToCompare();
+            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var outputPath = written.OrThrow();
 
             // Assert
@@ -211,7 +213,8 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         {
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, reports);
+            var toCompare = reports.ToCompare();
+            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var outputPath = written.OrThrow();
 
             // Assert
@@ -273,7 +276,8 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         {
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, reports);
+            var toCompare = reports.ToCompare();
+            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var outputPath = written.OrThrow();
 
             // Assert
@@ -341,7 +345,8 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         {
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, reports);
+            var toCompare = reports.ToCompare();
+            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var outputPath = written.OrThrow();
 
             // Assert
@@ -418,7 +423,8 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         {
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, reports);
+            var toCompare = reports.ToCompare();
+            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var outputPath = written.OrThrow();
 
             // Assert
@@ -448,21 +454,6 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_WithEmptyReports_ThrowsArgumentException()
-    {
-        var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
-        try
-        {
-            var folder = System.FileSystem.SourceFolder(tempDir);
-            await Asserting.That(System.Reporting.ComparisonReportGenerator).ThrowsArgumentExceptionForNoReports(folder);
-        }
-        finally
-        {
-            System.FileSystem.CleanupTempDirectory(tempDir);
-        }
-    }
-
-    [Fact]
     public async Task GenerateComparisonReport_ShouldNameTheSummaryAfterTheLatestRun()
     {
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
@@ -476,8 +467,9 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         try
         {
             var folder = System.FileSystem.SourceFolder(tempDir);
+            var toCompare = reports.ToCompare();
             await Asserting.That(System.Reporting.ComparisonReportGenerator)
-                .WritesTheComparisonAs(folder, reports, "test-report-20261217_090507-summary.md");
+                .WritesTheComparisonAs(folder, toCompare, "test-report-20261217_090507-summary.md");
         }
         finally
         {
@@ -501,9 +493,10 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, rust);
             var folder = System.FileSystem.SourceFolder(tempDir);
             var loaded = (await System.Reporting.TestReportLoader.LoadFromFolderAsync(folder)).OrThrow();
+            var toCompare = loaded.ToCompare();
 
             await Asserting.That(System.Reporting.ComparisonReportGenerator)
-                .WritesTheComparisonAs(folder, loaded, "test-report-20261217_091007-summary.md");
+                .WritesTheComparisonAs(folder, toCompare, "test-report-20261217_091007-summary.md");
         }
         finally
         {
@@ -519,9 +512,10 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         var folder = System.FileSystem.SourceFolder(tempDir);
         Directory.Delete(tempDir);
         IReadOnlyList<TestReport> reports = [new TestReportBuilder().Build()];
+        var toCompare = reports.ToCompare();
 
         await Asserting.That(System.Reporting.ComparisonReportGenerator)
-            .FailsToWriteTheComparison(folder, reports, expectedReason: "Couldn't write the comparison");
+            .FailsToWriteTheComparison(folder, toCompare, expectedReason: "Couldn't write the comparison");
     }
 
     [Fact]
@@ -540,7 +534,8 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         {
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, reports);
+            var toCompare = reports.ToCompare();
+            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var outputPath = written.OrThrow();
 
             // Assert

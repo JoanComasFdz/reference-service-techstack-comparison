@@ -1,3 +1,5 @@
+using PerformanceTester.Reporting.ValueObjects;
+
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
@@ -9,17 +11,17 @@ internal static class TestEnvironment
     /// <summary>
     /// The section's lines. The machine is the first report's: every run is expected to be on the same one.
     /// </summary>
-    /// <param name="reports">The runs compared; at least one.</param>
+    /// <param name="reports">The runs compared.</param>
     /// <param name="runtimeVersion">The .NET version the comparison runs on.</param>
-    public static IReadOnlyList<string> Lines(IReadOnlyList<TestReport> reports, System.Version runtimeVersion)
+    public static IReadOnlyList<string> Lines(ReportsToCompare reports, System.Version runtimeVersion)
     {
-        var system = reports[0].System;
+        var system = reports.Value[0].System;
         var cores = Formatting.Count(system.Cpu.LogicalProcessors);
         var memory = Memory(system.Ram);
         var manufacturer = Manufacturer(system.Ram);
         var platform = $"- **Platform:** {system.Os} {system.OsRelease}".Trim();
         var storage = Storage(system);
-        var run = TestRun(reports);
+        var run = TestRun(reports.Value);
         return
         [
             "## Test Environment",

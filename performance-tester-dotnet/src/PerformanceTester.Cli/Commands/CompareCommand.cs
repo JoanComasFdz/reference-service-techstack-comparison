@@ -80,25 +80,38 @@ public static class CompareCommand
         }
     }
 
-    private static async Task<int> CompareAsync(
-        IReadOnlyList<TestReport> testReports,
+    private static Task<int> CompareAsync(
+        IReadOnlyList<TestReport> loaded,
         ResultsSourceFolder folder,
         ConsoleWriter consoleWriter,
         ComparisonReportGenerator comparisonGenerator,
         CancellationToken cancellationToken)
     {
-        if (testReports.Count == 0)
-        {
-            consoleWriter.WriteWarning($"No test report files found in: {folder.Value}");
-            consoleWriter.WriteLine("Run 'performance-tester test' first to generate reports.");
-            return 1;
-        }
+        var toCompare = ReportsToCompare.Parse(loaded);
+        return toCompare.Match(
+            success => WriteComparisonAsync(success.Value, folder, consoleWriter, comparisonGenerator, cancellationToken),
+            _ => Task.FromResult(NothingToCompare(folder, consoleWriter)));
+    }
 
-        consoleWriter.WriteInfo($"Loaded {testReports.Count} test report(s)");
+    private static async Task<int> WriteComparisonAsync(
+        ReportsToCompare testReports,
+        ResultsSourceFolder folder,
+        ConsoleWriter consoleWriter,
+        ComparisonReportGenerator comparisonGenerator,
+        CancellationToken cancellationToken)
+    {
+        consoleWriter.WriteInfo($"Loaded {testReports.Value.Count} test report(s)");
         var written = await comparisonGenerator.GenerateComparisonReportAsync(folder, testReports, cancellationToken);
         return written.Match(
             success => ComparisonSaved(success.Value, consoleWriter),
             failure => ComparisonUnwritable(failure.Error, consoleWriter));
+    }
+
+    private static int NothingToCompare(ResultsSourceFolder folder, ConsoleWriter consoleWriter)
+    {
+        consoleWriter.WriteWarning($"No test report files found in: {folder.Value}");
+        consoleWriter.WriteLine("Run 'performance-tester test' first to generate reports.");
+        return 1;
     }
 
     private static int ComparisonSaved(string path, ConsoleWriter consoleWriter)

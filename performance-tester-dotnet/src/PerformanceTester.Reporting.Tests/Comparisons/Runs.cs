@@ -1,4 +1,6 @@
+using PerformanceTester.Functional;
 using PerformanceTester.Reporting.Tests.Files;
+using PerformanceTester.Reporting.ValueObjects;
 
 namespace PerformanceTester.Reporting.Tests.Comparisons;
 
@@ -14,4 +16,9 @@ internal static class Runs
         IReadOnlyList<ProcessResourceSample> samples = [.. report.ProcessResourceSamples.Select(sample => sample with { CpuPercent = cpu })];
         return report with { MonitoredProcess = process, TotalRuntimeSeconds = runtime, ProcessResourceSamples = samples };
     }
+
+    /// <summary><paramref name="reports"/> as the reports to compare.</summary>
+    public static ReportsToCompare ToCompare(params TestReport[] reports) =>
+        // Every test passes at least one report.
+        ReportsToCompare.Parse(reports).OrThrow();
 }

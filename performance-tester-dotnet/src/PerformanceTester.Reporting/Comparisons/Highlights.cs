@@ -6,7 +6,7 @@ namespace PerformanceTester.Reporting.Comparisons;
 internal static class Highlights
 {
     /// <summary>The section's lines.</summary>
-    /// <param name="runs">The runs compared; at least one.</param>
+    /// <param name="runs">The runs compared, one per report in <see cref="ValueObjects.ReportsToCompare"/>, so at least one.</param>
     public static IReadOnlyList<string> Lines(IReadOnlyList<RunMetrics> runs)
     {
         var fastestEvents = Highest(runs, run => run.Events.AvgRate);

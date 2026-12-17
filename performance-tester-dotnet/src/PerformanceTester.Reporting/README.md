@@ -12,10 +12,11 @@ builder.Services.AddReporting();   // the system info detector for this platform
 var written = await reportGenerator.GenerateReportAsync(resultsFolder, testReport, ct);   // Result<Unit, string>
 var chart = await chartGenerator.GenerateChartAsync(resultsFolder, testReport, ct);      // Result<string, string>: the PNG's path
 var loaded = await reportLoader.LoadFromFolderAsync(sourceFolder, ct);                    // Result<IReadOnlyList<TestReport>, string>
-var compared = await comparisonGenerator.GenerateComparisonReportAsync(sourceFolder, reports, ct); // Result<string, string>: the .md's path
+var toCompare = ReportsToCompare.Parse(reports);                                          // Result<ReportsToCompare, string>: fails when there is none; reportsToCompare is its success value
+var compared = await comparisonGenerator.GenerateComparisonReportAsync(sourceFolder, reportsToCompare, ct); // Result<string, string>: the .md's path
 ```
 
-`TestReport` is built by Orchestration (`TestReportContent.Build`) from what the run measured. Writing fails, with the reason, when the folder or a file can't be written; loading fails when a report's file is missing or isn't valid, or the folder can't be read. No report in the folder is an empty list. Comparing fails when the file can't be written; comparing no reports is a bug in the caller and throws `ArgumentException` (the CLI checks first). `ResultsSourceFolder.Parse` checks that the folder exists.
+`TestReport` is built by Orchestration (`TestReportContent.Build`) from what the run measured. Writing fails, with the reason, when the folder or a file can't be written; loading fails when a report's file is missing or isn't valid, or the folder can't be read. No report in the folder is an empty list. Comparing takes a `ReportsToCompare`, which `Parse` builds only from at least one report: a folder with nothing to compare is told apart once, where the reports are read (the CLI warns), and the comparison can't be given none. Comparing fails when the file can't be written. `ResultsSourceFolder.Parse` checks that the folder exists.
 
 ## The report files
 
@@ -65,6 +66,6 @@ The root holds what consumers use; the rest is grouped by concept.
 | `Charts/` | `ChartContent`, `PhaseMarks`, `Legends` (pure: what the chart shows); `PanelDrawing`, `ChartImage` (draw it on new plots and encode the PNG); the content's data (`Chart`, `Panel`, `Series`, `AxisLabel`, `PhaseLine`, `PhaseLabel`, `ResourceColors`, `YAxis`) and the configuration (`ChartConfig`, `ChartColors`, …). |
 | `Comparisons/` | `ComparisonMarkdown`, `Metrics`, `Tables`, `MarkdownTable`, `Medals`, `TestEnvironment`, `Highlights`, `Formatting` (pure: the comparison's lines and file name); `RunMetrics`, `Table`, `Column` (a union), `Podium` (data). |
 | `SystemInfoDetection/` | Not migrated yet (step 7d). |
-| `ValueObjects/` | `ResultsOutputFolder`, `ResultsSourceFolder`. |
+| `ValueObjects/` | `ResultsOutputFolder`, `ResultsSourceFolder`, `ReportsToCompare`. |
 
 The pure code is unit-tested in `PerformanceTester.Reporting.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.Reporting.IntegrationTests`) write and read real files, check each file's format against the Python tester's (the contract tests), draw charts (also from reports read back) and generate comparisons (also from reports read back, and when the file can't be written).

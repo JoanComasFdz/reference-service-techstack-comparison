@@ -12,7 +12,7 @@ public sealed class TestEnvironmentTests
         var first = Runs.Of("go", runtime: 30, cpu: 10);
         var later = first.TestDate.AddSeconds(3665);
         var second = Runs.Of("rust", runtime: 20, cpu: 10) with { TestDate = later };
-        IReadOnlyList<TestReport> reports = [second, first];
+        var reports = Runs.ToCompare(second, first);
         string[] expected =
         [
             "## Test Environment",
@@ -49,7 +49,8 @@ public sealed class TestEnvironmentTests
             new DiskInfo { Name = "WD", Size = "500.0G", Type = "HDD" },
         ];
         var system = report.System with { WslVersion = "WSL2", OsRelease = "", Ram = ram, Disks = disks };
-        IReadOnlyList<TestReport> reports = [report with { System = system }];
+        var withSystem = report with { System = system };
+        var reports = Runs.ToCompare(withSystem);
         string[] expected =
         [
             "- **Total Memory:** 31.25 GB DDR5 @ 5200 MHz",

@@ -87,7 +87,7 @@ internal static class ReportingAssertions
     public static async Task WritesTheComparisonAs(
         this AssertingThat<ComparisonReportGenerator> assertingThat,
         ResultsSourceFolder folder,
-        IReadOnlyList<TestReport> reports,
+        ReportsToCompare reports,
         string expectedFileName)
     {
         var expectedPath = Path.Combine(folder.Value, expectedFileName);
@@ -95,7 +95,7 @@ internal static class ReportingAssertions
         var path = written.OrThrow();
         Assert.Equal(expectedPath, path);
         var markdown = await File.ReadAllTextAsync(path);
-        Assert.All(reports, report => Assert.Contains($"| {report.MonitoredProcess.Name} |", markdown));
+        Assert.All(reports.Value, report => Assert.Contains($"| {report.MonitoredProcess.Name} |", markdown));
     }
 
     /// <summary>
@@ -105,25 +105,11 @@ internal static class ReportingAssertions
     public static async Task FailsToWriteTheComparison(
         this AssertingThat<ComparisonReportGenerator> assertingThat,
         ResultsSourceFolder folder,
-        IReadOnlyList<TestReport> reports,
+        ReportsToCompare reports,
         string expectedReason)
     {
         var written = await assertingThat.InstanceToAssert.GenerateComparisonReportAsync(folder, reports);
         var failure = Assert.IsType<Result<string, string>.Failure>(written);
         Assert.Contains(expectedReason, failure.Error);
-    }
-
-    /// <summary>
-    /// Asserts that comparing no reports throws <see cref="ArgumentException"/>: there is nothing to compare, and the
-    /// caller checks it first.
-    /// </summary>
-    public static async Task ThrowsArgumentExceptionForNoReports(
-        this AssertingThat<ComparisonReportGenerator> assertingThat,
-        ResultsSourceFolder folder)
-    {
-        IReadOnlyList<TestReport> none = [];
-        var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => assertingThat.InstanceToAssert.GenerateComparisonReportAsync(folder, none));
-        Assert.Contains("cannot be empty", exception.Message);
     }
 }

@@ -9,7 +9,8 @@ namespace PerformanceTester.Reporting;
 /// ranking them with medals, and the highlights (<see cref="ComparisonMarkdown"/> decides its name and content).
 /// </summary>
 /// <remarks>
-/// The reports come from <see cref="TestReportLoader"/>. The comparison reads the clock and the .NET version, and
+/// The reports come from <see cref="TestReportLoader"/>, parsed into <see cref="ReportsToCompare"/> (at least one), so
+/// there is always something to compare. The comparison reads the clock and the .NET version, and
 /// passes them in.
 /// </remarks>
 public sealed class ComparisonReportGenerator
@@ -19,18 +20,11 @@ public sealed class ComparisonReportGenerator
     /// <c>test-report-{latest run's date}-summary.md</c>.
     /// </summary>
     /// <returns>The comparison's path; a failure, with the reason, when it can't be written.</returns>
-    /// <exception cref="ArgumentException">When <paramref name="testReports"/> is empty: there is nothing to compare,
-    /// and the caller checks it first.</exception>
     public async Task<Result<string, string>> GenerateComparisonReportAsync(
         ResultsSourceFolder sourceFolder,
-        IReadOnlyList<TestReport> testReports,
+        ReportsToCompare testReports,
         CancellationToken cancellationToken = default)
     {
-        if (testReports.Count == 0)
-        {
-            throw new ArgumentException("Test reports collection cannot be empty.", nameof(testReports));
-        }
-
         var generatedAt = DateTime.UtcNow;
         var lines = ComparisonMarkdown.Lines(testReports, generatedAt, Environment.Version);
         var fileName = ComparisonMarkdown.FileName(testReports);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using PerformanceTester.Reporting.ValueObjects;
 
 namespace PerformanceTester.Reporting.Comparisons;
 
@@ -13,21 +14,20 @@ internal static class ComparisonMarkdown
     /// The comparison's file name, next to the reports': <c>test-report-{yyyyMMdd_HHmmss}-summary.md</c>, with the
     /// date of the latest run.
     /// </summary>
-    /// <param name="reports">The runs compared; at least one.</param>
-    public static string FileName(IReadOnlyList<TestReport> reports)
+    public static string FileName(ReportsToCompare reports)
     {
-        var latest = reports.Max(report => report.TestDate);
+        var latest = reports.Value.Max(report => report.TestDate);
         var timestamp = latest.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
         return $"test-report-{timestamp}-summary.md";
     }
 
     /// <summary>The comparison's lines, the same in every culture.</summary>
-    /// <param name="reports">The runs compared; at least one.</param>
+    /// <param name="reports">The runs compared.</param>
     /// <param name="generatedAt">When the comparison is made (UTC).</param>
     /// <param name="runtimeVersion">The .NET version the comparison runs on.</param>
-    public static IReadOnlyList<string> Lines(IReadOnlyList<TestReport> reports, DateTime generatedAt, System.Version runtimeVersion)
+    public static IReadOnlyList<string> Lines(ReportsToCompare reports, DateTime generatedAt, System.Version runtimeVersion)
     {
-        var runs = reports.Select(Metrics.Measure).ToList();
+        var runs = reports.Value.Select(Metrics.Measure).ToList();
         var generated = Formatting.Date(generatedAt);
         var environment = TestEnvironment.Lines(reports, runtimeVersion);
         var overview = MarkdownTable.Lines(Tables.Runs, runs);
