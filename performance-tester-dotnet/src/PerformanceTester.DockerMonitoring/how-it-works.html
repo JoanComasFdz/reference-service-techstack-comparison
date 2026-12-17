@@ -422,8 +422,8 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
 </p>
 <div class="panel">
   <div class="controls">
-    <button id="bo-roll" class="primary">Draw new jitter</button>
-    <button id="bo-none">No jitter</button>
+    <button id="bo-roll" class="primary" aria-pressed="true">With jitter (draw again)</button>
+    <button id="bo-none" aria-pressed="false">No jitter</button>
     <span class="hint" id="bo-total"></span>
   </div>
   <div class="bars" id="bo-bars"></div>
@@ -798,6 +798,10 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
 
   // ---- Section 6: backoff ----
   function backoff(withJitter) {
+    $("bo-roll").classList.toggle("primary", withJitter);
+    $("bo-roll").setAttribute("aria-pressed", String(withJitter));
+    $("bo-none").classList.toggle("primary", !withJitter);
+    $("bo-none").setAttribute("aria-pressed", String(!withJitter));
     const bars = $("bo-bars");
     bars.innerHTML = "";
     let wait = INITIAL, total = 0;
@@ -821,7 +825,8 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
         requestAnimationFrame(() => requestAnimationFrame(() => { b.style.height = `${height}%`; }));
       }
     });
-    $("bo-total").textContent = `${MAX_ATTEMPTS} waits, ${total.toFixed(1)} s in all, then Failed (attempt 11 is not allowed)`;
+    const mode = withJitter ? "With random jitter" : "Without jitter";
+    $("bo-total").textContent = `${mode}: ${MAX_ATTEMPTS} waits, ${total.toFixed(1)} s in all, then Failed (attempt 11 is not allowed)`;
   }
   $("bo-roll").addEventListener("click", () => backoff(true));
   $("bo-none").addEventListener("click", () => backoff(false));
