@@ -9,39 +9,40 @@ This gives each block visual breathing room and makes the code scannable.
 
 ```csharp
 // ✅ Good - blank line after each block
-if (setupResult.IsFailure)
+if (_request.Task.IsCompleted)
 {
-    return Fail(TestPhase.Setup, setupResult.FailureError);
+    _logger.LogWarning("Monitoring already active for process {ProcessId}", processId);
+    return;
 }
 
-var serviceProcessId = setupResult.SuccessValue;
+var requested = new ProcessMonitorProgress.MonitoringRequested(processId);
+reportProgress(requested);
 
 try
 {
-    var warmupResult = await WarmupPhase.ExecuteAsync(...);
-
-    if (warmupResult.IsFailure)
-    {
-        return Fail(TestPhase.Warmup, warmupResult.FailureError);
-    }
-
-    var warmupEndTime = DateTime.UtcNow;
+    var process = OpenProcess(request.ProcessId);
+    await process.Match(
+        some => SampleAsync(some.Value, request, stoppingToken),
+        none => ReportProcessNotFound(request));
 }
 catch (Exception ex)
 {
-    logger.LogError(ex, "Unexpected error");
+    _logger.LogError(ex, "ProcessMonitor failed");
+    throw;
 }
 finally
 {
-    await Cleanup();
+    _firstSample.TrySetResult();
 }
 
 // ❌ Avoid - no blank line after closing brace
-if (setupResult.IsFailure)
+if (_request.Task.IsCompleted)
 {
-    return Fail(TestPhase.Setup, setupResult.FailureError);
+    return;
 }
-var serviceProcessId = setupResult.SuccessValue;
+var requested = new ProcessMonitorProgress.MonitoringRequested(processId);
 ```
+
+The blank line goes after the block, not inside a group of named values: a value and the line that uses it stay together (see [Arguments](../project-rules.md#arguments)).
 
 **Not enforced by `.editorconfig`** (no built-in rule). Enforced by convention and code review. Consider adding `StyleCop.Analyzers` (rule `SA1513`) if build-time enforcement is desired.

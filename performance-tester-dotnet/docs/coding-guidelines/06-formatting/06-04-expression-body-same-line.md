@@ -10,11 +10,9 @@ public override string ToString() => Value.ToString();
 var names = items.Select(x => x.Name);
 
 // ✅ Good - multi-param declaration with each param on its own line, expression on => line
-public static Result<EventCount, string> Parse(
-    int value,
-    int maxValue) => value is >= 1 and <= maxValue
-        ? new Success(new EventCount(value))
-        : new Failure($"Invalid (got: {value})");
+private static bool HasExtension(
+    string argument,
+    string extension) => argument.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
 
 // ✅ Good - when the expression is complex, open a block body instead
 public static Result<EventCount, string> Parse(int value)
@@ -24,7 +22,8 @@ public static Result<EventCount, string> Parse(int value)
         return new Failure($"Events must be between 1 and 1,000,000 (got: {value})");
     }
 
-    return new Success(new EventCount(value));
+    var count = new EventCount(value);
+    return new Success(count);
 }
 
 // ❌ Avoid - newline right after =>

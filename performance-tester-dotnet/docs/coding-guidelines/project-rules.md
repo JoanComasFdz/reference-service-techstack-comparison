@@ -112,6 +112,7 @@ Code reads top to bottom. An argument that builds or computes something has to b
 - **Where a match arm would break a rule,** move it into a small named method (`running => KeepSamplingFromBaseline(running)`).
 - **Enforced in review.** No analyzer checks it yet.
 
+## Formatting
 
 Enforced or checked through `.editorconfig` and `dotnet format`:
 
