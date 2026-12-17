@@ -207,7 +207,7 @@
 <!-- ============================================================ -->
 <h2>1. The big picture</h2>
 <p>
-  <code>AddSystemMonitoring</code> decides once where to read (<code>SystemSource</code>). <code>SystemMonitor</code> is
+  <code>AddSystemMonitoring</code> decides once, through <code>PlatformDetection</code>, where to read (<code>SystemSource</code>). <code>SystemMonitor</code> is
   a hosted service with a deferred start: it waits for <code>StartMonitoringAsync</code>, then runs its loop. Each turn,
   it reads the system, hands what it read to the pure <code>Sampler.Decide</code>, and carries out the actions it
   returns. The parsers that turn <code>/proc</code> text or PowerShell output into numbers are pure too.
@@ -398,7 +398,8 @@
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>SystemMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, runs the loop (read, <code>Sampler.Decide</code>, carry out), reads files and runs PowerShell, keeps the samples.</td></tr>
-  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSystemMonitoring</code>: detects the container and WSL2, finds PowerShell, chooses the source.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSystemMonitoring</code>: parses the interval, asks <code>PlatformDetection</code> where to read, registers <code>SystemMonitor</code>.</td></tr>
+  <tr><td><code>Platform/PlatformDetection.cs</code>, <code>DetectedPlatform.cs</code></td><td><span class="pill shell">shell</span> <span class="pill data">data</span></td><td>Runs once at registration: detects the container and WSL2, finds PowerShell, chooses the source.</td></tr>
   <tr><td><code>Sampling/Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table. <code>ToMetrics</code>: a sample from a reading.</td></tr>
   <tr><td><code>Sampling/CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings of the counters.</td></tr>
   <tr><td><code>Sampling/SamplerState.cs</code>, <code>Observation.cs</code>, <code>SamplerStep.cs</code>, <code>SamplerAction.cs</code></td><td><span class="pill data">data</span></td><td>The state machine's unions.</td></tr>

@@ -52,8 +52,8 @@ The root holds what consumers use; the rest is grouped by concept.
 |---|---|
 | `SystemMonitor.cs` | Shell: the hosted service. Waits for the request, then runs the loop: observe what the state calls for (read `/proc`, or run the PowerShell queries), call `Sampler.Decide`, carry out the actions. |
 | `SystemMetrics.cs`, `SystemMonitorProgress.cs` | Public data: one sample, and the progress events. |
-| `ServiceCollectionExtensions.cs` | `AddSystemMonitoring(samplingInterval)`: detects WSL2 and the container, finds PowerShell, chooses the source. |
-| `Platform/` | `SystemSource` (union: `/proc` or the Windows host), `PlatformSignals` (pure: what `/proc/version` and `/proc/1/cgroup` say). |
+| `ServiceCollectionExtensions.cs` | `AddSystemMonitoring(samplingInterval)`: parses the interval, asks `PlatformDetection` where to read, registers `SystemMonitor`. |
+| `Platform/` | `PlatformDetection` (shell, at registration: detects the container and WSL2, finds PowerShell, chooses the source) and its result `DetectedPlatform`; `SystemSource` (union: `/proc` or the Windows host), `PlatformSignals` (pure: what `/proc/version` and `/proc/1/cgroup` say). |
 | `Reading/` | Pure parsers: `ProcStat` (CPU counters), `ProcMeminfo` (memory), `WindowsQueries` (the commands and their output). Records: `CpuCounters`, `MemoryUsage`; union `CpuReading` (counters or a load). |
 | `Sampling/` | The sampler state machine. `Sampler` (pure: the whole decision table) and `CpuUsage` (pure: the CPU formula); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions. |
 | `ValueObjects/` | `SampleCount`, `SamplingInterval`. `CpuCount` comes from `PerformanceTester.Infrastructure`. |
