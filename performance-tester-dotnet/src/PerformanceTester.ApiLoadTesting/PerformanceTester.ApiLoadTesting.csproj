@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PerformanceTester.Functional\PerformanceTester.Functional.csproj" />
+    <ProjectReference Include="..\PerformanceTester.Infrastructure\PerformanceTester.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -18,6 +19,10 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>compile; runtime; build; native; contentfiles; analyzers</IncludeAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PerformanceTester.ApiLoadTesting.Tests" />
   </ItemGroup>
 
 </Project>

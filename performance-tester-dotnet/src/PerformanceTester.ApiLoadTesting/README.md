@@ -1,204 +1,57 @@
 # PerformanceTester.ApiLoadTesting
 
-HTTP API load testing with k6 integration, real-time metrics parsing, and comprehensive result aggregation. Implements Phase 2 of the Performance Tester .NET implementation.
+Loads the service's `GET /kpi` endpoint with [k6](https://grafana.com/docs/k6/latest/) for a set duration, and measures how many requests were made, how many failed, how long they took and how fast they went.
 
-## Features
-
-### k6 Integration
-
-- Executes k6 binary as subprocess for load testing
-- Real-time JSON output parsing (not post-processing)
-- Automatic k6 script generation from parameters
-- Exit code validation and error detection
-- Stderr monitoring for error messages
-
-### Load Test Configuration
-
-- Configurable test duration (e.g., 30s, 2m)
-- Configurable virtual users (concurrent requests)
-- Target endpoint URL
-- Supports GET requests with status 200 validation
-
-### Real-Time Metrics Collection
-
-- Parses k6 JSON output line-by-line as test runs
-- Tracks metrics: `http_reqs`, `http_req_duration`, `http_req_failed`, `vus`
-- Calculates throughput samples during test execution
-- Simple service pattern: single `await` returns complete result
-
-### Result Aggregation
-
-- Total requests and failed requests
-- Average, P95, P99 request duration
-- Requests per second (throughput)
-- Test duration
-- Collection of throughput samples over time
-
-## Prerequisites
-
-**k6 Binary Installation:**
-
-```bash
-# Linux (snap)
-sudo snap install k6
-
-# macOS (Homebrew)
-brew install k6
-
-# Windows (Chocolatey)
-choco install k6
-
-# Or download from: https://k6.io/docs/getting-started/installation/
-```
-
-**Verify Installation:**
-
-```bash
-k6 version
-```
-
-## Installation
-
-Add project reference:
-
-```bash
-dotnet add reference ../PerformanceTester.ApiLoadTesting/PerformanceTester.ApiLoadTesting.csproj
-```
+For an animated walkthrough of a run, the output reader, the summary and the k6 exit codes, open [how-it-works.html](how-it-works.html) in a browser.
 
 ## Usage
 
-### Dependency Injection Setup
-
 ```csharp
-using PerformanceTester.ApiLoadTesting;
+builder.Services.AddApiLoadTesting();
+var tester = host.Services.GetRequiredService<ApiLoadTester>();
 
-var services = new ServiceCollection();
-
-// Register API load testing services
-services.AddApiLoadTesting();
-
-var serviceProvider = services.BuildServiceProvider();
+var run = await tester.RunAsync(
+    targetUrl,                              // TargetUrl.Parse("http://localhost:8094/kpi")
+    duration,                               // LoadDuration.Parse(TimeSpan.FromSeconds(30))
+    virtualUsers,                           // VirtualUsers.Parse(1)
+    failureLimit,                           // ConsecutiveFailureLimit.Parse(3); 0 never aborts
+    ApiLoadTester.DefaultScriptDirectory,   // or a folder of your own
+    progress => { /* ApiLoadTesterProgress */ },
+    ct);
+// Result<ApiLoadTestResult, string>
 ```
 
-### Running a Load Test
+The result is a success whether k6 ran for the whole duration or a virtual user aborted it: `result.Outcome` is `Completed` or `Aborted(reason)`, and the metrics cover the requests made until then. It is a failure when k6 couldn't be found, the script couldn't be written, or k6 exited with another code. Cancelling `ct` kills k6, then throws `OperationCanceledException`.
 
-```csharp
-// Get load tester from DI
-var loadTester = serviceProvider.GetRequiredService<IApiLoadTester>();
+k6 must be installed: on the `PATH`, in `~/.local/bin` or in `/usr/local/bin` (`sudo snap install k6`, `brew install k6`, `choco install k6`). The script goes to `~/.cache/performance-tester/k6` by default, not `/tmp`, which k6 installed as a snap can't read; it is deleted after the run.
 
-// Run test and await result
-var result = await loadTester.StartTestAsync(
-    targetUrl: "http://localhost:8094/kpi",
-    duration: TimeSpan.FromSeconds(30),
-    virtualUsers: 10,
-    cancellationToken);
+## A run
 
-Console.WriteLine($"Total Requests: {result.TotalRequests}");
-Console.WriteLine($"Failed Requests: {result.FailedRequests}");
-Console.WriteLine($"Average Duration: {result.AverageRequestDurationMs}ms");
-Console.WriteLine($"P95 Duration: {result.P95RequestDurationMs}ms");
-Console.WriteLine($"P99 Duration: {result.P99RequestDurationMs}ms");
-Console.WriteLine($"Requests/sec: {result.RequestsPerSecond}");
-Console.WriteLine($"Throughput Samples: {result.ThroughputSamples.Count}");
-```
+A forward-only railway: find k6 (`k6 version`) → write the script → run `k6 run --out json=- script.js` → interpret the exit code → summarise. Any step that fails ends the run with its reason.
 
-## Integration Testing
+- **The script** (`K6Script`): each virtual user calls the URL in a loop and checks for `200`. After as many failed requests in a row as the limit, it calls `exec.test.abort`, and k6 exits with code 108.
+- **Reading k6's output** (`OutputReader`): k6 writes one JSON line per measurement, about a dozen per request. Each line goes through `OutputReader.Decide`, which keeps the four metrics the summary needs (`http_reqs`, `http_req_duration`, `http_req_failed`, `vus`), counts the requests and failures, and reports progress at most every 500 ms.
+- **The exit code** (`K6Exit`): `0` completed, `108` aborted (the reason is read from k6's error output), anything else is a failure with the end of k6's error output.
+- **The summary** (`LoadTestSummary`): request counts; average, 95th and 99th percentile response times (nearest rank); requests per second over the run; and a throughput sample each time k6 counts its virtual users (once a second), whose rate is the requests since the previous sample over the time between them.
 
-This project includes comprehensive integration tests:
+k6's usage report to Grafana is turned off (`K6_NO_USAGE_REPORT`). Its error output, a warning per failed request, is logged at debug level.
 
-```bash
-# Run all tests (requires k6 installed)
-dotnet test PerformanceTester.ApiLoadTesting.IntegrationTests
+## Progress
 
-# Run specific test class
-dotnet test --filter "FullyQualifiedName~ApiLoadTesterIntegrationTests"
-```
+`ApiLoadTesterProgress` is a Dunet union: `TestStarted` (duration), `RequestsCounted` (elapsed, duration, requests, failed; at most every 500 ms) and `TestFinished` (requests, failed; last, unless the run is cancelled).
 
-Tests validate:
+## Structure
 
-- k6 execution and result parsing
-- Metrics aggregation (requests, duration, percentiles)
-- Throughput sample collection
-- Error handling (invalid URLs, missing k6 binary)
+The root holds what consumers use; the rest is grouped by concept.
 
-## Architecture
+| Path | Role |
+|---|---|
+| `ApiLoadTester.cs` | Shell: finds k6, writes the script, runs k6 and reads its output line by line through `OutputReader.Decide`, carries out the actions, kills k6 when the run ends early. |
+| `ApiLoadTestResult.cs`, `ApiThroughputSample.cs`, `ApiLoadTestOutcome.cs`, `ApiLoadTesterProgress.cs` | Public data: the result, its samples, how the run ended (union), and the progress events (union). |
+| `ServiceCollectionExtensions.cs` | `AddApiLoadTesting()`: registers `ApiLoadTester` as a singleton. |
+| `K6/` | Pure: `K6Script` (the script), `K6Output` (a JSON line into a `K6Point` or a `ParseLineError`), `K6Exit` (the exit code and the abort reason). `K6Point` and `ParseLineError` are unions. |
+| `Reading/` | The output reader: `OutputReader` (pure: `Decide` for one line), `ReadingState`, `ReadingStep`, `ReadingAction` (union: keep a point, report progress). |
+| `Summary/` | `LoadTestSummary` (pure: the points into the result). |
+| `ValueObjects/` | `TargetUrl`, `LoadDuration`, `VirtualUsers`, `ConsecutiveFailureLimit`, `RequestCount`. |
 
-### Vertical Slice Architecture (VSA)
-
-- ApiLoadTesting slice owns ApiLoadTestResult and ApiThroughputSample models (producer-owned contracts)
-- Exposes single interface: `IApiLoadTester`
-- No dependencies on other project slices (only System.Diagnostics.Process)
-
-### Design Decisions
-
-**Real-Time Parsing vs Post-Processing:**
-
-- k6 outputs JSON to stdout in real-time (`--out json=-`)
-- We parse line-by-line as k6 runs (not from temporary file)
-- More efficient (no disk I/O, lower memory)
-- Immediate error detection from stderr stream
-
-**k6 Script Generation:**
-
-- Template pattern with placeholder replacement
-- Script written to temporary file in system temp directory
-- File cleanup happens in finally block
-
-**Simple Async Pattern:**
-
-- `StartTestAsync()` executes k6 and returns `Task<ApiLoadTestResult>`
-- Single await returns complete result (no lifecycle management)
-- Clean API: no Start/Stop/GetResult ceremony
-
-**Thread Safety:**
-
-- Metrics aggregation happens in single thread (no concurrency issues)
-- ConcurrentBag used for throughput sample storage
-
-## Dependencies
-
-- Microsoft.Extensions.DependencyInjection.Abstractions 9.0.0
-- Microsoft.Extensions.Logging.Abstractions 9.0.0
-- System.Diagnostics.Process (built-in)
-- System.Text.Json (built-in)
-
-## Python Source Reference
-
-This implementation is based on `performance-tester/service-tester.py` (k6 execution and metrics parsing, lines 400-650) from the original Python implementation.
-
-Key improvements over Python:
-
-- **Real-time parsing** (stdout streaming) vs. post-processing (file read)
-- **Simple async pattern** (single await) vs. subprocess.run with blocking
-- **Stderr monitoring** (real-time error detection) vs. exit code only
-- **Strongly-typed models** (ApiLoadTestResult, ApiThroughputSample) vs. dict
-
-## Troubleshooting
-
-### Tests fail with "k6 binary not found"
-
-- Install k6: https://k6.io/docs/getting-started/installation/
-- Verify installation: `k6 version`
-- Ensure k6 is in system PATH
-
-### k6 execution fails with exit code 99
-
-- k6 test setup/teardown failed
-- Check stderr output in logs
-- Verify target URL is accessible
-
-### Metrics appear incorrect
-
-- Verify k6 JSON output format hasn't changed
-- Check k6 version matches expected format
-- Enable debug logging to see parsed metrics
-
-### Throughput samples empty
-
-- k6 may not emit `vus` metrics for very short tests
-- Try longer test duration (e.g., 10+ seconds)
-- Check k6 JSON output for expected metric types
-
----
-
-Part of the Performance Tester .NET implementation.
+The pure code is unit-tested in `PerformanceTester.ApiLoadTesting.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.ApiLoadTesting.IntegrationTests`) run the real k6 against a local Kestrel server.

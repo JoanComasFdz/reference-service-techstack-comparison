@@ -1,0 +1,298 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
+using Microsoft.Extensions.Logging;
+using PerformanceTester.ApiLoadTesting.K6;
+using PerformanceTester.ApiLoadTesting.Reading;
+using PerformanceTester.ApiLoadTesting.Summary;
+using PerformanceTester.ApiLoadTesting.ValueObjects;
+using PerformanceTester.Functional;
+
+namespace PerformanceTester.ApiLoadTesting;
+
+/// <summary>
+/// Loads the service's HTTP API with k6: virtual users call the target URL in a loop for a set duration, and the
+/// result says how many requests were made, how many failed, how long they took and how fast they went.
+/// </summary>
+/// <remarks>
+/// Each run finds k6, writes a script for the run, runs k6 and reads its JSON output while it runs, then summarises.
+/// k6 must be installed (on the <c>PATH</c>, in <c>~/.local/bin</c> or in <c>/usr/local/bin</c>).
+/// </remarks>
+public sealed class ApiLoadTester
+{
+    private readonly ILogger<ApiLoadTester> _logger;
+
+    internal ApiLoadTester(ILogger<ApiLoadTester> logger)
+    {
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Where scripts go unless the caller chooses: <c>~/.cache/performance-tester/k6</c>. Not <c>/tmp</c>, which k6
+    /// installed as a snap can't read.
+    /// </summary>
+    public static DirectoryInfo DefaultScriptDirectory { get; } = DefaultScriptDirectoryUnderHome();
+
+    /// <summary>
+    /// Runs k6 against <paramref name="targetUrl"/> for <paramref name="duration"/>, and waits until it exits.
+    /// </summary>
+    /// <param name="targetUrl">The endpoint to call.</param>
+    /// <param name="duration">How long to send requests.</param>
+    /// <param name="virtualUsers">How many virtual users send requests at the same time.</param>
+    /// <param name="failureLimit">After how many failed requests in a row a virtual user aborts the test.</param>
+    /// <param name="scriptDirectory">Where to write the run's k6 script, deleted after the run.</param>
+    /// <param name="reportProgress">Receives what happens during the run.</param>
+    /// <param name="cancellationToken">Stops k6 and the run.</param>
+    /// <returns>
+    /// The result, including when the test was aborted after consecutive failures; a failure when k6 couldn't be
+    /// found, the script couldn't be written, or k6 failed.
+    /// </returns>
+    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    public async Task<Result<ApiLoadTestResult, string>> RunAsync(
+        TargetUrl targetUrl,
+        LoadDuration duration,
+        VirtualUsers virtualUsers,
+        ConsecutiveFailureLimit failureLimit,
+        DirectoryInfo scriptDirectory,
+        Action<ApiLoadTesterProgress> reportProgress,
+        CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation(
+            "=== Starting API load test: {Url}, duration: {Duration}, VUs: {VUs}, maxConsecutiveFailures: {MaxFailures} ===",
+            targetUrl,
+            duration,
+            virtualUsers,
+            failureLimit);
+        var script = K6Script.Render(targetUrl, duration, virtualUsers, failureLimit);
+        var k6 = await FindK6Async(cancellationToken);
+        var result = await k6.BindAsync(k6Path => RunScriptAsync(k6Path, script, scriptDirectory, duration, reportProgress, cancellationToken));
+        result.Match(
+            success => LogFinished(success.Value),
+            failure => LogFailed(failure.Error));
+        return result;
+    }
+
+    private static DirectoryInfo DefaultScriptDirectoryUnderHome()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var path = Path.Combine(home, ".cache", "performance-tester", "k6");
+        return new DirectoryInfo(path);
+    }
+
+    /// <summary>
+    /// The first of k6's usual places where <c>k6 version</c> runs.
+    /// </summary>
+    private async Task<Result<string, string>> FindK6Async(CancellationToken cancellationToken)
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var userBin = Path.Combine(home, ".local", "bin", "k6");
+        string[] candidates = ["k6", userBin, "/usr/local/bin/k6"];
+        foreach (var candidate in candidates)
+        {
+            if (await RunsAsync(candidate, cancellationToken))
+            {
+                _logger.LogDebug("k6 found: {Path}", candidate);
+                return new Result<string, string>.Success(candidate);
+            }
+        }
+
+        var tried = string.Join(", ", candidates);
+        return new Result<string, string>.Failure(
+            $"k6 was not found (tried {tried}). Install it: https://grafana.com/docs/k6/latest/set-up/install-k6/");
+    }
+
+    private static async Task<bool> RunsAsync(string k6Path, CancellationToken cancellationToken)
+    {
+        var startInfo = new ProcessStartInfo(k6Path, "version")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        try
+        {
+            using var process = Process.Start(startInfo);
+            if (process is null)
+            {
+                return false;
+            }
+
+            await process.WaitForExitAsync(cancellationToken);
+            return process.ExitCode == 0;
+        }
+        catch (Win32Exception)
+        {
+            // Not there, or not executable.
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Writes the script, runs it, and deletes it whatever happened.
+    /// </summary>
+    private async Task<Result<ApiLoadTestResult, string>> RunScriptAsync(
+        string k6Path,
+        string script,
+        DirectoryInfo scriptDirectory,
+        LoadDuration duration,
+        Action<ApiLoadTesterProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
+        var scriptPath = Path.Combine(scriptDirectory.FullName, $"k6-script-{Guid.NewGuid():N}.js");
+        var scriptFile = new FileInfo(scriptPath);
+        try
+        {
+            var written = await WriteScriptAsync(scriptFile, script, cancellationToken);
+            return await written.BindAsync(file => RunK6Async(k6Path, file, duration, reportProgress, cancellationToken));
+        }
+        finally
+        {
+            DeleteScript(scriptFile);
+        }
+    }
+
+    private async Task<Result<FileInfo, string>> WriteScriptAsync(FileInfo scriptFile, string script, CancellationToken cancellationToken)
+    {
+        try
+        {
+            scriptFile.Directory?.Create();
+            await File.WriteAllTextAsync(scriptFile.FullName, script, cancellationToken);
+            _logger.LogInformation("Generated k6 script: {ScriptPath}", scriptFile.FullName);
+            return new Result<FileInfo, string>.Success(scriptFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new Result<FileInfo, string>.Failure($"Couldn't write the k6 script to {scriptFile.FullName}: {ex.Message}");
+        }
+    }
+
+    private void DeleteScript(FileInfo scriptFile)
+    {
+        try
+        {
+            scriptFile.Delete();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Couldn't delete the k6 script: {ScriptPath}", scriptFile.FullName);
+        }
+    }
+
+    /// <summary>
+    /// Runs k6 and reads its output line by line while it runs; each line goes through <see cref="OutputReader.Decide"/>.
+    /// Cancelling kills k6, which ends its output; then <see cref="OperationCanceledException"/> is thrown. k6 is
+    /// killed too if anything else ends the run early.
+    /// </summary>
+    private async Task<Result<ApiLoadTestResult, string>> RunK6Async(
+        string k6Path,
+        FileInfo scriptFile,
+        LoadDuration duration,
+        Action<ApiLoadTesterProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
+        var startInfo = new ProcessStartInfo(k6Path)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        startInfo.ArgumentList.Add("run");
+        startInfo.ArgumentList.Add("--out");
+        startInfo.ArgumentList.Add("json=-");
+        startInfo.ArgumentList.Add(scriptFile.FullName);
+        // k6 reports its usage to Grafana by default: a benchmark run sends nothing anywhere but the service.
+        startInfo.Environment["K6_NO_USAGE_REPORT"] = "true";
+        using var process = new Process { StartInfo = startInfo };
+        _logger.LogInformation("Starting k6: k6 run --out json=- {ScriptPath}", scriptFile.FullName);
+        process.Start();
+        var startedAt = DateTimeOffset.UtcNow;
+        try
+        {
+            using var killOnCancel = cancellationToken.Register(() => Kill(process));
+            var started = new ApiLoadTesterProgress.TestStarted(duration);
+            reportProgress(started);
+            var errorOutput = ReadErrorOutputAsync(process.StandardError);
+            var points = new List<K6Point>();
+            var state = ReadingState.StartingAt(startedAt, duration);
+            while (await process.StandardOutput.ReadLineAsync() is { } line)
+            {
+                var now = DateTimeOffset.UtcNow;
+                var step = OutputReader.Decide(state, line, now);
+                state = step.Next;
+                CarryOut(step.Actions, points, reportProgress);
+            }
+
+            await process.WaitForExitAsync(CancellationToken.None);
+            var endedAt = DateTimeOffset.UtcNow;
+            var errorText = await errorOutput;
+            cancellationToken.ThrowIfCancellationRequested();
+            _logger.LogInformation("k6 exited with code {ExitCode}", process.ExitCode);
+            var finished = new ApiLoadTesterProgress.TestFinished(state.Requests, state.Failed);
+            reportProgress(finished);
+            var outcome = K6Exit.Interpret(process.ExitCode, errorText);
+            var testDuration = endedAt - startedAt;
+            return outcome.Select(ended => LoadTestSummary.Summarize(points, startedAt, testDuration, ended));
+        }
+        finally
+        {
+            // Whatever ended the run, k6 doesn't outlive it: it would keep loading the service.
+            Kill(process);
+        }
+    }
+
+    private static void CarryOut(IReadOnlyList<ReadingAction> actions, List<K6Point> points, Action<ApiLoadTesterProgress> reportProgress)
+    {
+        foreach (var action in actions)
+        {
+            action.Match(
+                keepPoint => points.Add(keepPoint.Point),
+                report => reportProgress(report.Progress));
+        }
+    }
+
+    /// <summary>
+    /// k6's error output, logged line by line at debug level: it holds a warning for every failed request.
+    /// </summary>
+    private async Task<string> ReadErrorOutputAsync(StreamReader errorOutput)
+    {
+        var text = new StringBuilder();
+        while (await errorOutput.ReadLineAsync() is { } line)
+        {
+            _logger.LogDebug("k6: {Line}", line);
+            text.AppendLine(line);
+        }
+
+        return text.ToString();
+    }
+
+    private static void Kill(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException)
+        {
+            // k6 had already exited.
+        }
+    }
+
+    private void LogFinished(ApiLoadTestResult result) =>
+        result.Outcome.Match(
+            completed => LogCompleted(result),
+            aborted => LogAborted(result, aborted.Reason));
+
+    private void LogCompleted(ApiLoadTestResult result) =>
+        _logger.LogInformation("Test completed: {TotalRequests} requests, {FailedRequests} failed", result.TotalRequests, result.FailedRequests);
+
+    private void LogAborted(ApiLoadTestResult result, string reason) =>
+        _logger.LogWarning(
+            "Test aborted: {TotalRequests} requests, {FailedRequests} failed, reason: {AbortReason}",
+            result.TotalRequests,
+            result.FailedRequests,
+            reason);
+
+    private void LogFailed(string reason) => _logger.LogError("API load test failed: {Reason}", reason);
+}

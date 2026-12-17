@@ -1,0 +1,62 @@
+using PerformanceTester.ApiLoadTesting.K6;
+using PerformanceTester.ApiLoadTesting.ValueObjects;
+using PerformanceTester.Functional;
+
+namespace PerformanceTester.ApiLoadTesting.Tests.K6;
+
+public sealed class K6ScriptTests
+{
+    private static LoadDuration Duration(TimeSpan value) => LoadDuration.Parse(value).OrThrow();
+
+    [Theory]
+    [InlineData(30, "30s")]
+    [InlineData(90, "90s")]
+    [InlineData(120, "120s")]
+    [InlineData(3600, "3600s")]
+    public void FormatDuration_WhenWholeSeconds_ShouldWriteSeconds(int seconds, string expected)
+    {
+        var time = TimeSpan.FromSeconds(seconds);
+        var duration = Duration(time);
+        var formatted = K6Script.FormatDuration(duration);
+        Assert.Equal(expected, formatted);
+    }
+
+    [Fact]
+    public void FormatDuration_WhenNotWholeSeconds_ShouldWriteMilliseconds()
+    {
+        var time = TimeSpan.FromMilliseconds(1500);
+        var duration = Duration(time);
+        var formatted = K6Script.FormatDuration(duration);
+        Assert.Equal("1500ms", formatted);
+    }
+
+    [Fact]
+    public void Render_ShouldWriteTheSettingsIntoTheScript()
+    {
+        var targetUrl = TargetUrl.Parse("http://localhost:8094/kpi").OrThrow();
+        var time = TimeSpan.FromSeconds(30);
+        var duration = Duration(time);
+        var virtualUsers = VirtualUsers.Parse(4).OrThrow();
+        var failureLimit = ConsecutiveFailureLimit.Parse(3).OrThrow();
+
+        var script = K6Script.Render(targetUrl, duration, virtualUsers, failureLimit);
+        Assert.Contains("http.get(\"http://localhost:8094/kpi\")", script);
+        Assert.Contains("duration: '30s'", script);
+        Assert.Contains("vus: 4,", script);
+        Assert.Contains("const maxConsecutiveFailures = 3;", script);
+        Assert.DoesNotContain("{{", script);
+    }
+
+    [Fact]
+    public void Render_WhenTheUrlHasAQuote_ShouldEscapeIt()
+    {
+        var targetUrl = TargetUrl.Parse("http://localhost:8094/kpi?name='x'").OrThrow();
+        var time = TimeSpan.FromSeconds(1);
+        var duration = Duration(time);
+        var virtualUsers = VirtualUsers.Parse(1).OrThrow();
+        var failureLimit = ConsecutiveFailureLimit.Parse(0).OrThrow();
+
+        var script = K6Script.Render(targetUrl, duration, virtualUsers, failureLimit);
+        Assert.Contains("http.get(\"http://localhost:8094/kpi?name=\\u0027x\\u0027\")", script);
+    }
+}

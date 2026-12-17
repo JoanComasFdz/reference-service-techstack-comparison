@@ -70,7 +70,7 @@ This project follows **Vertical Slice Architecture** rather than traditional lay
 ### Solution Structure
 
 ```
-PerformanceTester.sln (31 projects)
+PerformanceTester.sln (32 projects)
 │
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
@@ -101,7 +101,8 @@ PerformanceTester.sln (31 projects)
 │   ├── PerformanceTester.SystemMonitoring.IntegrationTests/
 │   ├── PerformanceTester.SystemMonitoring.Tests/     # Unit tests for its pure functions
 │   ├── PerformanceTester.ApiLoadTesting/          # k6 integration
-│   └── PerformanceTester.ApiLoadTesting.IntegrationTests/
+│   ├── PerformanceTester.ApiLoadTesting.IntegrationTests/
+│   └── PerformanceTester.ApiLoadTesting.Tests/       # Unit tests for its pure functions
 │
 ├── Phase 3: Reporting
 │   ├── PerformanceTester.Reporting/               # JSON reports, PNG charts, comparisons
@@ -154,7 +155,7 @@ All phases (0–5) are complete. The architecture is being migrated from named d
 | ProcessMonitoring | Process CPU, memory, threads (`ProcessMetrics`) | class (`ProcessMonitor`) | yes |
 | DockerMonitoring | Container stats for RabbitMQ and PostgreSQL (`DockerMetrics`), reconnecting with backoff | class (`DockerMonitor`) | yes |
 | SystemMonitoring | System-wide CPU and memory (`SystemMetrics`), from `/proc` or the Windows host | class (`SystemMonitor`) | yes |
-| ApiLoadTesting | k6 load test (`ApiLoadTestResult`) | interface (`IApiLoadTester`) | no |
+| ApiLoadTesting | k6 load test (`ApiLoadTestResult`), aborted after consecutive failures | class (`ApiLoadTester`) | yes |
 | Reporting | JSON reports, PNG charts, Markdown comparison, system info | classes (`ReportGenerator`, `ChartGenerator`, `ComparisonReportGenerator`, `TestReportLoader`) and `ISystemInfoDetector` (Linux and Windows) | no |
 | Orchestration | The test run: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting (`TestConfiguration`, `TestReport`) | delegate (`RunPerformanceTestDelegate`) | no |
 | Cli | `test` and `compare` commands; `Cli.E2E` runs the real CLI against a fake service (rules: `src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md`) | executable | n/a |

@@ -1,33 +1,25 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace PerformanceTester.ApiLoadTesting;
 
 /// <summary>
-/// Extension methods for registering ApiLoadTesting services with dependency injection.
+/// Registers the ApiLoadTesting slice.
 /// </summary>
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds ApiLoadTesting services to the service collection.
-    /// Registers IApiLoadTester as a singleton.
+    /// Registers <see cref="ApiLoadTester"/> as a singleton. It keeps no state between runs.
     /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <returns>The service collection for chaining.</returns>
-    /// <remarks>
-    /// This method registers:
-    /// - ApiLoadTestService as IApiLoadTester (transient)
-    ///
-    /// No BackgroundService pattern needed - tests execute synchronously via StartTestAsync().
-    /// </remarks>
+    /// <param name="services">Service collection.</param>
+    /// <returns>The service collection, for chaining.</returns>
     public static IServiceCollection AddApiLoadTesting(this IServiceCollection services)
     {
-        if (services == null)
+        services.AddSingleton(sp =>
         {
-            throw new ArgumentNullException(nameof(services));
-        }
-
-        // Register ApiLoadTestService as IApiLoadTester (transient)
-        services.AddTransient<IApiLoadTester, ApiLoadTestService>();
+            var logger = sp.GetRequiredService<ILogger<ApiLoadTester>>();
+            return new ApiLoadTester(logger);
+        });
 
         return services;
     }

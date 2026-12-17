@@ -92,14 +92,15 @@ await Task.WhenAll(consumerTask, publisherTask);
 
 ### Phase 2: API Load Test (ExecuteApiTestPhaseAsync)
 
-Delegates to k6-based IApiLoadTester:
+Runs k6 through `ApiLoadTester` (the configuration is converted to the slice's value objects first):
 
 ```csharp
-var result = await _apiLoadTester.StartTestAsync(
-    config.ApiUrl,
-    config.ApiDurationOrDefault,
-    config.ApiWorkers,
+var run = await apiLoadTester.RunAsync(
+    targetUrl, duration, virtualUsers, failureLimit,
+    scriptDirectory,                       // the results folder
+    progress => { /* ApiLoadTesterProgress */ },
     cancellationToken);
+// Result<ApiLoadTestResult, string>: a failure fails the phase; an aborted test (Outcome = Aborted) is reported as Failed
 ```
 
 **Metrics Collected:**
@@ -158,7 +159,7 @@ var result = await TestOrchestrationModule.RunTestAsync(deps, config, progress, 
 - `EventPublisher` - CloudEvents publishing
 - `EventConsumer` - Event consumption with tracking, and throughput samples
 - `DockerMonitor` - Container monitoring (RabbitMQ and PostgreSQL)
-- `IApiLoadTester` - k6-based API load testing
+- `ApiLoadTester` - k6-based API load testing
 
 **Phase 3: Reporting**
 - `ISystemInfoDetector` - Hardware/OS detection (cached)
@@ -418,9 +419,9 @@ var metrics = dockerMonitor.GetMetrics(config.RabbitMqContainerName);
 ### Phase 2: API Load Testing
 
 ```csharp
-// Start k6 test
-var result = await _apiLoadTester.StartTestAsync(url, duration, workers);
-// Returns: ApiLoadTestResult (requests, throughput, P95/P99, samples)
+// Run k6
+var run = await apiLoadTester.RunAsync(url, duration, virtualUsers, failureLimit, scriptDirectory, progress, ct);
+// Returns: Result<ApiLoadTestResult, string> (requests, throughput, P95/P99, samples, Outcome)
 ```
 
 ### Phase 3: Reporting
@@ -517,7 +518,7 @@ Orchestration consumes interfaces from other slices:
 - EventConsuming: `EventConsumer`, `EventThroughputSample`
 - ProcessMonitoring: `ProcessMonitor`, `ProcessMetrics`
 - DockerMonitoring: `DockerMonitor`, `DockerMetrics`
-- ApiLoadTesting: `IApiLoadTester`, `ApiLoadTestResult`, `ApiThroughputSample`
+- ApiLoadTesting: `ApiLoadTester`, `ApiLoadTestResult`, `ApiThroughputSample`
 - Reporting: `IReportGenerator`, `IChartGenerator`, `TestReport`
 
 **No coupling through shared models** - each slice owns its contracts.

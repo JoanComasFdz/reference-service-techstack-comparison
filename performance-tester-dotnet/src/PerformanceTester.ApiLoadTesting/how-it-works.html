@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How ApiLoadTesting works</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1f2328; --muted: #5f6670; --line: #d9d6cf;
+    --shell: #3b6fd8; --shell-bg: #e8effc;
+    --pure: #1f9d6b; --pure-bg: #e3f5ec;
+    --data: #b7791f; --data-bg: #fbf0dc;
+    --os: #7a5bd1; --os-bg: #efeafb;
+    --bad: #c8463d; --bad-bg: #fbe6e4;
+    --code-bg: #f3f1ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1d2024; --ink: #e6e3dc; --muted: #a2a7ae; --line: #34383e;
+      --shell: #7fa6f2; --shell-bg: #1f2b44;
+      --pure: #5cc99b; --pure-bg: #183327;
+      --data: #e0aa58; --data-bg: #3a2c15;
+      --os: #b19cf0; --os-bg: #2b2442;
+      --bad: #ef7d74; --bad-bg: #42201d;
+      --code-bg: #262a2f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  p { margin: 8px 0; max-width: 72ch; }
+  .lede { color: var(--muted); font-size: 1.05rem; }
+  a { color: var(--shell); }
+  code { font: 0.88em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg);
+    padding: 1px 5px; border-radius: 4px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; }
+  .legend { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; font-size: 0.9rem; }
+  .legend span { display: block; padding-left: 22px; text-indent: -22px; }
+  .legend .sw { vertical-align: -2px; margin-right: 8px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; display: inline-block; }
+  .sw.shell { background: var(--shell-bg); border-color: var(--shell); }
+  .sw.pure { background: var(--pure-bg); border-color: var(--pure); }
+  .sw.data { background: var(--data-bg); border-color: var(--data); }
+  .sw.os { background: var(--os-bg); border-color: var(--os); }
+  button { font: inherit; font-size: 0.92rem; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button:hover:not(:disabled) { border-color: var(--shell); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--shell); border-color: var(--shell); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .hint { color: var(--muted); font-size: 0.88rem; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { fill: var(--ink); font: 13px system-ui, sans-serif; }
+  svg .small { font-size: 11px; fill: var(--muted); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .box-shell { fill: var(--shell-bg); stroke: var(--shell); stroke-width: 2; }
+  .box-pure { fill: var(--pure-bg); stroke: var(--pure); stroke-width: 2; }
+  .box-data { fill: var(--data-bg); stroke: var(--data); stroke-width: 2; }
+  .box-os { fill: var(--os-bg); stroke: var(--os); stroke-width: 2; }
+  .box-bad { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 2; }
+  .edge { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+  .edge.active { stroke: var(--shell); stroke-width: 2.6; }
+  .flash { animation: flash 0.7s ease-out; }
+  @keyframes flash { 0% { filter: drop-shadow(0 0 0 transparent); } 30% { filter: drop-shadow(0 0 8px var(--shell)); } 100% { filter: none; } }
+  .state { transition: opacity .3s; }
+  .state.dim { opacity: 0.35; }
+  .state.on rect { stroke-width: 3.5; }
+  .grid2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+  .log { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; height: 230px; overflow: auto;
+    background: var(--code-bg); border-radius: 8px; padding: 8px 10px; }
+  .log div { white-space: pre-wrap; }
+  .log .ev { color: var(--shell); }
+  .log .pure { color: var(--pure); }
+  .log .bad { color: var(--bad); }
+  .log .muted { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .queue { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0; min-height: 70px; }
+  .sample { flex: 0 0 auto; border: 2px solid var(--data); background: var(--data-bg); border-radius: 6px;
+    padding: 4px 8px; font: 11.5px/1.35 ui-monospace, Menlo, monospace; animation: drop .45s ease-out; }
+  @keyframes drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; border: 1px solid; }
+  .pill.shell { color: var(--shell); border-color: var(--shell); }
+  .pill.pure { color: var(--pure); border-color: var(--pure); }
+  .pill.data { color: var(--data); border-color: var(--data); }
+  .slider { display: grid; grid-template-columns: 210px 1fr 90px; gap: 10px; align-items: center; margin: 6px 0; }
+  .slider input { width: 100%; }
+  .big { font-size: 1.6rem; font-weight: 700; }
+  .bar { height: 18px; border-radius: 4px; background: var(--code-bg); position: relative; overflow: hidden; }
+  .bar > div { position: absolute; inset: 0 auto 0 0; background: var(--pure); transition: width .25s; }
+  .bar .core { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .args { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .arg { font: 13px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line);
+    transition: all .3s; }
+  .arg.skip { opacity: 0.4; text-decoration: line-through; }
+  .arg.hit { border-color: var(--pure); background: var(--pure-bg); font-weight: 700; }
+  select { font: inherit; padding: 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .timeline { position: relative; height: 140px; }
+  .note { border-left: 3px solid var(--pure); padding: 4px 12px; background: var(--pure-bg); border-radius: 0 6px 6px 0; margin: 12px 0; }
+  .note.warn { border-color: var(--data); background: var(--data-bg); }
+  pre.code { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--code-bg);
+    border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  table.dt td { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  table.dt td:hover, table.dt td:focus { background: var(--pure-bg); outline: none; }
+  table.dt td.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .dt-out { margin-top: 10px; min-height: 84px; }
+  .dt-out p { margin: 3px 0; }
+  .state-sm.on rect { stroke-width: 4; filter: drop-shadow(0 0 6px var(--shell)); }
+  .dt2 td.obs { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  .dt2 td.obs:hover, .dt2 td.obs:focus { background: var(--pure-bg); outline: none; }
+  .dt2 td.obs.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .bars > div { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+  .bars .b { width: 100%; background: var(--shell-bg); border: 2px solid var(--shell); border-radius: 4px 4px 0 0; transition: height .35s; position: relative; }
+  .bars .j { position: absolute; left: 0; right: 0; top: 0; background: var(--data); opacity: .7; }
+  .bars .lbl { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); margin-top: 4px; }
+  .bars .val { font: 11px ui-monospace, Menlo, monospace; margin-bottom: 3px; }
+  .pill.bad { color: var(--bad); border-color: var(--bad); }
+  .world { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.9rem; margin: 6px 0 10px; }
+  .panel { overflow-x: auto; }
+  td code { white-space: nowrap; }
+  @media (max-width: 600px) {
+    main { padding: 20px 12px 60px; }
+    .panel { padding: 10px; }
+    table { font-size: 0.82rem; }
+    th, td { padding: 5px 4px; }
+    .slider { grid-template-columns: 1fr 70px; }
+    .slider label { grid-column: 1 / -1; }
+  }
+  .world b { font-family: ui-monospace, Menlo, monospace; }
+  .window { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 8px 0; }
+  .window i { height: 16px; border-radius: 3px; background: var(--code-bg); border: 1px solid var(--line); transition: background .15s; }
+  .window i.on { background: var(--shell-bg); border-color: var(--shell); }
+  .window i.done { background: var(--pure-bg); border-color: var(--pure); }
+  .stats { display: flex; flex-wrap: wrap; gap: 18px; margin: 8px 0; font-size: 0.92rem; }
+  .stats b { font-family: ui-monospace, Menlo, monospace; }
+  .result { font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 6px; margin-top: 8px; }
+  .result.ok { background: var(--pure-bg); border-left: 3px solid var(--pure); }
+  .result.fail { background: var(--data-bg); border-left: 3px solid var(--data); }
+  .result.throw { background: var(--bad-bg); border-left: 3px solid var(--bad); }
+  input[type=text] { font: 13px ui-monospace, Menlo, monospace; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 100%; max-width: 560px; }
+  .json { white-space: pre-wrap; word-break: break-all; }
+  .json .k { color: var(--shell); }
+  .json .s { color: var(--pure); }
+  .json .hl { background: var(--data-bg); border-radius: 3px; transition: background .4s; }
+  textarea { font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 100%; resize: vertical; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  .node { padding: 8px 12px; border-radius: 8px; border: 2px solid var(--line); background: var(--panel); font-size: 0.9rem; transition: all .25s; }
+  .node.shell { border-color: var(--shell); background: var(--shell-bg); }
+  .node.os { border-color: var(--os); background: var(--os-bg); }
+  .node.active { box-shadow: 0 0 0 3px var(--shell); transform: translateY(-2px); }
+  .node.ok { box-shadow: 0 0 0 3px var(--pure); }
+  .node.bad { box-shadow: 0 0 0 3px var(--bad); }
+  .node.off { opacity: .35; }
+  .arrowtxt { color: var(--muted); }
+  .queues { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+  .q { border: 2px solid var(--os); background: var(--os-bg); border-radius: 8px; padding: 8px; font-size: 0.85rem; }
+  .q.failed { border-color: var(--bad); background: var(--bad-bg); }
+  .q .bar { margin-top: 6px; }
+  .q .bar > div { background: var(--os); }
+  .timeline2 { display: flex; align-items: center; gap: 0; margin: 12px 0; overflow-x: auto; padding-bottom: 4px; }
+  .timeline2 .a { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    font: 12px ui-monospace, Menlo, monospace; border: 2px solid var(--shell); background: var(--shell-bg); }
+  .timeline2 .w { flex: 0 0 auto; height: 4px; background: var(--line); }
+  .kv { display: grid; grid-template-columns: 170px 1fr; gap: 4px 12px; font-size: 0.9rem; margin-top: 8px; }
+  .kv b { font-weight: 600; color: var(--muted); }
+  .kv code { word-break: break-all; }
+  .axis { position: relative; height: 110px; border-bottom: 2px solid var(--line); margin: 14px 10px 30px; }
+  .axis .ev { position: absolute; bottom: 0; width: 3px; height: 26px; background: var(--os); border-radius: 2px; }
+  .axis .tick { position: absolute; bottom: -20px; font: 11px ui-monospace, Menlo, monospace; color: var(--muted); transform: translateX(-50%); }
+  .axis .win { position: absolute; bottom: 0; top: 34px; border-left: 2px dashed var(--shell); }
+  .axis .win span { position: absolute; top: -18px; left: 3px; font: 11px ui-monospace, Menlo, monospace; color: var(--shell); white-space: nowrap; }
+  .meter { height: 20px; border-radius: 4px; background: var(--code-bg); position: relative; overflow: hidden; margin: 6px 0; }
+  .meter > div { position: absolute; inset: 0 auto 0 0; background: var(--pure); transition: width .2s linear; }
+  .meter.hot > div { background: var(--data); }
+  .meter.over > div { background: var(--bad); }
+  .meter .limit { position: absolute; top: 0; bottom: 0; right: 0; width: 2px; background: var(--bad); }
+  .lines { font: 11.5px/1.45 ui-monospace, Menlo, Consolas, monospace; height: 220px; overflow: auto;
+    background: var(--code-bg); border-radius: 8px; padding: 8px 10px; }
+  .lines div { white-space: nowrap; }
+  .lines .kept { color: var(--pure); font-weight: 600; }
+  .lines .skip { color: var(--muted); opacity: .75; }
+  .lines .rep { color: var(--shell); font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+  .chips span { font: 11.5px ui-monospace, Menlo, monospace; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line); }
+  .chips span.p95 { border-color: var(--data); background: var(--data-bg); font-weight: 700; }
+  .chips span.p99 { border-color: var(--bad); background: var(--bad-bg); font-weight: 700; }
+  .chips span.both { border-color: var(--bad); background: linear-gradient(90deg, var(--data-bg), var(--bad-bg)); font-weight: 700; }
+  .station { min-width: 120px; text-align: center; }
+  .station small { display: block; color: var(--muted); font-size: 0.78rem; }
+  input[type=number] { font: 13px ui-monospace, Menlo, monospace; padding: 5px 6px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 90px; }
+  .form { display: grid; grid-template-columns: 180px 1fr; gap: 8px 12px; align-items: center; margin: 8px 0; }
+  @media (max-width: 600px) { .form { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>How ApiLoadTesting works</h1>
+<p class="lede">
+  After the event test, <code>ApiLoadTester</code> loads the service's <code>GET /kpi</code> endpoint with <a href="https://grafana.com/docs/k6/latest/" target="_blank" rel="noopener">k6</a>: virtual
+  users call it in a loop for a set duration. The result says how many requests were made, how many failed, how long
+  they took and how fast they went. This page shows a run step by step, how k6's output is read while it runs, the
+  script, the summary and k6's exit codes. The animations are simulations written in this page; they do not run k6 or
+  the real code.
+</p>
+
+<div class="legend">
+  <span><i class="sw shell"></i> Shell: does I/O, holds state (<code>ApiLoadTester</code>, Orchestration)</span>
+  <span><i class="sw pure"></i> Pure function: values in, value out</span>
+  <span><i class="sw data"></i> Data: record, union or value object</span>
+  <span><i class="sw os"></i> Outside the slice: the k6 process</span>
+</div>
+
+<!-- ============================================================ -->
+<h2>1. The big picture</h2>
+<p>
+  <code>ApiLoadTester</code> is the shell: it writes the script the pure <code>K6Script.Render</code> produced, starts
+  k6, and reads its output line by line. Each line goes to the pure <code>OutputReader.Decide</code>, which returns the
+  next state and the actions to carry out: keep a measurement, report progress. When k6 exits, the pure
+  <code>K6Exit.Interpret</code> reads the exit code, and the pure <code>LoadTestSummary.Summarize</code> turns the kept
+  measurements into the result.
+</p>
+<div class="panel">
+<svg viewBox="0 0 1000 395" role="img" aria-label="Components of the ApiLoadTesting slice">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color: var(--muted)"></path>
+    </marker>
+  </defs>
+  <rect class="box-shell" x="10" y="40" width="160" height="120" rx="8"></rect>
+  <text x="90" y="70" text-anchor="middle">Orchestration</text>
+  <text x="90" y="92" text-anchor="middle" class="small">RunAsync(url, duration,</text>
+  <text x="90" y="106" text-anchor="middle" class="small">VUs, limit, folder,</text>
+  <text x="90" y="120" text-anchor="middle" class="small">progress, token)</text>
+
+  <rect class="box-data" x="10" y="250" width="160" height="58" rx="8"></rect>
+  <text x="90" y="274" text-anchor="middle">ApiLoadTestResult</text>
+  <text x="90" y="292" text-anchor="middle" class="small">in a Result</text>
+
+  <rect class="box-shell" x="210" y="10" width="540" height="355" rx="10"></rect>
+  <text x="480" y="34" text-anchor="middle" style="font-weight:700">ApiLoadTester</text>
+  <text x="480" y="50" text-anchor="middle" class="small">finds k6, writes the script, runs k6, reads its output, kills it if the run ends early</text>
+
+  <rect class="box-pure" x="230" y="62" width="220" height="44" rx="6"></rect>
+  <text x="340" y="82" text-anchor="middle">K6Script.Render</text>
+  <text x="340" y="98" text-anchor="middle" class="small">the script's text</text>
+
+  <rect class="box-pure" x="230" y="140" width="220" height="48" rx="6"></rect>
+  <text x="340" y="161" text-anchor="middle">OutputReader.Decide</text>
+  <text x="340" y="178" text-anchor="middle" class="small">uses K6Output.ParseLine</text>
+  <rect class="box-data" x="230" y="220" width="220" height="48" rx="6"></rect>
+  <text x="340" y="241" text-anchor="middle">ReadingStep</text>
+  <text x="340" y="258" text-anchor="middle" class="small">next state + actions</text>
+  <rect class="box-data" x="230" y="300" width="220" height="48" rx="6"></rect>
+  <text x="340" y="321" text-anchor="middle">kept points, progress</text>
+  <text x="340" y="338" text-anchor="middle" class="small">K6Point, ApiLoadTesterProgress</text>
+
+  <rect class="box-pure" x="500" y="140" width="220" height="48" rx="6"></rect>
+  <text x="610" y="161" text-anchor="middle">K6Exit.Interpret</text>
+  <text x="610" y="178" text-anchor="middle" class="small">0, 108, anything else</text>
+  <rect class="box-data" x="500" y="220" width="220" height="48" rx="6"></rect>
+  <text x="610" y="241" text-anchor="middle">ApiLoadTestOutcome</text>
+  <text x="610" y="258" text-anchor="middle" class="small">Completed, Aborted (or a failure)</text>
+  <rect class="box-pure" x="500" y="300" width="220" height="48" rx="6"></rect>
+  <text x="610" y="321" text-anchor="middle">LoadTestSummary</text>
+  <text x="610" y="338" text-anchor="middle" class="small">.Summarize</text>
+
+  <rect class="box-os" x="790" y="40" width="200" height="170" rx="8"></rect>
+  <text x="890" y="66" text-anchor="middle" style="font-weight:700">k6 process</text>
+  <text x="890" y="88" text-anchor="middle" class="small">k6 run --out json=- script.js</text>
+  <text x="890" y="112" text-anchor="middle" class="small">virtual users call the URL</text>
+  <text x="890" y="146" text-anchor="middle" class="small">stdout: a JSON line</text>
+  <text x="890" y="160" text-anchor="middle" class="small">per measurement</text>
+  <text x="890" y="190" text-anchor="middle" class="small">exit code, stderr</text>
+
+  <path id="p-call" class="edge" d="M170,72 L208,72" marker-end="url(#arrow)"></path>
+  <path id="p-script" class="edge" d="M450,84 L788,84" marker-end="url(#arrow)"></path>
+  <text x="620" y="76" text-anchor="middle" class="small">script.js (written, run, deleted)</text>
+  <path id="p-lines" class="edge" d="M788,124 L340,124 L340,138" marker-end="url(#arrow)"></path>
+  <text x="560" y="117" text-anchor="middle" class="small">one line at a time</text>
+  <path id="p-exit" class="edge" d="M788,186 L722,170" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M340,188 L340,218" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M340,268 L340,298" marker-end="url(#arrow)"></path>
+  <text x="352" y="288" class="small">act</text>
+  <path class="edge" d="M610,188 L610,218" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M610,268 L610,298" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M450,324 L498,324" marker-end="url(#arrow)"></path>
+  <text x="474" y="316" text-anchor="middle" class="small">points</text>
+  <path id="p-progress" class="edge" d="M230,316 L190,316 L190,140 L172,140" marker-end="url(#arrow)"></path>
+  <text x="196" y="236" class="small" transform="rotate(-90 196 236)" text-anchor="middle">progress</text>
+  <path id="p-result" class="edge" d="M610,348 C610,388 90,388 90,310" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M90,250 L90,162" marker-end="url(#arrow)"></path>
+  <text x="96" y="212" class="small">returns</text>
+  <g class="motion">
+    <circle r="5" fill="var(--shell)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-call"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--pure)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-script"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--os)"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#p-lines"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--os)"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#p-exit"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--shell)"><animateMotion dur="2.5s" repeatCount="indefinite"><mpath href="#p-progress"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--data)"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#p-result"></mpath></animateMotion></circle>
+  </g>
+</svg>
+</div>
+
+<!-- ============================================================ -->
+<h2>2. A run, step by step</h2>
+<p>
+  A run only moves forward, so it is a <code>Result</code> railway: each step either hands over to the next one or
+  ends the run with its reason. An aborted test is not a failure: k6 ran, and the result says why it stopped. Whatever
+  happens, the script is deleted and k6 is killed if it is still running, so it can't keep loading the service.
+  Cancelling the token kills k6, and <code>RunAsync</code> throws <code>OperationCanceledException</code>. Pick what
+  happens:
+</p>
+<div class="panel">
+  <div class="controls">
+    <select id="rw-case" aria-label="What happens">
+      <option value="ok">k6 runs for the whole duration</option>
+      <option value="abort">The service fails: a virtual user aborts</option>
+      <option value="nok6">k6 isn't installed</option>
+      <option value="nowrite">The script can't be written</option>
+      <option value="crash">k6 exits with code 107</option>
+      <option value="cancel">The token is cancelled while k6 runs</option>
+    </select>
+    <button id="rw-go" class="primary">▶ RunAsync</button>
+    <label for="rw-speed">Speed:</label>
+    <select id="rw-speed">
+      <option value="1800" selected>slow</option>
+      <option value="1000">normal</option>
+      <option value="400">fast</option>
+    </select>
+  </div>
+  <div class="flow" id="rw-flow">
+    <span class="node station shell" id="rw-find">Find k6<small><code>k6 version</code></small></span><span class="arrowtxt">→</span>
+    <span class="node station shell" id="rw-write">Write the script<small>K6Script.Render</small></span><span class="arrowtxt">→</span>
+    <span class="node station os" id="rw-run">Run k6<small>read its output</small></span><span class="arrowtxt">→</span>
+    <span class="node station" id="rw-exit">Interpret the exit<small>K6Exit</small></span><span class="arrowtxt">→</span>
+    <span class="node station" id="rw-sum">Summarise<small>LoadTestSummary</small></span>
+  </div>
+  <div class="hint">Then, whatever happened: <span id="rw-finally">delete the script, kill k6 if it still runs.</span></div>
+  <div id="rw-out"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>3. Reading k6's output: gather, decide, act</h2>
+<p>
+  k6 writes about a dozen JSON lines per request (one per metric: <code>http_req_blocked</code>,
+  <code>http_req_waiting</code>, <code>data_sent</code>…). The shell reads one line (gather), calls
+  <code>OutputReader.Decide(state, line, now)</code> (decide), and carries out the actions it returns (act). Decide keeps
+  the four metrics the summary needs, counts requests and failures, and reports progress at most every 500&nbsp;ms. It
+  makes the same choice for the same line, state and time, so it is unit-tested without k6.
+</p>
+<div class="panel">
+  <div class="controls">
+    <button id="rd-go" class="primary">▶ Start k6</button>
+    <button id="rd-pause" disabled>Pause</button>
+    <label class="hint"><input type="checkbox" id="rd-fail"> the service answers 500</label>
+    <label for="rd-speed">Speed:</label>
+    <select id="rd-speed">
+      <option value="260" selected>slow</option>
+      <option value="110">normal</option>
+      <option value="30">fast</option>
+    </select>
+  </div>
+  <div class="grid2">
+    <div>
+      <div class="hint">k6's stdout (<span class="pill pure">kept</span>, <span class="pill">skipped</span>, <span class="pill shell">progress reported</span>):</div>
+      <div class="lines" id="rd-lines"></div>
+    </div>
+    <div>
+      <div class="hint">ReadingState and what the shell did:</div>
+      <div class="kv" id="rd-state"></div>
+      <div class="hint" style="margin-top:10px">Progress reports (simulated clock):</div>
+      <div class="log" id="rd-log" style="height:120px"></div>
+    </div>
+  </div>
+  <p class="hint">Slowed down to watch: one simulated request every 50&nbsp;ms of k6's clock. Real k6 writes thousands of lines a second.</p>
+</div>
+
+<h3>One line through <code>K6Output.ParseLine</code></h3>
+<div class="panel">
+  <div class="controls">
+    <select id="pl-pick" aria-label="Example line">
+      <option value="0">http_reqs point</option>
+      <option value="1">http_req_duration point</option>
+      <option value="2">http_req_failed point (failed)</option>
+      <option value="3">vus point</option>
+      <option value="4">http_req_waiting point</option>
+      <option value="5">metric definition</option>
+      <option value="6">not JSON</option>
+      <option value="7">point without a time</option>
+    </select>
+  </div>
+  <textarea id="pl-line" rows="3" aria-label="A line of k6 output"></textarea>
+  <div id="pl-out"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>4. The script</h2>
+<p>
+  <code>K6Script.Render</code> fills a template. Each virtual user calls the URL in a loop and checks for
+  <code>200</code>; after as many failed requests in a row as the limit, it calls <code>exec.test.abort</code>, and k6
+  exits with code 108. A limit of 0 never aborts. The URL is written as a JSON string, so a quote in it can't break the
+  script. The duration is whole seconds, or milliseconds when it isn't a whole number of seconds.
+</p>
+<div class="panel">
+  <div class="form">
+    <label for="sc-url">Target URL</label><input type="text" id="sc-url" value="http://localhost:8094/kpi">
+    <label for="sc-ms">Duration (ms)</label><input type="number" id="sc-ms" value="90000" min="1" step="500">
+    <label for="sc-vus">Virtual users</label><input type="number" id="sc-vus" value="1" min="1">
+    <label for="sc-limit">Consecutive failure limit</label><input type="number" id="sc-limit" value="3" min="0">
+  </div>
+  <div id="sc-err"></div>
+  <pre class="code" id="sc-out"></pre>
+</div>
+<div class="note warn">
+  <strong>Fixed.</strong> The duration used to be written in the largest whole unit, cutting the rest: 90&nbsp;s became
+  <code>1m</code> and 1&nbsp;h&nbsp;30&nbsp;min became <code>1h</code>. Now 90&nbsp;s is <code>90s</code>.
+</div>
+
+<!-- ============================================================ -->
+<h2>5. The summary</h2>
+<p>
+  <code>LoadTestSummary.Summarize(points, startedAt, duration, outcome)</code> counts the <code>http_reqs</code> points
+  and the failed <code>http_req_failed</code> points, and divides the requests by the run's duration. Response times
+  come from <code>http_req_duration</code>: their average and nearest-rank percentiles (the value at rank
+  ⌈n × p⌉ once sorted). Edit the response times:
+</p>
+<div class="panel">
+  <textarea id="pc-in" rows="2" aria-label="Response times in milliseconds">12, 3.5, 4, 5, 4.2, 3.9, 30, 4.1, 3.8, 4.4, 5.1, 3.7, 4.6, 4.3, 3.6, 4.9, 6.2, 4.0, 3.9, 120</textarea>
+  <div class="chips" id="pc-chips"></div>
+  <div class="stats" id="pc-stats"></div>
+</div>
+<p>
+  k6 counts its virtual users once a second (the <code>vus</code> metric). Each count becomes a throughput sample: the
+  requests made before it, and its rate, the requests since the previous sample over the time between them (since the
+  start, for the first). Change the requests made in each second:
+</p>
+<div class="panel">
+  <div class="slider"><label for="tp-1">Requests in second 1</label><input type="range" id="tp-1" min="0" max="60" value="10"><span id="tp-1-v"></span></div>
+  <div class="slider"><label for="tp-2">Requests in second 2</label><input type="range" id="tp-2" min="0" max="60" value="30"><span id="tp-2-v"></span></div>
+  <div class="slider"><label for="tp-3">Requests in second 3</label><input type="range" id="tp-3" min="0" max="60" value="25"><span id="tp-3-v"></span></div>
+  <div class="slider"><label for="tp-4">Requests in second 4</label><input type="range" id="tp-4" min="0" max="60" value="40"><span id="tp-4-v"></span></div>
+  <div class="bars" id="tp-bars"></div>
+  <div class="hint" id="tp-out"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>6. The exit code</h2>
+<p>
+  <code>K6Exit.Interpret(exitCode, errorOutput)</code>: <code>0</code> is <code>Completed</code>; <code>108</code> is
+  <code>Aborted</code>, with the reason from k6's <code>test aborted: …</code> line (or the script's
+  <code>Aborting: …</code> message), without the script location k6 adds; anything else fails the run with the code and the last 20 lines of k6's error
+  output. Try it:
+</p>
+<div class="panel">
+  <div class="controls">
+    <label for="ex-code">Exit code</label>
+    <select id="ex-code">
+      <option value="0">0</option>
+      <option value="108" selected>108</option>
+      <option value="107">107</option>
+      <option value="99">99</option>
+    </select>
+  </div>
+  <textarea id="ex-err" rows="3" aria-label="k6's error output">time="2026-12-17T19:25:27Z" level=warning msg="Request Failed" error="connection refused"
+time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecutive failures detected at default (file:///k6-script.js:25:15(41))"</textarea>
+  <div id="ex-out"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>7. What it reports</h2>
+<p>The progress callback passed to <code>RunAsync</code> receives an <code>ApiLoadTesterProgress</code>, a union:</p>
+<div class="panel">
+<table>
+  <tr><th>Case</th><th>Carries</th><th>When</th></tr>
+  <tr><td><code>TestStarted</code></td><td>Duration</td><td>k6 started.</td></tr>
+  <tr><td><code>RequestsCounted</code></td><td>Elapsed, Duration, Requests, Failed</td><td>While k6 runs, at most every 500&nbsp;ms. Orchestration shows it as <code>API: 12.5s/30.0s (4210 req)</code>.</td></tr>
+  <tr><td><code>TestFinished</code></td><td>Requests, Failed</td><td>k6 exited, whatever the reason. Last, unless the run was cancelled.</td></tr>
+</table>
+</div>
+<div class="note">
+  <strong>Failures are values.</strong> <code>RunAsync</code> returns <code>Result&lt;ApiLoadTestResult, string&gt;</code>.
+  Before, a missing k6 or a k6 crash threw <code>InvalidOperationException</code>, and an abort was a
+  <code>WasAborted</code> flag next to a nullable reason; now it is <code>Outcome</code>, <code>Completed</code> or
+  <code>Aborted(Reason)</code>. Cancelling used to leave k6 running, still loading the service; now it is killed.
+</div>
+
+<!-- ============================================================ -->
+<h2>8. Files</h2>
+<p>The project root holds what consumers use: <code>ApiLoadTester</code>, the data it returns and the events it reports. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<div class="panel">
+<table>
+  <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
+  <tr><td><code>ApiLoadTester.cs</code></td><td><span class="pill shell">shell</span></td><td>The run: finds k6, writes the script, runs k6 and reads its output through <code>OutputReader.Decide</code>, carries out the actions, kills k6 when the run ends early.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddApiLoadTesting</code>: registers <code>ApiLoadTester</code> as a singleton.</td></tr>
+  <tr><td><code>K6/K6Script.cs</code></td><td><span class="pill pure">pure</span></td><td>The script's text, and the duration as k6 reads it.</td></tr>
+  <tr><td><code>K6/K6Output.cs</code></td><td><span class="pill pure">pure</span></td><td><code>ParseLine</code>: a JSON line into a <code>K6Point</code>, or why it was skipped.</td></tr>
+  <tr><td><code>K6/K6Exit.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Interpret</code>: the exit code into an outcome or a failure; <code>AbortReason</code>.</td></tr>
+  <tr><td><code>K6/K6Point.cs</code>, <code>ParseLineError.cs</code></td><td><span class="pill data">data</span></td><td>The four measurements used; why a line gave none.</td></tr>
+  <tr><td><code>Reading/OutputReader.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: one line into the next state and the actions.</td></tr>
+  <tr><td><code>Reading/ReadingState.cs</code>, <code>ReadingStep.cs</code>, <code>ReadingAction.cs</code></td><td><span class="pill data">data</span></td><td>The counts and the last report; what <code>Decide</code> returns; keep a point or report progress.</td></tr>
+  <tr><td><code>Summary/LoadTestSummary.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Summarize</code>: counts, response times, throughput samples.</td></tr>
+  <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>TargetUrl</code>, <code>LoadDuration</code>, <code>VirtualUsers</code>, <code>ConsecutiveFailureLimit</code>, <code>RequestCount</code>.</td></tr>
+  <tr><td><code>ApiLoadTestResult.cs</code>, <code>ApiThroughputSample.cs</code>, <code>ApiLoadTestOutcome.cs</code>, <code>ApiLoadTesterProgress.cs</code></td><td><span class="pill data">data</span></td><td>The result, its samples, how the run ended, the progress union.</td></tr>
+</table>
+</div>
+<p class="hint">The pure code has unit tests in <code>PerformanceTester.ApiLoadTesting.Tests</code>; the shell is covered by the integration tests, which run the real k6 against a local server.</p>
+
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  if (reduceMotion) { document.querySelectorAll("svg .motion").forEach(group => group.remove()); }
+
+  // ---- Pure functions, mirrored from the C# ----
+  const USED = ["http_reqs", "http_req_duration", "http_req_failed", "vus"];
+  const round2 = x => Math.round(x * 100) / 100;
+
+  function parseLine(line) {
+    if (!line.trim()) { return { error: "EmptyLine" }; }
+    let root;
+    try { root = JSON.parse(line); } catch { return { error: `InvalidJson("${line}")` }; }
+    const str = name => root && typeof root === "object" && !Array.isArray(root) && typeof root[name] === "string" ? root[name] : "";
+    const type = str("type");
+    if (type !== "Point") { return { error: `NotAPoint("${type}")` }; }
+    const metric = str("metric");
+    if (!USED.includes(metric)) { return { error: `IrrelevantMetric("${metric}")` }; }
+    const data = root.data;
+    const time = data && typeof data.time === "string" ? new Date(data.time) : null;
+    if (!time || isNaN(time) || typeof data.value !== "number") { return { error: "MalformedPoint(line)" }; }
+    const value = data.value;
+    const at = data.time;
+    switch (metric) {
+      case "http_reqs": return { point: { kind: "RequestMade", text: `RequestMade(${at})` } };
+      case "http_req_duration": return { point: { kind: "RequestTimed", ms: value, text: `RequestTimed(${at}, ${value} ms)` } };
+      case "http_req_failed": return { point: { kind: "RequestChecked", failed: value > 0, text: `RequestChecked(${at}, Failed: ${value > 0})` } };
+      default: return { point: { kind: "VirtualUsersSampled", count: Math.trunc(value), text: `VirtualUsersSampled(${at}, ${Math.trunc(value)})` } };
+    }
+  }
+
+  // OutputReader.Decide
+  const PROGRESS_INTERVAL = 500;
+  function decide(state, line, now) {
+    const parsed = parseLine(line);
+    let next = { ...state };
+    const actions = [];
+    if (parsed.point) {
+      if (parsed.point.kind === "RequestMade") { next.requests++; }
+      if (parsed.point.kind === "RequestChecked" && parsed.point.failed) { next.failed++; }
+      actions.push({ kind: "KeepPoint", point: parsed.point });
+    }
+    if (now - next.lastReport >= PROGRESS_INTERVAL) {
+      actions.push({ kind: "Report", elapsed: now - next.startedAt, requests: next.requests, failed: next.failed });
+      next.lastReport = now;
+    }
+    return { next, actions, parsed };
+  }
+
+  function formatDuration(ms) { return ms % 1000 === 0 ? `${ms / 1000}s` : `${ms}ms`; }
+  function jsonLiteral(text) {
+    return JSON.stringify(text).replace(/'/g, "\\u0027").replace(/&/g, "\\u0026").replace(/</g, "\\u003C")
+      .replace(/>/g, "\\u003E").replace(/\+/g, "\\u002B");
+  }
+  function renderScript(url, ms, vus, limit) {
+    return `import http from 'k6/http';
+import { check } from 'k6';
+import exec from 'k6/execution';
+
+let consecutiveFailures = 0;
+const maxConsecutiveFailures = ${limit};
+
+export let options = {
+  duration: '${formatDuration(ms)}',
+  vus: ${vus},
+};
+
+export default function() {
+  let response = http.get(${jsonLiteral(url)});
+  let success = check(response, {
+    'status is 200': (r) => r.status === 200,
+  });
+
+  if (success) {
+    consecutiveFailures = 0;
+  } else {
+    consecutiveFailures++;
+    if (maxConsecutiveFailures > 0 &amp;&amp; consecutiveFailures >= maxConsecutiveFailures) {
+      exec.test.abort(\`Aborting: \${consecutiveFailures} consecutive failures detected\`);
+    }
+  }
+}`;
+  }
+
+  function percentile(sorted, p) {
+    if (sorted.length === 0) { return { value: 0, index: -1 }; }
+    const rank = Math.ceil(sorted.length * p) - 1;
+    const index = Math.min(Math.max(rank, 0), sorted.length - 1);
+    return { value: round2(sorted[index]), index };
+  }
+
+  function abortReason(errorOutput) {
+    const testAborted = /test aborted:\s*(.+?)(?:\s+at\s+\S+\s+\(.*\))?"?\r?$/im.exec(errorOutput);
+    if (testAborted) { return testAborted[1].trim(); }
+    const aborting = /(Aborting:.+?)(?:\s+at\s+\S+\s+\(.*\))?"?\r?$/im.exec(errorOutput);
+    return aborting ? aborting[1].trim() : "Test aborted (reason not found in output)";
+  }
+  function interpret(code, errorOutput) {
+    if (code === 0) { return { ok: "Success(Completed)" }; }
+    if (code === 108) { return { ok: `Success(Aborted("${abortReason(errorOutput)}"))` }; }
+    const lines = errorOutput.split("\n").map(l => l.trim()).filter(l => l).slice(-20);
+    return { fail: `Failure("k6 exited with code ${code}. Its error output ends with:\n${lines.join("\n")}")` };
+  }
+
+  // ---- 2. The railway ----
+  const STATIONS = ["rw-find", "rw-write", "rw-run", "rw-exit", "rw-sum"];
+  const CASES = {
+    ok: { stop: -1, result: ["ok", "Success(ApiLoadTestResult { TotalRequests = 2914, FailedRequests = 0, P95RequestDurationMs = 4.8, RequestsPerSecond = 97.1, Outcome = Completed })"], finally: "the script is deleted; k6 had exited." },
+    abort: { stop: -1, exitNote: "108 → Aborted", result: ["ok", "Success(ApiLoadTestResult { TotalRequests = 3, FailedRequests = 3, Outcome = Aborted(\"Aborting: 3 consecutive failures detected\") })"], finally: "the script is deleted; k6 had exited." },
+    nok6: { stop: 0, result: ["fail", "Failure(\"k6 was not found (tried k6, ~/.local/bin/k6, /usr/local/bin/k6). Install it: https://grafana.com/docs/k6/latest/set-up/install-k6/\")"], finally: "nothing was written or started." },
+    nowrite: { stop: 1, result: ["fail", "Failure(\"Couldn't write the k6 script to /results/k6-script-3f2a….js: Access to the path is denied.\")"], finally: "the script is deleted, if any of it was written; k6 never started." },
+    crash: { stop: 3, exitNote: "107 → failure", result: ["fail", "Failure(\"k6 exited with code 107. Its error output ends with: … SyntaxError …\")"], finally: "the script is deleted; k6 had exited." },
+    cancel: { stop: 2, result: ["throw", "throws OperationCanceledException"], finally: "k6 is killed at once, then the script is deleted." },
+  };
+  let railwayRunning = false;
+  $("rw-go").addEventListener("click", async () => {
+    if (railwayRunning) { return; }
+    railwayRunning = true;
+    $("rw-go").disabled = true;
+    const scenario = CASES[$("rw-case").value];
+    const step = Number($("rw-speed").value);
+    STATIONS.forEach(id => { $(id).classList.remove("active", "ok", "bad", "off"); });
+    $("rw-out").innerHTML = "";
+    $("rw-finally").textContent = "delete the script, kill k6 if it still runs.";
+    for (let i = 0; i < STATIONS.length; i++) {
+      const node = $(STATIONS[i]);
+      node.classList.add("active");
+      await sleep(step);
+      node.classList.remove("active");
+      if (i === scenario.stop) {
+        node.classList.add("bad");
+        STATIONS.slice(i + 1).forEach(id => $(id).classList.add("off"));
+        break;
+      }
+      node.classList.add("ok");
+    }
+    const [kind, text] = scenario.result;
+    $("rw-out").innerHTML = `<div class="result ${kind}">${esc(text)}</div>`;
+    $("rw-finally").textContent = scenario.finally;
+    railwayRunning = false;
+    $("rw-go").disabled = false;
+  });
+
+  // ---- 3. The output reader ----
+  const SIM_DURATION = 10000;
+  const REQUEST_EVERY = 100;
+  const reader = { timer: null, queue: [], t: 0, state: null, kept: 0, linesRead: 0, nextRequest: 0, nextVus: 1000, finished: false };
+  const pointLine = (metric, at, value) =>
+    `{"metric":"${metric}","type":"Point","data":{"time":"${new Date(Date.UTC(2026, 11, 17, 12, 0, 0) + at).toISOString()}","value":${value}}}`;
+  function fillQueue() {
+    const at = reader.nextRequest;
+    if (at >= SIM_DURATION) { return; }
+    const failed = $("rd-fail").checked;
+    const ms = round2(failed ? 1 + Math.random() : 3 + Math.random() * 4);
+    reader.queue.push(
+      [at, pointLine("http_reqs", at, 1)],
+      [at, pointLine("http_req_duration", at, ms)],
+      [at, pointLine("http_req_waiting", at, round2(ms * 0.8))],
+      [at, pointLine("http_req_failed", at, failed ? 1 : 0)],
+      [at, pointLine("data_received", at, 214)],
+      [at, pointLine("iterations", at, 1)]);
+    reader.nextRequest += REQUEST_EVERY;
+    if (reader.nextRequest >= reader.nextVus) {
+      reader.queue.push([reader.nextVus, pointLine("vus", reader.nextVus, 1)]);
+      reader.nextVus += 1000;
+    }
+  }
+  function showReaderState(lastAction) {
+    const s = reader.state;
+    $("rd-state").innerHTML =
+      `<b>k6 clock</b><code>${(reader.t / 1000).toFixed(2)} s of ${SIM_DURATION / 1000} s</code>` +
+      `<b>Requests</b><code>${s.requests}</code><b>Failed</b><code>${s.failed}</code>` +
+      `<b>LastReport</b><code>${(s.lastReport / 1000).toFixed(2)} s</code>` +
+      `<b>Lines read</b><code>${reader.linesRead}</code><b>Points kept</b><code>${reader.kept}</code>` +
+      `<b>Last actions</b><code>${esc(lastAction)}</code>`;
+  }
+  function resetReader() {
+    clearInterval(reader.timer);
+    Object.assign(reader, { timer: null, queue: [], t: 0, kept: 0, linesRead: 0, nextRequest: 0, nextVus: 1000, finished: false });
+    reader.state = { startedAt: 0, lastReport: 0, requests: 0, failed: 0 };
+    $("rd-lines").innerHTML = "";
+    $("rd-log").innerHTML = '<div class="ev">TestStarted(10s)</div>';
+    showReaderState("–");
+  }
+  function readerTick() {
+    if (reader.queue.length === 0) { fillQueue(); }
+    if (reader.queue.length === 0) {
+      clearInterval(reader.timer);
+      reader.finished = true;
+      $("rd-log").insertAdjacentHTML("beforeend", `<div class="ev">k6 exits (0) → TestFinished(Requests: ${reader.state.requests}, Failed: ${reader.state.failed})</div>`);
+      $("rd-log").scrollTop = $("rd-log").scrollHeight;
+      $("rd-go").textContent = "▶ Start k6 again";
+      $("rd-go").disabled = false;
+      $("rd-pause").disabled = true;
+      return;
+    }
+    const [at, line] = reader.queue.shift();
+    reader.t = at + 1;
+    reader.linesRead++;
+    const { next, actions, parsed } = decide(reader.state, line, reader.t);
+    reader.state = next;
+    const metric = /"metric":"([^"]+)"/.exec(line)[1];
+    const cls = parsed.point ? "kept" : "skip";
+    $("rd-lines").insertAdjacentHTML("beforeend", `<div class="${cls}">${esc(line)}</div>`);
+    const names = [];
+    for (const action of actions) {
+      if (action.kind === "KeepPoint") { reader.kept++; names.push("KeepPoint"); }
+      if (action.kind === "Report") {
+        names.push("Report");
+        $("rd-lines").insertAdjacentHTML("beforeend", `<div class="rep">↳ Report(RequestsCounted)</div>`);
+        $("rd-log").insertAdjacentHTML("beforeend",
+          `<div>RequestsCounted(Elapsed: ${(action.elapsed / 1000).toFixed(2)}s, Requests: ${action.requests}, Failed: ${action.failed})</div>`);
+        $("rd-log").scrollTop = $("rd-log").scrollHeight;
+      }
+    }
+    const lines = $("rd-lines");
+    while (lines.children.length > 120) { lines.firstChild.remove(); }
+    lines.scrollTop = lines.scrollHeight;
+    showReaderState(names.length ? names.join(", ") : `none (${metric} skipped)`);
+  }
+  resetReader();
+  $("rd-go").addEventListener("click", () => {
+    if (reader.finished || reader.linesRead === 0) { resetReader(); }
+    clearInterval(reader.timer);
+    reader.timer = setInterval(readerTick, Number($("rd-speed").value));
+    $("rd-go").disabled = true;
+    $("rd-pause").disabled = false;
+  });
+  $("rd-pause").addEventListener("click", () => {
+    clearInterval(reader.timer);
+    $("rd-go").textContent = "▶ Resume";
+    $("rd-go").disabled = false;
+    $("rd-pause").disabled = true;
+  });
+  $("rd-speed").addEventListener("change", () => {
+    if ($("rd-go").disabled) {
+      clearInterval(reader.timer);
+      reader.timer = setInterval(readerTick, Number($("rd-speed").value));
+    }
+  });
+
+  // ---- 3b. ParseLine ----
+  const EXAMPLES = [
+    '{"metric":"http_reqs","type":"Point","data":{"time":"2026-12-17T19:25:29.442041468Z","value":1,"tags":{"status":"200"}}}',
+    '{"metric":"http_req_duration","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":3.86,"tags":{"status":"200"}}}',
+    '{"metric":"http_req_failed","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":1,"tags":{"status":"500"}}}',
+    '{"metric":"vus","type":"Point","data":{"time":"2026-12-17T19:25:30Z","value":10,"tags":null}}',
+    '{"metric":"http_req_waiting","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":3.1}}',
+    '{"type":"Metric","data":{"name":"http_reqs","type":"counter","contains":"default"},"metric":"http_reqs"}',
+    'running (00m05.0s), 1/1 VUs, 412 complete and 0 interrupted iterations',
+    '{"metric":"vus","type":"Point","data":{"value":1}}',
+  ];
+  function showParse() {
+    const parsed = parseLine($("pl-line").value);
+    $("pl-out").innerHTML = parsed.point
+      ? `<div class="result ok">Success(${esc(parsed.point.text)})</div>`
+      : `<div class="result fail">Failure(${esc(parsed.error)}): skipped</div>`;
+  }
+  $("pl-pick").addEventListener("change", () => { $("pl-line").value = EXAMPLES[Number($("pl-pick").value)]; showParse(); });
+  $("pl-line").addEventListener("input", showParse);
+  $("pl-line").value = EXAMPLES[0];
+  showParse();
+
+  // ---- 4. The script ----
+  function showScript() {
+    const url = $("sc-url").value.trim();
+    const ms = Math.trunc(Number($("sc-ms").value));
+    const vus = Math.trunc(Number($("sc-vus").value));
+    const limit = Math.trunc(Number($("sc-limit").value));
+    const errors = [];
+    let absolute = false;
+    try { absolute = Boolean(new URL(url).protocol); } catch { absolute = false; }
+    if (!absolute) { errors.push(`TargetUrl.Parse: Target URL is not a valid absolute URL: '${url}'`); }
+    if (!(ms >= 1)) { errors.push("LoadDuration.Parse: Load duration must be at least 1 ms"); }
+    if (!(vus >= 1)) { errors.push("VirtualUsers.Parse: Virtual users must be at least 1"); }
+    if (!(limit >= 0)) { errors.push("ConsecutiveFailureLimit.Parse: Consecutive failure limit cannot be negative"); }
+    $("sc-err").innerHTML = errors.map(e => `<div class="result fail">${esc(e)}</div>`).join("");
+    $("sc-out").innerHTML = errors.length ? "" : renderScript(esc(url), ms, vus, limit)
+      .replace(/(duration: ')([^']+)(')/, '$1<span class="json"><span class="hl">$2</span></span>$3');
+  }
+  ["sc-url", "sc-ms", "sc-vus", "sc-limit"].forEach(id => $(id).addEventListener("input", showScript));
+  showScript();
+
+  // ---- 5. Percentiles ----
+  function showPercentiles() {
+    const values = $("pc-in").value.split(/[\s,;]+/).map(Number).filter(v => Number.isFinite(v) && v >= 0);
+    const sorted = [...values].sort((a, b) => a - b);
+    const p95 = percentile(sorted, 0.95);
+    const p99 = percentile(sorted, 0.99);
+    const average = sorted.length ? round2(sorted.reduce((a, b) => a + b, 0) / sorted.length) : 0;
+    $("pc-chips").innerHTML = sorted.map((v, i) => {
+      const cls = i === p95.index && i === p99.index ? "both" : i === p95.index ? "p95" : i === p99.index ? "p99" : "";
+      return `<span class="${cls}" title="rank ${i + 1}">${v}</span>`;
+    }).join("");
+    $("pc-stats").innerHTML =
+      `<span>n: <b>${sorted.length}</b></span><span>Average: <b>${average} ms</b></span>` +
+      `<span><span class="pill data">P95</span> rank ⌈${sorted.length} × 0.95⌉ = ${p95.index + 1}: <b>${p95.value} ms</b></span>` +
+      `<span><span class="pill bad">P99</span> rank ⌈${sorted.length} × 0.99⌉ = ${p99.index + 1}: <b>${p99.value} ms</b></span>`;
+  }
+  $("pc-in").addEventListener("input", showPercentiles);
+  showPercentiles();
+
+  // ---- 5b. Throughput samples ----
+  function showThroughput() {
+    const perSecond = [1, 2, 3, 4].map(i => Number($(`tp-${i}`).value));
+    [1, 2, 3, 4].forEach(i => { $(`tp-${i}-v`).textContent = $(`tp-${i}`).value; });
+    let cumulative = 0;
+    let previous = { time: 0, requests: 0 };
+    const samples = perSecond.map((count, i) => {
+      cumulative += count;
+      const time = i + 1;
+      const rate = round2((cumulative - previous.requests) / (time - previous.time));
+      previous = { time, requests: cumulative };
+      return { time, cumulative, rate };
+    });
+    const max = Math.max(60, ...samples.map(s => s.rate));
+    $("tp-bars").innerHTML = samples.map(s =>
+      `<div><span class="val">${s.rate}/s</span><div class="b" style="height:${(s.rate / max) * 100}%"></div>` +
+      `<span class="lbl">vus at ${s.time}s</span></div>`).join("");
+    const overall = round2(cumulative / 4);
+    $("tp-out").textContent = `Samples (time, requests so far, rate): ${samples.map(s => `(${s.time}s, ${s.cumulative}, ${s.rate})`).join(", ")}. ` +
+      `Over the whole run: ${cumulative} requests in 4 s = ${overall} requests per second.`;
+  }
+  [1, 2, 3, 4].forEach(i => $(`tp-${i}`).addEventListener("input", showThroughput));
+  showThroughput();
+
+  // ---- 6. Exit code ----
+  function showExit() {
+    const outcome = interpret(Number($("ex-code").value), $("ex-err").value);
+    $("ex-out").innerHTML = outcome.ok
+      ? `<div class="result ok">${esc(outcome.ok)}</div>`
+      : `<div class="result fail" style="white-space:pre-wrap">${esc(outcome.fail)}</div>`;
+  }
+  $("ex-code").addEventListener("change", showExit);
+  $("ex-err").addEventListener("input", showExit);
+  showExit();
+})();
+</script>
+</body>
+</html>

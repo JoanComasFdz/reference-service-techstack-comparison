@@ -9,10 +9,9 @@ namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
 public sealed class ApiLoadTestingSystem : IntegrationTesting.System
 {
     /// <summary>
-    /// ApiLoadTesting facade providing access to all ApiLoadTesting services via DI.
-    /// Accessed as: System.ApiLoadTesting.LoadTester
+    /// The slice, as production registers it: <c>System.ApiLoadTesting.Tester</c>.
     /// </summary>
-    public ApiLoadTesting ApiLoadTesting { get; private set; } = null!;
+    public ApiLoadTestingFacade ApiLoadTesting { get; private set; } = null!;
 
     /// <summary>
     /// Initializes ApiLoadTesting facade.
@@ -21,7 +20,7 @@ public sealed class ApiLoadTestingSystem : IntegrationTesting.System
     protected override async Task InitializeSystemAsync()
     {
         await base.InitializeSystemAsync();
-        ApiLoadTesting = new ApiLoadTesting(base.Output);
+        ApiLoadTesting = new ApiLoadTestingFacade(base.Output);
     }
 
     public override void Dispose()
