@@ -1,7 +1,7 @@
 # Functional architecture: from delegates and modules to shell and core
 
 **Date:** 2026-12-16
-**Status:** Decided. Docs updated; ProcessMonitoring migrated (pilot).
+**Status:** Decided. Docs updated; ProcessMonitoring migrated (pilot). Migration paused while the pilot is refined (see [Pause](#pause-refine-the-pilot-first)).
 **Baseline:** [coding-rules-csharp.md](../coding-guidelines/coding-rules-csharp.md) (copied from the [Coding Playbook](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/coding-rules-csharp.md)), with project rules in [project-rules.md](../coding-guidelines/project-rules.md).
 
 ## Why
@@ -74,13 +74,37 @@ Found while writing this plan; each is fixed as part of the slice that contains 
 
 `PerformanceTester.Functional` is missing combinators the baseline relies on. It has `Select`/`SelectMany` (LINQ), `BindAsync`, `MapError`, `Tap`, `TapError` and `Ensure`, but no plain `Map` and `Bind`, no `Combine` for accumulating validation errors, and no async `SelectMany` over `Task<Result<T, E>>`. The last one is what lets the Orchestration railway read as a LINQ query.
 
+## Pause: refine the pilot first
+
+**Status: steps 3–8 are paused** until the rounds below are done.
+
+After the pilot merged (#10), a review raised six questions. Each one changes what a migrated slice looks like. Settling them now means every later slice is migrated once, straight to the final shape. The alternative was to migrate everything first and then apply each decision to every slice in turn ("waves"). That was rejected for two reasons: most slices are still in the old style, so each wave would rewrite code the migration replaces anyway, and every wave would reopen all nine projects.
+
+How each round works:
+
+1. **Analyse** the question against the [baseline](../coding-guidelines/coding-rules-csharp.md), the playbook axioms behind it and the current code.
+2. **Discuss and decide.**
+3. **One small PR** that records the decision in [project-rules.md](../coding-guidelines/project-rules.md) and applies it to ProcessMonitoring, its tests and its `how-it-works.html`. Where the question is about code that only exists in another slice (for example Orchestration's partial application), the decision is recorded as a rule and applied when that slice is migrated.
+
+Rounds, in order (earlier answers shape later ones):
+
+| Round | Question | Status |
+|---|---|---|
+| 1 | **The shell and its dependencies.** Does `ProcessMonitor` respect the sandwich, and are its try/catch blocks in the right place? With a proper sandwich, is partial application (`Dependencies` records, lambdas that bind the `CancellationToken`) still needed? | In progress |
+| 2 | **Shared state in tests.** Is `ProcessMonitorProgressAwaiter` (a lock, a list, a dictionary of waiters) acceptable under the playbook, and what replaces it if not? | To do |
+| 3 | **File organisation.** One flat folder, or folders by role (for example the public types in one folder)? | To do |
+| 4 | **More value objects.** When does a primitive become a value object? Candidates in the pilot: processor count, sampling interval, CPU percentage, memory, thread count, service name. | To do |
+| 5 | **No inline construction as an argument.** For example `reportProgress(new ProcessMonitorProgress.MonitoringRequested(processId))` becomes a named value first, then the call. | To do |
+
+When the last round is done, the pilot is the template and the migration order below resumes at step 3.
+
 ## Migration order
 
 Each step is its own PR, with the build at zero warnings and all tests green. Each slice step also adds the slice's `how-it-works.html` (see [project-rules.md](../coding-guidelines/project-rules.md#documentation)).
 
 1. **Docs.** Adopt the baseline, write the project rules, remove the delegate and module guidelines, fix `CLAUDE.md`. Done (#9).
 2. **ProcessMonitoring (pilot).** Done, including the first `how-it-works.html`. About 820 lines; consumed only by Orchestration and its own tests. Proves the slice shape.
-3. **DockerMonitoring.** Split `ConnectionModule.cs` into `ConnectionState.cs`, `StreamEvent.cs` and a state-machine file. Same shell/core split as the pilot.
+3. **DockerMonitoring.** *(paused)* Split `ConnectionModule.cs` into `ConnectionState.cs`, `StreamEvent.cs` and a state-machine file. Same shell/core split as the pilot.
 4. **Infrastructure and EventPublishing.** Replace the boundary delegates with concrete classes.
 5. **EventConsuming, SystemMonitoring, ApiLoadTesting.** Replace the single-implementation interfaces with concrete classes.
 6. **Orchestration.** Add the missing combinators to `PerformanceTester.Functional`, then replace the phase classes with one railway.
