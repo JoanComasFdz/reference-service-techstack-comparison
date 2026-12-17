@@ -4,9 +4,9 @@ Every `if`, `else`, `for`, `foreach`, `while`, `do`, and `using` must use braces
 
 ```csharp
 // ✅ Good - braces always present
-if (result.IsFailure)
+if (_request.Task.IsCompleted)
 {
-    return Fail(TestPhase.Setup, result.FailureError);
+    return;
 }
 
 foreach (var item in items)
@@ -15,8 +15,8 @@ foreach (var item in items)
 }
 
 // ❌ Avoid - braceless single-line body
-if (result.IsFailure)
-    return Fail(TestPhase.Setup, result.FailureError);
+if (_request.Task.IsCompleted)
+    return;
 
 foreach (var item in items)
     Process(item);

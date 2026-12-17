@@ -58,8 +58,10 @@ public sealed class ProcessMonitor : BackgroundService
             return;
         }
 
-        reportProgress(new ProcessMonitorProgress.MonitoringRequested(processId));
-        _request.TrySetResult(new MonitoringRequest(processId, reportProgress));
+        var requested = new ProcessMonitorProgress.MonitoringRequested(processId);
+        var request = new MonitoringRequest(processId, reportProgress);
+        reportProgress(requested);
+        _request.TrySetResult(request);
         _logger.LogInformation("Monitoring requested for PID {ProcessId}, waiting for first sample...", processId);
 
         await _firstSample.Task.WaitAsync(cancellationToken);
@@ -104,7 +106,8 @@ public sealed class ProcessMonitor : BackgroundService
 
             var count = SampleCount.Parse(_metrics.Count).OrThrow();
             _logger.LogInformation("ProcessMonitor completed: {Count} samples collected", count);
-            request.ReportProgress(new ProcessMonitorProgress.MonitoringStopped(request.ProcessId, count));
+            var stopped = new ProcessMonitorProgress.MonitoringStopped(request.ProcessId, count);
+            request.ReportProgress(stopped);
         }
     }
 
@@ -125,7 +128,8 @@ public sealed class ProcessMonitor : BackgroundService
         var target = new SamplingTarget(request.ProcessId, processName, cpuCount);
         _logger.LogInformation("Monitoring process: {ProcessName} (PID: {ProcessId})", processName, request.ProcessId);
 
-        SamplerStep step = new SamplerStep.KeepSampling(new SamplerState.Starting(), []);
+        var starting = new SamplerState.Starting();
+        SamplerStep step = new SamplerStep.KeepSampling(starting, []);
         while (step is SamplerStep.KeepSampling keepSampling)
         {
             var observation = await ObserveAsync(keepSampling.State, process, timer, stoppingToken);
@@ -153,7 +157,8 @@ public sealed class ProcessMonitor : BackgroundService
     private Task ReportProcessNotFound(MonitoringRequest request)
     {
         _logger.LogError("Process {ProcessId} not found", request.ProcessId);
-        request.ReportProgress(new ProcessMonitorProgress.ProcessNotFound(request.ProcessId));
+        var notFound = new ProcessMonitorProgress.ProcessNotFound(request.ProcessId);
+        request.ReportProgress(notFound);
 
         return Task.CompletedTask;
     }
@@ -188,8 +193,14 @@ public sealed class ProcessMonitor : BackgroundService
         PeriodicTimer timer,
         CancellationToken stoppingToken) =>
         state.Match(
-            starting => Task.FromResult(Observe(process)),
+            starting => ObserveNow(process),
             sampling => ObserveAfterTickAsync(process, timer, stoppingToken));
+
+    private static Task<Observation> ObserveNow(Process process)
+    {
+        var observation = Observe(process);
+        return Task.FromResult(observation);
+    }
 
     private static async Task<Observation> ObserveAfterTickAsync(
         Process process,
@@ -197,7 +208,6 @@ public sealed class ProcessMonitor : BackgroundService
         CancellationToken stoppingToken)
     {
         var ticked = await WaitForTickAsync(timer, stoppingToken);
-
         return ticked ? Observe(process) : new Observation.Cancelled();
     }
 
@@ -228,11 +238,9 @@ public sealed class ProcessMonitor : BackgroundService
 
             process.Refresh();
             var cpu = new CpuSample(process.TotalProcessorTime, DateTimeOffset.UtcNow);
-
             // The operating system never reports negative memory or a negative thread count.
             var memory = MemoryMB.Parse(process.WorkingSet64 / BytesPerMegabyte).OrThrow();
             var threadCount = ThreadCount.Parse(process.Threads.Count).OrThrow();
-
             return new Observation.Running(cpu, memory, threadCount);
         }
         catch (InvalidOperationException)
@@ -250,7 +258,8 @@ public sealed class ProcessMonitor : BackgroundService
     {
         try
         {
-            return new Option<Process>.Some(Process.GetProcessById(processId.Value));
+            var process = Process.GetProcessById(processId.Value);
+            return new Option<Process>.Some(process);
         }
         catch (ArgumentException)
         {

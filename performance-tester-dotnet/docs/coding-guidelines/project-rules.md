@@ -78,6 +78,40 @@ The baseline says absence is `T?`. This project keeps `Option<T>` from `Performa
 - **Cancellation is a value.** Wrap each framework wait once, where it is called, so that cancellation comes back as a value (`false`, `None`, a `Cancelled` case) instead of an `OperationCanceledException` the rest of the code has to catch. `await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing)` does this without a try/catch.
 - **Catch only what the wrapped API throws for an expected outcome,** once, where the API is called, and turn it into a value: for example `InvalidOperationException` (the process exited) and `Win32Exception` (access denied) when reading a process. Never catch `Exception` to carry on: anything unexpected is a bug and propagates. The one allowed catch-all fails whoever is waiting on the work (a `TaskCompletionSource`) and rethrows.
 
+## Arguments
+
+Code reads top to bottom. An argument that builds or computes something has to be read from the inside out, so it gets its own line first. This applies to tests too. It widens the baseline's "a pure call gets its own line, into a named value".
+
+- **No construction as an argument.** `reportProgress(new MonitoringRequested(processId))` becomes `var requested = new MonitoringRequested(processId);` and then `reportProgress(requested);`.
+- **No construction nested in a construction.** `new KeepSampling(new Sampling(cpu, count), actions)` becomes `var next = new Sampling(cpu, count);` and then `new KeepSampling(next, actions)`.
+- **No call's result as an argument.** `CpuPercent.Parse(Math.Round(cpu, 2))` becomes `var rounded = Math.Round(cpu, 2);` and then `CpuPercent.Parse(rounded)`.
+- **No collection built inside an argument.** Name the collection first: `IReadOnlyList<SamplerAction> actions = [new LogReadFailed(pid, error)];` and then `new StopSampling(actions)`. Constructions are fine as the elements of a named collection.
+- **Allowed:**
+  - fluent chains, which read left to right (`ServiceName.Parse(name).OrThrow()`, `.Where(…).Select(…)`);
+  - lambdas, which pass behaviour (`observation.Match(running => …, exited => …)`); a lambda's body follows these rules, except that a short lambda may call a simple member (`candidate => new ServiceName(candidate.Trim())`);
+  - simple expressions: variables, member access, literals (including `[]`), operators, `nameof`, string interpolation;
+  - returning a construction (`return new Observation.Running(cpu, memory, threads);`), including as a match arm, as long as its own arguments follow these rules.
+- **A value named to avoid inlining sits right above the line that uses it,** with no blank line in between. With several arguments, their declarations form one block directly above the call:
+
+  ```csharp
+  var cpu = new CpuSample(process.TotalProcessorTime, DateTimeOffset.UtcNow);
+  var memory = MemoryMB.Parse(process.WorkingSet64 / BytesPerMegabyte).OrThrow();
+  var threadCount = ThreadCount.Parse(process.Threads.Count).OrThrow();
+  return new Observation.Running(cpu, memory, threadCount);
+  ```
+
+  A comment that explains one of the declarations stays in the block. Tests follow the same rule, act and assert included: a result used on the next line has no blank line before that line, and when a result is only checked after an expected value is built, build the expected value first, so the act and its assertion sit together:
+
+  ```csharp
+  var expected = new ProcessMetrics(…);
+
+  var metrics = Sampler.ToProcessMetrics(reading, Baseline, Target);
+  Assert.Equal(expected, metrics);
+  ```
+- **A member that only exists to name a value is declared right above the member that uses it,** for example a private `DefaultValue` above the public `Default` built from it.
+- **Where a match arm would break a rule,** move it into a small named method (`running => KeepSamplingFromBaseline(running)`).
+- **Enforced in review.** No analyzer checks it yet.
+
 ## Formatting
 
 Enforced or checked through `.editorconfig` and `dotnet format`:

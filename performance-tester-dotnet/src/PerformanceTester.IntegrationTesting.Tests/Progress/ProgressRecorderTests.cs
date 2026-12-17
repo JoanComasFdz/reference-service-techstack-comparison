@@ -11,7 +11,8 @@ public sealed class ProgressRecorderTests
         recorder.Report(1);
         recorder.Report(2);
 
-        await recorder.WaitUntilAsync(received => received.Count == 2, TimeSpan.FromMilliseconds(50));
+        var timeout = TimeSpan.FromMilliseconds(50);
+        await recorder.WaitUntilAsync(received => received.Count == 2, timeout);
 
         Assert.Equal([1, 2], recorder.Received);
     }
@@ -30,7 +31,8 @@ public sealed class ProgressRecorderTests
             }
         });
 
-        await recorder.WaitUntilAsync(received => received.Contains(3), TimeSpan.FromSeconds(5));
+        var timeout = TimeSpan.FromSeconds(5);
+        await recorder.WaitUntilAsync(received => received.Contains(3), timeout);
         await reporter;
 
         Assert.Equal([1, 2, 3, 4, 5], recorder.Received);
@@ -42,9 +44,9 @@ public sealed class ProgressRecorderTests
         var recorder = new ProgressRecorder<string>();
         recorder.Report("started");
 
+        var timeout = TimeSpan.FromMilliseconds(100);
         var exception = await Assert.ThrowsAsync<TimeoutException>(
-            () => recorder.WaitUntilAsync(received => received.Contains("done"), TimeSpan.FromMilliseconds(100)));
-
+            () => recorder.WaitUntilAsync(received => received.Contains("done"), timeout));
         Assert.Contains("[started]", exception.Message);
     }
 
@@ -53,14 +55,18 @@ public sealed class ProgressRecorderTests
     {
         var recorder = new ProgressRecorder<int>();
 
-        await Task.WhenAll(Enumerable.Range(0, 8).Select(thread => Task.Run(() =>
+        var reporters = Enumerable.Range(0, 8).Select(thread => Task.Run(() =>
         {
             foreach (var value in Enumerable.Range(thread * 1000, 1000))
             {
                 recorder.Report(value);
             }
-        })));
+        }));
 
-        Assert.Equal(Enumerable.Range(0, 8000), recorder.Received.Order());
+        await Task.WhenAll(reporters);
+
+        var expected = Enumerable.Range(0, 8000);
+        var received = recorder.Received.Order();
+        Assert.Equal(expected, received);
     }
 }

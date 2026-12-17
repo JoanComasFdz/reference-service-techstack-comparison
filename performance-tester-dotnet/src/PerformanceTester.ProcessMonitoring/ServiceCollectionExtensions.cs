@@ -28,7 +28,11 @@ public static class ServiceCollectionExtensions
         this IServiceCollection services,
         SamplingInterval samplingInterval)
     {
-        services.AddSingleton(sp => new ProcessMonitor(samplingInterval, sp.GetRequiredService<ILogger<ProcessMonitor>>()));
+        services.AddSingleton(sp =>
+        {
+            var logger = sp.GetRequiredService<ILogger<ProcessMonitor>>();
+            return new ProcessMonitor(samplingInterval, logger);
+        });
         services.AddHostedService(sp => sp.GetRequiredService<ProcessMonitor>());
 
         return services;

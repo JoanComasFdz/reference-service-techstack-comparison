@@ -99,7 +99,6 @@ public static class ProcessMonitoringAssertions
         int invalidProcessId)
     {
         var result = ProcessId.Create(invalidProcessId);
-
         result.Match(
             success: _ => Assert.Fail(
                 $"Expected ProcessId.Create({invalidProcessId}) to return Failure, but it succeeded"),
@@ -127,7 +126,6 @@ public static class ProcessMonitoringAssertions
         // Second call — should not throw
         var exception = await Record.ExceptionAsync(() =>
             monitor.StartMonitoringAsync(processId, progress.Report));
-
         Assert.Null(exception);
 
         return assertingThat;

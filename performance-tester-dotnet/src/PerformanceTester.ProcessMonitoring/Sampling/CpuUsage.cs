@@ -29,7 +29,6 @@ internal static class CpuUsage
         var cpuMilliseconds = (current.CpuTime - previous.CpuTime).TotalMilliseconds;
         var percent = elapsedMilliseconds > 0 ? cpuMilliseconds / elapsedMilliseconds * 100.0 : 0.0;
         var clamped = Math.Clamp(percent, 0.0, cpuCount.Value * 100.0);
-
         // The clamp guarantees the value is not negative.
         return CpuPercent.Parse(clamped).OrThrow();
     }

@@ -16,10 +16,8 @@ public static class ProcessMonitorProgressAssertions
         this AssertingThat<ProgressRecorder<ProcessMonitorProgress>> assertingThat)
     {
         var received = assertingThat.InstanceToAssert.Received;
-
-        Assert.True(
-            ProcessMonitorProgressQueries.HasFirstSample(received),
-            $"Expected FirstSampleCollected, but received: [{string.Join(", ", received)}]");
+        var hasFirstSample = ProcessMonitorProgressQueries.HasFirstSample(received);
+        Assert.True(hasFirstSample, $"Expected FirstSampleCollected, but received: [{string.Join(", ", received)}]");
 
         return assertingThat;
     }
@@ -31,8 +29,8 @@ public static class ProcessMonitorProgressAssertions
         this AssertingThat<ProgressRecorder<ProcessMonitorProgress>> assertingThat,
         int minimumCount)
     {
-        var count = ProcessMonitorProgressQueries.CountSamples(assertingThat.InstanceToAssert.Received);
-
+        var received = assertingThat.InstanceToAssert.Received;
+        var count = ProcessMonitorProgressQueries.CountSamples(received);
         Assert.True(count >= minimumCount, $"Expected at least {minimumCount} samples, but got {count}");
 
         return assertingThat;

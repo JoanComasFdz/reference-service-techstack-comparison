@@ -38,7 +38,9 @@ public sealed record ServiceName : NonEmptyString
 
         if (IsNamed(baseProcessName, "java"))
         {
-            return FindJarNames(commandLine).Concat(FindMainClassNames(commandLine));
+            var jarNames = FindJarNames(commandLine);
+            var mainClassNames = FindMainClassNames(commandLine);
+            return jarNames.Concat(mainClassNames);
         }
 
         if (IsNamed(baseProcessName, "dotnet"))
@@ -48,7 +50,8 @@ public sealed record ServiceName : NonEmptyString
 
         if (baseProcessName.StartsWith("python", StringComparison.OrdinalIgnoreCase))
         {
-            return FindArgumentNames(commandLine.Where(argument => !argument.Contains("python")), ".py");
+            var scripts = commandLine.Where(argument => !argument.Contains("python"));
+            return FindArgumentNames(scripts, ".py");
         }
 
         if (IsNamed(baseProcessName, "node") || IsNamed(baseProcessName, "bun"))
@@ -56,7 +59,8 @@ public sealed record ServiceName : NonEmptyString
             return FindArgumentNames(commandLine, ".js", ".ts", ".mjs");
         }
 
-        return new[] { RemovePathAndExtension(commandLine[0]) }.Where(name => name.Length > 0);
+        var executableName = RemovePathAndExtension(commandLine[0]);
+        return new[] { executableName }.Where(name => name.Length > 0);
     }
 
     private static IEnumerable<string> FindJarNames(IReadOnlyList<string> commandLine) =>

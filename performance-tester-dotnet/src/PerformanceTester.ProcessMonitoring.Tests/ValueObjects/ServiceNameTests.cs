@@ -20,9 +20,7 @@ public sealed class ServiceNameTests
         string expected)
     {
         var operatingSystemName = ServiceName.Parse(baseProcessName).OrThrow();
-
         var name = ServiceName.FromCommandLine(operatingSystemName, commandLine);
-
         Assert.Equal(expected, name.Value);
     }
 
@@ -36,9 +34,7 @@ public sealed class ServiceNameTests
         string[] commandLine)
     {
         var operatingSystemName = ServiceName.Parse(baseProcessName).OrThrow();
-
         var name = ServiceName.FromCommandLine(operatingSystemName, commandLine);
-
         Assert.Equal(baseProcessName, name.Value);
     }
 
@@ -46,9 +42,7 @@ public sealed class ServiceNameTests
     public void FromCommandLine_WhenCommandLineIsUnknown_ShouldReturnTheBaseProcessName()
     {
         var operatingSystemName = ServiceName.Parse("rustReferenceService").OrThrow();
-
         var name = ServiceName.FromCommandLine(operatingSystemName, []);
-
         Assert.Equal("rustReferenceService", name.Value);
     }
 
@@ -56,9 +50,7 @@ public sealed class ServiceNameTests
     public void FromCommandLine_WhenAMatchingArgumentHasNoName_ShouldSkipIt()
     {
         var operatingSystemName = ServiceName.Parse("dotnet").OrThrow();
-
         var name = ServiceName.FromCommandLine(operatingSystemName, ["dotnet", ".dll"]);
-
         Assert.Equal("dotnet", name.Value);
     }
 }
