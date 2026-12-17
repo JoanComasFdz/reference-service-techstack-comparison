@@ -56,7 +56,7 @@ dotnet test src/PerformanceTester.IntegrationTesting.Tests
 This project follows **Vertical Slice Architecture** rather than traditional layered architecture:
 
 - ✅ Each slice owns its models (no central "Core" project)
-- ✅ Producers expose interfaces that consumers depend on
+- ✅ Each slice exposes a public concrete class that consumers inject (no named delegates, no single-implementation interfaces)
 - ✅ Each slice has its own DI registration method (`AddXxx()`)
 - ✅ Maximum independence between slices
 - ✅ Each slice can be developed and tested in isolation
@@ -134,159 +134,35 @@ Phase 4: Orchestration (coordinates all slices)
 Phase 5: CLI (entry point)
 ```
 
-**Key Insight:** All production projects are independent (no project-to-project dependencies). Only test projects depend on `IntegrationTesting` for shared infrastructure.
+**Key Insight:** Data-collection slices never reference each other. They may use `Functional` and the shared value objects in `Infrastructure`; Reporting reads their data types and Orchestration composes them. Only test projects depend on `IntegrationTesting` for shared infrastructure.
 
-## Project Phases Status
+## Slices
 
-### ✅ Phase 0: Integration Testing Foundation (COMPLETE)
+All phases (0–5) are complete. The architecture is being migrated from named delegates and "module" static classes to the shell/core split in the [coding guidelines](docs/coding-guidelines/CODING_GUIDELINES.md); the order is in [the migration plan](docs/plans/2026-12-16-functional-architecture-plan.md). The "Current public API" column shows what consumers use today.
 
-**Deliverables:**
-- `ContainerManager` - Singleton managing PostgreSQL + RabbitMQ Testcontainers
-- `IntegrationTestBase` - Abstract base class for all integration tests
-- xUnit logging integration - Captures structured logs in test output
-- 8 verification tests (all passing)
+| Slice | Owns | Current public API | Migrated |
+|---|---|---|---|
+| IntegrationTesting | Testcontainers lifecycle (`ContainerManager`, `IntegrationTestBase`) for test projects | classes | n/a |
+| Functional | `Result<TSuccess, TFailure>`, `Unit`, `Option<T>`, combinators | types | n/a |
+| Infrastructure | Service discovery (finds the PID listening on a port), database clearing, RabbitMQ queue purging | delegates (`FindServiceProcessIdDelegate`, `ClearDatabaseDelegate`, `ClearAllQueuesDelegate`) | no |
+| EventPublishing | CloudEvents publishing to RabbitMQ (`CloudEvent`, `PublishMetrics`) | delegates (`ConnectPublisherDelegate`, `PublishEventsDelegate`, `DisconnectPublisherDelegate`) | no |
+| EventConsuming | Consumption with inactivity timeout, throughput samples | interfaces (`IEventConsumer`, `IMetricsCollector`) | no |
+| ProcessMonitoring | Process CPU, memory, threads (`ProcessMetrics`) | delegates (`StartProcessMonitoringDelegate`, `GetProcessMetricsDelegate`) | no |
+| DockerMonitoring | Container stats for RabbitMQ and PostgreSQL (`DockerMetrics`) | delegates (`StartDockerMonitoringDelegate`, `GetDockerMetricsDelegate`, `WarmupDockerMonitorsDelegate`) | no |
+| SystemMonitoring | System-wide CPU and memory (`SystemMetrics`) | interface (`ISystemMonitor`) | no |
+| ApiLoadTesting | k6 load test (`ApiLoadTestResult`) | interface (`IApiLoadTester`) | no |
+| Reporting | JSON reports, PNG charts, Markdown comparison, system info | classes (`ReportGenerator`, `ChartGenerator`, `ComparisonReportGenerator`, `TestReportLoader`) and `ISystemInfoDetector` (Linux and Windows) | no |
+| Orchestration | The test run: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting (`TestConfiguration`, `TestReport`) | delegate (`RunPerformanceTestDelegate`) | no |
+| Cli | `test` and `compare` commands; `Cli.E2E` runs the real CLI against a fake service (rules: `src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md`) | executable | n/a |
 
-**Test Coverage:**
-1. ✅ PostgreSQL container starts successfully
-2. ✅ RabbitMQ container starts successfully
-3. ✅ ContainerManager is singleton across multiple calls
-4. ✅ EnsureStartedAsync is idempotent
-5. ✅ XunitLogger writes to test output
-6. ✅ LoggingTestExtensions adds xUnit output to logging builder
-7. ✅ IntegrationTestBase initializes containers
-8. ✅ ContainerManager health checks prevent connection failures
+Behaviour worth knowing:
 
-**Key Design Decisions:**
-- Containers start once per test session (singleton pattern)
-- Health checks poll until ready (30s timeout)
-- Containers never stopped (performance optimization)
-- Each test gets fresh DI container (test isolation)
-
-### ✅ Phase 1: Infrastructure Slice (COMPLETE)
-
-**Deliverables:**
-- `IServiceDiscovery` - Cross-platform process discovery (Linux/Windows)
-- `IDatabase` - Dynamic table truncation with CASCADE
-- `IRabbitMQ` - Queue discovery and purging
-- 15 integration tests (all passing)
-
-**Key Features:**
-- **Service Discovery:** Finds PID listening on port (uses `lsof` on Linux, PowerShell on Windows)
-- **Database Management:** Dynamic table discovery (no hardcoded names), retry logic
-- **RabbitMQ Management:** Queue purging with connection pooling
-- **Strategy Pattern:** Platform detection at DI registration (not per method call)
-
-**DI Registration:**
-```csharp
-builder.Services.AddInfrastructure(
-    postgresConnectionString: "Host=localhost;...",
-    rabbitMqConnectionString: "amqp://admin:admin@localhost:5672"
-);
-```
-
-### ✅ Phase 2: Event Publishing Slice (COMPLETE)
-
-**Deliverables:**
-- `IEventPublisher` - CloudEvents publishing to RabbitMQ
-- CloudEvents v1.0 compliance via official `CloudNative.CloudEvents` library
-- Connection pooling (single IConnection, per-operation IChannel)
-- Throughput tracking (events/second calculation)
-- 6 integration tests (all passing)
-
-**Key Features:**
-- Random device ID generation (DEVICE-001 to DEVICE-999)
-- Realistic status transitions (IDLE, RUNNING, ERROR)
-- Exchange: "referenceservice.comparison" (topic, durable)
-- Routing key: "instrument.status.changed"
-- Persistent delivery mode
-
-**DI Registration:**
-```csharp
-builder.Services.AddEventPublishing(
-    rabbitMqConnectionString: "amqp://admin:admin@localhost:5672"
-);
-```
-
-**Usage:**
-```csharp
-var publisher = host.Services.GetRequiredService<IEventPublisher>();
-var metrics = await publisher.PublishEventsAsync(count: 1000);
-// Prints: Published 1000 events in 2.34s (427.35 events/sec)
-```
-
-### ✅ Phase 2b: Event Consuming Slice (COMPLETE)
-
-**Deliverables:**
-- `IEventConsumer` - RabbitMQ consumption with inactivity timeout
-- `ThroughputTracker` - 500ms interval throughput sampling
-- `IMetricsCollector` - Thread-safe metrics collection via Channels
-- BackgroundService lifecycle management
-- Integration tests (all passing)
-
-**Key Improvement over Python:**
-- **Inactivity timeout** (120s since last event) vs Python's absolute timeout
-- Allows slow-but-progressing services to complete
-- Detects truly stuck services
-
-### ✅ Phase 2c: Process Monitoring Slice (COMPLETE)
-
-**Deliverables:**
-- `IProcessMonitor` - Process resource monitoring interface
-- `ProcessMonitorService` - BackgroundService with deferred start pattern
-- `ProcessMetrics` - CPU%, memory MB, thread count snapshots
-- 500ms sampling interval with PeriodicTimer
-- Integration tests (all passing)
-
-### ✅ Phase 2d: Docker Monitoring Slice (COMPLETE)
-
-**Deliverables:**
-- `IDockerMonitor` - Container monitoring interface
-- `DockerMonitorService` - BackgroundService for container stats
-- `DockerClientWrapper` - Docker API interaction via Docker.DotNet.Enhanced
-- Multiple container concurrent monitoring
-- Integration tests (all passing)
-
-### ✅ Phase 2e: API Load Testing Slice (COMPLETE)
-
-**Deliverables:**
-- `IApiLoadTester` - k6 load test interface
-- `ApiLoadTestService` - k6 script generation and execution
-- `K6ScriptGenerator` - Customizable k6 scripts
-- `K6MetricsParser` - Real-time JSON output parsing
-- `MetricsAggregator` - Result aggregation (p95, p99, throughput)
-- Integration tests (all passing)
-
-### ✅ Phase 3: Reporting (COMPLETE)
-
-**Deliverables:**
-- `IReportGenerator` - 7 JSON file types per test run
-- `IChartGenerator` - 5-subplot PNG visualization (ScottPlot)
-- `IComparisonReportGenerator` - Markdown cross-service comparison
-- `StatisticsCalculator` - Statistical utilities (std dev, CV%, percentiles)
-- `SystemInfoDetector` - Hardware/OS detection
-- 27 integration tests (all passing)
-
-### ✅ Phase 4: Orchestration (COMPLETE)
-
-**Deliverables:**
-- `TestOrchestrator` - Static 7-phase test execution engine (internal)
-- `TestOrchestratorDependencies` - Static factory composing phase-level delegates (internal)
-- `TestConfiguration` - Test parameters record
-- `TestResult` - Raw test data aggregation
-- Concurrent publish/consume (not sequential)
-- 14+ integration tests (all passing)
-
-**Workflow Phases:**
-1. Setup → 2. Warmup → 3. Publish → 4. Consume → 5. API Load → 6. Reporting
-
-### ✅ Phase 5: CLI (COMPLETE)
-
-**Deliverables:**
-- `PerformanceTester.Cli` - Command-line interface with `test` and `compare` commands
-- System.CommandLine for argument parsing
-- Serilog for structured logging with progress-aware console sink
-- Host builder wiring all services together
-- `PerformanceTester.Cli.E2E` - End-to-end scenarios running the real CLI against a fake reference service (rules: `src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md`)
+- **Service discovery** finds the PID listening on the service's port (`lsof`, falling back to `ss`, on Linux; a Windows finder on Windows). The platform is chosen once, at DI registration.
+- **Database clearing** discovers tables dynamically (no hardcoded names) and retries.
+- **Event publishing** sends CloudEvents v1.0 to the topic exchange `referenceservice.comparison` with routing key `instrument.status.changed`, persistent delivery, random device IDs DEVICE-001 to DEVICE-999.
+- **Event consuming** uses an inactivity timeout (time since the last event) instead of an absolute timeout, so slow but progressing services complete.
+- **Process monitoring** starts deferred: the host starts first, Orchestration finds the PID, then starts monitoring. It samples every 500 ms.
+- **Integration test containers** start once per test session, are health-checked before use, and are never stopped; each test gets a fresh DI container.
 
 ## Common Development Tasks
 
@@ -323,11 +199,12 @@ var metrics = await publisher.PublishEventsAsync(count: 1000);
    }
    ```
 
-5. **Follow VSA principles:**
+5. **Follow VSA principles and the [project rules](docs/coding-guidelines/project-rules.md):**
    - ✅ Own your models (no shared Core project)
-   - ✅ Expose interface for consumers (`IYourSlice`)
+   - ✅ Expose a public concrete class for consumers (`YourSlice`); an interface only if there are several implementations
    - ✅ Provide DI extension method (`AddYourSlice()`)
    - ✅ Keep slice independent (no project references to other slices)
+   - ✅ Shell classes gather, call pure static functions, and act; one type per file
 
 ### Test Project Dependencies (Anti-Pattern Warning)
 
@@ -356,7 +233,7 @@ await System.EventPublishing.Publisher.PublishEventsAsync(count);
 
 // In test infrastructure (e.g., EventConsumingSystem.cs):
 private IHost? _eventPublisherHost;
-public IEventPublisher EventPublisher { get; private set; } = null!;
+public EventPublisher EventPublisher { get; private set; } = null!;
 
 protected override void InitializeSystem()
 {
@@ -365,14 +242,15 @@ protected override void InitializeSystem()
     builder.Services.AddEventPublishing(base.RabbitMQ.ConnectionString);
     _eventPublisherHost = builder.Build();
 
-    // Resolve production interface
-    this.EventPublisher = _eventPublisherHost.Services.GetRequiredService<IEventPublisher>();
+    // Resolve the slice's public class
+    this.EventPublisher = _eventPublisherHost.Services.GetRequiredService<EventPublisher>();
 
-    // Initialize if needed (e.g., ConnectAsync for RabbitMQ)
-    var publisher = _eventPublisherHost.Services.GetRequiredService<RabbitMqPublisher>();
-    publisher.ConnectAsync().GetAwaiter().GetResult();
+    // Initialize if needed (e.g., connect to RabbitMQ)
+    this.EventPublisher.ConnectAsync().GetAwaiter().GetResult();
 }
 ```
+
+The example shows the target shape. Until a slice is migrated, resolve whatever it exposes today (see [Slices](#slices)).
 
 **Benefits of Correct Pattern:**
 - ✅ No test-to-test coupling
@@ -390,7 +268,7 @@ protected override void InitializeSystem()
 EventConsuming tests need to publish events to test consumption. Instead of depending on EventPublishing.IntegrationTests infrastructure, they:
 1. Reference `PerformanceTester.EventPublishing` (production)
 2. Create `IHost` with `AddEventPublishing()` (production DI setup)
-3. Resolve `IEventPublisher` (production interface)
+3. Resolve the slice's public API from the production DI container
 4. Use the same API that production code will use
 
 This ensures EventConsuming tests are testing against the real EventPublishing API, not a test wrapper.
@@ -556,12 +434,12 @@ builder.Services.AddInfrastructure(
 
 ## Code Quality Standards
 
-**See also:** [CODING_GUIDELINES.md](docs/coding-guidelines/CODING_GUIDELINES.md) for the coding guidelines index and routing table (36 guidelines across 6 focused documents in `docs/coding-guidelines/`).
+**Coding rules:** [CODING_GUIDELINES.md](docs/coding-guidelines/CODING_GUIDELINES.md). The baseline is [coding-rules-csharp.md](docs/coding-guidelines/coding-rules-csharp.md) (from the Coding Playbook, kept unchanged); project-specific rules are in [project-rules.md](docs/coding-guidelines/project-rules.md). Follow both when writing or reviewing code.
 
 ### Formatting Rules (enforced by `.editorconfig`)
 
 1. **Always use braces** in `if`/`else`/`for`/`foreach`/`while`/`using` — even for single-line bodies. Enforced by `csharp_prefer_braces = true:warning`.
-2. **Blank line after `}`** — every closing brace must be followed by a blank line, except before another `}`, `else`, `catch`, or `finally`. Enforced by convention (see CODING_GUIDELINES.md #06-01–#06-02).
+2. **Blank line after `}`** — every closing brace must be followed by a blank line, except before another `}`, `else`, `catch`, or `finally`. Enforced by convention (see [06-formatting](docs/coding-guidelines/06-formatting/)).
 
 Run `dotnet format` to auto-fix `.editorconfig`-enforced violations.
 
@@ -1004,7 +882,8 @@ docker-compose -f scripts/infrastructure/docker-compose.yml up -d
 ### Project-Specific Documentation
 
 - **[README.md](README.md)** - Quick overview, build/test commands
-- **[CODING_GUIDELINES.md](docs/coding-guidelines/CODING_GUIDELINES.md)** - Coding guidelines index (36 guidelines across 6 documents in `docs/coding-guidelines/`)
+- **[CODING_GUIDELINES.md](docs/coding-guidelines/CODING_GUIDELINES.md)** - Coding guidelines: the Coding Playbook baseline plus project rules
+- **[Functional architecture plan](docs/plans/2026-12-16-functional-architecture-plan.md)** - Why the delegate/module style is being replaced, and the migration order
 
 ### External Resources
 
@@ -1075,6 +954,6 @@ docker-compose -f scripts/infrastructure/docker-compose.yml up -d
 
 ---
 
-**Last Updated:** 2026-02-17
+**Last Updated:** 2026-12-16
 **Status:** All phases COMPLETE (Phases 0-5)
 **Target Framework:** .NET 11.0

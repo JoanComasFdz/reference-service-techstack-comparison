@@ -1,0 +1,79 @@
+# Project rules
+
+Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md](coding-rules-csharp.md), the baseline. They override it in two places only, each stated as an exception: [forward-only processes](#forward-only-processes) and [absence](#absence). Where existing code disagrees with either file, the code is wrong; [the migration plan](../plans/2026-12-16-functional-architecture-plan.md) lists the known cases.
+
+## Slices
+
+- **A slice is a project.** It owns its data types and its public API. Data-collection slices (EventPublishing, EventConsuming, ProcessMonitoring, DockerMonitoring, SystemMonitoring, ApiLoadTesting) never reference each other; they may use `Functional` and the shared value objects in `Infrastructure`. Reporting reads their data types, Orchestration composes all of them, and the CLI hosts Orchestration.
+- **A slice exposes a public concrete class,** registered in DI by its `AddXxx()` extension method. Consumers inject that class. No named delegates and no interface at the slice boundary.
+- **An interface exists only when there are several implementations** (for example `ISystemInfoDetector`, with Linux and Windows implementations). Never to mock: tests run against real dependencies.
+- **Inside a slice, every type is one of three things:**
+  - **Shell:** the framework's entry points (`BackgroundService`, CLI command) and the public slice class. Ordinary classes with constructor injection and private state. Each unit of work gathers, calls pure code, and acts.
+  - **Pure code:** `static` classes of pure functions, named after what they hold (`CpuUsage`, `ServiceName`), with no suffix.
+  - **Data:** records, value objects and unions.
+- **Dependencies are never bundled.** No records of functions, no `Dependencies` records, no `BuildDependencies` factories, no dependencies in a context object, no `IServiceProvider` outside `ServiceCollectionExtensions`.
+- **No "Module".** Not as a class suffix and not as a concept.
+
+## Files
+
+- **One type per file,** named after the type. This covers classes, records, interfaces, enums and delegates.
+- **A Dunet union is one type.** Its cases are nested `partial record`s, so the union and its cases share one file named after the union.
+- **A `static` class of pure functions is one file.** It holds one group of related functions.
+- **No grab-bag files.** No `Api.cs`, no files whose name describes a role ("Types", "Models", "Delegates") instead of the type inside.
+- Value objects live in the slice's `ValueObjects/` folder.
+
+## Forward-only processes
+
+The baseline asks for a finite state machine when a lifecycle has more than two states. This project makes one exception:
+
+- **A process that only moves forward is a `Result` railway.** When every step either succeeds and hands over to the next one, or fails and ends the process, compose the steps with `Bind`. Use a LINQ query (`from … in … select …`) when a later step needs the output of an earlier one. A `finally` block may still carry out cleanup that must run whatever happened.
+- **A process that can go back, repeat or wait for outside events is a state machine.** For example, the Docker stats connection moves from Connected to Disconnected and back to Connecting.
+
+The test run in Orchestration is forward-only: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting.
+
+## Absence
+
+The baseline says absence is `T?`. This project keeps `Option<T>` from `PerformanceTester.Functional` instead, for now:
+
+- **A value that may be absent as part of the domain is `Option<T>`.** It forces the caller to handle both cases and composes like `Result` (LINQ `Select`/`SelectMany`). C# has no built-in option type, and `T?` means different things for reference and value types ([Axiom 14](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-14-maybe.md) covers the differences).
+- **`T?` stays at framework boundaries,** where an API already returns or expects `null`. Convert to `Option<T>` where the value enters the slice's own code.
+
+
+- **`Result<TSuccess, TFailure>` comes from `PerformanceTester.Functional`,** a Dunet union. Consume it with `Match` or the combinators; add a missing combinator to `PerformanceTester.Functional` rather than checking `IsSuccess` or `IsFailure`.
+- **Use `using static` to shorten construction** in a file that produces `Result`s:
+
+  ```csharp
+  using static PerformanceTester.Functional.Result<System.TimeSpan, DurationParseError>;
+
+  return new Success(TimeSpan.FromSeconds(value));
+  return new Failure(new DurationParseError.Empty());
+  ```
+
+  Fully qualify types from other namespaces in the directive. A generic `T` can't be used in `using static`; write `new Result<T, string>.Success(…)` there.
+
+## Value objects
+
+- **Follow the baseline:** a `sealed record`, a private constructor, a `Parse` that returns a `Result`.
+- **Override `ToString()`** to return the underlying value, so value objects work in string interpolation and structured logging without `.Value`.
+- **Unwrap `.Value` only where a primitive-typed API is called** (an external library, arithmetic, a primitive property). Not "just in case".
+- **Share identical validation through a value object family.** A non-sealed base `record` with a `protected` constructor holds `Value`, `ToString()` and a `protected static Parse<T>(value, displayName, factory)`. Each concept is a `sealed record` deriving from it, with a private constructor and a one-line `Parse`. Use it when several value objects validate the same way and could be swapped by mistake at a call site (`RabbitMqContainerName`, `PostgresContainerName`).
+- **No unit tests for trivial value objects.** A range or emptiness check is correct by inspection. Test a value object only when its parsing is complex (several steps, a regular expression).
+
+## Shell classes
+
+- **Don't null-check constructor parameters that DI provides.** The container throws before the constructor runs if a service is missing. This doesn't apply to methods called with values from outside.
+- **Return early.** Guard clauses instead of nested `if`s.
+
+## Formatting
+
+Enforced or checked through `.editorconfig` and `dotnet format`:
+
+- [06-01. Always use braces](06-formatting/06-01-always-use-braces.md)
+- [06-02. Blank line after a closing brace](06-formatting/06-02-blank-line-after-brace.md)
+- [06-03. All-or-nothing parameter wrapping](06-formatting/06-03-all-or-nothing-params.md)
+- [06-04. Expression body on the same line as `=>`](06-formatting/06-04-expression-body-same-line.md)
+
+## Tests
+
+- **Pure code gets unit tests:** values in, values out, no fakes.
+- **Shell code gets integration tests** against real PostgreSQL and RabbitMQ (Testcontainers), as described in [01.TESTING_STRATEGY.md](../01.TESTING_STRATEGY.md) and [02.INTEGRATION_TEST_DESIGN.md](../02.INTEGRATION_TEST_DESIGN.md).
