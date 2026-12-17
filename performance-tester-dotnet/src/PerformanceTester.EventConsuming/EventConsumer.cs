@@ -1,460 +1,391 @@
-using System.Threading.Channels;
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.EventConsuming.RabbitMq;
+using PerformanceTester.EventConsuming.Throughput;
+using PerformanceTester.EventConsuming.Tracking;
+using PerformanceTester.EventConsuming.ValueObjects;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using RabbitMQ.Client.Exceptions;
 
 namespace PerformanceTester.EventConsuming;
 
 /// <summary>
-/// BackgroundService that consumes CloudEvents from RabbitMQ and tracks throughput.
-/// Implements IEventConsumer interface for orchestrator control.
-/// Writes EventThroughputSample data to Channel for MetricsCollectorService.
+/// Consumes the events the service under test publishes after processing each one, counts them, and measures their
+/// throughput.
 /// </summary>
-internal sealed class EventConsumerService : BackgroundService, IEventConsumer
+/// <remarks>
+/// A hosted service: it connects when the host starts (the queue is bound by the time <c>StartAsync</c> returns) and
+/// disconnects when it stops. Every event received is counted into the throughput samples; while
+/// <see cref="TrackEventsAsync"/> runs, events also count towards its target. One tracking call at a time.
+/// </remarks>
+public sealed class EventConsumer : BackgroundService
 {
-    private const string ExchangeName = "referenceservice.comparison";
-    private const string RoutingKey = "instrumentstatus.kpi.updated";
-    private const int PrefetchCount = 50;
+    private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(1);
 
-    private readonly string _connectionString;
-    private readonly string _queueName;
-    private readonly ILogger<EventConsumerService> _logger;
-    private readonly ThroughputTracker _throughputTracker;
-    private readonly Channel<EventThroughputSample> _throughputChannel;
+    private readonly RabbitMqConnectionString _connectionString;
+    private readonly QueueName _queueName;
+    private readonly ILogger<EventConsumer> _logger;
+    private readonly ConcurrentQueue<EventThroughputSample> _samples = new();
 
-    // Event tracking state
-    private int _receivedEventCount;
-    private TaskCompletionSource<bool>? _trackingCompletionSource;
-    private int _expectedCount;
-    private Timer? _inactivityTimer;
-    private DateTime _lastEventReceivedTime;
-    private TimeSpan _inactivityTimeout;
-    private CancellationToken _trackingCancellationToken;
+    // Events arrive on RabbitMQ's dispatch thread; tracking calls and checks run on the caller's. The gate makes each
+    // read-decide-write of the window and of the tracking call atomic; the decisions themselves are pure.
+    private readonly Lock _gate = new();
+    private ThroughputWindow _window = ThroughputWindow.StartingAt(DateTimeOffset.UtcNow);
+    private Option<ActiveTracking> _tracking = new Option<ActiveTracking>.None();
 
-    // Progress reporter for StartTrackingEventsAsync (stored for OnMessageReceivedAsync use)
-    private ReportConsumerProgressDelegate _reportProgress = _ => { };
+    private Option<ConsumerConnection> _connection = new Option<ConsumerConnection>.None();
 
-    // RabbitMQ connection state
-    private IConnection? _connection;
-    private IChannel? _channel;
-    private bool _isConnected;
-    private readonly SemaphoreSlim _connectionLock = new(1, 1);
-
-    public EventConsumerService(
-        string connectionString,
-        string queueName,
-        Channel<EventThroughputSample> throughputChannel,
-        ILogger<EventConsumerService> logger)
+    internal EventConsumer(RabbitMqConnectionString connectionString, QueueName queueName, ILogger<EventConsumer> logger)
     {
-        _connectionString = connectionString ?? throw new ArgumentNullException(nameof(connectionString));
-        _queueName = queueName ?? throw new ArgumentNullException(nameof(queueName));
-        _throughputChannel = throughputChannel ?? throw new ArgumentNullException(nameof(throughputChannel));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _throughputTracker = new ThroughputTracker();
+        _connectionString = connectionString;
+        _queueName = queueName;
+        _logger = logger;
     }
 
-    /// <inheritdoc />
-    public async Task ConnectAsync(
-        ReportConsumerProgressDelegate reportProgress,
-        CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Connects to RabbitMQ and starts consuming before the host reports started, so that events published right after
+    /// the host starts aren't lost.
+    /// </summary>
+    /// <exception cref="BrokerUnreachableException">When RabbitMQ can't be reached.</exception>
+    public override async Task StartAsync(CancellationToken cancellationToken)
     {
-        await _connectionLock.WaitAsync(cancellationToken);
-        try
-        {
-            if (_isConnected)
-            {
-                throw new InvalidOperationException("Already connected to RabbitMQ");
-            }
-
-            _logger.LogInformation("EventConsumer connecting to RabbitMQ...");
-            reportProgress(ConsumerPhaseInfo.Starting(ConsumerPhase.Connecting, "Connecting to RabbitMQ"));
-
-            // Create connection
-            var factory = new ConnectionFactory { Uri = new Uri(_connectionString) };
-            _connection = await factory.CreateConnectionAsync(cancellationToken);
-            _channel = await _connection.CreateChannelAsync(cancellationToken: cancellationToken);
-
-            _logger.LogInformation("✓ Connected to RabbitMQ");
-
-            // Declare exchange
-            await _channel.ExchangeDeclareAsync(
-                exchange: ExchangeName,
-                type: "topic",
-                durable: true,
-                autoDelete: false,
-                arguments: null,
-                cancellationToken: cancellationToken);
-
-            // Declare queue
-            await _channel.QueueDeclareAsync(
-                queue: _queueName,
-                durable: true,
-                exclusive: false,
-                autoDelete: false,
-                arguments: null,
-                cancellationToken: cancellationToken);
-
-            // Bind queue to exchange
-            await _channel.QueueBindAsync(
-                queue: _queueName,
-                exchange: ExchangeName,
-                routingKey: RoutingKey,
-                arguments: null,
-                cancellationToken: cancellationToken);
-
-            _logger.LogInformation("✓ Queue '{QueueName}' bound to exchange '{ExchangeName}' with routing key '{RoutingKey}'",
-                _queueName,
-                ExchangeName,
-                RoutingKey);
-
-            // Set prefetch count
-            await _channel.BasicQosAsync(prefetchSize: 0, prefetchCount: PrefetchCount, global: false, cancellationToken: cancellationToken);
-
-            // Create async consumer
-            var consumer = new AsyncEventingBasicConsumer(_channel);
-            consumer.ReceivedAsync += OnMessageReceivedAsync;
-
-            // Start consuming
-            await _channel.BasicConsumeAsync(
-                queue: _queueName,
-                autoAck: false,
-                consumer: consumer,
-                cancellationToken: cancellationToken);
-
-            _logger.LogInformation("✓ Consumer started, listening for events...");
-            reportProgress(ConsumerPhaseInfo.Completed(ConsumerPhase.ConsumerRegistered,
-                $"Consumer registered on queue '{_queueName}'"));
-
-            _isConnected = true;
-            reportProgress(ConsumerPhaseInfo.Completed(ConsumerPhase.Connected, "Connected to RabbitMQ"));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "❌ Failed to connect to RabbitMQ");
-            reportProgress(ConsumerPhaseInfo.Failed(ConsumerPhase.Connecting, ex.Message));
-
-            // Cleanup on failure
-            if (_channel != null)
-            {
-                await _channel.CloseAsync();
-                _channel.Dispose();
-                _channel = null;
-            }
-            if (_connection != null)
-            {
-                await _connection.CloseAsync();
-                _connection.Dispose();
-                _connection = null;
-            }
-
-            throw new InvalidOperationException("Failed to connect to RabbitMQ", ex);
-        }
-        finally
-        {
-            _connectionLock.Release();
-        }
+        await ConnectAsync(cancellationToken);
+        await base.StartAsync(cancellationToken);
     }
 
-    /// <inheritdoc />
-    public async Task DisconnectAsync(
-        ReportConsumerProgressDelegate reportProgress,
-        CancellationToken cancellationToken = default)
-    {
-        await _connectionLock.WaitAsync(cancellationToken);
-        try
-        {
-            if (!_isConnected)
-            {
-                _logger.LogDebug("Not connected, disconnect is no-op");
-                return;
-            }
-
-            _logger.LogInformation("EventConsumer disconnecting from RabbitMQ...");
-            reportProgress(ConsumerPhaseInfo.Starting(ConsumerPhase.Disconnecting, "Disconnecting from RabbitMQ"));
-
-            // Generate final throughput sample to capture any remaining events
-            var finalSample = _throughputTracker.GetFinalSample();
-            if (finalSample != null)
-            {
-                await _throughputChannel.Writer.WriteAsync(finalSample);
-                _logger.LogDebug("Final throughput sample written: {EventsPerSec:F1} events/sec, {Total} total",
-                    finalSample.ThroughputEventsPerSecond,
-                    finalSample.CumulativeEventCount);
-            }
-
-            // Complete throughput channel to signal MetricsCollectorService
-            _throughputChannel.Writer.Complete();
-            _logger.LogInformation("✓ Throughput channel completed");
-
-            // Cleanup tracking state
-            ResetTrackingState();
-
-            // Cleanup resources
-            if (_channel != null)
-            {
-                await _channel.CloseAsync();
-                _channel.Dispose();
-                _channel = null;
-            }
-            if (_connection != null)
-            {
-                await _connection.CloseAsync();
-                _connection.Dispose();
-                _connection = null;
-            }
-
-            _isConnected = false;
-            _logger.LogInformation("✓ EventConsumer disconnected");
-            reportProgress(ConsumerPhaseInfo.Completed(ConsumerPhase.Disconnecting, "Disconnected from RabbitMQ"));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "❌ Error during disconnect");
-            reportProgress(ConsumerPhaseInfo.Failed(ConsumerPhase.Disconnecting, ex.Message));
-            throw;
-        }
-        finally
-        {
-            _connectionLock.Release();
-        }
-    }
-
-    /// <inheritdoc />
-    public Task StartTrackingEventsAsync(
+    /// <summary>
+    /// Waits until <paramref name="expectedCount"/> events have arrived, or until no event has arrived for
+    /// <paramref name="inactivityTimeout"/>. The timeout counts from the last event, so a slow service that keeps making
+    /// progress isn't cut off. Counts only events that arrive after the call starts.
+    /// </summary>
+    /// <returns>Success when the count is reached; a failure saying how many arrived when the timeout expired.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">When <paramref name="inactivityTimeout"/> is negative.</exception>
+    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    public async Task<Result<Unit, string>> TrackEventsAsync(
         EventCount expectedCount,
         TimeSpan inactivityTimeout,
-        ReportConsumerProgressDelegate reportProgress,
+        Action<EventConsumerProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
-        if (inactivityTimeout < TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(inactivityTimeout), inactivityTimeout, "Inactivity timeout cannot be negative");
-        }
-
-        _logger.LogInformation("=== Starting event tracking: expecting {Count} events, inactivity timeout: {Timeout}s ===",
+        ArgumentOutOfRangeException.ThrowIfLessThan(inactivityTimeout, TimeSpan.Zero);
+        _logger.LogInformation(
+            "=== Starting event tracking: expecting {Count} events, inactivity timeout: {Timeout}s ===",
             expectedCount,
             inactivityTimeout.TotalSeconds);
-
-        // Reset for new tracking session (critical for test isolation)
-        ResetTrackingState();
-
-        _expectedCount = expectedCount.Value;
-        _inactivityTimeout = inactivityTimeout;
-        _trackingCancellationToken = cancellationToken;
-        _trackingCompletionSource = new TaskCompletionSource<bool>();
-        _lastEventReceivedTime = DateTime.UtcNow;
-
-        // Store progress reporter for OnMessageReceivedAsync to use
-        _reportProgress = reportProgress;
-
-        // Report tracking started
-        reportProgress(ConsumerPhaseInfo.Starting(ConsumerPhase.TrackingStarted,
-            $"Tracking {expectedCount} events with {inactivityTimeout.TotalSeconds}s inactivity timeout"));
-
-        // Start inactivity timer (checks every 1 second)
-        _inactivityTimer = new Timer(
-            callback: CheckInactivityTimeout,
-            state: null,
-            dueTime: TimeSpan.FromSeconds(1),
-            period: TimeSpan.FromSeconds(1));
-
-        return _trackingCompletionSource.Task;
-    }
-
-    private void CheckInactivityTimeout(object? state)
-    {
-        if (_trackingCompletionSource == null || _trackingCompletionSource.Task.IsCompleted)
+        var now = DateTimeOffset.UtcNow;
+        var session = TrackingSession.Start(expectedCount, inactivityTimeout, now);
+        var outcome = new TaskCompletionSource<Result<Unit, string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var active = new ActiveTracking(session, outcome, reportProgress);
+        lock (_gate)
         {
-            return;
+            _tracking = new Option<ActiveTracking>.Some(active);
         }
 
-        // Check for cancellation first
-        if (_trackingCancellationToken.IsCancellationRequested)
-        {
-            var currentCount = Interlocked.CompareExchange(ref _receivedEventCount, 0, 0);
-            _logger.LogWarning(
-                "Event tracking cancelled (received {Current}/{Expected})",
-                currentCount,
-                _expectedCount);
-
-            _trackingCompletionSource.TrySetCanceled(_trackingCancellationToken);
-            _inactivityTimer?.Dispose();
-            _inactivityTimer = null;
-            return;
-        }
-
-        var timeSinceLastEvent = DateTime.UtcNow - _lastEventReceivedTime;
-        if (timeSinceLastEvent > _inactivityTimeout)
-        {
-            var currentCount = Interlocked.CompareExchange(ref _receivedEventCount, 0, 0);
-            _logger.LogError(
-                "❌ Inactivity timeout expired: No events received for {Timeout}s (received {Current}/{Expected})",
-                _inactivityTimeout.TotalSeconds,
-                currentCount,
-                _expectedCount);
-
-            _trackingCompletionSource?.TrySetException(
-                new TimeoutException(
-                    $"Inactivity timeout expired: No events received for {_inactivityTimeout.TotalSeconds}s " +
-                    $"(received {currentCount}/{_expectedCount})"));
-
-            _inactivityTimer?.Dispose();
-            _inactivityTimer = null;
-        }
-    }
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
+        var started = new EventConsumerProgress.TrackingStarted(expectedCount, inactivityTimeout);
+        reportProgress(started);
+        Advance(current => current.OnStart(), OnCheckDecided);
         try
         {
-            _logger.LogInformation("EventConsumer starting...");
-
-            // Connect if not already connected (supports both explicit ConnectAsync and BackgroundService patterns)
-            // NOTE: When called via BackgroundService, no progress parameter is passed
-            if (!_isConnected)
-            {
-                await ConnectAsync(reportProgress: _ => { }, cancellationToken: stoppingToken);
-            }
-
-            // Keep running until cancellation
-            await Task.Delay(Timeout.Infinite, stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            _logger.LogInformation("EventConsumer stopping gracefully...");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "❌ EventConsumer failed");
-            throw;
+            return await WaitForOutcomeAsync(outcome.Task, cancellationToken);
         }
         finally
         {
-            // Disconnect and cleanup (no progress passed from BackgroundService)
-            await DisconnectAsync(reportProgress: _ => { });
+            lock (_gate)
+            {
+                _tracking = new Option<ActiveTracking>.None();
+            }
         }
     }
 
     /// <summary>
-    /// Resets tracking state for clean shutdown or between tracking sessions.
+    /// The throughput samples collected since the consumer started (or since <see cref="ClearSamples"/>), oldest
+    /// first. Read them after the host stops, so the last partial window is included.
     /// </summary>
-    private void ResetTrackingState()
+    public IReadOnlyCollection<EventThroughputSample> GetThroughputSamples() =>
+        _samples.OrderBy(sample => sample.Timestamp).ToArray();
+
+    /// <summary>
+    /// Discards the samples collected so far, for example the warmup's before the measured test.
+    /// </summary>
+    public void ClearSamples()
     {
-        _inactivityTimer?.Dispose();
-        _inactivityTimer = null;
-        Interlocked.Exchange(ref _receivedEventCount, 0);
-        _trackingCompletionSource = null;
-        _reportProgress = _ => { };
-        _lastEventReceivedTime = DateTime.UtcNow;
+        _samples.Clear();
+        _logger.LogDebug("Throughput samples cleared");
     }
 
-    private async Task OnMessageReceivedAsync(object sender, BasicDeliverEventArgs eventArgs)
+    /// <inheritdoc/>
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Capture channel reference to avoid TOCTOU race with DisconnectAsync
-        // If channel is null (shutting down), we skip ACK/NACK gracefully
-        var channel = _channel;
+        // Consuming happens on RabbitMQ's callbacks; this only waits for the host to stop, then disconnects.
+        var stopping = Task.Delay(Timeout.Infinite, stoppingToken);
+        await stopping.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await DisconnectAsync();
+    }
 
+    /// <summary>
+    /// Waits for the tracking outcome, checking for inactivity every second.
+    /// </summary>
+    private async Task<Result<Unit, string>> WaitForOutcomeAsync(
+        Task<Result<Unit, string>> outcome,
+        CancellationToken cancellationToken)
+    {
+        while (!outcome.IsCompleted)
+        {
+            var checking = Task.Delay(CheckInterval, cancellationToken);
+            await Task.WhenAny(outcome, checking);
+            cancellationToken.ThrowIfCancellationRequested();
+            var now = DateTimeOffset.UtcNow;
+            Advance(session => session.OnCheck(now), OnCheckDecided);
+        }
+
+        return await outcome;
+    }
+
+    private async Task OnMessageReceivedAsync(object sender, BasicDeliverEventArgs delivery)
+    {
+        var now = DateTimeOffset.UtcNow;
+        RecordThroughput(window => window.Record(now));
+        Advance(session => session.OnEvent(now), OnEventDecided);
+        // Acknowledge after counting: the event is processed.
+        var consumer = (AsyncEventingBasicConsumer)sender;
+        await AcknowledgeAsync(consumer.Channel, delivery.DeliveryTag);
+    }
+
+    /// <summary>
+    /// Moves the throughput window on with <paramref name="step"/> and stores the sample it yields, if any.
+    /// </summary>
+    private void RecordThroughput(Func<ThroughputWindow, ThroughputStep> step)
+    {
+        ThroughputStep stepped;
+        lock (_gate)
+        {
+            stepped = step(_window);
+            _window = stepped.Window;
+        }
+
+        stepped.Sample.Match(
+            some => Store(some.Value),
+            none => Unit.Value);
+    }
+
+    private Unit Store(EventThroughputSample sample)
+    {
+        _samples.Enqueue(sample);
+        return Unit.Value;
+    }
+
+    /// <summary>
+    /// When a tracking call is in progress, lets <paramref name="decide"/> move its session on, keeps it while it is
+    /// still waiting, and carries out the step with <paramref name="carryOut"/> outside the gate.
+    /// </summary>
+    private void Advance(Func<TrackingSession, TrackingStep> decide, Func<ActiveTracking, TrackingStep, Unit> carryOut)
+    {
+        Option<TrackingDecision> decided;
+        lock (_gate)
+        {
+            decided = _tracking.Select(active => new TrackingDecision(active, decide(active.Session)));
+            _tracking = from current in decided
+                        from waiting in StillWaiting(current)
+                        select waiting;
+        }
+
+        decided.Match(
+            some => carryOut(some.Value.Active, some.Value.Step),
+            none => Unit.Value);
+    }
+
+    private static Option<ActiveTracking> StillWaiting(TrackingDecision decided) =>
+        decided.Step.Match<Option<ActiveTracking>>(
+            waiting => new Option<ActiveTracking>.Some(decided.Active with { Session = waiting.Session }),
+            reached => new Option<ActiveTracking>.None(),
+            timedOut => new Option<ActiveTracking>.None());
+
+    /// <summary>Carries out what the session decided after an event arrived.</summary>
+    private Unit OnEventDecided(ActiveTracking active, TrackingStep step) =>
+        step.Match(
+            waiting => ReportReceived(active, waiting.Session),
+            reached => ReceivedLast(active, reached.Session),
+            timedOut => Fail(active, timedOut));
+
+    /// <summary>Carries out what the session decided when no event arrived: at the start, or at a check.</summary>
+    private Unit OnCheckDecided(ActiveTracking active, TrackingStep step) =>
+        step.Match(
+            waiting => Unit.Value,
+            reached => Complete(active, reached.Session),
+            timedOut => Fail(active, timedOut));
+
+    private static Unit ReportReceived(ActiveTracking active, TrackingSession session)
+    {
+        // A count of received events is never negative.
+        var received = EventCount.Create(session.Received).OrThrow();
+        var progress = new EventConsumerProgress.EventReceived(received, session.Expected);
+        active.ReportProgress(progress);
+        return Unit.Value;
+    }
+
+    private Unit ReceivedLast(ActiveTracking active, TrackingSession session)
+    {
+        ReportReceived(active, session);
+        return Complete(active, session);
+    }
+
+    private Unit Complete(ActiveTracking active, TrackingSession session)
+    {
+        _logger.LogInformation("✓ Target count reached: {Current}/{Expected} events", session.Received, session.Expected);
+        // A count of received events is never negative.
+        var received = EventCount.Create(session.Received).OrThrow();
+        var reached = new EventConsumerProgress.TargetReached(received);
+        active.ReportProgress(reached);
+        // Sample the events of the last, partial window: a run shorter than 500 ms has no other sample.
+        var now = DateTimeOffset.UtcNow;
+        RecordThroughput(window => window.Flush(now));
+        var success = new Result<Unit, string>.Success(Unit.Value);
+        active.Outcome.TrySetResult(success);
+        return Unit.Value;
+    }
+
+    private Unit Fail(ActiveTracking active, TrackingStep.TimedOut timedOut)
+    {
+        _logger.LogError("❌ {Reason}", timedOut.Reason);
+        // A count of received events is never negative.
+        var received = EventCount.Create(timedOut.Session.Received).OrThrow();
+        var progress = new EventConsumerProgress.TimedOut(received, timedOut.Session.Expected);
+        active.ReportProgress(progress);
+        var failure = new Result<Unit, string>.Failure(timedOut.Reason);
+        active.Outcome.TrySetResult(failure);
+        return Unit.Value;
+    }
+
+    private async Task AcknowledgeAsync(IChannel channel, ulong deliveryTag)
+    {
         try
         {
-            // Increment received count (thread-safe)
-            var count = Interlocked.Increment(ref _receivedEventCount);
-
-            // Reset inactivity timer
-            _lastEventReceivedTime = DateTime.UtcNow;
-
-            // Note: We don't validate CloudEvents structure here because different services
-            // (Java, Go, Rust, etc.) may use slightly different CloudEvents formats.
-            // The consumer's job is just to count received messages, not validate their structure.
-            // The message body is available in eventArgs.Body if validation is needed in the future.
-
-            // Record throughput sample
-            var sample = _throughputTracker.RecordEvent();
-            if (sample != null)
-            {
-                // Write sample to channel (non-blocking)
-                await _throughputChannel.Writer.WriteAsync(sample, _trackingCancellationToken);
-            }
-
-            // Report event received (every event so tests can wait for specific counts)
-            _reportProgress(ConsumerPhaseInfo.Completed(ConsumerPhase.EventReceived,
-                eventCount: count,
-                message: $"Received event {count}/{_expectedCount}"));
-
-            // Log progress every 1000 events
-            if (count % 1000 == 0)
-            {
-                _logger.LogDebug("Consumed {Current} events...", count);
-            }
-
-            // Manual ACK after processing (using captured reference)
-            if (channel != null)
-            {
-                await channel.BasicAckAsync(deliveryTag: eventArgs.DeliveryTag, multiple: false);
-            }
-
-            // Early return when not tracking events
-            if (_trackingCompletionSource == null)
-            {
-                return;
-            }
-
-            // Check if target reached
-            if (count >= _expectedCount)
-            {
-                await HandleTargetReachedAsync(count);
-            }
+            await channel.BasicAckAsync(deliveryTag, multiple: false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (IsClosed(ex))
         {
-            _logger.LogError(ex, "❌ Error processing message");
-
-            // NACK message and requeue (using captured reference)
-            if (channel != null)
-            {
-                try
-                {
-                    await channel.BasicNackAsync(
-                        deliveryTag: eventArgs.DeliveryTag,
-                        multiple: false,
-                        requeue: true);
-                }
-                catch (Exception nackEx)
-                {
-                    // Channel may have been disposed during shutdown — log and continue
-                    _logger.LogDebug(nackEx, "Failed to NACK message (channel may be closing)");
-                }
-            }
+            // The channel closed while disconnecting; the broker redelivers unacknowledged events to the next consumer.
+            _logger.LogDebug(ex, "Could not acknowledge an event: the channel is closed");
         }
+    }
+
+    private async Task ConnectAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("EventConsumer connecting to RabbitMQ at {ConnectionString}", _connectionString);
+        var factory = new ConnectionFactory { Uri = _connectionString.ToUri() };
+        var connection = await factory.CreateConnectionAsync(cancellationToken);
+        var channel = await SubscribeOrCloseAsync(connection, cancellationToken);
+        var opened = new ConsumerConnection(connection, channel);
+        _connection = new Option<ConsumerConnection>.Some(opened);
+        var now = DateTimeOffset.UtcNow;
+        lock (_gate)
+        {
+            _window = ThroughputWindow.StartingAt(now);
+        }
+
+        _logger.LogInformation(
+            "✓ Consuming queue '{Queue}', bound to '{Exchange}' with routing key '{RoutingKey}'",
+            _queueName,
+            Subscription.Exchange,
+            Subscription.RoutingKey);
     }
 
     /// <summary>
-    /// Handles the completion of event tracking when the target count is reached.
-    /// Logs completion, reports progress, writes final throughput sample, and signals the completion source.
+    /// Opens the channel on <paramref name="connection"/> and starts consuming. If that fails or is cancelled, closes
+    /// the connection before the error propagates, so a half-open connection is never left behind.
     /// </summary>
-    private async Task HandleTargetReachedAsync(int count)
+    private async Task<IChannel> SubscribeOrCloseAsync(IConnection connection, CancellationToken cancellationToken)
     {
-        _logger.LogInformation("✓ Target count reached: {Current}/{Expected} events", count, _expectedCount);
-
-        // Report target reached
-        _reportProgress(ConsumerPhaseInfo.Completed(ConsumerPhase.TargetReached,
-            eventCount: count,
-            message: $"Target reached: {count} events"));
-
-        // Write final throughput sample to capture any remaining events not yet sampled
-        // (e.g., if all events processed in < 500ms sampling interval)
-        var finalSample = _throughputTracker.GetFinalSample();
-        if (finalSample != null)
+        var subscribing = SubscribeAsync(connection, cancellationToken);
+        await ((Task)subscribing).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (!subscribing.IsCompletedSuccessfully)
         {
-            await _throughputChannel.Writer.WriteAsync(finalSample, _trackingCancellationToken);
-            _logger.LogDebug("Final throughput sample at target: {EventsPerSec:F1} events/sec, {Total} total",
-                finalSample.ThroughputEventsPerSecond,
-                finalSample.CumulativeEventCount);
+            // Disposing the connection closes it, and any channel on it.
+            await connection.DisposeAsync();
         }
 
-        _trackingCompletionSource!.TrySetResult(true);
-        _inactivityTimer?.Dispose();
-        _inactivityTimer = null;
+        return await subscribing;
     }
+
+    private async Task<IChannel> SubscribeAsync(IConnection connection, CancellationToken cancellationToken)
+    {
+        var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
+        await channel.ExchangeDeclareAsync(
+            exchange: Subscription.Exchange,
+            type: ExchangeType.Topic,
+            durable: true,
+            autoDelete: false,
+            arguments: null,
+            cancellationToken: cancellationToken);
+        await channel.QueueDeclareAsync(
+            queue: _queueName.Value,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            arguments: null,
+            cancellationToken: cancellationToken);
+        await channel.QueueBindAsync(
+            queue: _queueName.Value,
+            exchange: Subscription.Exchange,
+            routingKey: Subscription.RoutingKey,
+            arguments: null,
+            cancellationToken: cancellationToken);
+        await channel.BasicQosAsync(
+            prefetchSize: 0,
+            prefetchCount: Subscription.PrefetchCount,
+            global: false,
+            cancellationToken: cancellationToken);
+        var consumer = new AsyncEventingBasicConsumer(channel);
+        consumer.ReceivedAsync += OnMessageReceivedAsync;
+        await channel.BasicConsumeAsync(
+            queue: _queueName.Value,
+            autoAck: false,
+            consumer: consumer,
+            cancellationToken: cancellationToken);
+        return channel;
+    }
+
+    private async Task DisconnectAsync()
+    {
+        var now = DateTimeOffset.UtcNow;
+        RecordThroughput(window => window.Flush(now));
+        var current = _connection;
+        _connection = new Option<ConsumerConnection>.None();
+        await current.Match(
+            some => CloseAsync(some.Value),
+            none => Task.CompletedTask);
+    }
+
+    private async Task CloseAsync(ConsumerConnection open)
+    {
+        _logger.LogInformation("EventConsumer disconnecting from RabbitMQ...");
+        try
+        {
+            await open.Channel.CloseAsync();
+            await open.Connection.CloseAsync();
+        }
+        catch (Exception ex) when (IsClosed(ex))
+        {
+            // The broker or the network closed it first: there is nothing left to close.
+            _logger.LogWarning(ex, "RabbitMQ connection was already closed");
+        }
+        finally
+        {
+            await open.Channel.DisposeAsync();
+            await open.Connection.DisposeAsync();
+        }
+
+        _logger.LogInformation("✓ EventConsumer disconnected: {Count} throughput samples", _samples.Count);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="exception"/> is how RabbitMQ.Client reports a channel or connection that is already
+    /// closed, by the broker or the network.
+    /// </summary>
+    private static bool IsClosed(Exception exception) =>
+        exception is OperationInterruptedException or AlreadyClosedException or IOException;
 }

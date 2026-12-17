@@ -156,8 +156,7 @@ var result = await TestOrchestrationModule.RunTestAsync(deps, config, progress, 
 
 **Phase 2: Data Collection**
 - `EventPublisher` - CloudEvents publishing
-- `IEventConsumer` - Event consumption with tracking
-- `IMetricsCollector` - Throughput sample collection
+- `EventConsumer` - Event consumption with tracking, and throughput samples
 - `DockerMonitor` - Container monitoring (RabbitMQ and PostgreSQL)
 - `IApiLoadTester` - k6-based API load testing
 
@@ -515,7 +514,7 @@ This slice demonstrates **excellent VSA principles**:
 Orchestration consumes interfaces from other slices:
 - Infrastructure: `ServiceDiscovery`, `DatabaseCleaner`, `QueueCleaner`
 - EventPublishing: `EventPublisher`, `PublishMetrics`
-- EventConsuming: `IEventConsumer`, `IMetricsCollector`, `EventThroughputSample`
+- EventConsuming: `EventConsumer`, `EventThroughputSample`
 - ProcessMonitoring: `ProcessMonitor`, `ProcessMetrics`
 - DockerMonitoring: `DockerMonitor`, `DockerMetrics`
 - ApiLoadTesting: `IApiLoadTester`, `ApiLoadTestResult`, `ApiThroughputSample`

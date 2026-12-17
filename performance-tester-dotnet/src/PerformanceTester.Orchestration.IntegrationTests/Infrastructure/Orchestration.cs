@@ -104,14 +104,14 @@ public sealed class Orchestration : IDisposable
     /// <summary>
     /// Gets the IEventConsumer for direct testing of consumer timeout behavior.
     /// </summary>
-    public IEventConsumer GetEventConsumer()
+    public EventConsumer GetEventConsumer()
     {
         if (_host == null)
         {
             throw new InvalidOperationException("Host not initialized");
         }
 
-        return _host.Services.GetRequiredService<IEventConsumer>();
+        return _host.Services.GetRequiredService<EventConsumer>();
     }
 
     public void Dispose()

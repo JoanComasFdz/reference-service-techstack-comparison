@@ -1,7 +1,7 @@
-using PerformanceTester.EventPublishing.ValueObjects;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 
-namespace PerformanceTester.EventPublishing.Tests.ValueObjects;
+namespace PerformanceTester.Infrastructure.Tests.ValueObjects;
 
 public sealed class RabbitMqConnectionStringTests
 {

@@ -1,109 +1,59 @@
-using System.Diagnostics;
+using PerformanceTester.Functional;
 
-namespace PerformanceTester.EventConsuming;
+namespace PerformanceTester.EventConsuming.Throughput;
 
 /// <summary>
-/// Calculates throughput rates from event timestamps.
-/// Samples throughput every 500ms based on events received in time window.
-/// Thread-safe for concurrent event recording.
+/// The events received since the last throughput sample. A sample is due every 500 ms of events: the rate is the
+/// events in the window divided by the window's length.
 /// </summary>
-internal sealed class ThroughputTracker
+/// <param name="StartedAt">When the window started: the last sample, or when consuming started.</param>
+/// <param name="CountAtStart">The total event count when the window started.</param>
+/// <param name="Total">Every event received since consuming started.</param>
+internal sealed record ThroughputWindow(DateTimeOffset StartedAt, int CountAtStart, int Total)
 {
-    private readonly TimeSpan _samplingInterval = TimeSpan.FromMilliseconds(500);
-    private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
-    private readonly object _lock = new();
+    /// <summary>The shortest window a sample covers.</summary>
+    public static TimeSpan SamplingInterval { get; } = TimeSpan.FromMilliseconds(500);
 
-    private int _totalEventCount;
-    private DateTimeOffset _lastSampleTime;
-    private int _lastSampleCount;
+    /// <summary>A window with no events yet, starting at <paramref name="now"/>.</summary>
+    public static ThroughputWindow StartingAt(DateTimeOffset now) => new(now, 0, 0);
 
-    public ThroughputTracker()
+    /// <summary>
+    /// One more event, received at <paramref name="now"/>. When the window has lasted
+    /// <see cref="SamplingInterval"/> or more, it yields a sample and a new window starts.
+    /// </summary>
+    public ThroughputStep Record(DateTimeOffset now)
     {
-        _lastSampleTime = DateTimeOffset.UtcNow;
-        _lastSampleCount = 0;
+        var counted = this with { Total = Total + 1 };
+        var elapsed = now - StartedAt;
+        return elapsed < SamplingInterval
+            ? new ThroughputStep(counted, new Option<EventThroughputSample>.None())
+            : counted.Close(now, elapsed);
     }
 
     /// <summary>
-    /// Records that an event was received and calculates throughput sample if interval elapsed.
-    /// Thread-safe - can be called from consumer callback.
+    /// Closes the window at <paramref name="now"/> whatever its length, for the events not sampled yet: at the target
+    /// count, and when consuming stops. Yields no sample when no event arrived since the last one.
     /// </summary>
-    /// <returns>EventThroughputSample if sampling interval elapsed, otherwise null.</returns>
-    public EventThroughputSample? RecordEvent()
+    public ThroughputStep Flush(DateTimeOffset now)
     {
-        lock (_lock)
+        if (Total == CountAtStart)
         {
-            _totalEventCount++;
-            var now = DateTimeOffset.UtcNow;
-            var elapsed = now - _lastSampleTime;
-
-            // Only sample if interval has elapsed
-            if (elapsed < _samplingInterval)
-            {
-                return null;
-            }
-
-            // Calculate throughput rate
-            var eventsInPeriod = _totalEventCount - _lastSampleCount;
-            var eventsPerSecond = eventsInPeriod / elapsed.TotalSeconds;
-
-            var sample = new EventThroughputSample(
-                Timestamp: now,
-                ThroughputEventsPerSecond: eventsPerSecond,
-                CumulativeEventCount: _totalEventCount);
-
-            // Update tracking state
-            _lastSampleTime = now;
-            _lastSampleCount = _totalEventCount;
-
-            return sample;
+            return new ThroughputStep(this, new Option<EventThroughputSample>.None());
         }
+
+        // A window that closes within the same tick still has a length, so the rate stays finite.
+        var elapsed = now - StartedAt;
+        var length = elapsed > TimeSpan.FromMilliseconds(1) ? elapsed : TimeSpan.FromMilliseconds(1);
+        return Close(now, length);
     }
 
-    /// <summary>
-    /// Gets a final throughput sample with all remaining events since last sample.
-    /// Call this during shutdown to capture any events not yet sampled.
-    /// Returns null if no new events since last sample.
-    /// </summary>
-    public EventThroughputSample? GetFinalSample()
+    private ThroughputStep Close(DateTimeOffset now, TimeSpan length)
     {
-        lock (_lock)
-        {
-            // No new events since last sample
-            if (_totalEventCount == _lastSampleCount)
-            {
-                return null;
-            }
-
-            var now = DateTimeOffset.UtcNow;
-            var elapsed = now - _lastSampleTime;
-
-            // Avoid division by zero for very fast completion
-            var seconds = Math.Max(elapsed.TotalSeconds, 0.001);
-            var eventsInPeriod = _totalEventCount - _lastSampleCount;
-            var eventsPerSecond = eventsInPeriod / seconds;
-
-            // Update tracking state (consistent with RecordEvent)
-            _lastSampleTime = now;
-            _lastSampleCount = _totalEventCount;
-
-            return new EventThroughputSample(
-                Timestamp: now,
-                ThroughputEventsPerSecond: eventsPerSecond,
-                CumulativeEventCount: _totalEventCount);
-        }
-    }
-
-    /// <summary>
-    /// Gets the current total event count (thread-safe).
-    /// </summary>
-    public int TotalEventCount
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return _totalEventCount;
-            }
-        }
+        var eventsInWindow = Total - CountAtStart;
+        var eventsPerSecond = eventsInWindow / length.TotalSeconds;
+        var sample = new EventThroughputSample(now, eventsPerSecond, Total);
+        var next = new ThroughputWindow(now, Total, Total);
+        var sampled = new Option<EventThroughputSample>.Some(sample);
+        return new ThroughputStep(next, sampled);
     }
 }

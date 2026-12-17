@@ -81,7 +81,11 @@ internal static class WarmupPhaseModule
                 publishMetrics.EventsPerSecond.Value);
 
             // Wait for consumption
-            await consumerTask;
+            var consumed = await consumerTask;
+            if (consumed.IsFailure)
+            {
+                return new Failure(consumed.FailureError);
+            }
 
             logger.LogInformation("Warmup: All {Count} events consumed", config.WarmupEventCount);
 

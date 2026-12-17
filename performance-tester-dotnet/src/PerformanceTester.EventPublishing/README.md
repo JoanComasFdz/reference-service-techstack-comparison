@@ -44,6 +44,6 @@ The root holds what consumers use; the rest is grouped by concept.
 | `CloudEvents/` | `InstrumentStatusChangedEvent` (pure: builds and serializes the event), `StatusChanges` (the devices and status changes to pick from), `InstrumentStatus` (union) and `StatusTransition` (record). |
 | `Metrics/` | `Throughput` (pure): the metrics for a count and an elapsed time. |
 | `RabbitMq/` | `Exchange` (exchange name and routing key), `BrokerErrors` (pure: which exceptions mean the broker is unreachable or the connection closed), `PublisherConnection` (record: the connection and its channel). |
-| `ValueObjects/` | `DeviceId` (`DEVICE-NNN`) and `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, masked when shown). `EventCount` and `EventsPerSecond` come from `PerformanceTester.Infrastructure`. |
+| `ValueObjects/` | `DeviceId` (`DEVICE-NNN`). `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, masked when shown), `EventCount` and `EventsPerSecond` come from `PerformanceTester.Infrastructure`, shared with other slices. |
 
 The pure functions and the value objects are unit-tested in `PerformanceTester.EventPublishing.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.EventPublishing.IntegrationTests`) publish to a Testcontainers RabbitMQ.

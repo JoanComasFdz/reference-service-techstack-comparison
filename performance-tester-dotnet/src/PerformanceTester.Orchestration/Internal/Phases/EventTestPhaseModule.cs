@@ -64,7 +64,7 @@ internal static class EventTestPhaseModule
         StartDockerMonitoringDelegate StartDockerMonitoring,
         SharedPhaseDelegates.TrackEventsDelegate TrackEvents,
         SharedPhaseDelegates.PublishEventsDelegate PublishEvents,
-        ReportConsumerProgressDelegate ReportConsumerProgress);
+        Action<EventConsumerProgress> ReportConsumerProgress);
 
     /// <summary>
     /// Resolves DI services and composes phase-level delegates into a <see cref="Dependencies"/> bundle.
@@ -78,14 +78,14 @@ internal static class EventTestPhaseModule
         CancellationToken ct)
     {
         var systemMonitor = services.GetRequiredService<ISystemMonitor>();
-        var metricsCollector = services.GetRequiredService<IMetricsCollector>();
+        var eventConsumer = services.GetRequiredService<EventConsumer>();
         var processMonitor = services.GetRequiredService<ProcessMonitor>();
         var dockerMonitor = services.GetRequiredService<DockerMonitor>();
         return new Dependencies(
             // The system monitor reports Environment.ProcessorCount, which is always at least 1.
             SystemCpuCount: CpuCount.Parse(systemMonitor.CpuCount).OrThrow(),
             SystemIsWsl2: systemMonitor.IsWsl2,
-            ClearSamples: metricsCollector.ClearSamples,
+            ClearSamples: eventConsumer.ClearSamples,
             StartProcessMonitoring: (pid, progress) => processMonitor.StartMonitoringAsync(pid, progress, ct),
             StartSystemMonitoring: () => systemMonitor.StartMonitoringAsync(cancellationToken: ct),
             StartDockerMonitoring: (progress) => dockerMonitor.StartMonitoringAsync(progress, ct),
@@ -144,6 +144,12 @@ internal static class EventTestPhaseModule
 
             // Wait for both to complete
             await Task.WhenAll(consumerTask, publisherTask);
+            var consumeResult = await consumerTask;
+            if (consumeResult.IsFailure)
+            {
+                return new Failure(consumeResult.FailureError);
+            }
+
             var publishResult = await publisherTask; // Get result from publisher task
             if (publishResult.IsFailure)
             {
@@ -180,9 +186,9 @@ internal static class EventTestPhaseModule
     }
 
     /// <summary>
-    /// Creates a progress callback that adapts ConsumerPhaseInfo to PhaseInfo with throttling.
+    /// Creates a progress callback that adapts EventConsumerProgress to PhaseInfo with throttling.
     /// </summary>
-    private static ReportConsumerProgressDelegate CreateConsumerProgressCallback(
+    private static Action<EventConsumerProgress> CreateConsumerProgressCallback(
         ReportPhaseProgressDelegate reportProgress,
         EventCount totalEventCount)
     {
@@ -195,14 +201,14 @@ internal static class EventTestPhaseModule
         return info =>
         {
             // When target reached, clear the progress bar immediately (before log appears)
-            if (info.Phase == ConsumerPhase.TargetReached)
+            if (info is EventConsumerProgress.TargetReached)
             {
                 reportProgress(PhaseInfo.Completed(TestPhase.EventTest, "Complete"));
                 return;
             }
 
             // Only report on EventReceived with valid count
-            if (info.Phase == ConsumerPhase.EventReceived && info.EventCount.HasValue)
+            if (info is EventConsumerProgress.EventReceived received)
             {
                 lock (progressLock)
                 {
@@ -211,7 +217,7 @@ internal static class EventTestPhaseModule
                     if ((now - lastProgressTime).TotalMilliseconds >= progressThrottleMs)
                     {
                         lastProgressTime = now;
-                        var count = info.EventCount.Value;
+                        var count = received.Received.Value;
                         // Report via PhaseInfo - adapter converts to TestProgress
                         reportProgress(PhaseInfo.Starting(
                             TestPhase.EventTest,
