@@ -1,6 +1,12 @@
 # Builds and tests the .NET performance tester (performance-tester-dotnet/):
 # formatting, a warning-free build, the unit and integration tests (RabbitMQ and PostgreSQL in Testcontainers),
 # and the CLI's end-to-end scenarios (the real CLI, k6 included).
+#
+# Only what a change can affect is built: .github/scripts/select-dotnet-projects.py reads the changed files and
+#   - skips everything when no build input changed (docs only, or folders this workflow doesn't build),
+#   - builds and tests only the changed projects and the projects that depend on them,
+#   - builds everything when a shared input changed (this workflow, global.json, .editorconfig, the solution).
+# The job itself always runs, so the required build-and-test check always reports.
 name: performance-tester-dotnet
 
 on:
@@ -10,6 +16,7 @@ on:
       - performance-tester-dotnet/**
       - implementations/dotnet9.events/** # referenced by the orchestration integration tests
       - .github/workflows/performance-tester-dotnet.yml
+      - .github/scripts/select-dotnet-projects.py
   # Every pull request, unfiltered and into any branch (stacked PRs too): main requires this check, and a
   # path-filtered workflow that doesn't run leaves a required check pending forever.
   pull_request:
@@ -37,16 +44,38 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the selection step diffs against the pull request's base or the previous push
+
+      - name: Select what to build
+        id: select
+        working-directory: ${{ github.workspace }}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Build everything for manual runs, for a branch's first push, and when the base can't be found
+          # (for example after a force-push): never skip work because the diff is unknown.
+          if [ "$EVENT_NAME" != "workflow_dispatch" ] && [ -n "$BASE_SHA" ] \
+            && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ] \
+            && changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA"); then
+            echo "$changed" | python3 -I .github/scripts/select-dotnet-projects.py
+          else
+            python3 -I .github/scripts/select-dotnet-projects.py --all
+          fi
 
       # SDK 11 builds the tester (pinned by global.json). SDK 9 builds implementations/dotnet9.events, which the
       # orchestration integration tests reference.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: steps.select.outputs.mode != 'skip'
         with:
           global-json-file: performance-tester-dotnet/global.json
           dotnet-version: 9.0.x
 
       # k6 runs the API load tests; lsof finds the service listening on a port.
       - name: Install k6 and lsof
+        if: steps.select.outputs.mode != 'skip'
         run: |
           curl -fsSL https://dl.k6.io/key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/k6-archive-keyring.gpg
           echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" \
@@ -55,23 +84,36 @@ jobs:
           sudo apt-get install -y k6 lsof
           k6 version
 
+      # SOLUTION is PerformanceTester.sln, or affected.slnf: a solution filter with only the selected projects.
       - name: Restore
-        run: dotnet restore PerformanceTester.sln
+        if: steps.select.outputs.mode != 'skip'
+        run: dotnet restore "$SOLUTION"
+        env:
+          SOLUTION: ${{ steps.select.outputs.solution }}
 
       - name: Check formatting
-        run: dotnet format PerformanceTester.sln --verify-no-changes --no-restore
+        if: steps.select.outputs.mode != 'skip'
+        run: dotnet format "$SOLUTION" --verify-no-changes --no-restore
+        env:
+          SOLUTION: ${{ steps.select.outputs.solution }}
 
       - name: Build
-        run: dotnet build PerformanceTester.sln --no-restore --configuration Release
+        if: steps.select.outputs.mode != 'skip'
+        run: dotnet build "$SOLUTION" --no-restore --configuration Release
+        env:
+          SOLUTION: ${{ steps.select.outputs.solution }}
 
       - name: Test
+        if: steps.select.outputs.mode != 'skip'
+        env:
+          SOLUTION: ${{ steps.select.outputs.solution }}
         run: >-
-          dotnet test PerformanceTester.sln --no-build --configuration Release
+          dotnet test "$SOLUTION" --no-build --configuration Release
           --logger "trx;LogFilePrefix=results"
           --results-directory ${{ github.workspace }}/test-results
 
       - name: Upload test results
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.select.outputs.mode != 'skip' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
