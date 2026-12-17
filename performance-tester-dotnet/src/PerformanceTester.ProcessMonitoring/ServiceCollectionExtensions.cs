@@ -1,59 +1,29 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using PerformanceTester.ProcessMonitoring.Internal;
 
 namespace PerformanceTester.ProcessMonitoring;
 
 /// <summary>
-/// Extension methods for registering ProcessMonitoring services with dependency injection.
-/// Registers internal BackgroundService and exposes named delegates publicly.
+/// Registers the ProcessMonitoring slice.
 /// </summary>
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds process monitoring services.
-    /// Registers an internal BackgroundService and two public named delegates:
-    /// <see cref="StartProcessMonitoringDelegate"/> and <see cref="GetProcessMetricsDelegate"/>.
+    /// Registers <see cref="ProcessMonitor"/> as a singleton and as a hosted service.
+    /// It starts with the host and waits for <see cref="ProcessMonitor.StartMonitoringAsync"/>
+    /// to name the process, which the caller usually discovers after the host has started.
     /// </summary>
     /// <param name="services">Service collection.</param>
-    /// <param name="samplingInterval">Sampling interval (default: 500ms).</param>
-    /// <returns>Service collection for chaining.</returns>
-    /// <remarks>
-    /// <para>
-    /// The BackgroundService starts automatically when IHost.StartAsync() is called but
-    /// waits for <see cref="StartProcessMonitoringDelegate"/> to be invoked with a process ID.
-    /// This deferred start pattern supports orchestration scenarios where the process ID
-    /// is not known at DI registration time.
-    /// </para>
-    /// </remarks>
+    /// <param name="samplingInterval">Time between samples (default: 500 ms).</param>
+    /// <returns>The service collection, for chaining.</returns>
     public static IServiceCollection AddProcessMonitoring(
         this IServiceCollection services,
         TimeSpan? samplingInterval = null)
     {
         var interval = samplingInterval ?? TimeSpan.FromMilliseconds(500);
 
-        // Register BackgroundService (internal, not exposed)
-        services.AddSingleton<ProcessMonitorBackgroundService>(sp =>
-            new ProcessMonitorBackgroundService(
-                interval,
-                sp.GetRequiredService<ILogger<ProcessMonitorBackgroundService>>()));
-
-        services.AddSingleton<IHostedService>(sp =>
-            sp.GetRequiredService<ProcessMonitorBackgroundService>());
-
-        // Register public named delegates (standalone in PerformanceTester.ProcessMonitoring namespace)
-        services.AddSingleton<StartProcessMonitoringDelegate>(sp =>
-        {
-            var monitor = sp.GetRequiredService<ProcessMonitorBackgroundService>();
-            return monitor.StartMonitoringAsync;
-        });
-
-        services.AddSingleton<GetProcessMetricsDelegate>(sp =>
-        {
-            var monitor = sp.GetRequiredService<ProcessMonitorBackgroundService>();
-            return monitor.GetCollectedMetrics;
-        });
+        services.AddSingleton(sp => new ProcessMonitor(interval, sp.GetRequiredService<ILogger<ProcessMonitor>>()));
+        services.AddHostedService(sp => sp.GetRequiredService<ProcessMonitor>());
 
         return services;
     }

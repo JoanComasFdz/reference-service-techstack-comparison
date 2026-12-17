@@ -17,7 +17,7 @@ public sealed class ProcessMonitoringSystem : IntegrationTesting.System
 {
     /// <summary>
     /// ProcessMonitoring facade providing access to all ProcessMonitoring services via DI.
-    /// Accessed as: System.ProcessMonitoring.StartMonitoring / System.ProcessMonitoring.GetMetrics
+    /// Accessed as: System.ProcessMonitoring.Monitor
     /// Created per-test via CreateProcessMonitoring() with test-specific parameters.
     /// </summary>
     public ProcessMonitoring ProcessMonitoring { get; private set; } = null!;
@@ -37,7 +37,7 @@ public sealed class ProcessMonitoringSystem : IntegrationTesting.System
     /// Process ID is not provided here because it uses the deferred start pattern.
     /// After calling CreateProcessMonitoring(), tests must:
     /// 1. await System.ProcessMonitoring.StartAsync()
-    /// 2. await System.ProcessMonitoring.StartMonitoringAsync(processId)
+    /// 2. await System.ProcessMonitoring.Monitor.StartMonitoringAsync(processId, reportProgress)
     /// </remarks>
     public void CreateProcessMonitoring(TimeSpan? samplingInterval = null)
     {

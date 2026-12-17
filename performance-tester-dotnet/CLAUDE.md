@@ -70,7 +70,7 @@ This project follows **Vertical Slice Architecture** rather than traditional lay
 ### Solution Structure
 
 ```
-PerformanceTester.sln (25 projects)
+PerformanceTester.sln (26 projects)
 │
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
@@ -91,6 +91,7 @@ PerformanceTester.sln (25 projects)
 │   ├── PerformanceTester.EventConsuming.IntegrationTests/
 │   ├── PerformanceTester.ProcessMonitoring/       # CPU, memory, threads monitoring
 │   ├── PerformanceTester.ProcessMonitoring.IntegrationTests/
+│   ├── PerformanceTester.ProcessMonitoring.Tests/    # Unit tests for its pure functions
 │   ├── PerformanceTester.DockerMonitoring/        # Docker container stats
 │   ├── PerformanceTester.DockerMonitoring.IntegrationTests/
 │   ├── PerformanceTester.SystemMonitoring/        # System-wide CPU, memory, disk monitoring
@@ -147,7 +148,7 @@ All phases (0–5) are complete. The architecture is being migrated from named d
 | Infrastructure | Service discovery (finds the PID listening on a port), database clearing, RabbitMQ queue purging | delegates (`FindServiceProcessIdDelegate`, `ClearDatabaseDelegate`, `ClearAllQueuesDelegate`) | no |
 | EventPublishing | CloudEvents publishing to RabbitMQ (`CloudEvent`, `PublishMetrics`) | delegates (`ConnectPublisherDelegate`, `PublishEventsDelegate`, `DisconnectPublisherDelegate`) | no |
 | EventConsuming | Consumption with inactivity timeout, throughput samples | interfaces (`IEventConsumer`, `IMetricsCollector`) | no |
-| ProcessMonitoring | Process CPU, memory, threads (`ProcessMetrics`) | delegates (`StartProcessMonitoringDelegate`, `GetProcessMetricsDelegate`) | no |
+| ProcessMonitoring | Process CPU, memory, threads (`ProcessMetrics`) | class (`ProcessMonitor`) | yes |
 | DockerMonitoring | Container stats for RabbitMQ and PostgreSQL (`DockerMetrics`) | delegates (`StartDockerMonitoringDelegate`, `GetDockerMetricsDelegate`, `WarmupDockerMonitorsDelegate`) | no |
 | SystemMonitoring | System-wide CPU and memory (`SystemMetrics`) | interface (`ISystemMonitor`) | no |
 | ApiLoadTesting | k6 load test (`ApiLoadTestResult`) | interface (`IApiLoadTester`) | no |
@@ -205,6 +206,7 @@ Behaviour worth knowing:
    - ✅ Provide DI extension method (`AddYourSlice()`)
    - ✅ Keep slice independent (no project references to other slices)
    - ✅ Shell classes gather, call pure static functions, and act; one type per file
+   - ✅ Add a `how-it-works.html` that explains the slice, linked from its README (see the project rules' Documentation section)
 
 ### Test Project Dependencies (Anti-Pattern Warning)
 

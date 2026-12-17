@@ -39,7 +39,7 @@ public static class ServiceCollectionExtensions
     /// </list>
     /// <para>
     /// ProcessMonitoring uses deferred start pattern - the process ID is provided after IHost.StartAsync()
-    /// via StartProcessMonitoringDelegate. This allows the orchestrator to discover the process
+    /// via ProcessMonitor.StartMonitoringAsync. This allows the orchestrator to discover the process
     /// at runtime before beginning monitoring.
     /// </para>
     /// </remarks>

@@ -1,7 +1,7 @@
 # Functional architecture: from delegates and modules to shell and core
 
 **Date:** 2026-12-16
-**Status:** Decided. Docs updated; code migration not started.
+**Status:** Decided. Docs updated; ProcessMonitoring migrated (pilot).
 **Baseline:** [coding-rules-csharp.md](../coding-guidelines/coding-rules-csharp.md) (copied from the [Coding Playbook](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/coding-rules-csharp.md)), with project rules in [project-rules.md](../coding-guidelines/project-rules.md).
 
 ## Why
@@ -76,10 +76,10 @@ Found while writing this plan; each is fixed as part of the slice that contains 
 
 ## Migration order
 
-Each step is its own PR, with the build at zero warnings and all tests green.
+Each step is its own PR, with the build at zero warnings and all tests green. Each slice step also adds the slice's `how-it-works.html` (see [project-rules.md](../coding-guidelines/project-rules.md#documentation)).
 
-1. **Docs.** Adopt the baseline, write the project rules, remove the delegate and module guidelines, fix `CLAUDE.md`. (This PR.)
-2. **ProcessMonitoring (pilot).** About 820 lines; consumed only by Orchestration and its own tests. Proves the slice shape.
+1. **Docs.** Adopt the baseline, write the project rules, remove the delegate and module guidelines, fix `CLAUDE.md`. Done (#9).
+2. **ProcessMonitoring (pilot).** Done, including the first `how-it-works.html`. About 820 lines; consumed only by Orchestration and its own tests. Proves the slice shape.
 3. **DockerMonitoring.** Split `ConnectionModule.cs` into `ConnectionState.cs`, `StreamEvent.cs` and a state-machine file. Same shell/core split as the pilot.
 4. **Infrastructure and EventPublishing.** Replace the boundary delegates with concrete classes.
 5. **EventConsuming, SystemMonitoring, ApiLoadTesting.** Replace the single-implementation interfaces with concrete classes.

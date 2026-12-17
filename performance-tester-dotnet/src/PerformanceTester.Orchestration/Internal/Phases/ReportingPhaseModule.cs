@@ -82,7 +82,7 @@ internal static class ReportingPhaseModule
         CancellationToken ct)
     {
         var metricsCollector = services.GetRequiredService<IMetricsCollector>();
-        var getProcessMetrics = services.GetRequiredService<ProcessMonitoring.GetProcessMetricsDelegate>();
+        var processMonitor = services.GetRequiredService<ProcessMonitor>();
         var systemMonitor = services.GetRequiredService<ISystemMonitor>();
         var getDockerMetrics = services.GetRequiredService<GetDockerMetricsDelegate>();
         var systemInfoDetector = services.GetRequiredService<ISystemInfoDetector>();
@@ -90,7 +90,7 @@ internal static class ReportingPhaseModule
 
         return new Dependencies(
             GetThroughputSamples: metricsCollector.GetThroughputSamples,
-            GetProcessMetrics: () => getProcessMetrics(),
+            GetProcessMetrics: processMonitor.GetMetrics,
             GetSystemMetrics: systemMonitor.GetCollectedMetrics,
             GetRabbitMqMetrics: () => getDockerMetrics(config.RabbitMqContainerName),
             GetPostgresMetrics: () => getDockerMetrics(config.PostgresContainerName),

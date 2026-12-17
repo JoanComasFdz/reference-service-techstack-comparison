@@ -77,3 +77,18 @@ Enforced or checked through `.editorconfig` and `dotnet format`:
 
 - **Pure code gets unit tests:** values in, values out, no fakes.
 - **Shell code gets integration tests** against real PostgreSQL and RabbitMQ (Testcontainers), as described in [01.TESTING_STRATEGY.md](../01.TESTING_STRATEGY.md) and [02.INTEGRATION_TEST_DESIGN.md](../02.INTEGRATION_TEST_DESIGN.md).
+
+## Documentation
+
+- **Each slice has a `how-it-works.html`** in its project folder, linked from the slice's README. [ProcessMonitoring's](../../src/PerformanceTester.ProcessMonitoring/how-it-works.html) is the reference example.
+- **It explains the slice to someone who hasn't read the code,** with these parts where the slice has them:
+  - **The big picture:** the slice's types and what flows between them, coloured by role (shell, pure function, data, outside system).
+  - **The lifecycle,** or the state machine if there is one, with its transitions.
+  - **One unit of work as gather, decide, act:** what the shell reads, which pure functions decide, and what it then does.
+  - **The main pure functions,** made interactive where that helps (a calculator, a step-through of the rules).
+  - **What the slice reports:** its events or progress union, case by case.
+  - **The files,** each with its role.
+- **Animate what moves:** data flowing, state changes, a loop running. Animations are simulations written in the page, and the page says so.
+- **It matches the code.** A change to a slice's behaviour or structure updates its page in the same PR.
+- **One self-contained file:** no external scripts, styles, fonts or CDNs. It works in light and dark mode and respects `prefers-reduced-motion`.
+- **Check it in a browser** before committing: no console errors, every control works, nothing overlaps.

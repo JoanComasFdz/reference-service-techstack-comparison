@@ -16,10 +16,10 @@ public static class ProcessMonitoringAssertions
     /// Asserts that process metrics were collected.
     /// </summary>
     /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<GetProcessMetricsDelegate> HasCollectedMetrics(
-        this AssertingThat<GetProcessMetricsDelegate> assertingThat)
+    public static AssertingThat<ProcessMonitor> HasCollectedMetrics(
+        this AssertingThat<ProcessMonitor> assertingThat)
     {
-        var metrics = assertingThat.InstanceToAssert();
+        var metrics = assertingThat.InstanceToAssert.GetMetrics();
         Assert.NotNull(metrics);
         Assert.NotEmpty(metrics);
         return assertingThat;
@@ -31,11 +31,11 @@ public static class ProcessMonitoringAssertions
     /// <param name="assertingThat">The asserting instance.</param>
     /// <param name="minimumCount">Minimum expected metric count.</param>
     /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<GetProcessMetricsDelegate> HasAtLeastMetrics(
-        this AssertingThat<GetProcessMetricsDelegate> assertingThat,
+    public static AssertingThat<ProcessMonitor> HasAtLeastMetrics(
+        this AssertingThat<ProcessMonitor> assertingThat,
         int minimumCount)
     {
-        var metrics = assertingThat.InstanceToAssert();
+        var metrics = assertingThat.InstanceToAssert.GetMetrics();
         Assert.True(
             metrics.Count >= minimumCount,
             $"Expected at least {minimumCount} metrics, but found {metrics.Count}");
@@ -48,11 +48,11 @@ public static class ProcessMonitoringAssertions
     /// <param name="assertingThat">The asserting instance.</param>
     /// <param name="expectedProcessId">Expected process ID in all metrics.</param>
     /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<GetProcessMetricsDelegate> HasValidMetrics(
-        this AssertingThat<GetProcessMetricsDelegate> assertingThat,
+    public static AssertingThat<ProcessMonitor> HasValidMetrics(
+        this AssertingThat<ProcessMonitor> assertingThat,
         ProcessId expectedProcessId)
     {
-        var metrics = assertingThat.InstanceToAssert();
+        var metrics = assertingThat.InstanceToAssert.GetMetrics();
         foreach (var metric in metrics)
         {
             Assert.Equal(expectedProcessId, metric.ProcessId);
@@ -73,10 +73,10 @@ public static class ProcessMonitoringAssertions
     /// Asserts that metrics show increasing timestamps (chronological order).
     /// </summary>
     /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<GetProcessMetricsDelegate> HasChronologicalTimestamps(
-        this AssertingThat<GetProcessMetricsDelegate> assertingThat)
+    public static AssertingThat<ProcessMonitor> HasChronologicalTimestamps(
+        this AssertingThat<ProcessMonitor> assertingThat)
     {
-        var metrics = assertingThat.InstanceToAssert();
+        var metrics = assertingThat.InstanceToAssert.GetMetrics();
         var ordered = metrics.OrderBy(m => m.Timestamp).ToList();
 
         for (int i = 0; i < metrics.Count - 1; i++)
@@ -120,15 +120,15 @@ public static class ProcessMonitoringAssertions
         this AssertingThat<ProcessMonitoring> assertingThat,
         ProcessId processId)
     {
-        var pm = assertingThat.InstanceToAssert;
-        var phaseAwaiter = new ProcessMonitorPhaseAwaiter();
+        var monitor = assertingThat.InstanceToAssert.Monitor;
+        var progressAwaiter = new ProcessMonitorProgressAwaiter();
 
         // First call — normal start
-        await pm.StartMonitoring(processId, phaseAwaiter.Report);
+        await monitor.StartMonitoringAsync(processId, progressAwaiter.Report);
 
         // Second call — should not throw
         var exception = await Record.ExceptionAsync(() =>
-            pm.StartMonitoring(processId, phaseAwaiter.Report));
+            monitor.StartMonitoringAsync(processId, progressAwaiter.Report));
 
         Assert.Null(exception);
 
