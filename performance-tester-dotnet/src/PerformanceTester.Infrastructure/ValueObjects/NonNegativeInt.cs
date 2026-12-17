@@ -28,8 +28,8 @@ public record NonNegativeInt : IComparable<NonNegativeInt>
             : new Result<T, string>.Failure($"{displayName} cannot be negative (got: {value})");
 
     /// <summary>
-    /// Same as <c>Parse</c>, for the value objects not yet moved to it. Removed in step 7 of the functional
-    /// architecture plan.
+    /// Same as <c>Parse</c>, for the value objects not yet moved to it. Removed in the cross-cutting step of the
+    /// functional architecture plan.
     /// </summary>
     protected static Result<T, string> Create<T>(int value, string displayName, Func<int, T> factory)
         where T : NonNegativeInt => Parse(value, displayName, factory);

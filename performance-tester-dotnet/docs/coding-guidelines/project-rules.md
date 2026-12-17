@@ -12,6 +12,11 @@ Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md
   - **Pure code:** `static` classes of pure functions, named after what they hold (`CpuUsage`, `ServiceName`), with no suffix.
   - **Data:** records, value objects and unions.
 - **Dependencies are never bundled.** No records of functions, no `Dependencies` records, no `BuildDependencies` factories, no dependencies in a context object, no `IServiceProvider` outside `ServiceCollectionExtensions`.
+- **No partial application to wire dependencies.** A function that is stored (registered in DI, kept in a record or a field) never captures a dependency, mutable state, per-run configuration or a `CancellationToken`. Instead:
+  - **Dependencies and state** are constructor parameters and private fields of a shell class. A set of closures sharing a client, a cache or a connection is that class, written as closures: write the class.
+  - **Configuration fixed for the app's lifetime** (the platform, a connection string, a sampling interval) may be a constructor parameter too.
+  - **Per-call values** (a `TestConfiguration`, the `CancellationToken`, a progress callback) are parameters of every call that needs them, never captured.
+  - **A function used within a single call** (a match arm, a LINQ lambda, a lambda passed to a method) may use the enclosing method's own parameters, for example `some => SampleAsync(some.Value, request, stoppingToken)`.
 - **No "Module".** Not as a class suffix and not as a concept.
 
 ## Files
