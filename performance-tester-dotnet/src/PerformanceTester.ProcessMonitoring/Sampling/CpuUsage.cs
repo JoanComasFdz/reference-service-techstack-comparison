@@ -1,4 +1,4 @@
-namespace PerformanceTester.ProcessMonitoring;
+namespace PerformanceTester.ProcessMonitoring.Sampling;
 
 /// <summary>
 /// CPU usage of a single process between two readings.

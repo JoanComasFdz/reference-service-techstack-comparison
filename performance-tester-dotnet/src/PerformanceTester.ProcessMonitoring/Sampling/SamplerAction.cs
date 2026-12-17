@@ -2,7 +2,7 @@ using System.ComponentModel;
 using Dunet;
 using PerformanceTester.Infrastructure.ValueObjects;
 
-namespace PerformanceTester.ProcessMonitoring;
+namespace PerformanceTester.ProcessMonitoring.Sampling;
 
 /// <summary>
 /// An effect <see cref="Sampler.Decide"/> asks the shell to carry out. Describes the effect; does not perform it.

@@ -1,6 +1,6 @@
 using PerformanceTester.Infrastructure.ValueObjects;
 
-namespace PerformanceTester.ProcessMonitoring;
+namespace PerformanceTester.ProcessMonitoring.Sampling;
 
 /// <summary>
 /// A request to monitor a process, handed from <see cref="ProcessMonitor.StartMonitoringAsync"/>

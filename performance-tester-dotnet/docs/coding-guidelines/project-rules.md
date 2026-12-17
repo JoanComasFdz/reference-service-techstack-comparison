@@ -20,7 +20,11 @@ Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md
 - **A Dunet union is one type.** Its cases are nested `partial record`s, so the union and its cases share one file named after the union.
 - **A `static` class of pure functions is one file.** It holds one group of related functions.
 - **No grab-bag files.** No `Api.cs`, no files whose name describes a role ("Types", "Models", "Delegates") instead of the type inside.
-- Value objects live in the slice's `ValueObjects/` folder.
+- **The project root holds the slice's public API:** the class consumers inject, the data it returns, the events it reports, and `ServiceCollectionExtensions`. A reader opening the project sees first what they can use.
+- **Everything else goes into a folder named after its concept,** such as `Sampling/` for a state machine's types, even when the concept has a single file (`Naming/ServiceName.cs`). Never a folder named after visibility or role (`Internal/`, `Api/`, `Models/`): the compiler already checks `public` and `internal`, and a folder named after it can drift from the code.
+- **A folder is a namespace.** `Sampling/` holds `PerformanceTester.ProcessMonitoring.Sampling`. Its types can use the root's types without a `using`; the root adds one `using` per folder it calls.
+- **Value objects live in the slice's `ValueObjects/` folder,** the one role-named folder, shared by every slice.
+- **Test projects mirror the folders:** tests for `Sampling/Sampler.cs` live in `Sampling/SamplerTests.cs`.
 
 ## Forward-only processes
 

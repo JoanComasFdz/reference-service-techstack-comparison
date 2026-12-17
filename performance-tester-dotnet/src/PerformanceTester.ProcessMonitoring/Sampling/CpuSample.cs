@@ -1,4 +1,4 @@
-namespace PerformanceTester.ProcessMonitoring;
+namespace PerformanceTester.ProcessMonitoring.Sampling;
 
 /// <summary>
 /// The CPU time a process had used at a given moment.

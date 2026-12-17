@@ -34,12 +34,15 @@ A second call to `StartMonitoringAsync` is ignored. Monitoring also stops when t
 
 ## Structure
 
-| File | Role |
+The root holds what consumers use; the rest is grouped by concept.
+
+| Path | Role |
 |---|---|
 | `ProcessMonitor.cs` | Shell: the hosted service. Waits for the request, opens the process, then runs the sampling loop: observe what the state calls for, call `Sampler.Decide`, carry out the actions it returns. |
-| `Sampler.cs`, `CpuUsage.cs`, `ServiceName.cs` | Pure functions, unit-tested in `PerformanceTester.ProcessMonitoring.Tests`. `Sampler.Decide` holds the whole decision table of the loop. |
-| `SamplerState.cs`, `Observation.cs`, `SamplerStep.cs`, `SamplerAction.cs` | The state machine's unions: states, what was observed, what `Decide` returns, and the effects it asks for. |
-| `ProcessMetrics.cs`, `ProcessMonitorProgress.cs`, `CpuSample.cs`, `SamplingTarget.cs`, `MonitoringRequest.cs` | Data. |
+| `ProcessMetrics.cs`, `ProcessMonitorProgress.cs` | Public data: one sample, and the progress events. |
 | `ServiceCollectionExtensions.cs` | `AddProcessMonitoring()`. |
+| `Sampling/` | The sampler state machine. `Sampler.cs` and `CpuUsage.cs` are pure (`Sampler.Decide` holds the loop's whole decision table); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions; `CpuSample`, `SamplingTarget` and `MonitoringRequest` are records. |
+| `Naming/` | `ServiceName.cs`: pure, finds the service name in a command line. |
+| `ValueObjects/` | `SampleCount`. |
 
-Integration tests (`PerformanceTester.ProcessMonitoring.IntegrationTests`) monitor the test process itself.
+The pure functions are unit-tested in `PerformanceTester.ProcessMonitoring.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.ProcessMonitoring.IntegrationTests`) monitor the test process itself.

@@ -1,4 +1,4 @@
-namespace PerformanceTester.ProcessMonitoring;
+namespace PerformanceTester.ProcessMonitoring.Naming;
 
 /// <summary>
 /// Finds a meaningful service name in a process's command line: the JAR, DLL or script it runs
