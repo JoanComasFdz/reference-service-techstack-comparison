@@ -183,37 +183,42 @@
   <text x="490" y="34" text-anchor="middle" style="font-weight:700">DockerMonitor (BackgroundService)</text>
   <text x="490" y="52" text-anchor="middle" class="small">private state: the request (the progress callback)</text>
 
-  <rect class="box-shell" x="260" y="66" width="225" height="110" rx="8"></rect>
+  <rect class="box-shell" x="260" y="66" width="225" height="70" rx="8"></rect>
   <text x="372" y="88" text-anchor="middle">ContainerMonitor</text>
-  <text x="372" y="104" text-anchor="middle" class="small">rabbitmq: first-sample signal,</text>
-  <text x="372" y="118" text-anchor="middle" class="small">queue of samples</text>
-  <rect class="box-shell" x="495" y="66" width="225" height="110" rx="8"></rect>
+  <text x="372" y="106" text-anchor="middle" class="small">rabbitmq: first-sample signal,</text>
+  <text x="372" y="120" text-anchor="middle" class="small">queue of samples</text>
+  <rect class="box-shell" x="495" y="66" width="225" height="70" rx="8"></rect>
   <text x="607" y="88" text-anchor="middle">ContainerMonitor</text>
-  <text x="607" y="104" text-anchor="middle" class="small">postgres: first-sample signal,</text>
-  <text x="607" y="118" text-anchor="middle" class="small">queue of samples</text>
+  <text x="607" y="106" text-anchor="middle" class="small">postgres: first-sample signal,</text>
+  <text x="607" y="120" text-anchor="middle" class="small">queue of samples</text>
 
-  <rect class="box-pure" x="270" y="196" width="200" height="44" rx="6"></rect>
-  <text x="370" y="223" text-anchor="middle">ConnectionDecider</text>
-  <rect class="box-pure" x="510" y="196" width="200" height="44" rx="6"></rect>
-  <text x="610" y="223" text-anchor="middle">ReconnectPolicy</text>
-  <path class="edge" d="M470,218 L508,218" marker-end="url(#arrow)"></path>
-  <path class="edge" d="M372,176 L372,194" marker-end="url(#arrow)"></path>
-  <path class="edge" d="M607,176 L420,194" marker-end="url(#arrow)"></path>
+  <text x="370" y="168" text-anchor="middle" class="small">decide</text>
+  <rect class="box-pure" x="260" y="176" width="220" height="48" rx="6"></rect>
+  <text x="370" y="205" text-anchor="middle">ConnectionDecider</text>
+  <rect class="box-pure" x="260" y="254" width="220" height="48" rx="6"></rect>
+  <text x="370" y="283" text-anchor="middle">ReconnectPolicy</text>
+  <path class="edge" d="M370,224 L370,252" marker-end="url(#arrow)"></path>
 
-  <rect class="box-shell" x="270" y="256" width="200" height="50" rx="6"></rect>
-  <text x="370" y="278" text-anchor="middle">DockerStatsClient</text>
-  <text x="370" y="295" text-anchor="middle" class="small">Docker client, ID cache</text>
-  <rect class="box-pure" x="510" y="256" width="200" height="50" rx="6"></rect>
-  <text x="610" y="286" text-anchor="middle">DockerStats</text>
-  <path class="edge" d="M470,281 L508,281" marker-end="url(#arrow)"></path>
+  <text x="610" y="168" text-anchor="middle" class="small">talk to Docker</text>
+  <rect class="box-shell" x="500" y="176" width="220" height="54" rx="6"></rect>
+  <text x="610" y="199" text-anchor="middle">DockerStatsClient</text>
+  <text x="610" y="217" text-anchor="middle" class="small">Docker client, ID cache</text>
+  <rect class="box-pure" x="500" y="254" width="220" height="48" rx="6"></rect>
+  <text x="610" y="283" text-anchor="middle">DockerStats</text>
+  <path class="edge" d="M610,230 L610,252" marker-end="url(#arrow)"></path>
 
-  <rect class="box-os" x="800" y="200" width="190" height="80" rx="8"></rect>
-  <text x="895" y="230" text-anchor="middle">Docker daemon</text>
-  <text x="895" y="250" text-anchor="middle" class="small">stats stream, ~1 push/s</text>
-  <text x="895" y="265" text-anchor="middle" class="small">per container</text>
+  <path class="edge" d="M330,136 L330,174" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M560,136 L430,174" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M650,136 L650,174" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M420,136 L550,174" marker-end="url(#arrow)"></path>
+
+  <rect class="box-os" x="800" y="168" width="190" height="80" rx="8"></rect>
+  <text x="895" y="198" text-anchor="middle">Docker daemon</text>
+  <text x="895" y="218" text-anchor="middle" class="small">stats stream, ~1 push/s</text>
+  <text x="895" y="233" text-anchor="middle" class="small">per container</text>
 
   <path id="p-start" class="edge" d="M180,60 L238,60" marker-end="url(#arrow)"></path>
-  <path id="p-push" class="edge" d="M798,250 C760,250 740,290 712,290" marker-end="url(#arrow)"></path>
+  <path id="p-push" class="edge" d="M798,203 L722,203" marker-end="url(#arrow)"></path>
   <path id="p-back" class="edge" d="M238,150 C200,150 120,150 95,102" marker-end="url(#arrow)"></path>
   <text x="120" y="172" class="small">progress events,</text>
   <text x="120" y="186" class="small">samples</text>
