@@ -408,6 +408,7 @@ public sealed class ConfigurableReferenceService(
                         catch (ObjectDisposedException)
                         {
                             // Listener disposed while waiting for a request - expected during shutdown
+                            _output?.WriteLine("✓ HTTP listener disposed while waiting for a request (expected during shutdown)");
                             break;
                         }
                         catch (Exception ex)
