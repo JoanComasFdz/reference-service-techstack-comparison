@@ -31,5 +31,5 @@ internal static class SharedPhaseDelegates
     /// <summary>
     /// Tracks consumed events until expected count is reached or inactivity timeout expires.
     /// </summary>
-    public delegate Task TrackEventsDelegate(EventCount expectedCount, TimeSpan inactivityTimeout, ReportConsumerProgressDelegate reportProgress);
+    public delegate Task<Result<Unit, string>> TrackEventsDelegate(EventCount expectedCount, TimeSpan inactivityTimeout, Action<EventConsumerProgress> reportProgress);
 }

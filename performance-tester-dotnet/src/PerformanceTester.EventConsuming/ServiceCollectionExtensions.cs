@@ -1,71 +1,42 @@
-using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.EventConsuming.ValueObjects;
+using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.EventConsuming;
 
 /// <summary>
-/// Extension methods for registering EventConsuming services with dependency injection.
+/// Registers the EventConsuming slice.
 /// </summary>
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds EventConsuming services to the service collection.
-    /// Registers both BackgroundServices (EventConsumerService, MetricsCollectorService) and public interfaces.
+    /// Registers <see cref="EventConsumer"/> as a singleton and as a hosted service: it connects when the host starts
+    /// and disconnects when it stops.
     /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="rabbitMqConnectionString">RabbitMQ connection string (format: amqp://user:password@host:port).</param>
-    /// <param name="queueName">Name of the queue to consume from (default: "performancetesterdotnet").</param>
-    /// <returns>The service collection for chaining.</returns>
-    /// <remarks>
-    /// This method registers:
-    /// - Channel&lt;EventThroughputSample&gt; (singleton) - Communication between EventConsumer and MetricsCollector
-    /// - EventConsumerService (BackgroundService + IEventConsumer)
-    /// - MetricsCollectorService (BackgroundService + IMetricsCollector)
-    ///
-    /// BackgroundServices will start automatically when IHost.StartAsync() is called.
-    /// </remarks>
+    /// <param name="services">Service collection.</param>
+    /// <param name="rabbitMqConnectionString">RabbitMQ connection string, such as <c>amqp://user:password@host:5672</c>.</param>
+    /// <param name="queueName">The queue to declare and consume from.</param>
+    /// <returns>The service collection, for chaining.</returns>
+    /// <exception cref="ArgumentException">When the connection string or the queue name is invalid.</exception>
     public static IServiceCollection AddEventConsuming(
         this IServiceCollection services,
         string rabbitMqConnectionString,
         string queueName = "performancetesterdotnet")
     {
-        if (services == null)
+        // The host can't run without a valid connection string and queue name, so invalid ones fail the registration.
+        var connectionString = RabbitMqConnectionString.Parse(rabbitMqConnectionString).Match(
+            success => success.Value,
+            failure => throw new ArgumentException(failure.Error, nameof(rabbitMqConnectionString)));
+        var queue = QueueName.Parse(queueName).Match(
+            success => success.Value,
+            failure => throw new ArgumentException(failure.Error, nameof(queueName)));
+        services.AddSingleton(sp =>
         {
-            throw new ArgumentNullException(nameof(services));
-        }
-
-        if (string.IsNullOrWhiteSpace(rabbitMqConnectionString))
-        {
-            throw new ArgumentException("RabbitMQ connection string cannot be null or empty", nameof(rabbitMqConnectionString));
-        }
-
-        if (string.IsNullOrWhiteSpace(queueName))
-        {
-            throw new ArgumentException("Queue name cannot be null or empty", nameof(queueName));
-        }
-
-        // Register channel for throughput samples (singleton - shared between services)
-        services.AddSingleton(Channel.CreateUnbounded<EventThroughputSample>(new UnboundedChannelOptions
-        {
-            SingleReader = true,
-            SingleWriter = false
-        }));
-
-        // Register EventConsumerService as both HostedService and IEventConsumer
-        services.AddSingleton<EventConsumerService>(sp =>
-        {
-            var channel = sp.GetRequiredService<Channel<EventThroughputSample>>();
-            var logger = sp.GetRequiredService<ILogger<EventConsumerService>>();
-            return new EventConsumerService(rabbitMqConnectionString, queueName, channel, logger);
+            var logger = sp.GetRequiredService<ILogger<EventConsumer>>();
+            return new EventConsumer(connectionString, queue, logger);
         });
-        services.AddHostedService<EventConsumerService>(sp => sp.GetRequiredService<EventConsumerService>());
-        services.AddSingleton<IEventConsumer>(sp => sp.GetRequiredService<EventConsumerService>());
-
-        // Register MetricsCollectorService as both HostedService and IMetricsCollector
-        services.AddSingleton<MetricsCollectorService>();
-        services.AddHostedService<MetricsCollectorService>(sp => sp.GetRequiredService<MetricsCollectorService>());
-        services.AddSingleton<IMetricsCollector>(sp => sp.GetRequiredService<MetricsCollectorService>());
+        services.AddHostedService(sp => sp.GetRequiredService<EventConsumer>());
 
         return services;
     }

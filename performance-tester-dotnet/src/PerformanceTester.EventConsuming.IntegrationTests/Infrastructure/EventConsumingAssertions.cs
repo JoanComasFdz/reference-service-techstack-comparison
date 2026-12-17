@@ -1,96 +1,93 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.IntegrationTesting.Progress;
 using Xunit;
 
 namespace PerformanceTester.EventConsuming.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Custom assertion extensions for EventConsuming integration tests.
-/// Makes tests more readable by expressing assertions in domain language.
-/// Uses AssertingThat pattern for fluent chaining with xUnit Assert methods internally.
+/// Assertions on <see cref="EventConsumer"/> and on the progress it reported.
 /// </summary>
 public static class EventConsumingAssertions
 {
     /// <summary>
-    /// Asserts that throughput samples were collected.
+    /// Asserts that throughput samples were collected, each with a non-negative rate and a positive cumulative count.
     /// </summary>
-    public static AssertingThat<IMetricsCollector> HasThroughputSamples(
-        this AssertingThat<IMetricsCollector> assertingThat)
+    public static AssertingThat<EventConsumer> HasValidThroughputSamples(this AssertingThat<EventConsumer> assertingThat)
     {
         var samples = assertingThat.InstanceToAssert.GetThroughputSamples();
-        Assert.NotNull(samples);
         Assert.NotEmpty(samples);
-        return assertingThat;
-    }
-
-    /// <summary>
-    /// Asserts that the number of samples is at least the expected minimum.
-    /// </summary>
-    public static AssertingThat<IMetricsCollector> HasAtLeastThroughputSamples(
-        this AssertingThat<IMetricsCollector> assertingThat,
-        int minimumCount)
-    {
-        var samples = assertingThat.InstanceToAssert.GetThroughputSamples();
-        Assert.True(
-            samples.Count >= minimumCount,
-            $"Expected at least {minimumCount} samples, but found {samples.Count}");
-        return assertingThat;
-    }
-
-    /// <summary>
-    /// Asserts that all throughput samples have valid data.
-    /// </summary>
-    public static AssertingThat<IMetricsCollector> HasValidThroughputData(
-        this AssertingThat<IMetricsCollector> assertingThat)
-    {
-        var samples = assertingThat.InstanceToAssert.GetThroughputSamples();
         foreach (var sample in samples)
         {
-            Assert.True(sample.ThroughputEventsPerSecond >= 0,
-                $"Throughput cannot be negative: {sample.ThroughputEventsPerSecond}");
-            Assert.True(sample.CumulativeEventCount > 0,
-                $"Cumulative count must be positive: {sample.CumulativeEventCount}");
+            Assert.True(sample.ThroughputEventsPerSecond >= 0, $"Throughput cannot be negative: {sample.ThroughputEventsPerSecond}");
+            Assert.True(sample.CumulativeEventCount > 0, $"Cumulative count must be positive: {sample.CumulativeEventCount}");
         }
+
         return assertingThat;
     }
 
     /// <summary>
-    /// Asserts that StartTrackingEventsAsync throws TimeoutException with expected details.
+    /// Asserts that the tracking outcome is a success.
     /// </summary>
-    public static async Task<AssertingThat<IEventConsumer>> ThrowsTimeoutExceptionAfterStartTrackingEvents(
-        this AssertingThat<IEventConsumer> assertingThat,
+    public static async Task Succeeds(this AssertingThat<Task<Result<Unit, string>>> assertingThat)
+    {
+        var outcome = await assertingThat.InstanceToAssert;
+        outcome.Match(
+            success => Unit.Value,
+            failure => throw new Xunit.Sdk.XunitException($"Expected tracking to succeed, but: {failure.Error}"));
+    }
+
+    /// <summary>
+    /// Asserts that tracking <paramref name="expectedCount"/> events fails with the inactivity timeout message, having
+    /// received <paramref name="expectedReceivedCount"/>: a failure value, not an exception.
+    /// </summary>
+    public static async Task TimesOutTracking(
+        this AssertingThat<EventConsumer> assertingThat,
         EventCount expectedCount,
         TimeSpan inactivityTimeout,
         int expectedReceivedCount)
     {
-        // Encapsulate the complex assertion logic
-        var exception = await Assert.ThrowsAsync<TimeoutException>(async () =>
-        {
-            await assertingThat.InstanceToAssert.StartTrackingEventsAsync(
-                expectedCount: expectedCount,
-                inactivityTimeout: inactivityTimeout,
-                reportProgress: _ => { });
-        });
+        var tracked = await assertingThat.InstanceToAssert.TrackEventsAsync(expectedCount, inactivityTimeout, _ => { });
+        var failure = Assert.IsType<Result<Unit, string>.Failure>(tracked);
+        Assert.Contains("Inactivity timeout expired", failure.Error);
+        Assert.Contains($"{expectedReceivedCount}/{expectedCount}", failure.Error);
+    }
 
-        Assert.Contains("Inactivity timeout expired", exception.Message);
-        Assert.Contains($"{expectedReceivedCount}/{expectedCount}", exception.Message);
+    /// <summary>
+    /// Asserts that tracking with <paramref name="invalidTimeout"/> throws <see cref="ArgumentOutOfRangeException"/>.
+    /// </summary>
+    public static async Task ThrowsArgumentOutOfRangeForTimeout(
+        this AssertingThat<EventConsumer> assertingThat,
+        TimeSpan invalidTimeout)
+    {
+        var ten = EventCount.Create(10).OrThrow();
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => assertingThat.InstanceToAssert.TrackEventsAsync(ten, invalidTimeout, _ => { }));
+    }
+
+    /// <summary>
+    /// Asserts that tracking was reported as started, then as having reached its target.
+    /// </summary>
+    public static AssertingThat<ProgressRecorder<EventConsumerProgress>> ReportedStartedThenReached(
+        this AssertingThat<ProgressRecorder<EventConsumerProgress>> assertingThat)
+    {
+        var received = assertingThat.InstanceToAssert.Received;
+        var inOrder = EventConsumerProgressQueries.ReportedInOrder<EventConsumerProgress.TrackingStarted, EventConsumerProgress.TargetReached>(received);
+        Assert.True(inOrder, $"Expected TrackingStarted then TargetReached, but received: {string.Join(", ", received.Select(p => p.GetType().Name))}");
         return assertingThat;
     }
 
     /// <summary>
-    /// Asserts that StartTrackingEventsAsync throws ArgumentOutOfRangeException for invalid timeout.
+    /// Asserts that at least <paramref name="minimumCount"/> events were reported received.
     /// </summary>
-    public static async Task<AssertingThat<IEventConsumer>> ThrowsArgumentOutOfRangeExceptionForInvalidTimeout(
-        this AssertingThat<IEventConsumer> assertingThat,
-        TimeSpan invalidTimeout)
+    public static AssertingThat<ProgressRecorder<EventConsumerProgress>> ReportedAtLeast(
+        this AssertingThat<ProgressRecorder<EventConsumerProgress>> assertingThat,
+        int minimumCount)
     {
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
-        {
-            await assertingThat.InstanceToAssert.StartTrackingEventsAsync(
-                expectedCount: EventCount.Create(10).SuccessValue,
-                inactivityTimeout: invalidTimeout,
-                reportProgress: _ => { });
-        });
+        var received = assertingThat.InstanceToAssert.Received;
+        var count = EventConsumerProgressQueries.CountReceived(received);
+        Assert.True(count >= minimumCount, $"Expected at least {minimumCount} events, but {count} were reported");
         return assertingThat;
     }
 }

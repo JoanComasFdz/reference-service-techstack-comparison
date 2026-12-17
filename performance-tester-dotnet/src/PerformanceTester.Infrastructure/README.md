@@ -32,7 +32,7 @@ var purged = await queueCleaner.ClearAllAsync(ct);                   // Result<U
 
 ## Shared value objects
 
-`ValueObjects/` holds the value objects used by several slices: `ProcessId`, `Port`, `DatabaseName`, `EventCount`, `EventsPerSecond`, `CpuCount`, `CpuPercent`, `MemoryMB`, `Url`, and the bases `NonEmptyString`, `NonNegativeInt` and `NonNegativeDouble`. `PostgresConnectionString` is this slice's own: an Npgsql connection string, shown with its password masked.
+`ValueObjects/` holds the value objects used by several slices: `ProcessId`, `Port`, `DatabaseName`, `EventCount`, `EventsPerSecond`, `CpuCount`, `CpuPercent`, `MemoryMB`, `Url`, `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, shown with its credentials masked), and the bases `NonEmptyString`, `NonNegativeInt` and `NonNegativeDouble`. `PostgresConnectionString` is this slice's own: an Npgsql connection string, shown with its password masked.
 
 ## Structure
 

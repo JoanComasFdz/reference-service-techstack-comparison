@@ -81,7 +81,7 @@ internal static class ReportingPhaseModule
         TestConfiguration config,
         CancellationToken ct)
     {
-        var metricsCollector = services.GetRequiredService<IMetricsCollector>();
+        var eventConsumer = services.GetRequiredService<EventConsumer>();
         var processMonitor = services.GetRequiredService<ProcessMonitor>();
         var systemMonitor = services.GetRequiredService<ISystemMonitor>();
         var dockerMonitor = services.GetRequiredService<DockerMonitor>();
@@ -89,7 +89,7 @@ internal static class ReportingPhaseModule
         var reportGenerator = services.GetRequiredService<ReportGenerator>();
 
         return new Dependencies(
-            GetThroughputSamples: metricsCollector.GetThroughputSamples,
+            GetThroughputSamples: eventConsumer.GetThroughputSamples,
             GetProcessMetrics: processMonitor.GetMetrics,
             GetSystemMetrics: systemMonitor.GetCollectedMetrics,
             GetRabbitMqMetrics: () => dockerMonitor.GetMetrics(config.RabbitMqContainerName),

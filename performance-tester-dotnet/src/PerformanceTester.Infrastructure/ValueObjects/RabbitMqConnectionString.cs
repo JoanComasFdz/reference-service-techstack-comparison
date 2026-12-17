@@ -1,13 +1,12 @@
 using PerformanceTester.Functional;
-using PerformanceTester.Infrastructure.ValueObjects;
 
-namespace PerformanceTester.EventPublishing.ValueObjects;
+namespace PerformanceTester.Infrastructure.ValueObjects;
 
 /// <summary>
 /// A RabbitMQ AMQP connection string, such as <c>amqp://user:password@host:5672</c>. Never empty; always an
 /// absolute <c>amqp://</c> or <c>amqps://</c> URI. Shows itself with the credentials masked, so it can be logged.
 /// </summary>
-internal sealed record RabbitMqConnectionString : NonEmptyString
+public sealed record RabbitMqConnectionString : NonEmptyString
 {
     private RabbitMqConnectionString(string value) : base(value) { }
 

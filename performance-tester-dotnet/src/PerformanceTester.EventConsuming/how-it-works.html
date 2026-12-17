@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How EventConsuming works</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1f2328; --muted: #5f6670; --line: #d9d6cf;
+    --shell: #3b6fd8; --shell-bg: #e8effc;
+    --pure: #1f9d6b; --pure-bg: #e3f5ec;
+    --data: #b7791f; --data-bg: #fbf0dc;
+    --os: #7a5bd1; --os-bg: #efeafb;
+    --bad: #c8463d; --bad-bg: #fbe6e4;
+    --code-bg: #f3f1ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1d2024; --ink: #e6e3dc; --muted: #a2a7ae; --line: #34383e;
+      --shell: #7fa6f2; --shell-bg: #1f2b44;
+      --pure: #5cc99b; --pure-bg: #183327;
+      --data: #e0aa58; --data-bg: #3a2c15;
+      --os: #b19cf0; --os-bg: #2b2442;
+      --bad: #ef7d74; --bad-bg: #42201d;
+      --code-bg: #262a2f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  p { margin: 8px 0; max-width: 72ch; }
+  .lede { color: var(--muted); font-size: 1.05rem; }
+  code { font: 0.88em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg);
+    padding: 1px 5px; border-radius: 4px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; }
+  .legend { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; font-size: 0.9rem; }
+  .legend span { display: block; padding-left: 22px; text-indent: -22px; }
+  .legend .sw { vertical-align: -2px; margin-right: 8px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; display: inline-block; }
+  .sw.shell { background: var(--shell-bg); border-color: var(--shell); }
+  .sw.pure { background: var(--pure-bg); border-color: var(--pure); }
+  .sw.data { background: var(--data-bg); border-color: var(--data); }
+  .sw.os { background: var(--os-bg); border-color: var(--os); }
+  button { font: inherit; font-size: 0.92rem; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button:hover:not(:disabled) { border-color: var(--shell); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--shell); border-color: var(--shell); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .hint { color: var(--muted); font-size: 0.88rem; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { fill: var(--ink); font: 13px system-ui, sans-serif; }
+  svg .small { font-size: 11px; fill: var(--muted); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .box-shell { fill: var(--shell-bg); stroke: var(--shell); stroke-width: 2; }
+  .box-pure { fill: var(--pure-bg); stroke: var(--pure); stroke-width: 2; }
+  .box-data { fill: var(--data-bg); stroke: var(--data); stroke-width: 2; }
+  .box-os { fill: var(--os-bg); stroke: var(--os); stroke-width: 2; }
+  .box-bad { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 2; }
+  .edge { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+  .edge.active { stroke: var(--shell); stroke-width: 2.6; }
+  .flash { animation: flash 0.7s ease-out; }
+  @keyframes flash { 0% { filter: drop-shadow(0 0 0 transparent); } 30% { filter: drop-shadow(0 0 8px var(--shell)); } 100% { filter: none; } }
+  .state { transition: opacity .3s; }
+  .state.dim { opacity: 0.35; }
+  .state.on rect { stroke-width: 3.5; }
+  .grid2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+  .log { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; height: 230px; overflow: auto;
+    background: var(--code-bg); border-radius: 8px; padding: 8px 10px; }
+  .log div { white-space: pre-wrap; }
+  .log .ev { color: var(--shell); }
+  .log .pure { color: var(--pure); }
+  .log .bad { color: var(--bad); }
+  .log .muted { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .queue { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0; min-height: 70px; }
+  .sample { flex: 0 0 auto; border: 2px solid var(--data); background: var(--data-bg); border-radius: 6px;
+    padding: 4px 8px; font: 11.5px/1.35 ui-monospace, Menlo, monospace; animation: drop .45s ease-out; }
+  @keyframes drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; border: 1px solid; }
+  .pill.shell { color: var(--shell); border-color: var(--shell); }
+  .pill.pure { color: var(--pure); border-color: var(--pure); }
+  .pill.data { color: var(--data); border-color: var(--data); }
+  .slider { display: grid; grid-template-columns: 210px 1fr 90px; gap: 10px; align-items: center; margin: 6px 0; }
+  .slider input { width: 100%; }
+  .big { font-size: 1.6rem; font-weight: 700; }
+  .bar { height: 18px; border-radius: 4px; background: var(--code-bg); position: relative; overflow: hidden; }
+  .bar > div { position: absolute; inset: 0 auto 0 0; background: var(--pure); transition: width .25s; }
+  .bar .core { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .args { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .arg { font: 13px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line);
+    transition: all .3s; }
+  .arg.skip { opacity: 0.4; text-decoration: line-through; }
+  .arg.hit { border-color: var(--pure); background: var(--pure-bg); font-weight: 700; }
+  select { font: inherit; padding: 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .timeline { position: relative; height: 140px; }
+  .note { border-left: 3px solid var(--pure); padding: 4px 12px; background: var(--pure-bg); border-radius: 0 6px 6px 0; margin: 12px 0; }
+  .note.warn { border-color: var(--data); background: var(--data-bg); }
+  pre.code { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--code-bg);
+    border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  table.dt td { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  table.dt td:hover, table.dt td:focus { background: var(--pure-bg); outline: none; }
+  table.dt td.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .dt-out { margin-top: 10px; min-height: 84px; }
+  .dt-out p { margin: 3px 0; }
+  .state-sm.on rect { stroke-width: 4; filter: drop-shadow(0 0 6px var(--shell)); }
+  .dt2 td.obs { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  .dt2 td.obs:hover, .dt2 td.obs:focus { background: var(--pure-bg); outline: none; }
+  .dt2 td.obs.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .bars > div { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+  .bars .b { width: 100%; background: var(--shell-bg); border: 2px solid var(--shell); border-radius: 4px 4px 0 0; transition: height .35s; position: relative; }
+  .bars .j { position: absolute; left: 0; right: 0; top: 0; background: var(--data); opacity: .7; }
+  .bars .lbl { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); margin-top: 4px; }
+  .bars .val { font: 11px ui-monospace, Menlo, monospace; margin-bottom: 3px; }
+  .pill.bad { color: var(--bad); border-color: var(--bad); }
+  .world { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.9rem; margin: 6px 0 10px; }
+  .panel { overflow-x: auto; }
+  td code { white-space: nowrap; }
+  @media (max-width: 600px) {
+    main { padding: 20px 12px 60px; }
+    .panel { padding: 10px; }
+    table { font-size: 0.82rem; }
+    th, td { padding: 5px 4px; }
+    .slider { grid-template-columns: 1fr 70px; }
+    .slider label { grid-column: 1 / -1; }
+  }
+  .world b { font-family: ui-monospace, Menlo, monospace; }
+  .window { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 8px 0; }
+  .window i { height: 16px; border-radius: 3px; background: var(--code-bg); border: 1px solid var(--line); transition: background .15s; }
+  .window i.on { background: var(--shell-bg); border-color: var(--shell); }
+  .window i.done { background: var(--pure-bg); border-color: var(--pure); }
+  .stats { display: flex; flex-wrap: wrap; gap: 18px; margin: 8px 0; font-size: 0.92rem; }
+  .stats b { font-family: ui-monospace, Menlo, monospace; }
+  .result { font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 6px; margin-top: 8px; }
+  .result.ok { background: var(--pure-bg); border-left: 3px solid var(--pure); }
+  .result.fail { background: var(--data-bg); border-left: 3px solid var(--data); }
+  .result.throw { background: var(--bad-bg); border-left: 3px solid var(--bad); }
+  input[type=text] { font: 13px ui-monospace, Menlo, monospace; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 100%; max-width: 560px; }
+  .json { white-space: pre-wrap; word-break: break-all; }
+  .json .k { color: var(--shell); }
+  .json .s { color: var(--pure); }
+  .json .hl { background: var(--data-bg); border-radius: 3px; transition: background .4s; }
+  textarea { font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 100%; resize: vertical; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  .node { padding: 8px 12px; border-radius: 8px; border: 2px solid var(--line); background: var(--panel); font-size: 0.9rem; transition: all .25s; }
+  .node.shell { border-color: var(--shell); background: var(--shell-bg); }
+  .node.os { border-color: var(--os); background: var(--os-bg); }
+  .node.active { box-shadow: 0 0 0 3px var(--shell); transform: translateY(-2px); }
+  .node.ok { box-shadow: 0 0 0 3px var(--pure); }
+  .node.bad { box-shadow: 0 0 0 3px var(--bad); }
+  .node.off { opacity: .35; }
+  .arrowtxt { color: var(--muted); }
+  .queues { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+  .q { border: 2px solid var(--os); background: var(--os-bg); border-radius: 8px; padding: 8px; font-size: 0.85rem; }
+  .q.failed { border-color: var(--bad); background: var(--bad-bg); }
+  .q .bar { margin-top: 6px; }
+  .q .bar > div { background: var(--os); }
+  .timeline2 { display: flex; align-items: center; gap: 0; margin: 12px 0; overflow-x: auto; padding-bottom: 4px; }
+  .timeline2 .a { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    font: 12px ui-monospace, Menlo, monospace; border: 2px solid var(--shell); background: var(--shell-bg); }
+  .timeline2 .w { flex: 0 0 auto; height: 4px; background: var(--line); }
+  .kv { display: grid; grid-template-columns: 170px 1fr; gap: 4px 12px; font-size: 0.9rem; margin-top: 8px; }
+  .kv b { font-weight: 600; color: var(--muted); }
+  .kv code { word-break: break-all; }
+  .axis { position: relative; height: 110px; border-bottom: 2px solid var(--line); margin: 14px 10px 30px; }
+  .axis .ev { position: absolute; bottom: 0; width: 3px; height: 26px; background: var(--os); border-radius: 2px; }
+  .axis .tick { position: absolute; bottom: -20px; font: 11px ui-monospace, Menlo, monospace; color: var(--muted); transform: translateX(-50%); }
+  .axis .win { position: absolute; bottom: 0; top: 34px; border-left: 2px dashed var(--shell); }
+  .axis .win span { position: absolute; top: -18px; left: 3px; font: 11px ui-monospace, Menlo, monospace; color: var(--shell); white-space: nowrap; }
+  .meter { height: 20px; border-radius: 4px; background: var(--code-bg); position: relative; overflow: hidden; margin: 6px 0; }
+  .meter > div { position: absolute; inset: 0 auto 0 0; background: var(--pure); transition: width .2s linear; }
+  .meter.hot > div { background: var(--data); }
+  .meter.over > div { background: var(--bad); }
+  .meter .limit { position: absolute; top: 0; bottom: 0; right: 0; width: 2px; background: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>How EventConsuming works</h1>
+<p class="lede">
+  The event test publishes N events to the service under test, and the service publishes one
+  <code>instrumentstatus.kpi.updated</code> event for each one it processes. <code>EventConsumer</code> consumes those,
+  counts them until all N have arrived, and measures how fast they came. This page walks through its lifecycle, the
+  tracking with its inactivity timeout, the throughput window, and what it reports. The animations are simulations
+  written in this page; they do not run the real code.
+</p>
+
+<div class="legend">
+  <span><i class="sw shell"></i> Shell: does I/O, holds state (<code>EventConsumer</code>)</span>
+  <span><i class="sw pure"></i> Pure function: values in, value out</span>
+  <span><i class="sw data"></i> Data: record, union or value object</span>
+  <span><i class="sw os"></i> RabbitMQ</span>
+</div>
+
+<!-- ============================================================ -->
+<h2>1. The big picture</h2>
+<p>
+  Events arrive on RabbitMQ's callback; the caller waits in <code>TrackEventsAsync</code> on its own thread. Both
+  touch the same two pieces of state, the throughput window and the tracking session, so <code>EventConsumer</code>
+  moves them on under a lock. What it does inside the lock is a pure call: <code>ThroughputWindow.Record</code>,
+  <code>TrackingSession.OnEvent</code> or <code>OnCheck</code>. It acts on the outcome (stores a sample, reports
+  progress, completes the caller) after leaving the lock.
+</p>
+<div class="panel">
+<svg viewBox="0 0 1000 330" role="img" aria-label="Components of the EventConsuming slice">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color: var(--muted)"></path>
+    </marker>
+  </defs>
+
+  <rect class="box-os" x="10" y="40" width="200" height="110" rx="10"></rect>
+  <text x="110" y="64" text-anchor="middle" style="font-weight:700">RabbitMQ</text>
+  <text x="110" y="84" text-anchor="middle" class="small">referenceservice.comparison,</text>
+  <text x="110" y="100" text-anchor="middle" class="small">routing key</text>
+  <text x="110" y="114" text-anchor="middle" class="small">instrumentstatus.kpi.updated</text>
+  <text x="110" y="134" text-anchor="middle" class="small">→ the consumer's queue</text>
+
+  <rect class="box-shell" x="270" y="10" width="440" height="310" rx="10"></rect>
+  <text x="490" y="34" text-anchor="middle" style="font-weight:700">EventConsumer (BackgroundService)</text>
+  <text x="490" y="52" text-anchor="middle" class="small">connects on start; a lock guards the window and the session</text>
+
+  <rect class="box-shell" x="290" y="70" width="180" height="50" rx="6"></rect>
+  <text x="380" y="92" text-anchor="middle">OnMessageReceived</text>
+  <text x="380" y="108" text-anchor="middle" class="small">RabbitMQ's callback</text>
+  <rect class="box-shell" x="510" y="70" width="180" height="50" rx="6"></rect>
+  <text x="600" y="92" text-anchor="middle">TrackEventsAsync</text>
+  <text x="600" y="108" text-anchor="middle" class="small">checks every second</text>
+
+  <rect class="box-pure" x="290" y="150" width="180" height="48" rx="6"></rect>
+  <text x="380" y="172" text-anchor="middle">ThroughputWindow</text>
+  <text x="380" y="188" text-anchor="middle" class="small">Record, Flush</text>
+  <rect class="box-pure" x="510" y="150" width="180" height="48" rx="6"></rect>
+  <text x="600" y="172" text-anchor="middle">TrackingSession</text>
+  <text x="600" y="188" text-anchor="middle" class="small">OnStart, OnEvent, OnCheck</text>
+  <path class="edge" d="M380,120 L380,148" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M410,120 L560,148" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M600,120 L600,148" marker-end="url(#arrow)"></path>
+
+  <rect class="box-data" x="290" y="228" width="180" height="56" rx="6"></rect>
+  <text x="380" y="251" text-anchor="middle">throughput samples</text>
+  <text x="380" y="269" text-anchor="middle" class="small">EventThroughputSample</text>
+  <rect class="box-data" x="510" y="228" width="180" height="56" rx="6"></rect>
+  <text x="600" y="251" text-anchor="middle">Result + progress</text>
+  <text x="600" y="269" text-anchor="middle" class="small">EventConsumerProgress</text>
+  <path class="edge" d="M380,198 L380,226" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M600,198 L600,226" marker-end="url(#arrow)"></path>
+
+  <rect class="box-shell" x="790" y="40" width="200" height="110" rx="8"></rect>
+  <text x="890" y="66" text-anchor="middle">Orchestration</text>
+  <text x="890" y="88" text-anchor="middle" class="small">TrackEventsAsync (warmup,</text>
+  <text x="890" y="102" text-anchor="middle" class="small">event test), ClearSamples,</text>
+  <text x="890" y="116" text-anchor="middle" class="small">GetThroughputSamples</text>
+  <text x="890" y="130" text-anchor="middle" class="small">(reporting)</text>
+
+  <path id="p-in" class="edge" d="M210,95 L288,95" marker-end="url(#arrow)"></path>
+  <path id="p-call" class="edge" d="M788,95 L692,95" marker-end="url(#arrow)"></path>
+  <path id="p-res" class="edge" d="M690,256 C760,256 890,230 890,152" marker-end="url(#arrow)"></path>
+  <path id="p-samp" class="edge" d="M380,284 C380,318 930,318 930,152" marker-end="url(#arrow)"></path>
+
+  <circle r="5" fill="var(--os)"><animateMotion dur="0.7s" repeatCount="indefinite"><mpath href="#p-in"></mpath></animateMotion></circle>
+  <circle r="5" fill="var(--os)"><animateMotion dur="0.7s" begin="0.35s" repeatCount="indefinite"><mpath href="#p-in"></mpath></animateMotion></circle>
+  <circle r="5" fill="var(--shell)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-call"></mpath></animateMotion></circle>
+  <circle r="5" fill="var(--pure)"><animateMotion dur="3s" begin="1.5s" repeatCount="indefinite"><mpath href="#p-res"></mpath></animateMotion></circle>
+  <circle r="5" fill="var(--data)"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#p-samp"></mpath></animateMotion></circle>
+</svg>
+</div>
+
+<!-- ============================================================ -->
+<h2>2. Lifecycle</h2>
+<ol>
+  <li><strong>Host starts.</strong> <code>StartAsync</code> connects, declares the exchange and the queue, binds them, and starts consuming, <em>before</em> it returns. (Before, connecting happened in the background after the host reported started, so an event published right away could reach the exchange before the queue was bound, and be dropped.)</li>
+  <li><strong>Consuming.</strong> Every event is counted into the throughput window and acknowledged. The service may publish before anyone tracks: those events feed the samples only.</li>
+  <li><strong>Tracking.</strong> Orchestration calls <code>TrackEventsAsync</code> twice: for the warmup, then for the measured test (after <code>ClearSamples</code> drops the warmup's samples). Each call counts only the events that arrive while it runs.</li>
+  <li><strong>Host stops.</strong> The last, partial window is sampled, and the channel and connection close. Reporting then reads <code>GetThroughputSamples</code>.</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2>3. Tracking, with an inactivity timeout</h2>
+<p>
+  <code>TrackEventsAsync(expected, inactivityTimeout)</code> starts a <code>TrackingSession</code>. Each event moves it
+  on (<code>OnEvent</code>); every second the caller checks it (<code>OnCheck</code>). The timeout counts from the
+  <em>last event</em>, not from the start: a slow service that keeps making progress isn't cut off, while one that
+  stopped is found within a second of the timeout. Publish events by hand, or start a slow publisher, and watch the
+  meter of time since the last event:
+</p>
+<div class="panel">
+  <div class="slider"><label for="tr-expected">Expected events</label><input type="range" id="tr-expected" min="0" max="10" step="1" value="5"><span id="tr-expected-v"></span></div>
+  <div class="slider"><label for="tr-timeout">Inactivity timeout</label><input type="range" id="tr-timeout" min="2" max="10" step="1" value="4"><span id="tr-timeout-v"></span></div>
+  <div class="controls">
+    <button id="tr-start" class="primary">▶ TrackEventsAsync</button>
+    <button id="tr-one" disabled>Service publishes 1 event</button>
+    <button id="tr-slow" disabled>Slow service: 1 event every 3 s</button>
+    <button id="tr-stop" disabled>Service stops publishing</button>
+  </div>
+  <div class="stats">
+    <span>Received: <b id="tr-received">–</b></span>
+    <span>Since last event: <b id="tr-quiet">–</b></span>
+  </div>
+  <div class="meter" id="tr-meter"><div style="width:0%"></div><span class="limit"></span></div>
+  <div class="log" id="tr-log" style="height:170px"></div>
+  <div id="tr-out"></div>
+  <p class="hint">Real seconds. The meter's right edge is the timeout: the session times out at the first check past it.</p>
+</div>
+
+<p>Click a cell to see what the session decides:</p>
+<div class="panel">
+  <table class="dt2" id="dt"><tr><th>Session</th><th colspan="3">What happens</th></tr></table>
+  <div id="dt-out" class="dt-out"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>4. The throughput window</h2>
+<p>
+  Every event received counts into the current window. When the window has lasted 500&nbsp;ms or more, the next event
+  closes it: <code>ThroughputWindow.Record</code> yields a sample (events in the window ÷ its length) and a new window
+  starts. The last window is closed by <code>Flush</code> when the target is reached and when the host stops, so the
+  events after the last sample are measured too. Pick a pattern:
+</p>
+<div class="panel">
+  <div class="controls">
+    <label for="tw-pattern">Events:</label>
+    <select id="tw-pattern">
+      <option value="steady">Steady: 40 events/s for 2 s</option>
+      <option value="burst">A burst, a pause, a burst</option>
+      <option value="slowing">Slowing down</option>
+      <option value="short">A run shorter than 500 ms</option>
+    </select>
+  </div>
+  <div class="axis" id="tw-axis"></div>
+  <table id="tw-table"></table>
+</div>
+
+<!-- ============================================================ -->
+<h2>5. What it reports</h2>
+<div class="panel">
+<table>
+  <tr><th>Case of <code>EventConsumerProgress</code></th><th>Data</th><th>When</th></tr>
+  <tr><td><code>TrackingStarted</code></td><td>Expected, InactivityTimeout</td><td>When <code>TrackEventsAsync</code> starts.</td></tr>
+  <tr><td><code>EventReceived</code></td><td>Received, Expected</td><td>For every event while tracking, the last one included. Orchestration shows it as the progress bar (every 200 ms at most).</td></tr>
+  <tr><td><code>TargetReached</code></td><td>Received</td><td>Once, after the last <code>EventReceived</code>; the call returns <code>Success</code>.</td></tr>
+  <tr><td><code>TimedOut</code></td><td>Received, Expected</td><td>No event for longer than the timeout; the call returns <code>Failure("Inactivity timeout expired: …")</code>.</td></tr>
+</table>
+</div>
+<div class="note">
+  <strong>A timeout is a value, not an exception.</strong> A service that stops processing is an outcome the run
+  expects, so <code>TrackEventsAsync</code> returns <code>Result&lt;Unit, string&gt;</code>. (Before, it threw a
+  <code>TimeoutException</code>, which Orchestration caught and turned into the same message.) A negative timeout is a
+  bug in the caller and throws <code>ArgumentOutOfRangeException</code>; cancelling the token throws
+  <code>OperationCanceledException</code>.
+</div>
+
+<!-- ============================================================ -->
+<h2>6. Files</h2>
+<p>The project root holds what consumers use: <code>EventConsumer</code>, the data it returns and the events it reports. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<div class="panel">
+<table>
+  <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
+  <tr><td><code>EventConsumer.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: connects on start, receives events, moves the window and the session on under a lock, keeps the samples, checks for inactivity every second.</td></tr>
+  <tr><td><code>Tracking/TrackingSession.cs</code></td><td><span class="pill pure">pure</span></td><td>The session (expected, received, last event, timeout) and what <code>OnStart</code>, <code>OnEvent</code> and <code>OnCheck</code> decide.</td></tr>
+  <tr><td><code>Tracking/TrackingStep.cs</code></td><td><span class="pill data">data</span></td><td>Union: Waiting, Reached, TimedOut.</td></tr>
+  <tr><td><code>Tracking/ActiveTracking.cs</code>, <code>TrackingDecision.cs</code></td><td><span class="pill data">data</span></td><td>The call in progress (session, the caller's outcome, its progress callback); a call with what its session decided.</td></tr>
+  <tr><td><code>Throughput/ThroughputWindow.cs</code></td><td><span class="pill pure">pure</span></td><td>The window since the last sample; <code>Record</code> and <code>Flush</code> decide when a sample is due and its rate.</td></tr>
+  <tr><td><code>Throughput/ThroughputStep.cs</code></td><td><span class="pill data">data</span></td><td>The next window, and the sample if one is due.</td></tr>
+  <tr><td><code>RabbitMq/Subscription.cs</code>, <code>ConsumerConnection.cs</code></td><td><span class="pill data">data</span></td><td>Exchange, routing key and prefetch (50); the connection and its channel.</td></tr>
+  <tr><td><code>ValueObjects/QueueName.cs</code></td><td><span class="pill data">data</span></td><td>The queue's name. The connection string and the event count come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
+  <tr><td><code>EventConsumerProgress.cs</code>, <code>EventThroughputSample.cs</code></td><td><span class="pill data">data</span></td><td>The progress union; one throughput sample.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddEventConsuming(connectionString, queueName)</code>: parses both, registers the consumer as a singleton and hosted service.</td></tr>
+</table>
+</div>
+<p class="hint">The pure code has unit tests in <code>PerformanceTester.EventConsuming.Tests</code>; the shell is covered by the integration tests, which consume from a Testcontainers RabbitMQ.</p>
+
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const result = (kind, html) => `<div class="result ${kind}">${html}</div>`;
+  const write = (log, cls, text) => {
+    const div = document.createElement("div");
+    div.className = cls;
+    div.textContent = text;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  };
+
+  // ---- Pure functions, mirrored from the C# ----
+  const start = (expected, timeoutS, now) => ({ expected, timeoutS, received: 0, lastEventAt: now });
+  const reached = s => s.received >= s.expected;
+  const onStart = s => reached(s) ? { kind: "reached", s } : { kind: "waiting", s };
+  const onEvent = (s, now) => { const n = { ...s, received: s.received + 1, lastEventAt: now }; return reached(n) ? { kind: "reached", s: n } : { kind: "waiting", s: n }; };
+  const reason = s => `Inactivity timeout expired: No events received for ${s.timeoutS}s (received ${s.received}/${s.expected})`;
+  const onCheck = (s, now) => (now - s.lastEventAt) / 1000 > s.timeoutS ? { kind: "timedOut", s, reason: reason(s) } : { kind: "waiting", s };
+
+  // ---- Section 3: live tracking ----
+  const show = () => { $("tr-expected-v").textContent = $("tr-expected").value; $("tr-timeout-v").textContent = `${$("tr-timeout").value} s`; };
+  $("tr-expected").addEventListener("input", show);
+  $("tr-timeout").addEventListener("input", show);
+  show();
+  let session = null, checker = null, meter = null, slow = null;
+  const log = $("tr-log");
+  const buttons = on => { $("tr-one").disabled = !on; $("tr-slow").disabled = !on; $("tr-stop").disabled = !on; $("tr-start").disabled = on; };
+  function finish(kind, html) {
+    clearInterval(checker); clearInterval(meter); clearInterval(slow);
+    session = null;
+    buttons(false);
+    $("tr-out").innerHTML = result(kind, html);
+  }
+  function carryOut(step, onEventPath) {
+    session = step.s;
+    $("tr-received").textContent = `${session.received} / ${session.expected}`;
+    if (step.kind === "waiting") {
+      if (onEventPath) {
+        write(log, "ev", `report EventReceived(${session.received}, ${session.expected})`);
+      }
+      return;
+    }
+    if (step.kind === "reached") {
+      if (onEventPath) {
+        write(log, "ev", `report EventReceived(${session.received}, ${session.expected})`);
+      }
+      write(log, "pure", `decide  Reached → report TargetReached(${session.received}), Flush the window`);
+      finish("ok", `Success(Unit) <span class="hint">— ${session.received} of ${session.expected} events</span>`);
+      return;
+    }
+    write(log, "bad", `decide  TimedOut → report TimedOut(${session.received}, ${session.expected})`);
+    finish("fail", `Failure("${step.reason}")`);
+  }
+  $("tr-start").addEventListener("click", () => {
+    log.innerHTML = "";
+    $("tr-out").innerHTML = "";
+    const now = Date.now();
+    const s = start(+$("tr-expected").value, +$("tr-timeout").value, now);
+    write(log, "ev", `report TrackingStarted(${s.expected}, ${s.timeoutS}s)`);
+    buttons(true);
+    const first = onStart(s);
+    write(log, "pure", `decide  OnStart → ${first.kind === "reached" ? "Reached (no events expected)" : "Waiting"}`);
+    carryOut(first, false);
+    if (!session) {
+      return;
+    }
+    let second = 0;
+    checker = setInterval(() => {
+      if (!session) {
+        return;
+      }
+      second++;
+      const step = onCheck(session, Date.now());
+      write(log, "muted", `t=${second}s   check: ${((Date.now() - session.lastEventAt) / 1000).toFixed(1)} s since the last event → ${step.kind === "waiting" ? "Waiting" : "TimedOut"}`);
+      carryOut(step, false);
+    }, 1000);
+    meter = setInterval(() => {
+      if (!session) {
+        return;
+      }
+      const quiet = (Date.now() - session.lastEventAt) / 1000;
+      $("tr-quiet").textContent = `${quiet.toFixed(1)} s of ${session.timeoutS} s`;
+      const m = $("tr-meter");
+      m.firstElementChild.style.width = `${Math.min(quiet / session.timeoutS, 1) * 100}%`;
+      m.classList.toggle("hot", quiet / session.timeoutS > 0.7);
+      m.classList.toggle("over", quiet > session.timeoutS);
+    }, 100);
+  });
+  function publishOne() {
+    if (!session) {
+      return;
+    }
+    const step = onEvent(session, Date.now());
+    write(log, "pure", `event   OnEvent → ${step.kind === "reached" ? "Reached" : "Waiting"}  (ack)`);
+    carryOut(step, true);
+  }
+  $("tr-one").addEventListener("click", publishOne);
+  $("tr-slow").addEventListener("click", () => { clearInterval(slow); publishOne(); slow = setInterval(publishOne, 3000); write(log, "muted", "world   the service publishes one event every 3 s"); });
+  $("tr-stop").addEventListener("click", () => { clearInterval(slow); write(log, "bad", "world   the service stops publishing"); });
+
+  // ---- Section 3: decision table ----
+  const T0 = 0;
+  const rows = [
+    { label: "expects 0, just started", s: start(0, 10, T0), cells: [["OnStart", s => onStart(s)]] },
+    { label: "expects 5, just started", s: start(5, 10, T0), cells: [["OnStart", s => onStart(s)], ["OnEvent at 2 s", s => onEvent(s, 2000)], ["OnCheck at 8 s", s => onCheck(s, 8000)]] },
+    { label: "expects 5, received 4 at 20 s", s: { ...start(5, 10, T0), received: 4, lastEventAt: 20000 }, cells: [["OnEvent at 21 s", s => onEvent(s, 21000)], ["OnCheck at 25 s", s => onCheck(s, 25000)], ["OnCheck at 31 s", s => onCheck(s, 31000)]] },
+  ];
+  const describe = s => `{ Expected = ${s.expected}, Received = ${s.received}, LastEventAt = ${s.lastEventAt / 1000} s, Timeout = ${s.timeoutS} s }`;
+  const dt = $("dt");
+  function showCell(td, row, cell) {
+    dt.querySelectorAll("td.obs").forEach(c => c.classList.remove("sel"));
+    td.classList.add("sel");
+    const step = cell[1](row.s);
+    const kind = step.kind === "waiting" ? '<span class="pill pure">Waiting</span>' : step.kind === "reached" ? '<span class="pill pure">Reached</span>' : '<span class="pill bad">TimedOut</span>';
+    $("dt-out").innerHTML = `<p><strong>${row.label}</strong> + <strong>${cell[0]}</strong> → ${kind}</p><p><code>${describe(step.s)}</code></p>` +
+      (step.reason ? `<p><code>${step.reason}</code></p>` : "") +
+      (step.kind === "waiting" && cell[0].startsWith("OnCheck") ? '<p class="hint">The timeout counts from the last event, not from the start.</p>' : "");
+  }
+  for (const row of rows) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<th>${row.label}</th>`;
+    for (const cell of row.cells) {
+      const td = document.createElement("td");
+      td.className = "obs";
+      td.tabIndex = 0;
+      td.textContent = cell[0];
+      td.addEventListener("click", () => showCell(td, row, cell));
+      td.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showCell(td, row, cell); } });
+      tr.appendChild(td);
+    }
+    dt.appendChild(tr);
+  }
+  showCell(dt.querySelector("td.obs"), rows[0], rows[0].cells[0]);
+
+  // ---- Section 4: throughput window ----
+  const PATTERNS = {
+    steady: Array.from({ length: 80 }, (_, i) => i * 25),
+    burst: [...Array.from({ length: 30 }, (_, i) => 50 + i * 10), ...Array.from({ length: 30 }, (_, i) => 1300 + i * 10)],
+    slowing: Array.from({ length: 30 }, (_, i) => Math.round(30 * i + 2.2 * i * i)),
+    short: Array.from({ length: 25 }, (_, i) => 20 + i * 12),
+  };
+  function simulate(times, end) {
+    let win = { startedAt: 0, countAtStart: 0, total: 0 };
+    const samples = [];
+    for (const t of times) {
+      win = { ...win, total: win.total + 1 };
+      if (t - win.startedAt >= 500) {
+        samples.push({ at: t, rate: (win.total - win.countAtStart) / ((t - win.startedAt) / 1000), total: win.total, how: "Record" });
+        win = { startedAt: t, countAtStart: win.total, total: win.total };
+      }
+    }
+    if (win.total > win.countAtStart) {
+      const len = Math.max(end - win.startedAt, 1);
+      samples.push({ at: end, rate: (win.total - win.countAtStart) / (len / 1000), total: win.total, how: "Flush" });
+    }
+    return samples;
+  }
+  function renderWindow() {
+    const times = PATTERNS[$("tw-pattern").value];
+    const end = times[times.length - 1] + 40;
+    const span = Math.max(2200, end + 100);
+    const x = t => `${(t / span) * 100}%`;
+    const samples = simulate(times, end);
+    const axis = $("tw-axis");
+    axis.innerHTML = "";
+    for (let s = 0; s <= span; s += 500) {
+      const tick = document.createElement("span");
+      tick.className = "tick";
+      tick.style.left = x(s);
+      tick.textContent = `${s} ms`;
+      axis.appendChild(tick);
+    }
+    times.forEach(t => { const e = document.createElement("span"); e.className = "ev"; e.style.left = x(t); axis.appendChild(e); });
+    samples.forEach((s, i) => {
+      const w = document.createElement("span");
+      w.className = "win";
+      w.style.left = x(s.at);
+      w.innerHTML = `<span>#${i + 1} ${s.how}</span>`;
+      axis.appendChild(w);
+    });
+    $("tw-table").innerHTML = "<tr><th>Sample</th><th>At</th><th>Events/s in the window</th><th>Total</th><th>Closed by</th></tr>" +
+      samples.map((s, i) => `<tr><td>#${i + 1}</td><td>${s.at} ms</td><td>${s.rate.toFixed(1)}</td><td>${s.total}</td><td><code>${s.how}</code></td></tr>`).join("");
+  }
+  $("tw-pattern").addEventListener("change", renderWindow);
+  renderWindow();
+})();
+</script>
+</body>
+</html>

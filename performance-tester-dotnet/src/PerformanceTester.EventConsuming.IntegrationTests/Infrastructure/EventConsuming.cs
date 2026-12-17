@@ -7,23 +7,17 @@ using Xunit.Abstractions;
 namespace PerformanceTester.EventConsuming.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Facade class that wraps IHost and exposes EventConsuming services for testing.
-/// This class encapsulates all DI setup logic and provides easy access to production services.
-/// Manages BackgroundService lifecycle (Start/Stop).
+/// Wraps the IHost that runs the production <see cref="EventConsumer"/>: built through <c>AddEventConsuming</c>,
+/// started and stopped by the tests (it connects on start and disconnects on stop).
 /// </summary>
 public sealed class EventConsuming : IDisposable
 {
     private IHost? _host;
 
     /// <summary>
-    /// Event consumer for consuming CloudEvents from RabbitMQ.
+    /// The consumer under test.
     /// </summary>
-    public IEventConsumer Consumer { get; private set; } = null!;
-
-    /// <summary>
-    /// Metrics collector for retrieving throughput samples after test completion.
-    /// </summary>
-    public IMetricsCollector MetricsCollector { get; private set; } = null!;
+    public EventConsumer Consumer { get; private set; } = null!;
 
     public EventConsuming(
         string rabbitMQConnectionString,
@@ -54,12 +48,11 @@ public sealed class EventConsuming : IDisposable
         _host = builder.Build();
 
         // Resolve services from DI container
-        Consumer = _host.Services.GetRequiredService<IEventConsumer>();
-        MetricsCollector = _host.Services.GetRequiredService<IMetricsCollector>();
+        Consumer = _host.Services.GetRequiredService<EventConsumer>();
     }
 
     /// <summary>
-    /// Starts all BackgroundServices (EventConsumerService, MetricsCollectorService).
+    /// Starts the host: the consumer connects and binds its queue before this returns.
     /// Must be called before using Consumer.
     /// </summary>
     public async Task StartAsync(CancellationToken cancellationToken = default)

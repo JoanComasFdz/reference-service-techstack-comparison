@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using PerformanceTester.EventPublishing.CloudEvents;
 using PerformanceTester.EventPublishing.Metrics;
 using PerformanceTester.EventPublishing.RabbitMq;
-using PerformanceTester.EventPublishing.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using RabbitMQ.Client;

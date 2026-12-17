@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using PerformanceTester.EventPublishing.ValueObjects;
+using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.EventPublishing;
 

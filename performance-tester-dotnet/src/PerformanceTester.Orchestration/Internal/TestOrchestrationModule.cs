@@ -104,7 +104,7 @@ internal static class TestOrchestrationModule
         var databaseCleaner = services.GetRequiredService<DatabaseCleaner>();
         var queueCleaner = services.GetRequiredService<QueueCleaner>();
         var eventPublisher = services.GetRequiredService<EventPublisher>();
-        var eventConsumer = services.GetRequiredService<IEventConsumer>();
+        var eventConsumer = services.GetRequiredService<EventConsumer>();
 
         // Shared operation-level delegates (reused across phases)
         SharedPhaseDelegates.ClearDatabaseDelegate clearDatabase = () => databaseCleaner.ClearAsync(config.DatabaseName, ct);
@@ -119,7 +119,7 @@ internal static class TestOrchestrationModule
         SharedPhaseDelegates.PublishEventsDelegate publishEvents = (count) => eventPublisher.PublishEventsAsync(count, ct);
 
         SharedPhaseDelegates.TrackEventsDelegate trackEvents = (count, timeout, reportProgress) =>
-            eventConsumer.StartTrackingEventsAsync(
+            eventConsumer.TrackEventsAsync(
                 count,
                 timeout,
                 reportProgress,

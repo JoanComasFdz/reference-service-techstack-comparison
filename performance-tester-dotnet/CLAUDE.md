@@ -70,7 +70,7 @@ This project follows **Vertical Slice Architecture** rather than traditional lay
 ### Solution Structure
 
 ```
-PerformanceTester.sln (30 projects)
+PerformanceTester.sln (31 projects)
 │
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
@@ -90,6 +90,7 @@ PerformanceTester.sln (30 projects)
 │   ├── PerformanceTester.EventPublishing.Tests/      # Unit tests for its pure functions
 │   ├── PerformanceTester.EventConsuming/          # RabbitMQ consumer with inactivity timeout
 │   ├── PerformanceTester.EventConsuming.IntegrationTests/
+│   ├── PerformanceTester.EventConsuming.Tests/       # Unit tests for its pure functions
 │   ├── PerformanceTester.ProcessMonitoring/       # CPU, memory, threads monitoring
 │   ├── PerformanceTester.ProcessMonitoring.IntegrationTests/
 │   ├── PerformanceTester.ProcessMonitoring.Tests/    # Unit tests for its pure functions
@@ -149,7 +150,7 @@ All phases (0–5) are complete. The architecture is being migrated from named d
 | Functional | `Result<TSuccess, TFailure>`, `Unit`, `Option<T>`, combinators | types | n/a |
 | Infrastructure | Service discovery (finds the PID listening on a port), database clearing, RabbitMQ queue purging; the value objects shared by several slices | classes (`ServiceDiscovery`, `DatabaseCleaner`, `QueueCleaner`) | yes |
 | EventPublishing | CloudEvents publishing to RabbitMQ (`PublishMetrics`) | class (`EventPublisher`) | yes |
-| EventConsuming | Consumption with inactivity timeout, throughput samples | interfaces (`IEventConsumer`, `IMetricsCollector`) | no |
+| EventConsuming | Consumption with inactivity timeout, throughput samples (`EventThroughputSample`) | class (`EventConsumer`) | yes |
 | ProcessMonitoring | Process CPU, memory, threads (`ProcessMetrics`) | class (`ProcessMonitor`) | yes |
 | DockerMonitoring | Container stats for RabbitMQ and PostgreSQL (`DockerMetrics`), reconnecting with backoff | class (`DockerMonitor`) | yes |
 | SystemMonitoring | System-wide CPU and memory (`SystemMetrics`) | interface (`ISystemMonitor`) | no |
@@ -585,7 +586,7 @@ This project uses a custom fluent assertion pattern via `Asserting.That()` for t
 
 ```csharp
 // DON'T: Get return value first, then assert on it
-var samples = System.EventConsuming.MetricsCollector.GetThroughputSamples();
+var samples = System.EventConsuming.Consumer.GetThroughputSamples();
 Asserting.That(samples).HasSamples();  // Wrong! Asserting on return value
 ```
 
@@ -593,7 +594,7 @@ Asserting.That(samples).HasSamples();  // Wrong! Asserting on return value
 
 ```csharp
 // DO: Assert directly on the infrastructure class
-await Asserting.That(System.EventConsuming.MetricsCollector).HasThroughputSamples();
+Asserting.That(System.EventConsuming.Consumer).HasValidThroughputSamples();
 ```
 
 **Implementation:**
@@ -602,54 +603,48 @@ await Asserting.That(System.EventConsuming.MetricsCollector).HasThroughputSample
 public static class EventConsumingAssertions
 {
     /// <summary>
-    /// Asserts that throughput samples were collected.
+    /// Asserts that throughput samples were collected, each with a non-negative rate.
     /// </summary>
-    public static async Task HasThroughputSamples(
-        this AssertingThat<IMetricsCollector> assertingThat)
+    public static AssertingThat<EventConsumer> HasValidThroughputSamples(this AssertingThat<EventConsumer> assertingThat)
     {
         // Get the value internally (not exposed to caller)
         var samples = assertingThat.InstanceToAssert.GetThroughputSamples();
-
-        // Perform assertions
-        Assert.NotNull(samples);
         Assert.NotEmpty(samples);
+        foreach (var sample in samples)
+        {
+            Assert.True(sample.ThroughputEventsPerSecond >= 0, $"Throughput cannot be negative: {sample.ThroughputEventsPerSecond}");
+        }
+
+        return assertingThat;
     }
 }
 ```
 
 **Key Points:**
-- Extension method operates on `AssertingThat<IMetricsCollector>` (the infrastructure interface)
+- Extension method operates on `AssertingThat<EventConsumer>` (the slice's class)
 - Gets return value internally via `assertingThat.InstanceToAssert`
 - Caller never sees the intermediate value
-- Returns `Task` (not `Task<TResult>`)
 
 ---
 
-#### Pattern 2: Asserting on Exceptions with Complex Validation
+#### Pattern 2: Asserting on Failures with Complex Validation
 
-**❌ INCORRECT - Using raw Assert.ThrowsAsync:**
+**❌ INCORRECT - Unwrapping the result in the test:**
 
 ```csharp
-// DON'T: Use raw xUnit assert with manual message validation
-var exception = await Assert.ThrowsAsync<TimeoutException>(async () =>
-{
-    await System.EventConsuming.Consumer.StartTrackingEventsAsync(
-        expectedCount: 10,
-        inactivityTimeout: TimeSpan.FromSeconds(2));
-});
-Assert.Contains("Inactivity timeout expired", exception.Message);
-Assert.Contains("0/10", exception.Message);
+// DON'T: Call, unwrap the Result and check the message in the test
+var tracked = await System.EventConsuming.Consumer.TrackEventsAsync(ten, TimeSpan.FromSeconds(2), _ => { });
+var failure = Assert.IsType<Result<Unit, string>.Failure>(tracked);
+Assert.Contains("Inactivity timeout expired", failure.Error);
+Assert.Contains("0/10", failure.Error);
 ```
 
 **✅ CORRECT - Encapsulate in assertion extension:**
 
 ```csharp
-// DO: Encapsulate exception validation in custom assertion
+// DO: Encapsulate the call and the failure's validation in a custom assertion
 await Asserting.That(System.EventConsuming.Consumer)
-    .ThrowsTimeoutExceptionAfterStartTrackingEvents(
-        expectedCount: 10,
-        inactivityTimeout: TimeSpan.FromSeconds(2),
-        expectedReceivedCount: 0);
+    .TimesOutTracking(ten, inactivityTimeout: TimeSpan.FromSeconds(2), expectedReceivedCount: 0);
 ```
 
 **Implementation:**
@@ -658,31 +653,25 @@ await Asserting.That(System.EventConsuming.Consumer)
 public static class EventConsumingAssertions
 {
     /// <summary>
-    /// Asserts that StartTrackingEventsAsync throws TimeoutException with expected details.
+    /// Asserts that tracking fails with the inactivity timeout message: a failure value, not an exception.
     /// </summary>
-    public static async Task ThrowsTimeoutExceptionAfterStartTrackingEvents(
-        this AssertingThat<IEventConsumer> assertingThat,
-        int expectedCount,
+    public static async Task TimesOutTracking(
+        this AssertingThat<EventConsumer> assertingThat,
+        EventCount expectedCount,
         TimeSpan inactivityTimeout,
         int expectedReceivedCount)
     {
-        // Encapsulate the complex assertion logic
-        var exception = await Assert.ThrowsAsync<TimeoutException>(async () =>
-        {
-            await assertingThat.InstanceToAssert.StartTrackingEventsAsync(
-                expectedCount: expectedCount,
-                inactivityTimeout: inactivityTimeout);
-        });
-
-        Assert.Contains("Inactivity timeout expired", exception.Message);
-        Assert.Contains($"{expectedReceivedCount}/{expectedCount}", exception.Message);
+        var tracked = await assertingThat.InstanceToAssert.TrackEventsAsync(expectedCount, inactivityTimeout, _ => { });
+        var failure = Assert.IsType<Result<Unit, string>.Failure>(tracked);
+        Assert.Contains("Inactivity timeout expired", failure.Error);
+        Assert.Contains($"{expectedReceivedCount}/{expectedCount}", failure.Error);
     }
 }
 ```
 
 **Key Points:**
-- Extension method operates on `AssertingThat<IEventConsumer>` (the infrastructure interface)
-- Encapsulates both exception type validation AND message content validation
+- Extension method operates on `AssertingThat<EventConsumer>` (the slice's class)
+- Encapsulates both the failure case and its message
 - Provides clear, domain-specific assertion name
 - Reusable across multiple tests
 
@@ -690,24 +679,21 @@ public static class EventConsumingAssertions
 
 #### Pattern 3: Asserting on Simple Exceptions
 
+Exceptions are for bugs in the caller (an argument out of range, a call before connecting) and for cancellation; expected outcomes are `Result` failures (Pattern 2).
+
 **❌ INCORRECT - Using raw Assert.ThrowsAsync:**
 
 ```csharp
 // DON'T: Use raw xUnit assert even for simple cases
-await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
-{
-    await System.EventConsuming.Consumer.StartTrackingEventsAsync(
-        expectedCount: 0,  // Invalid
-        inactivityTimeout: TimeSpan.FromSeconds(30));
-});
+await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+    () => System.EventConsuming.Consumer.TrackEventsAsync(ten, TimeSpan.FromSeconds(-1), _ => { }));
 ```
 
 **✅ CORRECT - Encapsulate in assertion extension:**
 
 ```csharp
 // DO: Create specific assertion even for simple validation
-await Asserting.That(System.EventConsuming.Consumer)
-    .ThrowsArgumentOutOfRangeExceptionForInvalidCount(invalidCount: 0);
+await Asserting.That(System.EventConsuming.Consumer).ThrowsArgumentOutOfRangeForTimeout(TimeSpan.FromSeconds(-1));
 ```
 
 **Implementation:**
@@ -716,18 +702,15 @@ await Asserting.That(System.EventConsuming.Consumer)
 public static class EventConsumingAssertions
 {
     /// <summary>
-    /// Asserts that StartTrackingEventsAsync throws ArgumentOutOfRangeException for invalid count.
+    /// Asserts that tracking with <paramref name="invalidTimeout"/> throws <see cref="ArgumentOutOfRangeException"/>.
     /// </summary>
-    public static async Task ThrowsArgumentOutOfRangeExceptionForInvalidCount(
-        this AssertingThat<IEventConsumer> assertingThat,
-        int invalidCount)
+    public static async Task ThrowsArgumentOutOfRangeForTimeout(
+        this AssertingThat<EventConsumer> assertingThat,
+        TimeSpan invalidTimeout)
     {
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
-        {
-            await assertingThat.InstanceToAssert.StartTrackingEventsAsync(
-                expectedCount: invalidCount,
-                inactivityTimeout: TimeSpan.FromSeconds(30));
-        });
+        var ten = EventCount.Create(10).OrThrow();
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => assertingThat.InstanceToAssert.TrackEventsAsync(ten, invalidTimeout, _ => { }));
     }
 }
 ```
