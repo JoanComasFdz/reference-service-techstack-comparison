@@ -22,8 +22,9 @@ public sealed class ProgressRecorder<T>
 {
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
-    private readonly Channel<T> _channel = Channel.CreateUnbounded<T>(
-        new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+    private static readonly UnboundedChannelOptions ChannelOptions = new() { SingleReader = true, SingleWriter = false };
+
+    private readonly Channel<T> _channel = Channel.CreateUnbounded<T>(ChannelOptions);
 
     private readonly List<T> _received = [];
 

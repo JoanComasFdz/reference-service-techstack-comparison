@@ -19,7 +19,8 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     {
         // Arrange - Monitor current test process
         var currentProcessId = ProcessId.FromInt(Environment.ProcessId);
-        System.CreateProcessMonitoring(samplingInterval: TimeSpan.FromMilliseconds(100));
+        var samplingInterval = TimeSpan.FromMilliseconds(100);
+        System.CreateProcessMonitoring(samplingInterval);
 
         // Start BackgroundServices
         await System.ProcessMonitoring.StartAsync();
@@ -43,7 +44,8 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     {
         // Arrange - Fast sampling to collect many samples quickly
         var currentProcessId = ProcessId.FromInt(Environment.ProcessId);
-        System.CreateProcessMonitoring(samplingInterval: TimeSpan.FromMilliseconds(50));
+        var samplingInterval = TimeSpan.FromMilliseconds(50);
+        System.CreateProcessMonitoring(samplingInterval);
 
         // Start BackgroundService
         await System.ProcessMonitoring.StartAsync();
@@ -70,7 +72,8 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     {
         // Arrange
         var currentProcessId = ProcessId.FromInt(Environment.ProcessId);
-        System.CreateProcessMonitoring(samplingInterval: TimeSpan.FromMilliseconds(100));
+        var samplingInterval = TimeSpan.FromMilliseconds(100);
+        System.CreateProcessMonitoring(samplingInterval);
 
         await System.ProcessMonitoring.StartAsync();
 
@@ -103,7 +106,8 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     {
         // Arrange
         var currentProcessId = ProcessId.FromInt(Environment.ProcessId);
-        System.CreateProcessMonitoring(samplingInterval: TimeSpan.FromMilliseconds(100));
+        var samplingInterval = TimeSpan.FromMilliseconds(100);
+        System.CreateProcessMonitoring(samplingInterval);
 
         await System.ProcessMonitoring.StartAsync();
 
@@ -141,7 +145,8 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     {
         // Arrange - Monitor current test process
         var currentProcessId = ProcessId.FromInt(Environment.ProcessId);
-        System.CreateProcessMonitoring(samplingInterval: TimeSpan.FromMilliseconds(100));
+        var samplingInterval = TimeSpan.FromMilliseconds(100);
+        System.CreateProcessMonitoring(samplingInterval);
         await System.ProcessMonitoring.StartAsync();
 
         // Act & Assert — second call is idempotent

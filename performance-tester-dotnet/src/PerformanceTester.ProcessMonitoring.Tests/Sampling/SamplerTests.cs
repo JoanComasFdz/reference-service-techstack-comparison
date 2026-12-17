@@ -10,60 +10,86 @@ public sealed class SamplerTests
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 17, 0, 0, 0, TimeSpan.Zero);
     private static readonly ProcessId Pid = ProcessId.FromInt(42);
-    private static readonly SamplingTarget Target = new(Pid, ServiceName.Parse("goReferenceService").OrThrow(), CpuCount.Parse(8).OrThrow());
+    private static readonly ServiceName GoService = ServiceName.Parse("goReferenceService").OrThrow();
+    private static readonly CpuCount EightCores = CpuCount.Parse(8).OrThrow();
+    private static readonly SamplingTarget Target = new(Pid, GoService, EightCores);
     private static readonly CpuSample Baseline = new(TimeSpan.Zero, Start);
     private static readonly Win32Exception AccessDenied = new(13, "Permission denied");
 
-    private static Observation.Running RunningAt(int cpuMilliseconds, int elapsedMilliseconds) =>
-        new(new CpuSample(TimeSpan.FromMilliseconds(cpuMilliseconds), Start.AddMilliseconds(elapsedMilliseconds)),
-            Memory: MemoryMB.Parse(150_000_000 / (1024.0 * 1024.0)).OrThrow(),
-            ThreadCount: ThreadCount.Parse(12).OrThrow());
+    private static Observation.Running RunningAt(int cpuMilliseconds, int elapsedMilliseconds)
+    {
+        var cpuTime = TimeSpan.FromMilliseconds(cpuMilliseconds);
+        var readAt = Start.AddMilliseconds(elapsedMilliseconds);
+        var cpu = new CpuSample(cpuTime, readAt);
+        var memory = MemoryMB.Parse(150_000_000 / (1024.0 * 1024.0)).OrThrow();
+        var threads = ThreadCount.Parse(12).OrThrow();
+
+        return new Observation.Running(cpu, memory, threads);
+    }
 
     private static SampleCount Count(int count) => SampleCount.Parse(count).OrThrow();
 
-    private static SamplerState.Sampling SamplingAfter(int count) => new(Baseline, Count(count));
+    private static SamplerState.Sampling SamplingAfter(int count)
+    {
+        var samples = Count(count);
+
+        return new SamplerState.Sampling(Baseline, samples);
+    }
 
     // ---- Starting ----
 
     [Fact]
     public void Decide_WhenStartingAndRunning_ShouldKeepSamplingFromTheBaselineWithoutActions()
     {
+        var starting = new SamplerState.Starting();
         var reading = RunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 0);
 
-        var step = Sampler.Decide(new SamplerState.Starting(), reading, Target);
+        var step = Sampler.Decide(starting, reading, Target);
 
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
-        Assert.Equal(new SamplerState.Sampling(reading.Cpu, Count(0)), keep.State);
+        var expected = new SamplerState.Sampling(reading.Cpu, SampleCount.Zero);
+        Assert.Equal(expected, keep.State);
         Assert.Empty(keep.Actions);
     }
 
     [Fact]
     public void Decide_WhenStartingAndExited_ShouldStopAndReportExitedWithNoSamples()
     {
-        var step = Sampler.Decide(new SamplerState.Starting(), new Observation.Exited(), Target);
+        var starting = new SamplerState.Starting();
+        var exited = new Observation.Exited();
+
+        var step = Sampler.Decide(starting, exited, Target);
 
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
-        Assert.Equal<SamplerAction>(
-            [
-                new SamplerAction.LogProcessExited(Pid),
-                new SamplerAction.Report(new ProcessMonitorProgress.ProcessExited(Pid, Count(0))),
-            ],
-            stop.Actions);
+        var processExited = new ProcessMonitorProgress.ProcessExited(Pid, SampleCount.Zero);
+        IReadOnlyList<SamplerAction> expected =
+        [
+            new SamplerAction.LogProcessExited(Pid),
+            new SamplerAction.Report(processExited),
+        ];
+        Assert.Equal(expected, stop.Actions);
     }
 
     [Fact]
     public void Decide_WhenStartingAndUnreadable_ShouldStopBecauseThereIsNoBaseline()
     {
-        var step = Sampler.Decide(new SamplerState.Starting(), new Observation.Unreadable(AccessDenied), Target);
+        var starting = new SamplerState.Starting();
+        var unreadable = new Observation.Unreadable(AccessDenied);
+
+        var step = Sampler.Decide(starting, unreadable, Target);
 
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
-        Assert.Equal<SamplerAction>([new SamplerAction.LogReadFailed(Pid, AccessDenied)], stop.Actions);
+        IReadOnlyList<SamplerAction> expected = [new SamplerAction.LogReadFailed(Pid, AccessDenied)];
+        Assert.Equal(expected, stop.Actions);
     }
 
     [Fact]
     public void Decide_WhenStartingAndCancelled_ShouldStopWithoutActions()
     {
-        var step = Sampler.Decide(new SamplerState.Starting(), new Observation.Cancelled(), Target);
+        var starting = new SamplerState.Starting();
+        var cancelled = new Observation.Cancelled();
+
+        var step = Sampler.Decide(starting, cancelled, Target);
 
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
         Assert.Empty(stop.Actions);
@@ -74,71 +100,90 @@ public sealed class SamplerTests
     [Fact]
     public void Decide_WhenFirstSample_ShouldRecordReportBothEventsThenReleaseTheCaller()
     {
+        var state = SamplingAfter(0);
         var reading = RunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
 
-        var step = Sampler.Decide(SamplingAfter(0), reading, Target);
+        var step = Sampler.Decide(state, reading, Target);
 
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
         var one = Count(1);
-        Assert.Equal(new SamplerState.Sampling(reading.Cpu, one), keep.State);
-        Assert.Equal<SamplerAction>(
-            [
-                new SamplerAction.RecordSample(Sampler.ToProcessMetrics(reading, Baseline, Target)),
-                new SamplerAction.Report(new ProcessMonitorProgress.FirstSampleCollected(Pid, one)),
-                new SamplerAction.Report(new ProcessMonitorProgress.SampleCollected(Pid, one)),
-                new SamplerAction.SignalFirstSample(),
-            ],
-            keep.Actions);
+        var expectedState = new SamplerState.Sampling(reading.Cpu, one);
+        var metrics = Sampler.ToProcessMetrics(reading, Baseline, Target);
+        var firstSampleCollected = new ProcessMonitorProgress.FirstSampleCollected(Pid, one);
+        var sampleCollected = new ProcessMonitorProgress.SampleCollected(Pid, one);
+        IReadOnlyList<SamplerAction> expectedActions =
+        [
+            new SamplerAction.RecordSample(metrics),
+            new SamplerAction.Report(firstSampleCollected),
+            new SamplerAction.Report(sampleCollected),
+            new SamplerAction.SignalFirstSample(),
+        ];
+        Assert.Equal(expectedState, keep.State);
+        Assert.Equal(expectedActions, keep.Actions);
     }
 
     [Fact]
     public void Decide_WhenLaterSample_ShouldRecordAndReportOnlySampleCollected()
     {
+        var state = SamplingAfter(2);
         var reading = RunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
 
-        var step = Sampler.Decide(SamplingAfter(2), reading, Target);
+        var step = Sampler.Decide(state, reading, Target);
 
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
         var three = Count(3);
-        Assert.Equal(new SamplerState.Sampling(reading.Cpu, three), keep.State);
-        Assert.Equal<SamplerAction>(
-            [
-                new SamplerAction.RecordSample(Sampler.ToProcessMetrics(reading, Baseline, Target)),
-                new SamplerAction.Report(new ProcessMonitorProgress.SampleCollected(Pid, three)),
-            ],
-            keep.Actions);
+        var expectedState = new SamplerState.Sampling(reading.Cpu, three);
+        var metrics = Sampler.ToProcessMetrics(reading, Baseline, Target);
+        var sampleCollected = new ProcessMonitorProgress.SampleCollected(Pid, three);
+        IReadOnlyList<SamplerAction> expectedActions =
+        [
+            new SamplerAction.RecordSample(metrics),
+            new SamplerAction.Report(sampleCollected),
+        ];
+        Assert.Equal(expectedState, keep.State);
+        Assert.Equal(expectedActions, keep.Actions);
     }
 
     [Fact]
     public void Decide_WhenSamplingAndExited_ShouldStopAndReportExitedWithTheCount()
     {
-        var step = Sampler.Decide(SamplingAfter(5), new Observation.Exited(), Target);
+        var state = SamplingAfter(5);
+        var exited = new Observation.Exited();
+
+        var step = Sampler.Decide(state, exited, Target);
 
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
-        Assert.Equal<SamplerAction>(
-            [
-                new SamplerAction.LogProcessExited(Pid),
-                new SamplerAction.Report(new ProcessMonitorProgress.ProcessExited(Pid, Count(5))),
-            ],
-            stop.Actions);
+        var five = Count(5);
+        var processExited = new ProcessMonitorProgress.ProcessExited(Pid, five);
+        IReadOnlyList<SamplerAction> expected =
+        [
+            new SamplerAction.LogProcessExited(Pid),
+            new SamplerAction.Report(processExited),
+        ];
+        Assert.Equal(expected, stop.Actions);
     }
 
     [Fact]
     public void Decide_WhenSamplingAndUnreadable_ShouldKeepTheSameStateAndLog()
     {
         var state = SamplingAfter(5);
+        var unreadable = new Observation.Unreadable(AccessDenied);
 
-        var step = Sampler.Decide(state, new Observation.Unreadable(AccessDenied), Target);
+        var step = Sampler.Decide(state, unreadable, Target);
 
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
+        IReadOnlyList<SamplerAction> expected = [new SamplerAction.LogReadFailed(Pid, AccessDenied)];
         Assert.Equal(state, keep.State);
-        Assert.Equal<SamplerAction>([new SamplerAction.LogReadFailed(Pid, AccessDenied)], keep.Actions);
+        Assert.Equal(expected, keep.Actions);
     }
 
     [Fact]
     public void Decide_WhenSamplingAndCancelled_ShouldStopWithoutActions()
     {
-        var step = Sampler.Decide(SamplingAfter(5), new Observation.Cancelled(), Target);
+        var state = SamplingAfter(5);
+        var cancelled = new Observation.Cancelled();
+
+        var step = Sampler.Decide(state, cancelled, Target);
 
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
         Assert.Empty(stop.Actions);
@@ -153,14 +198,17 @@ public sealed class SamplerTests
 
         var metrics = Sampler.ToProcessMetrics(reading, Baseline, Target);
 
-        Assert.Equal(
-            new ProcessMetrics(
-                Timestamp: Start.AddMilliseconds(300),
-                ProcessId: Pid,
-                ProcessName: ServiceName.Parse("goReferenceService").OrThrow(),
-                CpuPercent: CpuPercent.Parse(33.33).OrThrow(),
-                MemoryMB: MemoryMB.Parse(143.05).OrThrow(),
-                ThreadCount: ThreadCount.Parse(12).OrThrow()),
-            metrics);
+        var readAt = Start.AddMilliseconds(300);
+        var cpu = CpuPercent.Parse(33.33).OrThrow();
+        var memory = MemoryMB.Parse(143.05).OrThrow();
+        var threads = ThreadCount.Parse(12).OrThrow();
+        var expected = new ProcessMetrics(
+            Timestamp: readAt,
+            ProcessId: Pid,
+            ProcessName: GoService,
+            CpuPercent: cpu,
+            MemoryMB: memory,
+            ThreadCount: threads);
+        Assert.Equal(expected, metrics);
     }
 }
