@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using Dunet;
+using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.ProcessMonitoring.ValueObjects;
 
 namespace PerformanceTester.ProcessMonitoring.Sampling;
 
@@ -11,9 +13,9 @@ internal partial record Observation
 {
     /// <summary>The process is running.</summary>
     /// <param name="Cpu">CPU time used so far, and when it was read.</param>
-    /// <param name="WorkingSetBytes">Working set in bytes.</param>
+    /// <param name="Memory">Working set.</param>
     /// <param name="ThreadCount">Number of threads.</param>
-    partial record Running(CpuSample Cpu, long WorkingSetBytes, int ThreadCount);
+    partial record Running(CpuSample Cpu, MemoryMB Memory, ThreadCount ThreadCount);
 
     /// <summary>The process has exited.</summary>
     partial record Exited;

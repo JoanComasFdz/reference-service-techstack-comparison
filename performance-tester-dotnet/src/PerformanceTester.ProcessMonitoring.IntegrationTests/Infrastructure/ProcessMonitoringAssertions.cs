@@ -56,11 +56,8 @@ public static class ProcessMonitoringAssertions
         var metrics = assertingThat.InstanceToAssert.GetMetrics();
         foreach (var metric in metrics)
         {
+            // A non-empty name and a non-negative CPU percentage are guaranteed by their types.
             Assert.Equal(expectedProcessId, metric.ProcessId);
-            Assert.False(string.IsNullOrWhiteSpace(metric.ProcessName),
-                "Process name should not be empty");
-            Assert.True(metric.CpuPercent >= 0,
-                $"CPU percent cannot be negative: {metric.CpuPercent}");
             Assert.True(metric.MemoryMB > 0,
                 $"Memory must be positive: {metric.MemoryMB}");
             Assert.True(metric.ThreadCount > 0,

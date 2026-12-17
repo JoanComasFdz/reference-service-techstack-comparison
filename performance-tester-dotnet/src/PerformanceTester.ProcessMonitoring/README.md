@@ -7,7 +7,7 @@ For an animated walkthrough of the lifecycle, one sampling tick, the CPU formula
 ## Usage
 
 ```csharp
-builder.Services.AddProcessMonitoring(samplingInterval: TimeSpan.FromMilliseconds(500)); // 500 ms is the default
+builder.Services.AddProcessMonitoring(); // or AddProcessMonitoring(samplingInterval), default 500 ms
 var host = builder.Build();
 await host.StartAsync();                     // ProcessMonitor starts and waits for a process ID
 
@@ -42,7 +42,6 @@ The root holds what consumers use; the rest is grouped by concept.
 | `ProcessMetrics.cs`, `ProcessMonitorProgress.cs` | Public data: one sample, and the progress events. |
 | `ServiceCollectionExtensions.cs` | `AddProcessMonitoring()`. |
 | `Sampling/` | The sampler state machine. `Sampler.cs` and `CpuUsage.cs` are pure (`Sampler.Decide` holds the loop's whole decision table); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions; `CpuSample`, `SamplingTarget` and `MonitoringRequest` are records. |
-| `Naming/` | `ServiceName.cs`: pure, finds the service name in a command line. |
-| `ValueObjects/` | `SampleCount`. |
+| `ValueObjects/` | `SampleCount`, `SamplingInterval`, `ThreadCount`, and `ServiceName`, whose static `FromCommandLine` (pure) finds the service name in a command line. `CpuPercent`, `MemoryMB` and `CpuCount` come from `PerformanceTester.Infrastructure`, shared with other slices. |
 
 The pure functions are unit-tested in `PerformanceTester.ProcessMonitoring.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.ProcessMonitoring.IntegrationTests`) monitor the test process itself.

@@ -19,6 +19,13 @@ public record NonNegativeDouble : IComparable<NonNegativeDouble>
     public sealed override string ToString() => Value.ToString();
 
     /// <summary>
+    /// Shared check for derived value objects' <c>Parse</c>. Same rule as <c>Create</c>, which stays until every
+    /// slice has moved to <c>Parse</c> (step 7 of the functional architecture plan).
+    /// </summary>
+    protected static Result<T, string> Parse<T>(double value, string displayName, Func<double, T> factory)
+        where T : NonNegativeDouble => Create(value, displayName, factory);
+
+    /// <summary>
     /// Creates a derived <typeparamref name="T"/> from a raw double.
     /// Returns Failure if the value is negative.
     /// </summary>

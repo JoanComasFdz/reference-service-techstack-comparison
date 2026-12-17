@@ -19,6 +19,13 @@ public record NonNegativeInt : IComparable<NonNegativeInt>
     public sealed override string ToString() => Value.ToString();
 
     /// <summary>
+    /// Shared check for derived value objects' <c>Parse</c>. Same rule as <c>Create</c>, which stays until every
+    /// slice has moved to <c>Parse</c> (step 7 of the functional architecture plan).
+    /// </summary>
+    protected static Result<T, string> Parse<T>(int value, string displayName, Func<int, T> factory)
+        where T : NonNegativeInt => Create(value, displayName, factory);
+
+    /// <summary>
     /// Creates a derived <typeparamref name="T"/> from a raw integer.
     /// Returns Failure if the value is negative.
     /// </summary>

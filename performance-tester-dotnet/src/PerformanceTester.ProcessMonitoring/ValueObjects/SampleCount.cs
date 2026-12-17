@@ -4,19 +4,22 @@ using PerformanceTester.Infrastructure.ValueObjects;
 namespace PerformanceTester.ProcessMonitoring.ValueObjects;
 
 /// <summary>
-/// Value object representing a non-negative count of collected process metric samples.
+/// How many process metric samples have been collected. Never negative.
 /// </summary>
 public sealed record SampleCount : NonNegativeInt
 {
     private SampleCount(int value) : base(value) { }
 
-    /// <summary>
-    /// Creates a SampleCount from an integer. Returns Failure if negative.
-    /// </summary>
-    public static Result<SampleCount, string> Create(int value) => Create(value, "Sample count", v => new SampleCount(v));
+    /// <summary>No samples yet.</summary>
+    public static SampleCount Zero { get; } = new(0);
 
     /// <summary>
-    /// Creates a SampleCount from a known-valid integer (e.g., from collection.Count).
+    /// Parses <paramref name="value"/>. Fails when it is negative.
     /// </summary>
-    public static SampleCount FromInt(int value) => new(value);
+    public static Result<SampleCount, string> Parse(int value) => Parse(value, "Sample count", v => new SampleCount(v));
+
+    /// <summary>
+    /// The count after one more sample. Can't fail: one more than a valid count is a valid count.
+    /// </summary>
+    public SampleCount Next() => new(Value + 1);
 }

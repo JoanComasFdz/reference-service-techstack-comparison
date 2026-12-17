@@ -1,6 +1,7 @@
-using PerformanceTester.ProcessMonitoring.Naming;
+using PerformanceTester.Functional;
+using PerformanceTester.ProcessMonitoring.ValueObjects;
 
-namespace PerformanceTester.ProcessMonitoring.Tests.Naming;
+namespace PerformanceTester.ProcessMonitoring.Tests.ValueObjects;
 
 public sealed class ServiceNameTests
 {
@@ -18,9 +19,11 @@ public sealed class ServiceNameTests
         string[] commandLine,
         string expected)
     {
-        var name = ServiceName.FromCommandLine(baseProcessName, commandLine);
+        var operatingSystemName = ServiceName.Parse(baseProcessName).OrThrow();
 
-        Assert.Equal(expected, name);
+        var name = ServiceName.FromCommandLine(operatingSystemName, commandLine);
+
+        Assert.Equal(expected, name.Value);
     }
 
     [Theory]
@@ -32,16 +35,30 @@ public sealed class ServiceNameTests
         string baseProcessName,
         string[] commandLine)
     {
-        var name = ServiceName.FromCommandLine(baseProcessName, commandLine);
+        var operatingSystemName = ServiceName.Parse(baseProcessName).OrThrow();
 
-        Assert.Equal(baseProcessName, name);
+        var name = ServiceName.FromCommandLine(operatingSystemName, commandLine);
+
+        Assert.Equal(baseProcessName, name.Value);
     }
 
     [Fact]
     public void FromCommandLine_WhenCommandLineIsUnknown_ShouldReturnTheBaseProcessName()
     {
-        var name = ServiceName.FromCommandLine("rustReferenceService", []);
+        var operatingSystemName = ServiceName.Parse("rustReferenceService").OrThrow();
 
-        Assert.Equal("rustReferenceService", name);
+        var name = ServiceName.FromCommandLine(operatingSystemName, []);
+
+        Assert.Equal("rustReferenceService", name.Value);
+    }
+
+    [Fact]
+    public void FromCommandLine_WhenAMatchingArgumentHasNoName_ShouldSkipIt()
+    {
+        var operatingSystemName = ServiceName.Parse("dotnet").OrThrow();
+
+        var name = ServiceName.FromCommandLine(operatingSystemName, ["dotnet", ".dll"]);
+
+        Assert.Equal("dotnet", name.Value);
     }
 }

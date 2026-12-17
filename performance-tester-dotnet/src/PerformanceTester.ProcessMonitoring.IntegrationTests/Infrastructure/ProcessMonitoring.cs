@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Logging;
+using PerformanceTester.ProcessMonitoring.ValueObjects;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.ProcessMonitoring.IntegrationTests.Infrastructure;
@@ -38,7 +40,10 @@ public sealed class ProcessMonitoring : IAsyncDisposable
         }
 
         // Register ProcessMonitoring production services (includes BackgroundServices)
-        builder.Services.AddProcessMonitoring(samplingInterval);
+        var interval = samplingInterval is { } value
+            ? SamplingInterval.Parse(value).OrThrow()
+            : SamplingInterval.Default;
+        builder.Services.AddProcessMonitoring(interval);
 
         // Configure HostOptions for graceful shutdown
         builder.Services.Configure<HostOptions>(options =>

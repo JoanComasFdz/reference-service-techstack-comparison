@@ -59,6 +59,13 @@ The baseline says absence is `T?`. This project keeps `Option<T>` from `Performa
 ## Value objects
 
 - **Follow the baseline:** a `sealed record`, a private constructor, a `Parse` that returns a `Result`.
+- **Every primitive with a rule is a value object,** including the numbers a slice measures (CPU percentage, memory, thread count), configuration (a sampling interval) and names (a service name). A primitive with no rule (a timestamp, a raw CPU time read from the operating system) stays a primitive.
+- **No back doors.** No `FromInt` / `FromString` that skips the check. Instead:
+  - **A value derived from another valid value** comes from an operation on the value object that can't fail: `SampleCount.Zero`, `count.Next()`.
+  - **A value whose source or arithmetic guarantees the rule** (a count the operating system reports, `Environment.ProcessorCount`, the result of a clamp or of rounding a non-negative number) is built with `Parse(...).OrThrow()`. `OrThrow` (in `PerformanceTester.Functional`) turns an impossible failure into an exception, because a failure there is a bug. Leave a comment that says why it can't fail. Tests build values the same way.
+  - **Input that can be invalid** (configuration, a command line, a file) is parsed and its `Result` composed, never `OrThrow`.
+- **A value object used by several slices lives in `Infrastructure/ValueObjects/`** (`ProcessId`, `CpuCount`, `CpuPercent`, `MemoryMB`); one used by a single slice lives in that slice.
+- **A pure function about one value object can be a static method on it,** when it builds that value: `ServiceName.FromCommandLine(operatingSystemName, commandLine)`.
 - **Override `ToString()`** to return the underlying value, so value objects work in string interpolation and structured logging without `.Value`.
 - **Unwrap `.Value` only where a primitive-typed API is called** (an external library, arithmetic, a primitive property). Not "just in case".
 - **Share identical validation through a value object family.** A non-sealed base `record` with a `protected` constructor holds `Value`, `ToString()` and a `protected static Parse<T>(value, displayName, factory)`. Each concept is a `sealed record` deriving from it, with a private constructor and a one-line `Parse`. Use it when several value objects validate the same way and could be swapped by mistake at a call site (`RabbitMqContainerName`, `PostgresContainerName`).

@@ -10,9 +10,12 @@ public sealed record MemoryMB : NonNegativeDouble
 {
     private MemoryMB(double value) : base(value) { }
 
-    /// <summary>Checks that <paramref name="value"/> is not negative.</summary>
+    /// <summary>Parses <paramref name="value"/>. Fails when it is negative.</summary>
+    public static Result<MemoryMB, string> Parse(double value) => Parse(value, "Memory MB", v => new MemoryMB(v));
+
+    /// <summary>Same as <see cref="Parse"/>. Kept for DockerMonitoring until step 7 of the plan.</summary>
     public static Result<MemoryMB, string> Create(double value) => Create(value, "Memory MB", v => new MemoryMB(v));
 
-    /// <summary>Builds a value without checking it.</summary>
+    /// <summary>Builds a value without checking it. Kept for DockerMonitoring until step 7; new code uses <see cref="Parse"/>.</summary>
     public static MemoryMB FromDouble(double value) => new(value);
 }

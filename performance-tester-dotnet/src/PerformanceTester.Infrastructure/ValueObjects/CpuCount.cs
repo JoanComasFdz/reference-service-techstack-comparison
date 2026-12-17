@@ -11,8 +11,12 @@ public sealed record CpuCount : NonNegativeInt
     private CpuCount(int value) : base(value) { }
 
     /// <summary>
-    /// Creates a <see cref="CpuCount"/> from a raw integer.
-    /// Returns Failure if the value is less than 1.
+    /// Parses <paramref name="value"/>. Fails when it is less than 1.
+    /// </summary>
+    public static Result<CpuCount, string> Parse(int value) => Create(value);
+
+    /// <summary>
+    /// Same as <see cref="Parse"/>. Kept for the slices not yet migrated (step 7 of the plan).
     /// </summary>
     public static Result<CpuCount, string> Create(int value) => value >= 1
         ? new Success(new CpuCount(value))

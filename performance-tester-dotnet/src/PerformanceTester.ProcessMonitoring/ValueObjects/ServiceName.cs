@@ -1,20 +1,32 @@
-namespace PerformanceTester.ProcessMonitoring.Naming;
+using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
+
+namespace PerformanceTester.ProcessMonitoring.ValueObjects;
 
 /// <summary>
-/// Finds a meaningful service name in a process's command line: the JAR, DLL or script it runs
-/// instead of "java", "dotnet" or "python".
+/// The name of the service running in a process: the JAR, DLL or script it runs instead of "java", "dotnet"
+/// or "python". Never empty.
 /// </summary>
-internal static class ServiceName
+public sealed record ServiceName : NonEmptyString
 {
+    private ServiceName(string value) : base(value) { }
+
     /// <summary>
-    /// Returns the service name found in <paramref name="commandLine"/>, or
-    /// <paramref name="baseProcessName"/> (the name the operating system reports) when none is found.
+    /// Parses <paramref name="value"/>. Fails when it is empty or only whitespace; trims it otherwise.
     /// </summary>
-    /// <param name="baseProcessName">Name of the process executable, such as "java" or "python3".</param>
+    public static Result<ServiceName, string> Parse(string value) => Parse(value, "Service name", v => new ServiceName(v));
+
+    /// <summary>
+    /// Finds the service name in <paramref name="commandLine"/>, or returns <paramref name="operatingSystemName"/>
+    /// (the name the operating system reports) when none is found. Pure.
+    /// </summary>
+    /// <param name="operatingSystemName">Name of the process executable, such as "java" or "python3".</param>
     /// <param name="commandLine">The process's command line arguments; empty when unknown.</param>
-    public static string FromCommandLine(string baseProcessName, IReadOnlyList<string> commandLine) =>
-        FindCandidates(baseProcessName, commandLine)
-            .Append(baseProcessName)
+    public static ServiceName FromCommandLine(ServiceName operatingSystemName, IReadOnlyList<string> commandLine) =>
+        FindCandidates(operatingSystemName.Value, commandLine)
+            .Where(candidate => !string.IsNullOrWhiteSpace(candidate))
+            .Select(candidate => new ServiceName(candidate.Trim()))
+            .Append(operatingSystemName)
             .First();
 
     private static IEnumerable<string> FindCandidates(string baseProcessName, IReadOnlyList<string> commandLine)
