@@ -322,14 +322,17 @@ public sealed class ConfigurableReferenceService(
             {
                 _output?.WriteLine($"✓ HTTP listener started on port {listenPort.Value} (discoverable by ServiceDiscovery)");
 
-                // Run background task to handle HTTP requests
+                // Run background task to handle HTTP requests.
+                // The task keeps its own reference: DisconnectAsync clears _httpListener before awaiting the task.
+                var listener = _httpListener!;
+                var stopping = _cancellationTokenSource.Token;
                 _httpListenerTask = Task.Run(async () =>
                 {
-                    while (_httpListener!.IsListening && !_cancellationTokenSource.Token.IsCancellationRequested)
+                    while (listener.IsListening && !stopping.IsCancellationRequested)
                     {
                         try
                         {
-                            var context = await _httpListener.GetContextAsync();
+                            var context = await listener.GetContextAsync();
 
                             // Route based on request path
                             if (context.Request.Url?.AbsolutePath == "/health")
@@ -402,6 +405,11 @@ public sealed class ConfigurableReferenceService(
                             // Listener stopped - expected during shutdown
                             break;
                         }
+                        catch (ObjectDisposedException)
+                        {
+                            // Listener disposed while waiting for a request - expected during shutdown
+                            break;
+                        }
                         catch (Exception ex)
                         {
                             _output?.WriteLine($"⚠️ HTTP listener error: {ex.Message}");
@@ -409,7 +417,7 @@ public sealed class ConfigurableReferenceService(
                     }
 
                     _output?.WriteLine("✓ HTTP listener task completed");
-                }, _cancellationTokenSource.Token);
+                }, stopping);
             }
         }
 
