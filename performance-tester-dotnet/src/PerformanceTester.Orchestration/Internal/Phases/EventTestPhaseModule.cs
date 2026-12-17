@@ -30,7 +30,7 @@ internal static class EventTestPhaseModule
     /// </summary>
     public delegate Task StartProcessMonitoringDelegate(
         ProcessId processId,
-        ReportProcessMonitorProgressDelegate reportProgress);
+        Action<ProcessMonitorProgress> reportProgress);
 
     /// <summary>
     /// Starts system-wide CPU and memory monitoring.
@@ -79,14 +79,14 @@ internal static class EventTestPhaseModule
     {
         var systemMonitor = services.GetRequiredService<ISystemMonitor>();
         var metricsCollector = services.GetRequiredService<IMetricsCollector>();
-        var startProcessMonitoring = services.GetRequiredService<ProcessMonitoring.StartProcessMonitoringDelegate>();
+        var processMonitor = services.GetRequiredService<ProcessMonitor>();
         var startDockerMonitoring = services.GetRequiredService<DockerMonitoring.StartDockerMonitoringDelegate>();
 
         return new Dependencies(
             SystemCpuCount: CpuCount.FromInt(systemMonitor.CpuCount),
             SystemIsWsl2: systemMonitor.IsWsl2,
             ClearSamples: metricsCollector.ClearSamples,
-            StartProcessMonitoring: (pid, progress) => startProcessMonitoring(pid, progress, ct),
+            StartProcessMonitoring: (pid, progress) => processMonitor.StartMonitoringAsync(pid, progress, ct),
             StartSystemMonitoring: () => systemMonitor.StartMonitoringAsync(cancellationToken: ct),
             StartDockerMonitoring: (progress) => startDockerMonitoring(progress, ct),
             TrackEvents: trackEvents,

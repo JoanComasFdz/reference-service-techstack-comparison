@@ -166,7 +166,7 @@ var result = await TestOrchestrationModule.RunTestAsync(deps, config, progress, 
 - `IReportGenerator` - JSON report generation
 - `IChartGenerator` - PNG chart generation
 
-**Note:** `IProcessMonitor` is NOT registered by `AddOrchestration()` because it requires a process ID that's only discovered at runtime. `TestOrchestrationModule.BuildDependencies()` handles process monitoring registration separately after service discovery. The orchestrator itself (`TestOrchestrationModule`) is a static class -- not registered in DI -- and receives pre-composed delegates via `TestOrchestrationModule.Dependencies`.
+**Note:** `AddOrchestration()` registers `ProcessMonitor` before the process ID is known. The Event Test phase calls `ProcessMonitor.StartMonitoringAsync` with the PID that service discovery found. The orchestrator itself (`TestOrchestrationModule`) is a static class -- not registered in DI -- and receives pre-composed delegates via `TestOrchestrationModule.Dependencies`.
 
 ## Usage Example
 
@@ -400,14 +400,14 @@ var samples = _metricsCollector.GetThroughputSamples();
 
 ### Phase 2: Process Monitoring
 
-**Note:** Not registered by AddOrchestration (requires runtime process ID).
+**Note:** Registered by AddOrchestration; started once the process ID is known.
 
 ```csharp
-// After service discovery, register process monitor
-builder.Services.AddProcessMonitoring(processId, samplingInterval);
+// After service discovery, start monitoring the service's process
+await processMonitor.StartMonitoringAsync(processId, reportProgress: _ => { }, ct);
 
-// Collect metrics after test
-var metrics = _processMonitor.GetCollectedMetrics();
+// Collect metrics after the host has stopped
+var metrics = processMonitor.GetMetrics();
 // Returns: IReadOnlyCollection<ProcessMetrics>
 ```
 
@@ -522,7 +522,7 @@ Orchestration consumes interfaces from other slices:
 - Infrastructure: `IServiceDiscovery`, `IDatabase`, `IRabbitMQ`
 - EventPublishing: `IEventPublisher`, `PublishMetrics`
 - EventConsuming: `IEventConsumer`, `IMetricsCollector`, `EventThroughputSample`
-- ProcessMonitoring: `IProcessMonitor`, `ProcessMetrics`
+- ProcessMonitoring: `ProcessMonitor`, `ProcessMetrics`
 - DockerMonitoring: `WarmupDockerMonitors`, `StartDockerMonitoring`, `GetDockerMetrics`, `DockerMetrics`
 - ApiLoadTesting: `IApiLoadTester`, `ApiLoadTestResult`, `ApiThroughputSample`
 - Reporting: `IReportGenerator`, `IChartGenerator`, `TestReport`

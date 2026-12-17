@@ -8,7 +8,7 @@ namespace PerformanceTester.ProcessMonitoring.IntegrationTests;
 
 /// <summary>
 /// Integration tests for ProcessMonitor functionality.
-/// Tests the complete public API via named delegates with real process monitoring.
+/// Tests the public <see cref="ProcessMonitor"/> API with real process monitoring.
 /// Monitors the current test process (self-monitoring pattern).
 /// </summary>
 public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : IntegrationTest(output)
@@ -23,18 +23,18 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         // Start BackgroundServices
         await System.ProcessMonitoring.StartAsync();
 
-        // Create phase awaiter for deterministic synchronization
-        var phaseAwaiter = new ProcessMonitorPhaseAwaiter();
+        // Collect progress for deterministic synchronization
+        var progressAwaiter = new ProcessMonitorProgressAwaiter();
 
         // Start monitoring the current process (waits for first sample - returns after first sample collected)
-        await System.ProcessMonitoring.StartMonitoring(currentProcessId, phaseAwaiter.Report);
+        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progressAwaiter.Report);
 
         // Stop BackgroundServices (allows metrics collection to complete)
         await System.ProcessMonitoring.StopAsync();
 
         // Assert
-        Asserting.That(System.ProcessMonitoring.GetMetrics).HasCollectedMetrics();
-        phaseAwaiter.AssertFirstSampleCollectedReceived();
+        Asserting.That(System.ProcessMonitoring.Monitor).HasCollectedMetrics();
+        progressAwaiter.AssertFirstSampleCollectedReceived();
     }
 
     [Fact]
@@ -47,21 +47,21 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         // Start BackgroundService
         await System.ProcessMonitoring.StartAsync();
 
-        // Create phase awaiter for deterministic synchronization
-        var phaseAwaiter = new ProcessMonitorPhaseAwaiter();
+        // Collect progress for deterministic synchronization
+        var progressAwaiter = new ProcessMonitorProgressAwaiter();
 
         // Start monitoring the current process
-        await System.ProcessMonitoring.StartMonitoring(currentProcessId, phaseAwaiter.Report);
+        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progressAwaiter.Report);
 
         // Act - Wait for exactly 5 samples (deterministic, no timing assumption)
-        await phaseAwaiter.WaitForSampleCountAsync(minimumSampleCount: 5);
+        await progressAwaiter.WaitForSampleCountAsync(minimumSampleCount: 5);
 
         // Stop monitoring
         await System.ProcessMonitoring.StopAsync();
 
         // Assert - Verify we have at least 5 samples
-        Asserting.That(System.ProcessMonitoring.GetMetrics).HasAtLeastMetrics(5);
-        phaseAwaiter.AssertSampleCountAtLeast(5);
+        Asserting.That(System.ProcessMonitoring.Monitor).HasAtLeastMetrics(5);
+        progressAwaiter.AssertSampleCountAtLeast(5);
     }
 
     [Fact]
@@ -73,14 +73,14 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
 
         await System.ProcessMonitoring.StartAsync();
 
-        // Create phase awaiter for deterministic synchronization
-        var phaseAwaiter = new ProcessMonitorPhaseAwaiter();
+        // Collect progress for deterministic synchronization
+        var progressAwaiter = new ProcessMonitorProgressAwaiter();
 
         // Start monitoring
-        await System.ProcessMonitoring.StartMonitoring(currentProcessId, phaseAwaiter.Report);
+        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progressAwaiter.Report);
 
         // Wait for first sample before generating load
-        await phaseAwaiter.WaitForSampleCountAsync(minimumSampleCount: 1);
+        await progressAwaiter.WaitForSampleCountAsync(minimumSampleCount: 1);
 
         // Act - Generate some CPU load
         for (int i = 0; i < 1000000; i++)
@@ -89,12 +89,12 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         }
 
         // Wait for more samples after load (to capture CPU metrics during load)
-        await phaseAwaiter.WaitForSampleCountAsync(minimumSampleCount: 3);
+        await progressAwaiter.WaitForSampleCountAsync(minimumSampleCount: 3);
 
         await System.ProcessMonitoring.StopAsync();
 
         // Assert
-        Asserting.That(System.ProcessMonitoring.GetMetrics).HasValidMetrics(currentProcessId);
+        Asserting.That(System.ProcessMonitoring.Monitor).HasValidMetrics(currentProcessId);
     }
 
     [Fact]
@@ -106,19 +106,19 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
 
         await System.ProcessMonitoring.StartAsync();
 
-        // Create phase awaiter for deterministic synchronization
-        var phaseAwaiter = new ProcessMonitorPhaseAwaiter();
+        // Collect progress for deterministic synchronization
+        var progressAwaiter = new ProcessMonitorProgressAwaiter();
 
         // Start monitoring
-        await System.ProcessMonitoring.StartMonitoring(currentProcessId, phaseAwaiter.Report);
+        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progressAwaiter.Report);
 
         // Act - Wait for at least 3 samples to verify chronological order
-        await phaseAwaiter.WaitForSampleCountAsync(minimumSampleCount: 3);
+        await progressAwaiter.WaitForSampleCountAsync(minimumSampleCount: 3);
 
         await System.ProcessMonitoring.StopAsync();
 
         // Assert
-        Asserting.That(System.ProcessMonitoring.GetMetrics).HasChronologicalTimestamps();
+        Asserting.That(System.ProcessMonitoring.Monitor).HasChronologicalTimestamps();
     }
 
     [Fact]

@@ -17,14 +17,9 @@ public sealed class ProcessMonitoring : IAsyncDisposable
     private IHost? _host;
 
     /// <summary>
-    /// Delegate for starting process monitoring.
+    /// The production <see cref="PerformanceTester.ProcessMonitoring.ProcessMonitor"/>, resolved from DI.
     /// </summary>
-    public StartProcessMonitoringDelegate StartMonitoring { get; private set; } = null!;
-
-    /// <summary>
-    /// Delegate for retrieving collected process metrics.
-    /// </summary>
-    public GetProcessMetricsDelegate GetMetrics { get; private set; } = null!;
+    public ProcessMonitor Monitor { get; }
 
     public ProcessMonitoring(
         TimeSpan? samplingInterval = null,
@@ -53,14 +48,12 @@ public sealed class ProcessMonitoring : IAsyncDisposable
 
         _host = builder.Build();
 
-        // Resolve delegates from DI container
-        StartMonitoring = _host.Services.GetRequiredService<StartProcessMonitoringDelegate>();
-        GetMetrics = _host.Services.GetRequiredService<GetProcessMetricsDelegate>();
+        Monitor = _host.Services.GetRequiredService<ProcessMonitor>();
     }
 
     /// <summary>
-    /// Starts all BackgroundServices (ProcessMonitorService).
-    /// BackgroundService will wait for StartMonitoringAsync() to be called before beginning monitoring.
+    /// Starts the host and with it the <see cref="ProcessMonitor"/>, which waits for
+    /// <see cref="ProcessMonitor.StartMonitoringAsync"/> before sampling.
     /// </summary>
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {

@@ -1,0 +1,45 @@
+namespace PerformanceTester.ProcessMonitoring.Tests;
+
+public sealed class ServiceNameTests
+{
+    [Theory]
+    [InlineData("java", new[] { "java", "-Xmx512m", "-jar", "/opt/app/java21SpringBoot-1.0.jar" }, "java21SpringBoot-1.0")]
+    [InlineData("java", new[] { "java", "/opt/app/quarkus-run.jar" }, "quarkus-run")]
+    [InlineData("java", new[] { "java", "-cp", "lib/*", "com.example.ReferenceServiceApplication" }, "ReferenceServiceApplication")]
+    [InlineData("dotnet", new[] { "dotnet", "--roll-forward", "Major", "bin/dotnet9ReferenceService.dll" }, "dotnet9ReferenceService")]
+    [InlineData("python3", new[] { "/usr/bin/python3", "-u", "main.py" }, "main")]
+    [InlineData("bun", new[] { "bun", "run", "index.ts" }, "index")]
+    [InlineData("node", new[] { "node", "--inspect", "server.mjs" }, "server")]
+    [InlineData("goReferenceSe", new[] { "/srv/go/goReferenceService" }, "goReferenceService")]
+    public void FromCommandLine_ShouldFindTheServiceInTheArguments(
+        string baseProcessName,
+        string[] commandLine,
+        string expected)
+    {
+        var name = ServiceName.FromCommandLine(baseProcessName, commandLine);
+
+        Assert.Equal(expected, name);
+    }
+
+    [Theory]
+    [InlineData("java", new[] { "java", "-version" })]
+    [InlineData("dotnet", new[] { "dotnet", "--info" })]
+    [InlineData("python3", new[] { "python3", "-c" })]
+    [InlineData("node", new[] { "node" })]
+    public void FromCommandLine_WhenNoServiceInTheArguments_ShouldReturnTheBaseProcessName(
+        string baseProcessName,
+        string[] commandLine)
+    {
+        var name = ServiceName.FromCommandLine(baseProcessName, commandLine);
+
+        Assert.Equal(baseProcessName, name);
+    }
+
+    [Fact]
+    public void FromCommandLine_WhenCommandLineIsUnknown_ShouldReturnTheBaseProcessName()
+    {
+        var name = ServiceName.FromCommandLine("rustReferenceService", []);
+
+        Assert.Equal("rustReferenceService", name);
+    }
+}
