@@ -3,11 +3,15 @@ using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.DockerMonitoring.ValueObjects;
 
+/// <summary>
+/// The name of the PostgreSQL container to monitor. Never empty.
+/// </summary>
 public sealed record PostgresContainerName : NonEmptyString
 {
     private PostgresContainerName(string value) : base(value) { }
 
-    public static Result<PostgresContainerName, string> Create(string value) => Create(value, "PostgreSQL container name", v => new PostgresContainerName(v));
-
-    public static PostgresContainerName FromString(string value) => new(value);
+    /// <summary>
+    /// Parses <paramref name="value"/>. Fails when it is empty or only whitespace; trims it otherwise.
+    /// </summary>
+    public static Result<PostgresContainerName, string> Parse(string value) => Parse(value, "PostgreSQL container name", v => new PostgresContainerName(v));
 }

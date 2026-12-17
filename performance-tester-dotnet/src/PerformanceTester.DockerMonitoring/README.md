@@ -1,296 +1,62 @@
 # PerformanceTester.DockerMonitoring
 
-**Phase 2e: Docker Container Monitoring** - Monitors Docker container resource usage (CPU, memory) during performance tests.
+Collects the CPU and memory usage of the RabbitMQ and PostgreSQL containers while the event test runs, from the stats Docker pushes.
 
-## Overview
-
-This slice provides real-time Docker container monitoring capabilities using the Docker.DotNet client library. It runs as a BackgroundService during performance tests to track RabbitMQ and PostgreSQL container metrics without impacting test execution.
-
-### Key Features
-
-- **Event-driven monitoring** - Collects a sample directly from each Docker stats push (no polling)
-- **Docker.DotNet integration** - Uses official Docker SDK (no subprocess spawning)
-- **BackgroundService pattern** - Runs asynchronously during test execution
-- **Cross-platform** - Supports Linux (Unix socket) and Windows (named pipe)
-- **Producer-owned contract** - Slice owns `DockerMetrics` model (VSA principle)
-- **Multiple containers** - Monitor multiple containers simultaneously
-- **Named delegates** - Exposes `WarmupDockerMonitorsDelegate`, `StartDockerMonitoringDelegate`, `GetDockerMetricsDelegate` delegates via DI
-- **Graceful degradation** - Continues monitoring even if containers aren't found initially
+For an animated walkthrough of the lifecycle, the reconnect state machine, one step of the loop, the CPU formula and the backoff, open [how-it-works.html](how-it-works.html) in a browser.
 
 ## Usage
 
-### Basic Setup
-
 ```csharp
-using Microsoft.Extensions.Hosting;
-using PerformanceTester.DockerMonitoring;
-using PerformanceTester.DockerMonitoring.Monitoring;
-using PerformanceTester.Infrastructure.ValueObjects;
-
-var builder = Host.CreateApplicationBuilder();
-
-// Register Docker monitoring for multiple containers in one call
-builder.Services.AddDockerMonitoring(
-    postgresContainerName,
-    rabbitMqContainerName);
-
+var rabbitMq = RabbitMqContainerName.Parse("performancetest-rabbitmq").OrThrow();
+var postgres = PostgresContainerName.Parse("performancetest-postgres").OrThrow();
+builder.Services.AddDockerMonitoring(rabbitMq, postgres);
 var host = builder.Build();
+await host.StartAsync();                     // DockerMonitor starts and waits for StartMonitoringAsync
 
-// Resolve named delegates
-var warmup = host.Services.GetRequiredService<WarmupDockerMonitorsDelegate>();
-var startMonitoring = host.Services.GetRequiredService<StartDockerMonitoringDelegate>();
-var getMetrics = host.Services.GetRequiredService<GetDockerMetricsDelegate>();
+var monitor = host.Services.GetRequiredService<DockerMonitor>();
+await monitor.WarmupAsync(ct);               // optional: the first Docker API call is slow (2–3 s)
+await monitor.StartMonitoringAsync(progress => { /* DockerMonitorProgress */ }, ct);
+// returns once every container has its first sample (or stopped without one)
 
-// Start monitoring (BackgroundServices start automatically)
-await host.StartAsync();
-
-// Warm up Docker API connections
-await warmup();
-
-// Start collecting metrics (blocks until first sample per container)
-await startMonitoring(_ => { });
-
-// ... run your performance tests ...
-
-// Stop monitoring
-await host.StopAsync();
-
-// Retrieve collected metrics per container
-var metrics = getMetrics(postgresContainerName);
-Console.WriteLine($"PostgreSQL: {metrics.Count} samples collected");
+await host.StopAsync();                      // monitoring stops
+var metrics = monitor.GetMetrics(rabbitMq);  // IReadOnlyCollection<DockerMetrics>, oldest first
 ```
 
-## API Reference
+A second call to `StartMonitoringAsync` is ignored. Each container is monitored independently: a container that is not found stops its own monitor (reported as `Failed`), not the other.
 
-### Named Delegates
+## Reconnecting
 
-The public API consists of four named delegates registered in DI:
+Docker pushes stats about once a second over a long-lived stream. When the stream fails or ends, the monitor:
 
-```csharp
-// Reports docker monitoring phase changes
-public delegate void ReportDockerMonitorProgressDelegate(DockerMonitorPhaseInfo phaseInfo);
+1. forgets the cached container ID (the container may have been restarted with a new one);
+2. waits a backoff: 1 s after a stream that was working, then doubling up to 30 s, plus a random jitter of up to 500 ms;
+3. resolves the container again (falling back to the last known ID) and reconnects.
 
-// Warms up Docker API for all registered containers
-public delegate Task WarmupDockerMonitorsDelegate(CancellationToken ct = default);
+After 10 failed attempts in a row it gives up and reports `Failed`. The count starts again at 1 when a stream that was delivering stats drops.
 
-// Starts metrics collection on all registered containers
-public delegate Task StartDockerMonitoringDelegate(
-    ReportDockerMonitorProgressDelegate reportProgress,
-    CancellationToken ct = default);
+## Progress
 
-// Retrieves collected metrics for a specific container by name
-public delegate IReadOnlyCollection<DockerMetrics> GetDockerMetricsDelegate(
-    NonEmptyString containerName);
-```
+`DockerMonitorProgress` is a Dunet union, each case carrying the container name: `MonitoringRequested`, `Connecting` (attempt), `Connected`, `SampleCollected` (count), `Disconnected` (failures, retry in), `Failed` (reason), and `MonitoringCompleted` (sample count, when the host stops).
 
-### `DockerMetrics`
+## Metrics
 
-Immutable record representing a single container metrics snapshot.
+`DockerMetrics`: timestamp (UTC), container ID, container name, CPU %, memory (MB).
 
-```csharp
-public sealed record DockerMetrics
-{
-    public required DateTime Timestamp { get; init; }
-    public required string ContainerId { get; init; }
-    public required string ContainerName { get; init; }
-    public required double CpuPercent { get; init; }
-    public required double MemoryMB { get; init; }
-}
-```
+- **CPU %** matches `docker stats`: (container CPU delta / system CPU delta) × online CPUs × 100, between the previous and the current reading Docker sends with each push. 100% is one full core.
+- **Memory** is Docker's memory usage, in MB.
+- Docker's first push has no previous reading, so it is skipped, as is any push without memory usage.
 
-### `AddDockerMonitoring()`
+## Structure
 
-Extension method for registering Docker monitoring services.
+The root holds what consumers use; the rest is grouped by concept.
 
-```csharp
-public static IServiceCollection AddDockerMonitoring(
-    this IServiceCollection services,
-    params NonEmptyString[] containerNames)
-```
+| Path | Role |
+|---|---|
+| `DockerMonitor.cs` | Shell: the hosted service. Waits for the request, then runs one `ContainerMonitor` per container. |
+| `DockerMetrics.cs`, `DockerMonitorProgress.cs` | Public data: one sample, and the progress events. |
+| `ServiceCollectionExtensions.cs` | `AddDockerMonitoring(rabbitMq, postgres)`. |
+| `Monitoring/` | The connection state machine. `ContainerMonitor.cs` is the shell for one container: observe what the state calls for, call `ConnectionDecider.Decide`, carry out the actions it returns. `ConnectionDecider` and `ReconnectPolicy` are pure (`Decide` holds the loop's whole decision table). `ConnectionState`, `MonitorStep` and `MonitorAction` are its unions; `Resolution`, `ConnectAttempt`, `StreamRead` and `ReconnectWait` are the observations, one per state. |
+| `Stats/` | Docker access. `DockerStatsClient` wraps the Docker client and the container-ID cache; `DockerStats` (pure) turns a Docker push into `DockerMetrics`. |
+| `ValueObjects/` | `ContainerId`, `RabbitMqContainerName`, `PostgresContainerName`, `SampleCount`, `AttemptCount`. `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`, shared with other slices. |
 
-**Parameters:**
-- `containerNames` - Names of Docker containers to monitor (as `NonEmptyString` values)
-
-**Returns:** Service collection for fluent chaining.
-
-**Registers:**
-- Internal `DockerMonitorService` BackgroundServices (one per container, keyed singletons)
-- `WarmupDockerMonitorsDelegate` delegate (singleton)
-- `StartDockerMonitoringDelegate` delegate (singleton)
-- `GetDockerMetricsDelegate` delegate (singleton)
-
-## CPU Calculation: Container vs Process
-
-**Important:** Docker container CPU calculation differs from process-level CPU calculation.
-
-### Container-Level CPU (This Slice)
-
-```csharp
-// Formula: (cpu_delta / system_delta) * cpu_count * 100
-var cpuPercent = (double)cpuDelta / systemDelta * cpuCount * 100.0;
-```
-
-**Characteristics:**
-- Compares container CPU time against **system-wide CPU time** (cgroup accounting)
-- **Scales** by multiplying by core count (shows total capacity used)
-- Stateless (Docker API provides both current and previous stats in single response)
-- Matches Docker CLI (`docker stats`) output exactly
-
-### Process-Level CPU (ProcessMonitoring Slice)
-
-```csharp
-// Formula: (CPUTimeDelta / ElapsedTimeDelta / CoreCount) * 100
-var cpuPercent = (cpuDelta / timeDelta / Environment.ProcessorCount) * 100.0;
-```
-
-**Characteristics:**
-- Compares CPU time against **wall-clock time** (real elapsed time)
-- **Normalizes** by dividing by core count (shows per-core average)
-- Stateful (maintains previous timestamp and CPU time between calls)
-- Matches .NET Process API conventions
-
-### Why the Formulas Differ
-
-| Aspect | Process Monitoring | Docker Monitoring |
-|--------|-------------------|-------------------|
-| **Data Source** | `Process.TotalProcessorTime` | Docker Stats API (cgroups) |
-| **Comparison** | CPU time vs wall-clock time | Container CPU vs system CPU |
-| **Core Count** | Divide (normalize) | Multiply (scale) |
-| **State** | Stateful (maintains previous sample) | Stateless (Docker provides precpu_stats) |
-| **Use Case** | Track individual process usage | Track container resource limits |
-| **Matches** | .NET Process API conventions | Docker CLI conventions |
-
-**VSA Implication:** These implementations remain separate per Vertical Slice Architecture principles. Each slice owns its CPU calculation with no shared abstraction.
-
-## Architecture
-
-### Folder Structure
-
-```
-DockerMonitoring/
-├── Connection/               # State machine & reconnection logic
-│   ├── ConnectionState.cs       # Discriminated union of connection states
-│   ├── ConnectionStateMachine.cs # Pure state transition function
-│   ├── StreamEvent.cs           # Stream event discriminated union
-│   ├── ReconnectionPolicy.cs    # Backoff and retry decisions
-│   └── StreamingConstants.cs    # Timeout and retry configuration
-├── Stats/                    # Docker API & metrics conversion
-│   ├── DockerClientWrapper.cs   # Docker.DotNet client wrapper
-│   └── StatsProcessing.cs      # Raw stats → DockerMetrics conversion
-├── Monitoring/               # Lifecycle orchestration & public API
-│   ├── DockerMonitorService.cs  # BackgroundService (state machine interpreter)
-│   ├── DockerMonitorPhaseInfo.cs # Phase enum & phase info record
-│   ├── PhaseReporting.cs        # ConnectionState → PhaseInfo mapping
-│   ├── DockerMonitoringDelegates.cs # Public named delegates
-│   └── ServiceCollectionExtensions.cs # DI registration
-├── ValueObjects/             # Domain value objects
-├── DockerMetrics.cs          # Shared slice-level data model
-└── README.md
-```
-
-### Components
-
-```
-Monitoring/DockerMonitorService (internal BackgroundService)
-    |  uses
-Connection/ConnectionStateMachine (pure state transitions)
-    |  uses
-Stats/DockerClientWrapper
-    |  wraps
-Docker.DotNet.DockerClient
-    |  produces
-DockerMetrics (root)
-    |  stores in
-ConcurrentBag<DockerMetrics> (in-memory)
-    |  retrieved via
-Monitoring/GetDockerMetricsDelegate delegate
-```
-
-### Design Patterns
-
-**Named Delegates (FP Pattern):**
-- `WarmupDockerMonitorsDelegate`, `StartDockerMonitoringDelegate`, `GetDockerMetricsDelegate` registered as singletons in DI
-- Consumers resolve only delegates — never interfaces or service instances
-- Internal `DockerMonitorService` instances managed via keyed services
-
-**Event-Driven Sampling:**
-- Each Docker stats push is collected directly as a sample in `OnStatsReceived()`
-- No intermediate buffer or polling timer - eliminates duplicates and missed data
-- Sample rate is determined by Docker's push frequency (~1s), not a configured interval
-
-**Graceful Degradation:**
-- Returns empty collection if container not found (non-fatal error)
-- Logs debug message (not warning, to avoid noise)
-- Reports `StreamFailed` phase via `ReportDockerMonitorProgressDelegate`
-
-## Cross-Platform Support
-
-### Linux
-- Uses Unix socket: `unix:///var/run/docker.sock`
-- Requires Docker daemon running locally
-
-### Windows
-- Uses named pipe: `npipe://./pipe/docker_engine`
-- Requires Docker Desktop or Docker Engine
-
-### macOS
-- Uses Unix socket (same as Linux)
-- Requires Docker Desktop
-
-## Performance Characteristics
-
-**Sampling Performance:**
-- First sample: ~200-300ms (Docker API call overhead + 100ms delay)
-- Subsequent samples: ~200-300ms each (steady state)
-- Memory overhead: ~10-20 MB per monitor instance
-
-**Recommendations:**
-- Expect approximately 1 sample per second (Docker's default push rate)
-- Sample rate is determined by Docker, not configurable on this side
-
-## Dependencies
-
-- **Docker.DotNet** 3.125.15 - Official Docker SDK for .NET
-- **Microsoft.Extensions.Hosting.Abstractions** 9.0.0 - BackgroundService support
-- **Microsoft.Extensions.Logging.Abstractions** 9.0.0 - Structured logging
-- **PerformanceTester.Infrastructure** - `NonEmptyString` value object
-
-## Integration Testing
-
-The `PerformanceTester.DockerMonitoring.IntegrationTests` project provides comprehensive integration tests using real Docker containers via Testcontainers.
-
-### Running Tests
-
-```bash
-dotnet test src/PerformanceTester.DockerMonitoring.IntegrationTests
-```
-
-**Requirements:**
-- Docker must be running
-- Containers `performance-tester-postgres` and `performance-tester-rabbitmq` must exist
-- Tests use Testcontainers to manage container lifecycle
-
-**Test Coverage:**
-- BackgroundService lifecycle (start/stop)
-- Metrics collection on each Docker push
-- Container not found handling (graceful degradation)
-- CPU calculation validation
-- Memory calculation validation
-- Chronological ordering of metrics
-
-## Known Limitations
-
-- **Container name matching:** Exact match required (no wildcards)
-- **Single Docker daemon:** Multi-host not supported
-- **Sample rate:** Determined by Docker's push frequency (~1s), not configurable
-
-## Related Slices
-
-- **Phase 2c: ProcessMonitoring** - Monitors individual process resource usage
-- **Phase 3: Reporting** - Aggregates and visualizes all collected metrics
-- **Phase 4: Orchestration** - Coordinates all monitoring slices during tests
-
-## References
-
-- [Docker.DotNet GitHub](https://github.com/dotnet/Docker.DotNet)
-- [Docker Stats API Documentation](https://docs.docker.com/engine/api/v1.43/#tag/Container/operation/ContainerStats)
+The pure functions are unit-tested in `PerformanceTester.DockerMonitoring.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.DockerMonitoring.IntegrationTests`) monitor the Testcontainers RabbitMQ and PostgreSQL containers.

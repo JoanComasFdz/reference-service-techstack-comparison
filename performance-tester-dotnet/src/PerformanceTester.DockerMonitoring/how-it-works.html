@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How DockerMonitoring works</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1f2328; --muted: #5f6670; --line: #d9d6cf;
+    --shell: #3b6fd8; --shell-bg: #e8effc;
+    --pure: #1f9d6b; --pure-bg: #e3f5ec;
+    --data: #b7791f; --data-bg: #fbf0dc;
+    --os: #7a5bd1; --os-bg: #efeafb;
+    --bad: #c8463d; --bad-bg: #fbe6e4;
+    --code-bg: #f3f1ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1d2024; --ink: #e6e3dc; --muted: #a2a7ae; --line: #34383e;
+      --shell: #7fa6f2; --shell-bg: #1f2b44;
+      --pure: #5cc99b; --pure-bg: #183327;
+      --data: #e0aa58; --data-bg: #3a2c15;
+      --os: #b19cf0; --os-bg: #2b2442;
+      --bad: #ef7d74; --bad-bg: #42201d;
+      --code-bg: #262a2f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  p { margin: 8px 0; max-width: 72ch; }
+  .lede { color: var(--muted); font-size: 1.05rem; }
+  code { font: 0.88em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg);
+    padding: 1px 5px; border-radius: 4px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; }
+  .legend { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; font-size: 0.9rem; }
+  .legend span { display: block; padding-left: 22px; text-indent: -22px; }
+  .legend .sw { vertical-align: -2px; margin-right: 8px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; display: inline-block; }
+  .sw.shell { background: var(--shell-bg); border-color: var(--shell); }
+  .sw.pure { background: var(--pure-bg); border-color: var(--pure); }
+  .sw.data { background: var(--data-bg); border-color: var(--data); }
+  .sw.os { background: var(--os-bg); border-color: var(--os); }
+  button { font: inherit; font-size: 0.92rem; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button:hover:not(:disabled) { border-color: var(--shell); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--shell); border-color: var(--shell); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .hint { color: var(--muted); font-size: 0.88rem; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { fill: var(--ink); font: 13px system-ui, sans-serif; }
+  svg .small { font-size: 11px; fill: var(--muted); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .box-shell { fill: var(--shell-bg); stroke: var(--shell); stroke-width: 2; }
+  .box-pure { fill: var(--pure-bg); stroke: var(--pure); stroke-width: 2; }
+  .box-data { fill: var(--data-bg); stroke: var(--data); stroke-width: 2; }
+  .box-os { fill: var(--os-bg); stroke: var(--os); stroke-width: 2; }
+  .box-bad { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 2; }
+  .edge { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+  .edge.active { stroke: var(--shell); stroke-width: 2.6; }
+  .flash { animation: flash 0.7s ease-out; }
+  @keyframes flash { 0% { filter: drop-shadow(0 0 0 transparent); } 30% { filter: drop-shadow(0 0 8px var(--shell)); } 100% { filter: none; } }
+  .state { transition: opacity .3s; }
+  .state.dim { opacity: 0.35; }
+  .state.on rect { stroke-width: 3.5; }
+  .grid2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+  .log { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; height: 230px; overflow: auto;
+    background: var(--code-bg); border-radius: 8px; padding: 8px 10px; }
+  .log div { white-space: pre-wrap; }
+  .log .ev { color: var(--shell); }
+  .log .pure { color: var(--pure); }
+  .log .bad { color: var(--bad); }
+  .log .muted { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .queue { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0; min-height: 70px; }
+  .sample { flex: 0 0 auto; border: 2px solid var(--data); background: var(--data-bg); border-radius: 6px;
+    padding: 4px 8px; font: 11.5px/1.35 ui-monospace, Menlo, monospace; animation: drop .45s ease-out; }
+  @keyframes drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; border: 1px solid; }
+  .pill.shell { color: var(--shell); border-color: var(--shell); }
+  .pill.pure { color: var(--pure); border-color: var(--pure); }
+  .pill.data { color: var(--data); border-color: var(--data); }
+  .slider { display: grid; grid-template-columns: 210px 1fr 90px; gap: 10px; align-items: center; margin: 6px 0; }
+  .slider input { width: 100%; }
+  .big { font-size: 1.6rem; font-weight: 700; }
+  .bar { height: 18px; border-radius: 4px; background: var(--code-bg); position: relative; overflow: hidden; }
+  .bar > div { position: absolute; inset: 0 auto 0 0; background: var(--pure); transition: width .25s; }
+  .bar .core { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .args { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .arg { font: 13px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line);
+    transition: all .3s; }
+  .arg.skip { opacity: 0.4; text-decoration: line-through; }
+  .arg.hit { border-color: var(--pure); background: var(--pure-bg); font-weight: 700; }
+  select { font: inherit; padding: 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .timeline { position: relative; height: 140px; }
+  .note { border-left: 3px solid var(--pure); padding: 4px 12px; background: var(--pure-bg); border-radius: 0 6px 6px 0; margin: 12px 0; }
+  .note.warn { border-color: var(--data); background: var(--data-bg); }
+  pre.code { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--code-bg);
+    border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  table.dt td { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  table.dt td:hover, table.dt td:focus { background: var(--pure-bg); outline: none; }
+  table.dt td.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .dt-out { margin-top: 10px; min-height: 84px; }
+  .dt-out p { margin: 3px 0; }
+  .state-sm.on rect { stroke-width: 4; filter: drop-shadow(0 0 6px var(--shell)); }
+  .dt2 td.obs { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  .dt2 td.obs:hover, .dt2 td.obs:focus { background: var(--pure-bg); outline: none; }
+  .dt2 td.obs.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .bars > div { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+  .bars .b { width: 100%; background: var(--shell-bg); border: 2px solid var(--shell); border-radius: 4px 4px 0 0; transition: height .35s; position: relative; }
+  .bars .j { position: absolute; left: 0; right: 0; top: 0; background: var(--data); opacity: .7; }
+  .bars .lbl { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); margin-top: 4px; }
+  .bars .val { font: 11px ui-monospace, Menlo, monospace; margin-bottom: 3px; }
+  .pill.bad { color: var(--bad); border-color: var(--bad); }
+  .world { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.9rem; margin: 6px 0 10px; }
+  .panel { overflow-x: auto; }
+  td code { white-space: nowrap; }
+  @media (max-width: 600px) {
+    main { padding: 20px 12px 60px; }
+    .panel { padding: 10px; }
+    table { font-size: 0.82rem; }
+    th, td { padding: 5px 4px; }
+    .slider { grid-template-columns: 1fr 70px; }
+    .slider label { grid-column: 1 / -1; }
+  }
+  .world b { font-family: ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>How DockerMonitoring works</h1>
+<p class="lede">
+  While the event test runs, <code>DockerMonitor</code> records how much CPU and memory the RabbitMQ and PostgreSQL
+  containers use, from the stats Docker pushes about once a second. This page walks through the lifecycle, the
+  connection state machine that survives dropped streams and restarted containers, one step of its loop, the CPU
+  formula and the reconnect backoff. The animations are simulations written in this page; they do not run the real
+  code, but they follow the same decision table.
+</p>
+
+<div class="legend">
+  <span><i class="sw shell"></i> Shell: does I/O, holds state (<code>DockerMonitor</code>, <code>ContainerMonitor</code>, <code>DockerStatsClient</code>)</span>
+  <span><i class="sw pure"></i> Pure function: values in, value out</span>
+  <span><i class="sw data"></i> Data: immutable record or union</span>
+  <span><i class="sw os"></i> Docker daemon</span>
+</div>
+
+<!-- ============================================================ -->
+<h2>1. The big picture</h2>
+<p>
+  <code>DockerMonitor</code> is the hosted service consumers use. It runs one <code>ContainerMonitor</code> per
+  container, side by side; each is the shell of its own loop. Every decision is a pure static function the shells
+  call with values: what to do after each observation (<code>ConnectionDecider</code>), how long to wait and when to
+  give up (<code>ReconnectPolicy</code>), and how a Docker push becomes a sample (<code>DockerStats</code>).
+  <code>DockerStatsClient</code> is the only class that talks to Docker; it also caches container IDs.
+</p>
+
+<div class="panel">
+<svg viewBox="0 0 1000 330" role="img" aria-label="Components of the DockerMonitoring slice">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color: var(--muted)"></path>
+    </marker>
+  </defs>
+
+  <rect class="box-shell" x="10" y="20" width="170" height="80" rx="8"></rect>
+  <text x="95" y="45" text-anchor="middle">Orchestration</text>
+  <text x="95" y="66" text-anchor="middle" class="small">WarmupAsync,</text>
+  <text x="95" y="80" text-anchor="middle" class="small">StartMonitoringAsync,</text>
+  <text x="95" y="94" text-anchor="middle" class="small">GetMetrics(name)</text>
+
+  <rect class="box-shell" x="240" y="10" width="500" height="310" rx="10"></rect>
+  <text x="490" y="34" text-anchor="middle" style="font-weight:700">DockerMonitor (BackgroundService)</text>
+  <text x="490" y="52" text-anchor="middle" class="small">private state: the request (the progress callback)</text>
+
+  <rect class="box-shell" x="260" y="66" width="225" height="70" rx="8"></rect>
+  <text x="372" y="88" text-anchor="middle">ContainerMonitor</text>
+  <text x="372" y="106" text-anchor="middle" class="small">rabbitmq: first-sample signal,</text>
+  <text x="372" y="120" text-anchor="middle" class="small">queue of samples</text>
+  <rect class="box-shell" x="495" y="66" width="225" height="70" rx="8"></rect>
+  <text x="607" y="88" text-anchor="middle">ContainerMonitor</text>
+  <text x="607" y="106" text-anchor="middle" class="small">postgres: first-sample signal,</text>
+  <text x="607" y="120" text-anchor="middle" class="small">queue of samples</text>
+
+  <text x="370" y="168" text-anchor="middle" class="small">decide</text>
+  <rect class="box-pure" x="260" y="176" width="220" height="48" rx="6"></rect>
+  <text x="370" y="205" text-anchor="middle">ConnectionDecider</text>
+  <rect class="box-pure" x="260" y="254" width="220" height="48" rx="6"></rect>
+  <text x="370" y="283" text-anchor="middle">ReconnectPolicy</text>
+  <path class="edge" d="M370,224 L370,252" marker-end="url(#arrow)"></path>
+
+  <text x="610" y="168" text-anchor="middle" class="small">talk to Docker</text>
+  <rect class="box-shell" x="500" y="176" width="220" height="54" rx="6"></rect>
+  <text x="610" y="199" text-anchor="middle">DockerStatsClient</text>
+  <text x="610" y="217" text-anchor="middle" class="small">Docker client, ID cache</text>
+  <rect class="box-pure" x="500" y="254" width="220" height="48" rx="6"></rect>
+  <text x="610" y="283" text-anchor="middle">DockerStats</text>
+  <path class="edge" d="M610,230 L610,252" marker-end="url(#arrow)"></path>
+
+  <path class="edge" d="M330,136 L330,174" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M560,136 L430,174" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M650,136 L650,174" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M420,136 L550,174" marker-end="url(#arrow)"></path>
+
+  <rect class="box-os" x="800" y="168" width="190" height="80" rx="8"></rect>
+  <text x="895" y="198" text-anchor="middle">Docker daemon</text>
+  <text x="895" y="218" text-anchor="middle" class="small">stats stream, ~1 push/s</text>
+  <text x="895" y="233" text-anchor="middle" class="small">per container</text>
+
+  <path id="p-start" class="edge" d="M180,60 L238,60" marker-end="url(#arrow)"></path>
+  <path id="p-push" class="edge" d="M798,203 L722,203" marker-end="url(#arrow)"></path>
+  <path id="p-back" class="edge" d="M238,150 C200,150 120,150 95,102" marker-end="url(#arrow)"></path>
+  <text x="120" y="172" class="small">progress events,</text>
+  <text x="120" y="186" class="small">samples</text>
+
+  <circle r="6" fill="var(--os)"><animateMotion dur="1s" repeatCount="indefinite"><mpath href="#p-push"></mpath></animateMotion></circle>
+  <circle r="6" fill="var(--shell)"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#p-back"></mpath></animateMotion></circle>
+  <circle r="5" fill="var(--shell)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-start"></mpath></animateMotion></circle>
+</svg>
+</div>
+
+<!-- ============================================================ -->
+<h2>2. Lifecycle</h2>
+<p>
+  The host starts <code>DockerMonitor</code> at the beginning of the run, but monitoring only starts when Orchestration
+  calls <code>StartMonitoringAsync</code>, right before publishing events. Before that, Orchestration may call
+  <code>WarmupAsync</code>: the first Docker API call takes 2–3&nbsp;s, and doing it early keeps it out of the measurement.
+</p>
+<ol>
+  <li><strong>Waiting.</strong> <code>ExecuteAsync</code> waits for the request. If the host stops first, nothing is monitored and nothing is reported.</li>
+  <li><strong>Requested.</strong> <code>StartMonitoringAsync</code> reports <code>MonitoringRequested</code> for each container, hands the progress callback to <code>ExecuteAsync</code>, and waits until every container has its first sample. A second call is ignored with a warning.</li>
+  <li><strong>Monitoring.</strong> Each <code>ContainerMonitor</code> runs its loop (sections 3 and 4) until the host stops or it gives up. A container that fails does not stop the other one.</li>
+  <li><strong>Read.</strong> After the host stops, <code>GetMetrics(name)</code> returns the samples of one container, oldest first.</li>
+</ol>
+<div class="note">
+  <strong>The caller never waits forever.</strong> The first-sample signal is released by the first sample. If a
+  monitor stops without one (container not found, gave up, host stopped), it is released when that monitor ends.
+  An unexpected exception fails the waiting caller with that exception, then propagates.
+</div>
+<div class="note">
+  <strong>Cancellation is a value.</strong> When the host stops, .NET cancels by throwing
+  <code>OperationCanceledException</code>. Each wait in the shell (for the request, for a Docker lookup, for the
+  backoff, for the next push) absorbs that once, where it calls the framework, and returns a value instead:
+  <code>None</code> for the request, a <code>Cancelled</code> case for everything else. The decider turns any
+  <code>Cancelled</code> into <code>MonitoringCompleted</code>.
+</div>
+
+<!-- ============================================================ -->
+<h2>3. The connection state machine</h2>
+<p>
+  Unlike a process that only moves forward, a Docker connection can go back: a stream that was working drops, and the
+  monitor connects again. So the loop is a state machine. Each state implies the effect the shell performs to observe
+  what happens next, and each state has its own observation union, so a state can only receive the observations that
+  make sense for it:
+</p>
+<div class="panel">
+<table>
+  <tr><th>State</th><th>Effect (gather)</th><th>Observation union</th></tr>
+  <tr><td><code>Starting</code></td><td>Resolve the container name to an ID.</td><td><code>Resolution</code>: Resolved, NotFound, Cancelled</td></tr>
+  <tr><td><code>Connecting</code></td><td>Open the stats stream and read its first valid push.</td><td><code>ConnectAttempt</code>: Connected, Dropped, Cancelled</td></tr>
+  <tr><td><code>Streaming</code></td><td>Read the next push from the open stream.</td><td><code>StreamRead</code>: Received, Dropped, Cancelled</td></tr>
+  <tr><td><code>Reconnecting</code></td><td>Wait the backoff, resolve the container again, draw the jitter.</td><td><code>ReconnectWait</code>: Elapsed, Cancelled</td></tr>
+</table>
+</div>
+
+<div class="panel">
+<svg viewBox="0 -40 1000 340" role="img" aria-label="Connection state machine">
+  <g class="state-sm" id="sm-starting">
+    <rect class="box-data" x="20" y="110" width="160" height="64" rx="10"></rect>
+    <text x="100" y="138" text-anchor="middle" style="font-weight:700">Starting</text>
+    <text x="100" y="157" text-anchor="middle" class="small">resolve</text>
+  </g>
+  <g class="state-sm" id="sm-connecting">
+    <rect class="box-data" x="260" y="110" width="180" height="64" rx="10"></rect>
+    <text x="350" y="138" text-anchor="middle" style="font-weight:700">Connecting</text>
+    <text x="350" y="157" text-anchor="middle" class="small">open stream, first push</text>
+  </g>
+  <g class="state-sm" id="sm-streaming">
+    <rect class="box-data" x="540" y="110" width="170" height="64" rx="10"></rect>
+    <text x="625" y="138" text-anchor="middle" style="font-weight:700">Streaming</text>
+    <text x="625" y="157" text-anchor="middle" class="small">read next push</text>
+  </g>
+  <g class="state-sm" id="sm-reconnecting">
+    <rect class="box-data" x="400" y="225" width="190" height="64" rx="10"></rect>
+    <text x="495" y="253" text-anchor="middle" style="font-weight:700">Reconnecting</text>
+    <text x="495" y="272" text-anchor="middle" class="small">wait backoff, resolve again</text>
+  </g>
+  <g class="state-sm" id="sm-stop">
+    <rect class="box-bad" x="810" y="110" width="170" height="64" rx="10"></rect>
+    <text x="895" y="138" text-anchor="middle" style="font-weight:700">StopMonitoring</text>
+    <text x="895" y="157" text-anchor="middle" class="small">the loop ends</text>
+  </g>
+
+  <path class="edge" d="M180,142 L258,142" marker-end="url(#arrow)"></path>
+  <text x="219" y="133" text-anchor="middle" class="small">Resolved</text>
+  <path class="edge" d="M440,142 L538,142" marker-end="url(#arrow)"></path>
+  <text x="489" y="133" text-anchor="middle" class="small">Connected</text>
+  <path class="edge" d="M595,110 C595,60 655,60 655,108" marker-end="url(#arrow)"></path>
+  <text x="625" y="54" text-anchor="middle" class="small">Received</text>
+  <path class="edge" d="M625,174 C625,215 610,250 592,255" marker-end="url(#arrow)"></path>
+  <text x="640" y="212" class="small">Dropped (failures = 1)</text>
+  <path class="edge" d="M350,174 C350,220 370,250 398,255" marker-end="url(#arrow)"></path>
+  <text x="190" y="212" class="small">Dropped (failures + 1)</text>
+  <path class="edge" d="M440,225 C440,200 420,190 410,176" marker-end="url(#arrow)"></path>
+  <text x="430" y="196" class="small">Elapsed</text>
+  <path class="edge" d="M710,142 L808,142" marker-end="url(#arrow)"></path>
+  <text x="759" y="133" text-anchor="middle" class="small">Cancelled</text>
+  <path class="edge" d="M100,110 C100,-30 895,-30 895,108" marker-end="url(#arrow)"></path>
+  <text x="300" y="-22" class="small">NotFound, or Cancelled (from any state), or more than 10 failures in a row</text>
+</svg>
+</div>
+
+<p>Click an observation to see what <code>ConnectionDecider.Decide</code> returns for that state:</p>
+<div class="panel">
+  <table class="dt2" id="dt">
+    <tr><th>State</th><th colspan="3">Observation</th></tr>
+  </table>
+  <div id="dt-out" class="dt-out"></div>
+</div>
+<p class="hint">
+  Two drops are counted differently. A stream that was <em>working</em> starts the count again at 1 and waits the
+  initial second; an attempt that fails while <em>connecting</em> adds one to the count and waits longer. So a
+  container that restarts once reconnects quickly, while Docker being down backs off until the monitor gives up.
+</p>
+
+<!-- ============================================================ -->
+<h2>4. One step: gather, decide, act</h2>
+<p>
+  Each turn of the loop is one <em>impureim sandwich</em>: <code>StepAsync</code> <strong>gathers</strong> the
+  observation the state calls for and passes it to the pure <code>ConnectionDecider.Decide</code>, which
+  <strong>decides</strong> and returns a <code>MonitorStep</code>; the loop then <strong>acts</strong> by carrying
+  out its <code>MonitorAction</code>s in order. The jitter is random, so the shell draws it while gathering and passes
+  it in: the decider stays deterministic.
+</p>
+<pre class="code">var starting = new ConnectionState.Starting();
+MonitorStep step = new MonitorStep.KeepMonitoring(starting, []);
+while (step is MonitorStep.KeepMonitoring keepMonitoring)
+{
+    step = await StepAsync(keepMonitoring.State, stoppingToken);       // gather, then decide
+    var actions = step.Match(keep =&gt; keep.Actions, stop =&gt; stop.Actions);
+    CarryOut(actions, reportProgress);                                 // act
+}</pre>
+
+<div class="panel">
+  <div class="controls">
+    <button id="sim-play" class="primary">▶ Run</button>
+    <button id="sim-step">Step</button>
+    <button id="sim-drop">Drop the stream</button>
+    <button id="sim-restart">Restart the container</button>
+    <button id="sim-down">Docker goes down</button>
+    <button id="sim-cancel">Stop the host</button>
+    <button id="sim-reset">Reset</button>
+  </div>
+  <div class="world" id="sim-world"></div>
+  <div class="grid2">
+    <div>
+<svg viewBox="0 0 560 300" role="img" aria-label="Current state of the simulated monitor">
+  <g class="state-sm" id="ss-starting"><rect class="box-data" x="10" y="20" width="160" height="56" rx="8"></rect><text x="90" y="53" text-anchor="middle">Starting</text></g>
+  <g class="state-sm" id="ss-connecting"><rect class="box-data" x="200" y="20" width="160" height="56" rx="8"></rect><text x="280" y="53" text-anchor="middle">Connecting</text></g>
+  <g class="state-sm" id="ss-streaming"><rect class="box-data" x="390" y="20" width="160" height="56" rx="8"></rect><text x="470" y="53" text-anchor="middle">Streaming</text></g>
+  <g class="state-sm" id="ss-reconnecting"><rect class="box-data" x="200" y="110" width="160" height="56" rx="8"></rect><text x="280" y="143" text-anchor="middle">Reconnecting</text></g>
+  <g class="state-sm" id="ss-stop"><rect class="box-bad" x="390" y="110" width="160" height="56" rx="8"></rect><text x="470" y="143" text-anchor="middle">Stopped</text></g>
+  <rect class="box-data" x="10" y="190" width="540" height="96" rx="8"></rect>
+  <text x="24" y="214" class="small">state record</text>
+  <text x="24" y="238" class="mono" id="ss-record">Starting</text>
+  <text x="24" y="262" class="small" id="ss-wait"></text>
+</svg>
+    </div>
+    <div>
+      <h3 style="margin-top:0">What happened</h3>
+      <div class="log" id="sim-log"></div>
+    </div>
+  </div>
+  <h3>Collected samples <span class="hint">(what <code>GetMetrics(name)</code> returns)</span></h3>
+  <div class="queue" id="sim-queue"></div>
+  <p class="hint">Backoffs are shown in real seconds but played ten times faster.</p>
+</div>
+
+<div class="note">
+  Why unions for the observations? Docker reports trouble with exceptions: <code>DockerApiException</code>,
+  <code>HttpRequestException</code>, <code>IOException</code>, <code>SocketException</code> and
+  <code>TimeoutException</code> mean Docker could not be reached. The shell catches those, once, where it reads the
+  stream, closes the stream and returns <code>Dropped</code>. A stream that simply ends is a <code>Dropped</code>
+  without an error. Any other exception is a bug: it is not caught. Everything after the read is pattern matching.
+</div>
+
+<!-- ============================================================ -->
+<h2>5. The CPU percentage</h2>
+<p>
+  Each push carries two readings: the current one and the previous one (<code>PreCPUStats</code>). The pure
+  <code>DockerStats.CalculateCpuPercent</code> uses the same formula as <code>docker stats</code>: the container's
+  share of the CPU time the whole machine used between the two readings, times the number of CPUs, times 100. So
+  100% is one full core. It is 0 unless both deltas are positive. Docker's first push has no previous reading, so
+  <code>DockerStats.ToMetrics</code> skips it, as it skips any push without memory usage.
+</p>
+<div class="panel">
+  <div class="slider"><label for="c-cpu">Container CPU time used</label><input type="range" id="c-cpu" min="0" max="8000" step="50" value="1000"><span id="v-cpu"></span></div>
+  <div class="slider"><label for="c-sys">System CPU time (all cores)</label><input type="range" id="c-sys" min="0" max="8000" step="50" value="4000"><span id="v-sys"></span></div>
+  <div class="slider"><label for="c-cores">Online CPUs</label><input type="range" id="c-cores" min="1" max="16" step="1" value="4"><span id="v-cores"></span></div>
+  <p class="mono" id="c-formula" style="font-family: ui-monospace, Menlo, monospace"></p>
+  <div class="bar" id="c-bar"><div></div></div>
+  <p><span class="big" id="c-result"></span> <span class="hint" id="c-note"></span></p>
+</div>
+
+<!-- ============================================================ -->
+<h2>6. The reconnect backoff</h2>
+<p>
+  <code>ReconnectPolicy</code> holds the numbers. The first wait is 1&nbsp;s. Each failed attempt doubles the wait,
+  up to 30&nbsp;s, and adds a random jitter of up to 500&nbsp;ms, so the two monitors don't retry in step. After 10
+  failed attempts in a row (<code>CanRetry</code> is false at 11) the monitor gives up and reports <code>Failed</code>.
+  This is the worst case: Docker stays down after a working stream dropped.
+</p>
+<div class="panel">
+  <div class="controls">
+    <button id="bo-roll" class="primary" aria-pressed="true">With jitter (draw again)</button>
+    <button id="bo-none" aria-pressed="false">No jitter</button>
+    <span class="hint" id="bo-total"></span>
+  </div>
+  <div class="bars" id="bo-bars"></div>
+  <p class="hint"><span class="pill shell">wait</span> min(previous × 2, 30&nbsp;s) <span class="pill data">+ jitter</span>; the bar's top band is the jitter added at that step (jitter added earlier is doubled with the rest).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2>7. Progress events</h2>
+<p>
+  The caller of <code>StartMonitoringAsync</code> passes an <code>Action&lt;DockerMonitorProgress&gt;</code>.
+  <code>DockerMonitorProgress</code> is a Dunet union; every case carries the container name, so the two monitors'
+  events can be told apart:
+</p>
+<div class="panel">
+<table>
+  <tr><th>Case</th><th>Data</th><th>When</th></tr>
+  <tr><td><code>MonitoringRequested</code></td><td>ContainerName</td><td>When StartMonitoringAsync accepts the request, once per container.</td></tr>
+  <tr><td><code>Connecting</code></td><td>ContainerName, Attempt</td><td>Before each attempt to open the stream (attempt 0 is the first).</td></tr>
+  <tr><td><code>Connected</code></td><td>ContainerName</td><td>The stream is open and delivered its first push.</td></tr>
+  <tr><td><code>SampleCollected</code></td><td>ContainerName, SampleCount</td><td>For every sample.</td></tr>
+  <tr><td><code>Disconnected</code></td><td>ContainerName, Failures, RetryIn</td><td>The stream dropped; the monitor retries after RetryIn.</td></tr>
+  <tr><td><code>Failed</code></td><td>ContainerName, Reason</td><td>The container wasn't found at the start, or the monitor gave up. Last event for that container.</td></tr>
+  <tr><td><code>MonitoringCompleted</code></td><td>ContainerName, SampleCount</td><td>The host stopped. Last event for that container.</td></tr>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2>8. Files</h2>
+<p>The project root holds what consumers use: <code>DockerMonitor</code>, the data it returns and the events it reports. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<div class="panel">
+<table>
+  <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
+  <tr><td><code>DockerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, runs every container's monitor, returns the samples.</td></tr>
+  <tr><td><code>Monitoring/ContainerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>One container: the loop (gather, call <code>ConnectionDecider.Decide</code>, carry out the actions), the first-sample signal, the samples.</td></tr>
+  <tr><td><code>Monitoring/ConnectionDecider.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>, one overload per state: the whole decision table of section 3.</td></tr>
+  <tr><td><code>Monitoring/ReconnectPolicy.cs</code></td><td><span class="pill pure">pure</span></td><td>Initial and maximum backoff, maximum jitter and attempts, <code>CanRetry</code>, <code>NextBackoff</code>.</td></tr>
+  <tr><td><code>Monitoring/ConnectionState.cs</code></td><td><span class="pill data">data</span></td><td>Union of the states the loop acts on: Starting, Connecting, Streaming, Reconnecting.</td></tr>
+  <tr><td><code>Monitoring/Resolution.cs</code>, <code>ConnectAttempt.cs</code>, <code>StreamRead.cs</code>, <code>ReconnectWait.cs</code></td><td><span class="pill data">data</span></td><td>The observation unions, one per state.</td></tr>
+  <tr><td><code>Monitoring/MonitorStep.cs</code></td><td><span class="pill data">data</span></td><td>Union of what <code>Decide</code> returns: KeepMonitoring (next state, actions) or StopMonitoring (actions).</td></tr>
+  <tr><td><code>Monitoring/MonitorAction.cs</code></td><td><span class="pill data">data</span></td><td>Union of the effects the shell carries out: RecordSample, Report, SignalFirstSample, InvalidateContainerId, and four log actions.</td></tr>
+  <tr><td><code>Stats/DockerStatsClient.cs</code></td><td><span class="pill shell">shell</span></td><td>The Docker client and the container-ID cache: resolve a name, read a snapshot, stream metrics.</td></tr>
+  <tr><td><code>Stats/DockerStats.cs</code></td><td><span class="pill pure">pure</span></td><td>A Docker push to <code>DockerMetrics</code>, and the CPU formula.</td></tr>
+  <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>ContainerId</code>, <code>RabbitMqContainerName</code>, <code>PostgresContainerName</code>, <code>SampleCount</code>, <code>AttemptCount</code>. CPU percentage and memory come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
+  <tr><td><code>DockerMonitorProgress.cs</code></td><td><span class="pill data">data</span></td><td>Union of the progress events in section 7.</td></tr>
+  <tr><td><code>DockerMetrics.cs</code></td><td><span class="pill data">data</span></td><td>Record: one sample, as consumers receive it.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddDockerMonitoring(rabbitMq, postgres)</code>: registers the client, the monitor as a singleton and as a hosted service.</td></tr>
+</table>
+</div>
+<p class="hint">The pure functions have unit tests in <code>PerformanceTester.DockerMonitoring.Tests</code>; the shell is covered by
+the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL containers.</p>
+
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- The decision table, mirrored from ConnectionDecider and ReconnectPolicy ----
+  const INITIAL = 1, MAX_BACKOFF = 30, MAX_JITTER = 0.5, MAX_ATTEMPTS = 10;
+  const canRetry = failures => failures <= MAX_ATTEMPTS;
+  const nextBackoff = (current, jitter) => Math.min(current * 2, MAX_BACKOFF) + jitter;
+  const s = x => x.toFixed(2).replace(/\.?0+$/, "") + " s";
+
+  const keep = (state, actions) => ({ keep: true, state, actions });
+  const stop = actions => ({ keep: false, state: null, actions });
+  const report = text => ({ kind: "report", text });
+  const act = text => ({ kind: "act", text });
+  const completed = samples => stop([report(`MonitoringCompleted(${samples})`)]);
+
+  function disconnect(id, failures, backoff, samples, error) {
+    if (!canRetry(failures)) {
+      return stop([act(`LogGaveUp(${failures})`), report(`Failed("Connection failed permanently after ${failures} attempts")`)]);
+    }
+    return keep({ kind: "reconnecting", id, failures, backoff, samples },
+      [act("InvalidateContainerId"), act(`LogDisconnected(${error ? "error" : "ended"}, ${failures}, ${s(backoff)})`),
+       report(`Disconnected(${failures}, retry in ${s(backoff)})`)]);
+  }
+
+  function decide(state, obs) {
+    if (obs.kind === "cancelled") {
+      return completed(state.samples ?? 0);
+    }
+    switch (state.kind) {
+      case "starting":
+        return obs.kind === "resolved"
+          ? keep({ kind: "connecting", id: obs.id, failures: 0, backoff: INITIAL, samples: 0 }, [report("Connecting(0)")])
+          : stop([act(`LogResolveFailed("${obs.error}")`), report(`Failed("Failed to resolve container: ${obs.error}")`)]);
+      case "connecting": {
+        if (obs.kind === "dropped") {
+          return disconnect(state.id, state.failures + 1, state.backoff, state.samples, obs.error);
+        }
+        const count = state.samples + 1;
+        const actions = [report("Connected"), act(`RecordSample(${obs.metrics})`), report(`SampleCollected(${count})`)];
+        if (state.samples === 0) {
+          actions.push(act("SignalFirstSample"));
+        }
+        return keep({ kind: "streaming", id: state.id, samples: count }, actions);
+      }
+      case "streaming": {
+        if (obs.kind === "dropped") {
+          return disconnect(state.id, 1, INITIAL, state.samples, obs.error);
+        }
+        const count = state.samples + 1;
+        return keep({ ...state, samples: count }, [act(`RecordSample(${obs.metrics})`), report(`SampleCollected(${count})`)]);
+      }
+      case "reconnecting": {
+        const id = obs.id ?? state.id;
+        const actions = [report(`Connecting(${state.failures})`)];
+        if (obs.id === null) {
+          actions.unshift(act("LogContainerNotFoundOnReconnect"));
+        }
+        return keep({ kind: "connecting", id, failures: state.failures, backoff: nextBackoff(state.backoff, obs.jitter), samples: state.samples }, actions);
+      }
+    }
+    throw new Error("unknown state");
+  }
+
+  function describeState(st) {
+    if (!st) {
+      return "–";
+    }
+    switch (st.kind) {
+      case "starting": return "Starting";
+      case "connecting": return `Connecting(${st.id}, failures ${st.failures}, backoff ${s(st.backoff)}, samples ${st.samples})`;
+      case "streaming": return `Streaming(${st.id}, stream, samples ${st.samples})`;
+      case "reconnecting": return `Reconnecting(${st.id}, failures ${st.failures}, backoff ${s(st.backoff)}, samples ${st.samples})`;
+    }
+    return "";
+  }
+
+  // ---- Section 3: clickable decision table ----
+  const rows = [
+    { label: "Starting", state: { kind: "starting" }, obs: [
+      ["Resolved(a1f3)", { kind: "resolved", id: "a1f3" }],
+      ["NotFound", { kind: "notFound", error: "No such container" }],
+      ["Cancelled", { kind: "cancelled" }]] },
+    { label: "Connecting (first time)", state: { kind: "connecting", id: "a1f3", failures: 0, backoff: 1, samples: 0 }, obs: [
+      ["Connected", { kind: "connected", metrics: "12.5%, 140 MB" }],
+      ["Dropped", { kind: "dropped", error: true }],
+      ["Cancelled", { kind: "cancelled" }]] },
+    { label: "Connecting (2 failures, 5 samples)", state: { kind: "connecting", id: "a1f3", failures: 2, backoff: 4.3, samples: 5 }, obs: [
+      ["Connected", { kind: "connected", metrics: "9.1%, 141 MB" }],
+      ["Dropped", { kind: "dropped", error: true }],
+      ["Cancelled", { kind: "cancelled" }]] },
+    { label: "Connecting (10 failures)", state: { kind: "connecting", id: "a1f3", failures: 10, backoff: 30.4, samples: 5 }, obs: [
+      ["Connected", { kind: "connected", metrics: "9.1%, 141 MB" }],
+      ["Dropped", { kind: "dropped", error: true }],
+      ["Cancelled", { kind: "cancelled" }]] },
+    { label: "Streaming (5 samples)", state: { kind: "streaming", id: "a1f3", samples: 5 }, obs: [
+      ["Received", { kind: "received", metrics: "14.0%, 142 MB" }],
+      ["Dropped", { kind: "dropped", error: false }],
+      ["Cancelled", { kind: "cancelled" }]] },
+    { label: "Reconnecting (1 failure)", state: { kind: "reconnecting", id: "a1f3", failures: 1, backoff: 1, samples: 5 }, obs: [
+      ["Elapsed(found b7c2)", { kind: "elapsed", id: "b7c2", jitter: 0.12 }],
+      ["Elapsed(not found)", { kind: "elapsed", id: null, jitter: 0.12 }],
+      ["Cancelled", { kind: "cancelled" }]] },
+  ];
+  const dt = $("dt");
+  const dtOut = $("dt-out");
+  const highlight = (prefix, kind) => {
+    for (const k of ["starting", "connecting", "streaming", "reconnecting", "stop"]) {
+      const g = $(prefix + k);
+      g.classList.toggle("on", k === kind);
+    }
+  };
+  function showDecision(td, row, obs) {
+    dt.querySelectorAll("td.obs").forEach(c => c.classList.remove("sel"));
+    td.classList.add("sel");
+    const step = decide(row.state, obs[1]);
+    const lines = step.actions.map(a => `<p>${a.kind === "report" ? '<span class="pill shell">report</span>' : '<span class="pill data">action</span>'} <code>${a.text}</code></p>`).join("");
+    dtOut.innerHTML =
+      `<p><strong>${row.label}</strong> + <strong>${obs[0]}</strong> → ` +
+      (step.keep ? `<span class="pill pure">KeepMonitoring</span> <code>${describeState(step.state)}</code>` : '<span class="pill bad">StopMonitoring</span>') + "</p>" + lines;
+    highlight("sm-", step.keep ? step.state.kind : "stop");
+  }
+  for (const row of rows) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<th>${row.label}</th>`;
+    for (const obs of row.obs) {
+      const td = document.createElement("td");
+      td.className = "obs";
+      td.tabIndex = 0;
+      td.textContent = obs[0];
+      td.addEventListener("click", () => showDecision(td, row, obs));
+      td.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showDecision(td, row, obs); } });
+      tr.appendChild(td);
+    }
+    dt.appendChild(tr);
+  }
+  showDecision(dt.querySelector("td.obs"), rows[0], rows[0].obs[0]);
+
+  // ---- Section 4: simulation ----
+  const log = $("sim-log");
+  const queue = $("sim-queue");
+  let world, state, timer, playing, stopped, waitLeft;
+  const newId = () => Math.random().toString(16).slice(2, 6);
+  const write = (cls, text) => {
+    const div = document.createElement("div");
+    div.className = cls;
+    div.textContent = text;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  };
+  const renderWorld = () => {
+    $("sim-world").innerHTML =
+      `<span>Docker: <b>${world.dockerUp ? "up" : "down"}</b></span>` +
+      `<span>Container ID: <b>${world.dockerUp ? world.id : "–"}</b></span>` +
+      `<span>Cached ID: <b>${world.cached ?? "–"}</b></span>` +
+      `<span>Host: <b>${world.cancelled ? "stopping" : "running"}</b></span>`;
+    $("sim-down").textContent = world.dockerUp ? "Docker goes down" : "Docker comes back";
+  };
+  const renderState = () => {
+    highlight("ss-", stopped ? "stop" : state.kind);
+    $("ss-record").textContent = stopped ? "– (the loop ended)" : describeState(state);
+    $("ss-wait").textContent = !stopped && state.kind === "reconnecting" ? `waiting ${s(state.backoff)} before resolving again` : "";
+  };
+  function reset() {
+    clearTimeout(timer);
+    world = { dockerUp: true, id: newId(), cached: null, dropNext: false, cancelled: false };
+    state = { kind: "starting" };
+    playing = false;
+    stopped = false;
+    log.innerHTML = "";
+    queue.innerHTML = "";
+    $("sim-play").textContent = "▶ Run";
+    write("ev", "report MonitoringRequested");
+    renderWorld();
+    renderState();
+    updateButtons();
+  }
+  function updateButtons() {
+    for (const id of ["sim-step", "sim-play", "sim-drop", "sim-restart", "sim-down", "sim-cancel"]) {
+      $(id).disabled = stopped;
+    }
+  }
+  function resolve() {
+    if (!world.dockerUp) {
+      return null;
+    }
+    world.cached = world.id;
+    return world.id;
+  }
+  function observe() {
+    if (world.cancelled) {
+      return { kind: "cancelled" };
+    }
+    const metrics = () => `${(8 + Math.random() * 10).toFixed(1)}%, ${(138 + Math.random() * 6).toFixed(0)} MB`;
+    switch (state.kind) {
+      case "starting": {
+        const id = resolve();
+        return id ? { kind: "resolved", id } : { kind: "notFound", error: "Docker unreachable" };
+      }
+      case "connecting":
+        return world.dockerUp && state.id === world.id ? { kind: "connected", metrics: metrics() } : { kind: "dropped", error: true };
+      case "streaming":
+        if (world.dropNext || !world.dockerUp || state.id !== world.id) {
+          world.dropNext = false;
+          return { kind: "dropped", error: !world.dockerUp };
+        }
+        return { kind: "received", metrics: metrics() };
+      case "reconnecting": {
+        const id = resolve();
+        const jitter = Math.round(Math.random() * MAX_JITTER * 100) / 100;
+        return { kind: "elapsed", id, jitter };
+      }
+    }
+    return null;
+  }
+  function step() {
+    if (stopped) {
+      return;
+    }
+    const from = state.kind;
+    const obs = observe();
+    const label = obs.kind === "resolved" ? `Resolved(${obs.id})`
+      : obs.kind === "notFound" ? `NotFound("${obs.error}")`
+      : obs.kind === "connected" ? "Connected(stream, first)"
+      : obs.kind === "received" ? "Received"
+      : obs.kind === "dropped" ? `Dropped(${obs.error ? "error" : "none"})`
+      : obs.kind === "elapsed" ? `Elapsed(${obs.id ?? "None"}, jitter ${s(obs.jitter)})`
+      : "Cancelled";
+    write("muted", `gather  ${from} → ${label}`);
+    const result = decide(state, obs);
+    write("pure", `decide  ${result.keep ? "KeepMonitoring → " + result.state.kind : "StopMonitoring"}`);
+    for (const a of result.actions) {
+      if (a.kind === "report") {
+        write(a.text.startsWith("Failed") ? "bad" : "ev", `act     report ${a.text}`);
+      } else {
+        write("muted", `act     ${a.text}`);
+      }
+      if (a.text.startsWith("RecordSample")) {
+        const div = document.createElement("div");
+        div.className = "sample";
+        div.textContent = a.text.slice(13, -1).replace(", ", "\n");
+        queue.appendChild(div);
+        queue.scrollLeft = queue.scrollWidth;
+      }
+      if (a.text === "InvalidateContainerId") {
+        world.cached = null;
+      }
+    }
+    if (result.keep) {
+      state = result.state;
+    } else {
+      stopped = true;
+      playing = false;
+      $("sim-play").textContent = "▶ Run";
+    }
+    renderWorld();
+    renderState();
+    updateButtons();
+  }
+  function delay() {
+    if (state.kind === "reconnecting") {
+      return Math.min(state.backoff * 100, 3000) + 300;
+    }
+    return reduceMotion ? 900 : 650;
+  }
+  function loop() {
+    if (!playing) {
+      return;
+    }
+    step();
+    if (playing) {
+      timer = setTimeout(loop, delay());
+    }
+  }
+  $("sim-play").addEventListener("click", () => {
+    playing = !playing;
+    $("sim-play").textContent = playing ? "❚❚ Pause" : "▶ Run";
+    clearTimeout(timer);
+    if (playing) {
+      loop();
+    }
+  });
+  $("sim-step").addEventListener("click", () => { playing = false; clearTimeout(timer); $("sim-play").textContent = "▶ Run"; step(); });
+  $("sim-drop").addEventListener("click", () => { world.dropNext = true; write("bad", "world   the stream drops (container still running)"); });
+  $("sim-restart").addEventListener("click", () => { world.id = newId(); write("bad", `world   container restarted with a new ID: ${world.id}`); renderWorld(); });
+  $("sim-down").addEventListener("click", () => {
+    world.dockerUp = !world.dockerUp;
+    write("bad", world.dockerUp ? "world   Docker is back" : "world   Docker goes down");
+    renderWorld();
+  });
+  $("sim-cancel").addEventListener("click", () => { world.cancelled = true; write("bad", "world   the host is stopping"); renderWorld(); });
+  $("sim-reset").addEventListener("click", reset);
+  reset();
+
+  // ---- Section 5: CPU formula ----
+  function cpu() {
+    const used = +$("c-cpu").value, sys = +$("c-sys").value, cores = +$("c-cores").value;
+    $("v-cpu").textContent = `${used} ms`;
+    $("v-sys").textContent = `${sys} ms`;
+    $("v-cores").textContent = cores;
+    const valid = used > 0 && sys > 0;
+    const pct = valid ? Math.round(used / sys * cores * 100 * 100) / 100 : 0;
+    $("c-formula").textContent = valid
+      ? `(${used} / ${sys}) × ${cores} × 100 = ${pct}%`
+      : "a delta is 0 → 0%";
+    $("c-result").textContent = `${pct}%`;
+    const max = cores * 100;
+    $("c-bar").firstElementChild.style.width = `${Math.min(pct / max, 1) * 100}%`;
+    $("c-note").textContent = pct > max
+      ? "more than all cores: the readings are inconsistent (the container can't use more than the machine)"
+      : `of ${max}% (all ${cores} cores); ${(pct / 100).toFixed(2)} cores busy`;
+  }
+  for (const id of ["c-cpu", "c-sys", "c-cores"]) {
+    $(id).addEventListener("input", cpu);
+  }
+  cpu();
+
+  // ---- Section 6: backoff ----
+  function backoff(withJitter) {
+    $("bo-roll").classList.toggle("primary", withJitter);
+    $("bo-roll").setAttribute("aria-pressed", String(withJitter));
+    $("bo-none").classList.toggle("primary", !withJitter);
+    $("bo-none").setAttribute("aria-pressed", String(!withJitter));
+    const bars = $("bo-bars");
+    bars.innerHTML = "";
+    let wait = INITIAL, total = 0;
+    const waits = [{ wait, jitter: 0 }];
+    for (let failures = 2; failures <= MAX_ATTEMPTS; failures++) {
+      const jitter = withJitter ? Math.random() * MAX_JITTER : 0;
+      wait = nextBackoff(wait, jitter);
+      waits.push({ wait, jitter });
+    }
+    const top = Math.max(...waits.map(w => w.wait));
+    waits.forEach((w, i) => {
+      total += w.wait;
+      const col = document.createElement("div");
+      const height = w.wait / top * 100;
+      col.innerHTML = `<span class="val">${w.wait.toFixed(1)}s</span><div class="b" style="height:0%"><div class="j" style="height:${w.jitter / w.wait * 100}%"></div></div><span class="lbl">#${i + 1}</span>`;
+      bars.appendChild(col);
+      const b = col.querySelector(".b");
+      if (reduceMotion) {
+        b.style.height = `${height}%`;
+      } else {
+        requestAnimationFrame(() => requestAnimationFrame(() => { b.style.height = `${height}%`; }));
+      }
+    });
+    const mode = withJitter ? "With random jitter" : "Without jitter";
+    $("bo-total").textContent = `${mode}: ${MAX_ATTEMPTS} waits, ${total.toFixed(1)} s in all, then Failed (attempt 11 is not allowed)`;
+  }
+  $("bo-roll").addEventListener("click", () => backoff(true));
+  $("bo-none").addEventListener("click", () => backoff(false));
+  backoff(true);
+})();
+</script>
+</body>
+</html>

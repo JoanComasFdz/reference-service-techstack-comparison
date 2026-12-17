@@ -158,7 +158,7 @@ var result = await TestOrchestrationModule.RunTestAsync(deps, config, progress, 
 - `IEventPublisher` - CloudEvents publishing
 - `IEventConsumer` - Event consumption with tracking
 - `IMetricsCollector` - Throughput sample collection
-- `WarmupDockerMonitors`, `StartDockerMonitoring`, `GetDockerMetrics` delegates - Container monitoring
+- `DockerMonitor` - Container monitoring (RabbitMQ and PostgreSQL)
 - `IApiLoadTester` - k6-based API load testing
 
 **Phase 3: Reporting**
@@ -267,21 +267,15 @@ await _host.StopAsync();  // Stops all BackgroundServices
 - Prevents metric collection gaps
 - Matches test phase boundaries
 
-### Keyed Services for Docker Monitors
+### One Docker Monitor for Both Containers
 
-Uses .NET 8+ keyed services for container monitoring:
+`DockerMonitor` watches the RabbitMQ and PostgreSQL containers; metrics are read per container:
 
 ```csharp
-var getDockerMetrics = services.GetRequiredService<GetDockerMetrics>();
-// getDockerMetrics(config.RabbitMqContainerName)
-// getDockerMetrics(config.PostgresContainerName)
+var dockerMonitor = services.GetRequiredService<DockerMonitor>();
+// dockerMonitor.GetMetrics(config.RabbitMqContainerName)
+// dockerMonitor.GetMetrics(config.PostgresContainerName)
 ```
-
-**Why?**
-- Same interface, different instances
-- Type-safe dependency resolution
-- Clear intent in constructor
-- Better than named/qualified dependencies
 
 ### TestResult → TestReport Transformation
 
@@ -414,11 +408,11 @@ var metrics = processMonitor.GetMetrics();
 ### Phase 2: Docker Monitoring
 
 ```csharp
-// Registered by AddOrchestration with keyed services
-var getDockerMetrics = services.GetRequiredService<GetDockerMetrics>()
+// Registered by AddOrchestration (AddDockerMonitoring)
+var dockerMonitor = services.GetRequiredService<DockerMonitor>();
 
 // Collect metrics after test
-var metrics = rabbitMqMonitor.GetCollectedMetrics();
+var metrics = dockerMonitor.GetMetrics(config.RabbitMqContainerName);
 // Returns: IReadOnlyCollection<DockerMetrics>
 ```
 

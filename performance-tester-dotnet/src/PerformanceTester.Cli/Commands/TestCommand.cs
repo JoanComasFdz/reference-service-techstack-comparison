@@ -139,10 +139,10 @@ public static class TestCommand
                 from WarmupInactivityTimeout in InactivityTimeout.Create(parseResult.GetValue(warmupInactivityTimeoutOption)!)
                 from ResultsFolder in ResultsOutputFolder.Create(parseResult.GetValue(resultsFolderOption)!)
                 from RabbitMqContainer in parseResult.GetValue(rabbitMqContainerOption) is { } rabbitMqContainer
-                    ? RabbitMqContainerName.Create(rabbitMqContainer)
+                    ? RabbitMqContainerName.Parse(rabbitMqContainer)
                     : new Result<RabbitMqContainerName, string>.Success(appConfig.RabbitMqContainerName)
                 from PostgresContainer in parseResult.GetValue(postgresContainerOption) is { } postgresContainer
-                    ? PostgresContainerName.Create(postgresContainer)
+                    ? PostgresContainerName.Parse(postgresContainer)
                     : new Result<PostgresContainerName, string>.Success(appConfig.PostgresContainerName)
                 from MaxConsecutiveApiFailures in MaxConsecutiveFailures.Create(parseResult.GetValue(maxConsecutiveApiFailuresOption))
                 select new TestConfiguration(
