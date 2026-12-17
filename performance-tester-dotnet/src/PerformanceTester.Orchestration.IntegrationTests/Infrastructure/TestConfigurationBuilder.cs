@@ -105,35 +105,43 @@ public class TestConfigurationBuilder
         return this;
     }
 
+    /// <summary>
+    /// Parses every value into its value object, as the CLI does: the first invalid one throws, with its reason.
+    /// </summary>
     public TestConfiguration Build()
     {
-        var rabbitMqContainerName = RabbitMqContainerName.Parse(_rabbitMqContainerName).OrThrow();
-        var postgresContainerName = PostgresContainerName.Parse(_postgresContainerName).OrThrow();
-        var eventCount = EventCount.Create(_eventCount).OrThrow();
-        var apiDuration = ApiDuration.Parse(Seconds(_apiDuration)).OrThrow();
-        var apiWorkers = WorkerCount.Parse(_apiWorkers).OrThrow();
-        var servicePort = Port.Create(_servicePort).OrThrow();
-        var databaseName = DatabaseName.Create(_databaseName).OrThrow();
-        var inactivityTimeout = InactivityTimeout.Parse(Seconds(_inactivityTimeout)).OrThrow();
-        var warmupEventCount = WarmupEventsCount.Parse(_warmupEventCount).OrThrow();
-        var warmupApiCallCount = WarmupApiCallsCount.Parse(_warmupApiCallCount).OrThrow();
-        var warmupInactivityTimeout = InactivityTimeout.Parse(Seconds(_warmupInactivityTimeout)).OrThrow();
-        var resultsFolder = ResultsOutputFolder.Create(_resultsFolder).OrThrow();
-        var maxConsecutiveApiFailures = MaxConsecutiveFailures.Parse(_maxConsecutiveApiFailures).OrThrow();
-        return new TestConfiguration(
-            EventCount: eventCount,
-            ApiDuration: apiDuration,
-            ApiWorkers: apiWorkers,
-            ServicePort: servicePort,
-            DatabaseName: databaseName,
-            InactivityTimeout: inactivityTimeout,
-            WarmupEventCount: warmupEventCount,
-            WarmupApiCallCount: warmupApiCallCount,
-            WarmupInactivityTimeout: warmupInactivityTimeout,
-            ResultsFolder: resultsFolder,
-            RabbitMqContainerName: rabbitMqContainerName,
-            PostgresContainerName: postgresContainerName,
-            MaxConsecutiveApiFailures: maxConsecutiveApiFailures);
+        var apiDurationText = Seconds(_apiDuration);
+        var inactivityTimeoutText = Seconds(_inactivityTimeout);
+        var warmupInactivityTimeoutText = Seconds(_warmupInactivityTimeout);
+        var configuration =
+            from eventCount in EventCount.Create(_eventCount)
+            from apiDuration in ApiDuration.Parse(apiDurationText)
+            from apiWorkers in WorkerCount.Parse(_apiWorkers)
+            from servicePort in Port.Create(_servicePort)
+            from warmupEventCount in WarmupEventsCount.Parse(_warmupEventCount)
+            from warmupApiCallCount in WarmupApiCallsCount.Parse(_warmupApiCallCount)
+            from databaseName in DatabaseName.Create(_databaseName)
+            from resultsFolder in ResultsOutputFolder.Create(_resultsFolder)
+            from rabbitMqContainerName in RabbitMqContainerName.Parse(_rabbitMqContainerName)
+            from postgresContainerName in PostgresContainerName.Parse(_postgresContainerName)
+            from inactivityTimeout in InactivityTimeout.Parse(inactivityTimeoutText)
+            from warmupInactivityTimeout in InactivityTimeout.Parse(warmupInactivityTimeoutText)
+            from maxConsecutiveApiFailures in MaxConsecutiveFailures.Parse(_maxConsecutiveApiFailures)
+            select new TestConfiguration(
+                eventCount,
+                apiDuration,
+                apiWorkers,
+                servicePort,
+                warmupEventCount,
+                warmupApiCallCount,
+                databaseName,
+                resultsFolder,
+                rabbitMqContainerName,
+                postgresContainerName,
+                inactivityTimeout,
+                warmupInactivityTimeout,
+                maxConsecutiveApiFailures);
+        return configuration.OrThrow();
     }
 
     /// <summary>The duration as the CLI takes it, in whole seconds (<c>30s</c>).</summary>
