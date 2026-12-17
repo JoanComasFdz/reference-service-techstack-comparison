@@ -40,6 +40,11 @@ public sealed class Reporting : IDisposable
     /// </summary>
     public TestReportLoader TestReportLoader { get; private set; } = null!;
 
+    /// <summary>
+    /// Draws charts.
+    /// </summary>
+    public ChartGenerator ChartGenerator { get; private set; } = null!;
+
     public Reporting(ITestOutputHelper? output = null)
     {
         var builder = Host.CreateApplicationBuilder();
@@ -65,6 +70,7 @@ public sealed class Reporting : IDisposable
         ReportGenerator = _host.Services.GetRequiredService<ReportGenerator>();
         ComparisonReportGenerator = _host.Services.GetRequiredService<ComparisonReportGenerator>();
         TestReportLoader = _host.Services.GetRequiredService<TestReportLoader>();
+        ChartGenerator = _host.Services.GetRequiredService<ChartGenerator>();
     }
 
     public void Dispose()

@@ -1,6 +1,6 @@
 using ScottPlot;
 
-namespace PerformanceTester.Reporting.ChartGeneration;
+namespace PerformanceTester.Reporting.Charts;
 
 /// <summary>
 /// Defines the exact color palette used for performance metrics charts.

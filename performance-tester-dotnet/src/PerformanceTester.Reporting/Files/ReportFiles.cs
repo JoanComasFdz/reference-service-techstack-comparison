@@ -77,8 +77,8 @@ internal static class ReportFiles
     }
 
     /// <summary>
-    /// The report read back from its main file and the supplementary files the comparison uses (the throughput and the
-    /// resource samples), or why it couldn't be.
+    /// The report read back from its main file and its supplementary files, or why it couldn't be. The throughput, process
+    /// and system files are needed; the container files are optional (a report without them has no container samples).
     /// </summary>
     /// <param name="mainName">The main file's name, for the failure.</param>
     /// <param name="mainJson">The main file.</param>
@@ -87,14 +87,20 @@ internal static class ReportFiles
         from main in Deserialize<TestReport>(mainName, mainJson)
         from events in Supplementary<EventsThroughputReportJson>(mainName, "events-throughput", supplementaryJson)
         from api in Supplementary<ApiThroughputReportJson>(mainName, "api-throughput", supplementaryJson)
-        from process in Supplementary<ProcessResourceMetricsReport>(mainName, "resource-metrics", supplementaryJson)
-        from system in Supplementary<SystemMetricsReport>(mainName, "system-metrics", supplementaryJson)
+        from process in Supplementary<ProcessResourceReportJson>(mainName, "resource-metrics", supplementaryJson)
+        from system in Supplementary<SystemMetricsReportJson>(mainName, "system-metrics", supplementaryJson)
+        from rabbitMq in OptionalContainer(mainName, "rabbitmq-metrics", supplementaryJson)
+        from postgres in OptionalContainer(mainName, "postgres-metrics", supplementaryJson)
         select main with
         {
             EventsThroughputSamples = events.Samples.Select(EventSample).ToArray(),
             ApiThroughputSamples = api.Samples.Select(ApiSample).ToArray(),
             ProcessResourceSamples = process.Samples,
             SystemResourceSamples = system.Samples,
+            RabbitMqResourceSamples = rabbitMq.Match(container => container.Value.Samples, none => []),
+            RabbitMqContainerInfo = rabbitMq.Match<ContainerInfo?>(container => container.Value.ContainerInfo, none => null),
+            PostgresResourceSamples = postgres.Match(container => container.Value.Samples, none => []),
+            PostgresContainerInfo = postgres.Match<ContainerInfo?>(container => container.Value.ContainerInfo, none => null),
         };
 
     // ---- Writing ----
@@ -348,6 +354,21 @@ internal static class ReportFiles
         return supplementaryJson.TryGetValue(suffix, out var json)
             ? Deserialize<T>(name, json)
             : new Result<T, string>.Failure($"{name} is missing");
+    }
+
+    private static Result<Option<ContainerMetricsReportJson>, string> OptionalContainer(
+        string mainName,
+        string suffix,
+        IReadOnlyDictionary<string, string> supplementaryJson)
+    {
+        if (!supplementaryJson.ContainsKey(suffix))
+        {
+            var none = new Option<ContainerMetricsReportJson>.None();
+            return new Result<Option<ContainerMetricsReportJson>, string>.Success(none);
+        }
+
+        return Supplementary<ContainerMetricsReportJson>(mainName, suffix, supplementaryJson)
+            .Select<ContainerMetricsReportJson, string, Option<ContainerMetricsReportJson>>(container => new Option<ContainerMetricsReportJson>.Some(container));
     }
 
     private static Result<T, string> Deserialize<T>(string name, string json)

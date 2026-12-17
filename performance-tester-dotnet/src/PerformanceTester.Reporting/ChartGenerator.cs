@@ -1,0 +1,52 @@
+using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
+using PerformanceTester.Reporting.Charts;
+using PerformanceTester.Reporting.ValueObjects;
+
+namespace PerformanceTester.Reporting;
+
+/// <summary>
+/// Draws a test's chart from its report and writes it next to the report's files: five stacked panels (throughput, then
+/// the CPU and memory of the service, RabbitMQ, PostgreSQL and the machine), with the phases marked.
+/// </summary>
+/// <remarks>
+/// The chart is drawn from the report's samples, in memory; it doesn't read the report's files. A report read back with
+/// <see cref="TestReportLoader"/> draws the same chart.
+/// </remarks>
+public sealed class ChartGenerator
+{
+    private readonly ILogger<ChartGenerator> _logger;
+
+    internal ChartGenerator(ILogger<ChartGenerator> logger)
+    {
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Writes the chart of <paramref name="testReport"/> to <paramref name="outputFolder"/>, creating it if needed.
+    /// </summary>
+    /// <returns>The chart's path; a failure, with the reason, when it can't be written.</returns>
+    public async Task<Result<string, string>> GenerateChartAsync(
+        ResultsOutputFolder outputFolder,
+        TestReport testReport,
+        CancellationToken cancellationToken = default)
+    {
+        var config = ChartConfig.Default;
+        var chart = ChartContent.Build(testReport, config);
+        var plots = PanelDrawing.Draw(chart, config);
+        var png = ChartImage.Encode(plots, chart, config);
+        var fileName = ChartContent.FileName(testReport);
+        var path = Path.Combine(outputFolder.Value, fileName);
+        try
+        {
+            Directory.CreateDirectory(outputFolder.Value);
+            await File.WriteAllBytesAsync(path, png, cancellationToken);
+            _logger.LogInformation("Metrics chart saved to: {OutputPath}", path);
+            return new Result<string, string>.Success(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new Result<string, string>.Failure($"Couldn't write the chart to {outputFolder}: {ex.Message}");
+        }
+    }
+}

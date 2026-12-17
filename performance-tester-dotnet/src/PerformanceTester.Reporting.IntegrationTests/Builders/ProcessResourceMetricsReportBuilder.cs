@@ -1,5 +1,4 @@
 using PerformanceTester.Reporting;
-using PerformanceTester.Reporting.Files;
 
 namespace PerformanceTester.Reporting.IntegrationTests.Builders;
 
@@ -106,7 +105,7 @@ internal class ProcessResourceMetricsReportBuilder
     /// </summary>
     /// <returns>Complete ProcessResourceMetricsReport with samples and summaries</returns>
     /// <exception cref="InvalidOperationException">Thrown if neither mode is configured</exception>
-    public ProcessResourceMetricsReport Build()
+    public IReadOnlyList<ProcessResourceSample> Build()
     {
         // Determine which mode to use
         if (_targetAvgCpu.HasValue && _targetAvgMemory.HasValue)
@@ -126,7 +125,7 @@ internal class ProcessResourceMetricsReportBuilder
         }
     }
 
-    private ProcessResourceMetricsReport BuildPhaseBasedVariation()
+    private IReadOnlyList<ProcessResourceSample> BuildPhaseBasedVariation()
     {
         // Process resource metrics use 500ms sampling interval
         var samplingIntervalMs = 500;
@@ -161,10 +160,10 @@ internal class ProcessResourceMetricsReportBuilder
             });
         }
 
-        return CreateReportWithSummaries(samples, samplingIntervalMs);
+        return samples;
     }
 
-    private ProcessResourceMetricsReport BuildLinear()
+    private IReadOnlyList<ProcessResourceSample> BuildLinear()
     {
         // Process resource metrics use 500ms sampling interval
         var samplingIntervalMs = 500;
@@ -186,42 +185,6 @@ internal class ProcessResourceMetricsReportBuilder
             });
         }
 
-        return CreateReportWithSummaries(samples, samplingIntervalMs);
-    }
-
-    private ProcessResourceMetricsReport CreateReportWithSummaries(
-        List<ProcessResourceSample> samples,
-        int samplingIntervalMs)
-    {
-        // Calculate CPU summary statistics
-        var cpuValues = samples.Select(s => s.CpuPercent).ToList();
-        var cpuSummary = new ResourceSummary
-        {
-            Avg = Math.Round(cpuValues.Average(), 2),
-            Min = Math.Round(cpuValues.Min(), 2),
-            Max = Math.Round(cpuValues.Max(), 2),
-            Mode = (int)Math.Round(cpuValues.Average()),
-            Unit = "%"
-        };
-
-        // Calculate memory summary statistics
-        var ramValues = samples.Select(s => s.MemoryRssMb).ToList();
-        var memorySummary = new ResourceSummary
-        {
-            Avg = Math.Round(ramValues.Average(), 2),
-            Min = Math.Round(ramValues.Min(), 2),
-            Max = Math.Round(ramValues.Max(), 2),
-            Mode = (int)Math.Round(ramValues.Average()),
-            Unit = "MB"
-        };
-
-        return new ProcessResourceMetricsReport
-        {
-            TestDate = _baseTime,
-            SamplingIntervalMs = samplingIntervalMs,
-            Samples = samples,
-            CpuSummary = cpuSummary,
-            MemorySummary = memorySummary
-        };
+        return samples;
     }
 }
