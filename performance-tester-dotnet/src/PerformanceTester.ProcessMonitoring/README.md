@@ -2,6 +2,8 @@
 
 Samples the CPU, memory and thread count of the service under test while the event test runs.
 
+For an animated walkthrough of the lifecycle, one sampling tick, the CPU formula and the service-name rules, open [how-it-works.html](how-it-works.html) in a browser.
+
 ## Usage
 
 ```csharp
