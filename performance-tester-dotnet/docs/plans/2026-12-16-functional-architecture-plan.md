@@ -93,7 +93,7 @@ Rounds, in order (earlier answers shape later ones):
 | 1 | **The shell.** Does `ProcessMonitor` respect the sandwich, and are its try/catch blocks in the right place? | Done: the sampling loop is a state machine (pure `Sampler.Decide` returning actions), cancellation is a value, and only expected exceptions are caught. |
 | 2 | **Shared state in tests.** Is `ProcessMonitorProgressAwaiter` (a lock, a list, a dictionary of waiters) acceptable under the playbook, and what replaces it if not? | Done: one channel-based `ProgressRecorder<T>` in `IntegrationTesting` replaces the per-slice awaiters; wait conditions are pure queries. ProcessMonitoring uses it; DockerMonitoring, EventConsuming and Orchestration switch when they are migrated. |
 | 3 | **File organisation.** One flat folder, or folders by role (for example the public types in one folder)? | Done: the root holds the public API; everything else lives in folders named after a concept (`Sampling/`, `Naming/`), each a namespace. Done before round 2. |
-| 4 | **More value objects.** When does a primitive become a value object? Candidates in the pilot: processor count, sampling interval, CPU percentage, memory, thread count, service name. | To do |
+| 4 | **More value objects.** When does a primitive become a value object? Candidates in the pilot: processor count, sampling interval, CPU percentage, memory, thread count, service name. | Done: every primitive with a rule; `CpuPercent` and `MemoryMB` moved to `Infrastructure`; no `FromX` back doors (total operations, or `Parse(...).OrThrow()` where the source guarantees the rule); `Parse` for the pilot's value objects. |
 | 5 | **No inline construction as an argument.** For example `reportProgress(new ProcessMonitorProgress.MonitoringRequested(processId))` becomes a named value first, then the call. | To do |
 | 6 | **Partial application** (split from round 1). With a proper sandwich, are `Dependencies` records, `BuildDependencies` and lambdas that bind the `CancellationToken` still needed? ProcessMonitoring has none left, so this is decided as a rule and applied when the slices that have it are migrated (DockerMonitoring, Infrastructure, EventPublishing, Orchestration). It must be decided before step 3 resumes. | To do |
 
@@ -109,11 +109,11 @@ Each step is its own PR, with the build at zero warnings and all tests green. Ea
 4. **Infrastructure and EventPublishing.** Replace the boundary delegates with concrete classes.
 5. **EventConsuming, SystemMonitoring, ApiLoadTesting.** Replace the single-implementation interfaces with concrete classes.
 6. **Orchestration.** Add the missing combinators to `PerformanceTester.Functional`, then replace the phase classes with one railway.
-7. **Cross-cutting.** `Create` → `Parse`, remove the remaining guideline-number comments.
+7. **Cross-cutting.** `Create` → `Parse` everywhere, then remove `Create` and the protected `Create<T>` helpers from the base classes. Remove the remaining `FromX` factories as their slices are migrated (`CpuCount`, `CpuPercent` and `MemoryMB` already have only `Parse`). Fix `NonNegativeInt` / `NonNegativeDouble` arithmetic: its operators clamp at zero (`5 - 7` becomes `0`), which hides bugs, and return the base type, so a `SampleCount` loses its type after `+`. Remove the remaining guideline-number comments.
 8. **Enforcement.** Enable StyleCop SA1402 (all type kinds in `topLevelTypes`) and SA1649.
 
 About 28 integration-test lookups of delegates (`GetRequiredService<…Delegate>`) change along the way, in the step for the slice they belong to.
 
 ## Open questions
 
-- **Known-valid factories.** Value objects also have `FromInt` / `FromString`, which skip validation. The baseline says a value object is parsed where it enters and has a private constructor. Decide during step 7 whether these stay (for counts taken from a collection, for example) or go.
+- ~~**Known-valid factories.**~~ Decided in round 4: no `FromX` back doors. A value derived from a valid value comes from an operation that can't fail; a value whose source guarantees the rule uses `Parse(...).OrThrow()`. See [project-rules.md](../coding-guidelines/project-rules.md#value-objects).

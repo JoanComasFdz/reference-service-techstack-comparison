@@ -30,7 +30,7 @@ internal static class TestReportBuilder
         var totalDuration = testResult.TestEndTime - testResult.TestStartTime;
 
         // Get process name from first sample
-        var serviceName = processMetrics.FirstOrDefault()?.ProcessName ?? "unknown";
+        var serviceName = processMetrics.FirstOrDefault()?.ProcessName.Value ?? "unknown";
 
         // Calculate elapsed times from test start
         var testStartTime = testResult.TestStartTime;
@@ -47,9 +47,9 @@ internal static class TestReportBuilder
         {
             Timestamp = m.Timestamp.UtcDateTime,
             ElapsedSeconds = (m.Timestamp - testStartTime).TotalSeconds,
-            CpuPercent = m.CpuPercent,
-            MemoryRssMb = m.MemoryMB,
-            Threads = m.ThreadCount
+            CpuPercent = m.CpuPercent.Value,
+            MemoryRssMb = m.MemoryMB.Value,
+            Threads = m.ThreadCount.Value
         }).ToList();
 
         var rabbitMqResourceSamples = rabbitMqMetrics.Select(m => new ContainerResourceSample

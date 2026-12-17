@@ -83,7 +83,8 @@ internal static class EventTestPhaseModule
         var startDockerMonitoring = services.GetRequiredService<DockerMonitoring.StartDockerMonitoringDelegate>();
 
         return new Dependencies(
-            SystemCpuCount: CpuCount.FromInt(systemMonitor.CpuCount),
+            // The system monitor reports Environment.ProcessorCount, which is always at least 1.
+            SystemCpuCount: CpuCount.Parse(systemMonitor.CpuCount).OrThrow(),
             SystemIsWsl2: systemMonitor.IsWsl2,
             ClearSamples: metricsCollector.ClearSamples,
             StartProcessMonitoring: (pid, progress) => processMonitor.StartMonitoringAsync(pid, progress, ct),

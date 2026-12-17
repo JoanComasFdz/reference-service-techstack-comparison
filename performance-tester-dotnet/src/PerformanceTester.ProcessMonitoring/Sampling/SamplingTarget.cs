@@ -1,4 +1,5 @@
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.ProcessMonitoring.ValueObjects;
 
 namespace PerformanceTester.ProcessMonitoring.Sampling;
 
@@ -6,6 +7,6 @@ namespace PerformanceTester.ProcessMonitoring.Sampling;
 /// The facts about the monitored process that stay the same for the whole session.
 /// </summary>
 /// <param name="ProcessId">The process being monitored.</param>
-/// <param name="ProcessName">The service name found in its command line.</param>
-/// <param name="ProcessorCount">Number of processors on this machine, the ceiling for CPU usage.</param>
-internal sealed record SamplingTarget(ProcessId ProcessId, string ProcessName, int ProcessorCount);
+/// <param name="ServiceName">The service name found in its command line.</param>
+/// <param name="CpuCount">Number of processors on this machine, the ceiling for CPU usage.</param>
+internal sealed record SamplingTarget(ProcessId ProcessId, ServiceName ServiceName, CpuCount CpuCount);

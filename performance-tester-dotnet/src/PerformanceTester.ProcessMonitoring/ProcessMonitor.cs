@@ -5,7 +5,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
-using PerformanceTester.ProcessMonitoring.Naming;
 using PerformanceTester.ProcessMonitoring.Sampling;
 using PerformanceTester.ProcessMonitoring.ValueObjects;
 
@@ -22,20 +21,19 @@ namespace PerformanceTester.ProcessMonitoring;
 /// </remarks>
 public sealed class ProcessMonitor : BackgroundService
 {
-    private readonly TimeSpan _samplingInterval;
+    private readonly SamplingInterval _samplingInterval;
     private readonly ILogger<ProcessMonitor> _logger;
     private readonly TaskCompletionSource<MonitoringRequest> _request = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _firstSample = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private const double BytesPerMegabyte = 1024.0 * 1024.0;
+
     private readonly ConcurrentQueue<ProcessMetrics> _metrics = new();
 
     /// <summary>
     /// Creates a monitor that samples every <paramref name="samplingInterval"/>.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">When <paramref name="samplingInterval"/> is not positive.</exception>
-    public ProcessMonitor(TimeSpan samplingInterval, ILogger<ProcessMonitor> logger)
+    public ProcessMonitor(SamplingInterval samplingInterval, ILogger<ProcessMonitor> logger)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(samplingInterval, TimeSpan.Zero);
-
         _samplingInterval = samplingInterval;
         _logger = logger;
     }
@@ -104,7 +102,7 @@ public sealed class ProcessMonitor : BackgroundService
         {
             _firstSample.TrySetResult();
 
-            var count = SampleCount.FromInt(_metrics.Count);
+            var count = SampleCount.Parse(_metrics.Count).OrThrow();
             _logger.LogInformation("ProcessMonitor completed: {Count} samples collected", count);
             request.ReportProgress(new ProcessMonitorProgress.MonitoringStopped(request.ProcessId, count));
         }
@@ -117,11 +115,14 @@ public sealed class ProcessMonitor : BackgroundService
     private async Task SampleAsync(Process process, MonitoringRequest request, CancellationToken stoppingToken)
     {
         using var _ = process;
-        using var timer = new PeriodicTimer(_samplingInterval);
+        using var timer = new PeriodicTimer(_samplingInterval.Value);
 
         var commandLine = ReadCommandLine(request.ProcessId);
-        var processName = ServiceName.FromCommandLine(process.ProcessName, commandLine);
-        var target = new SamplingTarget(request.ProcessId, processName, Environment.ProcessorCount);
+        // The operating system never reports an empty process name, nor fewer than one processor.
+        var operatingSystemName = ServiceName.Parse(process.ProcessName).OrThrow();
+        var cpuCount = CpuCount.Parse(Environment.ProcessorCount).OrThrow();
+        var processName = ServiceName.FromCommandLine(operatingSystemName, commandLine);
+        var target = new SamplingTarget(request.ProcessId, processName, cpuCount);
         _logger.LogInformation("Monitoring process: {ProcessName} (PID: {ProcessId})", processName, request.ProcessId);
 
         SamplerStep step = new SamplerStep.KeepSampling(new SamplerState.Starting(), []);
@@ -228,7 +229,11 @@ public sealed class ProcessMonitor : BackgroundService
             process.Refresh();
             var cpu = new CpuSample(process.TotalProcessorTime, DateTimeOffset.UtcNow);
 
-            return new Observation.Running(cpu, process.WorkingSet64, process.Threads.Count);
+            // The operating system never reports negative memory or a negative thread count.
+            var memory = MemoryMB.Parse(process.WorkingSet64 / BytesPerMegabyte).OrThrow();
+            var threadCount = ThreadCount.Parse(process.Threads.Count).OrThrow();
+
+            return new Observation.Running(cpu, memory, threadCount);
         }
         catch (InvalidOperationException)
         {

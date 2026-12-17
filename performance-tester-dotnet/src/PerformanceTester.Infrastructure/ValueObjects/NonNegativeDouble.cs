@@ -18,14 +18,21 @@ public record NonNegativeDouble : IComparable<NonNegativeDouble>
     /// <inheritdoc/>
     public sealed override string ToString() => Value.ToString();
 
+
     /// <summary>
-    /// Creates a derived <typeparamref name="T"/> from a raw double.
-    /// Returns Failure if the value is negative.
+    /// The check shared by derived value objects' <c>Parse</c>.
     /// </summary>
-    protected static Result<T, string> Create<T>(double value, string displayName, Func<double, T> factory)
+    protected static Result<T, string> Parse<T>(double value, string displayName, Func<double, T> factory)
         where T : NonNegativeDouble => value >= 0
             ? new Result<T, string>.Success(factory(value))
             : new Result<T, string>.Failure($"{displayName} cannot be negative (got: {value})");
+
+    /// <summary>
+    /// Same as <c>Parse</c>, for the value objects not yet moved to it. Removed in step 7 of the functional
+    /// architecture plan.
+    /// </summary>
+    protected static Result<T, string> Create<T>(double value, string displayName, Func<double, T> factory)
+        where T : NonNegativeDouble => Parse(value, displayName, factory);
 
     /// <inheritdoc/>
     public int CompareTo(NonNegativeDouble? other) => other is null ? 1 : Value.CompareTo(other.Value);

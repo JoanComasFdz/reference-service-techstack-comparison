@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.ProcessMonitoring.ValueObjects;
 
 namespace PerformanceTester.ProcessMonitoring.Sampling;
@@ -20,8 +22,6 @@ namespace PerformanceTester.ProcessMonitoring.Sampling;
 /// </remarks>
 internal static class Sampler
 {
-    private const double BytesPerMegabyte = 1024.0 * 1024.0;
-
     /// <summary>
     /// Decides the next step from <paramref name="state"/> and <paramref name="observation"/>.
     /// </summary>
@@ -39,23 +39,27 @@ internal static class Sampler
         CpuSample previousCpu,
         SamplingTarget target)
     {
-        var cpuPercent = CpuUsage.CalculatePercent(previousCpu, reading.Cpu, target.ProcessorCount);
+        var cpuPercent = CpuUsage.CalculatePercent(previousCpu, reading.Cpu, target.CpuCount);
+
+        // Rounding a non-negative value keeps it non-negative.
+        var roundedCpu = CpuPercent.Parse(Math.Round(cpuPercent.Value, 2)).OrThrow();
+        var roundedMemory = MemoryMB.Parse(Math.Round(reading.Memory.Value, 2)).OrThrow();
 
         return new ProcessMetrics(
             Timestamp: reading.Cpu.Timestamp,
             ProcessId: target.ProcessId,
-            ProcessName: target.ProcessName,
-            CpuPercent: Math.Round(cpuPercent, 2),
-            MemoryMB: Math.Round(reading.WorkingSetBytes / BytesPerMegabyte, 2),
+            ProcessName: target.ServiceName,
+            CpuPercent: roundedCpu,
+            MemoryMB: roundedMemory,
             ThreadCount: reading.ThreadCount);
     }
 
     private static SamplerStep DecideStarting(Observation observation, SamplingTarget target) =>
         observation.Match<SamplerStep>(
             running => new SamplerStep.KeepSampling(
-                new SamplerState.Sampling(running.Cpu, SampleCount.FromInt(0)),
+                new SamplerState.Sampling(running.Cpu, SampleCount.Zero),
                 []),
-            exited => StopBecauseExited(target, SampleCount.FromInt(0)),
+            exited => StopBecauseExited(target, SampleCount.Zero),
             unreadable => new SamplerStep.StopSampling(
                 [new SamplerAction.LogReadFailed(target.ProcessId, unreadable.Error)]),
             cancelled => new SamplerStep.StopSampling([]));
@@ -78,7 +82,7 @@ internal static class Sampler
         SamplingTarget target)
     {
         var metrics = ToProcessMetrics(reading, state.PreviousCpu, target);
-        var count = SampleCount.FromInt(state.Count.Value + 1);
+        var count = state.Count.Next();
         var record = new SamplerAction.RecordSample(metrics);
         var reportSample = new SamplerAction.Report(
             new ProcessMonitorProgress.SampleCollected(target.ProcessId, count));

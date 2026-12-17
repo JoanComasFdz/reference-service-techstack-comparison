@@ -236,13 +236,18 @@ internal static class DockerStatsModule
             return new None();
         }
 
+        // CalculateCpuPercent returns 0 unless both deltas are positive, and memory usage is unsigned:
+        // neither can be negative.
+        var cpuPercent = CpuPercent.Parse(CalculateCpuPercent(stats)).OrThrow();
+        var memory = MemoryMB.Parse(Math.Round(memoryUsage / 1024.0 / 1024.0, 2)).OrThrow();
+
         return new Some(new DockerMetrics
         {
             Timestamp = timestamp,
             ContainerId = ContainerId.FromString(id),
             ContainerName = containerName,
-            CpuPercent = CpuPercent.FromDouble(CalculateCpuPercent(stats)),
-            MemoryMB = MemoryMB.FromDouble(Math.Round(memoryUsage / 1024.0 / 1024.0, 2))
+            CpuPercent = cpuPercent,
+            MemoryMB = memory
         });
     }
 
