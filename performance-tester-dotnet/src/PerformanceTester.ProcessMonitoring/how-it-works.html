@@ -103,6 +103,13 @@
   .timeline { position: relative; height: 140px; }
   .note { border-left: 3px solid var(--pure); padding: 4px 12px; background: var(--pure-bg); border-radius: 0 6px 6px 0; margin: 12px 0; }
   .note.warn { border-color: var(--data); background: var(--data-bg); }
+  pre.code { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--code-bg);
+    border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  table.dt td { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  table.dt td:hover, table.dt td:focus { background: var(--pure-bg); outline: none; }
+  table.dt td.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .dt-out { margin-top: 10px; min-height: 84px; }
+  .dt-out p { margin: 3px 0; }
 </style>
 </head>
 <body>
@@ -112,8 +119,8 @@
 <p class="lede">
   While the event test runs, <code>ProcessMonitor</code> measures the service under test every 500&nbsp;ms:
   how much CPU it used, how much memory it holds and how many threads it runs. This page walks through the
-  lifecycle, one sampling tick, the CPU formula and how the service name is found. The animations are
-  simulations written in this page; they do not run the real code.
+  lifecycle, the sampler state machine, one sampling step, the CPU formula and how the service name is found.
+  The animations are simulations written in this page; they do not run the real code.
 </p>
 
 <div class="legend">
@@ -128,8 +135,8 @@
 <p>
   The slice follows the <em>functional core, imperative shell</em> idea. <code>ProcessMonitor</code> is the shell:
   it is a hosted service, it talks to the operating system, keeps the collected samples and reports progress.
-  Every decision that needs no I/O (the CPU percentage, the shape of a sample, the service name) is a pure
-  static function that the shell calls with values.
+  Every decision is a pure static function that the shell calls with values: what to do after each observation
+  (<code>Sampler</code>), the CPU percentage (<code>CpuUsage</code>) and the service name (<code>ServiceName</code>).
 </p>
 
 <div class="panel">
@@ -152,7 +159,7 @@
   <rect class="box-pure" x="320" y="85" width="160" height="48" rx="6"></rect>
   <text x="400" y="114" text-anchor="middle">ServiceName</text>
   <rect class="box-pure" x="500" y="85" width="160" height="48" rx="6"></rect>
-  <text x="580" y="114" text-anchor="middle">Sampling</text>
+  <text x="580" y="114" text-anchor="middle">Sampler</text>
   <rect class="box-pure" x="500" y="150" width="160" height="48" rx="6"></rect>
   <text x="580" y="179" text-anchor="middle">CpuUsage</text>
   <path class="edge" d="M580,133 L580,148" marker-end="url(#arrow)"></path>
@@ -186,10 +193,10 @@
 <!-- ============================================================ -->
 <h2>2. Lifecycle</h2>
 <p>
-  The host starts <code>ProcessMonitor</code> before anyone knows which process to watch; Orchestration discovers
-  the PID first and then calls <code>StartMonitoringAsync</code>. From then on monitoring only moves forward:
-  it never goes back to an earlier stage and never retries. That is why it needs no explicit state machine
-  type (the project rules make an exception for forward-only processes). It is still useful to see it as states:
+  The host starts <code>ProcessMonitor</code> before anyone knows which process to watch. Orchestration discovers
+  the PID first and then calls <code>StartMonitoringAsync</code>. The outer lifecycle only moves forward: wait for
+  the request, open the process, sample, stop. Waiting and opening run once each, as plain code. Sampling is a loop
+  that repeats and waits for the timer, so it is a state machine of its own (section 3).
 </p>
 
 <div class="panel">
@@ -215,7 +222,7 @@
   <g class="state" id="s-sampling">
     <rect class="box-shell" x="510" y="90" width="180" height="70" rx="10"></rect>
     <text x="600" y="120" text-anchor="middle" style="font-weight:700">Sampling</text>
-    <text x="600" y="140" text-anchor="middle" class="small">one sample per tick</text>
+    <text x="600" y="140" text-anchor="middle" class="small">the sampler state machine</text>
   </g>
   <g class="state" id="s-stopped">
     <rect class="box-data" x="790" y="90" width="190" height="70" rx="10"></rect>
@@ -245,78 +252,153 @@
   released when monitoring stops, so the caller never waits forever. A second call is ignored with a warning.
 </p>
 
+<div class="note">
+  <strong>Cancellation is a value.</strong> When the host stops, .NET cancels by throwing
+  <code>OperationCanceledException</code>. The two waits in the shell (for the request, and for the next tick)
+  absorb that once, where they call the framework, and return a value instead: <code>None</code> for the request,
+  an <code>Observation.Cancelled</code> for the tick. The rest of the code never sees the exception.
+</div>
+
 <!-- ============================================================ -->
-<h2>3. One tick: gather, decide, act</h2>
+<h2>3. The sampler state machine</h2>
 <p>
-  Each tick of the <code>PeriodicTimer</code> is one <em>impureim sandwich</em>. The shell reads the process into a
-  <code>ProcessReading</code> union, matches on it, and only in the <code>Running</code> case calls the pure
-  functions. The CPU reading of one tick becomes the <code>previousCpu</code> of the next, so the CPU percentage
-  always covers exactly one interval. The very first reading, taken before the timer starts, is only a baseline.
+  The pure <code>Sampler.Decide(state, observation, target)</code> holds every decision of the loop. It returns a
+  <code>SamplerStep</code>: <code>KeepSampling</code> with the next state, or <code>StopSampling</code>, and in both
+  cases a list of <code>SamplerAction</code>s, descriptions of effects the shell carries out. Each state implies
+  the effect the shell performs to get the next observation: <code>Starting</code> reads the process right away (the
+  baseline), <code>Sampling</code> waits for the next tick first. Stopping isn't a state the loop acts on: when the
+  step says stop, the loop ends.
 </p>
+
+<div class="panel">
+<svg viewBox="0 0 1000 240" role="img" aria-label="Sampler state machine">
+  <g id="sm-starting">
+    <rect class="box-data" x="40" y="80" width="200" height="70" rx="10"></rect>
+    <text x="140" y="110" text-anchor="middle" style="font-weight:700">Starting</text>
+    <text x="140" y="130" text-anchor="middle" class="small">effect: read now</text>
+  </g>
+  <g id="sm-sampling">
+    <rect class="box-data" x="400" y="80" width="230" height="70" rx="10"></rect>
+    <text x="515" y="104" text-anchor="middle" style="font-weight:700">Sampling</text>
+    <text x="515" y="122" text-anchor="middle" class="small mono">(PreviousCpu, Count)</text>
+    <text x="515" y="140" text-anchor="middle" class="small">effect: wait for tick, then read</text>
+  </g>
+  <g id="sm-stop">
+    <rect class="box-bad" x="790" y="80" width="170" height="70" rx="10"></rect>
+    <text x="875" y="110" text-anchor="middle" style="font-weight:700">StopSampling</text>
+    <text x="875" y="130" text-anchor="middle" class="small">the loop ends</text>
+  </g>
+  <path class="edge" id="sm-e-start-run" d="M240,115 L398,115" marker-end="url(#arrow)"></path>
+  <text x="319" y="106" text-anchor="middle" class="small">Running</text>
+  <path class="edge" id="sm-e-loop" d="M470,80 C470,20 560,20 560,78" marker-end="url(#arrow)"></path>
+  <text x="515" y="30" text-anchor="middle" class="small">Running, Unreadable</text>
+  <path class="edge" id="sm-e-samp-stop" d="M630,115 L788,115" marker-end="url(#arrow)"></path>
+  <text x="709" y="106" text-anchor="middle" class="small">Exited, Cancelled</text>
+  <path class="edge" id="sm-e-start-stop" d="M140,150 C140,215 875,215 875,152" marker-end="url(#arrow)"></path>
+  <text x="500" y="232" text-anchor="middle" class="small">Exited, Unreadable, Cancelled</text>
+</svg>
+</div>
+
+<p>Click a cell to see what <code>Decide</code> returns for that state and observation:</p>
+<div class="panel">
+  <table class="dt" id="dt">
+    <tr><th>state ↓ · observation →</th><th>Running</th><th>Exited</th><th>Unreadable</th><th>Cancelled</th></tr>
+    <tr><th>Starting</th>
+      <td data-s="starting" data-o="running">keep → Sampling</td>
+      <td data-s="starting" data-o="exited">stop</td>
+      <td data-s="starting" data-o="unreadable">stop</td>
+      <td data-s="starting" data-o="cancelled">stop</td></tr>
+    <tr><th>Sampling (count 0)</th>
+      <td data-s="first" data-o="running">keep → Sampling</td>
+      <td data-s="first" data-o="exited">stop</td>
+      <td data-s="first" data-o="unreadable">keep, same state</td>
+      <td data-s="first" data-o="cancelled">stop</td></tr>
+    <tr><th>Sampling (count 3)</th>
+      <td data-s="later" data-o="running">keep → Sampling</td>
+      <td data-s="later" data-o="exited">stop</td>
+      <td data-s="later" data-o="unreadable">keep, same state</td>
+      <td data-s="later" data-o="cancelled">stop</td></tr>
+  </table>
+  <div id="dt-out" class="dt-out"></div>
+</div>
+
+<p class="hint">
+  Two cells look alike but decide differently. An unreadable process at <code>Starting</code> stops, because without a
+  baseline nothing can be measured and the error (access denied) would repeat. At <code>Sampling</code> it keeps the
+  same state, so the next sample is measured from the last good reading and covers the longer interval.
+</p>
+
+<!-- ============================================================ -->
+<h2>4. One step: gather, decide, act</h2>
+<p>
+  Each turn of the loop is one <em>impureim sandwich</em>. The shell <strong>gathers</strong> an
+  <code>Observation</code> (the effect the state implies), the pure <code>Sampler.Decide</code>
+  <strong>decides</strong>, and the shell <strong>acts</strong> by carrying out the returned actions in order.
+  The shell has no <code>if</code> about the process: every branch is in <code>Decide</code>.
+</p>
+<pre class="code">while (step is SamplerStep.KeepSampling keepSampling)
+{
+    var observation = await ObserveAsync(keepSampling.State, process, timer, stoppingToken);  // gather
+    step = Sampler.Decide(keepSampling.State, observation, target);                           // decide
+    var actions = step.Match(keep =&gt; keep.Actions, stop =&gt; stop.Actions);
+    CarryOut(actions, request);                                                               // act
+}</pre>
 
 <div class="panel">
   <div class="controls">
     <button id="sim-play" class="primary">▶ Run</button>
-    <button id="sim-step">Step one tick</button>
+    <button id="sim-step">Step</button>
     <button id="sim-unreadable">Next read fails</button>
     <button id="sim-load">Add CPU load</button>
     <button id="sim-kill">Kill the process</button>
+    <button id="sim-cancel">Stop the host</button>
     <button id="sim-reset">Reset</button>
   </div>
   <div class="grid2">
     <div>
-<svg viewBox="0 0 560 420" role="img" aria-label="Data flow of one tick">
-  <rect class="box-os" x="20" y="14" width="160" height="52" rx="8"></rect>
-  <text x="100" y="45" text-anchor="middle">Process</text>
+<svg viewBox="0 0 560 470" role="img" aria-label="Data flow of one step">
+  <rect class="box-os" x="20" y="14" width="150" height="56" rx="8"></rect>
+  <text x="95" y="47" text-anchor="middle">Process</text>
 
-  <rect class="box-shell" id="n-read" x="220" y="14" width="200" height="52" rx="8"></rect>
-  <text x="320" y="36" text-anchor="middle">ReadProcess</text>
-  <text x="320" y="54" text-anchor="middle" class="small">shell: Refresh, read counters</text>
-  <path class="edge" id="e-os" d="M180,40 L218,40" marker-end="url(#arrow)"></path>
+  <rect class="box-shell" id="n-observe" x="210" y="14" width="330" height="56" rx="8"></rect>
+  <text x="375" y="37" text-anchor="middle">ObserveAsync (gather)</text>
+  <text x="375" y="56" text-anchor="middle" class="small" id="t-effect">Starting: read now</text>
+  <path class="edge" id="e-os" d="M170,42 L208,42" marker-end="url(#arrow)"></path>
 
-  <rect class="box-data" id="n-reading" x="170" y="100" width="300" height="52" rx="8"></rect>
-  <text x="320" y="122" text-anchor="middle">ProcessReading</text>
-  <text x="320" y="140" text-anchor="middle" class="small mono" id="t-reading">–</text>
-  <path class="edge" id="e-reading" d="M320,66 L320,98" marker-end="url(#arrow)"></path>
+  <rect class="box-data" id="n-observation" x="210" y="100" width="330" height="50" rx="8"></rect>
+  <text x="375" y="121" text-anchor="middle">Observation</text>
+  <text x="375" y="140" text-anchor="middle" class="small mono" id="t-observation">–</text>
+  <path class="edge" id="e-observation" d="M375,70 L375,98" marker-end="url(#arrow)"></path>
 
-  <!-- branches -->
-  <path class="edge" id="e-running" d="M230,152 L120,196" marker-end="url(#arrow)"></path>
-  <text x="128" y="170" class="small">Running</text>
-  <path class="edge" id="e-exited" d="M320,152 L320,196" marker-end="url(#arrow)"></path>
-  <text x="328" y="186" class="small">Exited</text>
-  <path class="edge" id="e-unread" d="M410,152 L500,196" marker-end="url(#arrow)"></path>
-  <text x="458" y="168" class="small">Unreadable</text>
+  <rect class="box-data" id="n-state" x="20" y="172" width="180" height="86" rx="8"></rect>
+  <text x="110" y="192" text-anchor="middle">state</text>
+  <text x="110" y="210" text-anchor="middle" class="small mono" id="t-state1">Starting</text>
+  <text x="110" y="227" text-anchor="middle" class="small mono" id="t-state2"></text>
+  <text x="110" y="244" text-anchor="middle" class="small mono" id="t-state3"></text>
 
-  <rect class="box-pure" id="n-sampling" x="20" y="198" width="200" height="60" rx="8"></rect>
-  <text x="120" y="222" text-anchor="middle">Sampling.ToProcessMetrics</text>
-  <text x="120" y="242" text-anchor="middle" class="small">pure, uses CpuUsage</text>
+  <rect class="box-pure" id="n-decide" x="230" y="180" width="310" height="70" rx="8"></rect>
+  <text x="385" y="208" text-anchor="middle">Sampler.Decide(state, observation)</text>
+  <text x="385" y="228" text-anchor="middle" class="small">pure: the whole decision table</text>
+  <path class="edge" id="e-decide" d="M375,150 L375,178" marker-end="url(#arrow)"></path>
+  <path class="edge" id="e-state" d="M200,215 L228,215" marker-end="url(#arrow)"></path>
 
-  <rect class="box-bad" id="n-exited" x="250" y="198" width="140" height="60" rx="8"></rect>
-  <text x="320" y="222" text-anchor="middle">ProcessExited</text>
-  <text x="320" y="242" text-anchor="middle" class="small">loop ends</text>
+  <rect class="box-data" id="n-step" x="230" y="280" width="310" height="50" rx="8"></rect>
+  <text x="385" y="301" text-anchor="middle">SamplerStep</text>
+  <text x="385" y="320" text-anchor="middle" class="small mono" id="t-step">–</text>
+  <path class="edge" id="e-step" d="M385,250 L385,278" marker-end="url(#arrow)"></path>
+  <path class="edge" id="e-next" d="M230,305 C150,305 110,290 110,260" marker-end="url(#arrow)"></path>
+  <text x="120" y="300" class="small">next state</text>
 
-  <rect class="box-bad" id="n-unread" x="420" y="198" width="130" height="60" rx="8"></rect>
-  <text x="485" y="222" text-anchor="middle">log error</text>
-  <text x="485" y="242" text-anchor="middle" class="small">keep previousCpu</text>
-
-  <rect class="box-data" id="n-metrics" x="10" y="292" width="230" height="52" rx="8"></rect>
-  <text x="120" y="314" text-anchor="middle">ProcessMetrics</text>
-  <text x="125" y="332" text-anchor="middle" class="small mono" id="t-metrics">–</text>
-  <path class="edge" id="e-metrics" d="M120,258 L120,290" marker-end="url(#arrow)"></path>
-
-  <rect class="box-shell" id="n-act" x="20" y="366" width="530" height="44" rx="8"></rect>
-  <text x="285" y="393" text-anchor="middle">act: enqueue sample · report SampleCollected (and FirstSampleCollected once)</text>
-  <path class="edge" id="e-act" d="M120,344 L120,364" marker-end="url(#arrow)"></path>
-
-  <rect class="box-data" x="250" y="292" width="300" height="52" rx="8"></rect>
-  <text x="400" y="314" text-anchor="middle">previousCpu (threaded to next tick)</text>
-  <text x="400" y="332" text-anchor="middle" class="small mono" id="t-prev">–</text>
+  <rect class="box-shell" id="n-act" x="20" y="360" width="520" height="96" rx="8"></rect>
+  <text x="280" y="382" text-anchor="middle">CarryOut(actions) (act)</text>
+  <g id="t-actions"></g>
+  <path class="edge" id="e-act" d="M385,330 L385,358" marker-end="url(#arrow)"></path>
 
   <circle id="token" r="7" fill="var(--shell)" opacity="0"></circle>
 </svg>
     </div>
     <div>
-      <h3 style="margin-top:0">Progress reported</h3>
+      <h3 style="margin-top:0">What happened</h3>
       <div class="log" id="sim-log"></div>
       <h3>Collected samples <span class="hint">(what <code>GetMetrics()</code> returns)</span></h3>
       <div class="queue" id="sim-queue"></div>
@@ -325,14 +407,15 @@
 </div>
 
 <div class="note">
-  Why a union for the reading? <code>Process.HasExited</code> and the counters throw when the process is gone.
-  <code>ReadProcess</code> catches those exceptions once, where the operating system is called, and turns them into
-  <code>Exited</code> or <code>Unreadable</code>. Everything after it is ordinary pattern matching, with no
-  try/catch.
+  Why a union for the observation? <code>Process.HasExited</code> and the counters throw when the process is gone.
+  <code>Observe</code> catches the two exceptions the operating system uses for that, once:
+  <code>InvalidOperationException</code> (exited) and <code>Win32Exception</code> (unreadable, for example access
+  denied). Any other exception is a bug: it is not caught, the caller of <code>StartMonitoringAsync</code> is failed
+  with it, and it propagates. Everything after <code>Observe</code> is ordinary pattern matching.
 </div>
 
 <!-- ============================================================ -->
-<h2>4. The CPU percentage</h2>
+<h2>5. The CPU percentage</h2>
 <p>
   <code>CpuUsage.CalculatePercent(previous, current, processorCount)</code> compares how much CPU time the process
   used with how much wall-clock time passed. It is not divided by the number of cores, like Python psutil:
@@ -348,7 +431,7 @@
 </div>
 
 <!-- ============================================================ -->
-<h2>5. Finding the service name</h2>
+<h2>6. Finding the service name</h2>
 <p>
   The operating system calls a Spring Boot service "java" and a .NET service "dotnet". That is useless in a report,
   so once per run the shell reads <code>/proc/&lt;pid&gt;/cmdline</code> and the pure
@@ -366,7 +449,7 @@
 </div>
 
 <!-- ============================================================ -->
-<h2>6. Progress events in order</h2>
+<h2>7. Progress events in order</h2>
 <p>
   The caller of <code>StartMonitoringAsync</code> passes an <code>Action&lt;ProcessMonitorProgress&gt;</code>.
   <code>ProcessMonitorProgress</code> is a Dunet union, so each case carries only its own data:
@@ -384,17 +467,20 @@
 </div>
 
 <!-- ============================================================ -->
-<h2>7. Files</h2>
+<h2>8. Files</h2>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>ProcessMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, opens the process, runs the timer loop, stores samples, reports progress.</td></tr>
+  <tr><td><code>ProcessMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, opens the process, runs the loop (observe, call <code>Sampler.Decide</code>, carry out the actions), keeps the samples.</td></tr>
+  <tr><td><code>Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table of the loop. <code>ToProcessMetrics</code>: builds a rounded sample.</td></tr>
   <tr><td><code>CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings.</td></tr>
-  <tr><td><code>Sampling.cs</code></td><td><span class="pill pure">pure</span></td><td>Turns a <code>Running</code> reading into a rounded <code>ProcessMetrics</code>.</td></tr>
   <tr><td><code>ServiceName.cs</code></td><td><span class="pill pure">pure</span></td><td>Picks the service name from the command line.</td></tr>
-  <tr><td><code>ProcessReading.cs</code></td><td><span class="pill data">data</span></td><td>Union: Running, Exited, Unreadable.</td></tr>
-  <tr><td><code>ProcessMonitorProgress.cs</code></td><td><span class="pill data">data</span></td><td>Union of the progress events above.</td></tr>
-  <tr><td><code>ProcessMetrics.cs</code>, <code>CpuSample.cs</code>, <code>MonitoringRequest.cs</code></td><td><span class="pill data">data</span></td><td>Records: one sample, one CPU reading, the request handed to the loop.</td></tr>
+  <tr><td><code>SamplerState.cs</code></td><td><span class="pill data">data</span></td><td>Union of the states the loop acts on: Starting, Sampling.</td></tr>
+  <tr><td><code>Observation.cs</code></td><td><span class="pill data">data</span></td><td>Union of what the shell observed: Running, Exited, Unreadable, Cancelled.</td></tr>
+  <tr><td><code>SamplerStep.cs</code></td><td><span class="pill data">data</span></td><td>Union of what <code>Decide</code> returns: KeepSampling (next state, actions) or StopSampling (actions).</td></tr>
+  <tr><td><code>SamplerAction.cs</code></td><td><span class="pill data">data</span></td><td>Union of the effects the shell carries out: RecordSample, Report, SignalFirstSample, LogProcessExited, LogReadFailed.</td></tr>
+  <tr><td><code>ProcessMonitorProgress.cs</code></td><td><span class="pill data">data</span></td><td>Union of the progress events in section 7.</td></tr>
+  <tr><td><code>ProcessMetrics.cs</code>, <code>CpuSample.cs</code>, <code>SamplingTarget.cs</code>, <code>MonitoringRequest.cs</code></td><td><span class="pill data">data</span></td><td>Records: one sample, one CPU reading, the facts that stay fixed for a session, the request handed to the loop.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddProcessMonitoring()</code>: registers the monitor as a singleton and hosted service.</td></tr>
 </table>
 </div>
@@ -416,21 +502,21 @@ the integration tests, which monitor the test process itself.</p>
   let lcTimer = null;
   let lcState = "s-waiting";
 
+  function flash(el) { el.classList.remove("flash"); void el.getBBox(); el.classList.add("flash"); }
+
   function lcShow(state, activeEdges, hint, detail) {
     lcState = state;
     for (const s of states) {
-      const el = $(s);
-      el.classList.toggle("on", s === state);
-      el.classList.toggle("dim", s !== state);
+      $(s).classList.toggle("on", s === state);
+      $(s).classList.toggle("dim", s !== state);
     }
     for (const e of edges) $(e).classList.toggle("active", activeEdges.includes(e));
-    $(lcState).classList.remove("flash"); void $(lcState).getBBox(); $(lcState).classList.add("flash");
+    flash($(state));
     $("lc-hint").textContent = hint;
     $("lc-detail").textContent = detail || "";
-    const sampling = state === "s-sampling";
     $("lc-start").disabled = state !== "s-waiting";
     $("lc-notfound").disabled = state !== "s-waiting";
-    $("lc-exit").disabled = !sampling;
+    $("lc-exit").disabled = state !== "s-sampling";
     $("lc-stop").disabled = state === "s-stopped";
   }
 
@@ -442,21 +528,21 @@ the integration tests, which monitor the test process itself.</p>
 
   async function lcStart(found) {
     lcShow("s-opening", ["t-start"], "Request received: reported MonitoringRequested.",
-      "Process.GetProcessById(pid) runs here. Its ArgumentException becomes Option.None.");
+      "Process.GetProcessById(pid) runs here. Its ArgumentException becomes Option.None, once, where the API is called.");
     await sleep(1100);
     if (!found) {
       lcShow("s-stopped", ["t-notfound"], "Process not found: ProcessNotFound, then MonitoringStopped (0 samples).",
-        "The first-sample signal is released here, so StartMonitoringAsync returns.");
+        "The first-sample signal is released when monitoring ends, so StartMonitoringAsync returns.");
       return;
     }
     let n = 0;
     lcShow("s-sampling", ["t-open"], "Sampling. StartMonitoringAsync returns after sample 1.",
-      "Baseline CPU reading taken; the PeriodicTimer is running.");
+      "The sampler starts in Starting: it reads the baseline right away.");
     lcTimer = setInterval(() => {
       n++;
       lcShow("s-sampling", ["t-tick"], `Sampling: ${n} sample${n === 1 ? "" : "s"} collected.`,
-        n === 1 ? "First sample: FirstSampleCollected, then SampleCollected. The caller's await completes now."
-                : "Each tick: read, decide, act.");
+        n === 1 ? "First sample: Decide returns the FirstSampleCollected report and the SignalFirstSample action, so the caller's await completes."
+                : "Each tick: observe, decide, carry out the actions.");
     }, reduceMotion ? 1500 : 900);
   }
 
@@ -465,41 +551,119 @@ the integration tests, which monitor the test process itself.</p>
   $("lc-exit").onclick = () => {
     clearInterval(lcTimer);
     lcShow("s-stopped", ["t-end"], "Process exited: ProcessExited, then MonitoringStopped.",
-      "ReadProcess returned Exited, so the loop ended. Samples stay available through GetMetrics().");
+      "Observe returned Exited; Decide returned StopSampling. Samples stay available through GetMetrics().");
   };
   $("lc-stop").onclick = () => {
     clearInterval(lcTimer);
     if (lcState === "s-waiting") {
       lcShow("s-stopped", ["t-early"], "Host stopped before any request: nothing to report.",
-        "ExecuteAsync's wait is cancelled and it returns. No progress events, no samples.");
+        "WaitForRequestAsync returns None (cancellation as a value), and ExecuteAsync logs and returns.");
     } else {
-      lcShow("s-stopped", ["t-end"], "Host stopped: the timer's wait is cancelled, then MonitoringStopped.",
-        "OperationCanceledException is caught; the finally block reports MonitoringStopped with the count.");
+      lcShow("s-stopped", ["t-end"], "Host stopped: the tick wait returns Cancelled, Decide stops, then MonitoringStopped.",
+        "No OperationCanceledException reaches the loop: the wait turned it into an Observation.");
     }
   };
   $("lc-reset").onclick = lcReset;
   lcReset();
 
-  // ---------- 3. Tick simulation ----------
+  // ---------- Sampler.Decide, mirrored ----------
+  // state: { kind: "Starting" } | { kind: "Sampling", prev: { cpu, t }, count }
+  // observation: { kind: "Running", cpu, t, mem, threads } | { kind: "Exited" } | { kind: "Unreadable" } | { kind: "Cancelled" }
+  // returns { keep: bool, next, actions: [string] }
   const cores = 4;
+
+  function cpuPercent(prev, cur) {
+    const elapsed = cur.t - prev.t;
+    if (elapsed <= 0) return 0;
+    return Math.min(Math.max((cur.cpu - prev.cpu) / elapsed * 100, 0), cores * 100);
+  }
+
+  function decide(state, obs) {
+    const exited = count => ({ keep: false, actions: ["LogProcessExited", `Report(ProcessExited(count: ${count}))`] });
+    if (obs.kind === "Cancelled") return { keep: false, actions: [] };
+    if (state.kind === "Starting") {
+      if (obs.kind === "Running") return { keep: true, next: { kind: "Sampling", prev: { cpu: obs.cpu, t: obs.t }, count: 0 }, actions: [] };
+      if (obs.kind === "Exited") return exited(0);
+      return { keep: false, actions: ["LogReadFailed"] };
+    }
+    if (obs.kind === "Running") {
+      const count = state.count + 1;
+      const pct = Math.round(cpuPercent(state.prev, obs) * 100) / 100;
+      const sample = { n: count, pct, mem: obs.mem, threads: obs.threads };
+      const record = `RecordSample(${pct}%, ${obs.mem.toFixed(1)} MB)`;
+      const actions = state.count === 0
+        ? [record, "Report(FirstSampleCollected(1))", "Report(SampleCollected(1))", "SignalFirstSample"]
+        : [record, `Report(SampleCollected(${count}))`];
+      return { keep: true, next: { kind: "Sampling", prev: { cpu: obs.cpu, t: obs.t }, count }, actions, sample, pct };
+    }
+    if (obs.kind === "Exited") return exited(state.count);
+    return { keep: true, next: state, actions: ["LogReadFailed"] };
+  }
+
+  const fmtState = s => s.kind === "Starting" ? ["Starting", ""] : ["Sampling(", `cpu ${s.prev.cpu} ms @ ${s.prev.t} ms, count ${s.count})`];
+  const fmtObs = o => o.kind === "Running" ? `Running(cpu ${o.cpu} ms, ${o.threads} threads)` : o.kind === "Unreadable" ? "Unreadable(Win32Exception)" : o.kind;
+
+  // ---------- 3. Decision table ----------
+  const tableStates = {
+    starting: { kind: "Starting" },
+    first: { kind: "Sampling", prev: { cpu: 1000, t: 500 }, count: 0 },
+    later: { kind: "Sampling", prev: { cpu: 1900, t: 2000 }, count: 3 },
+  };
+  function tableObservation(kind, state) {
+    if (kind !== "running") return { kind: kind[0].toUpperCase() + kind.slice(1) };
+    const t = state.kind === "Starting" ? 0 : state.prev.t + 500;
+    const cpu = state.kind === "Starting" ? 700 : state.prev.cpu + 200;
+    return { kind: "Running", cpu, t, mem: 143.1, threads: 24 };
+  }
+  const smEdges = ["sm-e-start-run", "sm-e-loop", "sm-e-samp-stop", "sm-e-start-stop"];
+  for (const cell of document.querySelectorAll("#dt td")) {
+    cell.tabIndex = 0;
+    const show = () => {
+      for (const c of document.querySelectorAll("#dt td")) c.classList.toggle("sel", c === cell);
+      const state = tableStates[cell.dataset.s];
+      const obs = tableObservation(cell.dataset.o, state);
+      const r = decide(state, obs);
+      const edge = state.kind === "Starting" ? (r.keep ? "sm-e-start-run" : "sm-e-start-stop") : (r.keep ? "sm-e-loop" : "sm-e-samp-stop");
+      for (const e of smEdges) $(e).classList.toggle("active", e === edge);
+      flash($(r.keep ? "sm-sampling" : "sm-stop"));
+      const next = r.keep ? fmtState(r.next).join("") : "";
+      $("dt-out").innerHTML = "";
+      const line = (label, text) => { const p = document.createElement("p"); p.innerHTML = `<b>${label}</b> `; const c = document.createElement("code"); c.textContent = text; p.appendChild(c); $("dt-out").appendChild(p); };
+      line("Decide", `(${fmtState(state).join("")}, ${fmtObs(obs)})`);
+      line("returns", r.keep ? `KeepSampling(${next})` : "StopSampling");
+      line("actions", r.actions.length ? r.actions.join(", ") : "none");
+    };
+    cell.onclick = show;
+    cell.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); } };
+  }
+  document.querySelector('#dt td[data-s="first"][data-o="running"]').click();
+
+  // ---------- 4. Step simulation ----------
   const intervalMs = 500;
   let sim;
+  const flowEdges = ["e-os", "e-observation", "e-decide", "e-state", "e-step", "e-next", "e-act"];
 
   function simReset() {
     if (sim && sim.timer) clearInterval(sim.timer);
-    sim = { t: 0, cpu: 1200, prev: null, count: 0, alive: true, failNext: false, load: 0.35, timer: null, busy: false, done: false };
-    sim.prev = { cpu: sim.cpu, t: sim.t };
+    sim = { t: 0, cpu: 1200, state: { kind: "Starting" }, alive: true, failNext: false, cancelNext: false, load: 0.35, timer: null, busy: false, done: false };
     $("sim-log").innerHTML = "";
     $("sim-queue").innerHTML = "";
-    $("t-reading").textContent = "–";
-    $("t-metrics").textContent = "–";
-    $("t-prev").textContent = fmtCpu(sim.prev) + "  (baseline)";
-    log("MonitoringRequested(pid: 4242)", "ev");
-    log("baseline CpuSample taken, timer started", "muted");
+    $("t-observation").textContent = "–";
+    $("t-step").textContent = "–";
+    $("t-actions").innerHTML = "";
+    showState();
+    for (const e of flowEdges) $(e).classList.remove("active");
+    log("MonitoringRequested(pid: 4242)  (before the loop)", "ev");
     setButtons();
   }
 
-  function fmtCpu(s) { return `CpuTime ${s.cpu} ms @ t=${s.t} ms`; }
+  function showState() {
+    const st = sim.state;
+    $("t-state1").textContent = st.kind;
+    $("t-state2").textContent = st.kind === "Sampling" ? `count ${st.count}` : "no baseline yet";
+    $("t-state3").textContent = st.kind === "Sampling" ? `prev ${st.prev.cpu} ms @ ${st.prev.t} ms` : "";
+    $("t-effect").textContent = sim.state.kind === "Starting" ? "Starting: read now (baseline)" : "Sampling: wait for the next tick, then read";
+  }
 
   function log(text, cls) {
     const d = document.createElement("div");
@@ -511,29 +675,22 @@ the integration tests, which monitor the test process itself.</p>
 
   function setButtons() {
     const live = !sim.done;
-    $("sim-play").disabled = !live;
+    for (const id of ["sim-play", "sim-unreadable", "sim-load", "sim-kill", "sim-cancel"]) $(id).disabled = !live;
     $("sim-step").disabled = !live || sim.busy;
-    $("sim-unreadable").disabled = !live;
-    $("sim-load").disabled = !live;
-    $("sim-kill").disabled = !live;
     $("sim-play").textContent = sim.timer ? "⏸ Pause" : "▶ Run";
   }
 
   function highlight(ids) {
     for (const id of ids) {
       const el = $(id);
-      el.classList.remove("flash"); void el.getBBox(); el.classList.add("flash");
+      flash(el);
       if (el.tagName === "path") el.classList.add("active");
     }
   }
 
-  function clearEdges() {
-    for (const id of ["e-os", "e-reading", "e-running", "e-exited", "e-unread", "e-metrics", "e-act"]) $(id).classList.remove("active");
-  }
-
   async function moveToken(pathId) {
-    const path = $(pathId), tok = $("token");
     if (reduceMotion) return;
+    const path = $(pathId), tok = $("token");
     const len = path.getTotalLength();
     tok.setAttribute("opacity", "1");
     const start = performance.now(), dur = 260;
@@ -549,72 +706,73 @@ the integration tests, which monitor the test process itself.</p>
     tok.setAttribute("opacity", "0");
   }
 
-  function cpuPercent(prev, cur) {
-    const elapsed = cur.t - prev.t;
-    if (elapsed <= 0) return 0;
-    const p = (cur.cpu - prev.cpu) / elapsed * 100;
-    return Math.min(Math.max(p, 0), cores * 100);
+  function observe() {
+    if (sim.state.kind === "Sampling") {
+      if (sim.cancelNext) return { kind: "Cancelled" };
+      // time passes and the service keeps using CPU, whether or not the read succeeds
+      const jitter = (Math.random() - 0.5) * 0.1;
+      sim.t += intervalMs;
+      sim.cpu += Math.round(intervalMs * Math.max(0, sim.load + jitter));
+    }
+    if (!sim.alive) return { kind: "Exited" };
+    if (sim.failNext) { sim.failNext = false; return { kind: "Unreadable" }; }
+    return { kind: "Running", cpu: sim.cpu, t: sim.t, threads: 24 + Math.floor(Math.random() * 3), mem: 142 + Math.round(Math.random() * 600) / 100 };
   }
 
-  async function tick() {
+  function showActions(actions) {
+    const g = $("t-actions");
+    g.innerHTML = "";
+    const list = actions.length ? actions : ["(no actions)"];
+    list.forEach((a, i) => {
+      const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      t.setAttribute("x", "40"); t.setAttribute("y", String(404 + i * 15));
+      t.setAttribute("class", "small mono");
+      t.textContent = (actions.length ? `${i + 1}. ` : "") + a;
+      g.appendChild(t);
+    });
+  }
+
+  async function step() {
     if (sim.busy || sim.done) return;
-    sim.busy = true; setButtons(); clearEdges();
-    sim.t += intervalMs;
+    sim.busy = true; setButtons();
+    for (const e of flowEdges) $(e).classList.remove("active");
 
-    highlight(["e-os"]); await moveToken("e-os");
-    highlight(["n-read", "e-reading"]); await moveToken("e-reading");
+    highlight(["n-observe", "e-os"]); await moveToken("e-os");
+    const obs = observe();
+    $("t-observation").textContent = fmtObs(obs);
+    highlight(["n-observation", "e-observation"]); await moveToken("e-observation");
 
-    if (!sim.alive) {
-      $("t-reading").textContent = "Exited";
-      highlight(["n-reading", "e-exited"]); await moveToken("e-exited");
-      highlight(["n-exited"]);
-      log(`ProcessExited(pid: 4242, samples: ${sim.count})`, "bad");
-      log(`MonitoringStopped(pid: 4242, samples: ${sim.count})`, "ev");
-      finish();
-      return;
+    highlight(["e-decide", "e-state", "n-decide"]); await moveToken("e-decide");
+    const before = sim.state;
+    const r = decide(before, obs);
+    $("t-step").textContent = r.keep ? `KeepSampling(${fmtState(r.next)[0].replace("(", "")})` : "StopSampling";
+    highlight(["n-step", "e-step"]); await moveToken("e-step");
+    log(`decide: ${fmtState(before)[0].replace("(", "")} + ${obs.kind} → ${r.keep ? "KeepSampling" : "StopSampling"}`, "pure");
+    if (r.pct !== undefined) log(`  CpuUsage = (${obs.cpu} − ${before.prev.cpu}) / ${obs.t - before.prev.t} × 100 = ${r.pct}%`, "pure");
+
+    showActions(r.actions);
+    highlight(["n-act", "e-act"]); await moveToken("e-act");
+    for (const a of r.actions) {
+      log("  act: " + a, a.startsWith("Log") ? "bad" : a.startsWith("Report") || a.startsWith("Signal") ? "ev" : "");
+      if (a === "SignalFirstSample") log("        ← StartMonitoringAsync returns", "muted");
+    }
+    if (r.sample) {
+      const card = document.createElement("div");
+      card.className = "sample";
+      card.innerHTML = `#${r.sample.n}<br>${r.sample.pct}%<br>${r.sample.mem.toFixed(1)} MB`;
+      $("sim-queue").appendChild(card);
+      $("sim-queue").scrollLeft = $("sim-queue").scrollWidth;
     }
 
-    if (sim.failNext) {
-      sim.failNext = false;
-      $("t-reading").textContent = "Unreadable(Win32Exception)";
-      highlight(["n-reading", "e-unread"]); await moveToken("e-unread");
-      highlight(["n-unread"]);
-      log("error logged; previousCpu kept, no sample this tick", "bad");
+    if (r.keep) {
+      highlight(["e-next"]); await moveToken("e-next");
+      sim.state = r.next;
+      showState();
       sim.busy = false; setButtons();
       return;
     }
-
-    const jitter = (Math.random() - 0.5) * 0.1;
-    sim.cpu += Math.round(intervalMs * Math.max(0, sim.load + jitter));
-    const cur = { cpu: sim.cpu, t: sim.t };
-    const threads = 24 + Math.floor(Math.random() * 3);
-    const mem = 142 + Math.round(Math.random() * 600) / 100;
-    $("t-reading").textContent = `Running(CpuTime ${cur.cpu} ms, ${threads} threads)`;
-    highlight(["n-reading", "e-running"]); await moveToken("e-running");
-
-    const pct = Math.round(cpuPercent(sim.prev, cur) * 100) / 100;
-    highlight(["n-sampling", "e-metrics"]);
-    log(`  pure: CpuUsage = (${cur.cpu} − ${sim.prev.cpu}) / ${cur.t - sim.prev.t} × 100 = ${pct}%`, "pure");
-    await moveToken("e-metrics");
-    $("t-metrics").textContent = `${pct}% · ${mem.toFixed(1)} MB · ${threads} threads`;
-    highlight(["n-metrics", "e-act"]); await moveToken("e-act");
-    highlight(["n-act"]);
-
-    sim.count++;
-    const card = document.createElement("div");
-    card.className = "sample";
-    card.innerHTML = `#${sim.count}<br>${pct}%<br>${mem.toFixed(1)} MB`;
-    $("sim-queue").appendChild(card);
-    $("sim-queue").scrollLeft = $("sim-queue").scrollWidth;
-    if (sim.count === 1) log("FirstSampleCollected(pid: 4242, samples: 1)  ← StartMonitoringAsync returns", "ev");
-    log(`SampleCollected(pid: 4242, samples: ${sim.count})`, "ev");
-
-    sim.prev = cur;
-    $("t-prev").textContent = fmtCpu(cur);
-    sim.busy = false; setButtons();
-  }
-
-  function finish() {
+    const count = before.kind === "Sampling" ? before.count : 0;
+    log("loop ends; finally: " + `MonitoringStopped(count: ${count})`, "ev");
     sim.done = true; sim.busy = false;
     if (sim.timer) clearInterval(sim.timer);
     sim.timer = null;
@@ -623,17 +781,18 @@ the integration tests, which monitor the test process itself.</p>
 
   $("sim-play").onclick = () => {
     if (sim.timer) { clearInterval(sim.timer); sim.timer = null; }
-    else { tick(); sim.timer = setInterval(tick, 1700); }
+    else { step(); sim.timer = setInterval(step, 2000); }
     setButtons();
   };
-  $("sim-step").onclick = () => tick();
-  $("sim-unreadable").onclick = () => { sim.failNext = true; log("(the next read will throw)", "muted"); };
+  $("sim-step").onclick = () => step();
+  $("sim-unreadable").onclick = () => { sim.failNext = true; log("(the next read will fail with Win32Exception)", "muted"); };
   $("sim-load").onclick = () => { sim.load = Math.min(sim.load + 0.6, 3.5); log(`(service now uses about ${Math.round(sim.load * 100)}% CPU)`, "muted"); };
   $("sim-kill").onclick = () => { sim.alive = false; log("(process killed; the next read sees it)", "muted"); };
-  $("sim-reset").onclick = () => { simReset(); clearEdges(); };
+  $("sim-cancel").onclick = () => { sim.cancelNext = true; log("(host stopping; the next tick wait returns Cancelled)", "muted"); };
+  $("sim-reset").onclick = simReset;
   simReset();
 
-  // ---------- 4. CPU calculator ----------
+  // ---------- 5. CPU calculator ----------
   function calc() {
     const cpu = +$("c-cpu").value, wall = +$("c-wall").value, n = +$("c-cores").value;
     $("v-cpu").textContent = cpu + " ms";
@@ -660,7 +819,7 @@ the integration tests, which monitor the test process itself.</p>
   for (const id of ["c-cpu", "c-wall", "c-cores"]) $(id).addEventListener("input", calc);
   calc();
 
-  // ---------- 5. Service name ----------
+  // ---------- 6. Service name ----------
   // Mirrors ServiceName.FromCommandLine.
   const examples = [
     { base: "java", args: ["java", "-Xmx512m", "-jar", "/opt/app/java21SpringBoot-1.0.jar"] },

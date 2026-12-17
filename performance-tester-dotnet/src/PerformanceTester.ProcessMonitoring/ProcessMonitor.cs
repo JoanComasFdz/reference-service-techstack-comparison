@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -75,18 +76,10 @@ public sealed class ProcessMonitor : BackgroundService
     {
         _logger.LogInformation("ProcessMonitor started, waiting for StartMonitoringAsync()...");
 
-        MonitoringRequest request;
-        try
-        {
-            request = await _request.Task.WaitAsync(stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            _logger.LogInformation("ProcessMonitor stopped before StartMonitoringAsync() was called");
-            return;
-        }
-
-        await MonitorAsync(request, stoppingToken);
+        var request = await WaitForRequestAsync(stoppingToken);
+        await request.Match(
+            some => MonitorAsync(some.Value, stoppingToken),
+            none => LogStoppedBeforeRequest());
     }
 
     private async Task MonitorAsync(MonitoringRequest request, CancellationToken stoppingToken)
@@ -95,15 +88,12 @@ public sealed class ProcessMonitor : BackgroundService
         {
             var process = OpenProcess(request.ProcessId);
             await process.Match(
-                some => SampleUntilStoppedAsync(some.Value, request, stoppingToken),
+                some => SampleAsync(some.Value, request, stoppingToken),
                 none => ReportProcessNotFound(request));
-        }
-        catch (OperationCanceledException)
-        {
-            _logger.LogInformation("ProcessMonitor cancelled");
         }
         catch (Exception ex)
         {
+            // Unexpected: fail the caller waiting in StartMonitoringAsync instead of leaving it waiting.
             _logger.LogError(ex, "ProcessMonitor failed");
             _firstSample.TrySetException(ex);
             throw;
@@ -118,72 +108,43 @@ public sealed class ProcessMonitor : BackgroundService
         }
     }
 
-    private async Task SampleUntilStoppedAsync(Process process, MonitoringRequest request, CancellationToken stoppingToken)
+    /// <summary>
+    /// The sampling loop. Each step: observe what the state calls for, let <see cref="Sampler"/> decide,
+    /// carry out the actions it returned.
+    /// </summary>
+    private async Task SampleAsync(Process process, MonitoringRequest request, CancellationToken stoppingToken)
     {
         using var _ = process;
+        using var timer = new PeriodicTimer(_samplingInterval);
 
         var commandLine = ReadCommandLine(request.ProcessId);
         var processName = ServiceName.FromCommandLine(process.ProcessName, commandLine);
+        var target = new SamplingTarget(request.ProcessId, processName, Environment.ProcessorCount);
         _logger.LogInformation("Monitoring process: {ProcessName} (PID: {ProcessId})", processName, request.ProcessId);
 
-        Option<CpuSample> previousCpu = new Option<CpuSample>.Some(ReadCpu(process));
-        using var timer = new PeriodicTimer(_samplingInterval);
-
-        while (previousCpu.IsSome && await timer.WaitForNextTickAsync(stoppingToken))
+        SamplerStep step = new SamplerStep.KeepSampling(new SamplerState.Starting(), []);
+        while (step is SamplerStep.KeepSampling keepSampling)
         {
-            var reading = ReadProcess(process);
-            previousCpu = reading.Match(
-                running => RecordSample(running, previousCpu.SomeValue, processName, request),
-                exited => ReportProcessExited(request),
-                unreadable => ReportUnreadable(unreadable, previousCpu.SomeValue, request));
+            var observation = await ObserveAsync(keepSampling.State, process, timer, stoppingToken);
+            step = Sampler.Decide(keepSampling.State, observation, target);
+            var actions = step.Match(keep => keep.Actions, stop => stop.Actions);
+            CarryOut(actions, request);
         }
 
-        _logger.LogInformation("ProcessMonitor stopping gracefully");
+        _logger.LogInformation("Sampling ended for PID {ProcessId}", request.ProcessId);
     }
 
-    private Option<CpuSample> RecordSample(
-        ProcessReading.Running reading,
-        CpuSample previousCpu,
-        string processName,
-        MonitoringRequest request)
+    private void CarryOut(IReadOnlyList<SamplerAction> actions, MonitoringRequest request)
     {
-        var metrics = Sampling.ToProcessMetrics(
-            reading,
-            previousCpu,
-            request.ProcessId,
-            processName,
-            Environment.ProcessorCount);
-
-        _metrics.Enqueue(metrics);
-        var count = SampleCount.FromInt(_metrics.Count);
-
-        if (_firstSample.TrySetResult())
+        foreach (var action in actions)
         {
-            request.ReportProgress(new ProcessMonitorProgress.FirstSampleCollected(request.ProcessId, count));
+            action.Match(
+                recordSample => _metrics.Enqueue(recordSample.Metrics),
+                report => request.ReportProgress(report.Progress),
+                signalFirstSample => _firstSample.TrySetResult(),
+                logProcessExited => _logger.LogWarning("Process {ProcessId} has exited", logProcessExited.ProcessId),
+                logReadFailed => _logger.LogError(logReadFailed.Error, "Error reading process {ProcessId}", logReadFailed.ProcessId));
         }
-
-        request.ReportProgress(new ProcessMonitorProgress.SampleCollected(request.ProcessId, count));
-
-        return new Option<CpuSample>.Some(reading.Cpu);
-    }
-
-    private Option<CpuSample> ReportProcessExited(MonitoringRequest request)
-    {
-        _logger.LogWarning("Process {ProcessId} has exited", request.ProcessId);
-        var count = SampleCount.FromInt(_metrics.Count);
-        request.ReportProgress(new ProcessMonitorProgress.ProcessExited(request.ProcessId, count));
-
-        return new Option<CpuSample>.None();
-    }
-
-    private Option<CpuSample> ReportUnreadable(
-        ProcessReading.Unreadable reading,
-        CpuSample previousCpu,
-        MonitoringRequest request)
-    {
-        _logger.LogError(reading.Error, "Error sampling process {ProcessId}", request.ProcessId);
-
-        return new Option<CpuSample>.Some(previousCpu);
     }
 
     private Task ReportProcessNotFound(MonitoringRequest request)
@@ -192,6 +153,90 @@ public sealed class ProcessMonitor : BackgroundService
         request.ReportProgress(new ProcessMonitorProgress.ProcessNotFound(request.ProcessId));
 
         return Task.CompletedTask;
+    }
+
+    private Task LogStoppedBeforeRequest()
+    {
+        _logger.LogInformation("ProcessMonitor stopped before StartMonitoringAsync() was called");
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Waits for <see cref="StartMonitoringAsync"/>. Returns <c>None</c> when the host stops first.
+    /// Cancellation is a value here, not an exception.
+    /// </summary>
+    private async Task<Option<MonitoringRequest>> WaitForRequestAsync(CancellationToken stoppingToken)
+    {
+        var waiting = _request.Task.WaitAsync(stoppingToken);
+        await ((Task)waiting).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        return waiting.IsCompletedSuccessfully
+            ? new Option<MonitoringRequest>.Some(waiting.Result)
+            : new Option<MonitoringRequest>.None();
+    }
+
+    /// <summary>
+    /// The effect each state implies: <c>Starting</c> reads now, <c>Sampling</c> waits for the next tick first.
+    /// </summary>
+    private static Task<Observation> ObserveAsync(
+        SamplerState state,
+        Process process,
+        PeriodicTimer timer,
+        CancellationToken stoppingToken) =>
+        state.Match(
+            starting => Task.FromResult(Observe(process)),
+            sampling => ObserveAfterTickAsync(process, timer, stoppingToken));
+
+    private static async Task<Observation> ObserveAfterTickAsync(
+        Process process,
+        PeriodicTimer timer,
+        CancellationToken stoppingToken)
+    {
+        var ticked = await WaitForTickAsync(timer, stoppingToken);
+
+        return ticked ? Observe(process) : new Observation.Cancelled();
+    }
+
+    /// <summary>
+    /// Waits for the next tick. Returns <c>false</c> when the host stops: cancellation is a value here,
+    /// not an exception.
+    /// </summary>
+    private static async Task<bool> WaitForTickAsync(PeriodicTimer timer, CancellationToken stoppingToken)
+    {
+        var tick = timer.WaitForNextTickAsync(stoppingToken).AsTask();
+        await ((Task)tick).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        return tick.IsCompletedSuccessfully && tick.Result;
+    }
+
+    /// <summary>
+    /// Reads the process. The two failures the operating system can report become values, here, once.
+    /// Anything else is a bug and propagates.
+    /// </summary>
+    private static Observation Observe(Process process)
+    {
+        try
+        {
+            if (process.HasExited)
+            {
+                return new Observation.Exited();
+            }
+
+            process.Refresh();
+            var cpu = new CpuSample(process.TotalProcessorTime, DateTimeOffset.UtcNow);
+
+            return new Observation.Running(cpu, process.WorkingSet64, process.Threads.Count);
+        }
+        catch (InvalidOperationException)
+        {
+            // Thrown when the process exits between HasExited and the reads.
+            return new Observation.Exited();
+        }
+        catch (Win32Exception ex)
+        {
+            return new Observation.Unreadable(ex);
+        }
     }
 
     private static Option<Process> OpenProcess(ProcessId processId)
@@ -205,32 +250,6 @@ public sealed class ProcessMonitor : BackgroundService
             return new Option<Process>.None();
         }
     }
-
-    private static ProcessReading ReadProcess(Process process)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return new ProcessReading.Exited();
-            }
-
-            process.Refresh();
-
-            return new ProcessReading.Running(ReadCpu(process), process.WorkingSet64, process.Threads.Count);
-        }
-        catch (InvalidOperationException)
-        {
-            return new ProcessReading.Exited();
-        }
-        catch (Exception ex)
-        {
-            return new ProcessReading.Unreadable(ex);
-        }
-    }
-
-    private static CpuSample ReadCpu(Process process) =>
-        new(process.TotalProcessorTime, DateTimeOffset.UtcNow);
 
     private static IReadOnlyList<string> ReadCommandLine(ProcessId processId)
     {

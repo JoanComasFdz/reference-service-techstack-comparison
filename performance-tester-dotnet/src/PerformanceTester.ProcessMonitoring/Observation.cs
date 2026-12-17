@@ -1,12 +1,13 @@
+using System.ComponentModel;
 using Dunet;
 
 namespace PerformanceTester.ProcessMonitoring;
 
 /// <summary>
-/// What was read from the operating system about a monitored process on one tick.
+/// What the shell observed about the monitored process on one step of the sampling loop.
 /// </summary>
 [Union]
-internal partial record ProcessReading
+internal partial record Observation
 {
     /// <summary>The process is running.</summary>
     /// <param name="Cpu">CPU time used so far, and when it was read.</param>
@@ -17,7 +18,10 @@ internal partial record ProcessReading
     /// <summary>The process has exited.</summary>
     partial record Exited;
 
-    /// <summary>Reading the process failed for another reason; sampling goes on.</summary>
-    /// <param name="Error">What went wrong.</param>
-    partial record Unreadable(Exception Error);
+    /// <summary>The operating system refused to read the process (for example, access denied).</summary>
+    /// <param name="Error">The error the operating system returned.</param>
+    partial record Unreadable(Win32Exception Error);
+
+    /// <summary>The host is stopping; the wait for the next tick was cancelled.</summary>
+    partial record Cancelled;
 }
