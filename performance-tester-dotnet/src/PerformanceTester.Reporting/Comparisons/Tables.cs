@@ -1,0 +1,130 @@
+namespace PerformanceTester.Reporting.Comparisons;
+
+/// <summary>
+/// The comparison's six tables: which columns each one shows, which of them are ranked and which way, and how its
+/// rows are sorted. <see cref="MarkdownTable"/> writes them.
+/// </summary>
+internal static class Tables
+{
+    private static readonly Column Process = new Column.Plain("Process", run => run.Report.MonitoredProcess.Name);
+
+    private static readonly IReadOnlyList<string> NoNotes = [];
+
+    private static readonly IReadOnlyList<string> EventsNotes =
+    [
+        "*Min (events/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.",
+        "**Std Dev: Standard deviation measures throughput variability. Lower values indicate more consistent performance.",
+        "***CV%: Coefficient of variation (std dev / mean × 100). Lower values indicate more stable relative performance.",
+    ];
+
+    private static readonly IReadOnlyList<string> ApiNotes =
+    [
+        "*Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.",
+        "**Std Dev: Standard deviation measures throughput variability. Lower values indicate more consistent performance.",
+        "***CV%: Coefficient of variation (std dev / mean × 100). Lower values indicate more stable relative performance.",
+    ];
+
+    private static readonly IReadOnlyList<Column> RunsColumns =
+    [
+        new Column.Plain("Test Date", run => Formatting.Date(run.Report.TestDate)),
+        Process,
+        new Column.Ranked("Runtime (s)", run => run.Report.TotalRuntimeSeconds, TwoDecimals, Medals.LowestFirst),
+        new Column.Plain("Events", run => Formatting.Count(run.Report.Configuration.NumEvents)),
+        new Column.Plain("API Duration", run => run.Report.Configuration.ApiDuration),
+        new Column.Plain("Workers", run => Formatting.Count(run.Report.Configuration.ApiConcurrentWorkers)),
+    ];
+
+    /// <summary>Every run, fastest first: when it ran, how long it took, and its configuration.</summary>
+    public static readonly Table Runs = new(
+        "## Test Runs Overview (sorted by Runtime - lower is better)",
+        RunsColumns,
+        runs => runs.OrderBy(run => run.Report.TotalRuntimeSeconds),
+        NoNotes);
+
+    private static readonly IReadOnlyList<Column> EventsColumns =
+    [
+        Process,
+        new Column.Ranked("Avg (events/s)", run => run.Events.AvgRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Peak (events/s)", run => run.Events.PeakRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Min (events/s)*", run => run.Events.MinRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Std Dev**", run => run.Events.StdDevRate, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("CV%***", run => run.Events.CvRate, OneDecimal, Medals.LowestFirst),
+    ];
+
+    /// <summary>The events consumed per second, highest average first.</summary>
+    public static readonly Table Events = new(
+        "### Event Processing Throughput (sorted by Avg - higher is better)",
+        EventsColumns,
+        runs => runs.OrderByDescending(run => run.Events.AvgRate),
+        EventsNotes);
+
+    private static readonly IReadOnlyList<Column> ApiColumns =
+    [
+        Process,
+        new Column.Ranked("Total Requests", run => run.Report.Results.Phase3Api.TotalRequests, WholeNumber, Medals.HighestFirst),
+        new Column.Ranked("Avg (calls/s)", run => run.Api.AvgRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Peak (calls/s)", run => run.Api.PeakRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Min (calls/s)*", run => run.Api.MinRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Std Dev**", run => run.Api.StdDevRate, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("CV%***", run => run.Api.CvRate, OneDecimal, Medals.LowestFirst),
+        new Column.Ranked("Avg Response Time (ms)", run => run.Api.AvgResponseTimeMs, ThreeDecimals, Medals.LowestFirst),
+    ];
+
+    /// <summary>The API calls per second, highest average first.</summary>
+    public static readonly Table Api = new(
+        "### API Throughput (sorted by Avg - higher is better)",
+        ApiColumns,
+        runs => runs.OrderByDescending(run => run.Api.AvgRate),
+        ApiNotes);
+
+    private static readonly IReadOnlyList<Column> CpuColumns =
+    [
+        Process,
+        new Column.Ranked("Avg CPU %", run => run.AverageCpu, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Peak CPU %", run => run.PeakCpu, TwoDecimals, Medals.LowestFirst),
+    ];
+
+    /// <summary>The service's CPU, lowest average first.</summary>
+    public static readonly Table Cpu = new(
+        "### Process CPU Usage (sorted by Avg CPU % - lower is better)",
+        CpuColumns,
+        runs => runs.OrderBy(run => run.AverageCpu),
+        NoNotes);
+
+    private static readonly IReadOnlyList<Column> MemoryColumns =
+    [
+        Process,
+        new Column.Ranked("Avg Memory (MB)", run => run.AverageMemory, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Peak Memory (MB)", run => run.PeakMemory, TwoDecimals, Medals.LowestFirst),
+    ];
+
+    /// <summary>The service's memory, lowest average first.</summary>
+    public static readonly Table Memory = new(
+        "### Process Memory Usage (sorted by Avg - lower is better)",
+        MemoryColumns,
+        runs => runs.OrderBy(run => run.AverageMemory),
+        NoNotes);
+
+    private static readonly IReadOnlyList<Column> SystemWideColumns =
+    [
+        Process,
+        new Column.Ranked("Avg System CPU %", run => run.AverageSystemCpu, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Peak System CPU %", run => run.PeakSystemCpu, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Avg System Memory (MB)", run => run.AverageSystemMemory, TwoDecimals, Medals.LowestFirst),
+    ];
+
+    /// <summary>The whole machine's CPU and memory during each run, lowest average CPU first.</summary>
+    public static readonly Table SystemWide = new(
+        "### System-Wide Metrics (sorted by Avg System CPU % - lower is better)",
+        SystemWideColumns,
+        runs => runs.OrderBy(run => run.AverageSystemCpu),
+        NoNotes);
+
+    private static string OneDecimal(double value) => Formatting.Number(value, 1);
+
+    private static string TwoDecimals(double value) => Formatting.Number(value, 2);
+
+    private static string ThreeDecimals(double value) => Formatting.Number(value, 3);
+
+    private static string WholeNumber(double value) => Formatting.Count((int)value);
+}

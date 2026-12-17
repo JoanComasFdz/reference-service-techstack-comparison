@@ -1,5 +1,7 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.Functional;
 using PerformanceTester.IntegrationTesting;
+using PerformanceTester.Reporting.ValueObjects;
 using Xunit;
 
 namespace PerformanceTester.Reporting.IntegrationTests.Infrastructure;
@@ -76,5 +78,52 @@ internal static class ReportingAssertions
             Assert.NotEmpty(disk.Size);
             Assert.NotEmpty(disk.Type);
         }
+    }
+
+    /// <summary>
+    /// Asserts that the comparison of <paramref name="reports"/> is written to <paramref name="folder"/> as
+    /// <paramref name="expectedFileName"/>, and lists every run's service.
+    /// </summary>
+    public static async Task WritesTheComparisonAs(
+        this AssertingThat<ComparisonReportGenerator> assertingThat,
+        ResultsSourceFolder folder,
+        IReadOnlyList<TestReport> reports,
+        string expectedFileName)
+    {
+        var expectedPath = Path.Combine(folder.Value, expectedFileName);
+        var written = await assertingThat.InstanceToAssert.GenerateComparisonReportAsync(folder, reports);
+        var path = written.OrThrow();
+        Assert.Equal(expectedPath, path);
+        var markdown = await File.ReadAllTextAsync(path);
+        Assert.All(reports, report => Assert.Contains($"| {report.MonitoredProcess.Name} |", markdown));
+    }
+
+    /// <summary>
+    /// Asserts that writing the comparison to <paramref name="folder"/> fails with <paramref name="expectedReason"/>:
+    /// a failure value, not an exception.
+    /// </summary>
+    public static async Task FailsToWriteTheComparison(
+        this AssertingThat<ComparisonReportGenerator> assertingThat,
+        ResultsSourceFolder folder,
+        IReadOnlyList<TestReport> reports,
+        string expectedReason)
+    {
+        var written = await assertingThat.InstanceToAssert.GenerateComparisonReportAsync(folder, reports);
+        var failure = Assert.IsType<Result<string, string>.Failure>(written);
+        Assert.Contains(expectedReason, failure.Error);
+    }
+
+    /// <summary>
+    /// Asserts that comparing no reports throws <see cref="ArgumentException"/>: there is nothing to compare, and the
+    /// caller checks it first.
+    /// </summary>
+    public static async Task ThrowsArgumentExceptionForNoReports(
+        this AssertingThat<ComparisonReportGenerator> assertingThat,
+        ResultsSourceFolder folder)
+    {
+        IReadOnlyList<TestReport> none = [];
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => assertingThat.InstanceToAssert.GenerateComparisonReportAsync(folder, none));
+        Assert.Contains("cannot be empty", exception.Message);
     }
 }

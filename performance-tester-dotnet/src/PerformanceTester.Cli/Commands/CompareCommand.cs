@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Cli.Output;
 using PerformanceTester.Reporting;
-using PerformanceTester.Reporting.ComparisonGeneration;
 using PerformanceTester.Reporting.ValueObjects;
 
 namespace PerformanceTester.Cli.Commands;
@@ -30,7 +29,7 @@ public static class CompareCommand
         {
             var consoleWriter = new ConsoleWriter();
 
-            var folderResult = ResultsSourceFolder.Create(parseResult.GetValue(folderOption)!);
+            var folderResult = ResultsSourceFolder.Parse(parseResult.GetValue(folderOption)!);
             if (folderResult.IsFailure)
             {
                 consoleWriter.WriteError(folderResult.FailureError);
@@ -96,9 +95,22 @@ public static class CompareCommand
         }
 
         consoleWriter.WriteInfo($"Loaded {testReports.Count} test report(s)");
-        var outputPath = await comparisonGenerator.GenerateComparisonReportAsync(folder, testReports, cancellationToken);
-        consoleWriter.WriteSuccess($"Comparison report saved to: {outputPath}");
+        var written = await comparisonGenerator.GenerateComparisonReportAsync(folder, testReports, cancellationToken);
+        return written.Match(
+            success => ComparisonSaved(success.Value, consoleWriter),
+            failure => ComparisonUnwritable(failure.Error, consoleWriter));
+    }
+
+    private static int ComparisonSaved(string path, ConsoleWriter consoleWriter)
+    {
+        consoleWriter.WriteSuccess($"Comparison report saved to: {path}");
         return 0;
+    }
+
+    private static int ComparisonUnwritable(string reason, ConsoleWriter consoleWriter)
+    {
+        consoleWriter.WriteError($"Error writing the comparison: {reason}");
+        return 1;
     }
 
     private static int ReportsUnreadable(string reason, ConsoleWriter consoleWriter)

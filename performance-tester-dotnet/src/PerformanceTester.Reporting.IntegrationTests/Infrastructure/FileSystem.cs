@@ -1,3 +1,6 @@
+using PerformanceTester.Functional;
+using PerformanceTester.Reporting.ValueObjects;
+
 namespace PerformanceTester.Reporting.IntegrationTests.Infrastructure;
 
 /// <summary>
@@ -29,6 +32,13 @@ public sealed class FileSystem
         Directory.CreateDirectory(path);
         return path;
     }
+
+    /// <summary>
+    /// A folder the test has created, to read reports from and write their comparison to.
+    /// </summary>
+    public ResultsSourceFolder SourceFolder(string directory) =>
+        // The test created the folder, so it exists.
+        ResultsSourceFolder.Parse(directory).OrThrow();
 
     /// <summary>
     /// Best-effort cleanup of a temporary file. Does not throw exceptions.

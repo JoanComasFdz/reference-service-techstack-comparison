@@ -11,7 +11,7 @@ public record ExistingFolderPath
 
     public sealed override string ToString() => Value;
 
-    protected static Result<T, string> Create<T>(string value, string displayName, Func<string, T> factory)
+    protected static Result<T, string> Parse<T>(string value, string displayName, Func<string, T> factory)
         where T : ExistingFolderPath
     {
         if (string.IsNullOrWhiteSpace(value))

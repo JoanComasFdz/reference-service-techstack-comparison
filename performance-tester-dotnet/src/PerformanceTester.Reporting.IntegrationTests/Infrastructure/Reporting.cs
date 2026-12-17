@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.IntegrationTesting.Logging;
-using PerformanceTester.Reporting.ComparisonGeneration;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.Reporting.IntegrationTests.Infrastructure;

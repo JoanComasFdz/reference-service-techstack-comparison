@@ -481,7 +481,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
 
             // Act - Step 2: read the report back from its files, and draw its chart: the path a chart from old results takes
-            var loaded = (await System.Reporting.TestReportLoader.LoadFromFolderAsync(ResultsSourceFolder.FromString(outputDirectory))).OrThrow();
+            var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
+            var loaded = (await System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder)).OrThrow();
             var chartPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(
                 ResultsOutputFolder.FromString(outputDirectory), loaded.Single())).OrThrow();
 

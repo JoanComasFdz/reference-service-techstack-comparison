@@ -191,6 +191,10 @@
   .names .main { color: var(--pure); font-weight: 700; }
   .names .supp { color: var(--muted); }
   .disk { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; min-height: 34px; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  #cm-md, #md-table { white-space: pre-wrap; word-break: break-word; min-height: 3em; }
+  input[type=number] { font: 13px ui-monospace, Menlo, monospace; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); }
   .disk span { font: 11.5px ui-monospace, Menlo, monospace; border: 2px solid var(--os); background: var(--os-bg); border-radius: 6px; padding: 3px 7px; animation: drop .45s ease-out; }
 </style>
 </head>
@@ -201,12 +205,12 @@
 <p class="lede">
   Reporting turns a test run into files: a JSON report (a main file and six series of samples), a PNG chart, and a
   Markdown comparison of several runs. It also detects the machine the test ran on. This page covers the
-  <strong>report files</strong> and the <strong>chart</strong>, the parts migrated so far; the comparison and the
-  machine detection are added as each is migrated. The animations are simulations written in this page; they do not run the real code.
+  <strong>report files</strong>, the <strong>chart</strong> and the <strong>comparison</strong>, the parts migrated so
+  far; the machine detection is added when it is migrated. The animations are simulations written in this page; they do not run the real code.
 </p>
 
 <div class="legend">
-  <span><i class="sw shell"></i> Shell: does I/O (<code>ReportGenerator</code>, <code>TestReportLoader</code>, <code>ChartGenerator</code>, and their callers)</span>
+  <span><i class="sw shell"></i> Shell: does I/O (<code>ReportGenerator</code>, <code>TestReportLoader</code>, <code>ChartGenerator</code>, <code>ComparisonReportGenerator</code>, and their callers)</span>
   <span><i class="sw pure"></i> Pure function: values in, value out</span>
   <span><i class="sw data"></i> Data: record, union or value object</span>
   <span><i class="sw os"></i> The results folder on disk</span>
@@ -218,7 +222,8 @@
   Orchestration builds the <code>TestReport</code> and asks <code>ReportGenerator</code> to write it. The pure
   <code>ReportFiles.Write</code> decides the seven files' names and JSON; the shell only writes text to the folder.
   To compare runs, the CLI asks <code>TestReportLoader</code> to read them back: the shell reads the files' text, and
-  the pure <code>ReportFiles.Read</code> turns it into reports. Dashed boxes are not migrated yet.
+  the pure <code>ReportFiles.Read</code> turns it into reports, and <code>ComparisonReportGenerator</code> writes their
+  Markdown comparison back to the same folder (section 8).
 </p>
 <div class="panel">
 <svg viewBox="0 0 1000 360" role="img" aria-label="Components of the report files">
@@ -259,9 +264,9 @@
   <rect class="box-pure" x="470" y="270" width="190" height="60" rx="8"></rect>
   <text x="565" y="296" text-anchor="middle">ReportFiles.Read</text>
   <text x="565" y="314" text-anchor="middle" class="small">text → TestReport</text>
-  <rect class="box-later" x="740" y="270" width="250" height="60" rx="8"></rect>
+  <rect class="box-shell" x="740" y="270" width="250" height="60" rx="8"></rect>
   <text x="865" y="296" text-anchor="middle">ComparisonReportGenerator</text>
-  <text x="865" y="314" text-anchor="middle" class="small">Markdown (7c)</text>
+  <text x="865" y="314" text-anchor="middle" class="small">ComparisonMarkdown (pure) → .md</text>
 
   <path class="edge" d="M95,90 L95,128" marker-end="url(#arrow)"></path>
   <path id="p-gen" class="edge" d="M180,158 L205,158 L205,60 L228,60" marker-end="url(#arrow)"></path>
@@ -275,10 +280,13 @@
   <path class="edge" d="M420,300 L468,300" marker-end="url(#arrow)"></path>
   <path class="edge" d="M660,300 L738,300" marker-end="url(#arrow)"></path>
   <text x="700" y="292" text-anchor="middle" class="small">reports</text>
+  <path id="p-md" class="edge" d="M965,268 L965,212" marker-end="url(#arrow)"></path>
+  <text x="958" y="248" text-anchor="end" class="small">summary.md</text>
   <g class="motion">
     <circle r="5" fill="var(--data)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-gen"></mpath></animateMotion></circle>
     <circle r="5" fill="var(--os)"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#p-write"></mpath></animateMotion></circle>
     <circle r="5" fill="var(--os)"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#p-read"></mpath></animateMotion></circle>
+    <circle r="5" fill="var(--pure)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-md"></mpath></animateMotion></circle>
   </g>
 </svg>
 </div>
@@ -429,8 +437,98 @@
 </div>
 
 <!-- ============================================================ -->
-<h2>8. Files</h2>
-<p>The project root holds what consumers use: the two shell classes and the report. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<h2>8. The comparison</h2>
+<p>
+  The CLI's <code>compare</code> command reads every report in a results folder with <code>TestReportLoader</code>,
+  then asks <code>ComparisonReportGenerator</code> to write their Markdown comparison next to them, as
+  <code>test-report-{latest run's date}-summary.md</code>. It has the format of the original Python tester's
+  <code>compare_test_results.py</code>: the machine and the runs, six tables that rank the runs with medals, and the
+  highlights.
+</p>
+<p>
+  Everything in the file is decided by pure code. <code>Metrics.Measure</code> turns each report into a
+  <code>RunMetrics</code>: its throughput summaries and the averages and peaks of its samples. The six tables are
+  <em>data</em> (<code>Tables</code>): their columns, which columns are ranked and which way, and how the rows are
+  sorted. <code>MarkdownTable.Lines</code> writes any of them. <code>ComparisonMarkdown.Lines</code> puts the
+  sections together. The shell only reads the clock and the .NET version, passes them in, and writes the lines. Watch
+  one comparison:
+</p>
+<div class="panel">
+  <div class="controls">
+    <button id="cm-go" class="primary">▶ GenerateComparisonReportAsync</button>
+    <label class="hint"><input type="checkbox" id="cm-gone"> the folder was deleted meanwhile</label>
+    <label for="cm-speed">Speed:</label>
+    <select id="cm-speed">
+      <option value="1400" selected>slow</option>
+      <option value="700">normal</option>
+      <option value="250">fast</option>
+    </select>
+  </div>
+  <div class="flow">
+    <span class="node station" id="cm-reports">3 × TestReport<small> from the loader</small></span><span class="arrowtxt">→</span>
+    <span class="node station" id="cm-measure">Metrics.Measure<small> pure</small></span><span class="arrowtxt">→</span>
+    <span class="node station" id="cm-runs">3 × RunMetrics<small> summaries, averages, peaks</small></span><span class="arrowtxt">→</span>
+    <span class="node station" id="cm-lines">ComparisonMarkdown.Lines<small> pure: tables, medals, highlights</small></span><span class="arrowtxt">→</span>
+    <span class="node station shell" id="cm-write">ComparisonReportGenerator<small> writes the lines</small></span><span class="arrowtxt">→</span>
+    <span class="node station os" id="cm-file">results folder<small> …-summary.md</small></span>
+  </div>
+  <div class="grid2">
+    <div>
+      <div class="hint">The comparison, line by line (an excerpt):</div>
+      <pre class="code" id="cm-md" aria-live="polite"></pre>
+    </div>
+    <div>
+      <div class="hint">What happens:</div>
+      <div id="cm-out" class="log"></div>
+    </div>
+  </div>
+</div>
+
+<h3>Medals</h3>
+<p>
+  Each ranked column gets its own podium: its three best <em>distinct</em> values, the highest first for throughput,
+  the lowest first for runtime, resources, variability and response time (<code>Medals.HighestFirst</code>,
+  <code>Medals.LowestFirst</code>). A value within 0.001 of a place gets that place's medal, so runs with the same value
+  share it, and the next distinct value still gets the next medal. Change the values:
+</p>
+<div class="panel">
+  <div class="controls">
+    <label class="hint">Column: <select id="md-dir">
+      <option value="low" selected>Runtime (s): lower is better</option>
+      <option value="high">Avg (events/s): higher is better</option>
+    </select></label>
+    <button id="md-tie">Make a tie</button>
+    <button id="md-reset">Reset</button>
+  </div>
+  <div id="md-inputs" class="stats"></div>
+  <div class="hint">Podium: <span id="md-podium" class="mono"></span></div>
+  <pre class="code" id="md-table"></pre>
+</div>
+
+<h3>The six tables</h3>
+<p>Every table is a <code>Table</code> value in <code>Tables</code>; the rows are numbered from 1 in the table's order.</p>
+<div class="panel">
+<table>
+  <tr><th>Table</th><th>Rows sorted by</th><th>Ranked columns</th></tr>
+  <tr><td>Test Runs Overview</td><td>runtime, lowest first</td><td>Runtime ↓ (the date, events, API duration and workers are shown as they are)</td></tr>
+  <tr><td>Event Processing Throughput</td><td>average, highest first</td><td>Avg ↑, Peak ↑, Min ↑ (zeros left out), Std Dev ↓, CV% ↓</td></tr>
+  <tr><td>API Throughput</td><td>average, highest first</td><td>Total Requests ↑, Avg ↑, Peak ↑, Min ↑, Std Dev ↓, CV% ↓, Avg Response Time ↓</td></tr>
+  <tr><td>Process CPU Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
+  <tr><td>Process Memory Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
+  <tr><td>System-Wide Metrics</td><td>average CPU, lowest first</td><td>Avg CPU ↓, Peak CPU ↓, Avg Memory ↓</td></tr>
+</table>
+<p class="hint">↑ higher is better, ↓ lower is better. The highlights then name the best run on six measures; a tie goes to the run that comes first.</p>
+</div>
+<div class="note warn">
+  <strong>Fixed.</strong> The comparison followed the machine's culture: a German machine wrote <code>100,00</code> in
+  every table, and a Thai one put the Buddhist year in the file name (<code>test-report-2569…</code>). Numbers and
+  dates are now the same everywhere. A folder that can't be written is a <code>Result</code> failure the CLI shows as
+  an error, instead of an exception logged by its catch-all. Otherwise the file is byte for byte the same as before.
+</div>
+
+<!-- ============================================================ -->
+<h2>9. Files</h2>
+<p>The project root holds what consumers use: the shell classes and the report. Everything else is grouped in folders named after a concept, each a namespace.</p>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
@@ -445,6 +543,11 @@
   <tr><td><code>Charts/ChartContent.cs</code>, <code>PhaseMarks.cs</code>, <code>Legends.cs</code></td><td><span class="pill pure">pure</span></td><td>What the chart shows: panels, series, legends, averages, phases, title, file name.</td></tr>
   <tr><td><code>Charts/PanelDrawing.cs</code>, <code>ChartImage.cs</code></td><td><span class="pill pure">pure</span></td><td>Draw the content on new ScottPlot plots; stack them into PNG bytes. They only create new objects.</td></tr>
   <tr><td><code>Charts/Chart.cs</code>, <code>Panel.cs</code>, <code>Series.cs</code>, <code>AxisLabel.cs</code>, <code>PhaseLine.cs</code>, <code>PhaseLabel.cs</code>, <code>ResourceColors.cs</code>, <code>YAxis.cs</code>, the configuration</td><td><span class="pill data">data</span></td><td>The chart's content, and its look (sizes, fonts, colours).</td></tr>
+  <tr><td><code>ComparisonReportGenerator.cs</code></td><td><span class="pill shell">shell</span></td><td>Reads the clock and the .NET version, gets the lines and the file name, writes the file; a file that can't be written is a <code>Result</code> failure.</td></tr>
+  <tr><td><code>Comparisons/ComparisonMarkdown.cs</code></td><td><span class="pill pure">pure</span></td><td>The comparison's lines, section by section, and its file name.</td></tr>
+  <tr><td><code>Comparisons/Metrics.cs</code>, <code>TestEnvironment.cs</code>, <code>Highlights.cs</code></td><td><span class="pill pure">pure</span></td><td>A run's numbers; the machine and runs section; the best run on six measures.</td></tr>
+  <tr><td><code>Comparisons/Tables.cs</code>, <code>MarkdownTable.cs</code>, <code>Medals.cs</code>, <code>Formatting.cs</code></td><td><span class="pill pure">pure</span></td><td>The six tables as data; writing a table; the podium and its medals; numbers, dates and durations in the invariant culture.</td></tr>
+  <tr><td><code>Comparisons/RunMetrics.cs</code>, <code>Table.cs</code>, <code>Column.cs</code>, <code>Podium.cs</code></td><td><span class="pill data">data</span></td><td>A run's numbers; a table; a column (a union: shown as it is, or ranked); the best three values.</td></tr>
   <tr><td><code>Summaries/SampleStatistics.cs</code></td><td><span class="pill pure">pure</span></td><td>Averages, deviations, percentiles, the series' summaries.</td></tr>
 </table>
 </div>
@@ -738,6 +841,113 @@
   }
   document.querySelectorAll("#pv-toggles input").forEach(c => c.addEventListener("change", drawPreview));
   drawPreview();
+
+  // ---- The comparison ----
+  const CM_STEPS = ["cm-reports", "cm-measure", "cm-runs", "cm-lines", "cm-write", "cm-file"];
+  const CM_RUNS = [
+    { name: "go", runtime: 95.0, cpu: 20.0 },
+    { name: "rust", runtime: 90.0, cpu: 30.0 },
+    { name: "dotnet", runtime: 100.0, cpu: 25.0 },
+  ];
+  const CM_TEXT = {
+    "cm-reports": "The loader read three reports from the folder (each with its samples).",
+    "cm-measure": "Metrics.Measure, once per report: summaries of the throughput, averages and peaks of CPU and memory.",
+    "cm-runs": "Three RunMetrics, in the order the reports were read.",
+    "cm-lines": "ComparisonMarkdown.Lines: each table sorts the runs its own way, ranks its columns, awards medals.",
+    "cm-write": "The shell reads the clock (Generated:) and the .NET version, then writes every line.",
+    "cm-file": "",
+  };
+  function cmExcerpt(upTo) {
+    const lines = [];
+    if (upTo >= 3) {
+      lines.push("# Test Results Comparison Report", "", "**Generated:** 2026-12-18 07:00:01", "", "## Test Environment", "…");
+    }
+    if (upTo >= 3) {
+      const sorted = [...CM_RUNS].sort((a, b) => a.runtime - b.runtime);
+      const podium = podiumOf(CM_RUNS.map(r => r.runtime), "low");
+      lines.push("## Test Runs Overview (sorted by Runtime - lower is better)", "",
+        "| # | Test Date | Process | Runtime (s) | …", "|---|-----------|---------|-------------|");
+      sorted.forEach((r, i) => lines.push(`| ${i + 1} | 2026-12-17 09:05:07 | ${r.name} | ${award(r.runtime.toFixed(2), r.runtime, podium)} | …`));
+      lines.push("", "…", "## Performance Highlights", "", "- **Lowest Average CPU Usage:** go - 20.00%", "…");
+    }
+    return lines.join("\n");
+  }
+  let comparing = false;
+  function cmLog(text, cls) {
+    const line = document.createElement("div");
+    line.className = cls || "";
+    line.textContent = text;
+    $("cm-out").appendChild(line);
+    $("cm-out").scrollTop = $("cm-out").scrollHeight;
+  }
+  $("cm-go").addEventListener("click", async () => {
+    if (comparing) { return; }
+    comparing = true;
+    $("cm-go").disabled = true;
+    const step = reduceMotion ? 0 : Number($("cm-speed").value);
+    const gone = $("cm-gone").checked;
+    $("cm-out").innerHTML = "";
+    $("cm-md").textContent = "";
+    CM_STEPS.forEach(id => $(id).classList.remove("active", "ok", "bad"));
+    for (const [index, id] of CM_STEPS.entries()) {
+      $(id).classList.add("active");
+      if (id === "cm-file") {
+        if (gone) {
+          $(id).classList.remove("active");
+          $(id).classList.add("bad");
+          cmLog("DirectoryNotFoundException (an IOException), caught where the file is written.", "bad");
+          cmLog("Failure(\"Couldn't write the comparison to …\"). The CLI shows it as an error and exits with 1.", "bad");
+          break;
+        }
+        cmLog("Success(path): test-report-20261217_091007-summary.md, named after the latest run.", "pure");
+      } else {
+        cmLog(CM_TEXT[id], index === 3 || index === 1 ? "pure" : "ev");
+      }
+      $("cm-md").textContent = cmExcerpt(index);
+      await sleep(step);
+      $(id).classList.remove("active");
+      $(id).classList.add("ok");
+    }
+    comparing = false;
+    $("cm-go").disabled = false;
+  });
+
+  // ---- Medals, mirrored from Medals.cs ----
+  function podiumOf(values, direction) {
+    const sorted = [...values].sort((a, b) => direction === "high" ? b - a : a - b);
+    return [...new Set(sorted)].slice(0, 3);
+  }
+  function award(text, value, podium) {
+    const symbols = ["🥇", "🥈", "🥉"];
+    const place = podium.findIndex(best => Math.abs(value - best) < 0.001);
+    return place < 0 ? text : `${text} ${symbols[place]}`;
+  }
+  const MD_DEFAULT = [["go", 95], ["rust", 90], ["dotnet", 100], ["python", 140]];
+  let mdRuns = MD_DEFAULT.map(([name, value]) => ({ name, value }));
+  function drawMedals() {
+    const direction = $("md-dir").value;
+    const header = direction === "high" ? "Avg (events/s)" : "Runtime (s)";
+    const values = mdRuns.map(r => r.value);
+    const podium = podiumOf(values, direction);
+    const sorted = mdRuns.slice().sort((a, b) => direction === "high" ? b.value - a.value : a.value - b.value);
+    const dashes = ["#", "Process", header].map(h => "-".repeat(h.length + 2)).join("|");
+    const rows = sorted.map((r, i) => `| ${i + 1} | ${r.name} | ${award(r.value.toFixed(2), r.value, podium)} |`);
+    $("md-podium").textContent = podium.map(v => v.toFixed(2)).join(", ");
+    $("md-table").textContent = [`| # | Process | ${header} |`, `|${dashes}|`, ...rows].join("\n");
+  }
+  function drawMedalInputs() {
+    $("md-inputs").innerHTML = mdRuns.map((r, i) =>
+      `<label class="hint">${esc(r.name)} <input type="number" step="0.5" min="0" data-i="${i}" value="${r.value}" style="width:5.5em"></label>`).join("");
+    $("md-inputs").querySelectorAll("input").forEach(input => input.addEventListener("input", () => {
+      const value = Number(input.value);
+      if (Number.isFinite(value)) { mdRuns[Number(input.dataset.i)].value = value; drawMedals(); }
+    }));
+    drawMedals();
+  }
+  $("md-dir").addEventListener("change", drawMedals);
+  $("md-tie").addEventListener("click", () => { mdRuns[2].value = mdRuns[0].value; drawMedalInputs(); });
+  $("md-reset").addEventListener("click", () => { mdRuns = MD_DEFAULT.map(([name, value]) => ({ name, value })); drawMedalInputs(); });
+  drawMedalInputs();
 })();
 </script>
 </body>

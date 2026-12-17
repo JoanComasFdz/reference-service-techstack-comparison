@@ -1,0 +1,76 @@
+using PerformanceTester.Reporting.Comparisons;
+
+namespace PerformanceTester.Reporting.Tests.Comparisons;
+
+public sealed class TestEnvironmentTests
+{
+    private static readonly Version Runtime = new(11, 0, 1);
+
+    [Fact]
+    public void Lines_ShouldDescribeTheMachineAndTheRuns()
+    {
+        var first = Runs.Of("go", runtime: 30, cpu: 10);
+        var later = first.TestDate.AddSeconds(3665);
+        var second = Runs.Of("rust", runtime: 20, cpu: 10) with { TestDate = later };
+        IReadOnlyList<TestReport> reports = [second, first];
+        string[] expected =
+        [
+            "## Test Environment",
+            "",
+            "**Hardware & System:**",
+            "- **CPU Model:** Test CPU",
+            "- **CPU Cores:** 8 cores",
+            "- **Total Memory:** 16.00 GB",
+            "- **Platform:** Linux 6.18",
+            "- **.NET Version:** 11.0.1",
+            "",
+            "**Storage:** Unable to retrieve disk information",
+            "",
+            "**Test Run Information:**",
+            "- **Start Time:** 2026-12-17 09:05:07",
+            "- **End Time:** 2026-12-17 10:06:12",
+            "- **Total Duration:** 1h 1m 5s",
+            "- **Number of Services Tested:** 2",
+            "",
+        ];
+
+        var lines = Cultures.Under(Cultures.German, () => TestEnvironment.Lines(reports, Runtime));
+        Assert.Equal(expected, lines);
+    }
+
+    [Fact]
+    public void Lines_UnderWsl_ShouldListTheWindowsHostsDrives()
+    {
+        var report = Runs.Of("go", runtime: 30, cpu: 10);
+        var ram = new RamInfo { TotalGb = 31.25, Type = "DDR5", Speed = "5200 MHz", Manufacturer = "G.Skill" };
+        IReadOnlyList<DiskInfo> disks =
+        [
+            new DiskInfo { Name = "Samsung", Size = "2.0T", Type = "SSD (NVMe)", Model = "990 PRO" },
+            new DiskInfo { Name = "WD", Size = "500.0G", Type = "HDD" },
+        ];
+        var system = report.System with { WslVersion = "WSL2", OsRelease = "", Ram = ram, Disks = disks };
+        IReadOnlyList<TestReport> reports = [report with { System = system }];
+        string[] expected =
+        [
+            "- **Total Memory:** 31.25 GB DDR5 @ 5200 MHz",
+            "- **Memory Manufacturer:** G.Skill",
+            "- **Platform:** Linux",
+            "- **.NET Version:** 11.0.1",
+            "",
+            "**Storage (2 physical drive(s) on Windows host):**",
+            "",
+            "**Drive 1:** Samsung",
+            "- **Type:** SSD (NVMe)",
+            "- **Model:** 990 PRO",
+            "- **Capacity:** 2.0T",
+            "",
+            "**Drive 2:** WD",
+            "- **Type:** HDD",
+            "- **Capacity:** 500.0G",
+            "",
+        ];
+
+        var lines = TestEnvironment.Lines(reports, Runtime);
+        Assert.Equal(expected, lines.Skip(5).Take(expected.Length));
+    }
+}

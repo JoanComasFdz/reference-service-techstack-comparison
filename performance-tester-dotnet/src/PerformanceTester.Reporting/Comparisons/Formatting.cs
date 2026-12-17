@@ -1,0 +1,46 @@
+using System.Globalization;
+
+namespace PerformanceTester.Reporting.Comparisons;
+
+/// <summary>
+/// The comparison's numbers, dates and durations as text, the same in every culture.
+/// </summary>
+internal static class Formatting
+{
+    /// <summary>
+    /// <paramref name="value"/> with <paramref name="decimals"/> digits after the point; "N/A" when it isn't a number
+    /// or is infinite.
+    /// </summary>
+    public static string Number(double value, int decimals) =>
+        double.IsNaN(value) || double.IsInfinity(value)
+            ? "N/A"
+            : value.ToString($"F{decimals}", CultureInfo.InvariantCulture);
+
+    /// <summary>A whole number, without separators.</summary>
+    public static string Count(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>A date as <c>yyyy-MM-dd HH:mm:ss</c>.</summary>
+    public static string Date(DateTime value) => value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A duration as "1h 2m 3s", "2m 3s" or "3s": whole units, rounded down, leaving out the larger units that are
+    /// zero.
+    /// </summary>
+    public static string Duration(double seconds)
+    {
+        var hours = (int)(seconds / 3600);
+        var minutes = (int)(seconds % 3600 / 60);
+        var secs = (int)(seconds % 60);
+        if (hours > 0)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{hours}h {minutes}m {secs}s");
+        }
+
+        if (minutes > 0)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{minutes}m {secs}s");
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{secs}s");
+    }
+}

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using PerformanceTester.Reporting.ComparisonGeneration;
 using PerformanceTester.Reporting.SystemInfoDetection;
 
 namespace PerformanceTester.Reporting;

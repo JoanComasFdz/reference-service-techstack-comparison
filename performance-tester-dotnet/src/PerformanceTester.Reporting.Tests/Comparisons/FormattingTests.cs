@@ -1,0 +1,42 @@
+using PerformanceTester.Reporting.Comparisons;
+
+namespace PerformanceTester.Reporting.Tests.Comparisons;
+
+public sealed class FormattingTests
+{
+    [Fact]
+    public void Number_ShouldUseAPointWhateverTheCulture()
+    {
+        var text = Cultures.Under(Cultures.German, () => Formatting.Number(1234.5678, 2));
+        Assert.Equal("1234.57", text);
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void Number_WhenNotAFiniteNumber_ShouldBeNotAvailable(double value)
+    {
+        var text = Formatting.Number(value, 2);
+        Assert.Equal("N/A", text);
+    }
+
+    [Fact]
+    public void Date_ShouldBeTheSameWhateverTheCulture()
+    {
+        var date = new DateTime(2026, 12, 17, 9, 5, 7, DateTimeKind.Utc);
+
+        var text = Cultures.Under(Cultures.German, () => Formatting.Date(date));
+        Assert.Equal("2026-12-17 09:05:07", text);
+    }
+
+    [Theory]
+    [InlineData(5.9, "5s")]
+    [InlineData(125, "2m 5s")]
+    [InlineData(3665, "1h 1m 5s")]
+    [InlineData(3605, "1h 0m 5s")]
+    public void Duration_ShouldLeaveOutTheLargerUnitsThatAreZero(double seconds, string expected)
+    {
+        var text = Formatting.Duration(seconds);
+        Assert.Equal(expected, text);
+    }
+}
