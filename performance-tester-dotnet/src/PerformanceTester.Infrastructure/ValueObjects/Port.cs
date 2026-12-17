@@ -28,11 +28,6 @@ public sealed record Port
             ? Create(parsed)
             : new Failure($"Port must be a number (got: '{value}')");
 
-    /// <summary>
-    /// Creates a Port from an integer that is assumed valid (e.g., from test constants).
-    /// </summary>
-    public static Port FromInt(int value) => new(value);
-
     /// <inheritdoc/>
     public override string ToString() => Value.ToString();
 }

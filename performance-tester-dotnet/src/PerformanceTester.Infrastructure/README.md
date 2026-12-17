@@ -1,111 +1,52 @@
 # PerformanceTester.Infrastructure
 
-Shared infrastructure utilities for the Performance Tester project. Provides service discovery, database management, and RabbitMQ queue management for integration testing.
+What the test run needs around the service under test: find its process, empty its database, and empty the RabbitMQ queues. It also holds the value objects that several slices share.
 
-## Features
-
-### Service Discovery
-- Cross-platform process discovery (finds PID listening on port)
-- Linux: Uses `lsof -ti :PORT`
-- Windows: Uses PowerShell `Get-NetTCPConnection`
-- Configurable timeout with retry logic
-
-### Database Management
-- Dynamic table discovery (no hardcoded table names)
-- Truncate all tables with CASCADE
-- Automatic retry on transient failures (2 attempts, 2s delay)
-- Row count verification
-
-### RabbitMQ Management
-- Queue discovery and purging
-- Continues on individual queue failures
-- Connection pooling for efficiency
-
-## Installation
-
-Add project reference:
-```bash
-dotnet add reference ../PerformanceTester.Infrastructure/PerformanceTester.Infrastructure.csproj
-```
+For an animated walkthrough of the process search, the database clearing, the queue purge and the retry, open [how-it-works.html](how-it-works.html) in a browser.
 
 ## Usage
 
-### Dependency Injection Setup
-
 ```csharp
-using PerformanceTester.Infrastructure;
-
-var builder = Host.CreateApplicationBuilder();
-
 builder.Services.AddInfrastructure(
-    postgresConnectionString: "Host=localhost;Port=5432;Database=postgres;Username=admin;Password=admin",
-    rabbitMqConnectionString: "amqp://admin:admin@localhost:5672"
-);
-
+    postgresConnectionString: "Host=localhost;Username=admin;Password=admin",
+    rabbitMqConnectionString: "amqp://admin:admin@localhost:5672");   // optional 3rd: the Management API port
 var host = builder.Build();
+
+var discovery = host.Services.GetRequiredService<ServiceDiscovery>();
+var processId = await discovery.FindProcessIdAsync(port, TimeSpan.FromSeconds(30), ct); // Result<ProcessId, string>
+
+var databaseCleaner = host.Services.GetRequiredService<DatabaseCleaner>();
+var cleared = await databaseCleaner.ClearAsync(databaseName, ct);   // Result<Unit, ClearDatabaseError>
+
+var queueCleaner = host.Services.GetRequiredService<QueueCleaner>();
+var purged = await queueCleaner.ClearAllAsync(ct);                   // Result<Unit, string>
 ```
 
-### Service Discovery
+`AddInfrastructure` throws when the host can't run: `PlatformNotSupportedException` on anything but Linux or Windows, and `ArgumentException` for a PostgreSQL connection string Npgsql rejects or a RabbitMQ connection string without a user and password. Every method throws `OperationCanceledException` when its token is cancelled; every other expected problem is a failure value.
 
-```csharp
-var serviceDiscovery = host.Services.GetRequiredService<IServiceDiscovery>();
+## What each class does
 
-var processId = await serviceDiscovery.FindServiceProcessIdAsync(
-    port: 8080,
-    timeout: TimeSpan.FromSeconds(30)
-);
+- **`ServiceDiscovery.FindProcessIdAsync(port, timeout)`** checks every second, for up to `timeout`, whether the port is listening, and if so which process owns it: `lsof -ti :PORT`, then `ss -tlnp` as a fallback on Linux; `Get-NetTCPConnection` on Windows. A command that isn't installed is skipped. Fails when no process listened in time.
+- **`DatabaseCleaner.ClearAsync(databaseName)`** checks that the database exists, then truncates every table in its `public` schema in one `TRUNCATE … CASCADE`, discovering the tables at run time. If PostgreSQL reports an error, it tries once more 2 seconds later. `ClearDatabaseError` says why it failed: `ServerUnreachable`, `DatabaseNotFound` or `RetriesExhausted`; `Describe()` gives a sentence.
+- **`QueueCleaner.ClearAllAsync()`** lists the vhost's queues through the RabbitMQ Management HTTP API and purges them all in parallel. The API's address comes from the AMQP connection string: same host, credentials and vhost; port 15672 for AMQP 5672, the AMQP port + 1 for 20000–29999 (the test containers), unless given. Fails when the queues can't be listed or any queue can't be purged, naming each one.
 
-if (processId.HasValue)
-{
-    Console.WriteLine($"Service found: PID {processId.Value}");
-}
-```
+## Shared value objects
 
-### Database Cleaning
+`ValueObjects/` holds the value objects used by several slices: `ProcessId`, `Port`, `DatabaseName`, `EventCount`, `EventsPerSecond`, `CpuCount`, `CpuPercent`, `MemoryMB`, `Url`, and the bases `NonEmptyString`, `NonNegativeInt` and `NonNegativeDouble`. `PostgresConnectionString` is this slice's own: an Npgsql connection string, shown with its password masked.
 
-```csharp
-var database = host.Services.GetRequiredService<IDatabase>();
+## Structure
 
-await database.ClearDatabaseAsync("my_test_db");
-Console.WriteLine("Database cleared successfully");
-```
+The root holds what consumers use; the rest is grouped by concept.
 
-### RabbitMQ Queue Purging
+| Path | Role |
+|---|---|
+| `ServiceDiscovery.cs`, `DatabaseCleaner.cs`, `QueueCleaner.cs` | Shells: the three public classes. Each reads from the outside world (the OS, PostgreSQL, the Management API), calls pure code, and returns a `Result`. |
+| `ClearDatabaseError.cs` | Public data: why clearing a database failed. |
+| `ServiceCollectionExtensions.cs` | `AddInfrastructure(…)`: detects the platform and parses the connection strings once, then registers the three classes. |
+| `ProcessFinding/` | `ListeningProcessQuery` (pure union: the command for each platform and how to read its output), `SupportedPlatform` (union: Linux or Windows, detected once by `AddInfrastructure`), `CommandOutput` (record). |
+| `Database/` | `TruncateStatement` (pure: the table query, and the `TRUNCATE` with each name safely quoted). |
+| `Queues/` | `ManagementApi` (pure: the API's address, credentials and vhost from the connection string, and its URLs), `PurgeSummary` (pure: the result of purging every queue), `QueuePurge` and `QueueInfo` (records). |
+| `Polling/` | `Retry` (runs an attempt until it succeeds, a fixed number of times, waiting between attempts) and the lazy async operators it is built from. |
+| `ValueObjects/` | See above. |
 
-```csharp
-var rabbitMq = host.Services.GetRequiredService<IRabbitMQ>();
-
-await rabbitMq.ClearAllQueuesAsync();
-Console.WriteLine("All queues purged");
-```
-
-## Architecture
-
-### Vertical Slice Architecture (VSA)
-- Infrastructure slice owns its models and implementation
-- Exposes three segregated interfaces (Interface Segregation Principle):
-  - `IServiceDiscovery` - Process discovery
-  - `IDatabase` - PostgreSQL management
-  - `IRabbitMQ` - RabbitMQ management
-
-### Design Decisions
-- **Strategy pattern for ServiceDiscovery**: Platform detection happens once at DI registration (not per method call). `IProcessFinder` interface with Linux/Windows implementations eliminates runtime conditionals and improves testability
-- **No shell scripts**: Uses native .NET APIs for cross-platform compatibility
-- **Retry logic**: Handles transient failures automatically
-- **Structured logging**: Uses Microsoft.Extensions.Logging with visual symbols (✓, ⚠️, ❌)
-- **Thread-safe**: Connection pooling and singleton registration
-
-## Dependencies
-
-- Npgsql 9.0.3
-- RabbitMQ.Client 7.0.0
-- Microsoft.Extensions.DependencyInjection.Abstractions 9.0.0
-- Microsoft.Extensions.Logging.Abstractions 9.0.0
-
-## Testing
-
-This project includes comprehensive integration tests using Testcontainers. See `PerformanceTester.Infrastructure.IntegrationTests` for examples.
-
-## License
-
-Part of the Performance Tester .NET implementation.
+The pure code is unit-tested in `PerformanceTester.Infrastructure.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.Infrastructure.IntegrationTests`) run against Testcontainers PostgreSQL and RabbitMQ, and a TCP listener the test opens.

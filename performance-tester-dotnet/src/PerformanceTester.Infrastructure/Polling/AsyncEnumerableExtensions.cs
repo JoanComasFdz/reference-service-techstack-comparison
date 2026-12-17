@@ -1,6 +1,6 @@
 using PerformanceTester.Functional;
 
-namespace PerformanceTester.Infrastructure;
+namespace PerformanceTester.Infrastructure.Polling;
 
 /// <summary>
 /// Minimal lazy operators over <see cref="IAsyncEnumerable{T}"/> for poll/retry pipelines.

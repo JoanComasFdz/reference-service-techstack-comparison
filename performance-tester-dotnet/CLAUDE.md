@@ -147,7 +147,7 @@ All phases (0–5) are complete. The architecture is being migrated from named d
 |---|---|---|---|
 | IntegrationTesting | Testcontainers lifecycle (`ContainerManager`, `IntegrationTestBase`) for test projects | classes | n/a |
 | Functional | `Result<TSuccess, TFailure>`, `Unit`, `Option<T>`, combinators | types | n/a |
-| Infrastructure | Service discovery (finds the PID listening on a port), database clearing, RabbitMQ queue purging | delegates (`FindServiceProcessIdDelegate`, `ClearDatabaseDelegate`, `ClearAllQueuesDelegate`) | no |
+| Infrastructure | Service discovery (finds the PID listening on a port), database clearing, RabbitMQ queue purging; the value objects shared by several slices | classes (`ServiceDiscovery`, `DatabaseCleaner`, `QueueCleaner`) | yes |
 | EventPublishing | CloudEvents publishing to RabbitMQ (`PublishMetrics`) | class (`EventPublisher`) | yes |
 | EventConsuming | Consumption with inactivity timeout, throughput samples | interfaces (`IEventConsumer`, `IMetricsCollector`) | no |
 | ProcessMonitoring | Process CPU, memory, threads (`ProcessMetrics`) | class (`ProcessMonitor`) | yes |

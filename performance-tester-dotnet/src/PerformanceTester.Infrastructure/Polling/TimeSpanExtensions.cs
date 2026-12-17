@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace PerformanceTester.Infrastructure;
+namespace PerformanceTester.Infrastructure.Polling;
 
 /// <summary>
 /// Extension methods over <see cref="TimeSpan"/>.

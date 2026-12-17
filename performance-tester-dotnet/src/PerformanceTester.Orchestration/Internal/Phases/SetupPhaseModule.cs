@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Functional;
-using PerformanceTester.Infrastructure.Database;
+using PerformanceTester.Infrastructure;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration;
 using Serilog.Context;
@@ -66,13 +66,13 @@ internal static class SetupPhaseModule
         TestConfiguration config,
         CancellationToken ct)
     {
-        var findServiceProcessId = services.GetRequiredService<PerformanceTester.Infrastructure.FindServiceProcessIdDelegate>();
+        var serviceDiscovery = services.GetRequiredService<ServiceDiscovery>();
         var hostLifetime = services.GetRequiredService<IHostApplicationLifetime>();
         var host = services.GetRequiredService<IHost>();
         var dockerMonitor = services.GetRequiredService<DockerMonitor>();
         var eventPublisher = services.GetRequiredService<EventPublisher>();
         return new Dependencies(
-            FindServiceProcessId: () => findServiceProcessId(
+            FindServiceProcessId: () => serviceDiscovery.FindProcessIdAsync(
                 config.ServicePort,
                 TimeSpan.FromSeconds(30),
                 ct),
@@ -127,10 +127,7 @@ internal static class SetupPhaseModule
         var dbResult = await deps.ClearDatabase();
         if (dbResult.IsFailure)
         {
-            var errorMessage = dbResult.FailureError.Match(
-                databaseNotFound: e => $"Database '{e.Name}' not found",
-                retriesExhausted: e => $"All {e.Attempts} retry attempts exhausted: {e.Last.Message}");
-            return new Failure($"Failed to clear database: {errorMessage}");
+            return new Failure($"Failed to clear database: {dbResult.FailureError.Describe()}");
         }
 
         logger.LogInformation("Database cleared");

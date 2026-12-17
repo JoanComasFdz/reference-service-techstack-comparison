@@ -150,12 +150,12 @@ var result = await TestOrchestrationModule.RunTestAsync(deps, config, progress, 
 `AddOrchestration()` registers:
 
 **Phase 1: Infrastructure**
-- `IServiceDiscovery` - Process discovery (Linux/Windows)
-- `IDatabase` - PostgreSQL management
-- `IRabbitMQ` - Queue purging
+- `ServiceDiscovery` - Process discovery (Linux/Windows)
+- `DatabaseCleaner` - PostgreSQL clearing
+- `QueueCleaner` - Queue purging
 
 **Phase 2: Data Collection**
-- `IEventPublisher` - CloudEvents publishing
+- `EventPublisher` - CloudEvents publishing
 - `IEventConsumer` - Event consumption with tracking
 - `IMetricsCollector` - Throughput sample collection
 - `DockerMonitor` - Container monitoring (RabbitMQ and PostgreSQL)
@@ -513,11 +513,11 @@ This slice demonstrates **excellent VSA principles**:
 ### ✅ Producer-Owned Contracts
 
 Orchestration consumes interfaces from other slices:
-- Infrastructure: `IServiceDiscovery`, `IDatabase`, `IRabbitMQ`
-- EventPublishing: `IEventPublisher`, `PublishMetrics`
+- Infrastructure: `ServiceDiscovery`, `DatabaseCleaner`, `QueueCleaner`
+- EventPublishing: `EventPublisher`, `PublishMetrics`
 - EventConsuming: `IEventConsumer`, `IMetricsCollector`, `EventThroughputSample`
 - ProcessMonitoring: `ProcessMonitor`, `ProcessMetrics`
-- DockerMonitoring: `WarmupDockerMonitors`, `StartDockerMonitoring`, `GetDockerMetrics`, `DockerMetrics`
+- DockerMonitoring: `DockerMonitor`, `DockerMetrics`
 - ApiLoadTesting: `IApiLoadTester`, `ApiLoadTestResult`, `ApiThroughputSample`
 - Reporting: `IReportGenerator`, `IChartGenerator`, `TestReport`
 

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Functional;
-using PerformanceTester.Infrastructure.Database;
+using PerformanceTester.Infrastructure;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration;
 using PerformanceTester.Orchestration.ValueObjects;
@@ -97,10 +97,7 @@ internal static class WarmupPhaseModule
             var dbResult = await deps.ClearDatabase();
             if (dbResult.IsFailure)
             {
-                var errorMessage = dbResult.FailureError.Match(
-                    databaseNotFound: e => $"Database '{e.Name}' not found",
-                    retriesExhausted: e => $"All {e.Attempts} retry attempts exhausted: {e.Last.Message}");
-                return new Failure($"Failed to clear database '{config.DatabaseName}' during warmup: {errorMessage}");
+                return new Failure($"Failed to clear database '{config.DatabaseName}' during warmup: {dbResult.FailureError.Describe()}");
             }
 
             var queuesResult = await deps.ClearAllQueues();

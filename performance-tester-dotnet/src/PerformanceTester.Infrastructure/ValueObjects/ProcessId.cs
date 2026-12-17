@@ -21,11 +21,6 @@ public sealed record ProcessId
             ? new Success(new ProcessId(value))
             : new Failure($"Process ID must be positive (got: {value})");
 
-    /// <summary>
-    /// Creates a ProcessId from an integer that is assumed valid (e.g., from OS APIs).
-    /// </summary>
-    public static ProcessId FromInt(int value) => new(value);
-
     /// <inheritdoc/>
     public override string ToString() => Value.ToString();
 }

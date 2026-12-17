@@ -6,7 +6,6 @@ using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure;
-using PerformanceTester.Infrastructure.RabbitMQ;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration;
 using PerformanceTester.ProcessMonitoring;
@@ -102,17 +101,17 @@ internal static class TestOrchestrationModule
         CancellationToken ct)
     {
         // Resolve interfaces needed for shared operation-level delegates
-        var clearDatabaseAsync = services.GetRequiredService<Infrastructure.Database.ClearDatabaseDelegate>();
-        var clearAllQueuesOp = services.GetRequiredService<ClearAllQueuesDelegate>();
+        var databaseCleaner = services.GetRequiredService<DatabaseCleaner>();
+        var queueCleaner = services.GetRequiredService<QueueCleaner>();
         var eventPublisher = services.GetRequiredService<EventPublisher>();
         var eventConsumer = services.GetRequiredService<IEventConsumer>();
 
         // Shared operation-level delegates (reused across phases)
-        SharedPhaseDelegates.ClearDatabaseDelegate clearDatabase = () => clearDatabaseAsync(config.DatabaseName, ct);
+        SharedPhaseDelegates.ClearDatabaseDelegate clearDatabase = () => databaseCleaner.ClearAsync(config.DatabaseName, ct);
 
         SharedPhaseDelegates.ClearAllQueuesDelegate clearAllQueues = async () =>
         {
-            var result = await clearAllQueuesOp(ct);
+            var result = await queueCleaner.ClearAllAsync(ct);
             await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
             return result;
         };
