@@ -38,7 +38,8 @@
     padding: 1px 5px; border-radius: 4px; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; }
   .legend { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; font-size: 0.9rem; }
-  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend span { display: block; padding-left: 22px; text-indent: -22px; }
+  .legend .sw { vertical-align: -2px; margin-right: 8px; }
   .sw { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; display: inline-block; }
   .sw.shell { background: var(--shell-bg); border-color: var(--shell); }
   .sw.pure { background: var(--pure-bg); border-color: var(--pure); }
@@ -122,6 +123,16 @@
   .bars .val { font: 11px ui-monospace, Menlo, monospace; margin-bottom: 3px; }
   .pill.bad { color: var(--bad); border-color: var(--bad); }
   .world { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.9rem; margin: 6px 0 10px; }
+  .panel { overflow-x: auto; }
+  td code { white-space: nowrap; }
+  @media (max-width: 600px) {
+    main { padding: 20px 12px 60px; }
+    .panel { padding: 10px; }
+    table { font-size: 0.82rem; }
+    th, td { padding: 5px 4px; }
+    .slider { grid-template-columns: 1fr 70px; }
+    .slider label { grid-column: 1 / -1; }
+  }
   .world b { font-family: ui-monospace, Menlo, monospace; }
 </style>
 </head>
