@@ -1,131 +1,49 @@
 # PerformanceTester.EventPublishing
 
-CloudEvents-compliant event generation and RabbitMQ publishing for performance testing. Implements Phase 2 of the Performance Tester .NET implementation.
+Publishes `instrument.status.changed` CloudEvents to RabbitMQ as fast as the broker accepts them. These are the events every reference service consumes during the event test.
 
-## Features
-
-### CloudEvent Generation
-- CloudEvents v1.0 specification compliance via official `CloudNative.CloudEvents` library
-- Random device ID generation (DEVICE-001 to DEVICE-999)
-- Realistic status transitions with 3 states (IDLE, RUNNING, ERROR)
-- ISO 8601 timestamp formatting
-
-### RabbitMQ Publishing
-- Connection pooling: Single persistent IConnection (expensive), per-operation IChannel (cheap)
-- Resilience: Polly retry policy with exponential backoff (3 attempts)
-- Exchange: "referenceservice.comparison" (topic, durable)
-- Routing key: "instrument.status.changed"
-- Delivery mode: Persistent
-- Throughput tracking: Events/second calculation
-
-## Installation
-
-Add project reference:
-```bash
-dotnet add reference ../PerformanceTester.EventPublishing/PerformanceTester.EventPublishing.csproj
-```
+For an animated walkthrough of the connection, one publish run with its pipelined batches, the event builder, the throughput formula and the connection-string masking, open [how-it-works.html](how-it-works.html) in a browser.
 
 ## Usage
 
-### Dependency Injection Setup
-
 ```csharp
-using PerformanceTester.EventPublishing;
-
-var builder = Host.CreateApplicationBuilder();
-builder.Services.AddEventPublishing(
-    rabbitMqConnectionString: "amqp://admin:admin@localhost:5672"
-);
+builder.Services.AddEventPublishing("amqp://admin:admin@localhost:5672");
 var host = builder.Build();
+
+var publisher = host.Services.GetRequiredService<EventPublisher>();
+var connected = await publisher.ConnectAsync(ct);          // Result<Unit, string>
+var published = await publisher.PublishEventsAsync(count, ct); // Result<PublishMetrics, string>
+await publisher.DisconnectAsync(ct);
 ```
 
-### Publishing Events
+- `AddEventPublishing` throws `ArgumentException` when the connection string is empty or not an `amqp://` or `amqps://` URI: the host can't run without one.
+- `ConnectAsync` returns a failure when the broker can't be reached, refuses the credentials, or closes the connection. A second call does nothing.
+- `PublishEventsAsync` returns a failure when the connection closes while publishing. It throws `InvalidOperationException` when called before a successful `ConnectAsync` (a bug in the caller), and `OperationCanceledException` when its token is cancelled.
+- `DisconnectAsync` is safe to call when not connected, and more than once.
 
-```csharp
-var connect = host.Services.GetRequiredService<ConnectPublisherDelegate>();
-var publish = host.Services.GetRequiredService<PublishEventsDelegate>();
-var disconnect = host.Services.GetRequiredService<DisconnectPublisherDelegate>();
+## The events
 
-// Connect to RabbitMQ (must be called before publishing)
-await connect(cancellationToken);
+- CloudEvents v1.0, structured mode, JSON: `type` `instrument.status.changed`, `source` `urn:uuid:dotnet-performance-tester`, a new GUID `id`, `time` now.
+- `data`: `deviceId` (a random one of `DEVICE-001` to `DEVICE-999`), `previousStatus` and `currentStatus` (a random one of the six changes between `IDLE`, `RUNNING` and `ERROR`), and `timestamp` (ISO 8601, the same instant as `time`).
+- Sent to the topic exchange `referenceservice.comparison` (durable, declared on connect) with routing key `instrument.status.changed`, as persistent messages.
+- Publishes are pipelined: up to 100 are in flight before the publisher waits for them.
 
-// Publish 1000 events as fast as possible
-var metrics = await publish(1000, cancellationToken);
+## Metrics
 
-Console.WriteLine($"Published {metrics.EventCount} events in {metrics.Duration.TotalSeconds:F2}s");
-Console.WriteLine($"Throughput: {metrics.EventsPerSecond:F2} events/sec");
+`PublishMetrics`: the event count, the time taken, and events per second (0 when no time elapsed).
 
-// Gracefully disconnect when done
-await disconnect(cancellationToken);
-```
+## Structure
 
-## Integration Testing
+The root holds what consumers use; the rest is grouped by concept.
 
-This project includes comprehensive integration tests using Testcontainers:
+| Path | Role |
+|---|---|
+| `EventPublisher.cs` | Shell: holds the connection, opens and closes it, and publishes. Draws the random device, status change, event ID and time, then hands them to the pure event builder. |
+| `PublishMetrics.cs` | Public data: how a publish run went. |
+| `ServiceCollectionExtensions.cs` | `AddEventPublishing(connectionString)`. |
+| `CloudEvents/` | `InstrumentStatusChangedEvent` (pure: builds and serializes the event), `StatusChanges` (the devices and status changes to pick from), `InstrumentStatus` (union) and `StatusTransition` (record). |
+| `Metrics/` | `Throughput` (pure): the metrics for a count and an elapsed time. |
+| `RabbitMq/` | `Exchange` (exchange name and routing key), `BrokerErrors` (pure: which exceptions mean the broker is unreachable or the connection closed), `PublisherConnection` (record: the connection and its channel). |
+| `ValueObjects/` | `DeviceId` (`DEVICE-NNN`) and `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, masked when shown). `EventCount` and `EventsPerSecond` come from `PerformanceTester.Infrastructure`. |
 
-```bash
-# Run all tests
-dotnet test PerformanceTester.EventPublishing.IntegrationTests
-
-# Run specific test class
-dotnet test --filter "FullyQualifiedName~EventPublisherTests"
-```
-
-Tests use real RabbitMQ container (via Testcontainers) to ensure functionality works with actual message broker.
-
-## Architecture
-
-### Folder Structure
-
-```
-PerformanceTester.EventPublishing/
-├── CloudEvents/                    # Event model creation & serialization
-│   ├── CloudEventFactory.cs        # Creates random CloudEvents for testing
-│   ├── DeviceId.cs                 # DEVICE-NNN value object
-│   ├── InstrumentStatus.cs         # Idle|Running|Error discriminated union
-│   └── StatusTransition.cs         # Previous→Current status pair
-├── RabbitMq/                       # Transport infrastructure
-│   ├── PublisherContext.cs          # Mutable connection state (G32)
-│   ├── PublisherOperations.cs       # Static connection operations (G1, G2)
-│   ├── RabbitMqConnectionString.cs  # Connection string value object
-│   └── RabbitMqPublisher.cs         # Thin shell publisher (G34)
-├── EventPublisher.cs               # Batch publishing orchestrator
-├── EventPublishingDelegates.cs     # Public delegate contracts (G12)
-├── PublishMetrics.cs               # Public metrics return type
-└── ServiceCollectionExtensions.cs  # DI registration
-```
-
-### Vertical Slice Architecture (VSA)
-- EventPublishing slice owns CloudEvent generation and RabbitMQ publishing
-- Public API: three named delegates (`ConnectPublisherDelegate`, `DisconnectPublisherDelegate`, `PublishEventsDelegate`)
-- Producer-owned contract: CloudEvent model defined by this slice
-
-### Design Decisions
-- **Connection pooling**: Single IConnection (singleton), per-operation IChannel (disposable) follows RabbitMQ best practices
-- **CloudEvents library**: Uses official `CloudNative.CloudEvents` for v1.0 compliance (not custom serialization)
-- **Polly resilience**: Automatic retry for transient failures with exponential backoff
-- **Structured logging**: Uses Microsoft.Extensions.Logging with structured messages
-- **Performance metrics**: PublishMetrics record tracks throughput and duration
-
-## Dependencies
-
-- CloudNative.CloudEvents 2.8.0
-- CloudNative.CloudEvents.SystemTextJson 2.8.0
-- RabbitMQ.Client 7.0.0
-- Polly 8.0.0
-- Microsoft.Extensions.DependencyInjection.Abstractions 9.0.0
-- Microsoft.Extensions.Logging.Abstractions 9.0.0
-
-## Python Source Reference
-
-This implementation is based on `performance-tester/send_events.py` (168 lines) from the original Python implementation.
-
-Key differences:
-- Uses official CloudEvents library (Python used custom dict serialization)
-- Connection pooling with single persistent connection (Python created connection per batch)
-- Polly retry policy (Python had no retry logic)
-- Strongly-typed PublishMetrics (Python returned dict)
-
-## License
-
-Part of the Performance Tester .NET implementation.
+The pure functions and the value objects are unit-tested in `PerformanceTester.EventPublishing.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.EventPublishing.IntegrationTests`) publish to a Testcontainers RabbitMQ.

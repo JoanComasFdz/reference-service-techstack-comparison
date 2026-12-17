@@ -39,11 +39,11 @@ internal static class TeardownPhaseModule
 
     public static Dependencies BuildDependencies(IServiceProvider services)
     {
-        var disconnectPublisher = services.GetRequiredService<DisconnectPublisherDelegate>();
+        var eventPublisher = services.GetRequiredService<EventPublisher>();
         var host = services.GetRequiredService<IHost>();
 
         return new Dependencies(
-            DisconnectEventPublisher: (ct) => disconnectPublisher(ct),
+            DisconnectEventPublisher: (ct) => eventPublisher.DisconnectAsync(ct),
             StopMonitoring: (ct) => host.StopAsync(ct));
     }
 

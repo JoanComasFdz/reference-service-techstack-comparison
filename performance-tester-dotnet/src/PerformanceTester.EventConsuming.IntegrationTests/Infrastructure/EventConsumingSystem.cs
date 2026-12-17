@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.EventPublishing;
+using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting;
 using PerformanceTester.IntegrationTesting.Logging;
 
@@ -23,10 +25,20 @@ public sealed class EventConsumingSystem : IntegrationTesting.VhostIsolatedSyste
     public EventConsuming EventConsuming { get; private set; } = null!;
 
     /// <summary>
-    /// Publishes CloudEvents to RabbitMQ for test setup.
-    /// Accessed as: System.PublishEvents
+    /// The production EventPublisher, connected, for test setup (publishing CloudEvents to consume).
     /// </summary>
-    public PublishEventsDelegate PublishEvents { get; private set; } = null!;
+    public EventPublisher EventPublisher { get; private set; } = null!;
+
+    /// <summary>
+    /// Publishes <paramref name="count"/> CloudEvents to RabbitMQ for test setup. Fails the test if publishing fails.
+    /// </summary>
+    public async Task PublishEvents(EventCount count, CancellationToken cancellationToken = default)
+    {
+        var published = await EventPublisher.PublishEventsAsync(count, cancellationToken);
+        published.Match(
+            success => Unit.Value,
+            failure => throw new InvalidOperationException($"Test setup: {failure.Error}"));
+    }
 
     /// <summary>
     /// Creates an EventConsuming facade with the specified queue name.
@@ -62,12 +74,11 @@ public sealed class EventConsumingSystem : IntegrationTesting.VhostIsolatedSyste
 
         _eventPublisherHost = builder.Build();
 
-        // Resolve delegates from DI container
-        var connectPublisher = _eventPublisherHost.Services.GetRequiredService<ConnectPublisherDelegate>();
-        this.PublishEvents = _eventPublisherHost.Services.GetRequiredService<PublishEventsDelegate>();
-
-        // Connect to RabbitMQ using delegate
-        await connectPublisher();
+        this.EventPublisher = _eventPublisherHost.Services.GetRequiredService<EventPublisher>();
+        var connected = await this.EventPublisher.ConnectAsync();
+        connected.Match(
+            success => Unit.Value,
+            failure => throw new InvalidOperationException($"Test setup: {failure.Error}"));
     }
 
     public override void Dispose()

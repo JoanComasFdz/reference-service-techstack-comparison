@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How EventPublishing works</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1f2328; --muted: #5f6670; --line: #d9d6cf;
+    --shell: #3b6fd8; --shell-bg: #e8effc;
+    --pure: #1f9d6b; --pure-bg: #e3f5ec;
+    --data: #b7791f; --data-bg: #fbf0dc;
+    --os: #7a5bd1; --os-bg: #efeafb;
+    --bad: #c8463d; --bad-bg: #fbe6e4;
+    --code-bg: #f3f1ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1d2024; --ink: #e6e3dc; --muted: #a2a7ae; --line: #34383e;
+      --shell: #7fa6f2; --shell-bg: #1f2b44;
+      --pure: #5cc99b; --pure-bg: #183327;
+      --data: #e0aa58; --data-bg: #3a2c15;
+      --os: #b19cf0; --os-bg: #2b2442;
+      --bad: #ef7d74; --bad-bg: #42201d;
+      --code-bg: #262a2f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  p { margin: 8px 0; max-width: 72ch; }
+  .lede { color: var(--muted); font-size: 1.05rem; }
+  code { font: 0.88em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg);
+    padding: 1px 5px; border-radius: 4px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; }
+  .legend { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; font-size: 0.9rem; }
+  .legend span { display: block; padding-left: 22px; text-indent: -22px; }
+  .legend .sw { vertical-align: -2px; margin-right: 8px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; display: inline-block; }
+  .sw.shell { background: var(--shell-bg); border-color: var(--shell); }
+  .sw.pure { background: var(--pure-bg); border-color: var(--pure); }
+  .sw.data { background: var(--data-bg); border-color: var(--data); }
+  .sw.os { background: var(--os-bg); border-color: var(--os); }
+  button { font: inherit; font-size: 0.92rem; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button:hover:not(:disabled) { border-color: var(--shell); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--shell); border-color: var(--shell); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .hint { color: var(--muted); font-size: 0.88rem; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { fill: var(--ink); font: 13px system-ui, sans-serif; }
+  svg .small { font-size: 11px; fill: var(--muted); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .box-shell { fill: var(--shell-bg); stroke: var(--shell); stroke-width: 2; }
+  .box-pure { fill: var(--pure-bg); stroke: var(--pure); stroke-width: 2; }
+  .box-data { fill: var(--data-bg); stroke: var(--data); stroke-width: 2; }
+  .box-os { fill: var(--os-bg); stroke: var(--os); stroke-width: 2; }
+  .box-bad { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 2; }
+  .edge { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+  .edge.active { stroke: var(--shell); stroke-width: 2.6; }
+  .flash { animation: flash 0.7s ease-out; }
+  @keyframes flash { 0% { filter: drop-shadow(0 0 0 transparent); } 30% { filter: drop-shadow(0 0 8px var(--shell)); } 100% { filter: none; } }
+  .state { transition: opacity .3s; }
+  .state.dim { opacity: 0.35; }
+  .state.on rect { stroke-width: 3.5; }
+  .grid2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+  .log { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; height: 230px; overflow: auto;
+    background: var(--code-bg); border-radius: 8px; padding: 8px 10px; }
+  .log div { white-space: pre-wrap; }
+  .log .ev { color: var(--shell); }
+  .log .pure { color: var(--pure); }
+  .log .bad { color: var(--bad); }
+  .log .muted { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .queue { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0; min-height: 70px; }
+  .sample { flex: 0 0 auto; border: 2px solid var(--data); background: var(--data-bg); border-radius: 6px;
+    padding: 4px 8px; font: 11.5px/1.35 ui-monospace, Menlo, monospace; animation: drop .45s ease-out; }
+  @keyframes drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; border: 1px solid; }
+  .pill.shell { color: var(--shell); border-color: var(--shell); }
+  .pill.pure { color: var(--pure); border-color: var(--pure); }
+  .pill.data { color: var(--data); border-color: var(--data); }
+  .slider { display: grid; grid-template-columns: 210px 1fr 90px; gap: 10px; align-items: center; margin: 6px 0; }
+  .slider input { width: 100%; }
+  .big { font-size: 1.6rem; font-weight: 700; }
+  .bar { height: 18px; border-radius: 4px; background: var(--code-bg); position: relative; overflow: hidden; }
+  .bar > div { position: absolute; inset: 0 auto 0 0; background: var(--pure); transition: width .25s; }
+  .bar .core { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .args { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .arg { font: 13px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line);
+    transition: all .3s; }
+  .arg.skip { opacity: 0.4; text-decoration: line-through; }
+  .arg.hit { border-color: var(--pure); background: var(--pure-bg); font-weight: 700; }
+  select { font: inherit; padding: 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .timeline { position: relative; height: 140px; }
+  .note { border-left: 3px solid var(--pure); padding: 4px 12px; background: var(--pure-bg); border-radius: 0 6px 6px 0; margin: 12px 0; }
+  .note.warn { border-color: var(--data); background: var(--data-bg); }
+  pre.code { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--code-bg);
+    border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  table.dt td { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  table.dt td:hover, table.dt td:focus { background: var(--pure-bg); outline: none; }
+  table.dt td.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .dt-out { margin-top: 10px; min-height: 84px; }
+  .dt-out p { margin: 3px 0; }
+  .state-sm.on rect { stroke-width: 4; filter: drop-shadow(0 0 6px var(--shell)); }
+  .dt2 td.obs { cursor: pointer; text-align: center; border: 1px solid var(--line); transition: background .2s; }
+  .dt2 td.obs:hover, .dt2 td.obs:focus { background: var(--pure-bg); outline: none; }
+  .dt2 td.obs.sel { background: var(--pure-bg); box-shadow: inset 0 0 0 2px var(--pure); font-weight: 600; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .bars > div { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+  .bars .b { width: 100%; background: var(--shell-bg); border: 2px solid var(--shell); border-radius: 4px 4px 0 0; transition: height .35s; position: relative; }
+  .bars .j { position: absolute; left: 0; right: 0; top: 0; background: var(--data); opacity: .7; }
+  .bars .lbl { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); margin-top: 4px; }
+  .bars .val { font: 11px ui-monospace, Menlo, monospace; margin-bottom: 3px; }
+  .pill.bad { color: var(--bad); border-color: var(--bad); }
+  .world { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.9rem; margin: 6px 0 10px; }
+  .panel { overflow-x: auto; }
+  td code { white-space: nowrap; }
+  @media (max-width: 600px) {
+    main { padding: 20px 12px 60px; }
+    .panel { padding: 10px; }
+    table { font-size: 0.82rem; }
+    th, td { padding: 5px 4px; }
+    .slider { grid-template-columns: 1fr 70px; }
+    .slider label { grid-column: 1 / -1; }
+  }
+  .world b { font-family: ui-monospace, Menlo, monospace; }
+  .window { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 8px 0; }
+  .window i { height: 16px; border-radius: 3px; background: var(--code-bg); border: 1px solid var(--line); transition: background .15s; }
+  .window i.on { background: var(--shell-bg); border-color: var(--shell); }
+  .window i.done { background: var(--pure-bg); border-color: var(--pure); }
+  .stats { display: flex; flex-wrap: wrap; gap: 18px; margin: 8px 0; font-size: 0.92rem; }
+  .stats b { font-family: ui-monospace, Menlo, monospace; }
+  .result { font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 6px; margin-top: 8px; }
+  .result.ok { background: var(--pure-bg); border-left: 3px solid var(--pure); }
+  .result.fail { background: var(--data-bg); border-left: 3px solid var(--data); }
+  .result.throw { background: var(--bad-bg); border-left: 3px solid var(--bad); }
+  input[type=text] { font: 13px ui-monospace, Menlo, monospace; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 100%; max-width: 560px; }
+  .json { white-space: pre-wrap; word-break: break-all; }
+  .json .k { color: var(--shell); }
+  .json .s { color: var(--pure); }
+  .json .hl { background: var(--data-bg); border-radius: 3px; transition: background .4s; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>How EventPublishing works</h1>
+<p class="lede">
+  The event test needs load: <code>EventPublisher</code> sends <code>instrument.status.changed</code> CloudEvents to
+  RabbitMQ as fast as the broker accepts them, and every reference service consumes them. This page walks through the
+  connection, one publish run with its pipelined batches, how an event is built, the throughput formula, and the
+  connection string. The animations are simulations written in this page; they do not run the real code.
+</p>
+
+<div class="legend">
+  <span><i class="sw shell"></i> Shell: does I/O, holds state (<code>EventPublisher</code>)</span>
+  <span><i class="sw pure"></i> Pure function: values in, value out</span>
+  <span><i class="sw data"></i> Data: immutable record, union or value object</span>
+  <span><i class="sw os"></i> RabbitMQ broker</span>
+</div>
+
+<!-- ============================================================ -->
+<h2>1. The big picture</h2>
+<p>
+  <code>EventPublisher</code> is the class consumers inject. It is the shell: it holds the connection and its channel
+  in a private field, reads what is random (a device, a status change, an event ID, the clock) and talks to RabbitMQ.
+  Everything it decides is pure: how an event looks (<code>InstrumentStatusChangedEvent</code>), how fast it went
+  (<code>Throughput</code>), and which exceptions mean "the broker is gone" rather than a bug (<code>BrokerErrors</code>).
+</p>
+
+<div class="panel">
+<svg viewBox="0 0 1000 350" role="img" aria-label="Components of the EventPublishing slice">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color: var(--muted)"></path>
+    </marker>
+  </defs>
+
+  <rect class="box-shell" x="10" y="20" width="170" height="80" rx="8"></rect>
+  <text x="95" y="45" text-anchor="middle">Orchestration</text>
+  <text x="95" y="66" text-anchor="middle" class="small">ConnectAsync,</text>
+  <text x="95" y="80" text-anchor="middle" class="small">PublishEventsAsync,</text>
+  <text x="95" y="94" text-anchor="middle" class="small">DisconnectAsync</text>
+
+  <rect class="box-shell" x="230" y="10" width="490" height="330" rx="10"></rect>
+  <text x="475" y="34" text-anchor="middle" style="font-weight:700">EventPublisher</text>
+  <text x="475" y="51" text-anchor="middle" class="small">shell: draws the random picks, the GUID and the clock,</text>
+  <text x="475" y="65" text-anchor="middle" class="small">and holds the connection, opened from a RabbitMqConnectionString</text>
+
+  <!-- Row 1: the publish path -->
+  <rect class="box-data" x="245" y="80" width="150" height="56" rx="6"></rect>
+  <text x="320" y="103" text-anchor="middle">StatusChanges</text>
+  <text x="320" y="121" text-anchor="middle" class="small">999 DeviceIds, 6 changes</text>
+  <rect class="box-pure" x="415" y="80" width="150" height="56" rx="6"></rect>
+  <text x="490" y="103" text-anchor="middle">InstrumentStatus-</text>
+  <text x="490" y="121" text-anchor="middle">ChangedEvent</text>
+  <rect class="box-shell" x="585" y="80" width="120" height="56" rx="6"></rect>
+  <text x="645" y="103" text-anchor="middle">channel</text>
+  <text x="645" y="121" text-anchor="middle" class="small">PublisherConnection</text>
+  <path class="edge" d="M395,108 L413,108" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M565,108 L583,108" marker-end="url(#arrow)"></path>
+
+  <!-- Row 2: what the channel's outcome becomes -->
+  <rect class="box-pure" x="415" y="176" width="150" height="44" rx="6"></rect>
+  <text x="490" y="195" text-anchor="middle">Throughput</text>
+  <text x="490" y="211" text-anchor="middle" class="small">count, elapsed</text>
+  <rect class="box-pure" x="585" y="176" width="120" height="44" rx="6"></rect>
+  <text x="645" y="203" text-anchor="middle">BrokerErrors</text>
+  <path class="edge" d="M610,136 L540,174" marker-end="url(#arrow)"></path>
+  <text x="566" y="160" text-anchor="end" class="small">all confirmed</text>
+  <path class="edge" d="M665,136 L665,174" marker-end="url(#arrow)"></path>
+  <text x="659" y="160" text-anchor="end" class="small">exception</text>
+
+  <!-- Row 3: the result -->
+  <rect class="box-data" x="245" y="252" width="150" height="56" rx="6"></rect>
+  <text x="320" y="275" text-anchor="middle">Result</text>
+  <text x="320" y="293" text-anchor="middle" class="small">Success / Failure</text>
+  <rect class="box-data" x="415" y="252" width="150" height="56" rx="6"></rect>
+  <text x="490" y="285" text-anchor="middle">PublishMetrics</text>
+  <path class="edge" d="M490,220 L490,250" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M415,280 L397,280" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M645,220 L645,326 L320,326 L320,310" marker-end="url(#arrow)"></path>
+  <text x="652" y="300" class="small">expected:</text>
+  <text x="652" y="313" class="small">Failure</text>
+
+  <!-- RabbitMQ -->
+  <rect class="box-os" x="760" y="50" width="230" height="270" rx="10"></rect>
+  <text x="875" y="74" text-anchor="middle" style="font-weight:700">RabbitMQ</text>
+  <rect class="box-os" x="780" y="86" width="190" height="44" rx="6"></rect>
+  <text x="875" y="106" text-anchor="middle">exchange</text>
+  <text x="875" y="122" text-anchor="middle" class="small">referenceservice.comparison</text>
+  <rect class="box-os" x="780" y="190" width="88" height="66" rx="6"></rect>
+  <text x="824" y="215" text-anchor="middle" class="small">go queue</text>
+  <rect class="box-os" x="882" y="190" width="88" height="66" rx="6"></rect>
+  <text x="926" y="215" text-anchor="middle" class="small">rust queue</text>
+  <path id="q1" class="edge" d="M840,130 L824,188" marker-end="url(#arrow)"></path>
+  <path id="q2" class="edge" d="M910,130 L926,188" marker-end="url(#arrow)"></path>
+  <text x="875" y="282" text-anchor="middle" class="small">queues bound with routing key</text>
+  <text x="875" y="298" text-anchor="middle" class="small">instrument.status.changed</text>
+
+  <!-- Between the boxes -->
+  <path id="p-call" class="edge" d="M180,60 L228,60" marker-end="url(#arrow)"></path>
+  <path id="p-pub" class="edge" d="M705,108 L778,108" marker-end="url(#arrow)"></path>
+  <path id="p-back" class="edge" d="M245,280 C150,280 95,200 95,102" marker-end="url(#arrow)"></path>
+  <text x="20" y="200" class="small">returned to</text>
+  <text x="20" y="214" class="small">the caller</text>
+
+  <!-- Moving dots: one event along the publish path, metrics along the result path -->
+  <path id="p-flow" d="M320,108 L490,108 L645,108 L778,108 L830,130 L824,188" fill="none" stroke="none"></path>
+  <path id="p-result" d="M490,220 L490,250 L490,280 L397,280 L245,280 C150,280 95,200 95,102" fill="none" stroke="none"></path>
+  <circle r="5" fill="var(--shell)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-call"></mpath></animateMotion></circle>
+  <circle r="6" fill="var(--data)"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#p-flow"></mpath></animateMotion></circle>
+  <circle r="6" fill="var(--data)"><animateMotion dur="2.4s" begin="1.2s" repeatCount="indefinite"><mpath href="#p-flow"></mpath></animateMotion></circle>
+  <circle r="4" fill="var(--os)"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#q2"></mpath></animateMotion></circle>
+  <circle r="6" fill="var(--pure)"><animateMotion dur="3.6s" repeatCount="indefinite"><mpath href="#p-result"></mpath></animateMotion></circle>
+</svg>
+</div>
+<p class="hint">The queues belong to the reference services; the publisher only declares the exchange. A topic exchange copies each event to every queue bound with its routing key.</p>
+
+<!-- ============================================================ -->
+<h2>2. The connection</h2>
+<p>
+  The publisher has two states: no connection, or a connection with its channel. Orchestration connects in the Setup
+  phase, publishes in Warmup and in the event test, and disconnects in Teardown. Try the calls in any order and see
+  what each one returns:
+</p>
+<div class="panel">
+  <div class="controls">
+    <button id="cn-connect" class="primary">ConnectAsync()</button>
+    <button id="cn-publish">PublishEventsAsync(10)</button>
+    <button id="cn-disconnect">DisconnectAsync()</button>
+    <label class="hint"><input type="checkbox" id="cn-down"> broker unreachable</label>
+  </div>
+<svg viewBox="0 0 1000 150" role="img" aria-label="Connection states">
+  <g class="state-sm" id="cs-none">
+    <rect class="box-data" x="120" y="40" width="240" height="70" rx="10"></rect>
+    <text x="240" y="70" text-anchor="middle" style="font-weight:700">Not connected</text>
+    <text x="240" y="90" text-anchor="middle" class="small mono">None</text>
+  </g>
+  <g class="state-sm" id="cs-some">
+    <rect class="box-data" x="640" y="40" width="240" height="70" rx="10"></rect>
+    <text x="760" y="70" text-anchor="middle" style="font-weight:700">Connected</text>
+    <text x="760" y="90" text-anchor="middle" class="small mono">Some(connection, channel)</text>
+  </g>
+  <path class="edge" d="M360,62 L638,62" marker-end="url(#arrow)"></path>
+  <text x="500" y="54" text-anchor="middle" class="small">ConnectAsync → Success</text>
+  <path class="edge" d="M638,92 L362,92" marker-end="url(#arrow)"></path>
+  <text x="500" y="110" text-anchor="middle" class="small">DisconnectAsync</text>
+</svg>
+  <div id="cn-out"></div>
+</div>
+<div class="note">
+  <strong>Failures are values; bugs are exceptions.</strong> A broker that can't be reached, refuses the credentials
+  or drops the connection is expected in a performance test, so <code>ConnectAsync</code> and
+  <code>PublishEventsAsync</code> return a <code>Result</code> failure the caller has to handle. Publishing before
+  connecting is a bug in the caller, so it throws <code>InvalidOperationException</code>. Cancelling the token throws
+  <code>OperationCanceledException</code>, the .NET convention for a public async method.
+</div>
+<div class="note warn">
+  <strong>No half-open connection.</strong> Connecting is two steps: open the connection, then open the channel and
+  declare the exchange. If the second step fails or is cancelled, the connection is closed before the error goes on,
+  so a failed <code>ConnectAsync</code> never leaves a connection behind.
+</div>
+
+<!-- ============================================================ -->
+<h2>3. One publish run: gather, decide, act</h2>
+<p>
+  For every event, the shell <strong>gathers</strong> what isn't pure (a random device and status change, a new
+  GUID, the clock), the pure <code>InstrumentStatusChangedEvent.Create</code> and <code>Serialize</code>
+  <strong>decide</strong> the bytes, and the shell <strong>acts</strong>: <code>BasicPublishAsync</code>. Publishes
+  are pipelined: the publisher starts up to 100 before waiting for them, instead of waiting for each one. At the end,
+  the pure <code>Throughput.Measure</code> turns the count and the elapsed time into <code>PublishMetrics</code>.
+</p>
+<pre class="code">for (var published = 1; published &lt;= count.Value; published++)
+{
+    var body = NextEventBody();                        // gather (random, GUID, clock) + pure Create, Serialize
+    inFlight.Add(channel.BasicPublishAsync(…, body));  // act: started, not awaited yet
+    if (inFlight.Count == BatchSize)                   // 100 in flight: wait for all of them
+    {
+        await CompleteAllAsync(inFlight);
+    }
+}
+await CompleteAllAsync(inFlight);                      // the last partial batch
+var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
+
+<div class="panel">
+  <div class="slider"><label for="run-count">Events to publish</label><input type="range" id="run-count" min="0" max="1000" step="10" value="350"><span id="run-count-v"></span></div>
+  <div class="controls">
+    <button id="run-go" class="primary">▶ PublishEventsAsync</button>
+    <button id="run-drop">Drop the connection</button>
+    <button id="run-cancel">Cancel the token</button>
+    <button id="run-reset">Reset</button>
+    <label for="run-speed">Speed:</label>
+    <select id="run-speed">
+      <option value="slow" selected>slow</option>
+      <option value="normal">normal</option>
+      <option value="fast">fast</option>
+    </select>
+  </div>
+  <div class="hint">The window: one square per publish started (<span class="pill shell">blue</span> waiting for the broker, <span class="pill pure">green</span> confirmed), 100 at most; it clears when the whole batch is confirmed.</div>
+  <div class="window" id="run-window"></div>
+  <div class="stats">
+    <span>Published: <b id="run-done">0</b></span>
+    <span>Batches awaited: <b id="run-batches">0</b></span>
+    <span>Elapsed: <b id="run-elapsed">0 ms</b></span>
+    <span>Now: <b id="run-phase">–</b></span>
+  </div>
+  <div class="hint">Last event built:</div>
+  <div class="log json" id="run-last" style="height:auto;min-height:60px"></div>
+  <div id="run-out"></div>
+  <p class="hint">Slowed down to watch: on "slow" a batch of 100 takes a couple of seconds; the real publisher does thousands of events per second.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2>4. Building an event</h2>
+<p>
+  <code>InstrumentStatusChangedEvent.Create(deviceId, transition, id, time)</code> is pure: the same inputs always give
+  the same event, so it is unit-tested byte for byte. The randomness, the GUID and the clock are inputs, read by the
+  shell. <code>StatusChanges</code> holds what the shell picks from: <code>DEVICE-001</code> to <code>DEVICE-999</code>
+  and the six changes between two different statuses. Change the inputs and watch the JSON body:
+</p>
+<div class="panel">
+  <div class="slider" style="grid-template-columns: 210px 1fr 110px"><label for="ev-device">Device</label><input type="range" id="ev-device" min="1" max="999" step="1" value="42"><span id="ev-device-v"></span></div>
+  <div class="controls">
+    <label for="ev-transition">Status change:</label>
+    <select id="ev-transition"></select>
+    <button id="ev-id">New GUID</button>
+    <button id="ev-now">Time: now</button>
+  </div>
+  <div class="log json" id="ev-json" style="height:auto"></div>
+  <p class="hint">Structured mode: the CloudEvents attributes and the data in one JSON body, as the reference services parse it. <code>System.Text.Json</code> writes the <code>+</code> of the offset as <code>\u002B</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2>5. Throughput</h2>
+<p>
+  <code>Throughput.Measure(count, elapsed)</code> divides the count by the elapsed seconds. When no time elapsed (zero
+  events can finish in under a tick), it is 0 instead of infinity or NaN, so the metrics are always a valid
+  <code>EventsPerSecond</code>.
+</p>
+<div class="panel">
+  <div class="slider"><label for="tp-count">Events published</label><input type="range" id="tp-count" min="0" max="50000" step="100" value="20000"><span id="tp-count-v"></span></div>
+  <div class="slider"><label for="tp-ms">Elapsed</label><input type="range" id="tp-ms" min="0" max="10000" step="10" value="2500"><span id="tp-ms-v"></span></div>
+  <p class="mono" id="tp-formula" style="font-family: ui-monospace, Menlo, monospace"></p>
+  <p><span class="big" id="tp-result"></span></p>
+</div>
+
+<!-- ============================================================ -->
+<h2>6. The connection string</h2>
+<p>
+  <code>AddEventPublishing</code> parses the connection string once, with <code>RabbitMqConnectionString.Parse</code>.
+  It must be an <code>amqp://</code> or <code>amqps://</code> URI, the schemes RabbitMQ.Client accepts; anything else
+  fails the registration with an <code>ArgumentException</code>, because the host can't run without it. The value
+  object masks the credentials whenever it is shown, so logging it is safe. Type one:
+</p>
+<div class="panel">
+  <div class="controls">
+    <label for="cs-pick">Example:</label>
+    <select id="cs-pick"></select>
+  </div>
+  <input type="text" id="cs-input" aria-label="Connection string" spellcheck="false">
+  <div id="cs-out"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2>7. What each call returns</h2>
+<div class="panel">
+<table>
+  <tr><th>Call</th><th>Returns</th><th>Throws</th></tr>
+  <tr><td><code>ConnectAsync</code></td><td><code>Success</code> when connected (or already connected); <code>Failure("Failed to connect to RabbitMQ: …")</code> when the broker can't be reached, refuses the credentials, or closes the connection.</td><td><code>OperationCanceledException</code> when cancelled.</td></tr>
+  <tr><td><code>PublishEventsAsync</code></td><td><code>Success(PublishMetrics)</code>; <code>Failure("Failed to publish events: …")</code> when the connection closes while publishing.</td><td><code>InvalidOperationException</code> when not connected; <code>OperationCanceledException</code> when cancelled.</td></tr>
+  <tr><td><code>DisconnectAsync</code></td><td>Nothing. Safe when not connected and when called twice; a connection the broker already closed is logged and forgotten.</td><td><code>OperationCanceledException</code> when cancelled.</td></tr>
+</table>
+</div>
+<p><code>BrokerErrors.IsExpected</code> decides which exceptions become failures; everything else is a bug and propagates:</p>
+<div class="panel">
+<table>
+  <tr><th>Exception (RabbitMQ.Client and .NET)</th><th>Means</th></tr>
+  <tr><td><code>BrokerUnreachableException</code></td><td>No broker at that address, or it refused the credentials.</td></tr>
+  <tr><td><code>OperationInterruptedException</code>, <code>AlreadyClosedException</code></td><td>The broker closed the connection or the channel.</td></tr>
+  <tr><td><code>IOException</code>, <code>SocketException</code></td><td>The network connection broke.</td></tr>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2>8. Files</h2>
+<p>The project root holds what consumers use: <code>EventPublisher</code>, the metrics it returns, and its registration. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<div class="panel">
+<table>
+  <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
+  <tr><td><code>EventPublisher.cs</code></td><td><span class="pill shell">shell</span></td><td>The connection (a private field), connect, publish with pipelined batches, disconnect. Reads the random picks, the GUID and the clock.</td></tr>
+  <tr><td><code>CloudEvents/InstrumentStatusChangedEvent.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Create</code>: the CloudEvent from a device, a status change, an ID and a time. <code>Serialize</code>: its JSON body.</td></tr>
+  <tr><td><code>CloudEvents/StatusChanges.cs</code></td><td><span class="pill data">data</span></td><td>The 999 device IDs and the six status changes the publisher picks from.</td></tr>
+  <tr><td><code>CloudEvents/InstrumentStatus.cs</code>, <code>StatusTransition.cs</code></td><td><span class="pill data">data</span></td><td>Union of the statuses (with <code>ToValue</code>: <code>IDLE</code>, <code>RUNNING</code>, <code>ERROR</code>), and a change from one to another.</td></tr>
+  <tr><td><code>Metrics/Throughput.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Measure</code>: the metrics for a count and an elapsed time.</td></tr>
+  <tr><td><code>RabbitMq/BrokerErrors.cs</code></td><td><span class="pill pure">pure</span></td><td><code>IsExpected</code>: which exceptions mean the broker is unreachable or the connection closed.</td></tr>
+  <tr><td><code>RabbitMq/Exchange.cs</code></td><td><span class="pill data">data</span></td><td>The exchange name and routing key, also pre-encoded for publishing.</td></tr>
+  <tr><td><code>RabbitMq/PublisherConnection.cs</code></td><td><span class="pill data">data</span></td><td>Record: the connection and its channel, opened and closed together.</td></tr>
+  <tr><td><code>ValueObjects/DeviceId.cs</code>, <code>RabbitMqConnectionString.cs</code></td><td><span class="pill data">data</span></td><td><code>DEVICE-NNN</code>; an <code>amqp://</code> or <code>amqps://</code> URI shown with its credentials masked. Event count and events per second come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
+  <tr><td><code>PublishMetrics.cs</code></td><td><span class="pill data">data</span></td><td>Record: count, duration, events per second.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddEventPublishing(connectionString)</code>: parses the connection string and registers the publisher as a singleton.</td></tr>
+</table>
+</div>
+<p class="hint">The pure functions and the value objects have unit tests in <code>PerformanceTester.EventPublishing.Tests</code>; the shell is covered by the integration tests, which publish to a Testcontainers RabbitMQ.</p>
+
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  // ---- Pure functions, mirrored from the C# ----
+  const TRANSITIONS = [["IDLE", "RUNNING"], ["RUNNING", "IDLE"], ["IDLE", "ERROR"], ["ERROR", "IDLE"], ["RUNNING", "ERROR"], ["ERROR", "RUNNING"]];
+  const deviceId = index => `DEVICE-${String(index).padStart(3, "0")}`;
+  const isoSeconds = d => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+  const isoTicks = d => d.toISOString().replace(/\.(\d{3})Z$/, ".$10000\\u002B00:00");
+  function eventJson(device, transition, id, time) {
+    return `{"specversion":"1.0","id":"${id}","source":"urn:uuid:dotnet-performance-tester","type":"instrument.status.changed",` +
+      `"time":"${isoSeconds(time)}","datacontenttype":"application/json",` +
+      `"dataschema":"https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json",` +
+      `"data":{"deviceId":"${device}","previousStatus":"${transition[0]}","currentStatus":"${transition[1]}","timestamp":"${isoTicks(time)}"}}`;
+  }
+  function pretty(json, highlight) {
+    const obj = JSON.parse(json.replace(/\\u002B/g, "+"));
+    let text = JSON.stringify(obj, null, 2).replace(/\+00:00/g, "\\u002B00:00");
+    text = esc(text).replace(/"([a-zA-Z]+)":/g, '<span class="k">"$1"</span>:').replace(/: "([^"]*)"/g, ': <span class="s">"$1"</span>');
+    for (const key of highlight ?? []) {
+      const field = new RegExp(`(<span class="k">"${key}"</span>: )<span class="s">`);
+      text = text.replace(field, '$1<span class="s hl">');
+    }
+    return text;
+  }
+  // Whole seconds, so the page shows exactly what the formatter writes.
+  const nowToTheSecond = () => new Date(Math.floor(Date.now() / 1000) * 1000);
+  const measure = (count, ms) => ms > 0 ? count / (ms / 1000) : 0;
+  function parseConnectionString(value) {
+    const trimmed = value.trim();
+    if (trimmed === "") {
+      return { ok: false, error: "RabbitMQ connection string cannot be empty" };
+    }
+    let uri;
+    try { uri = new URL(trimmed); } catch { uri = null; }
+    if (!uri || (uri.protocol !== "amqp:" && uri.protocol !== "amqps:")) {
+      return { ok: false, error: "RabbitMQ connection string must be an amqp:// or amqps:// URI" };
+    }
+    const port = uri.port ? `:${uri.port}` : "";
+    const credentials = uri.username || uri.password ? "***:***@" : "";
+    return { ok: true, value: trimmed, shown: `${uri.protocol}//${credentials}${uri.hostname}${port}` };
+  }
+  const guid = () => (crypto.randomUUID ? crypto.randomUUID() : "6f1c2b0e-8a4d-4c3e-9b7a-1d2e3f405162");
+
+  // ---- Section 2: connection ----
+  let connected = false;
+  const cnOut = $("cn-out");
+  const result = (kind, text) => `<div class="result ${kind}">${text}</div>`;
+  function renderConnection() {
+    $("cs-none").classList.toggle("on", !connected);
+    $("cs-some").classList.toggle("on", connected);
+  }
+  $("cn-connect").addEventListener("click", () => {
+    if (connected) {
+      cnOut.innerHTML = result("ok", 'Success(Unit) <span class="hint">— already connected: logs a warning, changes nothing</span>');
+    } else if ($("cn-down").checked) {
+      cnOut.innerHTML = result("fail", 'Failure("Failed to connect to RabbitMQ: None of the specified endpoints were reachable") <span class="hint">— BrokerUnreachableException, turned into a value; still not connected</span>');
+    } else {
+      connected = true;
+      cnOut.innerHTML = result("ok", 'Success(Unit) <span class="hint">— connection and channel open, exchange declared</span>');
+    }
+    renderConnection();
+  });
+  $("cn-publish").addEventListener("click", () => {
+    cnOut.innerHTML = connected
+      ? result("ok", 'Success(PublishMetrics { EventCount = 10, Duration = 00:00:00.0031, EventsPerSecond = 3225.81 })')
+      : result("throw", 'throws InvalidOperationException("Not connected to RabbitMQ. Call ConnectAsync() before publishing.") <span class="hint">— a bug in the caller, not a failure</span>');
+  });
+  $("cn-disconnect").addEventListener("click", () => {
+    cnOut.innerHTML = connected
+      ? result("ok", 'returns <span class="hint">— channel and connection closed and disposed</span>')
+      : result("ok", 'returns <span class="hint">— not connected: nothing to do (safe to call twice)</span>');
+    connected = false;
+    renderConnection();
+  });
+  renderConnection();
+
+  // ---- Section 3: one publish run ----
+  const BATCH = 100;
+  // Publishes started and confirmed per animation frame.
+  const SPEEDS = { slow: { start: 2, confirm: 2 }, normal: { start: 8, confirm: 6 }, fast: { start: 40, confirm: 30 } };
+  const win = $("run-window");
+  for (let i = 0; i < BATCH; i++) {
+    win.appendChild(document.createElement("i"));
+  }
+  const squares = [...win.children];
+  let run = null;
+  function resetRun() {
+    if (run) {
+      cancelAnimationFrame(run.frame);
+    }
+    run = null;
+    squares.forEach(s => s.className = "");
+    $("run-done").textContent = "0";
+    $("run-batches").textContent = "0";
+    $("run-elapsed").textContent = "0 ms";
+    $("run-phase").textContent = "–";
+    $("run-last").innerHTML = '<span class="hint">–</span>';
+    $("run-out").innerHTML = "";
+    $("run-go").disabled = false;
+    $("run-drop").disabled = true;
+    $("run-cancel").disabled = true;
+  }
+  function finishRun(html) {
+    cancelAnimationFrame(run.frame);
+    run.over = true;
+    $("run-out").innerHTML = html;
+    $("run-go").disabled = false;
+    $("run-drop").disabled = true;
+    $("run-cancel").disabled = true;
+  }
+  function frame(now) {
+    if (!run || run.over) {
+      return;
+    }
+    const elapsed = now - run.start;
+    $("run-elapsed").textContent = `${Math.round(elapsed)} ms`;
+    if (run.stop === "cancel") {
+      $("run-phase").textContent = "cancelled";
+      finishRun(result("throw", 'throws OperationCanceledException <span class="hint">— checked before every event; not wrapped in another exception</span>'));
+      return;
+    }
+    if (run.stop === "drop") {
+      squares.forEach(s => s.className = "");
+      $("run-phase").textContent = "connection dropped";
+      finishRun(result("fail", `Failure("Failed to publish events: Already closed: The AMQP operation was interrupted") <span class="hint">— AlreadyClosedException while ${run.inFlight} were in flight; ${run.done} confirmed before</span>`));
+      return;
+    }
+    // Start publishes until 100 are in flight or all are started.
+    const speed = SPEEDS[$("run-speed").value];
+    let started = 0;
+    while (run.inFlight < BATCH && run.started < run.count && started < speed.start) {
+      run.started++;
+      run.inFlight++;
+      started++;
+    }
+    if (run.started > 0) {
+      const transition = TRANSITIONS[Math.floor(Math.random() * TRANSITIONS.length)];
+      const device = deviceId(1 + Math.floor(Math.random() * 999));
+      $("run-last").innerHTML = pretty(eventJson(device, transition, guid(), nowToTheSecond()), ["deviceId", "previousStatus", "currentStatus"]);
+    }
+    // A full window (or the last partial one) is awaited: the broker confirms it, then it is cleared.
+    const windowFull = run.inFlight === BATCH || run.started === run.count;
+    if (windowFull && run.inFlight > 0) {
+      const confirm = Math.min(speed.confirm, run.inFlight - run.confirmedInWindow);
+      run.confirmedInWindow += confirm;
+      if (run.confirmedInWindow >= run.inFlight) {
+        run.done += run.inFlight;
+        run.inFlight = 0;
+        run.confirmedInWindow = 0;
+        run.batches++;
+      }
+    }
+    squares.forEach((s, i) => {
+      s.className = i < run.confirmedInWindow ? "done" : i < run.inFlight ? "on" : "";
+    });
+    $("run-done").textContent = String(run.done);
+    $("run-batches").textContent = String(run.batches);
+    $("run-phase").textContent = windowFull && run.inFlight > 0
+      ? `awaiting ${run.inFlight} publishes (CompleteAllAsync)`
+      : `starting publishes: ${run.inFlight} in flight`;
+    if (run.done === run.count) {
+      $("run-phase").textContent = "done";
+      const real = run.count === 0 ? 0 : elapsed;
+      const rate = measure(run.count, real);
+      const rateText = rate.toFixed(2);
+      finishRun(result("ok", `Success(PublishMetrics { EventCount = ${run.count}, Duration = ${Math.round(real)} ms, EventsPerSecond = ${rateText} }) <span class="hint">— Throughput.Measure(${run.count}, elapsed)</span>`));
+      return;
+    }
+    run.frame = requestAnimationFrame(frame);
+  }
+  $("run-count").addEventListener("input", () => $("run-count-v").textContent = $("run-count").value);
+  $("run-count-v").textContent = $("run-count").value;
+  $("run-go").addEventListener("click", () => {
+    resetRun();
+    const count = +$("run-count").value;
+    run = { count, started: 0, inFlight: 0, confirmedInWindow: 0, done: 0, batches: 0, start: performance.now(), stop: null, over: false };
+    $("run-go").disabled = true;
+    $("run-drop").disabled = false;
+    $("run-cancel").disabled = false;
+    if (reduceMotion) {
+      // No animation: finish straight away with the same result.
+      run.started = run.done = count;
+      run.batches = Math.ceil(count / BATCH);
+      $("run-done").textContent = String(count);
+      $("run-batches").textContent = String(run.batches);
+      finishRun(result("ok", `Success(PublishMetrics { EventCount = ${count}, … }) <span class="hint">— animation skipped (reduced motion)</span>`));
+      return;
+    }
+    run.frame = requestAnimationFrame(frame);
+  });
+  $("run-drop").addEventListener("click", () => { if (run) { run.stop = "drop"; } });
+  $("run-cancel").addEventListener("click", () => { if (run) { run.stop = "cancel"; } });
+  $("run-reset").addEventListener("click", resetRun);
+  resetRun();
+
+  // ---- Section 4: event builder ----
+  const sel = $("ev-transition");
+  TRANSITIONS.forEach((t, i) => {
+    const o = document.createElement("option");
+    o.value = String(i);
+    o.textContent = `${t[0]} → ${t[1]}`;
+    sel.appendChild(o);
+  });
+  let evId = "6f1c2b0e-8a4d-4c3e-9b7a-1d2e3f405162";
+  let evTime = new Date(Date.UTC(2026, 11, 17, 10, 30, 0));
+  function renderEvent(changed) {
+    const device = deviceId(+$("ev-device").value);
+    $("ev-device-v").textContent = device;
+    $("ev-json").innerHTML = pretty(eventJson(device, TRANSITIONS[+sel.value], evId, evTime), changed);
+  }
+  $("ev-device").addEventListener("input", () => renderEvent(["deviceId"]));
+  sel.addEventListener("change", () => renderEvent(["previousStatus", "currentStatus"]));
+  $("ev-id").addEventListener("click", () => { evId = guid(); renderEvent(["id"]); });
+  $("ev-now").addEventListener("click", () => { evTime = nowToTheSecond(); renderEvent(["time", "timestamp"]); });
+  renderEvent([]);
+
+  // ---- Section 5: throughput ----
+  function throughput() {
+    const count = +$("tp-count").value, ms = +$("tp-ms").value;
+    $("tp-count-v").textContent = count.toLocaleString("en");
+    $("tp-ms-v").textContent = `${(ms / 1000).toFixed(2)} s`;
+    const rate = measure(count, ms);
+    $("tp-formula").textContent = ms > 0 ? `${count} / ${(ms / 1000).toFixed(2)} s = ${rate.toFixed(2)}` : "no time elapsed → 0 (not ∞, not NaN)";
+    $("tp-result").textContent = `${rate.toLocaleString("en", { maximumFractionDigits: 2 })} events/s`;
+  }
+  $("tp-count").addEventListener("input", throughput);
+  $("tp-ms").addEventListener("input", throughput);
+  throughput();
+
+  // ---- Section 6: connection string ----
+  const EXAMPLES = [
+    "amqp://admin:admin@localhost:5672",
+    "amqps://user:s3cret@rabbit.example.com:5671/perf",
+    "amqp://rabbit.local",
+    "localhost:5672",
+    "http://admin:admin@localhost:15672",
+    "   ",
+  ];
+  const pick = $("cs-pick");
+  EXAMPLES.forEach(e => {
+    const o = document.createElement("option");
+    o.value = e;
+    o.textContent = e.trim() === "" ? "(blank)" : e;
+    pick.appendChild(o);
+  });
+  function renderConnectionString() {
+    const parsed = parseConnectionString($("cs-input").value);
+    $("cs-out").innerHTML = parsed.ok
+      ? result("ok", `Success — logged as <b>${esc(parsed.shown)}</b>`)
+      : result("throw", `Failure("${esc(parsed.error)}") <span class="hint">— AddEventPublishing throws ArgumentException with this message</span>`);
+  }
+  pick.addEventListener("change", () => { $("cs-input").value = pick.value; renderConnectionString(); });
+  $("cs-input").addEventListener("input", renderConnectionString);
+  $("cs-input").value = EXAMPLES[0];
+  renderConnectionString();
+})();
+</script>
+</body>
+</html>

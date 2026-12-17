@@ -1,32 +1,67 @@
-using PerformanceTester.IntegrationTesting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
+using PerformanceTester.IntegrationTesting.Logging;
 
 namespace PerformanceTester.EventPublishing.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// System under test for EventPublishing integration tests.
-/// Extends base System class and adds EventPublishing facade for accessing production services.
+/// System under test for EventPublishing integration tests: the production <see cref="EventPublisher"/>, built
+/// through <c>AddEventPublishing</c> and connected to the test's RabbitMQ vhost.
 /// </summary>
 public sealed class EventPublishingSystem : IntegrationTesting.VhostIsolatedSystem
 {
+    private readonly List<IHost> _hosts = [];
+
+    /// <summary>The publisher under test, already connected.</summary>
+    public EventPublisher Publisher { get; private set; } = null!;
+
     /// <summary>
-    /// EventPublishing facade providing access to all EventPublishing services via DI.
-    /// Accessed as: System.EventPublishing.Publisher
+    /// A second publisher for <paramref name="connectionString"/>, not connected, for tests of connecting and of
+    /// publishing without a connection.
     /// </summary>
-    public EventPublishing EventPublishing { get; private set; } = null!;
+    public EventPublisher CreateUnconnectedPublisher(string connectionString)
+    {
+        var host = BuildHost(connectionString);
+        return host.Services.GetRequiredService<EventPublisher>();
+    }
 
     protected override async Task InitializeSystemAsync()
     {
         await base.InitializeSystemAsync();
-
-        // Create EventPublishing facade with connection details from base System
-        this.EventPublishing = new EventPublishing(
-            base.RabbitMQ.ConnectionString,
-            base.Output);
+        var host = BuildHost(base.RabbitMQ.ConnectionString);
+        Publisher = host.Services.GetRequiredService<EventPublisher>();
+        var connected = await Publisher.ConnectAsync();
+        connected.Match(
+            success => Unit.Value,
+            failure => throw new InvalidOperationException($"Test setup: {failure.Error}"));
     }
 
     public override void Dispose()
     {
-        EventPublishing?.Dispose();
+        Publisher?.DisconnectAsync().GetAwaiter().GetResult();
+        foreach (var host in _hosts)
+        {
+            host.Dispose();
+        }
+
         base.Dispose();
+    }
+
+    private IHost BuildHost(string connectionString)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Logging.ClearProviders();
+        if (base.Output != null)
+        {
+            builder.Logging.AddXunitOutput(base.Output);
+            builder.Logging.SetMinimumLevel(LogLevel.Debug);
+        }
+
+        builder.Services.AddEventPublishing(connectionString);
+        var host = builder.Build();
+        _hosts.Add(host);
+        return host;
     }
 }
