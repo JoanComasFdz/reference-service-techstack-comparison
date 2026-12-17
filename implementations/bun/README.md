@@ -146,7 +146,12 @@ cp .env.example .env
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DATABASE_URL` | `postgresql://admin:admin@localhost:5432/bun_db?schema=public` | PostgreSQL connection string |
+| `POSTGRES_HOST` | `localhost` | PostgreSQL host |
+| `POSTGRES_PORT` | `5432` | PostgreSQL port |
+| `POSTGRES_USER` | `admin` | PostgreSQL user |
+| `POSTGRES_PASSWORD` | `admin` | PostgreSQL password |
+| `POSTGRES_DB` | `bun_db` | PostgreSQL database |
+| `DATABASE_URL` | built from the `POSTGRES_*` variables | Full PostgreSQL connection string; wins over the `POSTGRES_*` variables when set |
 | `RABBITMQ_HOST` | `localhost` | RabbitMQ server hostname |
 | `RABBITMQ_PORT` | `5672` | RabbitMQ server port |
 | `RABBITMQ_USER` | `admin` | RabbitMQ username |
