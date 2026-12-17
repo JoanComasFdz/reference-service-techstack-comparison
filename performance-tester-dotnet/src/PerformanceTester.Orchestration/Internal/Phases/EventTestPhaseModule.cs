@@ -36,7 +36,7 @@ internal static class EventTestPhaseModule
     /// Starts system-wide CPU and memory monitoring.
     /// Returns when the first sample has been collected.
     /// </summary>
-    public delegate Task StartSystemMonitoringDelegate();
+    public delegate Task<Result<Unit, string>> StartSystemMonitoringDelegate();
 
     /// <summary>
     /// Starts all Docker container monitors.
@@ -77,17 +77,17 @@ internal static class EventTestPhaseModule
         ReportPhaseProgressDelegate reportProgress,
         CancellationToken ct)
     {
-        var systemMonitor = services.GetRequiredService<ISystemMonitor>();
+        var systemMonitor = services.GetRequiredService<SystemMonitor>();
         var eventConsumer = services.GetRequiredService<EventConsumer>();
         var processMonitor = services.GetRequiredService<ProcessMonitor>();
         var dockerMonitor = services.GetRequiredService<DockerMonitor>();
         return new Dependencies(
             // The system monitor reports Environment.ProcessorCount, which is always at least 1.
-            SystemCpuCount: CpuCount.Parse(systemMonitor.CpuCount).OrThrow(),
+            SystemCpuCount: systemMonitor.CpuCount,
             SystemIsWsl2: systemMonitor.IsWsl2,
             ClearSamples: eventConsumer.ClearSamples,
             StartProcessMonitoring: (pid, progress) => processMonitor.StartMonitoringAsync(pid, progress, ct),
-            StartSystemMonitoring: () => systemMonitor.StartMonitoringAsync(cancellationToken: ct),
+            StartSystemMonitoring: () => systemMonitor.StartMonitoringAsync(_ => { }, ct),
             StartDockerMonitoring: (progress) => dockerMonitor.StartMonitoringAsync(progress, ct),
             TrackEvents: trackEvents,
             PublishEvents: publishEvents,
@@ -122,7 +122,11 @@ internal static class EventTestPhaseModule
                 "Starting system-wide monitoring (CPU: {CpuCount} cores, WSL2: {IsWsl2})...",
                 deps.SystemCpuCount,
                 deps.SystemIsWsl2);
-            await deps.StartSystemMonitoring();
+            var systemMonitoring = await deps.StartSystemMonitoring();
+            if (systemMonitoring.IsFailure)
+            {
+                return new Failure($"System monitoring failed: {systemMonitoring.FailureError}");
+            }
             logger.LogInformation("System monitoring started");
 
             logger.LogInformation("Starting Docker container monitors...");

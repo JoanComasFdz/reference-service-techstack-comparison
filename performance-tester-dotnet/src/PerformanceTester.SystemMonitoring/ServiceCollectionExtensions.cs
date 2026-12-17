@@ -1,49 +1,40 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.SystemMonitoring.Platform;
+using PerformanceTester.SystemMonitoring.ValueObjects;
 
 namespace PerformanceTester.SystemMonitoring;
 
 /// <summary>
-/// Extension methods for registering SystemMonitoring services with dependency injection.
+/// Registers the SystemMonitoring slice.
 /// </summary>
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Default sampling interval for system monitoring (500ms, matches Python).
+    /// Registers <see cref="SystemMonitor"/> as a singleton and as a hosted service. It starts with the host and waits
+    /// for <see cref="SystemMonitor.StartMonitoringAsync"/>.
     /// </summary>
-    public static readonly TimeSpan DefaultSamplingInterval = TimeSpan.FromMilliseconds(500);
-
-    /// <summary>
-    /// Adds SystemMonitoring services to the service collection.
-    /// Registers BackgroundService (SystemMonitorService) and public interface.
-    /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="samplingInterval">Sampling interval (default: 500ms).</param>
-    /// <returns>The service collection for chaining.</returns>
+    /// <param name="services">Service collection.</param>
+    /// <param name="samplingInterval">The time between samples; 500 ms when not given.</param>
+    /// <returns>The service collection, for chaining.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">When <paramref name="samplingInterval"/> isn't positive.</exception>
     /// <remarks>
-    /// This method registers:
-    /// - SystemMonitorService (BackgroundService + ISystemMonitor)
-    ///
-    /// BackgroundService will start when IHost.StartAsync() is called.
-    /// Actual monitoring begins when ISystemMonitor.StartMonitoringAsync() is called.
+    /// Where the metrics come from is decided here, once, by <see cref="PlatformDetection.Detect"/>.
     /// </remarks>
-    public static IServiceCollection AddSystemMonitoring(
-        this IServiceCollection services,
-        TimeSpan? samplingInterval = null)
+    public static IServiceCollection AddSystemMonitoring(this IServiceCollection services, TimeSpan? samplingInterval = null)
     {
-        ArgumentNullException.ThrowIfNull(services);
-
-        var interval = samplingInterval ?? DefaultSamplingInterval;
-
-        // Register SystemMonitorService as both BackgroundService and ISystemMonitor
-        services.AddSingleton<SystemMonitorService>(sp =>
+        var interval = samplingInterval is { } given
+            ? SamplingInterval.Parse(given).Match(
+                success => success.Value,
+                failure => throw new ArgumentOutOfRangeException(nameof(samplingInterval), given, failure.Error))
+            : SamplingInterval.Default;
+        var platform = PlatformDetection.Detect();
+        services.AddSingleton(sp =>
         {
-            var logger = sp.GetRequiredService<ILogger<SystemMonitorService>>();
-            return new SystemMonitorService(interval, logger);
+            var logger = sp.GetRequiredService<ILogger<SystemMonitor>>();
+            return new SystemMonitor(platform.Source, platform.IsWsl2, interval, logger);
         });
-
-        services.AddHostedService<SystemMonitorService>(sp => sp.GetRequiredService<SystemMonitorService>());
-        services.AddSingleton<ISystemMonitor>(sp => sp.GetRequiredService<SystemMonitorService>());
+        services.AddHostedService(sp => sp.GetRequiredService<SystemMonitor>());
 
         return services;
     }

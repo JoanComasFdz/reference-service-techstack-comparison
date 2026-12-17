@@ -16,7 +16,7 @@ public sealed class SystemMonitoringFacade : IAsyncDisposable, IDisposable
     /// <summary>
     /// System monitor for accessing collected metrics.
     /// </summary>
-    public ISystemMonitor Monitor { get; private set; } = null!;
+    public SystemMonitor Monitor { get; private set; } = null!;
 
     public SystemMonitoringFacade(
         TimeSpan? samplingInterval = null,
@@ -39,7 +39,7 @@ public sealed class SystemMonitoringFacade : IAsyncDisposable, IDisposable
         });
 
         _host = builder.Build();
-        Monitor = _host.Services.GetRequiredService<ISystemMonitor>();
+        Monitor = _host.Services.GetRequiredService<SystemMonitor>();
     }
 
     /// <summary>

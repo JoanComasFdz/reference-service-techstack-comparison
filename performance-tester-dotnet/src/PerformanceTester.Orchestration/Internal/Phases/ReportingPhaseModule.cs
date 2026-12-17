@@ -83,7 +83,7 @@ internal static class ReportingPhaseModule
     {
         var eventConsumer = services.GetRequiredService<EventConsumer>();
         var processMonitor = services.GetRequiredService<ProcessMonitor>();
-        var systemMonitor = services.GetRequiredService<ISystemMonitor>();
+        var systemMonitor = services.GetRequiredService<SystemMonitor>();
         var dockerMonitor = services.GetRequiredService<DockerMonitor>();
         var systemInfoDetector = services.GetRequiredService<ISystemInfoDetector>();
         var reportGenerator = services.GetRequiredService<ReportGenerator>();
@@ -91,7 +91,7 @@ internal static class ReportingPhaseModule
         return new Dependencies(
             GetThroughputSamples: eventConsumer.GetThroughputSamples,
             GetProcessMetrics: processMonitor.GetMetrics,
-            GetSystemMetrics: systemMonitor.GetCollectedMetrics,
+            GetSystemMetrics: systemMonitor.GetMetrics,
             GetRabbitMqMetrics: () => dockerMonitor.GetMetrics(config.RabbitMqContainerName),
             GetPostgresMetrics: () => dockerMonitor.GetMetrics(config.PostgresContainerName),
             GetSystemInfo: async () =>
