@@ -99,7 +99,6 @@ public static class ProcessMonitoringAssertions
         int invalidProcessId)
     {
         var result = ProcessId.Create(invalidProcessId);
-
         result.Match(
             success: _ => Assert.Fail(
                 $"Expected ProcessId.Create({invalidProcessId}) to return Failure, but it succeeded"),

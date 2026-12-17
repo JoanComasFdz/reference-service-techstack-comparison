@@ -199,7 +199,6 @@ public sealed class ProcessMonitor : BackgroundService
     private static Task<Observation> ObserveNow(Process process)
     {
         var observation = Observe(process);
-
         return Task.FromResult(observation);
     }
 
@@ -209,7 +208,6 @@ public sealed class ProcessMonitor : BackgroundService
         CancellationToken stoppingToken)
     {
         var ticked = await WaitForTickAsync(timer, stoppingToken);
-
         return ticked ? Observe(process) : new Observation.Cancelled();
     }
 
@@ -240,11 +238,9 @@ public sealed class ProcessMonitor : BackgroundService
 
             process.Refresh();
             var cpu = new CpuSample(process.TotalProcessorTime, DateTimeOffset.UtcNow);
-
             // The operating system never reports negative memory or a negative thread count.
             var memory = MemoryMB.Parse(process.WorkingSet64 / BytesPerMegabyte).OrThrow();
             var threadCount = ThreadCount.Parse(process.Threads.Count).OrThrow();
-
             return new Observation.Running(cpu, memory, threadCount);
         }
         catch (InvalidOperationException)
@@ -263,7 +259,6 @@ public sealed class ProcessMonitor : BackgroundService
         try
         {
             var process = Process.GetProcessById(processId.Value);
-
             return new Option<Process>.Some(process);
         }
         catch (ArgumentException)

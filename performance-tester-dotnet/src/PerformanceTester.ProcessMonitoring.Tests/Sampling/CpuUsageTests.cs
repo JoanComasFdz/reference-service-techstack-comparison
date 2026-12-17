@@ -14,7 +14,6 @@ public sealed class CpuUsageTests
     {
         var cpuTime = TimeSpan.FromMilliseconds(cpuMilliseconds);
         var readAt = Start.AddMilliseconds(elapsedMilliseconds);
-
         return new CpuSample(cpuTime, readAt);
     }
 
@@ -24,7 +23,6 @@ public sealed class CpuUsageTests
         var previous = ReadingAt(cpuMilliseconds: 1000, elapsedMilliseconds: 0);
         var current = ReadingAt(cpuMilliseconds: 1250, elapsedMilliseconds: 500);
         var cores = Cores(4);
-
         var percent = CpuUsage.CalculatePercent(previous, current, cores);
 
         Assert.Equal(50.0, percent.Value, precision: 6);
@@ -36,7 +34,6 @@ public sealed class CpuUsageTests
         var previous = ReadingAt(cpuMilliseconds: 0, elapsedMilliseconds: 0);
         var current = ReadingAt(cpuMilliseconds: 1000, elapsedMilliseconds: 500);
         var cores = Cores(4);
-
         var percent = CpuUsage.CalculatePercent(previous, current, cores);
 
         Assert.Equal(200.0, percent.Value, precision: 6);
@@ -48,7 +45,6 @@ public sealed class CpuUsageTests
         var previous = ReadingAt(cpuMilliseconds: 0, elapsedMilliseconds: 0);
         var current = ReadingAt(cpuMilliseconds: 5000, elapsedMilliseconds: 500);
         var cores = Cores(2);
-
         var percent = CpuUsage.CalculatePercent(previous, current, cores);
 
         Assert.Equal(200.0, percent.Value);
@@ -60,7 +56,6 @@ public sealed class CpuUsageTests
         var previous = ReadingAt(cpuMilliseconds: 1000, elapsedMilliseconds: 0);
         var current = ReadingAt(cpuMilliseconds: 900, elapsedMilliseconds: 500);
         var cores = Cores(2);
-
         var percent = CpuUsage.CalculatePercent(previous, current, cores);
 
         Assert.Equal(0.0, percent.Value);
@@ -72,7 +67,6 @@ public sealed class CpuUsageTests
         var previous = ReadingAt(cpuMilliseconds: 1000, elapsedMilliseconds: 0);
         var current = ReadingAt(cpuMilliseconds: 1500, elapsedMilliseconds: 0);
         var cores = Cores(2);
-
         var percent = CpuUsage.CalculatePercent(previous, current, cores);
 
         Assert.Equal(0.0, percent.Value);

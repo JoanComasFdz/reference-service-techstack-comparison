@@ -23,7 +23,6 @@ public sealed class SamplerTests
         var cpu = new CpuSample(cpuTime, readAt);
         var memory = MemoryMB.Parse(150_000_000 / (1024.0 * 1024.0)).OrThrow();
         var threads = ThreadCount.Parse(12).OrThrow();
-
         return new Observation.Running(cpu, memory, threads);
     }
 
@@ -32,7 +31,6 @@ public sealed class SamplerTests
     private static SamplerState.Sampling SamplingAfter(int count)
     {
         var samples = Count(count);
-
         return new SamplerState.Sampling(Baseline, samples);
     }
 
@@ -43,7 +41,6 @@ public sealed class SamplerTests
     {
         var starting = new SamplerState.Starting();
         var reading = RunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 0);
-
         var step = Sampler.Decide(starting, reading, Target);
 
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
@@ -57,7 +54,6 @@ public sealed class SamplerTests
     {
         var starting = new SamplerState.Starting();
         var exited = new Observation.Exited();
-
         var step = Sampler.Decide(starting, exited, Target);
 
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
@@ -75,7 +71,6 @@ public sealed class SamplerTests
     {
         var starting = new SamplerState.Starting();
         var unreadable = new Observation.Unreadable(AccessDenied);
-
         var step = Sampler.Decide(starting, unreadable, Target);
 
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
@@ -88,7 +83,6 @@ public sealed class SamplerTests
     {
         var starting = new SamplerState.Starting();
         var cancelled = new Observation.Cancelled();
-
         var step = Sampler.Decide(starting, cancelled, Target);
 
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
@@ -102,7 +96,6 @@ public sealed class SamplerTests
     {
         var state = SamplingAfter(0);
         var reading = RunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
-
         var step = Sampler.Decide(state, reading, Target);
 
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
@@ -127,7 +120,6 @@ public sealed class SamplerTests
     {
         var state = SamplingAfter(2);
         var reading = RunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
-
         var step = Sampler.Decide(state, reading, Target);
 
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
@@ -149,7 +141,6 @@ public sealed class SamplerTests
     {
         var state = SamplingAfter(5);
         var exited = new Observation.Exited();
-
         var step = Sampler.Decide(state, exited, Target);
 
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
@@ -168,7 +159,6 @@ public sealed class SamplerTests
     {
         var state = SamplingAfter(5);
         var unreadable = new Observation.Unreadable(AccessDenied);
-
         var step = Sampler.Decide(state, unreadable, Target);
 
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
@@ -182,7 +172,6 @@ public sealed class SamplerTests
     {
         var state = SamplingAfter(5);
         var cancelled = new Observation.Cancelled();
-
         var step = Sampler.Decide(state, cancelled, Target);
 
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
@@ -195,7 +184,6 @@ public sealed class SamplerTests
     public void ToProcessMetrics_ShouldRoundCpuAndMemoryAndKeepTheReadingTime()
     {
         var reading = RunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
-
         var metrics = Sampler.ToProcessMetrics(reading, Baseline, Target);
 
         var readAt = Start.AddMilliseconds(300);

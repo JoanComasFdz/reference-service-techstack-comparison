@@ -42,11 +42,9 @@ internal static class Sampler
         var cpuPercent = CpuUsage.CalculatePercent(previousCpu, reading.Cpu, target.CpuCount);
         var cpuRounded = Math.Round(cpuPercent.Value, 2);
         var memoryRounded = Math.Round(reading.Memory.Value, 2);
-
         // Rounding a non-negative value keeps it non-negative.
         var roundedCpu = CpuPercent.Parse(cpuRounded).OrThrow();
         var roundedMemory = MemoryMB.Parse(memoryRounded).OrThrow();
-
         return new ProcessMetrics(
             Timestamp: reading.Cpu.Timestamp,
             ProcessId: target.ProcessId,
@@ -76,7 +74,6 @@ internal static class Sampler
     private static SamplerStep KeepSamplingFromBaseline(Observation.Running baseline)
     {
         var sampling = new SamplerState.Sampling(baseline.Cpu, SampleCount.Zero);
-
         return new SamplerStep.KeepSampling(sampling, []);
     }
 
@@ -88,18 +85,15 @@ internal static class Sampler
         var metrics = ToProcessMetrics(reading, state.PreviousCpu, target);
         var count = state.Count.Next();
         var isFirstSample = state.Count.Value == 0;
-
         var sampleCollected = new ProcessMonitorProgress.SampleCollected(target.ProcessId, count);
         var firstSampleCollected = new ProcessMonitorProgress.FirstSampleCollected(target.ProcessId, count);
         var record = new SamplerAction.RecordSample(metrics);
         var reportSample = new SamplerAction.Report(sampleCollected);
         var reportFirstSample = new SamplerAction.Report(firstSampleCollected);
-
         IReadOnlyList<SamplerAction> actions = isFirstSample
             ? [record, reportFirstSample, reportSample, new SamplerAction.SignalFirstSample()]
             : [record, reportSample];
         var next = new SamplerState.Sampling(reading.Cpu, count);
-
         return new SamplerStep.KeepSampling(next, actions);
     }
 
@@ -109,14 +103,12 @@ internal static class Sampler
         Observation.Unreadable unreadable)
     {
         IReadOnlyList<SamplerAction> actions = [new SamplerAction.LogReadFailed(target.ProcessId, unreadable.Error)];
-
         return new SamplerStep.KeepSampling(state, actions);
     }
 
     private static SamplerStep StopBecauseUnreadable(SamplingTarget target, Observation.Unreadable unreadable)
     {
         IReadOnlyList<SamplerAction> actions = [new SamplerAction.LogReadFailed(target.ProcessId, unreadable.Error)];
-
         return new SamplerStep.StopSampling(actions);
     }
 
@@ -128,7 +120,6 @@ internal static class Sampler
             new SamplerAction.LogProcessExited(target.ProcessId),
             new SamplerAction.Report(processExited),
         ];
-
         return new SamplerStep.StopSampling(actions);
     }
 }

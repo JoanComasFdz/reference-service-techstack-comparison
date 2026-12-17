@@ -31,7 +31,6 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(sp =>
         {
             var logger = sp.GetRequiredService<ILogger<ProcessMonitor>>();
-
             return new ProcessMonitor(samplingInterval, logger);
         });
         services.AddHostedService(sp => sp.GetRequiredService<ProcessMonitor>());

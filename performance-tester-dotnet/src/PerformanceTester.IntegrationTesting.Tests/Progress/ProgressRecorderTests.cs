@@ -12,7 +12,6 @@ public sealed class ProgressRecorderTests
         recorder.Report(2);
 
         var timeout = TimeSpan.FromMilliseconds(50);
-
         await recorder.WaitUntilAsync(received => received.Count == 2, timeout);
 
         Assert.Equal([1, 2], recorder.Received);

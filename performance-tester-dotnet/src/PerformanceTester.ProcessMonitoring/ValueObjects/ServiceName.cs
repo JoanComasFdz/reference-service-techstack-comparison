@@ -40,7 +40,6 @@ public sealed record ServiceName : NonEmptyString
         {
             var jarNames = FindJarNames(commandLine);
             var mainClassNames = FindMainClassNames(commandLine);
-
             return jarNames.Concat(mainClassNames);
         }
 
@@ -52,7 +51,6 @@ public sealed record ServiceName : NonEmptyString
         if (baseProcessName.StartsWith("python", StringComparison.OrdinalIgnoreCase))
         {
             var scripts = commandLine.Where(argument => !argument.Contains("python"));
-
             return FindArgumentNames(scripts, ".py");
         }
 
@@ -62,7 +60,6 @@ public sealed record ServiceName : NonEmptyString
         }
 
         var executableName = RemovePathAndExtension(commandLine[0]);
-
         return new[] { executableName }.Where(name => name.Length > 0);
     }
 

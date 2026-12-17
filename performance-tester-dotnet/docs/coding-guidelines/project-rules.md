@@ -91,6 +91,16 @@ Code reads top to bottom. An argument that builds or computes something has to b
   - lambdas, which pass behaviour (`observation.Match(running => …, exited => …)`); a lambda's body follows these rules, except that a short lambda may call a simple member (`candidate => new ServiceName(candidate.Trim())`);
   - simple expressions: variables, member access, literals (including `[]`), operators, `nameof`, string interpolation;
   - returning a construction (`return new Observation.Running(cpu, memory, threads);`), including as a match arm, as long as its own arguments follow these rules.
+- **A value named to avoid inlining sits right above the line that uses it,** with no blank line in between. With several arguments, their declarations form one block directly above the call:
+
+  ```csharp
+  var cpu = new CpuSample(process.TotalProcessorTime, DateTimeOffset.UtcNow);
+  var memory = MemoryMB.Parse(process.WorkingSet64 / BytesPerMegabyte).OrThrow();
+  var threadCount = ThreadCount.Parse(process.Threads.Count).OrThrow();
+  return new Observation.Running(cpu, memory, threadCount);
+  ```
+
+  A comment that explains one of the declarations stays in the block. In tests, the values that arrange a call join the call; the blank line that separates acting from asserting stays.
 - **Where a match arm would break a rule,** move it into a small named method (`running => KeepSamplingFromBaseline(running)`).
 - **Enforced in review.** No analyzer checks it yet.
 

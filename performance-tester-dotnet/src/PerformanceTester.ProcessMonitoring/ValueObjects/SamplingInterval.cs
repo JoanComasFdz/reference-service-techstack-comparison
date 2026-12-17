@@ -28,7 +28,6 @@ public sealed record SamplingInterval
         }
 
         var interval = new SamplingInterval(value);
-
         return new Result<SamplingInterval, string>.Success(interval);
     }
 
