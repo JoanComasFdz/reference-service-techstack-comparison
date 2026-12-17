@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.IntegrationTesting.Logging;
+using PerformanceTester.Reporting.Commands;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.Reporting.IntegrationTests.Infrastructure;
@@ -20,9 +21,14 @@ public sealed class Reporting : IDisposable
     public ILogger Logger { get; private set; } = null!;
 
     /// <summary>
-    /// System information detector for accessing hardware/OS information.
+    /// Detects the machine the tests run on, as Orchestration does for a run's report.
     /// </summary>
     public ISystemInfoDetector SystemInfoDetector { get; private set; } = null!;
+
+    /// <summary>
+    /// Runs the detectors' commands (<c>lsblk</c>, PowerShell).
+    /// </summary>
+    internal CommandRunner CommandRunner { get; private set; } = null!;
 
     /// <summary>
     /// Report generator for creating JSON test reports.
@@ -66,6 +72,7 @@ public sealed class Reporting : IDisposable
         // Resolve services
         Logger = _host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Reporting");
         SystemInfoDetector = _host.Services.GetRequiredService<ISystemInfoDetector>();
+        CommandRunner = _host.Services.GetRequiredService<CommandRunner>();
         ReportGenerator = _host.Services.GetRequiredService<ReportGenerator>();
         ComparisonReportGenerator = _host.Services.GetRequiredService<ComparisonReportGenerator>();
         TestReportLoader = _host.Services.GetRequiredService<TestReportLoader>();

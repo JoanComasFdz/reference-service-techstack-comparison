@@ -2,7 +2,7 @@
 
 Turns a test run into files: the JSON report (a main file and six series of samples), the PNG chart, and a Markdown comparison of several runs. It also detects the machine the test ran on.
 
-For an animated walkthrough of the report files, the chart and the comparison, open [how-it-works.html](how-it-works.html) in a browser. The slice is migrated part by part ([the plan](../../docs/plans/2026-12-16-functional-architecture-plan.md), step 7): the report files, the chart and the comparison are done; the system information follows.
+For an animated walkthrough of the report files, the chart, the comparison and the system information, open [how-it-works.html](how-it-works.html) in a browser. The slice was migrated part by part ([the plan](../../docs/plans/2026-12-16-functional-architecture-plan.md), step 7).
 
 ## Usage
 
@@ -14,6 +14,7 @@ var chart = await chartGenerator.GenerateChartAsync(resultsFolder, testReport, c
 var loaded = await reportLoader.LoadFromFolderAsync(sourceFolder, ct);                    // Result<IReadOnlyList<TestReport>, string>
 var toCompare = ReportsToCompare.Parse(reports);                                          // Result<ReportsToCompare, string>: fails when there is none; reportsToCompare is its success value
 var compared = await comparisonGenerator.GenerateComparisonReportAsync(sourceFolder, reportsToCompare, ct); // Result<FilePath, string>: the .md's path
+var machine = await systemInfoDetector.GetSystemInfoAsync();                              // SystemInfo: always a description, detected once
 ```
 
 `TestReport` is built by Orchestration (`TestReportContent.Build`) from what the run measured. Writing fails, with the reason, when the folder or a file can't be written; loading fails when a report's file is missing or isn't valid, or the folder can't be read. No report in the folder is an empty list. Comparing takes a `ReportsToCompare`, which `Parse` builds only from at least one report: a folder with nothing to compare is told apart once, where the reports are read (the CLI warns), and the comparison can't be given none. Comparing fails when the file can't be written. `ResultsSourceFolder.Parse` checks that the folder exists.
@@ -50,6 +51,15 @@ The format matches the original Python tester's: snake_case names, two-space ind
 
 It is pure apart from the write: `Metrics.Measure` turns each report into a `RunMetrics`; `Tables` holds the six tables as data (`Table`, `Column`: plain or ranked) and `MarkdownTable.Lines` writes any of them, with `Medals` deciding each podium; `TestEnvironment` and `Highlights` write their sections; `ComparisonMarkdown.Lines` puts them together, given the time and the .NET version the shell reads. It returns `Line`s: a `Line` holds no line break. The text in a report is cleaned where it enters (`ServiceName` when the service is measured, the loader when a file is read back), so a break there is a bug and throws. Numbers and dates are written the same way in every culture. The lines end with the platform's line break, as before.
 
+## The system information
+
+`ISystemInfoDetector` describes the machine a run was measured on (`SystemInfo`: the operating system, `CpuInfo`, `RamInfo`, the `DiskInfo`s); Orchestration puts it in the report. It is the slice's one interface, because there are two implementations, and `AddReporting` picks one, once:
+
+- **`LinuxSystemInfoDetector`** reads `/etc/os-release` (the distribution's name), `/proc/version` and `/run/WSL` (WSL1 or WSL2), `/proc/cpuinfo` and `/proc/meminfo`, and runs `lsblk`. Under WSL2 the RAM and the disks are the Windows host's, asked of PowerShell (`Win32_PhysicalMemory`, `Get-PhysicalDisk`), because WSL only sees its virtual machine; when PowerShell can't tell, they come from `/proc/meminfo` and `lsblk`.
+- **`WindowsSystemInfoDetector`** asks WMI for the CPU and RAM (`Win32_Processor`, `Win32_PhysicalMemory`) and PowerShell's `Get-PhysicalDisk` for the disks, or WMI's `Win32_DiskDrive` when PowerShell can't tell. WMI is only compiled in when the project is built on Windows.
+
+The detectors are shells: they read files and run commands (through `CommandRunner`, with a time limit), and pure parsers (`ProcCpuinfo`, `ProcMeminfo`, `OsRelease`, `WslKernel`, `Lsblk`, `PhysicalDisks`, `PhysicalMemory`, `WmiHardware`) decide what the text says. A read or a command that fails is a `Result` failure with the reason (not there, not readable, not installed, timed out, exited with an error): the detector logs it as a warning and falls back, and with nothing left the part is unknown (`Undetected`: "Unknown CPU", 0 GB, no disks). So `GetSystemInfoAsync` always returns a description; it is detected at the first call and shared by every later one. Numbers are read and written in the invariant culture, and the text the machine reports (the CPU's model, the distribution, a disk's name, the manufacturer) is cleaned where it enters with `ControlCharacters.Clean`, so it stays on one line; listed disks are whole disks of at least 500 GiB (not virtual ones on Windows), their size written as "931.5G" or "1.9T".
+
 ## Structure
 
 The root holds what consumers use; the rest is grouped by concept.
@@ -65,7 +75,11 @@ The root holds what consumers use; the rest is grouped by concept.
 | `Summaries/` | `SampleStatistics` (pure: averages, deviations, the series' summaries), and the summaries `ThroughputSummary`, `ResourceSummary`. |
 | `Charts/` | `ChartContent`, `PhaseMarks`, `Legends` (pure: what the chart shows); `PanelDrawing`, `ChartImage` (draw it on new plots and encode the PNG); the content's data (`Chart`, `Panel`, `Series`, `AxisLabel`, `PhaseLine`, `PhaseLabel`, `ResourceColors`, `YAxis`) and the configuration (`ChartConfig`, `ChartColors`, …). |
 | `Comparisons/` | `ComparisonMarkdown`, `Metrics`, `Tables`, `MarkdownTable`, `Medals`, `TestEnvironment`, `Highlights`, `Formatting` (pure: the comparison's lines and file name); `RunMetrics`, `Table`, `Column` (a union), `Podium` (data). |
-| `SystemInfoDetection/` | Not migrated yet (step 7d). |
+| `ISystemInfoDetector.cs`, `SystemInfo.cs`, `CpuInfo.cs`, `RamInfo.cs`, `DiskInfo.cs` | The detector's interface and the machine it describes (public data). |
+| `Linux/` | `LinuxSystemInfoDetector` (shell); `ProcCpuinfo`, `ProcMeminfo`, `OsRelease`, `WslKernel`, `Lsblk`, `TextLines` (pure: what the files and `lsblk` say). |
+| `Windows/` | `WindowsSystemInfoDetector` (shell); `PhysicalDisks`, `PhysicalMemory`, `PowerShellJson`, `PowerShell`, `WmiHardware` (pure: the PowerShell queries and what their JSON says; what WMI says); `PhysicalDisk`, `MemoryModule`, `WmiProcessor`, `WmiMemoryModule`, `WmiDiskDrive` (data). |
+| `Hardware/` | `DiskSize`, `DiskType`, `MemoryType`, `Undetected` (pure: which disks are listed and how, the disk and memory types, an undetected part). |
+| `Commands/` | `CommandRunner` (shell): runs a command with a time limit; every way it can fail is a `Result` failure. |
 | `ValueObjects/` | `ResultsOutputFolder`, `ResultsSourceFolder`, `ReportsToCompare`, `FilePath` (a file the slice wrote: the chart, the comparison), `Line` (one line, no line break). |
 
-The pure code is unit-tested in `PerformanceTester.Reporting.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.Reporting.IntegrationTests`) write and read real files, check each file's format against the Python tester's (the contract tests), draw charts (also from reports read back) and generate comparisons (also from reports read back, and when the file can't be written).
+The pure code is unit-tested in `PerformanceTester.Reporting.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.Reporting.IntegrationTests`) write and read real files, check each file's format against the Python tester's (the contract tests), draw charts (also from reports read back), generate comparisons (also from reports read back, and when the file can't be written), detect the machine they run on, and run real commands with `CommandRunner` (output, not installed, failing, timing out).

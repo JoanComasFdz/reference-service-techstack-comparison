@@ -1,0 +1,24 @@
+using PerformanceTester.Reporting.Linux;
+
+namespace PerformanceTester.Reporting.Tests.Linux;
+
+public sealed class TextLinesTests
+{
+    [Fact]
+    public void Of_ShouldSplitAtEveryKindOfLineBreak()
+    {
+        string[] expected = ["a", "b", "c", "d"];
+
+        var lines = TextLines.Of("a\nb\r\nc\rd");
+        Assert.Equal(expected, lines);
+    }
+
+    [Fact]
+    public void Pairs_ShouldSplitAtTheFirstSeparatorAndTrimTheKey()
+    {
+        KeyValuePair<string, string>[] expected = [KeyValuePair.Create("model name", "\tx: y")];
+
+        var pairs = TextLines.Pairs("model name\t:\tx: y\nno separator\n", ':');
+        Assert.Equal(expected, pairs);
+    }
+}
