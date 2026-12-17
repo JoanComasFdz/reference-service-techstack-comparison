@@ -1,38 +1,22 @@
-using System.Text.Json.Serialization;
+using Dunet;
 
-namespace PerformanceTester.ApiLoadTesting;
-
-/// <summary>
-/// Represents a k6 JSON metric output line.
-/// Maps to k6's JSON output format.
-/// </summary>
-internal sealed class K6Metric
-{
-    [JsonPropertyName("type")]
-    public string Type { get; set; } = string.Empty;
-
-    [JsonPropertyName("metric")]
-    public string Metric { get; set; } = string.Empty;
-
-    [JsonPropertyName("data")]
-    public K6MetricData? Data { get; set; }
-}
+namespace PerformanceTester.ApiLoadTesting.K6;
 
 /// <summary>
-/// Data portion of k6 metric.
+/// One measurement k6 wrote to its JSON output, of the four metrics the load test uses.
 /// </summary>
-internal sealed class K6MetricData
+[Union]
+internal partial record K6Point
 {
-    /// <summary>
-    /// k6 outputs ISO 8601 timestamps (e.g., "2026-01-21T15:43:05.123Z").
-    /// Using DateTimeOffset preserves timezone information correctly.
-    /// </summary>
-    [JsonPropertyName("time")]
-    public DateTimeOffset Time { get; set; }
+    /// <summary><c>http_reqs</c>: a request was made. k6 writes one point, of value 1, per request.</summary>
+    partial record RequestMade(DateTimeOffset Time);
 
-    [JsonPropertyName("value")]
-    public double Value { get; set; }
+    /// <summary><c>http_req_duration</c>: how long a request took.</summary>
+    partial record RequestTimed(DateTimeOffset Time, double Milliseconds);
 
-    [JsonPropertyName("tags")]
-    public Dictionary<string, string>? Tags { get; set; }
+    /// <summary><c>http_req_failed</c>: whether a request failed.</summary>
+    partial record RequestChecked(DateTimeOffset Time, bool Failed);
+
+    /// <summary><c>vus</c>: how many virtual users were active. k6 writes one point a second.</summary>
+    partial record VirtualUsersSampled(DateTimeOffset Time, int Count);
 }

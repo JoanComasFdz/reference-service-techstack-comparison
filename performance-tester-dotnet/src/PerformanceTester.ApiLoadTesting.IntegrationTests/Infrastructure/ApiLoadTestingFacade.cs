@@ -6,45 +6,31 @@ using Xunit.Abstractions;
 namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Facade class that wraps dependency injection and exposes ApiLoadTesting services for testing.
-/// This class encapsulates all DI setup logic and provides easy access to production services.
-/// Simple pattern - no BackgroundService lifecycle management needed.
+/// The ApiLoadTesting slice as production registers it, with its logs in the test output.
 /// </summary>
-public sealed class ApiLoadTesting : IDisposable
+public sealed class ApiLoadTestingFacade : IDisposable
 {
     private readonly ServiceProvider _serviceProvider;
 
-    /// <summary>
-    /// API load tester for running k6 tests.
-    /// </summary>
-    public IApiLoadTester LoadTester { get; }
-
-    public ApiLoadTesting(ITestOutputHelper? output = null)
+    public ApiLoadTestingFacade(ITestOutputHelper? output)
     {
         var services = new ServiceCollection();
-
-        // Register ApiLoadTesting production services
         services.AddApiLoadTesting();
-
-        // Wire up xUnit test output logging if provided
-        if (output != null)
+        services.AddLogging(builder =>
         {
-            services.AddLogging(builder =>
+            builder.ClearProviders();
+            builder.SetMinimumLevel(LogLevel.Information);
+            if (output is not null)
             {
-                builder.ClearProviders();
                 builder.AddXunitOutput(output);
-                builder.SetMinimumLevel(LogLevel.Debug);
-            });
-        }
-
+            }
+        });
         _serviceProvider = services.BuildServiceProvider();
-
-        // Resolve services from DI container
-        LoadTester = _serviceProvider.GetRequiredService<IApiLoadTester>();
+        Tester = _serviceProvider.GetRequiredService<ApiLoadTester>();
     }
 
-    public void Dispose()
-    {
-        _serviceProvider?.Dispose();
-    }
+    /// <summary>The slice's public class.</summary>
+    public ApiLoadTester Tester { get; }
+
+    public void Dispose() => _serviceProvider.Dispose();
 }

@@ -1,124 +1,101 @@
-using System.Collections.Concurrent;
+using PerformanceTester.ApiLoadTesting.K6;
 
-namespace PerformanceTester.ApiLoadTesting;
+namespace PerformanceTester.ApiLoadTesting.Summary;
 
 /// <summary>
-/// Aggregates k6 metrics into final result.
-/// Calculates percentiles, averages, and throughput from raw metrics.
+/// Turns the measurements k6 wrote during a run into the run's result: request counts, response times (average, 95th
+/// and 99th percentile), throughput, and a throughput sample each time k6 counted its virtual users.
 /// </summary>
-internal sealed class MetricsAggregator
+internal static class LoadTestSummary
 {
-    private readonly ConcurrentBag<ApiThroughputSample> _throughputSamples = new();
-    private int _totalRequests;
-    private int _failedRequests;
-    private readonly List<double> _requestDurations = new();
-
     /// <summary>
-    /// Accumulates a single k6 metric into the running aggregation.
+    /// The result of a run that started at <paramref name="startedAt"/> and lasted <paramref name="duration"/>.
+    /// Values are rounded to two decimals; with no requests they are zero.
     /// </summary>
-    public void AccumulateK6Metric(K6Metric metric)
+    public static ApiLoadTestResult Summarize(
+        IReadOnlyList<K6Point> points,
+        DateTimeOffset startedAt,
+        TimeSpan duration,
+        ApiLoadTestOutcome outcome)
     {
-        if (metric.Data == null)
-        {
-            return;
-        }
-
-        switch (metric.Metric)
-        {
-            case "http_reqs":
-                // k6 emits one metric per request with value=1 - count them
-                _totalRequests += (int)metric.Data.Value;
-                break;
-
-            case "http_req_failed":
-                // Count failed requests (value is 1 for failure, 0 for success)
-                if (metric.Data.Value > 0)
-                {
-                    _failedRequests++;
-                }
-                break;
-
-            case "http_req_duration":
-                _requestDurations.Add(metric.Data.Value);
-                break;
-
-            case "vus":
-                // k6 outputs ISO 8601 timestamps - DateTimeOffset preserves timezone correctly
-                var sample = new ApiThroughputSample(
-                    Timestamp: metric.Data.Time.ToUniversalTime(),
-                    RequestsPerSecond: 0,  // Calculated in final result based on actual test duration
-                    CumulativeRequestCount: _totalRequests,
-                    ActiveVirtualUsers: (int)metric.Data.Value);
-                _throughputSamples.Add(sample);
-                break;
-        }
-    }
-
-    /// <summary>
-    /// Computes final aggregated result with calculated per-sample throughput rates.
-    /// </summary>
-    /// <param name="actualDuration">The actual duration of the test (from k6 execution start to end).</param>
-    /// <param name="testStartTime">The start time of the test for calculating elapsed times.</param>
-    public ApiLoadTestResult ComputeResult(TimeSpan actualDuration, DateTimeOffset testStartTime)
-    {
-        var avgDuration = _requestDurations.Count > 0 ? _requestDurations.Average() : 0;
-        var p95Duration = CalculatePercentile(_requestDurations, 0.95);
-        var p99Duration = CalculatePercentile(_requestDurations, 0.99);
-        var requestsPerSecond = actualDuration.TotalSeconds > 0
-            ? _totalRequests / actualDuration.TotalSeconds
-            : 0;
-
-        // Sort samples by timestamp for delta calculation
-        var sortedSamples = _throughputSamples.OrderBy(s => s.Timestamp).ToList();
-
-        // Calculate per-sample RequestsPerSecond using delta-based approach
-        var samplesWithRates = new List<ApiThroughputSample>();
-        for (int i = 0; i < sortedSamples.Count; i++)
-        {
-            var sample = sortedSamples[i];
-            double sampleRps;
-
-            if (i == 0)
-            {
-                // First sample: cumulative rate from test start
-                var elapsedSeconds = (sample.Timestamp - testStartTime).TotalSeconds;
-                sampleRps = elapsedSeconds > 0
-                    ? sample.CumulativeRequestCount / elapsedSeconds
-                    : 0;
-            }
-            else
-            {
-                // Subsequent samples: delta-based rate
-                var prevSample = sortedSamples[i - 1];
-                var timeDiff = (sample.Timestamp - prevSample.Timestamp).TotalSeconds;
-                var countDiff = sample.CumulativeRequestCount - prevSample.CumulativeRequestCount;
-                sampleRps = timeDiff > 0 ? countDiff / timeDiff : 0;
-            }
-
-            samplesWithRates.Add(sample with { RequestsPerSecond = Math.Round(sampleRps, 2) });
-        }
-
+        var responseTimes = points.OfType<K6Point.RequestTimed>().Select(timed => timed.Milliseconds).Order().ToList();
+        var totalRequests = points.OfType<K6Point.RequestMade>().Count();
+        var failedRequests = points.OfType<K6Point.RequestChecked>().Count(check => check.Failed);
+        var average = responseTimes.Count > 0 ? responseTimes.Average() : 0;
+        var requestsPerSecond = duration > TimeSpan.Zero ? totalRequests / duration.TotalSeconds : 0;
+        var averageMs = Math.Round(average, 2);
+        var p95Ms = Percentile(responseTimes, 0.95);
+        var p99Ms = Percentile(responseTimes, 0.99);
+        var roundedRequestsPerSecond = Math.Round(requestsPerSecond, 2);
+        var samples = ThroughputSamples(points, startedAt);
         return new ApiLoadTestResult(
-            TotalRequests: _totalRequests,
-            TotalDuration: actualDuration,
-            FailedRequests: _failedRequests,
-            AverageRequestDurationMs: Math.Round(avgDuration, 2),
-            P95RequestDurationMs: Math.Round(p95Duration, 2),
-            P99RequestDurationMs: Math.Round(p99Duration, 2),
-            RequestsPerSecond: Math.Round(requestsPerSecond, 2),
-            ThroughputSamples: samplesWithRates);
+            TotalRequests: totalRequests,
+            TotalDuration: duration,
+            FailedRequests: failedRequests,
+            AverageRequestDurationMs: averageMs,
+            P95RequestDurationMs: p95Ms,
+            P99RequestDurationMs: p99Ms,
+            RequestsPerSecond: roundedRequestsPerSecond,
+            ThroughputSamples: samples,
+            Outcome: outcome);
     }
 
-    private static double CalculatePercentile(List<double> values, double percentile)
+    /// <summary>
+    /// The nearest-rank percentile of <paramref name="sorted"/>, rounded to two decimals; zero when it is empty.
+    /// </summary>
+    private static double Percentile(IReadOnlyList<double> sorted, double percentile)
     {
-        if (values.Count == 0)
+        if (sorted.Count == 0)
         {
             return 0;
         }
 
-        var sorted = values.OrderBy(v => v).ToList();
-        var index = (int)Math.Ceiling(sorted.Count * percentile) - 1;
-        index = Math.Max(0, Math.Min(sorted.Count - 1, index));
-        return sorted[index];
+        var rank = (int)Math.Ceiling(sorted.Count * percentile) - 1;
+        var index = Math.Clamp(rank, 0, sorted.Count - 1);
+        return Math.Round(sorted[index], 2);
+    }
+
+    /// <summary>
+    /// One sample per <c>vus</c> point, oldest first, with the requests made before it. Its rate counts the requests
+    /// since the previous sample (since the start, for the first) over the time between them.
+    /// </summary>
+    private static IReadOnlyList<ApiThroughputSample> ThroughputSamples(IReadOnlyList<K6Point> points, DateTimeOffset startedAt)
+    {
+        var snapshots = Snapshots(points).OrderBy(sample => sample.Timestamp).ToList();
+        var previous = snapshots.Select(sample => (sample.Timestamp, sample.CumulativeRequestCount)).Prepend((startedAt, 0));
+        return snapshots.Zip(previous, WithRate).ToList();
+    }
+
+    /// <summary>The samples without their rates: k6 writes its points in order, so the requests counted so far are the ones made before.</summary>
+    private static List<ApiThroughputSample> Snapshots(IReadOnlyList<K6Point> points)
+    {
+        var requestsSoFar = 0;
+        var snapshots = new List<ApiThroughputSample>();
+        foreach (var point in points)
+        {
+            switch (point)
+            {
+                case K6Point.RequestMade:
+                    requestsSoFar++;
+                    break;
+
+                case K6Point.VirtualUsersSampled sampled:
+                    var at = sampled.Time.ToUniversalTime();
+                    var snapshot = new ApiThroughputSample(at, 0, requestsSoFar, sampled.Count);
+                    snapshots.Add(snapshot);
+                    break;
+            }
+        }
+
+        return snapshots;
+    }
+
+    private static ApiThroughputSample WithRate(ApiThroughputSample sample, (DateTimeOffset Time, int Requests) previous)
+    {
+        var seconds = (sample.Timestamp - previous.Time).TotalSeconds;
+        var requests = sample.CumulativeRequestCount - previous.Requests;
+        var rate = seconds > 0 ? requests / seconds : 0;
+        var rounded = Math.Round(rate, 2);
+        return sample with { RequestsPerSecond = rounded };
     }
 }

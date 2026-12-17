@@ -16,8 +16,12 @@ namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
 public sealed class TestHttpServer : IDisposable
 {
     private readonly IHost _host;
+    private int _requestsReceived;
 
     public string BaseUrl { get; }
+
+    /// <summary>How many requests the server has received.</summary>
+    public int RequestsReceived => Volatile.Read(ref _requestsReceived);
 
     /// <summary>
     /// Creates a test HTTP server that returns 200 OK for all requests.
@@ -43,6 +47,11 @@ public sealed class TestHttpServer : IDisposable
         builder.Logging.ClearProviders();
 
         var app = builder.Build();
+        app.Use((context, next) =>
+        {
+            Interlocked.Increment(ref _requestsReceived);
+            return next(context);
+        });
 
         if (alwaysFail)
         {

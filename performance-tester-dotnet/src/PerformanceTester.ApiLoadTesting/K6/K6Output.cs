@@ -1,71 +1,84 @@
 using System.Text.Json;
 using PerformanceTester.Functional;
-using static PerformanceTester.Functional.Result<PerformanceTester.ApiLoadTesting.K6Metric, PerformanceTester.ApiLoadTesting.ParseLineError>;
+using static PerformanceTester.Functional.Result<PerformanceTester.ApiLoadTesting.K6.K6Point, PerformanceTester.ApiLoadTesting.K6.ParseLineError>;
 
-namespace PerformanceTester.ApiLoadTesting;
+namespace PerformanceTester.ApiLoadTesting.K6;
 
 /// <summary>
-/// Parses k6 JSON output and extracts relevant metrics.
-/// Handles metric types: http_reqs, http_req_duration, http_req_failed, vus.
+/// Reads the lines k6 writes with <c>--out json=-</c>, such as
+/// <c>{"metric":"http_reqs","type":"Point","data":{"time":"…","value":1,"tags":{…}}}</c>.
 /// </summary>
-internal sealed class K6MetricsParser
+internal static class K6Output
 {
-    private readonly JsonSerializerOptions _jsonOptions;
-
-    public K6MetricsParser()
-    {
-        _jsonOptions = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        };
-    }
-
     /// <summary>
-    /// Parses a k6 JSON output line and returns the metric or a typed failure.
+    /// The measurement on <paramref name="line"/>, or why there is none.
     /// </summary>
-    /// <param name="jsonLine">JSON line from k6 output.</param>
-    /// <returns>Parsed K6Metric on success, or a ParseLineError describing why the line was skipped.</returns>
-    public Result<K6Metric, ParseLineError> ParseLine(string jsonLine)
+    public static Result<K6Point, ParseLineError> ParseLine(string line)
     {
-        if (string.IsNullOrWhiteSpace(jsonLine))
+        if (string.IsNullOrWhiteSpace(line))
         {
-            return new Failure(new ParseLineError.EmptyInput());
+            var empty = new ParseLineError.EmptyLine();
+            return new Failure(empty);
         }
 
         try
         {
-            var metric = JsonSerializer.Deserialize<K6Metric>(jsonLine, _jsonOptions);
-
-            if (metric?.Type != "Point")
-            {
-                return new Failure(
-                    new ParseLineError.NonPointMetric(metric?.Type ?? "null"));
-            }
-
-            if (metric.Metric == null || !IsRelevantMetric(metric.Metric))
-            {
-                return new Failure(
-                    new ParseLineError.IrrelevantMetric(metric.Metric ?? "null"));
-            }
-
-            return new Success(metric);
+            using var document = JsonDocument.Parse(line);
+            return ToPoint(document.RootElement, line);
         }
         catch (JsonException)
         {
-            return new Failure(
-                new ParseLineError.InvalidJson(jsonLine));
+            var invalid = new ParseLineError.InvalidJson(line);
+            return new Failure(invalid);
         }
     }
 
-    /// <summary>
-    /// Determines if a metric name is relevant for our analysis.
-    /// </summary>
-    private static bool IsRelevantMetric(string metricName) => metricName switch
+    private static Result<K6Point, ParseLineError> ToPoint(JsonElement root, string line)
     {
-        "http_reqs" => true,
-        "http_req_duration" => true,
-        "http_req_failed" => true,
-        "vus" => true,
-        _ => false
+        var type = StringProperty(root, "type");
+        if (type != "Point")
+        {
+            var notAPoint = new ParseLineError.NotAPoint(type);
+            return new Failure(notAPoint);
+        }
+
+        var metric = StringProperty(root, "metric");
+        if (!IsUsed(metric))
+        {
+            var irrelevant = new ParseLineError.IrrelevantMetric(metric);
+            return new Failure(irrelevant);
+        }
+
+        if (!root.TryGetProperty("data", out var data)
+            || !data.TryGetProperty("time", out var timeElement)
+            || !timeElement.TryGetDateTimeOffset(out var time)
+            || !data.TryGetProperty("value", out var valueElement)
+            || valueElement.ValueKind != JsonValueKind.Number)
+        {
+            var malformed = new ParseLineError.MalformedPoint(line);
+            return new Failure(malformed);
+        }
+
+        var value = valueElement.GetDouble();
+        var point = ToPoint(metric, time, value);
+        return new Success(point);
+    }
+
+    private static bool IsUsed(string metric) => metric is "http_reqs" or "http_req_duration" or "http_req_failed" or "vus";
+
+    private static K6Point ToPoint(string metric, DateTimeOffset time, double value) => metric switch
+    {
+        "http_reqs" => new K6Point.RequestMade(time),
+        "http_req_duration" => new K6Point.RequestTimed(time, value),
+        "http_req_failed" => new K6Point.RequestChecked(time, value > 0),
+        // Only "vus" is left: IsUsed checked the name. k6 counts virtual users as a whole number.
+        _ => new K6Point.VirtualUsersSampled(time, (int)value),
     };
+
+    private static string StringProperty(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object
+            && element.TryGetProperty(name, out var property)
+            && property.ValueKind == JsonValueKind.String
+            ? property.GetString() ?? string.Empty
+            : string.Empty;
 }

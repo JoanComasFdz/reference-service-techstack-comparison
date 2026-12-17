@@ -276,9 +276,9 @@ internal static class TestOrchestrationModule
             var apiTestStartTime = apiTestOutput.StartTime;
             var apiTestEndTime = apiTestOutput.EndTime;
             // Report phase completion - Failed if aborted due to consecutive errors, Completed otherwise
-            var apiPhaseResult = apiResult.WasAborted
-                ? PhaseInfo.Failed(TestPhase.ApiTest, apiResult.AbortReason ?? "API test aborted")
-                : PhaseInfo.Completed(TestPhase.ApiTest, $"API test complete: {apiResult.RequestsPerSecond:F2} req/s");
+            var apiPhaseResult = apiResult.Outcome.Match(
+                completed => PhaseInfo.Completed(TestPhase.ApiTest, $"API test complete: {apiResult.RequestsPerSecond:F2} req/s"),
+                aborted => PhaseInfo.Failed(TestPhase.ApiTest, aborted.Reason));
             deps.ReportProgress(apiPhaseResult);
 
             var testEndTime = DateTime.UtcNow;

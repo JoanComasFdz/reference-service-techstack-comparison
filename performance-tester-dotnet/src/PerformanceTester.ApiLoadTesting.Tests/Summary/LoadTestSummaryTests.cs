@@ -1,0 +1,112 @@
+using PerformanceTester.ApiLoadTesting.K6;
+using PerformanceTester.ApiLoadTesting.Summary;
+
+namespace PerformanceTester.ApiLoadTesting.Tests.Summary;
+
+public sealed class LoadTestSummaryTests
+{
+    private static readonly DateTimeOffset Start = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
+    private static readonly ApiLoadTestOutcome Completed = new ApiLoadTestOutcome.Completed();
+
+    private static IEnumerable<K6Point> Requests(int count, int atMs, double milliseconds = 1, bool failed = false)
+    {
+        var at = Start.AddMilliseconds(atMs);
+        return Enumerable.Range(0, count).SelectMany<int, K6Point>(_ =>
+            [
+                new K6Point.RequestMade(at),
+                new K6Point.RequestTimed(at, milliseconds),
+                new K6Point.RequestChecked(at, failed),
+            ]);
+    }
+
+    private static K6Point Users(int count, int atMs)
+    {
+        var at = Start.AddMilliseconds(atMs);
+        return new K6Point.VirtualUsersSampled(at, count);
+    }
+
+    [Fact]
+    public void Summarize_ShouldCountRequestsAndFailures()
+    {
+        List<K6Point> points = [.. Requests(8, atMs: 100), .. Requests(2, atMs: 200, failed: true)];
+        var duration = TimeSpan.FromSeconds(4);
+
+        var result = LoadTestSummary.Summarize(points, Start, duration, Completed);
+        Assert.Equal(10, result.TotalRequests);
+        Assert.Equal(2, result.FailedRequests);
+        Assert.Equal(2.5, result.RequestsPerSecond);
+        Assert.Equal(duration, result.TotalDuration);
+        Assert.Equal(Completed, result.Outcome);
+    }
+
+    [Fact]
+    public void Summarize_ShouldTakeNearestRankPercentilesOfTheResponseTimes()
+    {
+        // 1 ms to 100 ms: the 95th percentile is the 95th value, the 99th the 99th.
+        var points = Enumerable.Range(1, 100).SelectMany(milliseconds => Requests(1, atMs: 0, milliseconds)).Reverse().ToList();
+
+        var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
+        Assert.Equal(50.5, result.AverageRequestDurationMs);
+        Assert.Equal(95, result.P95RequestDurationMs);
+        Assert.Equal(99, result.P99RequestDurationMs);
+    }
+
+    [Fact]
+    public void Summarize_WhenFewRequests_ShouldTakeTheSlowestAsTheHighPercentiles()
+    {
+        List<K6Point> points = [.. Requests(1, atMs: 0, milliseconds: 2.004), .. Requests(1, atMs: 0, milliseconds: 9.876)];
+
+        var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
+        Assert.Equal(5.94, result.AverageRequestDurationMs);
+        Assert.Equal(9.88, result.P95RequestDurationMs);
+        Assert.Equal(9.88, result.P99RequestDurationMs);
+    }
+
+    [Fact]
+    public void Summarize_WhenNoRequests_ShouldBeZero()
+    {
+        var outcome = new ApiLoadTestOutcome.Aborted("Aborting: 3 consecutive failures detected");
+
+        var result = LoadTestSummary.Summarize([], Start, TimeSpan.Zero, outcome);
+        Assert.Equal(0, result.TotalRequests);
+        Assert.Equal(0, result.AverageRequestDurationMs);
+        Assert.Equal(0, result.P95RequestDurationMs);
+        Assert.Equal(0, result.RequestsPerSecond);
+        Assert.Empty(result.ThroughputSamples);
+        Assert.Equal(outcome, result.Outcome);
+    }
+
+    [Fact]
+    public void Summarize_ShouldSampleThroughputAtEachVirtualUserCount()
+    {
+        // 10 requests in the first second, 30 in the next, 5 in the half second after.
+        List<K6Point> points =
+        [
+            .. Requests(10, atMs: 500),
+            Users(2, atMs: 1000),
+            .. Requests(30, atMs: 1500),
+            Users(2, atMs: 2000),
+            .. Requests(5, atMs: 2200),
+            Users(1, atMs: 2500),
+        ];
+        List<ApiThroughputSample> expected =
+        [
+            new(Start.AddSeconds(1), 10, 10, 2),
+            new(Start.AddSeconds(2), 30, 40, 2),
+            new(Start.AddMilliseconds(2500), 10, 45, 1),
+        ];
+
+        var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(3), Completed);
+        Assert.Equal(expected, result.ThroughputSamples);
+    }
+
+    [Fact]
+    public void Summarize_WhenTwoSamplesShareATime_ShouldGiveTheSecondNoRate()
+    {
+        List<K6Point> points = [Users(1, atMs: 1000), .. Requests(3, atMs: 1000), Users(1, atMs: 1000)];
+
+        var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
+        var rates = result.ThroughputSamples.Select(sample => sample.RequestsPerSecond);
+        Assert.Equal([0.0, 0.0], rates);
+    }
+}

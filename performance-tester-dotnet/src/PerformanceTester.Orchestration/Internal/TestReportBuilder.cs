@@ -1,3 +1,4 @@
+using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.Infrastructure.ValueObjects;
@@ -153,8 +154,8 @@ internal static class TestReportBuilder
                     SuccessPercentage = ((testResult.ApiLoadTestResult.TotalRequests - testResult.ApiLoadTestResult.FailedRequests) / (double)testResult.ApiLoadTestResult.TotalRequests) * 100,
                     ErrorCount = testResult.ApiLoadTestResult.FailedRequests,
                     ErrorPercentage = (testResult.ApiLoadTestResult.FailedRequests / (double)testResult.ApiLoadTestResult.TotalRequests) * 100,
-                    WasAborted = testResult.ApiLoadTestResult.WasAborted,
-                    AbortReason = testResult.ApiLoadTestResult.AbortReason
+                    WasAborted = testResult.ApiLoadTestResult.Outcome is ApiLoadTestOutcome.Aborted,
+                    AbortReason = testResult.ApiLoadTestResult.Outcome.Match<string?>(completed => null, aborted => aborted.Reason)
                 }
             },
             EventsThroughputSamples = eventThroughputSamples,

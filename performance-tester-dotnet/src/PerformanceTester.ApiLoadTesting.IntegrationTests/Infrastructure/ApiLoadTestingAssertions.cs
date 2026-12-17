@@ -1,187 +1,159 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.Functional;
+using PerformanceTester.IntegrationTesting.Progress;
 
 namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Custom assertion extensions for ApiLoadTesting integration tests.
-/// Makes tests more readable by expressing assertions in domain language.
-/// Uses AssertingThat pattern for fluent chaining with xUnit Assert methods internally.
-/// IMPORTANT: All assertion methods return AssertingThat&lt;T&gt; to enable fluent chaining.
+/// Custom assertion extensions for ApiLoadTesting integration tests: each runs a load test and checks its result.
 /// </summary>
 public static class ApiLoadTestingAssertions
 {
-    /// <summary>
-    /// Asserts that all metrics have non-negative values (>= 0).
-    /// </summary>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ApiLoadTestResult> AllMetricsHaveNonNegativeValues(
-        this AssertingThat<ApiLoadTestResult> assertingThat)
+    private static Task<Result<ApiLoadTestResult, string>> RunAsync(
+        ApiLoadTester tester,
+        LoadTest loadTest,
+        Action<ApiLoadTesterProgress> reportProgress,
+        CancellationToken cancellationToken = default) =>
+        tester.RunAsync(
+            loadTest.TargetUrl,
+            loadTest.Duration,
+            loadTest.VirtualUsers,
+            loadTest.FailureLimit,
+            loadTest.ScriptDirectory,
+            reportProgress,
+            cancellationToken);
+
+    private static async Task<ApiLoadTestResult> SucceedsAsync(ApiLoadTester tester, LoadTest loadTest, Action<ApiLoadTesterProgress> reportProgress)
     {
-        var result = assertingThat.InstanceToAssert;
-
-        Assert.True(result.TotalRequests > 0, "Total requests must be positive");
-        Assert.True(result.TotalDuration > TimeSpan.Zero, "Duration must be positive");
-        Assert.True(result.AverageRequestDurationMs >= 0, "Average duration cannot be negative");
-        Assert.True(result.P95RequestDurationMs >= 0, "P95 duration cannot be negative");
-        Assert.True(result.P99RequestDurationMs >= 0, "P99 duration cannot be negative");
-        Assert.True(result.RequestsPerSecond >= 0, "Requests per second cannot be negative");
-
-        return assertingThat;
+        var run = await RunAsync(tester, loadTest, reportProgress);
+        var success = Assert.IsType<Result<ApiLoadTestResult, string>.Success>(run);
+        return success.Value;
     }
 
     /// <summary>
-    /// Asserts that the test result has no failed requests.
+    /// Asserts that the load test runs for its whole duration, makes requests and none fails, with plausible metrics.
     /// </summary>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ApiLoadTestResult> HasNoFailedRequests(
-        this AssertingThat<ApiLoadTestResult> assertingThat)
+    public static async Task CompletesWithoutFailedRequests(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest)
     {
-        var result = assertingThat.InstanceToAssert;
+        var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
+        Assert.IsType<ApiLoadTestOutcome.Completed>(result.Outcome);
+        Assert.True(result.TotalRequests > 0, "Expected requests to be made");
         Assert.Equal(0, result.FailedRequests);
-        return assertingThat;
+        Assert.True(result.TotalDuration >= loadTest.Duration.Value, $"Expected k6 to run at least {loadTest.Duration}, but it ran {result.TotalDuration}");
+        Assert.True(result.AverageRequestDurationMs > 0, $"Expected a positive average, got {result.AverageRequestDurationMs}");
+        Assert.True(result.P95RequestDurationMs >= 0, $"P95 cannot be negative: {result.P95RequestDurationMs}");
+        Assert.True(result.P99RequestDurationMs >= result.P95RequestDurationMs, "P99 cannot be lower than P95");
+        Assert.True(result.RequestsPerSecond > 0, $"Expected a positive rate, got {result.RequestsPerSecond}");
     }
 
     /// <summary>
-    /// Asserts that the test result has at least the specified number of requests.
+    /// Asserts that the load test completes with at least <paramref name="minimumRequests"/> requests.
     /// </summary>
-    /// <param name="assertingThat">The asserting instance.</param>
-    /// <param name="minimumRequests">Minimum expected request count.</param>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ApiLoadTestResult> HasAtLeastRequests(
-        this AssertingThat<ApiLoadTestResult> assertingThat,
-        int minimumRequests)
+    public static async Task CompletesWithAtLeastRequests(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest, int minimumRequests)
     {
-        var result = assertingThat.InstanceToAssert;
-        Assert.True(
-            result.TotalRequests >= minimumRequests,
-            $"Expected at least {minimumRequests} requests, but found {result.TotalRequests}");
-        return assertingThat;
+        var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
+        Assert.IsType<ApiLoadTestOutcome.Completed>(result.Outcome);
+        Assert.True(result.TotalRequests >= minimumRequests, $"Expected at least {minimumRequests} requests, but found {result.TotalRequests}");
     }
 
     /// <summary>
-    /// Asserts that the test result has throughput samples.
+    /// Asserts that the load test records throughput samples whose rates were calculated (some above zero) and whose
+    /// average is within 50% of the overall rate.
     /// </summary>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ApiLoadTestResult> HasThroughputSamples(
-        this AssertingThat<ApiLoadTestResult> assertingThat)
+    public static async Task RecordsThroughputSamples(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest)
     {
-        var result = assertingThat.InstanceToAssert;
-        Assert.NotNull(result.ThroughputSamples);
+        var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
         Assert.NotEmpty(result.ThroughputSamples);
-        return assertingThat;
-    }
-
-    /// <summary>
-    /// Asserts that the test was aborted due to consecutive failures.
-    /// </summary>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ApiLoadTestResult> WasAborted(
-        this AssertingThat<ApiLoadTestResult> assertingThat)
-    {
-        var result = assertingThat.InstanceToAssert;
-        Assert.True(result.WasAborted, "Expected test to be aborted, but it was not");
-        return assertingThat;
-    }
-
-    /// <summary>
-    /// Asserts that the test was not aborted.
-    /// </summary>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ApiLoadTestResult> WasNotAborted(
-        this AssertingThat<ApiLoadTestResult> assertingThat)
-    {
-        var result = assertingThat.InstanceToAssert;
-        Assert.False(result.WasAborted, $"Expected test to not be aborted, but it was aborted with reason: {result.AbortReason}");
-        return assertingThat;
-    }
-
-    /// <summary>
-    /// Asserts that the test has an abort reason containing the specified text.
-    /// </summary>
-    /// <param name="assertingThat">The asserting instance.</param>
-    /// <param name="expectedText">Text expected to be in the abort reason.</param>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ApiLoadTestResult> HasAbortReasonContaining(
-        this AssertingThat<ApiLoadTestResult> assertingThat,
-        string expectedText)
-    {
-        var result = assertingThat.InstanceToAssert;
-        Assert.NotNull(result.AbortReason);
-        Assert.Contains(expectedText, result.AbortReason, StringComparison.OrdinalIgnoreCase);
-        return assertingThat;
-    }
-
-    /// <summary>
-    /// Asserts that the test result has failed requests.
-    /// </summary>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ApiLoadTestResult> HasFailedRequests(
-        this AssertingThat<ApiLoadTestResult> assertingThat)
-    {
-        var result = assertingThat.InstanceToAssert;
-        Assert.True(result.FailedRequests > 0, "Expected at least one failed request, but found none");
-        return assertingThat;
-    }
-
-    /// <summary>
-    /// Asserts that throughput samples have been calculated (not all zeros).
-    /// This catches the bug where RPS is hardcoded to 0 instead of being calculated.
-    /// Note: Some individual samples may legitimately be 0 if no requests completed
-    /// in that interval, so we check that at least some samples have non-zero RPS.
-    /// </summary>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ApiLoadTestResult> HasCalculatedThroughputRates(
-        this AssertingThat<ApiLoadTestResult> assertingThat)
-    {
-        var result = assertingThat.InstanceToAssert;
-
-        Assert.NotNull(result.ThroughputSamples);
-        Assert.NotEmpty(result.ThroughputSamples);
-
-        // At least some samples should have non-zero RPS if requests were processed
-        var nonZeroSamples = result.ThroughputSamples.Count(s => s.RequestsPerSecond > 0);
-
-        Assert.True(nonZeroSamples > 0,
-            $"Expected at least some throughput samples to have calculated RPS > 0, " +
-            $"but all {result.ThroughputSamples.Count} samples have RPS = 0. " +
-            $"Total requests: {result.TotalRequests}, Duration: {result.TotalDuration.TotalSeconds}s. " +
-            $"This indicates RPS was never calculated (bug: hardcoded to 0).");
-
-        return assertingThat;
-    }
-
-    /// <summary>
-    /// Asserts that throughput samples have reasonable RPS values relative to the overall average.
-    /// Validates that the sample-level RPS values are consistent with the overall test RPS.
-    /// </summary>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ApiLoadTestResult> ThroughputSamplesAreConsistentWithOverallRPS(
-        this AssertingThat<ApiLoadTestResult> assertingThat)
-    {
-        var result = assertingThat.InstanceToAssert;
-
-        Assert.NotNull(result.ThroughputSamples);
-
-        // First verify we have meaningful data to compare
-        Assert.True(result.RequestsPerSecond > 0,
-            $"Overall RequestsPerSecond must be positive to validate sample consistency, " +
-            $"but got {result.RequestsPerSecond}");
-
-        if (result.ThroughputSamples.Count == 0)
-        {
-            return assertingThat;
-        }
-
-        var avgSampleRps = result.ThroughputSamples.Average(s => s.RequestsPerSecond);
-
-        // Sample average should be within 50% of overall average (allowing for variance)
+        Assert.Contains(result.ThroughputSamples, sample => sample.RequestsPerSecond > 0);
+        var averageSampleRate = result.ThroughputSamples.Average(sample => sample.RequestsPerSecond);
         var lowerBound = result.RequestsPerSecond * 0.5;
         var upperBound = result.RequestsPerSecond * 1.5;
+        Assert.True(
+            averageSampleRate >= lowerBound && averageSampleRate <= upperBound,
+            $"Average sample rate ({averageSampleRate:F2}) should be within 50% of the overall rate ({result.RequestsPerSecond:F2})");
+    }
 
-        Assert.True(avgSampleRps >= lowerBound && avgSampleRps <= upperBound,
-            $"Average sample RPS ({avgSampleRps:F2}) should be within 50% of overall RPS ({result.RequestsPerSecond:F2}). " +
-            $"Expected range: [{lowerBound:F2}, {upperBound:F2}]");
+    /// <summary>
+    /// Asserts that the load test is aborted, with failed requests and a reason containing <paramref name="expectedReason"/>.
+    /// </summary>
+    public static async Task IsAbortedWithFailedRequests(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest, string expectedReason)
+    {
+        var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
+        var aborted = Assert.IsType<ApiLoadTestOutcome.Aborted>(result.Outcome);
+        Assert.Contains(expectedReason, aborted.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.True(result.FailedRequests > 0, "Expected failed requests");
+        Assert.True(result.TotalDuration < loadTest.Duration.Value, $"Expected the abort to end the test before {loadTest.Duration}, but it ran {result.TotalDuration}");
+    }
 
+    /// <summary>
+    /// Asserts that the load test runs for its whole duration although requests fail.
+    /// </summary>
+    public static async Task CompletesWithFailedRequests(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest)
+    {
+        var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
+        Assert.IsType<ApiLoadTestOutcome.Completed>(result.Outcome);
+        Assert.True(result.FailedRequests > 0, "Expected failed requests");
+    }
+
+    /// <summary>
+    /// Asserts that the load test fails with a reason containing <paramref name="expectedReason"/>.
+    /// </summary>
+    public static async Task FailsWith(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest, string expectedReason)
+    {
+        var run = await RunAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
+        var failure = Assert.IsType<Result<ApiLoadTestResult, string>.Failure>(run);
+        Assert.Contains(expectedReason, failure.Error);
+    }
+
+    /// <summary>
+    /// Runs the load test, reporting to <paramref name="recorder"/>.
+    /// </summary>
+    public static async Task RunsReportingTo(
+        this AssertingThat<ApiLoadTester> assertingThat,
+        LoadTest loadTest,
+        ProgressRecorder<ApiLoadTesterProgress> recorder) =>
+        await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, recorder.Report);
+
+    /// <summary>
+    /// Asserts that the load test, cancelled with <paramref name="cancellationToken"/> while it runs, throws
+    /// <see cref="OperationCanceledException"/> before its duration is over.
+    /// </summary>
+    public static async Task ThrowsOperationCanceledWhenCancelled(
+        this AssertingThat<ApiLoadTester> assertingThat,
+        LoadTest loadTest,
+        CancellationToken cancellationToken)
+    {
+        var started = DateTimeOffset.UtcNow;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(assertingThat.InstanceToAssert, loadTest, _ => { }, cancellationToken));
+        var elapsed = DateTimeOffset.UtcNow - started;
+        Assert.True(elapsed < loadTest.Duration.Value, $"Expected the run to stop before {loadTest.Duration}, but it took {elapsed}");
+    }
+
+    /// <summary>
+    /// Asserts that the progress went: TestStarted, at least one RequestsCounted, then TestFinished with requests.
+    /// </summary>
+    public static AssertingThat<ProgressRecorder<ApiLoadTesterProgress>> ReportedTheRunInOrder(
+        this AssertingThat<ProgressRecorder<ApiLoadTesterProgress>> assertingThat)
+    {
+        var received = assertingThat.InstanceToAssert.Received;
+        var names = string.Join(", ", received.Select(progress => progress.GetType().Name));
+        Assert.True(received.Count >= 3, $"Expected at least three events, but received: {names}");
+        Assert.IsType<ApiLoadTesterProgress.TestStarted>(received[0]);
+        Assert.IsType<ApiLoadTesterProgress.RequestsCounted>(received[1]);
+        var finished = Assert.IsType<ApiLoadTesterProgress.TestFinished>(received[^1]);
+        Assert.True(finished.Requests.Value > 0, "Expected requests to be counted");
         return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that <paramref name="server"/> receives no more requests: k6 was stopped.
+    /// </summary>
+    public static async Task ReceivesNoMoreRequests(this AssertingThat<TestHttpServer> assertingThat)
+    {
+        // Requests already sent may still arrive: wait for them first.
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        var before = assertingThat.InstanceToAssert.RequestsReceived;
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        Assert.Equal(before, assertingThat.InstanceToAssert.RequestsReceived);
     }
 }
