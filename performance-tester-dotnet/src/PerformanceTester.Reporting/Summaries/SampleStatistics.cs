@@ -1,4 +1,6 @@
-namespace PerformanceTester.Reporting.Shared.Utilities;
+using PerformanceTester.Reporting.Files;
+
+namespace PerformanceTester.Reporting.Summaries;
 
 /// <summary>
 /// Provides statistical calculations matching Python implementation.
@@ -11,7 +13,7 @@ namespace PerformanceTester.Reporting.Shared.Utilities;
 /// - Mode: Most common rounded integer value
 /// - CV%: (stdDev / mean) * 100 as percentage
 /// </remarks>
-internal static class StatisticsCalculator
+internal static class SampleStatistics
 {
     /// <summary>
     /// Calculates average (mean) of values.

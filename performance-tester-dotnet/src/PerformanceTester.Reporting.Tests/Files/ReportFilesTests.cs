@@ -1,0 +1,153 @@
+using System.Globalization;
+using System.Text.Json;
+using PerformanceTester.Functional;
+using PerformanceTester.Reporting.Files;
+
+namespace PerformanceTester.Reporting.Tests.Files;
+
+public sealed class ReportFilesTests
+{
+    private static JsonElement Parse(ReportFile file) => JsonDocument.Parse(file.Json).RootElement;
+
+    private static Dictionary<string, string> Supplementary(IReadOnlyList<ReportFile> files) =>
+        ReportFiles.SupplementarySuffixes.ToDictionary(
+            suffix => suffix,
+            suffix => files.Single(file => file.Name.EndsWith($".{suffix}.json", StringComparison.Ordinal)).Json);
+
+    [Fact]
+    public void Write_ShouldNameTheSevenFilesAfterTheDateAndTheService()
+    {
+        var report = Reports.WithSamples();
+        string[] expected =
+        [
+            "test-report-20261217_090507-go-referenceservice.json",
+            "test-report-20261217_090507-go-referenceservice.events-throughput.json",
+            "test-report-20261217_090507-go-referenceservice.api-throughput.json",
+            "test-report-20261217_090507-go-referenceservice.resource-metrics.json",
+            "test-report-20261217_090507-go-referenceservice.system-metrics.json",
+            "test-report-20261217_090507-go-referenceservice.rabbitmq-metrics.json",
+            "test-report-20261217_090507-go-referenceservice.postgres-metrics.json",
+        ];
+
+        var files = ReportFiles.Write(report);
+        Assert.Equal(expected, files.Select(file => file.Name));
+    }
+
+    [Fact]
+    public void Write_ShouldRoundTheMainFileAsThePythonTesterDid()
+    {
+        var report = Reports.WithSamples();
+
+        var main = Parse(ReportFiles.Write(report)[0]);
+        Assert.Equal("2026-12-17 09:05:07", main.GetProperty("test_date").GetString());
+        Assert.Equal(41.235, main.GetProperty("total_runtime_seconds").GetDouble());
+        Assert.Equal(5.123, main.GetProperty("phase_timestamps").GetProperty("phase1_start").GetDouble());
+        Assert.Equal(42.68, main.GetProperty("results").GetProperty("phase1_publish").GetProperty("throughput_events_per_sec").GetDouble());
+        Assert.Equal(100, main.GetProperty("results").GetProperty("phase3_api").GetProperty("throughput_calls_per_sec").GetDouble());
+        Assert.Equal(100, main.GetProperty("results").GetProperty("phase3_api").GetProperty("success_percentage").GetDouble());
+    }
+
+    [Fact]
+    public void Write_ShouldWriteDatesTheSameWayWhateverTheCulture()
+    {
+        var report = Reports.WithSamples();
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            // Finnish uses '.' as the time separator, so a culture-sensitive format would write 09.05.07.
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fi-FI");
+            var files = ReportFiles.Write(report);
+            var main = Parse(files[0]);
+            var events = Parse(files[1]);
+            Assert.Equal("2026-12-17 09:05:07", main.GetProperty("test_date").GetString());
+            Assert.Equal("2026-12-17T09:05:13.000000", events.GetProperty("samples")[0].GetProperty("timestamp").GetString());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
+    public void Write_ShouldSummariseTheEventsWithoutZerosInTheMinimum()
+    {
+        var report = Reports.WithSamples();
+
+        var summary = Parse(ReportFiles.Write(report)[1]).GetProperty("summary");
+        Assert.Equal(25.06, summary.GetProperty("avg_events_per_second").GetDouble());
+        Assert.Equal(50.13, summary.GetProperty("min_events_per_second").GetDouble());
+        Assert.Equal(50, summary.GetProperty("total_events").GetInt32());
+        Assert.Equal(2, summary.GetProperty("total_samples").GetInt32());
+    }
+
+    [Fact]
+    public void Write_WhenTheContainersAreUnknown_ShouldNameThemByDefault()
+    {
+        var report = Reports.WithSamples();
+
+        var files = ReportFiles.Write(report);
+        var rabbitMq = Parse(files[5]).GetProperty("container_info");
+        var postgres = Parse(files[6]).GetProperty("container_info");
+        Assert.Equal("performancetest-rabbitmq", rabbitMq.GetProperty("name").GetString());
+        Assert.Equal("unknown", rabbitMq.GetProperty("id").GetString());
+        Assert.Equal("performancetest-postgres", postgres.GetProperty("name").GetString());
+    }
+
+    [Theory]
+    [InlineData("test-report-20261217_090507-go.json", true)]
+    [InlineData("test-report-20261217_090507-go.events-throughput.json", false)]
+    [InlineData("test-report-20261217_090507-go.system-metrics.json", false)]
+    [InlineData("test-report-20261217_090507-api-throughput-service.json", true)]
+    [InlineData("comparison-report.md", false)]
+    public void IsMainReport_ShouldTellTheMainFileFromTheSupplementaryOnes(string fileName, bool expected)
+    {
+        var isMain = ReportFiles.IsMainReport(fileName);
+        Assert.Equal(expected, isMain);
+    }
+
+    [Fact]
+    public void Read_ShouldReadBackWhatWriteWrote()
+    {
+        var report = Reports.WithSamples();
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
+        Assert.Equal(report.TestDate, loaded.TestDate);
+        Assert.Equal(report.MonitoredProcess, loaded.MonitoredProcess);
+        Assert.Equal(report.Configuration, loaded.Configuration);
+        Assert.Equal([0, 50], loaded.EventsThroughputSamples.Select(sample => sample.CumulativeCount));
+        Assert.Equal([100.0, 120.0], loaded.ApiThroughputSamples.Select(sample => sample.Rate));
+        Assert.Equal([12.35, 20.0], loaded.ProcessResourceSamples.Select(sample => sample.CpuPercent));
+        // Rounded half to even, as Python rounds: 50.625 becomes 50.62.
+        Assert.Equal([50.0, 50.62], loaded.SystemResourceSamples.Select(sample => sample.MemoryPercent));
+    }
+
+    [Fact]
+    public void Read_WhenASupplementaryFileIsMissing_ShouldSaySo()
+    {
+        var report = Reports.WithSamples();
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+        supplementary.Remove("system-metrics");
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var failure = Assert.IsType<Result<TestReport, string>.Failure>(read);
+        Assert.Equal("test-report-20261217_090507-go-referenceservice.system-metrics.json is missing", failure.Error);
+    }
+
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("""{"test_date":"yesterday"}""")]
+    public void Read_WhenTheMainFileIsInvalid_ShouldSaySo(string mainJson)
+    {
+        var report = Reports.WithSamples();
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+
+        var read = ReportFiles.Read("test-report-x.json", mainJson, supplementary);
+        var failure = Assert.IsType<Result<TestReport, string>.Failure>(read);
+        Assert.StartsWith("test-report-x.json isn't a valid report file", failure.Error);
+    }
+}

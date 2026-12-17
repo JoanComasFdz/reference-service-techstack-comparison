@@ -1,4 +1,5 @@
 using PerformanceTester.Reporting.ChartGeneration.Configuration;
+using PerformanceTester.Reporting.Files;
 using ScottPlot;
 
 namespace PerformanceTester.Reporting.ChartGeneration.Toolbox;

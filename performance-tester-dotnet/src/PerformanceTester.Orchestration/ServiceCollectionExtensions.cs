@@ -9,7 +9,6 @@ using PerformanceTester.EventPublishing;
 using PerformanceTester.Infrastructure;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
-using PerformanceTester.Reporting.ReportGeneration;
 using PerformanceTester.SystemMonitoring;
 
 namespace PerformanceTester.Orchestration;

@@ -1,0 +1,24 @@
+using System.Text.Json.Serialization;
+
+namespace PerformanceTester.Reporting;
+
+/// <summary>
+/// Aggregated test results for all phases.
+/// </summary>
+public sealed record TestResults
+{
+    /// <summary>
+    /// Phase 1 (publish events) results.
+    /// </summary>
+    public required PublishResults Phase1Publish { get; init; }
+
+    /// <summary>
+    /// Phase 2 (consume events) results.
+    /// </summary>
+    public required ConsumeResults Phase2Consume { get; init; }
+
+    /// <summary>
+    /// Phase 3 (API load test) results.
+    /// </summary>
+    public required ApiResults Phase3Api { get; init; }
+}

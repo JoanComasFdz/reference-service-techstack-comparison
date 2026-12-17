@@ -1,0 +1,39 @@
+using System.Text.Json.Serialization;
+
+namespace PerformanceTester.Reporting;
+
+/// <summary>
+/// Phase timing information (elapsed seconds from test start).
+/// </summary>
+public sealed record PhaseTimestamps
+{
+    /// <summary>
+    /// Phase 1 (publish) start time (always 0.0).
+    /// </summary>
+    public required double Phase1Start { get; init; }
+
+    /// <summary>
+    /// Phase 1 (publish) end time.
+    /// </summary>
+    public required double Phase1End { get; init; }
+
+    /// <summary>
+    /// Phase 2 (consume) start time (typically same as Phase1End).
+    /// </summary>
+    public required double Phase2Start { get; init; }
+
+    /// <summary>
+    /// Phase 2 (consume) end time.
+    /// </summary>
+    public required double Phase2End { get; init; }
+
+    /// <summary>
+    /// Phase 3 (API load test) start time.
+    /// </summary>
+    public required double Phase3Start { get; init; }
+
+    /// <summary>
+    /// Phase 3 (API load test) end time.
+    /// </summary>
+    public required double Phase3End { get; init; }
+}

@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using PerformanceTester.Cli.Output;
 using PerformanceTester.Reporting;
 using PerformanceTester.Reporting.ComparisonGeneration;
-using PerformanceTester.Reporting.ReportGeneration;
 using PerformanceTester.Reporting.ValueObjects;
 
 namespace PerformanceTester.Cli.Commands;
@@ -45,6 +44,7 @@ public static class CompareCommand
                     folderResult.SuccessValue,
                     services.GetRequiredService<ILogger<Program>>(),
                     consoleWriter,
+                    services.GetRequiredService<TestReportLoader>(),
                     services.GetRequiredService<ComparisonReportGenerator>(),
                     ct),
                 cancellationToken);
@@ -57,27 +57,16 @@ public static class CompareCommand
         ResultsSourceFolder folder,
         ILogger<Program> logger,
         ConsoleWriter consoleWriter,
+        TestReportLoader reportLoader,
         ComparisonReportGenerator comparisonGenerator,
         CancellationToken cancellationToken)
     {
         try
         {
-            var testReports = await TestReportLoader.LoadFromFolderAsync(
-                folder, cancellationToken);
-
-            if (testReports.Count == 0)
-            {
-                consoleWriter.WriteWarning($"No test report files found in: {folder.Value}");
-                consoleWriter.WriteLine("Run 'performance-tester test' first to generate reports.");
-                return 1;
-            }
-
-            consoleWriter.WriteInfo($"Loaded {testReports.Count} test report(s)");
-
-            var outputPath = await comparisonGenerator.GenerateComparisonReportAsync(folder, testReports, cancellationToken);
-            consoleWriter.WriteSuccess($"Comparison report saved to: {outputPath}");
-
-            return 0;
+            var loaded = await reportLoader.LoadFromFolderAsync(folder, cancellationToken);
+            return await loaded.Match(
+                success => CompareAsync(success.Value, folder, consoleWriter, comparisonGenerator, cancellationToken),
+                failure => Task.FromResult(ReportsUnreadable(failure.Error, consoleWriter)));
         }
         catch (OperationCanceledException)
         {
@@ -90,5 +79,31 @@ public static class CompareCommand
             logger.LogError(ex, "Failed to generate comparison report");
             return 1;
         }
+    }
+
+    private static async Task<int> CompareAsync(
+        IReadOnlyList<TestReport> testReports,
+        ResultsSourceFolder folder,
+        ConsoleWriter consoleWriter,
+        ComparisonReportGenerator comparisonGenerator,
+        CancellationToken cancellationToken)
+    {
+        if (testReports.Count == 0)
+        {
+            consoleWriter.WriteWarning($"No test report files found in: {folder.Value}");
+            consoleWriter.WriteLine("Run 'performance-tester test' first to generate reports.");
+            return 1;
+        }
+
+        consoleWriter.WriteInfo($"Loaded {testReports.Count} test report(s)");
+        var outputPath = await comparisonGenerator.GenerateComparisonReportAsync(folder, testReports, cancellationToken);
+        consoleWriter.WriteSuccess($"Comparison report saved to: {outputPath}");
+        return 0;
+    }
+
+    private static int ReportsUnreadable(string reason, ConsoleWriter consoleWriter)
+    {
+        consoleWriter.WriteError($"Error reading the reports: {reason}");
+        return 1;
     }
 }

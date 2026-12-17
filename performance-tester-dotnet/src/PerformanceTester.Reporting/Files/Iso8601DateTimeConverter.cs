@@ -1,7 +1,8 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace PerformanceTester.Reporting.Shared.Utilities;
+namespace PerformanceTester.Reporting.Files;
 
 /// <summary>
 /// Custom JSON converter for DateTime that formats timestamps in ISO 8601 format without timezone.
@@ -20,7 +21,10 @@ internal sealed class Iso8601DateTimeConverter : JsonConverter<DateTime>
 {
     public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        return DateTime.Parse(reader.GetString()!);
+        var text = reader.GetString();
+        return DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var value)
+            ? value
+            : throw new JsonException($"Not a date and time: '{text}'");
     }
 
     public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options)
@@ -29,7 +33,7 @@ internal sealed class Iso8601DateTimeConverter : JsonConverter<DateTime>
         // All timestamps in this codebase are UTC. We do NOT call .ToUniversalTime()
         // because DateTime values with Kind=Unspecified (from DateTimeOffset.DateTime
         // or DateTime.Parse) would be incorrectly shifted by the local timezone offset.
-        var formatted = value.ToString("yyyy-MM-ddTHH:mm:ss.ffffff");
+        var formatted = value.ToString("yyyy-MM-ddTHH:mm:ss.ffffff", CultureInfo.InvariantCulture);
         writer.WriteStringValue(formatted);
     }
 }

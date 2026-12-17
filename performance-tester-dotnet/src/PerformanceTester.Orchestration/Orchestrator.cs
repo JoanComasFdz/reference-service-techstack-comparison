@@ -14,7 +14,6 @@ using PerformanceTester.Orchestration.Run;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.Reporting.ChartGeneration;
-using PerformanceTester.Reporting.ReportGeneration;
 using PerformanceTester.SystemMonitoring;
 using Serilog.Context;
 
@@ -527,10 +526,15 @@ public sealed class Orchestrator
 
     private async Task<Result<TestReport, string>> WriteReportAsync(TestReport report, TestConfiguration config, CancellationToken cancellationToken)
     {
+        _logger.LogInformation("Generating JSON reports to {Folder}", config.ResultsFolder);
+        var written = await _reportGenerator.GenerateReportAsync(config.ResultsFolder, report, cancellationToken);
+        return await written.BindAsync(_ => WriteChartAsync(report, config, cancellationToken));
+    }
+
+    private async Task<Result<TestReport, string>> WriteChartAsync(TestReport report, TestConfiguration config, CancellationToken cancellationToken)
+    {
         try
         {
-            _logger.LogInformation("Generating JSON reports to {Folder}", config.ResultsFolder);
-            await _reportGenerator.GenerateReportAsync(config.ResultsFolder, report, cancellationToken);
             _logger.LogInformation("Generating chart to {Folder}", config.ResultsFolder);
             var chartPath = await ChartGenerator.GenerateChartAsync(config.ResultsFolder, report, _logger, cancellationToken);
             _logger.LogInformation("Metrics chart saved to: {Path}", chartPath);
@@ -538,7 +542,7 @@ public sealed class Orchestrator
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new Result<TestReport, string>.Failure($"Couldn't write the report to {config.ResultsFolder}: {ex.Message}");
+            return new Result<TestReport, string>.Failure($"Couldn't write the chart to {config.ResultsFolder}: {ex.Message}");
         }
     }
 

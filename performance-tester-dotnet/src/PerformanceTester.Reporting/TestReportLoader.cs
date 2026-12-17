@@ -1,137 +1,76 @@
-using System.Text.Json;
-using PerformanceTester.Reporting.Shared.Utilities;
+using PerformanceTester.Functional;
+using PerformanceTester.Reporting.Files;
 using PerformanceTester.Reporting.ValueObjects;
 
-namespace PerformanceTester.Reporting.ReportGeneration;
+namespace PerformanceTester.Reporting;
 
 /// <summary>
-/// Loads test reports and their supplementary data files from a results folder.
-/// Counterpart to <see cref="ReportGenerator"/> which writes these files.
+/// Reads back the reports <see cref="ReportGenerator"/> wrote to a results folder, with the samples the comparison
+/// uses. Counterpart of <see cref="ReportGenerator"/>.
 /// </summary>
-public static class TestReportLoader
+public sealed class TestReportLoader
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        Converters = { new Iso8601DateTimeConverter() }
-    };
-
     /// <summary>
-    /// Supplementary file suffixes to exclude when finding main report files.
+    /// Reads every report in <paramref name="sourceFolder"/>, oldest file name first. No report is an empty list.
     /// </summary>
-    private static readonly string[] SupplementarySuffixes =
-    [
-        "resource-metrics",
-        "events-throughput",
-        "api-throughput",
-        "postgres-metrics",
-        "rabbitmq-metrics",
-        "system-metrics"
-    ];
-
-    /// <summary>
-    /// Loads all test reports from the specified folder, including supplementary data.
-    /// </summary>
-    /// <param name="sourceFolder">Folder containing test report JSON files.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>List of enriched test reports. Empty if no report files found.</returns>
-    public static async Task<IReadOnlyList<TestReport>> LoadFromFolderAsync(
+    /// <returns>
+    /// A failure, with the file and the reason, when a report's files can't be read: one is missing, isn't valid JSON,
+    /// or the folder can't be read.
+    /// </returns>
+    public async Task<Result<IReadOnlyList<TestReport>, string>> LoadFromFolderAsync(
         ResultsSourceFolder sourceFolder,
         CancellationToken cancellationToken = default)
     {
-        var folderPath = sourceFolder.Value;
-
-        var reportFiles = Directory.GetFiles(folderPath, "test-report-*.json")
-            .Where(f => !SupplementarySuffixes.Any(suffix => f.Contains(suffix)))
-            .ToList();
-
-        if (reportFiles.Count == 0)
+        try
         {
-            return [];
+            var mainFiles = Directory.GetFiles(sourceFolder.Value, "test-report-*.json")
+                .Where(path => ReportFiles.IsMainReport(Path.GetFileName(path)))
+                .Order(StringComparer.Ordinal)
+                .ToList();
+            Result<IReadOnlyList<TestReport>, string> loaded = new Result<IReadOnlyList<TestReport>, string>.Success([]);
+            foreach (var mainFile in mainFiles)
+            {
+                loaded = await loaded.BindAsync(reports => AppendAsync(reports, mainFile, cancellationToken));
+            }
+
+            return loaded;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new Result<IReadOnlyList<TestReport>, string>.Failure($"Couldn't read the reports in {sourceFolder}: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The reports read so far, and the one in <paramref name="mainFile"/>.
+    /// </summary>
+    private static async Task<Result<IReadOnlyList<TestReport>, string>> AppendAsync(
+        IReadOnlyList<TestReport> reports,
+        string mainFile,
+        CancellationToken cancellationToken)
+    {
+        var read = await ReadReportAsync(mainFile, cancellationToken);
+        return read.Select<TestReport, string, IReadOnlyList<TestReport>>(report => [.. reports, report]);
+    }
+
+    /// <summary>
+    /// Reads a main file and the supplementary files present next to it; <see cref="ReportFiles.Read"/> says which
+    /// ones it needs.
+    /// </summary>
+    private static async Task<Result<TestReport, string>> ReadReportAsync(string mainFile, CancellationToken cancellationToken)
+    {
+        var mainJson = await File.ReadAllTextAsync(mainFile, cancellationToken);
+        var supplementary = new Dictionary<string, string>();
+        foreach (var suffix in ReportFiles.SupplementarySuffixes)
+        {
+            var path = mainFile.Replace(".json", $".{suffix}.json", StringComparison.Ordinal);
+            if (File.Exists(path))
+            {
+                supplementary[suffix] = await File.ReadAllTextAsync(path, cancellationToken);
+            }
         }
 
-        var testReports = new List<TestReport>();
-        foreach (var file in reportFiles)
-        {
-            var json = await File.ReadAllTextAsync(file, cancellationToken);
-            var report = JsonSerializer.Deserialize<TestReport>(json, JsonOptions)
-                ?? throw new JsonException($"Failed to deserialize report: {Path.GetFileName(file)}");
-
-            report = await EnrichWithSupplementaryDataAsync(file, report, cancellationToken);
-            testReports.Add(report);
-        }
-
-        return testReports;
-    }
-
-    private static async Task<TestReport> EnrichWithSupplementaryDataAsync(
-        string mainReportPath,
-        TestReport report,
-        CancellationToken cancellationToken)
-    {
-        var basePath = mainReportPath.Replace(".json", "");
-
-        return report with
-        {
-            EventsThroughputSamples = await LoadEventsThroughputAsync(
-                $"{basePath}.events-throughput.json", cancellationToken),
-            ApiThroughputSamples = await LoadApiThroughputAsync(
-                $"{basePath}.api-throughput.json", cancellationToken),
-            ProcessResourceSamples = await LoadSamplesAsync<ProcessResourceMetricsReport, ProcessResourceSample>(
-                $"{basePath}.resource-metrics.json",
-                r => r.Samples,
-                cancellationToken),
-            SystemResourceSamples = await LoadSamplesAsync<SystemMetricsReport, SystemResourceSample>(
-                $"{basePath}.system-metrics.json",
-                r => r.Samples,
-                cancellationToken)
-        };
-    }
-
-    private static async Task<IReadOnlyList<ThroughputMetricSample>> LoadEventsThroughputAsync(
-        string filePath,
-        CancellationToken cancellationToken)
-    {
-        var json = await File.ReadAllTextAsync(filePath, cancellationToken);
-        var report = JsonSerializer.Deserialize<EventsThroughputReportJson>(json, JsonOptions)
-            ?? throw new JsonException($"Failed to deserialize: {Path.GetFileName(filePath)}");
-
-        return report.Samples.Select(s => new ThroughputMetricSample
-        {
-            Timestamp = s.Timestamp,
-            ElapsedSeconds = s.ElapsedSeconds,
-            Rate = s.EventsPerSecond,
-            CumulativeCount = s.TotalEvents
-        }).ToArray();
-    }
-
-    private static async Task<IReadOnlyList<ThroughputMetricSample>> LoadApiThroughputAsync(
-        string filePath,
-        CancellationToken cancellationToken)
-    {
-        var json = await File.ReadAllTextAsync(filePath, cancellationToken);
-        var report = JsonSerializer.Deserialize<ApiThroughputReportJson>(json, JsonOptions)
-            ?? throw new JsonException($"Failed to deserialize: {Path.GetFileName(filePath)}");
-
-        return report.Samples.Select(s => new ThroughputMetricSample
-        {
-            Timestamp = s.Timestamp,
-            ElapsedSeconds = s.ElapsedSeconds,
-            Rate = s.CallsPerSecond,
-            CumulativeCount = s.TotalCalls
-        }).ToArray();
-    }
-
-    private static async Task<IReadOnlyList<TSample>> LoadSamplesAsync<TReport, TSample>(
-        string filePath,
-        Func<TReport, IReadOnlyList<TSample>> samplesSelector,
-        CancellationToken cancellationToken)
-    {
-        var json = await File.ReadAllTextAsync(filePath, cancellationToken);
-        var report = JsonSerializer.Deserialize<TReport>(json, JsonOptions)
-            ?? throw new JsonException($"Failed to deserialize: {Path.GetFileName(filePath)}");
-
-        return samplesSelector(report);
+        var mainName = Path.GetFileName(mainFile);
+        return ReportFiles.Read(mainName, mainJson, supplementary);
     }
 }

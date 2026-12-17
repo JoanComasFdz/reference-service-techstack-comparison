@@ -1,4 +1,5 @@
 using PerformanceTester.Reporting;
+using PerformanceTester.Reporting.Files;
 
 namespace PerformanceTester.Reporting.IntegrationTests.Builders;
 

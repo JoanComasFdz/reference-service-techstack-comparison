@@ -3,7 +3,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.IntegrationTesting.Logging;
 using PerformanceTester.Reporting.ComparisonGeneration;
-using PerformanceTester.Reporting.ReportGeneration;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.Reporting.IntegrationTests.Infrastructure;
@@ -36,6 +35,11 @@ public sealed class Reporting : IDisposable
     /// </summary>
     public ComparisonReportGenerator ComparisonReportGenerator { get; private set; } = null!;
 
+    /// <summary>
+    /// Reads reports back from a results folder.
+    /// </summary>
+    public TestReportLoader TestReportLoader { get; private set; } = null!;
+
     public Reporting(ITestOutputHelper? output = null)
     {
         var builder = Host.CreateApplicationBuilder();
@@ -60,6 +64,7 @@ public sealed class Reporting : IDisposable
         SystemInfoDetector = _host.Services.GetRequiredService<ISystemInfoDetector>();
         ReportGenerator = _host.Services.GetRequiredService<ReportGenerator>();
         ComparisonReportGenerator = _host.Services.GetRequiredService<ComparisonReportGenerator>();
+        TestReportLoader = _host.Services.GetRequiredService<TestReportLoader>();
     }
 
     public void Dispose()

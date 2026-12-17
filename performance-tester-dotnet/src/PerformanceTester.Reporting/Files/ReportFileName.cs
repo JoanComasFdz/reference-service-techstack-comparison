@@ -1,12 +1,12 @@
 using System.Text.RegularExpressions;
 
-namespace PerformanceTester.Reporting.ReportGeneration.Utilities;
+namespace PerformanceTester.Reporting.Files;
 
 /// <summary>
 /// Utility for sanitizing process names for use in filenames.
 /// Implements 5-step algorithm matching Python implementation.
 /// </summary>
-internal static class ProcessNameSanitizer
+internal static class ReportFileName
 {
     /// <summary>
     /// Sanitizes a process name for use in filenames.
