@@ -126,7 +126,6 @@ public static class ProcessMonitoringAssertions
         // Second call — should not throw
         var exception = await Record.ExceptionAsync(() =>
             monitor.StartMonitoringAsync(processId, progress.Report));
-
         Assert.Null(exception);
 
         return assertingThat;

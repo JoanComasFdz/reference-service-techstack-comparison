@@ -45,10 +45,8 @@ public sealed class ProgressRecorderTests
         recorder.Report("started");
 
         var timeout = TimeSpan.FromMilliseconds(100);
-
         var exception = await Assert.ThrowsAsync<TimeoutException>(
             () => recorder.WaitUntilAsync(received => received.Contains("done"), timeout));
-
         Assert.Contains("[started]", exception.Message);
     }
 

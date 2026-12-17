@@ -100,7 +100,15 @@ Code reads top to bottom. An argument that builds or computes something has to b
   return new Observation.Running(cpu, memory, threadCount);
   ```
 
-  A comment that explains one of the declarations stays in the block. In tests, the values that arrange a call join the call; the blank line that separates acting from asserting stays.
+  A comment that explains one of the declarations stays in the block. Tests follow the same rule, act and assert included: a result used on the next line has no blank line before that line, and when a result is only checked after an expected value is built, build the expected value first, so the act and its assertion sit together:
+
+  ```csharp
+  var expected = new ProcessMetrics(…);
+
+  var metrics = Sampler.ToProcessMetrics(reading, Baseline, Target);
+  Assert.Equal(expected, metrics);
+  ```
+- **A member that only exists to name a value is declared right above the member that uses it,** for example a private `DefaultValue` above the public `Default` built from it.
 - **Where a match arm would break a rule,** move it into a small named method (`running => KeepSamplingFromBaseline(running)`).
 - **Enforced in review.** No analyzer checks it yet.
 

@@ -12,10 +12,9 @@ public sealed record SamplingInterval
     /// <summary>The interval.</summary>
     public TimeSpan Value { get; }
 
+    private static TimeSpan DefaultValue => TimeSpan.FromMilliseconds(500);
     /// <summary>500 ms, the interval used unless another is configured.</summary>
     public static SamplingInterval Default { get; } = new(DefaultValue);
-
-    private static TimeSpan DefaultValue => TimeSpan.FromMilliseconds(500);
 
     /// <summary>
     /// Parses <paramref name="value"/>. Fails when it is zero or negative.
