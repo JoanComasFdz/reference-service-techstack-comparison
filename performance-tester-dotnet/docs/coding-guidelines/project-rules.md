@@ -27,7 +27,8 @@ Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md
 The baseline asks for a finite state machine when a lifecycle has more than two states. This project makes one exception:
 
 - **A process that only moves forward is a `Result` railway.** When every step either succeeds and hands over to the next one, or fails and ends the process, compose the steps with `Bind`. Use a LINQ query (`from … in … select …`) when a later step needs the output of an earlier one. A `finally` block may still carry out cleanup that must run whatever happened.
-- **A process that can go back, repeat or wait for outside events is a state machine.** For example, the Docker stats connection moves from Connected to Disconnected and back to Connecting.
+- **A process that can go back, repeat or wait for outside events is a state machine.** For example, the Docker stats connection moves from Connected to Disconnected and back to Connecting, and the ProcessMonitoring sampler repeats on every tick.
+- **A loop is a Stateful Shell** ([Axiom 27](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-27-stateful-shell.md)). Each turn: gather the observation the current state implies, call a pure `Decide(state, observation)`, then carry out what it returned. `Decide` returns the next step (keep going in a new state, or stop) and a list of actions: a union describing the effects ([Axiom 24](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-24-pure-functions-returning-actions.md)). The shell makes no decisions about the domain: no `if` on what it observed, no flags threaded through the loop. ProcessMonitoring's `Sampler` is the reference example.
 
 The test run in Orchestration is forward-only: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting.
 
@@ -63,6 +64,8 @@ The baseline says absence is `T?`. This project keeps `Option<T>` from `Performa
 
 - **Don't null-check constructor parameters that DI provides.** The container throws before the constructor runs if a service is missing. This doesn't apply to methods called with values from outside.
 - **Return early.** Guard clauses instead of nested `if`s.
+- **Cancellation is a value.** Wrap each framework wait once, where it is called, so that cancellation comes back as a value (`false`, `None`, a `Cancelled` case) instead of an `OperationCanceledException` the rest of the code has to catch. `await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing)` does this without a try/catch.
+- **Catch only what the wrapped API throws for an expected outcome,** once, where the API is called, and turn it into a value: for example `InvalidOperationException` (the process exited) and `Win32Exception` (access denied) when reading a process. Never catch `Exception` to carry on: anything unexpected is a bug and propagates. The one allowed catch-all fails whoever is waiting on the work (a `TaskCompletionSource`) and rethrows.
 
 ## Formatting
 

@@ -19,7 +19,7 @@ await host.StopAsync();                      // sampling stops
 var metrics = monitor.GetMetrics();          // IReadOnlyCollection<ProcessMetrics>, oldest first
 ```
 
-A second call to `StartMonitoringAsync` is ignored. Monitoring also stops when the process exits.
+A second call to `StartMonitoringAsync` is ignored. Monitoring also stops when the process exits, or when the process cannot be read at the start (for example, access denied). A read that fails later is logged and skipped.
 
 ## Progress
 
@@ -36,9 +36,10 @@ A second call to `StartMonitoringAsync` is ignored. Monitoring also stops when t
 
 | File | Role |
 |---|---|
-| `ProcessMonitor.cs` | Shell: the hosted service. Reads the process on every tick, calls the pure code, stores the sample and reports progress. |
-| `CpuUsage.cs`, `Sampling.cs`, `ServiceName.cs` | Pure functions, unit-tested in `PerformanceTester.ProcessMonitoring.Tests`. |
-| `ProcessMetrics.cs`, `ProcessMonitorProgress.cs`, `ProcessReading.cs`, `CpuSample.cs`, `MonitoringRequest.cs` | Data. |
+| `ProcessMonitor.cs` | Shell: the hosted service. Waits for the request, opens the process, then runs the sampling loop: observe what the state calls for, call `Sampler.Decide`, carry out the actions it returns. |
+| `Sampler.cs`, `CpuUsage.cs`, `ServiceName.cs` | Pure functions, unit-tested in `PerformanceTester.ProcessMonitoring.Tests`. `Sampler.Decide` holds the whole decision table of the loop. |
+| `SamplerState.cs`, `Observation.cs`, `SamplerStep.cs`, `SamplerAction.cs` | The state machine's unions: states, what was observed, what `Decide` returns, and the effects it asks for. |
+| `ProcessMetrics.cs`, `ProcessMonitorProgress.cs`, `CpuSample.cs`, `SamplingTarget.cs`, `MonitoringRequest.cs` | Data. |
 | `ServiceCollectionExtensions.cs` | `AddProcessMonitoring()`. |
 
 Integration tests (`PerformanceTester.ProcessMonitoring.IntegrationTests`) monitor the test process itself.
