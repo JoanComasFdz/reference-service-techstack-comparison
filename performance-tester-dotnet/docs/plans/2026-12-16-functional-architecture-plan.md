@@ -1,7 +1,7 @@
 # Functional architecture: from delegates and modules to shell and core
 
 **Date:** 2026-12-16
-**Status:** Decided. Docs updated; ProcessMonitoring migrated (pilot). Migration paused while the pilot is refined (see [Pause](#pause-refine-the-pilot-first)).
+**Status:** Decided. Docs updated; ProcessMonitoring migrated (pilot) and refined in six rounds (see [Pause](#pause-refine-the-pilot-first)). The migration resumes at step 3.
 **Baseline:** [coding-rules-csharp.md](../coding-guidelines/coding-rules-csharp.md) (copied from the [Coding Playbook](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/coding-rules-csharp.md)), with project rules in [project-rules.md](../coding-guidelines/project-rules.md).
 
 ## Why
@@ -76,7 +76,7 @@ Found while writing this plan; each is fixed as part of the slice that contains 
 
 ## Pause: refine the pilot first
 
-**Status: steps 3–8 are paused** until the rounds below are done.
+**Status: done.** All six rounds are settled; the migration resumes at step 3.
 
 After the pilot merged (#10), a review raised six questions. Each one changes what a migrated slice looks like. Settling them now means every later slice is migrated once, straight to the final shape. The alternative was to migrate everything first and then apply each decision to every slice in turn ("waves"). That was rejected for two reasons: most slices are still in the old style, so each wave would rewrite code the migration replaces anyway, and every wave would reopen all nine projects.
 
@@ -95,9 +95,9 @@ Rounds, in order (earlier answers shape later ones):
 | 3 | **File organisation.** One flat folder, or folders by role (for example the public types in one folder)? | Done: the root holds the public API; everything else lives in folders named after a concept (`Sampling/`, `Naming/`), each a namespace. Done before round 2. |
 | 4 | **More value objects.** When does a primitive become a value object? Candidates in the pilot: processor count, sampling interval, CPU percentage, memory, thread count, service name. | Done: every primitive with a rule; `CpuPercent` and `MemoryMB` moved to `Infrastructure`; no `FromX` back doors (total operations, or `Parse(...).OrThrow()` where the source guarantees the rule); `Parse` for the pilot's value objects. |
 | 5 | **No inline construction as an argument.** For example `reportProgress(new ProcessMonitorProgress.MonitoringRequested(processId))` becomes a named value first, then the call. | Done: no construction, nested construction, call result or inline collection as an argument, in code and tests; fluent chains, lambdas, simple expressions and returns are allowed. Enforced in review. |
-| 6 | **Partial application** (split from round 1). With a proper sandwich, are `Dependencies` records, `BuildDependencies` and lambdas that bind the `CancellationToken` still needed? ProcessMonitoring has none left, so this is decided as a rule and applied when the slices that have it are migrated (DockerMonitoring, Infrastructure, EventPublishing, Orchestration). It must be decided before step 3 resumes. | To do |
+| 6 | **Partial application** (split from round 1). With a proper sandwich, are `Dependencies` records, `BuildDependencies` and lambdas that bind the `CancellationToken` still needed? ProcessMonitoring has none left, so this is decided as a rule and applied when the slices that have it are migrated (DockerMonitoring, Infrastructure, EventPublishing, Orchestration). It must be decided before step 3 resumes. | Done: no stored function captures a dependency, state, per-run configuration or a token. Dependencies become constructor parameters of shell classes; per-call values are parameters. Lambdas used within one call stay. Applied by steps 3, 4, 6 and 7. |
 
-When the last round is done, the pilot is the template and the migration order below resumes at step 3.
+The pilot is now the template, and the migration order below resumes at step 3.
 
 ## Migration order
 
@@ -105,12 +105,13 @@ Each step is its own PR, with the build at zero warnings and all tests green. Ea
 
 1. **Docs.** Adopt the baseline, write the project rules, remove the delegate and module guidelines, fix `CLAUDE.md`. Done (#9).
 2. **ProcessMonitoring (pilot).** Done, including the first `how-it-works.html`. About 820 lines; consumed only by Orchestration and its own tests. Proves the slice shape.
-3. **DockerMonitoring.** *(paused)* Split `ConnectionModule.cs` into `ConnectionState.cs`, `StreamEvent.cs` and a state-machine file. Same shell/core split as the pilot.
-4. **Infrastructure and EventPublishing.** Replace the boundary delegates with concrete classes.
+3. **DockerMonitoring.** Split `ConnectionModule.cs` into `ConnectionState.cs`, `StreamEvent.cs` and a state-machine file. Same shell/core split as the pilot. `DockerStatsModule.Dependencies` (four closures sharing a `DockerClient` and a cache) becomes a small class with the client and the cache as private fields. The integration tests switch to `ProgressRecorder<T>`.
+4. **Infrastructure and EventPublishing.** Replace the boundary delegates with concrete classes. `PublisherOperations.Dependencies` (closures sharing a mutable `PublisherContext`) becomes the `EventPublisher` class, with the connection as a private field. Infrastructure's DI lambdas become classes such as `ServiceDiscovery(platform, logger)`.
 5. **EventConsuming, SystemMonitoring, ApiLoadTesting.** Replace the single-implementation interfaces with concrete classes.
-6. **Orchestration.** Add the missing combinators to `PerformanceTester.Functional`, then replace the phase classes with one railway.
-7. **Cross-cutting.** `Create` → `Parse` everywhere, then remove `Create` and the protected `Create<T>` helpers from the base classes. Remove the remaining `FromX` factories as their slices are migrated (`CpuCount`, `CpuPercent` and `MemoryMB` already have only `Parse`). Fix `NonNegativeInt` / `NonNegativeDouble` arithmetic: its operators clamp at zero (`5 - 7` becomes `0`), which hides bugs, and return the base type, so a `SampleCount` loses its type after `+`. Remove the remaining guideline-number comments.
-8. **Enforcement.** Enable StyleCop SA1402 (all type kinds in `topLevelTypes`) and SA1649. Consider a small Roslyn analyzer for the [Arguments](../coding-guidelines/project-rules.md#arguments) rule, which is enforced in review until then.
+6. **Orchestration.** Add the missing combinators to `PerformanceTester.Functional`, then replace the phase classes with one railway. The `BuildDependencies` tree goes: one shell class receives the slice classes through its constructor; each phase is a private method taking `(config, ct)`. The integration tests switch to `ProgressRecorder<T>`.
+7. **Cli.** Replace `RunWithHostDelegate` and the other delegates the CLI declares; it captures configuration in a closure today. Same rules as the slices.
+8. **Cross-cutting.** `Create` → `Parse` everywhere, then remove `Create` and the protected `Create<T>` helpers from the base classes. Remove the remaining `FromX` factories as their slices are migrated (`CpuCount`, `CpuPercent` and `MemoryMB` already have only `Parse`). Fix `NonNegativeInt` / `NonNegativeDouble` arithmetic: its operators clamp at zero (`5 - 7` becomes `0`), which hides bugs, and return the base type, so a `SampleCount` loses its type after `+`. Remove the remaining guideline-number comments.
+9. **Enforcement.** Enable StyleCop SA1402 (all type kinds in `topLevelTypes`) and SA1649. Consider a small Roslyn analyzer for the [Arguments](../coding-guidelines/project-rules.md#arguments) rule, which is enforced in review until then.
 
 About 28 integration-test lookups of delegates (`GetRequiredService<…Delegate>`) change along the way, in the step for the slice they belong to.
 
