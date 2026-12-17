@@ -65,14 +65,14 @@ internal static class Sampler
         Observation observation,
         SamplingTarget target) =>
         observation.Match<SamplerStep>(
-            running => RecordSample(state, running, target),
+            running => KeepSamplingWithSample(state, running, target),
             exited => StopBecauseExited(target, state.Count),
             unreadable => new SamplerStep.KeepSampling(
                 state,
                 [new SamplerAction.LogReadFailed(target.ProcessId, unreadable.Error)]),
             cancelled => new SamplerStep.StopSampling([]));
 
-    private static SamplerStep RecordSample(
+    private static SamplerStep KeepSamplingWithSample(
         SamplerState.Sampling state,
         Observation.Running reading,
         SamplingTarget target)
