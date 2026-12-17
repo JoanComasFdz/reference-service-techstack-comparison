@@ -180,7 +180,7 @@
 </p>
 
 <div class="panel">
-<svg viewBox="0 0 1000 330" role="img" aria-label="Components of the EventPublishing slice">
+<svg viewBox="0 0 1000 350" role="img" aria-label="Components of the EventPublishing slice">
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color: var(--muted)"></path>
@@ -193,55 +193,77 @@
   <text x="95" y="80" text-anchor="middle" class="small">PublishEventsAsync,</text>
   <text x="95" y="94" text-anchor="middle" class="small">DisconnectAsync</text>
 
-  <rect class="box-shell" x="240" y="10" width="440" height="310" rx="10"></rect>
-  <text x="460" y="34" text-anchor="middle" style="font-weight:700">EventPublisher</text>
-  <text x="460" y="52" text-anchor="middle" class="small">private state: the connection and its channel (or none)</text>
+  <rect class="box-shell" x="230" y="10" width="490" height="330" rx="10"></rect>
+  <text x="475" y="34" text-anchor="middle" style="font-weight:700">EventPublisher</text>
+  <text x="475" y="51" text-anchor="middle" class="small">shell: draws the random picks, the GUID and the clock,</text>
+  <text x="475" y="65" text-anchor="middle" class="small">and holds the connection, opened from a RabbitMqConnectionString</text>
 
-  <rect class="box-data" x="260" y="70" width="190" height="56" rx="6"></rect>
-  <text x="355" y="93" text-anchor="middle">StatusChanges</text>
-  <text x="355" y="111" text-anchor="middle" class="small">999 devices, 6 status changes</text>
-  <rect class="box-pure" x="470" y="70" width="190" height="56" rx="6"></rect>
-  <text x="565" y="93" text-anchor="middle">InstrumentStatus-</text>
-  <text x="565" y="111" text-anchor="middle">ChangedEvent</text>
-  <path class="edge" d="M450,98 L468,98" marker-end="url(#arrow)"></path>
+  <!-- Row 1: the publish path -->
+  <rect class="box-data" x="245" y="80" width="150" height="56" rx="6"></rect>
+  <text x="320" y="103" text-anchor="middle">StatusChanges</text>
+  <text x="320" y="121" text-anchor="middle" class="small">999 DeviceIds, 6 changes</text>
+  <rect class="box-pure" x="415" y="80" width="150" height="56" rx="6"></rect>
+  <text x="490" y="103" text-anchor="middle">InstrumentStatus-</text>
+  <text x="490" y="121" text-anchor="middle">ChangedEvent</text>
+  <rect class="box-shell" x="585" y="80" width="120" height="56" rx="6"></rect>
+  <text x="645" y="103" text-anchor="middle">channel</text>
+  <text x="645" y="121" text-anchor="middle" class="small">PublisherConnection</text>
+  <path class="edge" d="M395,108 L413,108" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M565,108 L583,108" marker-end="url(#arrow)"></path>
 
-  <rect class="box-pure" x="260" y="150" width="190" height="48" rx="6"></rect>
-  <text x="355" y="179" text-anchor="middle">Throughput</text>
-  <rect class="box-pure" x="470" y="150" width="190" height="48" rx="6"></rect>
-  <text x="565" y="179" text-anchor="middle">BrokerErrors</text>
+  <!-- Row 2: what the channel's outcome becomes -->
+  <rect class="box-pure" x="415" y="176" width="150" height="44" rx="6"></rect>
+  <text x="490" y="195" text-anchor="middle">Throughput</text>
+  <text x="490" y="211" text-anchor="middle" class="small">count, elapsed</text>
+  <rect class="box-pure" x="585" y="176" width="120" height="44" rx="6"></rect>
+  <text x="645" y="203" text-anchor="middle">BrokerErrors</text>
+  <path class="edge" d="M610,136 L540,174" marker-end="url(#arrow)"></path>
+  <text x="566" y="160" text-anchor="end" class="small">all confirmed</text>
+  <path class="edge" d="M665,136 L665,174" marker-end="url(#arrow)"></path>
+  <text x="659" y="160" text-anchor="end" class="small">exception</text>
 
-  <rect class="box-data" x="260" y="222" width="190" height="48" rx="6"></rect>
-  <text x="355" y="251" text-anchor="middle">PublishMetrics</text>
-  <path class="edge" d="M355,198 L355,220" marker-end="url(#arrow)"></path>
-  <rect class="box-data" x="470" y="222" width="190" height="48" rx="6"></rect>
-  <text x="565" y="243" text-anchor="middle">DeviceId,</text>
-  <text x="565" y="259" text-anchor="middle">RabbitMqConnectionString</text>
+  <!-- Row 3: the result -->
+  <rect class="box-data" x="245" y="252" width="150" height="56" rx="6"></rect>
+  <text x="320" y="275" text-anchor="middle">Result</text>
+  <text x="320" y="293" text-anchor="middle" class="small">Success / Failure</text>
+  <rect class="box-data" x="415" y="252" width="150" height="56" rx="6"></rect>
+  <text x="490" y="285" text-anchor="middle">PublishMetrics</text>
+  <path class="edge" d="M490,220 L490,250" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M415,280 L397,280" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M645,220 L645,326 L320,326 L320,310" marker-end="url(#arrow)"></path>
+  <text x="652" y="300" class="small">expected:</text>
+  <text x="652" y="313" class="small">Failure</text>
 
+  <!-- RabbitMQ -->
   <rect class="box-os" x="760" y="50" width="230" height="270" rx="10"></rect>
   <text x="875" y="74" text-anchor="middle" style="font-weight:700">RabbitMQ</text>
-  <rect class="box-os" x="780" y="100" width="190" height="44" rx="6"></rect>
-  <text x="875" y="120" text-anchor="middle">exchange</text>
-  <text x="875" y="136" text-anchor="middle" class="small">referenceservice.comparison</text>
-  <rect class="box-os" x="780" y="200" width="88" height="66" rx="6"></rect>
-  <text x="824" y="225" text-anchor="middle" class="small">go queue</text>
-  <rect class="box-os" x="882" y="200" width="88" height="66" rx="6"></rect>
-  <text x="926" y="225" text-anchor="middle" class="small">rust queue</text>
-  <path id="q1" class="edge" d="M840,144 L824,198" marker-end="url(#arrow)"></path>
-  <path id="q2" class="edge" d="M910,144 L926,198" marker-end="url(#arrow)"></path>
-  <text x="875" y="288" text-anchor="middle" class="small">queues bound with routing key</text>
-  <text x="875" y="304" text-anchor="middle" class="small">instrument.status.changed</text>
+  <rect class="box-os" x="780" y="86" width="190" height="44" rx="6"></rect>
+  <text x="875" y="106" text-anchor="middle">exchange</text>
+  <text x="875" y="122" text-anchor="middle" class="small">referenceservice.comparison</text>
+  <rect class="box-os" x="780" y="190" width="88" height="66" rx="6"></rect>
+  <text x="824" y="215" text-anchor="middle" class="small">go queue</text>
+  <rect class="box-os" x="882" y="190" width="88" height="66" rx="6"></rect>
+  <text x="926" y="215" text-anchor="middle" class="small">rust queue</text>
+  <path id="q1" class="edge" d="M840,130 L824,188" marker-end="url(#arrow)"></path>
+  <path id="q2" class="edge" d="M910,130 L926,188" marker-end="url(#arrow)"></path>
+  <text x="875" y="282" text-anchor="middle" class="small">queues bound with routing key</text>
+  <text x="875" y="298" text-anchor="middle" class="small">instrument.status.changed</text>
 
-  <path id="p-call" class="edge" d="M180,60 L238,60" marker-end="url(#arrow)"></path>
-  <path id="p-pub" class="edge" d="M680,122 L778,122" marker-end="url(#arrow)"></path>
-  <path id="p-back" class="edge" d="M238,246 C180,246 110,200 95,102" marker-end="url(#arrow)"></path>
-  <text x="60" y="290" class="small">Result: metrics or failure</text>
+  <!-- Between the boxes -->
+  <path id="p-call" class="edge" d="M180,60 L228,60" marker-end="url(#arrow)"></path>
+  <path id="p-pub" class="edge" d="M705,108 L778,108" marker-end="url(#arrow)"></path>
+  <path id="p-back" class="edge" d="M245,280 C150,280 95,200 95,102" marker-end="url(#arrow)"></path>
+  <text x="20" y="200" class="small">returned to</text>
+  <text x="20" y="214" class="small">the caller</text>
 
+  <!-- Moving dots: one event along the publish path, metrics along the result path -->
+  <path id="p-flow" d="M320,108 L490,108 L645,108 L778,108 L830,130 L824,188" fill="none" stroke="none"></path>
+  <path id="p-result" d="M490,220 L490,250 L490,280 L397,280 L245,280 C150,280 95,200 95,102" fill="none" stroke="none"></path>
   <circle r="5" fill="var(--shell)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-call"></mpath></animateMotion></circle>
-  <circle r="5" fill="var(--shell)"><animateMotion dur="0.6s" repeatCount="indefinite"><mpath href="#p-pub"></mpath></animateMotion></circle>
-  <circle r="5" fill="var(--shell)"><animateMotion dur="0.6s" begin="0.3s" repeatCount="indefinite"><mpath href="#p-pub"></mpath></animateMotion></circle>
-  <circle r="4" fill="var(--os)"><animateMotion dur="0.6s" repeatCount="indefinite"><mpath href="#q1"></mpath></animateMotion></circle>
-  <circle r="4" fill="var(--os)"><animateMotion dur="0.6s" begin="0.3s" repeatCount="indefinite"><mpath href="#q2"></mpath></animateMotion></circle>
-  <circle r="5" fill="var(--pure)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-back"></mpath></animateMotion></circle>
+  <circle r="6" fill="var(--data)"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#p-flow"></mpath></animateMotion></circle>
+  <circle r="6" fill="var(--data)"><animateMotion dur="2.4s" begin="1.2s" repeatCount="indefinite"><mpath href="#p-flow"></mpath></animateMotion></circle>
+  <circle r="4" fill="var(--os)"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#q2"></mpath></animateMotion></circle>
+  <circle r="6" fill="var(--pure)"><animateMotion dur="3.6s" repeatCount="indefinite"><mpath href="#p-result"></mpath></animateMotion></circle>
 </svg>
 </div>
 <p class="hint">The queues belong to the reference services; the publisher only declares the exchange. A topic exchange copies each event to every queue bound with its routing key.</p>
@@ -319,18 +341,25 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
     <button id="run-drop">Drop the connection</button>
     <button id="run-cancel">Cancel the token</button>
     <button id="run-reset">Reset</button>
+    <label for="run-speed">Speed:</label>
+    <select id="run-speed">
+      <option value="slow" selected>slow</option>
+      <option value="normal">normal</option>
+      <option value="fast">fast</option>
+    </select>
   </div>
-  <div class="hint">In flight (one square per publish started and not yet confirmed; 100 at most):</div>
+  <div class="hint">The window: one square per publish started (<span class="pill shell">blue</span> waiting for the broker, <span class="pill pure">green</span> confirmed), 100 at most; it clears when the whole batch is confirmed.</div>
   <div class="window" id="run-window"></div>
   <div class="stats">
     <span>Published: <b id="run-done">0</b></span>
     <span>Batches awaited: <b id="run-batches">0</b></span>
     <span>Elapsed: <b id="run-elapsed">0 ms</b></span>
+    <span>Now: <b id="run-phase">–</b></span>
   </div>
   <div class="hint">Last event built:</div>
   <div class="log json" id="run-last" style="height:auto;min-height:60px"></div>
   <div id="run-out"></div>
-  <p class="hint">The simulated broker confirms about 30 publishes per frame, so 1,000 events take a few seconds here; the real publisher does thousands per second.</p>
+  <p class="hint">Slowed down to watch: on "slow" a batch of 100 takes a couple of seconds; the real publisher does thousands of events per second.</p>
 </div>
 
 <!-- ============================================================ -->
@@ -509,6 +538,8 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
 
   // ---- Section 3: one publish run ----
   const BATCH = 100;
+  // Publishes started and confirmed per animation frame.
+  const SPEEDS = { slow: { start: 2, confirm: 2 }, normal: { start: 8, confirm: 6 }, fast: { start: 40, confirm: 30 } };
   const win = $("run-window");
   for (let i = 0; i < BATCH; i++) {
     win.appendChild(document.createElement("i"));
@@ -524,6 +555,7 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
     $("run-done").textContent = "0";
     $("run-batches").textContent = "0";
     $("run-elapsed").textContent = "0 ms";
+    $("run-phase").textContent = "–";
     $("run-last").innerHTML = '<span class="hint">–</span>';
     $("run-out").innerHTML = "";
     $("run-go").disabled = false;
@@ -545,17 +577,20 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
     const elapsed = now - run.start;
     $("run-elapsed").textContent = `${Math.round(elapsed)} ms`;
     if (run.stop === "cancel") {
+      $("run-phase").textContent = "cancelled";
       finishRun(result("throw", 'throws OperationCanceledException <span class="hint">— checked before every event; not wrapped in another exception</span>'));
       return;
     }
     if (run.stop === "drop") {
       squares.forEach(s => s.className = "");
+      $("run-phase").textContent = "connection dropped";
       finishRun(result("fail", `Failure("Failed to publish events: Already closed: The AMQP operation was interrupted") <span class="hint">— AlreadyClosedException while ${run.inFlight} were in flight; ${run.done} confirmed before</span>`));
       return;
     }
     // Start publishes until 100 are in flight or all are started.
+    const speed = SPEEDS[$("run-speed").value];
     let started = 0;
-    while (run.inFlight < BATCH && run.started < run.count && started < 40) {
+    while (run.inFlight < BATCH && run.started < run.count && started < speed.start) {
       run.started++;
       run.inFlight++;
       started++;
@@ -568,7 +603,7 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
     // A full window (or the last partial one) is awaited: the broker confirms it, then it is cleared.
     const windowFull = run.inFlight === BATCH || run.started === run.count;
     if (windowFull && run.inFlight > 0) {
-      const confirm = Math.min(30, run.inFlight - run.confirmedInWindow);
+      const confirm = Math.min(speed.confirm, run.inFlight - run.confirmedInWindow);
       run.confirmedInWindow += confirm;
       if (run.confirmedInWindow >= run.inFlight) {
         run.done += run.inFlight;
@@ -582,7 +617,11 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
     });
     $("run-done").textContent = String(run.done);
     $("run-batches").textContent = String(run.batches);
+    $("run-phase").textContent = windowFull && run.inFlight > 0
+      ? `awaiting ${run.inFlight} publishes (CompleteAllAsync)`
+      : `starting publishes: ${run.inFlight} in flight`;
     if (run.done === run.count) {
+      $("run-phase").textContent = "done";
       const real = run.count === 0 ? 0 : elapsed;
       const rate = measure(run.count, real);
       const rateText = rate.toFixed(2);
