@@ -1,3 +1,5 @@
+using PerformanceTester.Reporting.Files;
+
 namespace PerformanceTester.Reporting.ChartGeneration.Toolbox;
 
 /// <summary>

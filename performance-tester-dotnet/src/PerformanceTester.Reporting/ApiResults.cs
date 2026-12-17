@@ -1,0 +1,54 @@
+using System.Text.Json.Serialization;
+
+namespace PerformanceTester.Reporting;
+
+/// <summary>
+/// Phase 3 API load test results.
+/// </summary>
+public sealed record ApiResults
+{
+    /// <summary>
+    /// API test duration in seconds.
+    /// </summary>
+    public required double DurationSeconds { get; init; }
+
+    /// <summary>
+    /// Total API requests made.
+    /// </summary>
+    public required int TotalRequests { get; init; }
+
+    /// <summary>
+    /// Average API throughput (requests/second).
+    /// </summary>
+    public required double ThroughputCallsPerSec { get; init; }
+
+    /// <summary>
+    /// Successful API requests count.
+    /// </summary>
+    public required int SuccessCount { get; init; }
+
+    /// <summary>
+    /// Success percentage (0-100).
+    /// </summary>
+    public required double SuccessPercentage { get; init; }
+
+    /// <summary>
+    /// Failed API requests count.
+    /// </summary>
+    public required int ErrorCount { get; init; }
+
+    /// <summary>
+    /// Error percentage (0-100).
+    /// </summary>
+    public required double ErrorPercentage { get; init; }
+
+    /// <summary>
+    /// True if API load test was aborted early due to consecutive failures.
+    /// </summary>
+    public bool WasAborted { get; init; } = false;
+
+    /// <summary>
+    /// Reason for abort, if test was aborted.
+    /// </summary>
+    public string? AbortReason { get; init; }
+}

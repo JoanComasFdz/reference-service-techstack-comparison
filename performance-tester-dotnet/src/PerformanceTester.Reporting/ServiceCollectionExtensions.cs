@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using PerformanceTester.Reporting.ComparisonGeneration;
-using PerformanceTester.Reporting.ReportGeneration;
 using PerformanceTester.Reporting.SystemInfoDetection;
 
 namespace PerformanceTester.Reporting;
@@ -39,6 +38,7 @@ public static class ServiceCollectionExtensions
 
         // Register report generators
         services.AddSingleton<ReportGenerator>();
+        services.AddSingleton<TestReportLoader>();
         services.AddSingleton<ComparisonReportGenerator>();
 
         return services;

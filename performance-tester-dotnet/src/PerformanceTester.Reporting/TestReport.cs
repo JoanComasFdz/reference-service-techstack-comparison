@@ -1,0 +1,95 @@
+using System.Text.Json.Serialization;
+
+namespace PerformanceTester.Reporting;
+
+/// <summary>
+/// Complete test report aggregating all metrics and configuration.
+/// Matches Python report_generator.py output format.
+/// </summary>
+public sealed record TestReport
+{
+    /// <summary>
+    /// Test execution timestamp (UTC).
+    /// </summary>
+    public required DateTime TestDate { get; init; }
+
+    /// <summary>
+    /// Total test runtime in seconds (from start to final metric collected).
+    /// </summary>
+    public required double TotalRuntimeSeconds { get; init; }
+
+    /// <summary>
+    /// Phase timing information (start/end timestamps for each phase).
+    /// </summary>
+    public required PhaseTimestamps PhaseTimestamps { get; init; }
+
+    /// <summary>
+    /// Monitored process information.
+    /// </summary>
+    public required MonitoredProcess MonitoredProcess { get; init; }
+
+    /// <summary>
+    /// System hardware and OS information.
+    /// </summary>
+    public required SystemInfo System { get; init; }
+
+    /// <summary>
+    /// Test configuration (event count, API duration, etc.).
+    /// </summary>
+    public required TestConfiguration Configuration { get; init; }
+
+    /// <summary>
+    /// Aggregated test results (throughput, resource usage).
+    /// </summary>
+    public required TestResults Results { get; init; }
+
+    // Sample Data Collections (from Phase 2 monitoring)
+
+    /// <summary>
+    /// Event throughput samples collected during Phase 2 (consume).
+    /// Sampling interval: 100ms.
+    /// </summary>
+    public IReadOnlyList<ThroughputMetricSample> EventsThroughputSamples { get; init; } = Array.Empty<ThroughputMetricSample>();
+
+    /// <summary>
+    /// API throughput samples collected during Phase 3 (API load test).
+    /// Sampling interval: 100ms.
+    /// </summary>
+    public IReadOnlyList<ThroughputMetricSample> ApiThroughputSamples { get; init; } = Array.Empty<ThroughputMetricSample>();
+
+    /// <summary>
+    /// Process resource samples for the monitored service.
+    /// Sampling interval: 500ms.
+    /// Includes threads field and uses memory_rss_mb.
+    /// </summary>
+    public IReadOnlyList<ProcessResourceSample> ProcessResourceSamples { get; init; } = Array.Empty<ProcessResourceSample>();
+
+    /// <summary>
+    /// System-wide resource samples (all processes).
+    /// Sampling interval: 500ms.
+    /// Contains extended memory metrics: used, total, and percent.
+    /// </summary>
+    public IReadOnlyList<SystemResourceSample> SystemResourceSamples { get; init; } = Array.Empty<SystemResourceSample>();
+
+    /// <summary>
+    /// RabbitMQ container resource samples.
+    /// Samples arrive at Docker's push rate (event-driven).
+    /// </summary>
+    public IReadOnlyList<ContainerResourceSample> RabbitMqResourceSamples { get; init; } = Array.Empty<ContainerResourceSample>();
+
+    /// <summary>
+    /// RabbitMQ container information (name and ID).
+    /// </summary>
+    public ContainerInfo? RabbitMqContainerInfo { get; init; }
+
+    /// <summary>
+    /// PostgreSQL container resource samples.
+    /// Samples arrive at Docker's push rate (event-driven).
+    /// </summary>
+    public IReadOnlyList<ContainerResourceSample> PostgresResourceSamples { get; init; } = Array.Empty<ContainerResourceSample>();
+
+    /// <summary>
+    /// PostgreSQL container information (name and ID).
+    /// </summary>
+    public ContainerInfo? PostgresContainerInfo { get; init; }
+}

@@ -10,7 +10,7 @@ namespace PerformanceTester.Functional;
 /// <code>
 /// var result =
 ///     from count    in EventCount.Create(options.Events)
-///     from workers  in WorkerCount.Create(options.Workers)
+///     from workers  in WorkerCount.Parse(options.Workers)
 ///     select (count, workers);
 /// </code>
 /// The chain short-circuits on the first failure.

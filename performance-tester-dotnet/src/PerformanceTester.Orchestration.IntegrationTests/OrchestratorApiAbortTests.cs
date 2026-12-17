@@ -1,5 +1,5 @@
 using JoanComasFdz.AssertingThat;
-using PerformanceTester.Orchestration;  // For TestPhase, PhaseState
+using PerformanceTester.IntegrationTesting.Progress;
 using PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
@@ -54,8 +54,8 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
             await System.WaitForServiceHealthyAsync(port: config.ServicePort.Value, timeout: TimeSpan.FromSeconds(10));
 
             // Act
-            var phaseAwaiter = new PhaseAwaiter();
-            var result = await System.Orchestration.RunTestAsync(config, progress: phaseAwaiter.Report);
+            var progress = new ProgressRecorder<TestRunProgress>();
+            var result = await System.Orchestration.RunTestAsync(config, progress: progress.Report);
             Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
             var report = result.SuccessValue;
 
@@ -66,8 +66,7 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
                 "Should have recorded errors");
 
             // Verify API phase was reported as failed (not completed)
-            Assert.Contains(phaseAwaiter.ReceivedPhases,
-                p => p.Phase == TestPhase.ApiTest && p.State == PhaseState.Failed);
+            Asserting.That(progress).ReportedPhaseFailed(TestPhase.ApiTest);
 
             Output.WriteLine($"API test aborted as expected after {report.Results.Phase3Api.DurationSeconds:F2}s");
             Output.WriteLine($"Abort reason: {report.Results.Phase3Api.AbortReason}");
@@ -109,8 +108,8 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
             await System.WaitForServiceHealthyAsync(port: config.ServicePort.Value, timeout: TimeSpan.FromSeconds(10));
 
             // Act
-            var phaseAwaiter = new PhaseAwaiter();
-            var result = await System.Orchestration.RunTestAsync(config, progress: phaseAwaiter.Report);
+            var progress = new ProgressRecorder<TestRunProgress>();
+            var result = await System.Orchestration.RunTestAsync(config, progress: progress.Report);
             Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
             var report = result.SuccessValue;
 
@@ -118,9 +117,9 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
             await Asserting.That(report).ApiLoadTestCompletedWithoutAbort();
 
             // Verify API phase completed successfully (not failed/aborted)
-            phaseAwaiter.AssertPhasesReceivedInOrder(
-                (TestPhase.ApiTest, PhaseState.Starting),
-                (TestPhase.ApiTest, PhaseState.Completed));
+            Asserting.That(progress).ReportedPhasesInOrder(
+                (TestPhase.ApiTest, PhaseEvent.Started),
+                (TestPhase.ApiTest, PhaseEvent.Completed));
 
             Output.WriteLine($"API test completed full duration: {report.Results.Phase3Api.DurationSeconds:F2}s");
             Output.WriteLine($"Errors recorded: {report.Results.Phase3Api.ErrorCount}");

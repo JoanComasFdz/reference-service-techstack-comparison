@@ -1,0 +1,383 @@
+using System.Globalization;
+using System.Text.Json;
+using PerformanceTester.Functional;
+using PerformanceTester.Reporting.Summaries;
+
+namespace PerformanceTester.Reporting.Files;
+
+/// <summary>
+/// The seven files of a test's report, and the report read back from them. A main file
+/// (<c>test-report-{timestamp}-{service}.json</c>) and six supplementary files next to it, one per series of samples,
+/// each with its summary. Values are rounded as the original Python tester rounded them.
+/// </summary>
+internal static class ReportFiles
+{
+    /// <summary>The suffixes of the supplementary files, in the order they are written.</summary>
+    public static readonly IReadOnlyList<string> SupplementarySuffixes =
+    [
+        "events-throughput",
+        "api-throughput",
+        "resource-metrics",
+        "system-metrics",
+        "rabbitmq-metrics",
+        "postgres-metrics",
+    ];
+
+    private const string TestDateFormat = "yyyy-MM-dd HH:mm:ss";
+    private const int ThroughputSamplingIntervalMs = 100;
+    private const int ResourceSamplingIntervalMs = 500;
+    private const string DefaultRabbitMqContainer = "performancetest-rabbitmq";
+    private const string DefaultPostgresContainer = "performancetest-postgres";
+
+    /// <summary>
+    /// The files' common name: <c>test-report-{yyyyMMdd_HHmmss}-{service}</c>, with the service's name made safe for a
+    /// file name.
+    /// </summary>
+    public static string BaseName(TestReport report)
+    {
+        var timestamp = report.TestDate.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+        var service = ReportFileName.Sanitize(report.MonitoredProcess.Name);
+        return $"test-report-{timestamp}-{service}";
+    }
+
+    /// <summary>
+    /// Whether <paramref name="fileName"/> is a main report file, not one of the supplementary files next to it.
+    /// </summary>
+    public static bool IsMainReport(string fileName) =>
+        fileName.StartsWith("test-report-", StringComparison.Ordinal)
+        && fileName.EndsWith(".json", StringComparison.Ordinal)
+        && !SupplementarySuffixes.Any(suffix => fileName.EndsWith($".{suffix}.json", StringComparison.Ordinal));
+
+    /// <summary>
+    /// The seven files for <paramref name="report"/>: the main file first.
+    /// </summary>
+    public static IReadOnlyList<ReportFile> Write(TestReport report)
+    {
+        var baseName = BaseName(report);
+        var testDate = report.TestDate.ToString(TestDateFormat, CultureInfo.InvariantCulture);
+        var main = Main(report, testDate);
+        var eventsThroughput = EventsThroughput(report, testDate);
+        var apiThroughput = ApiThroughput(report, testDate);
+        var processResources = ProcessResources(report, testDate);
+        var systemMetrics = SystemMetrics(report, testDate);
+        var rabbitMqInfo = report.RabbitMqContainerInfo ?? DefaultContainer(DefaultRabbitMqContainer);
+        var rabbitMq = Container(testDate, rabbitMqInfo, report.RabbitMqResourceSamples);
+        var postgresInfo = report.PostgresContainerInfo ?? DefaultContainer(DefaultPostgresContainer);
+        var postgres = Container(testDate, postgresInfo, report.PostgresResourceSamples);
+        return
+        [
+            File($"{baseName}.json", main),
+            File($"{baseName}.events-throughput.json", eventsThroughput),
+            File($"{baseName}.api-throughput.json", apiThroughput),
+            File($"{baseName}.resource-metrics.json", processResources),
+            File($"{baseName}.system-metrics.json", systemMetrics),
+            File($"{baseName}.rabbitmq-metrics.json", rabbitMq),
+            File($"{baseName}.postgres-metrics.json", postgres),
+        ];
+    }
+
+    /// <summary>
+    /// The report read back from its main file and the supplementary files the comparison uses (the throughput and the
+    /// resource samples), or why it couldn't be.
+    /// </summary>
+    /// <param name="mainName">The main file's name, for the failure.</param>
+    /// <param name="mainJson">The main file.</param>
+    /// <param name="supplementaryJson">The supplementary files' text, by suffix.</param>
+    public static Result<TestReport, string> Read(string mainName, string mainJson, IReadOnlyDictionary<string, string> supplementaryJson) =>
+        from main in Deserialize<TestReport>(mainName, mainJson)
+        from events in Supplementary<EventsThroughputReportJson>(mainName, "events-throughput", supplementaryJson)
+        from api in Supplementary<ApiThroughputReportJson>(mainName, "api-throughput", supplementaryJson)
+        from process in Supplementary<ProcessResourceMetricsReport>(mainName, "resource-metrics", supplementaryJson)
+        from system in Supplementary<SystemMetricsReport>(mainName, "system-metrics", supplementaryJson)
+        select main with
+        {
+            EventsThroughputSamples = events.Samples.Select(EventSample).ToArray(),
+            ApiThroughputSamples = api.Samples.Select(ApiSample).ToArray(),
+            ProcessResourceSamples = process.Samples,
+            SystemResourceSamples = system.Samples,
+        };
+
+    // ---- Writing ----
+
+    private static ReportFile File<T>(string name, T content)
+    {
+        var json = JsonSerializer.Serialize(content, ReportJson.Writing);
+        return new ReportFile(name, json);
+    }
+
+    private static ContainerInfo DefaultContainer(string name) => new() { Name = name, Id = "unknown" };
+
+    private static MainReportJson Main(TestReport report, string testDate)
+    {
+        var phases = report.PhaseTimestamps;
+        var phaseTimestamps = new PhaseTimestamps
+        {
+            Phase1Start = Math.Round(phases.Phase1Start, 3),
+            Phase1End = Math.Round(phases.Phase1End, 3),
+            Phase2Start = Math.Round(phases.Phase2Start, 3),
+            Phase2End = Math.Round(phases.Phase2End, 3),
+            Phase3Start = Math.Round(phases.Phase3Start, 3),
+            Phase3End = Math.Round(phases.Phase3End, 3),
+        };
+        var results = Results(report.Results);
+        return new MainReportJson
+        {
+            TestDateFormatted = testDate,
+            TotalRuntimeSeconds = Math.Round(report.TotalRuntimeSeconds, 3),
+            System = report.System,
+            PhaseTimestamps = phaseTimestamps,
+            MonitoredProcess = report.MonitoredProcess,
+            Configuration = report.Configuration,
+            Results = results,
+        };
+    }
+
+    /// <summary>The results, rounded. The API test's abort isn't in the main file: its counts show it.</summary>
+    private static TestResults Results(TestResults results)
+    {
+        var publish = new PublishResults
+        {
+            DurationSeconds = Math.Round(results.Phase1Publish.DurationSeconds, 3),
+            ThroughputEventsPerSec = Math.Round(results.Phase1Publish.ThroughputEventsPerSec, 2),
+        };
+        var consume = new ConsumeResults
+        {
+            DurationSeconds = Math.Round(results.Phase2Consume.DurationSeconds, 3),
+            ThroughputEventsPerSec = Math.Round(results.Phase2Consume.ThroughputEventsPerSec, 2),
+        };
+        var api = results.Phase3Api;
+        var roundedApi = new ApiResults
+        {
+            DurationSeconds = Math.Round(api.DurationSeconds, 3),
+            TotalRequests = api.TotalRequests,
+            ThroughputCallsPerSec = Math.Round(api.ThroughputCallsPerSec, 2),
+            SuccessCount = api.SuccessCount,
+            SuccessPercentage = Math.Round(api.SuccessPercentage, 1),
+            ErrorCount = api.ErrorCount,
+            ErrorPercentage = Math.Round(api.ErrorPercentage, 1),
+        };
+        return new TestResults
+        {
+            Phase1Publish = publish,
+            Phase2Consume = consume,
+            Phase3Api = roundedApi,
+        };
+    }
+
+    private static EventsThroughputReportJson EventsThroughput(TestReport report, string testDate)
+    {
+        var samples = report.EventsThroughputSamples;
+        var summary = SampleStatistics.CalculateThroughputSummary(samples, sample => sample.Rate, sample => sample.CumulativeCount);
+        var summaryJson = new EventsThroughputSummaryJson
+        {
+            AvgEventsPerSecond = summary.AvgRate,
+            PeakEventsPerSecond = summary.PeakRate,
+            MinEventsPerSecond = summary.MinRate,
+            StdDevEventsPerSecond = summary.StdDevRate,
+            CvEventsPerSecond = summary.CvRate,
+            AvgResponseTimeMs = summary.AvgResponseTimeMs,
+            TotalSamples = summary.TotalSamples,
+            TotalEvents = summary.TotalCount,
+        };
+        return new EventsThroughputReportJson
+        {
+            TestDateFormatted = testDate,
+            SamplingIntervalMs = ThroughputSamplingIntervalMs,
+            Samples = samples.Select(EventSampleJson).ToList(),
+            Summary = summaryJson,
+        };
+    }
+
+    private static ThroughputSampleJson EventSampleJson(ThroughputMetricSample sample) => new()
+    {
+        Timestamp = sample.Timestamp,
+        ElapsedSeconds = Math.Round(sample.ElapsedSeconds, 3),
+        EventsPerSecond = Math.Round(sample.Rate, 2),
+        TotalEvents = sample.CumulativeCount,
+    };
+
+    private static ApiThroughputReportJson ApiThroughput(TestReport report, string testDate)
+    {
+        var samples = report.ApiThroughputSamples;
+        var summary = SampleStatistics.CalculateThroughputSummary(samples, sample => sample.Rate, sample => sample.CumulativeCount);
+        var summaryJson = new ApiThroughputSummaryJson
+        {
+            AvgCallsPerSecond = summary.AvgRate,
+            PeakCallsPerSecond = summary.PeakRate,
+            MinCallsPerSecond = summary.MinRate,
+            StdDevCallsPerSecond = summary.StdDevRate,
+            CvCallsPerSecond = summary.CvRate,
+            AvgResponseTimeMs = summary.AvgResponseTimeMs,
+            TotalSamples = summary.TotalSamples,
+            TotalCalls = summary.TotalCount,
+        };
+        return new ApiThroughputReportJson
+        {
+            TestDateFormatted = testDate,
+            SamplingIntervalMs = ThroughputSamplingIntervalMs,
+            Samples = samples.Select(ApiSampleJson).ToList(),
+            Summary = summaryJson,
+        };
+    }
+
+    private static ApiThroughputSampleJson ApiSampleJson(ThroughputMetricSample sample) => new()
+    {
+        Timestamp = sample.Timestamp,
+        ElapsedSeconds = Math.Round(sample.ElapsedSeconds, 3),
+        TotalCalls = sample.CumulativeCount,
+        CallsPerSecond = Math.Round(sample.Rate, 2),
+    };
+
+    private static ProcessResourceReportJson ProcessResources(TestReport report, string testDate)
+    {
+        var samples = report.ProcessResourceSamples;
+        var cpuValues = samples.Select(sample => sample.CpuPercent).ToList();
+        var memoryValues = samples.Select(sample => sample.MemoryRssMb).ToList();
+        var cpu = SampleStatistics.CalculateResourceSummary(cpuValues, "%");
+        var memory = SampleStatistics.CalculateResourceSummary(memoryValues, "MB");
+        var process = new ProcessInfoJson
+        {
+            Pid = report.MonitoredProcess.Pid,
+            Name = report.MonitoredProcess.Name,
+            Port = report.MonitoredProcess.Port,
+        };
+        var summary = new ProcessResourceSummaryJson
+        {
+            AvgCpuPercent = cpu.Avg,
+            PeakCpuPercent = cpu.Max,
+            AvgMemoryRssMb = memory.Avg,
+            PeakMemoryRssMb = memory.Max,
+            TotalSamples = samples.Count,
+        };
+        return new ProcessResourceReportJson
+        {
+            TestDateFormatted = testDate,
+            ProcessInfo = process,
+            SamplingIntervalMs = ResourceSamplingIntervalMs,
+            Samples = samples.Select(ProcessSampleJson).ToList(),
+            Summary = summary,
+        };
+    }
+
+    private static ProcessResourceSample ProcessSampleJson(ProcessResourceSample sample) => new()
+    {
+        Timestamp = sample.Timestamp,
+        ElapsedSeconds = Math.Round(sample.ElapsedSeconds, 3),
+        CpuPercent = Math.Round(sample.CpuPercent, 2),
+        MemoryRssMb = Math.Round(sample.MemoryRssMb, 2),
+        Threads = sample.Threads,
+    };
+
+    private static SystemMetricsReportJson SystemMetrics(TestReport report, string testDate)
+    {
+        var samples = report.SystemResourceSamples;
+        var cpuValues = samples.Select(sample => sample.CpuPercent).ToList();
+        var memoryUsedValues = samples.Select(sample => sample.MemoryUsedMb).ToList();
+        var memoryPercentValues = samples.Select(sample => sample.MemoryPercent).ToList();
+        var cpu = SampleStatistics.CalculateResourceSummary(cpuValues, "%");
+        var memoryUsed = SampleStatistics.CalculateResourceSummary(memoryUsedValues, "MB");
+        var memoryPercent = SampleStatistics.CalculateResourceSummary(memoryPercentValues, "%");
+        var summary = new SystemMetricsSummaryJson
+        {
+            AvgCpuPercent = cpu.Avg,
+            PeakCpuPercent = cpu.Max,
+            MinCpuPercent = cpu.Min,
+            AvgMemoryUsedMb = memoryUsed.Avg,
+            PeakMemoryUsedMb = memoryUsed.Max,
+            AvgMemoryPercent = memoryPercent.Avg,
+            PeakMemoryPercent = memoryPercent.Max,
+            TotalSamples = samples.Count,
+        };
+        return new SystemMetricsReportJson
+        {
+            TestDateFormatted = testDate,
+            CpuCount = report.System.Cpu.LogicalProcessors,
+            SamplingIntervalMs = ResourceSamplingIntervalMs,
+            Samples = samples.Select(SystemSampleJson).ToList(),
+            Summary = summary,
+            IsWsl2 = report.System.WslVersion == "WSL2",
+        };
+    }
+
+    private static SystemResourceSample SystemSampleJson(SystemResourceSample sample) => new()
+    {
+        Timestamp = sample.Timestamp,
+        ElapsedSeconds = Math.Round(sample.ElapsedSeconds, 3),
+        CpuPercent = Math.Round(sample.CpuPercent, 2),
+        MemoryUsedMb = Math.Round(sample.MemoryUsedMb, 2),
+        MemoryTotalMb = Math.Round(sample.MemoryTotalMb, 2),
+        MemoryPercent = Math.Round(sample.MemoryPercent, 2),
+    };
+
+    private static ContainerMetricsReportJson Container(string testDate, ContainerInfo container, IReadOnlyList<ContainerResourceSample> samples)
+    {
+        var cpuValues = samples.Select(sample => sample.CpuPercent).ToList();
+        var memoryValues = samples.Select(sample => sample.MemoryMb).ToList();
+        var cpu = SampleStatistics.CalculateResourceSummary(cpuValues, "%");
+        var memory = SampleStatistics.CalculateResourceSummary(memoryValues, "MB");
+        var summary = new ContainerResourceSummaryJson
+        {
+            AvgCpuPercent = cpu.Avg,
+            PeakCpuPercent = cpu.Max,
+            AvgMemoryMb = memory.Avg,
+            PeakMemoryMb = memory.Max,
+            TotalSamples = samples.Count,
+        };
+        return new ContainerMetricsReportJson
+        {
+            TestDateFormatted = testDate,
+            ContainerInfo = container,
+            Samples = samples.Select(ContainerSampleJson).ToList(),
+            Summary = summary,
+        };
+    }
+
+    private static ContainerResourceSample ContainerSampleJson(ContainerResourceSample sample) => new()
+    {
+        Timestamp = sample.Timestamp,
+        ElapsedSeconds = Math.Round(sample.ElapsedSeconds, 3),
+        CpuPercent = Math.Round(sample.CpuPercent, 2),
+        MemoryMb = Math.Round(sample.MemoryMb, 2),
+    };
+
+    // ---- Reading ----
+
+    private static Result<T, string> Supplementary<T>(string mainName, string suffix, IReadOnlyDictionary<string, string> supplementaryJson)
+    {
+        var name = mainName.Replace(".json", $".{suffix}.json", StringComparison.Ordinal);
+        return supplementaryJson.TryGetValue(suffix, out var json)
+            ? Deserialize<T>(name, json)
+            : new Result<T, string>.Failure($"{name} is missing");
+    }
+
+    private static Result<T, string> Deserialize<T>(string name, string json)
+    {
+        try
+        {
+            var content = JsonSerializer.Deserialize<T>(json, ReportJson.Reading);
+            return content is null
+                ? new Result<T, string>.Failure($"{name} is empty")
+                : new Result<T, string>.Success(content);
+        }
+        catch (JsonException ex)
+        {
+            return new Result<T, string>.Failure($"{name} isn't a valid report file: {ex.Message}");
+        }
+    }
+
+    private static ThroughputMetricSample EventSample(ThroughputSampleJson sample) => new()
+    {
+        Timestamp = sample.Timestamp,
+        ElapsedSeconds = sample.ElapsedSeconds,
+        Rate = sample.EventsPerSecond,
+        CumulativeCount = sample.TotalEvents,
+    };
+
+    private static ThroughputMetricSample ApiSample(ApiThroughputSampleJson sample) => new()
+    {
+        Timestamp = sample.Timestamp,
+        ElapsedSeconds = sample.ElapsedSeconds,
+        Rate = sample.CallsPerSecond,
+        CumulativeCount = sample.TotalCalls,
+    };
+}

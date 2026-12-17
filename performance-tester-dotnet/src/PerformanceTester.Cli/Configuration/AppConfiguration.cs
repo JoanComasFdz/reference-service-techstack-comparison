@@ -32,16 +32,16 @@ public sealed class AppConfiguration
     {
         return
             // PostgreSQL
-            from pgHost in Host.Create(configuration["POSTGRES_HOST"] ?? "localhost")
+            from pgHost in Host.Parse(configuration["POSTGRES_HOST"] ?? "localhost")
             from pgPort in Port.Create(configuration["POSTGRES_PORT"] ?? "5432")
-            from pgUser in Username.Create(configuration["POSTGRES_USER"] ?? "admin")
-            from pgPassword in Password.Create(configuration["POSTGRES_PASSWORD"] ?? "admin")
+            from pgUser in Username.Parse(configuration["POSTGRES_USER"] ?? "admin")
+            from pgPassword in Password.Parse(configuration["POSTGRES_PASSWORD"] ?? "admin")
             from pgDatabase in DatabaseName.Create(configuration["POSTGRES_DB"] ?? "postgres")
                 // RabbitMQ
-            from rmqHost in Host.Create(configuration["RABBITMQ_HOST"] ?? "localhost")
+            from rmqHost in Host.Parse(configuration["RABBITMQ_HOST"] ?? "localhost")
             from rmqPort in Port.Create(configuration["RABBITMQ_PORT"] ?? "5672")
-            from rmqUser in Username.Create(configuration["RABBITMQ_USER"] ?? "admin")
-            from rmqPassword in Password.Create(configuration["RABBITMQ_PASS"] ?? "admin")
+            from rmqUser in Username.Parse(configuration["RABBITMQ_USER"] ?? "admin")
+            from rmqPassword in Password.Parse(configuration["RABBITMQ_PASS"] ?? "admin")
             let rmqVhost = configuration["RABBITMQ_VHOST"] ?? "/"
             // Container names
             from rmqContainer in RabbitMqContainerName.Parse(configuration["RABBITMQ_CONTAINER"] ?? "performancetest-rabbitmq")

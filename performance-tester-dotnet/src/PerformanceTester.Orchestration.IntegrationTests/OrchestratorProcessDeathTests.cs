@@ -1,3 +1,5 @@
+using JoanComasFdz.AssertingThat;
+using PerformanceTester.IntegrationTesting.Progress;
 using PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
@@ -167,7 +169,7 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// This test configures the service to complete event publishing successfully,
-    /// then uses PhaseAwaiter to deterministically wait for the API phase to start
+    /// then uses progress recorder to deterministically wait for the API phase to start
     /// before simulating service death by disconnecting the HTTP listener.
     /// </remarks>
     [Fact]
@@ -202,19 +204,19 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
             .Build();
 
         // Create phase awaiter for deterministic phase detection
-        var phaseAwaiter = new PhaseAwaiter();
+        var progress = new ProgressRecorder<TestRunProgress>();
 
         try
         {
             // Start the test with progress reporting
             var testTask = Task.Run(async () =>
             {
-                return await System.Orchestration.RunTestAsync(config, progress: phaseAwaiter.Report);
+                return await System.Orchestration.RunTestAsync(config, progress: progress.Report);
             });
 
             // DETERMINISTIC: Wait for API phase to actually start
             Output.WriteLine("Waiting for API phase to start...");
-            await phaseAwaiter.WaitForPhaseStartAsync(TestPhase.ApiTest, timeout: TimeSpan.FromSeconds(30));
+            await progress.WaitUntilAsync(received => TestRunProgressQueries.HasStarted(received, TestPhase.ApiTest), TimeSpan.FromSeconds(30));
             Output.WriteLine("API phase started - now simulating service death");
 
             // Give API test time to make some successful requests before we kill the service

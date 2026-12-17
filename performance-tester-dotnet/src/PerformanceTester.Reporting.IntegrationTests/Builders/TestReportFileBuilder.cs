@@ -1,6 +1,6 @@
 using System.Text.Json;
 using PerformanceTester.Reporting;
-using PerformanceTester.Reporting.Shared.Utilities;
+using PerformanceTester.Reporting.Files;
 
 namespace PerformanceTester.Reporting.IntegrationTests.Builders;
 

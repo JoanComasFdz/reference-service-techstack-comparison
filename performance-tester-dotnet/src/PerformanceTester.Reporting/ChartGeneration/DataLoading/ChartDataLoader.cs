@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
-using PerformanceTester.Reporting.Shared.Utilities;
+using PerformanceTester.Reporting.Files;
 
 namespace PerformanceTester.Reporting.ChartGeneration.DataLoading;
 

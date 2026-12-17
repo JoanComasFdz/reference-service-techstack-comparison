@@ -129,14 +129,14 @@ public static class TestCommand
             // Parse and validate all CLI options into value objects (first failure short-circuits)
             var configResult =
                 from EventCount in EventCount.Create(parseResult.GetValue(eventsOption))
-                from ApiWorkers in WorkerCount.Create(parseResult.GetValue(apiWorkersOption))
-                from ApiDuration in ApiDuration.Create(parseResult.GetValue(apiDurationOption)!)
+                from ApiWorkers in WorkerCount.Parse(parseResult.GetValue(apiWorkersOption))
+                from ApiDuration in ApiDuration.Parse(parseResult.GetValue(apiDurationOption)!)
                 from ServicePort in Port.Create(parseResult.GetValue(portOption))
-                from WarmupEvents in WarmupEventsCount.Create(parseResult.GetValue(warmupEventsOption))
-                from WarmupApiCalls in WarmupApiCallsCount.Create(parseResult.GetValue(warmupApiCallsOption))
+                from WarmupEvents in WarmupEventsCount.Parse(parseResult.GetValue(warmupEventsOption))
+                from WarmupApiCalls in WarmupApiCallsCount.Parse(parseResult.GetValue(warmupApiCallsOption))
                 from DatabaseName in DatabaseName.Create(parseResult.GetValue(databaseOption)!)
-                from InactivityTimeout in InactivityTimeout.Create(parseResult.GetValue(inactivityTimeoutOption)!)
-                from WarmupInactivityTimeout in InactivityTimeout.Create(parseResult.GetValue(warmupInactivityTimeoutOption)!)
+                from InactivityTimeout in InactivityTimeout.Parse(parseResult.GetValue(inactivityTimeoutOption)!)
+                from WarmupInactivityTimeout in InactivityTimeout.Parse(parseResult.GetValue(warmupInactivityTimeoutOption)!)
                 from ResultsFolder in ResultsOutputFolder.Create(parseResult.GetValue(resultsFolderOption)!)
                 from RabbitMqContainer in parseResult.GetValue(rabbitMqContainerOption) is { } rabbitMqContainer
                     ? RabbitMqContainerName.Parse(rabbitMqContainer)
@@ -144,7 +144,7 @@ public static class TestCommand
                 from PostgresContainer in parseResult.GetValue(postgresContainerOption) is { } postgresContainer
                     ? PostgresContainerName.Parse(postgresContainer)
                     : new Result<PostgresContainerName, string>.Success(appConfig.PostgresContainerName)
-                from MaxConsecutiveApiFailures in MaxConsecutiveFailures.Create(parseResult.GetValue(maxConsecutiveApiFailuresOption))
+                from MaxConsecutiveApiFailures in MaxConsecutiveFailures.Parse(parseResult.GetValue(maxConsecutiveApiFailuresOption))
                 select new TestConfiguration(
                     EventCount,
                     ApiDuration,
@@ -213,9 +213,8 @@ public static class TestCommand
                 progressReporter,
                 config.EventCount,
                 config.ApiDuration);
-            var runTest = services.GetRequiredService<RunPerformanceTestDelegate>();
-
-            var result = await runTest(services, config, progressAdapter.Report, logger, cancellationToken);
+            var orchestrator = services.GetRequiredService<Orchestrator>();
+            var result = await orchestrator.RunAsync(config, progressAdapter.Report, cancellationToken);
             return result.Match(
                 success: s =>
                 {

@@ -10,11 +10,6 @@ public sealed record ServiceUrl : Url
 {
     private ServiceUrl(string value) : base(value) { }
 
-    public static Result<ServiceUrl, string> Create(string value) =>
+    public static Result<ServiceUrl, string> Parse(string value) =>
         Create(value, "Service URL", v => new ServiceUrl(v));
-
-    /// <summary>
-    /// Bypass validation for trusted sources (e.g., computed from validated <see cref="Port"/>).
-    /// </summary>
-    public static ServiceUrl FromString(string value) => new(value);
 }

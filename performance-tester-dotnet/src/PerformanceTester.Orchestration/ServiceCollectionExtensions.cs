@@ -1,12 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Infrastructure;
-using PerformanceTester.Orchestration.Internal;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.SystemMonitoring;
@@ -19,8 +19,7 @@ namespace PerformanceTester.Orchestration;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers orchestration services and all dependencies (Phases 1-3).
-    /// This is the single entry point for DI registration.
+    /// Registers <see cref="Orchestrator"/> as a singleton, and every slice it composes.
     /// </summary>
     /// <param name="services">Service collection</param>
     /// <param name="postgresConnectionString">PostgreSQL connection string</param>
@@ -81,14 +80,37 @@ public static class ServiceCollectionExtensions
             options.ShutdownTimeout = TimeSpan.FromSeconds(60);
         });
 
-        // Public delegate wrapping internal orchestrator (Guideline 05-06: consumers never using .Internal)
-        services.AddSingleton<RunPerformanceTestDelegate>(sp =>
+        services.AddSingleton(sp =>
         {
-            return (services, config, reportProgress, logger, ct) =>
-            {
-                var deps = TestOrchestrationModule.BuildDependencies(services, config, reportProgress, logger, ct);
-                return TestOrchestrationModule.RunTestAsync(deps, config, logger);
-            };
+            var serviceDiscovery = sp.GetRequiredService<ServiceDiscovery>();
+            var databaseCleaner = sp.GetRequiredService<DatabaseCleaner>();
+            var queueCleaner = sp.GetRequiredService<QueueCleaner>();
+            var eventPublisher = sp.GetRequiredService<EventPublisher>();
+            var eventConsumer = sp.GetRequiredService<EventConsumer>();
+            var processMonitor = sp.GetRequiredService<ProcessMonitor>();
+            var systemMonitor = sp.GetRequiredService<SystemMonitor>();
+            var dockerMonitor = sp.GetRequiredService<DockerMonitor>();
+            var apiLoadTester = sp.GetRequiredService<ApiLoadTester>();
+            var systemInfoDetector = sp.GetRequiredService<ISystemInfoDetector>();
+            var reportGenerator = sp.GetRequiredService<ReportGenerator>();
+            var host = sp.GetRequiredService<IHost>();
+            var lifetime = sp.GetRequiredService<IHostApplicationLifetime>();
+            var logger = sp.GetRequiredService<ILogger<Orchestrator>>();
+            return new Orchestrator(
+                serviceDiscovery,
+                databaseCleaner,
+                queueCleaner,
+                eventPublisher,
+                eventConsumer,
+                processMonitor,
+                systemMonitor,
+                dockerMonitor,
+                apiLoadTester,
+                systemInfoDetector,
+                reportGenerator,
+                host,
+                lifetime,
+                logger);
         });
 
         return services;

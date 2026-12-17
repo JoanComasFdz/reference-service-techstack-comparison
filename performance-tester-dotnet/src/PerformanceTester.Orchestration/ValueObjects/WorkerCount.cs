@@ -11,12 +11,14 @@ public sealed record WorkerCount : NonNegativeInt
 {
     private WorkerCount(int value) : base(value) { }
 
-    public static Result<WorkerCount, string> Create(int value)
+    public static Result<WorkerCount, string> Parse(int value)
     {
-        return value >= 1
-            ? new Success(new WorkerCount(value))
-            : new Failure($"API workers must be at least 1 (got: {value})");
-    }
+        if (value < 1)
+        {
+            return new Failure($"API workers must be at least 1 (got: {value})");
+        }
 
-    public static WorkerCount FromInt(int value) => new(value);
+        var workers = new WorkerCount(value);
+        return new Success(workers);
+    }
 }

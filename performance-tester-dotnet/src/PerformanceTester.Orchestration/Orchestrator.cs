@@ -1,0 +1,557 @@
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using PerformanceTester.ApiLoadTesting;
+using PerformanceTester.ApiLoadTesting.ValueObjects;
+using PerformanceTester.DockerMonitoring;
+using PerformanceTester.EventConsuming;
+using PerformanceTester.EventPublishing;
+using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure;
+using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.Orchestration.Progress;
+using PerformanceTester.Orchestration.Results;
+using PerformanceTester.Orchestration.Run;
+using PerformanceTester.ProcessMonitoring;
+using PerformanceTester.Reporting;
+using PerformanceTester.Reporting.ChartGeneration;
+using PerformanceTester.SystemMonitoring;
+using Serilog.Context;
+
+namespace PerformanceTester.Orchestration;
+
+/// <summary>
+/// Runs a performance test against one service: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting.
+/// </summary>
+/// <remarks>
+/// The run only moves forward, so it is a <see cref="Result{TSuccess, TFailure}"/> railway: each phase hands its output
+/// to the next, and the first failure ends the run with its phase and reason. Teardown (disconnect the publisher, stop
+/// the monitors) always runs once the measured phases end, whatever ended them; Reporting only runs after a measured
+/// run. The slices are constructor dependencies; the configuration, the progress callback and the token are
+/// parameters of each run.
+/// </remarks>
+public sealed class Orchestrator
+{
+    private static readonly TimeSpan ServiceDiscoveryTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan QueueRecoveryDelay = TimeSpan.FromMilliseconds(500);
+    private static readonly HttpClient WarmupClient = new();
+
+    private readonly ServiceDiscovery _serviceDiscovery;
+    private readonly DatabaseCleaner _databaseCleaner;
+    private readonly QueueCleaner _queueCleaner;
+    private readonly EventPublisher _eventPublisher;
+    private readonly EventConsumer _eventConsumer;
+    private readonly ProcessMonitor _processMonitor;
+    private readonly SystemMonitor _systemMonitor;
+    private readonly DockerMonitor _dockerMonitor;
+    private readonly ApiLoadTester _apiLoadTester;
+    private readonly ISystemInfoDetector _systemInfoDetector;
+    private readonly ReportGenerator _reportGenerator;
+    private readonly IHost _host;
+    private readonly IHostApplicationLifetime _lifetime;
+    private readonly ILogger<Orchestrator> _logger;
+
+    internal Orchestrator(
+        ServiceDiscovery serviceDiscovery,
+        DatabaseCleaner databaseCleaner,
+        QueueCleaner queueCleaner,
+        EventPublisher eventPublisher,
+        EventConsumer eventConsumer,
+        ProcessMonitor processMonitor,
+        SystemMonitor systemMonitor,
+        DockerMonitor dockerMonitor,
+        ApiLoadTester apiLoadTester,
+        ISystemInfoDetector systemInfoDetector,
+        ReportGenerator reportGenerator,
+        IHost host,
+        IHostApplicationLifetime lifetime,
+        ILogger<Orchestrator> logger)
+    {
+        _serviceDiscovery = serviceDiscovery;
+        _databaseCleaner = databaseCleaner;
+        _queueCleaner = queueCleaner;
+        _eventPublisher = eventPublisher;
+        _eventConsumer = eventConsumer;
+        _processMonitor = processMonitor;
+        _systemMonitor = systemMonitor;
+        _dockerMonitor = dockerMonitor;
+        _apiLoadTester = apiLoadTester;
+        _systemInfoDetector = systemInfoDetector;
+        _reportGenerator = reportGenerator;
+        _host = host;
+        _lifetime = lifetime;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Runs the test described by <paramref name="config"/>, and writes its report to the results folder.
+    /// </summary>
+    /// <returns>The report; or the phase that failed, and why.</returns>
+    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    public async Task<Result<TestReport, TestRunError>> RunAsync(
+        TestConfiguration config,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken = default)
+    {
+        var testRunId = Guid.NewGuid();
+        using var runContext = LogContext.PushProperty("TestRunId", testRunId);
+        _logger.LogInformation("Starting performance test run {TestRunId} for service on port {Port}", testRunId, config.ServicePort);
+        Result<RunResult, TestRunError> measured = new Result<RunResult, TestRunError>.Failure(Stopped);
+        try
+        {
+            measured = await MeasureAsync(testRunId, config, reportProgress, cancellationToken);
+        }
+        finally
+        {
+            // Not cancellable: the monitors must stop and the publisher disconnect, whatever ended the run.
+            await TeardownAsync(measured, reportProgress);
+        }
+
+        var reported = await measured.BindAsync(run => PhaseAsync(
+            TestPhase.Reporting,
+            "Starting metrics collection and report generation",
+            () => ReportAsync(run, config, cancellationToken),
+            _ => Completed(TestPhase.Reporting, "Report generation complete"),
+            reportProgress));
+        reported.Match(
+            report => LogSucceeded(testRunId, report.Value),
+            failure => LogFailed(testRunId, failure.Error));
+        return reported;
+    }
+
+    private static readonly TestRunError Stopped = new(TestPhase.Setup, "The run stopped before it was measured");
+
+    /// <summary>The measured part of the run: Setup → Warmup → EventTest → ApiTest.</summary>
+    private Task<Result<RunResult, TestRunError>> MeasureAsync(
+        Guid testRunId,
+        TestConfiguration config,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
+        var testStartTime = DateTime.UtcNow;
+        return from processId in PhaseAsync(
+                   TestPhase.Setup,
+                   "Starting service discovery and infrastructure setup",
+                   () => SetupAsync(config, cancellationToken),
+                   pid => Completed(TestPhase.Setup, $"Setup complete, service PID: {pid}"),
+                   reportProgress)
+               from warmup in PhaseAsync(
+                   TestPhase.Warmup,
+                   $"Starting warmup with {config.WarmupEventCount} events",
+                   () => WarmupAsync(config, cancellationToken),
+                   _ => Completed(TestPhase.Warmup, "Warmup complete"),
+                   reportProgress)
+               from eventTest in PhaseAsync(
+                   TestPhase.EventTest,
+                   $"Starting event test with {config.EventCount} events",
+                   () => EventTestAsync(processId, config, reportProgress, cancellationToken),
+                   output => Completed(TestPhase.EventTest, $"Event test complete: {output.PublishMetrics.EventsPerSecond.Value:F2} events/s"),
+                   reportProgress)
+               from apiTest in PhaseAsync(
+                   TestPhase.ApiTest,
+                   $"Starting API test for {config.ApiDuration.Value.TotalSeconds}s",
+                   () => ApiTestAsync(config, reportProgress, cancellationToken),
+                   ApiTestEnded,
+                   reportProgress)
+               select new RunResult(testRunId, testStartTime, processId, warmup, eventTest, apiTest);
+    }
+
+    /// <summary>
+    /// Runs one phase: reports it started, runs it with its own log context, and reports how it ended. A failure
+    /// becomes the run's error, with the phase.
+    /// </summary>
+    private async Task<Result<T, TestRunError>> PhaseAsync<T>(
+        TestPhase phase,
+        string startMessage,
+        Func<Task<Result<T, string>>> run,
+        Func<T, TestRunProgress> ended,
+        Action<TestRunProgress> reportProgress)
+    {
+        using var phaseContext = LogContext.PushProperty("Phase", phase);
+        var started = new TestRunProgress.PhaseStarted(phase, startMessage);
+        reportProgress(started);
+        var result = await run();
+        return result.Match(
+            success => PhaseSucceeded(success.Value, ended, reportProgress),
+            failure => PhaseFailed<T>(phase, failure.Error, reportProgress));
+    }
+
+    private static Result<T, TestRunError> PhaseSucceeded<T>(T output, Func<T, TestRunProgress> ended, Action<TestRunProgress> reportProgress)
+    {
+        var progress = ended(output);
+        reportProgress(progress);
+        return new Result<T, TestRunError>.Success(output);
+    }
+
+    private static Result<T, TestRunError> PhaseFailed<T>(TestPhase phase, string reason, Action<TestRunProgress> reportProgress)
+    {
+        var failed = new TestRunProgress.PhaseFailed(phase, reason);
+        reportProgress(failed);
+        var error = new TestRunError(phase, reason);
+        return new Result<T, TestRunError>.Failure(error);
+    }
+
+    private static TestRunProgress Completed(TestPhase phase, string message) => new TestRunProgress.PhaseCompleted(phase, message);
+
+    /// <summary>An aborted API test is reported as failed, but the run goes on with what it measured.</summary>
+    private static TestRunProgress ApiTestEnded(ApiTestOutput output) =>
+        output.Result.Outcome.Match<TestRunProgress>(
+            completed => Completed(TestPhase.ApiTest, $"API test complete: {output.Result.RequestsPerSecond:F2} req/s"),
+            aborted => new TestRunProgress.PhaseFailed(TestPhase.ApiTest, aborted.Reason));
+
+    // ---- Setup ----
+
+    private Task<Result<ProcessId, string>> SetupAsync(TestConfiguration config, CancellationToken cancellationToken) =>
+        from processId in FindServiceAsync(config, cancellationToken)
+        from monitorsStarted in StartMonitorsAsync(cancellationToken)
+        from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database", cancellationToken)
+        from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues", cancellationToken)
+        from connected in ConnectPublisherAsync(cancellationToken)
+        select processId;
+
+    private async Task<Result<ProcessId, string>> FindServiceAsync(TestConfiguration config, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Discovering service process...");
+        var found = await _serviceDiscovery.FindProcessIdAsync(config.ServicePort, ServiceDiscoveryTimeout, cancellationToken);
+        found.Match(
+            processId => _logger.LogInformation("Service discovered: PID {ProcessId}", processId.Value),
+            failure => { });
+        return found;
+    }
+
+    /// <summary>
+    /// Starts the host, and with it the monitors' hosted services, which wait until each is asked to start; then warms
+    /// up the Docker API, whose first call is slow. A host that already runs is left as it is.
+    /// </summary>
+    private async Task<Result<Unit, string>> StartMonitorsAsync(CancellationToken cancellationToken)
+    {
+        if (_lifetime.ApplicationStarted.IsCancellationRequested)
+        {
+            _logger.LogInformation("Host already started, monitoring services are running");
+        }
+        else
+        {
+            _logger.LogInformation("Starting monitoring services...");
+            await _host.StartAsync(cancellationToken);
+            _logger.LogInformation("All monitoring services started");
+        }
+
+        _logger.LogInformation("Warming up Docker API...");
+        await _dockerMonitor.WarmupAsync(cancellationToken);
+        _logger.LogInformation("Docker API warmup complete");
+        return new Result<Unit, string>.Success(Unit.Value);
+    }
+
+    private Task<Result<Unit, string>> ClearDatabaseAsync(TestConfiguration config, string failurePrefix, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Clearing database {Database}...", config.DatabaseName);
+        return _databaseCleaner.ClearAsync(config.DatabaseName, cancellationToken)
+            .MapError(error => $"{failurePrefix} '{config.DatabaseName}': {error.Describe()}");
+    }
+
+    /// <summary>Purges the queues, then gives the consumers a moment to recover.</summary>
+    private async Task<Result<Unit, string>> ClearQueuesAsync(string failurePrefix, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Clearing RabbitMQ queues...");
+        var cleared = await _queueCleaner.ClearAllAsync(cancellationToken).MapError(error => $"{failurePrefix}: {error}");
+        await Task.Delay(QueueRecoveryDelay, cancellationToken);
+        return cleared;
+    }
+
+    private Task<Result<Unit, string>> ConnectPublisherAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Connecting to RabbitMQ event publisher...");
+        return _eventPublisher.ConnectAsync(cancellationToken);
+    }
+
+    // ---- Warmup ----
+
+    /// <summary>
+    /// Publishes and consumes the warmup events and calls the API, unmeasured, then clears the database and the queues
+    /// again so the measured test starts empty.
+    /// </summary>
+    private async Task<Result<PhaseWindow, string>> WarmupAsync(TestConfiguration config, CancellationToken cancellationToken)
+    {
+        var start = DateTime.UtcNow;
+        _logger.LogInformation(
+            "Warmup: Publishing and consuming {Count} events (timeout: {Timeout}s)",
+            config.WarmupEventCount,
+            config.WarmupInactivityTimeout.Value.TotalSeconds);
+        var consuming = _eventConsumer.TrackEventsAsync(config.WarmupEventCount, config.WarmupInactivityTimeout.Value, _ => { }, cancellationToken);
+        var warmedUp = from published in PublishWarmupEventsAsync(config, cancellationToken)
+                       from consumed in consuming
+                       from called in CallApiAsync(config, cancellationToken)
+                       from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database during warmup", cancellationToken)
+                       from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues during warmup", cancellationToken)
+                       select Unit.Value;
+        var result = await warmedUp;
+        var end = DateTime.UtcNow;
+        return result.Select(_ => new PhaseWindow(start, end));
+    }
+
+    private async Task<Result<PublishMetrics, string>> PublishWarmupEventsAsync(TestConfiguration config, CancellationToken cancellationToken)
+    {
+        var published = await _eventPublisher.PublishEventsAsync(config.WarmupEventCount, cancellationToken)
+            .MapError(error => $"Warmup: {error}");
+        published.Match(
+            metrics => _logger.LogInformation(
+                "Warmup: Published {Count} events in {Duration:F2}s ({Rate:F2} events/s)",
+                metrics.Value.EventCount,
+                metrics.Value.Duration.TotalSeconds,
+                metrics.Value.EventsPerSecond.Value),
+            failure => { });
+        return published;
+    }
+
+    /// <summary>
+    /// Calls the API <see cref="TestConfiguration.WarmupApiCallCount"/> times. A call that fails is logged and doesn't
+    /// fail the warmup: the API test measures failures.
+    /// </summary>
+    private async Task<Result<Unit, string>> CallApiAsync(TestConfiguration config, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Warmup: Making {Count} HTTP calls to API endpoint", config.WarmupApiCallCount);
+        var succeeded = 0;
+        for (var call = 1; call <= config.WarmupApiCallCount.Value; call++)
+        {
+            var answered = await CallApiOnceAsync(config.ApiUrl.Value, call, cancellationToken);
+            succeeded += answered ? 1 : 0;
+        }
+
+        _logger.LogInformation(
+            "Warmup: API calls complete - {Success} succeeded, {Failed} failed",
+            succeeded,
+            config.WarmupApiCallCount.Value - succeeded);
+        return new Result<Unit, string>.Success(Unit.Value);
+    }
+
+    private async Task<bool> CallApiOnceAsync(string url, int call, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await WarmupClient.GetAsync(url, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Warmup API call {Index} failed with status {StatusCode}", call, response.StatusCode);
+            }
+
+            return response.IsSuccessStatusCode;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "Warmup API call {Index} failed", call);
+            return false;
+        }
+    }
+
+    // ---- Event test ----
+
+    /// <summary>
+    /// Starts the monitors (process, system, Docker), then publishes the events while the service consumes them: the
+    /// measured part. The throughput samples of the warmup are cleared first.
+    /// </summary>
+    private async Task<Result<EventTestOutput, string>> EventTestAsync(
+        ProcessId processId,
+        TestConfiguration config,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Starting event throughput test with {Count} events", config.EventCount);
+        _eventConsumer.ClearSamples();
+        _logger.LogInformation("Starting process monitoring for PID {ProcessId}...", processId.Value);
+        await _processMonitor.StartMonitoringAsync(processId, _ => { }, cancellationToken);
+        _logger.LogInformation(
+            "Starting system-wide monitoring (CPU: {CpuCount} cores, WSL2: {IsWsl2})...",
+            _systemMonitor.CpuCount,
+            _systemMonitor.IsWsl2);
+        var systemMonitoring = await _systemMonitor.StartMonitoringAsync(_ => { }, cancellationToken)
+            .MapError(error => $"System monitoring failed: {error}");
+        return await systemMonitoring.BindAsync(_ => MeasureEventsAsync(config, reportProgress, cancellationToken));
+    }
+
+    private async Task<Result<EventTestOutput, string>> MeasureEventsAsync(
+        TestConfiguration config,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Starting Docker container monitors...");
+        await _dockerMonitor.StartMonitoringAsync(_ => { }, cancellationToken);
+        _logger.LogInformation("Docker container monitors started (first samples collected)");
+
+        // Events arrive on RabbitMQ's dispatch thread: the gate makes each read-decide-write of the last report atomic.
+        var gate = new Lock();
+        var lastReport = DateTimeOffset.MinValue;
+        void RelayEventProgress(EventConsumerProgress progress)
+        {
+            lock (gate)
+            {
+                var now = DateTimeOffset.UtcNow;
+                var step = RunProgress.FromEvents(lastReport, now, progress);
+                lastReport = step.LastReport;
+                step.Report.Match(report => reportProgress(report.Value), none => { });
+            }
+        }
+
+        // Publishing and consuming run at the same time: the service consumes while the events arrive.
+        var start = DateTime.UtcNow;
+        var consuming = _eventConsumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout.Value, RelayEventProgress, cancellationToken);
+        var publishing = _eventPublisher.PublishEventsAsync(config.EventCount, cancellationToken);
+        await Task.WhenAll(consuming, publishing);
+        var end = DateTime.UtcNow;
+        var measured = from consumed in consuming.Result
+                       from published in publishing.Result
+                       select new EventTestOutput(published, start, end);
+        measured.Match(
+            output => LogEventTest(output.Value, config),
+            failure => { });
+        return measured;
+    }
+
+    private void LogEventTest(EventTestOutput output, TestConfiguration config)
+    {
+        var duration = output.End - output.Start;
+        _logger.LogInformation(
+            "Event throughput test complete: {Count} events in {Duration:F2}s ({Rate:F2} events/s)",
+            config.EventCount,
+            duration.TotalSeconds,
+            config.EventCount.Value / duration.TotalSeconds);
+        _logger.LogInformation(
+            "Publishing: {Count} events in {Duration:F2}s ({Rate:F2} events/s)",
+            output.PublishMetrics.EventCount,
+            output.PublishMetrics.Duration.TotalSeconds,
+            output.PublishMetrics.EventsPerSecond.Value);
+    }
+
+    // ---- API test ----
+
+    /// <summary>
+    /// Converts the configuration to the load tester's value objects, then runs k6. A value it rejects (an API duration
+    /// of 0s) fails the phase. The script goes to the results folder.
+    /// </summary>
+    private async Task<Result<ApiTestOutput, string>> ApiTestAsync(
+        TestConfiguration config,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
+        _logger.LogInformation(
+            "Starting API load test for {Duration}s with {Workers} worker(s)",
+            config.ApiDuration.Value.TotalSeconds,
+            config.ApiWorkers);
+        var settings = from targetUrl in TargetUrl.Parse(config.ApiUrl.Value)
+                       from duration in LoadDuration.Parse(config.ApiDuration.Value)
+                       from virtualUsers in VirtualUsers.Parse(config.ApiWorkers.Value)
+                       from failureLimit in ConsecutiveFailureLimit.Parse(config.MaxConsecutiveApiFailures.Value)
+                       select (targetUrl, duration, virtualUsers, failureLimit);
+        var scriptDirectory = new DirectoryInfo(config.ResultsFolder.Value);
+        var start = DateTime.UtcNow;
+        var run = await settings.BindAsync(s => _apiLoadTester.RunAsync(
+            s.targetUrl,
+            s.duration,
+            s.virtualUsers,
+            s.failureLimit,
+            scriptDirectory,
+            progress => RunProgress.FromApi(progress).Match(report => reportProgress(report.Value), none => { }),
+            cancellationToken));
+        var end = DateTime.UtcNow;
+        return run.Match(
+            success => ApiTestSucceeded(success.Value, start, end),
+            failure => new Result<ApiTestOutput, string>.Failure($"API load test failed: {failure.Error}"));
+    }
+
+    private Result<ApiTestOutput, string> ApiTestSucceeded(ApiLoadTestResult result, DateTime start, DateTime end)
+    {
+        _logger.LogInformation(
+            "API load test complete: {Requests} requests in {Duration:F2}s ({Rate:F2} req/s, {Failures} failures)",
+            result.TotalRequests,
+            result.TotalDuration.TotalSeconds,
+            result.RequestsPerSecond,
+            result.FailedRequests);
+        _logger.LogInformation(
+            "API response times: P95={P95:F2}ms, P99={P99:F2}ms",
+            result.P95RequestDurationMs,
+            result.P99RequestDurationMs);
+        var output = new ApiTestOutput(result, start, end);
+        return new Result<ApiTestOutput, string>.Success(output);
+    }
+
+    // ---- Teardown ----
+
+    /// <summary>
+    /// Disconnects the publisher and stops the host, which stops the monitors (each takes its final samples). Reported
+    /// as a phase only after a measured run; after a failure or a cancellation it is cleanup.
+    /// </summary>
+    private async Task TeardownAsync(Result<RunResult, TestRunError> measured, Action<TestRunProgress> reportProgress)
+    {
+        using var phaseContext = LogContext.PushProperty("Phase", TestPhase.Teardown);
+        var started = new TestRunProgress.PhaseStarted(TestPhase.Teardown, "Disconnecting publisher and stopping monitors");
+        measured.Match(success => reportProgress(started), failure => { });
+        _logger.LogInformation("Disconnecting from RabbitMQ event publisher...");
+        await _eventPublisher.DisconnectAsync(CancellationToken.None);
+        _logger.LogInformation("Stopping monitoring services...");
+        await _host.StopAsync(CancellationToken.None);
+        _logger.LogInformation("Teardown complete");
+        var completed = Completed(TestPhase.Teardown, "Teardown complete");
+        measured.Match(success => reportProgress(completed), failure => { });
+    }
+
+    // ---- Reporting ----
+
+    /// <summary>
+    /// Collects the monitors' samples (they have stopped), detects the machine, builds the report, and writes the JSON
+    /// files and the chart to the results folder.
+    /// </summary>
+    private async Task<Result<TestReport, string>> ReportAsync(RunResult run, TestConfiguration config, CancellationToken cancellationToken)
+    {
+        var throughputSamples = _eventConsumer.GetThroughputSamples();
+        var processMetrics = _processMonitor.GetMetrics();
+        var systemMetrics = _systemMonitor.GetMetrics();
+        var rabbitMqMetrics = _dockerMonitor.GetMetrics(config.RabbitMqContainerName);
+        var postgresMetrics = _dockerMonitor.GetMetrics(config.PostgresContainerName);
+        _logger.LogInformation(
+            "Metrics collected: {Throughput} throughput samples, {Process} process samples, {System} system samples, " +
+            "{RabbitMQ} RabbitMQ samples, {Postgres} PostgreSQL samples",
+            throughputSamples.Count,
+            processMetrics.Count,
+            systemMetrics.Count,
+            rabbitMqMetrics.Count,
+            postgresMetrics.Count);
+        var systemInfo = await _systemInfoDetector.GetSystemInfoAsync(cancellationToken);
+        if (systemInfo is null)
+        {
+            return new Result<TestReport, string>.Failure(
+                "System info detection failed — cannot generate report without hardware/OS information");
+        }
+
+        var report = TestReportContent.Build(run, config, throughputSamples, processMetrics, systemMetrics, rabbitMqMetrics, postgresMetrics, systemInfo);
+        return await WriteReportAsync(report, config, cancellationToken);
+    }
+
+    private async Task<Result<TestReport, string>> WriteReportAsync(TestReport report, TestConfiguration config, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Generating JSON reports to {Folder}", config.ResultsFolder);
+        var written = await _reportGenerator.GenerateReportAsync(config.ResultsFolder, report, cancellationToken);
+        return await written.BindAsync(_ => WriteChartAsync(report, config, cancellationToken));
+    }
+
+    private async Task<Result<TestReport, string>> WriteChartAsync(TestReport report, TestConfiguration config, CancellationToken cancellationToken)
+    {
+        try
+        {
+            _logger.LogInformation("Generating chart to {Folder}", config.ResultsFolder);
+            var chartPath = await ChartGenerator.GenerateChartAsync(config.ResultsFolder, report, _logger, cancellationToken);
+            _logger.LogInformation("Metrics chart saved to: {Path}", chartPath);
+            return new Result<TestReport, string>.Success(report);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new Result<TestReport, string>.Failure($"Couldn't write the chart to {config.ResultsFolder}: {ex.Message}");
+        }
+    }
+
+    private void LogSucceeded(Guid testRunId, TestReport report) =>
+        _logger.LogInformation(
+            "Performance test run {TestRunId} completed successfully in {Duration:F2}s",
+            testRunId,
+            report.TotalRuntimeSeconds);
+
+    private void LogFailed(Guid testRunId, TestRunError error) =>
+        _logger.LogError("Performance test run {TestRunId} failed in {Phase}: {Message}", testRunId, error.Phase, error.Message);
+}
