@@ -1,9 +1,6 @@
--- Create all databases for Performance Test 2025
--- Each service uses its own dedicated database for isolation
--- Idempotent: Silently ignores "already exists" errors (safe to run repeatedly)
-
--- Note: PostgreSQL doesn't support "CREATE DATABASE IF NOT EXISTS" syntax
--- The ensure_databases() function in run-all-tests.sh filters out "already exists" errors
+-- One database per service. Idempotent: creates only the databases that don't exist yet, so it is safe to run
+-- repeatedly (run-all-tests.sh runs it on every run). PostgreSQL has no CREATE DATABASE IF NOT EXISTS: each SELECT
+-- yields the CREATE DATABASE statement only when the database is missing, and psql's \gexec runs what it yields.
 
 SELECT 'CREATE DATABASE dotnet9_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet9_db')\gexec
