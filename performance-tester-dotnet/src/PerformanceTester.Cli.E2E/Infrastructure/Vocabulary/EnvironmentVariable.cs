@@ -2,7 +2,10 @@ using Dunet;
 
 namespace PerformanceTester.Cli.E2E.Infrastructure.Vocabulary;
 
-/// <summary>A variable of the CLI's environment configuration, as the user exports it.</summary>
+/// <summary>
+/// A variable of the CLI's environment configuration, or of the machine it runs on (its locale), as the user exports
+/// it.
+/// </summary>
 [Union]
 public partial record EnvironmentVariable
 {
@@ -30,6 +33,9 @@ public partial record EnvironmentVariable
 
     public partial record PostgresContainer;
 
+    /// <summary>The machine's locale, which sets its language and culture.</summary>
+    public partial record Locale;
+
     public partial record Unlisted(string Shown);
 
     /// <summary>The only place the variables' names live.</summary>
@@ -46,5 +52,6 @@ public partial record EnvironmentVariable
         rabbitMqVhost => "PERFTEST_RABBITMQ_VHOST",
         rabbitMqContainer => "PERFTEST_RABBITMQ_CONTAINER",
         postgresContainer => "PERFTEST_POSTGRES_CONTAINER",
+        locale => "LC_ALL",
         unlisted => unlisted.Shown);
 }
