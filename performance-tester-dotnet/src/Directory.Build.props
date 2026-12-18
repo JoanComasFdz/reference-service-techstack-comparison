@@ -1,7 +1,11 @@
 <Project>
-  <!-- Every project under src/ builds with zero warnings: any warning fails the build. -->
+  <!--
+    Every project under src/ builds with zero warnings: any warning fails the build.
+    Code-style rules that ../.editorconfig sets to warning run in the build too (today only IDE0130: a folder is a namespace).
+  -->
   <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
   <!--

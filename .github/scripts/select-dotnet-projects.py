@@ -5,7 +5,8 @@ Reads changed paths (relative to the repository root, one per line) on stdin and
 
     mode=skip      nothing that the .NET build reads changed (docs only, or folders this workflow doesn't build)
     mode=full      a shared input changed (workflow, global.json, .editorconfig, the solution) or a file it can't place
-    mode=partial   only some projects changed; writes a solution filter with them and every project that depends on them
+    mode=partial   only some projects changed; writes a solution filter with them, every project that depends on them,
+                   and the checks that read the whole source tree (ALWAYS_BUILT)
 
 When GITHUB_OUTPUT is set, writes `mode` and `solution` there, and a summary to GITHUB_STEP_SUMMARY.
 Exit code is 0 in all three modes; any doubt resolves to `full`.
@@ -35,6 +36,11 @@ SHARED_INPUTS = {
     f"{TESTER}/.editorconfig",
     SOLUTION,
 }
+
+# Projects whose tests read every source file (where each test file sits, for example) instead of referencing the
+# projects they check: no change reaches them through the dependency graph, so a partial build always includes them.
+# They reference no project, so they add seconds.
+ALWAYS_BUILT = {f"{SRC}/PerformanceTester.Architecture.Tests/PerformanceTester.Architecture.Tests.csproj"}
 
 DOC_SUFFIXES = {".md", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".svg"}
 DOC_FILE_NAMES = {"how-it-works.html", "LICENSE"}
@@ -129,7 +135,7 @@ def decide(changed_paths: list[str]) -> tuple[str, list[str], list[str]]:
     if not changed_projects:
         return "skip", [], ["no build inputs changed"]
 
-    affected = dependents_of(changed_projects, graph)
+    affected = dependents_of(changed_projects, graph) | ALWAYS_BUILT
     to_build = sorted(project for project in affected if project in in_solution)
     reasons = [f"changed: {project}" for project in sorted(changed_projects)]
     return "partial", to_build, reasons
