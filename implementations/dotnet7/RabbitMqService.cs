@@ -160,15 +160,10 @@ public class RabbitMqService : BackgroundService
             return;
         }
 
-        _logger.LogInformation("Received event: {Type} from {Source}", statusChangedEvent.Type, statusChangedEvent.Source);
-
         // Extract data using typed methods
         var deviceId = statusChangedEvent.GetDeviceId();
         var previousStatus = statusChangedEvent.GetPreviousStatus();
         var currentStatus = statusChangedEvent.GetCurrentStatus();
-
-        _logger.LogInformation("Processing status change for device: {DeviceId} from {PreviousStatus} to {CurrentStatus}",
-            deviceId, previousStatus, currentStatus);
 
         // Save to database
         using var scope = _serviceProvider.CreateScope();
@@ -219,8 +214,6 @@ public class RabbitMqService : BackgroundService
                 exchange: ExchangeName,
                 routingKey: RoutingKeyKpiUpdated,
                 body: messageBody);
-
-            _logger.LogInformation("Published KPI event for device: {DeviceId}", deviceId);
         }
         catch (Exception ex)
         {

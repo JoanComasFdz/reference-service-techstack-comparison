@@ -35,8 +35,6 @@ func (s *Server) setupRoutes() {
 
 // handleGetKpi handles GET /kpi requests
 func (s *Server) handleGetKpi(w http.ResponseWriter, r *http.Request) {
-	log.Println("GET /kpi - Fetching latest instrument status")
-
 	status, err := s.db.GetLatestInstrumentStatus()
 	if err != nil {
 		log.Printf("Error fetching latest status: %v", err)
@@ -50,7 +48,6 @@ func (s *Server) handleGetKpi(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	log.Println("Returning latest instrument status record")
 	if err := json.NewEncoder(w).Encode(status); err != nil {
 		log.Printf("Error encoding status response: %v", err)
 		http.Error(w, "Failed to encode response", http.StatusInternalServerError)

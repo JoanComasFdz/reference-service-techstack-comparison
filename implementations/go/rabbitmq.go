@@ -165,15 +165,10 @@ func (r *RabbitMQService) processMessage(msg amqp.Delivery) error {
 		return fmt.Errorf("failed to unmarshal message: %w", err)
 	}
 
-	log.Printf("Received event: %s from %s", event.Type, event.Source)
-
 	// Extract data from event
 	deviceID := event.GetDeviceID()
 	previousStatus := event.GetPreviousStatus()
 	currentStatus := event.GetCurrentStatus()
-
-	log.Printf("Processing status change for device: %s from %s to %s",
-		deviceID, previousStatus, currentStatus)
 
 	// Save to database
 	_, err := r.db.SaveInstrumentStatus(deviceID, previousStatus, currentStatus)
@@ -216,7 +211,6 @@ func (r *RabbitMQService) publishKpiEvent(deviceID, currentStatus string) error 
 		return fmt.Errorf("failed to publish message: %w", err)
 	}
 
-	log.Printf("Published KPI event for device: %s", deviceID)
 	return nil
 }
 

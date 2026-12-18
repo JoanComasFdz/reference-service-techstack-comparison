@@ -171,7 +171,8 @@ def process_message(ch: Any, method: Any, properties: Any, body: bytes) -> None:
         current_status = data.get('currentStatus', '')
 
         # Save to database
-        save_instrument_status(device_id, previous_status, current_status)
+        status_id = save_instrument_status(device_id, previous_status, current_status)
+        logger.info(f"Saved instrument status to database with ID: {status_id}")
 
         # Publish KPI event
         publish_kpi_event(device_id, current_status)
@@ -266,4 +267,5 @@ async def get_kpi() -> dict[str, Any]:
 
 if __name__ == "__main__":
     SERVER_PORT = int(os.getenv('SERVER_PORT', '8099'))
-    uvicorn.run(app, host="0.0.0.0", port=SERVER_PORT)
+    # No access log: like the other services, requests are not logged
+    uvicorn.run(app, host="0.0.0.0", port=SERVER_PORT, access_log=False)

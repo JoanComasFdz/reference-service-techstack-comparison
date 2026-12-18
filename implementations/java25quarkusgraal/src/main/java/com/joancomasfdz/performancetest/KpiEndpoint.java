@@ -5,7 +5,6 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import org.jboss.logging.Logger;
 import org.jboss.resteasy.reactive.RestResponse;
 
 /**
@@ -16,8 +15,6 @@ import org.jboss.resteasy.reactive.RestResponse;
  */
 @Path("/kpi")
 public class KpiEndpoint {
-
-    private static final Logger LOG = Logger.getLogger(KpiEndpoint.class);
 
     @Inject
     InstrumentStatusRepository repository;
@@ -34,9 +31,7 @@ public class KpiEndpoint {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public RestResponse<InstrumentStatus> getLatestKpi() {
-        LOG.info("GET /kpi - Fetching latest instrument status");
         InstrumentStatus status = repository.findLatest();
-        LOG.info("Returning latest instrument status record");
         if (status == null) {
             return RestResponse.notFound();
         }

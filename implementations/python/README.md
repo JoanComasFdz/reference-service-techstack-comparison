@@ -32,6 +32,6 @@ Python is pinned in [`.mise.toml`](../../.mise.toml); [`setup-environment.sh`](.
 ./pythonReferenceService
 ```
 
-The wrapper script activates mise, checks the packages are installed, and starts uvicorn with the process named `pythonReferenceService` (through `setproctitle`) rather than `python`. Don't start the service with `python3 main.py`.
+The wrapper script activates mise, checks the packages are installed, and starts uvicorn with the process named `pythonReferenceService` (through `setproctitle`) rather than `python`, and with its access log off, so requests are not logged, as in the other services. Don't start the service with `python3 main.py`.
 
 Port 8099, database `python_db`, queue `pythonFastAPI`.

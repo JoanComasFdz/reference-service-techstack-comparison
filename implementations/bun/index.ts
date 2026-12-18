@@ -140,8 +140,6 @@ async function publishKpiEvent(channel: amqp.ConfirmChannel, deviceId: string, c
 
   // Wait for RabbitMQ to confirm the message was received
   await channel.waitForConfirms();
-
-  console.log(`Published KPI event for device: ${deviceId}`);
 }
 
 // Process incoming message
@@ -149,11 +147,7 @@ async function processMessage(channel: amqp.ConfirmChannel, message: amqp.Consum
   const messageContent = message.content.toString();
   const event: InstrumentStatusChangedEvent = JSON.parse(messageContent);
 
-  console.log(`Received event: ${event.type} from ${event.source}`);
-
   const { deviceId, previousStatus, currentStatus } = event.data;
-
-  console.log(`Processing status change for device: ${deviceId} from ${previousStatus} to ${currentStatus}`);
 
   // Save to database using Prisma
   const savedStatus = await prisma.bunInstrumentStatus.create({
@@ -204,8 +198,6 @@ async function startHttpServer(): Promise<void> {
 
       if (url.pathname === "/kpi" && req.method === "GET") {
         try {
-          console.log("GET /kpi - Fetching latest instrument status");
-
           // Fetch latest status using Prisma
           const result = await prisma.bunInstrumentStatus.findFirst({
             orderBy: {

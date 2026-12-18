@@ -2,8 +2,6 @@ package com.joancomasfdz.performancetest;
 
 import java.util.Optional;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,8 +16,6 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class KpiEndpoint {
-
-    private static final Logger log = LoggerFactory.getLogger(KpiEndpoint.class);
 
     private final InstrumentStatusRepository repository;
 
@@ -41,9 +37,7 @@ public class KpiEndpoint {
      */
     @GetMapping("/kpi")
     public ResponseEntity<InstrumentStatus> getLatestKpi() {
-        log.info("GET /kpi - Fetching latest instrument status");
         InstrumentStatus status = repository.findFirstByOrderByTimestampDesc();
-        log.info("Returning latest instrument status record");
         return ResponseEntity.of(Optional.ofNullable(status));
     }
 }

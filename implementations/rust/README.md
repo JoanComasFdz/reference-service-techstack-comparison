@@ -4,6 +4,8 @@ Rust (stable, 2021 edition) with Actix Web 4 for HTTP, SeaORM 1 (sqlx, Tokio) fo
 
 On startup it creates the table `rust_instrument_status` with `CREATE TABLE IF NOT EXISTS`.
 
+SeaORM's statement log (`sqlx_logging`, on by default at INFO) is switched off in `src/database.rs`, so SQL statements are not logged, as in the other services.
+
 The release profile in `Cargo.toml` sets `opt-level = 3`, `lto = true` and `codegen-units = 1`.
 
 ## Configuration
