@@ -1,0 +1,34 @@
+namespace PerformanceTester.Architecture.Tests;
+
+/// <summary>The C# files of the solution, read from disk: the folder that holds <c>PerformanceTester.sln</c>.</summary>
+internal static class SourceFiles
+{
+    /// <summary>Every <c>.cs</c> file under <c>src/</c>, build output left out, relative to <c>src/</c> with '/'.</summary>
+    public static IReadOnlyList<string> UnderSrc()
+    {
+        var src = SrcFolder();
+        return Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(src, file).Replace('\\', '/'))
+            .Where(file => !file.Contains("/obj/", StringComparison.Ordinal) && !file.Contains("/bin/", StringComparison.Ordinal))
+            .ToList();
+    }
+
+    // The tests run from src/PerformanceTester.Architecture.Tests/bin/<configuration>/<framework>/: walk up to the
+    // solution. Not [CallerFilePath], which a deterministic CI build may rewrite.
+    private static string SrcFolder()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!HoldsTheSolution(folder))
+        {
+            folder = folder.Parent ?? throw new InvalidOperationException($"No PerformanceTester.sln above {AppContext.BaseDirectory}.");
+        }
+
+        return folder.FullName;
+    }
+
+    private static bool HoldsTheSolution(DirectoryInfo folder)
+    {
+        var solution = Path.Combine(folder.FullName, "PerformanceTester.sln");
+        return File.Exists(solution);
+    }
+}

@@ -51,6 +51,10 @@ csharp_style_pattern_matching_over_as_with_null_check = true:suggestion
 # Namespace
 csharp_style_namespace_declarations = file_scoped:warning
 
+# A folder is a namespace (project-rules.md, Files): IDE0130, enforced in the build (src/Directory.Build.props)
+dotnet_style_namespace_match_folder = true
+dotnet_diagnostic.IDE0130.severity = warning
+
 # Using directives
 dotnet_sort_system_directives_first = true
 
@@ -62,6 +66,11 @@ dotnet_diagnostic.CS8601.severity = warning
 dotnet_diagnostic.CS8602.severity = warning
 dotnet_diagnostic.CS8603.severity = warning
 dotnet_diagnostic.CS8604.severity = warning
+
+# E2E scenarios keep their domain folder's namespace, one level above their own folder
+# (src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md, "Adding a scenario", step 3).
+[src/PerformanceTester.Cli.E2E/Scenarios/**.cs]
+dotnet_diagnostic.IDE0130.severity = none
 
 # XML files (csproj, etc.)
 [*.{xml,csproj,props,targets}]

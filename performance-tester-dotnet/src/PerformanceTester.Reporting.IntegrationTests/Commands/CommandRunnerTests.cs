@@ -4,7 +4,7 @@ using PerformanceTester.Reporting.IntegrationTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace PerformanceTester.Reporting.IntegrationTests;
+namespace PerformanceTester.Reporting.IntegrationTests.Commands;
 
 /// <summary>
 /// Runs real commands with the runner the detectors use for <c>lsblk</c> and PowerShell: what they print comes back,
