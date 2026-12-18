@@ -25,10 +25,11 @@ source "$SCRIPT_DIR/scripts/common.sh"
 
 CURRENT_PHASE="Startup"
 
-# Test configuration defaults
-EVENTS=20000
-DURATION="120s"
-NATIVE="--native"
+# Test configuration: defaults for a full benchmark, overridable from the environment for a quick check, e.g.
+#   EVENTS=1000 DURATION=10s ./run.sh        (NATIVE= builds the GraalVM services as JARs instead)
+EVENTS="${EVENTS:-20000}"
+DURATION="${DURATION:-120s}"
+NATIVE="${NATIVE---native}"
 
 # Generate timestamp for results folder
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
@@ -54,7 +55,7 @@ main() {
     log_info "Configuration:"
     log_info "  Events: $EVENTS"
     log_info "  Duration: $DURATION"
-    log_info "  Mode: Native builds"
+    if [[ -n "$NATIVE" ]]; then log_info "  Mode: Native builds"; else log_info "  Mode: JAR builds"; fi
     log_info "  Results: $RESULTS_FOLDER"
     log_info "  Log file: $RUN_LOG"
     echo ""
@@ -93,7 +94,7 @@ main() {
     CURRENT_PHASE="Performance Testing"
     log_section "Phase 3: $CURRENT_PHASE"
     log_info "Running run-all-tests.sh..."
-    if ./scripts/tools/testing/run-all-tests.sh --events "$EVENTS" --duration "$DURATION" $NATIVE --results-folder "$RESULTS_FOLDER"; then
+    if ./scripts/tools/testing/run-all-tests.sh --events "$EVENTS" --duration "$DURATION" ${NATIVE:+"$NATIVE"} --results-folder "$RESULTS_FOLDER"; then
         log_success "Performance tests completed successfully"
     else
         log_error "Performance tests failed"
