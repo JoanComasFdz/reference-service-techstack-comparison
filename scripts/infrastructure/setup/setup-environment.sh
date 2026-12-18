@@ -5,7 +5,8 @@
 #
 # Installs mise and every tool the project needs: the versions are in .mise.toml
 # (Maven, Go, Rust, .NET 7-11, Bun, Python, k6), plus the GraalVM JDKs 21 and 25
-# (install-graalvm.sh) and the Python reference service's packages.
+# (install-graalvm.sh) and the Python reference service's packages. Runs on
+# Ubuntu/Debian (prerequisites through apt) and macOS (the Xcode Command Line Tools).
 #
 # Usage: scripts/infrastructure/setup/setup-environment.sh [OPTIONS]
 #   --non-interactive    Skip prompts, install everything
@@ -53,7 +54,13 @@ step() {
     fi
 }
 
+is_macos() { [[ "$(uname -s)" == "Darwin" ]]; }
+
 check_os() {
+    if is_macos; then
+        log "Detected OS: macOS $(sw_vers -productVersion 2>/dev/null) ($(uname -m))"
+        return
+    fi
     # shellcheck source=/dev/null
     source /etc/os-release 2>/dev/null || { log_error "Cannot detect the OS; this script is for Ubuntu/Debian"; exit 1; }
     if [[ "$ID" != "ubuntu" && "$ID" != "debian" ]]; then
@@ -64,9 +71,26 @@ check_os() {
 }
 
 install_prerequisites() {
+    if is_macos; then
+        install_macos_prerequisites
+        return
+    fi
     sudo apt-get update >> "$LOG_FILE" 2>&1 &&
         sudo apt-get install -y build-essential curl wget unzip zip ca-certificates zlib1g-dev git pkg-config libssl-dev \
             >> "$LOG_FILE" 2>&1
+}
+
+# The Xcode Command Line Tools: clang, the linker and the macOS SDK for the native builds (.NET Native AOT, GraalVM
+# native-image, Rust), and git and make. curl, tar, unzip and lsof come with macOS.
+install_macos_prerequisites() {
+    if xcode-select -p >/dev/null 2>&1; then
+        log_info "Xcode Command Line Tools: $(xcode-select -p)"
+        return 0
+    fi
+    log_warn "The Xcode Command Line Tools are not installed: opening their installer"
+    xcode-select --install >> "$LOG_FILE" 2>&1 || true
+    log_error "Finish the installation in the window that opened, then run this script again"
+    return 1
 }
 
 install_mise() {
@@ -82,9 +106,18 @@ install_mise() {
     fi
 
     # New shells activate mise (adds ~/.local/bin to PATH and `mise activate`)
-    configure_shell_file "$HOME/.bashrc" "bash"
-    if [[ -f "$HOME/.zshrc" ]]; then
+    if is_macos; then
+        # zsh is macOS's default shell. Its terminals open bash as a login shell, which reads ~/.bash_profile
+        # (not ~/.bashrc): that one is configured when it exists, so a ~/.profile isn't shadowed by a new one.
         configure_shell_file "$HOME/.zshrc" "zsh"
+        if [[ -f "$HOME/.bash_profile" ]]; then
+            configure_shell_file "$HOME/.bash_profile" "bash"
+        fi
+    else
+        configure_shell_file "$HOME/.bashrc" "bash"
+        if [[ -f "$HOME/.zshrc" ]]; then
+            configure_shell_file "$HOME/.zshrc" "zsh"
+        fi
     fi
 
     eval "$(mise activate bash)"
@@ -122,7 +155,7 @@ print_summary() {
 
     log_success "Everything is installed."
     local config_file
-    config_file=$(get_shell_config_file "$(detect_shell)") || config_file="$HOME/.bashrc"
+    config_file=$(get_shell_config_file "$(detect_shell)") || config_file=$(get_shell_config_file bash)
     cat <<EOF
 
 Next steps:

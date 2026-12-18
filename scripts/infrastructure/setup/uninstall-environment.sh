@@ -68,13 +68,16 @@ uninstall_mise() {
     confirm "Remove mise and every tool it installed (Java, Maven, Go, Rust, .NET, Bun, Python, k6)?" || return 0
 
     rm -rf "$HOME/.local/bin/mise" "$HOME/.local/share/mise" "$HOME/.config/mise" "$HOME/.cache/mise"
+    [[ "$(uname -s)" == "Darwin" ]] && rm -rf "$HOME/Library/Caches/mise"  # mise's cache on macOS
 
-    # The activation configure_shell_file (common.sh) added; its PATH lines are left alone, as other tools may use them
-    local config
-    for config in "$HOME/.bashrc" "$HOME/.zshrc"; do
+    # The activation configure_shell_file (common.sh) added; its PATH lines are left alone, as other tools may use them.
+    # Written through the backup rather than with sed -i, whose syntax differs between GNU and macOS's BSD sed.
+    local config configs=("$HOME/.bashrc" "$HOME/.zshrc")
+    [[ "$(uname -s)" == "Darwin" ]] && configs+=("$HOME/.bash_profile")
+    for config in "${configs[@]}"; do
         if [[ -f "$config" ]]; then
             cp "$config" "$config.before-uninstall"
-            sed -i -e '/^# mise - polyglot tool version manager$/d' -e '/mise activate/d' "$config"
+            sed -e '/^# mise - polyglot tool version manager$/d' -e '/mise activate/d' "$config.before-uninstall" > "$config"
             log_info "Removed the mise activation from $config (backup: $config.before-uninstall)"
         fi
     done
@@ -109,6 +112,7 @@ main() {
     remove_dir "$HOME/.m2/repository" "the Maven cache"
     remove_dir "$HOME/.nuget/packages" "the NuGet cache"
     remove_dir "$HOME/.cache/go-build" "the Go build cache"
+    remove_dir "$HOME/Library/Caches/go-build" "the Go build cache"  # macOS
     remove_dir "$HOME/go" "the Go packages directory"
 
     remove_docker_infrastructure

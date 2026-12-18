@@ -4,7 +4,8 @@
 #
 # Checks that every tool in .mise.toml is installed and runs, that the GraalVM
 # JDKs 21 and 25 (with native-image) and the Python service's packages are there,
-# and that Docker and its Compose v2 plugin work. Exits non-zero if a check fails.
+# on macOS that the Xcode Command Line Tools are, and that Docker and its Compose
+# v2 plugin work. Exits non-zero if a check fails.
 #
 # Usage: scripts/infrastructure/setup/verify-environment.sh
 ################################################################################
@@ -66,7 +67,11 @@ fi
 # The GraalVM JDKs are not in [tools] (install-graalvm.sh installs them): without one, mise exec would run the system java
 for java in 21 25; do
     if ! mise where "java@$java" &>/dev/null; then
-        fail "GraalVM JDK $java is not installed (run: scripts/infrastructure/setup/install-graalvm.sh)"
+        if [[ "$java" == 25 && "$(uname -s)-$(uname -m)" == "Darwin-x86_64" ]]; then
+            fail "GraalVM JDK 25 has no build for Intel Macs: the Java 25 services can't run here"
+        else
+            fail "GraalVM JDK $java is not installed (run: scripts/infrastructure/setup/install-graalvm.sh)"
+        fi
         continue
     fi
     check "Java $java" mise exec "java@$java" -- java -version
@@ -84,6 +89,11 @@ for major in 7 8 9 10 11; do
     sdk=$(awk '{print $1}' <<<"$sdks" | grep "^${major}\." | tail -1 || true)
     if [[ -n "$sdk" ]]; then pass ".NET SDK $major: $sdk"; else fail ".NET SDK $major is not installed"; fi
 done
+
+# The native builds' compiler and linker on macOS (on Linux: clang, or gcc, and zlib, from the system's packages)
+if [[ "$(uname -s)" == "Darwin" ]]; then
+    check "Xcode Command Line Tools" xcode-select -p
+fi
 
 check "Python" mise exec -- python --version
 check "Python service packages" mise exec -- python -c "import fastapi, uvicorn, psycopg, sqlalchemy, pika, setproctitle; print('fastapi, uvicorn, psycopg, sqlalchemy, pika, setproctitle')"
