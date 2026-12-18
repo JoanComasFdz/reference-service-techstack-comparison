@@ -228,8 +228,8 @@
   <path class="edge" d="M400,90 L438,90" marker-end="url(#arrow)"></path>
   <rect class="box-os" x="700" y="20" width="290" height="90" rx="8"></rect>
   <text x="845" y="46" text-anchor="middle">Operating system</text>
-  <text x="845" y="68" text-anchor="middle" class="small">active TCP listeners;</text>
-  <text x="845" y="84" text-anchor="middle" class="small">lsof, ss (Linux) or</text>
+  <text x="845" y="68" text-anchor="middle" class="small">active TCP listeners; lsof,</text>
+  <text x="845" y="84" text-anchor="middle" class="small">ss (Linux), lsof (macOS) or</text>
   <text x="845" y="100" text-anchor="middle" class="small">Get-NetTCPConnection (Windows)</text>
   <path id="p1" class="edge" d="M640,40 L698,40" marker-end="url(#arrow)"></path>
 
@@ -293,7 +293,7 @@
   <div class="slider"><label for="sd-timeout">Timeout</label><input type="range" id="sd-timeout" min="1" max="10" step="1" value="6"><span id="sd-timeout-v"></span></div>
   <div class="controls">
     <label for="sd-platform">Platform:</label>
-    <select id="sd-platform"><option value="linux">Linux</option><option value="windows">Windows</option></select>
+    <select id="sd-platform"><option value="linux">Linux</option><option value="macos">macOS</option><option value="windows">Windows</option></select>
     <label class="hint"><input type="checkbox" id="sd-lsof" checked> lsof installed</label>
     <button id="sd-go" class="primary">▶ FindProcessIdAsync</button>
   </div>
@@ -431,7 +431,7 @@ odd"name</textarea>
   <tr><td><code>QueueCleaner.cs</code></td><td><span class="pill shell">shell</span></td><td>Lists the queues and purges them in parallel, over HTTP.</td></tr>
   <tr><td><code>ClearDatabaseError.cs</code></td><td><span class="pill data">data</span></td><td>Union: why clearing failed, with <code>Describe()</code>.</td></tr>
   <tr><td><code>ProcessFinding/ListeningProcessQuery.cs</code></td><td><span class="pill pure">pure</span></td><td>Union of the commands (<code>lsof</code>, <code>ss</code>, <code>Get-NetTCPConnection</code>): which to run per platform, their arguments, and <code>ParseOutput</code>.</td></tr>
-  <tr><td><code>ProcessFinding/SupportedPlatform.cs</code>, <code>CommandOutput.cs</code></td><td><span class="pill data">data</span></td><td>Linux or Windows (detected once by <code>AddInfrastructure</code>); a command's exit code and output.</td></tr>
+  <tr><td><code>ProcessFinding/SupportedPlatform.cs</code>, <code>CommandOutput.cs</code></td><td><span class="pill data">data</span></td><td>Linux, macOS or Windows (detected once by <code>AddInfrastructure</code>); a command's exit code and output.</td></tr>
   <tr><td><code>Database/TruncateStatement.cs</code></td><td><span class="pill pure">pure</span></td><td>The table query; the <code>TRUNCATE … CASCADE</code> with quoted names.</td></tr>
   <tr><td><code>Queues/ManagementApi.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>The API's address, credentials and vhost from the connection string; its URLs and auth header.</td></tr>
   <tr><td><code>Queues/PurgeSummary.cs</code>, <code>QueuePurge.cs</code>, <code>QueueInfo.cs</code></td><td><span class="pill pure">pure</span> <span class="pill data">data</span></td><td>The result of purging every queue; one queue's outcome; a queue as the API lists it.</td></tr>
@@ -509,9 +509,10 @@ odd"name</textarea>
   $("sd-timeout-v").textContent = `${$("sd-timeout").value} s`;
   function renderFlow() {
     const windows = $("sd-platform").value === "windows";
+    const noSs = windows || $("sd-platform").value === "macos";
     $("sd-n-q1").textContent = windows ? "Get-NetTCPConnection -LocalPort 8094" : "lsof -ti :8094";
-    $("sd-n-q2").style.display = windows ? "none" : "";
-    $("sd-n-q2").previousElementSibling.style.display = windows ? "none" : "";
+    $("sd-n-q2").style.display = noSs ? "none" : "";
+    $("sd-n-q2").previousElementSibling.style.display = noSs ? "none" : "";
     $("sd-lsof").parentElement.style.display = windows ? "none" : "";
   }
   $("sd-platform").addEventListener("change", renderFlow);
@@ -529,6 +530,7 @@ odd"name</textarea>
     log.innerHTML = "";
     $("sd-out").innerHTML = "";
     const windows = $("sd-platform").value === "windows";
+    const macos = $("sd-platform").value === "macos";
     const lsofInstalled = $("sd-lsof").checked;
     const startsAt = +$("sd-start").value;
     const timeout = +$("sd-timeout").value;
@@ -547,7 +549,9 @@ odd"name</textarea>
         write(log, "muted", `           Failure("Port 8094 is not listening yet")`);
       } else {
         $("sd-n-port").classList.add("ok");
-        const queries = windows ? [["sd-n-q1", "Get-NetTCPConnection", true]] : [["sd-n-q1", "lsof", lsofInstalled], ["sd-n-q2", "ss", true]];
+        const queries = windows ? [["sd-n-q1", "Get-NetTCPConnection", true]]
+          : macos ? [["sd-n-q1", "lsof", lsofInstalled]]
+          : [["sd-n-q1", "lsof", lsofInstalled], ["sd-n-q2", "ss", true]];
         for (const [node, name, installed] of queries) {
           $(node).classList.add("active");
           await sleep(250);
