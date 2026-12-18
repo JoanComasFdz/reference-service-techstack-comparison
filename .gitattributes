@@ -28,6 +28,7 @@ Makefile text eol=lf
 *.jpg binary
 *.jpeg binary
 *.gif binary
+*.webp binary
 *.ico binary
 *.jar binary
 *.zip binary

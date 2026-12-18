@@ -2,7 +2,12 @@
 
 Collects the CPU and memory usage of the RabbitMQ and PostgreSQL containers while the event test runs, from the stats Docker pushes.
 
-For an animated walkthrough of the lifecycle, the reconnect state machine, one step of the loop, the CPU formula and the backoff, open [how-it-works.html](how-it-works.html) in a browser.
+<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/DockerMonitoring/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
+  <img alt="The big picture of DockerMonitoring, from its how-it-works page" src="how-it-works-preview-light.webp">
+</picture></a>
+
+[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/DockerMonitoring/) of the lifecycle, the reconnect state machine, one step of the loop, the CPU formula and the backoff. Its source is [how-it-works.html](how-it-works.html).
 
 ## Usage
 

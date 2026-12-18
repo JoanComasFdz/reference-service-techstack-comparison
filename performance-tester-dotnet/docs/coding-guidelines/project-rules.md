@@ -184,3 +184,4 @@ Code reads top to bottom. An argument that builds or computes something has to b
 - **It matches the code.** A change to a slice's behaviour or structure updates its page in the same PR.
 - **One self-contained file:** no external scripts, styles, fonts or CDNs. It works in light and dark mode and respects `prefers-reduced-motion`.
 - **Check it in a browser** before committing: no console errors, every control works, nothing overlaps.
+- **It is published, with a preview.** A push to `main` publishes every page to [GitHub Pages](https://joancomasfdz.github.io/reference-service-techstack-comparison/) (`.github/workflows/how-it-works-pages.yml`), at `/<Slice>/`. The README shows the page's first diagram near its top, as `how-it-works-preview-light.webp` and `how-it-works-preview-dark.webp` next to the page, linked to the published page. When that diagram changes, regenerate them: `node scripts/tools/docs/generate-previews.js <Slice>` from the repository root.

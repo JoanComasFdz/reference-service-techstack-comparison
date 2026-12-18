@@ -2,7 +2,12 @@
 
 The `performance-tester` command line: `test` runs a performance test against one service, `compare` writes one comparison of every test run in a results folder. This README is the reference for its commands, options, configuration and exit codes.
 
-For an animated walkthrough of what happens when you type a command, how the options are parsed, how the progress line stays at the bottom while the log scrolls, and how each command ends, open [how-it-works.html](how-it-works.html) in a browser.
+<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/Cli/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
+  <img alt="The big picture of the CLI, from its how-it-works page" src="how-it-works-preview-light.webp">
+</picture></a>
+
+[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/Cli/) of what happens when you type a command, how the options are parsed, how the progress line stays at the bottom while the log scrolls, and how each command ends. Its source is [how-it-works.html](how-it-works.html).
 
 ## Usage
 

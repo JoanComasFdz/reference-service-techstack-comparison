@@ -2,7 +2,12 @@
 
 Loads the service's `GET /kpi` endpoint with [k6](https://grafana.com/docs/k6/latest/) for a set duration, and measures how many requests were made, how many failed, how long they took and how fast they went.
 
-For an animated walkthrough of a run, the output reader, the summary and the k6 exit codes, open [how-it-works.html](how-it-works.html) in a browser.
+<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/ApiLoadTesting/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
+  <img alt="The big picture of ApiLoadTesting, from its how-it-works page" src="how-it-works-preview-light.webp">
+</picture></a>
+
+[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/ApiLoadTesting/) of a run, the output reader, the summary and the k6 exit codes. Its source is [how-it-works.html](how-it-works.html).
 
 ## Usage
 
