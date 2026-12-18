@@ -246,8 +246,11 @@ def start_rabbitmq_consumer() -> None:
 
 
 @app.get("/kpi")
-async def get_kpi() -> dict[str, Any]:
-    """Get the latest instrument status from database using SQLAlchemy"""
+def get_kpi() -> dict[str, Any]:
+    """Get the latest instrument status from database using SQLAlchemy.
+
+    A plain def: SQLAlchemy's calls block, so FastAPI runs it in its thread pool instead of on the event loop.
+    """
     with SessionLocal() as db:
         status = db.query(InstrumentStatus).order_by(
             InstrumentStatus.timestamp.desc()
