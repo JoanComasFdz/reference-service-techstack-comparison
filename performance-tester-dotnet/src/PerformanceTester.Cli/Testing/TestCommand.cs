@@ -42,10 +42,11 @@ internal sealed class TestCommand : Command
         Description = "Service port to test (1-65535)"
     };
 
+    // Required, with no default: no database name fits every service. Checked with the other options, so a missing
+    // one is rejected like an invalid one.
     private readonly System.CommandLine.Option<string> _database = new("--database", "-b")
     {
-        DefaultValueFactory = _ => "defaultdb",
-        Description = "PostgreSQL database name for the service"
+        Description = "PostgreSQL database name for the service (required, e.g. go_db)"
     };
 
     private readonly System.CommandLine.Option<string> _resultsFolder = new("--results-folder", "-r")
@@ -139,7 +140,7 @@ internal sealed class TestCommand : Command
         var apiDuration = Text(parseResult, _apiDuration);
         var apiWorkers = parseResult.GetValue(_apiWorkers);
         var port = parseResult.GetValue(_port);
-        var database = Text(parseResult, _database);
+        var database = OptionalText(parseResult, _database);
         var resultsFolder = Text(parseResult, _resultsFolder);
         var warmupEvents = parseResult.GetValue(_warmupEvents);
         var warmupApiCalls = parseResult.GetValue(_warmupApiCalls);

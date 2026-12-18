@@ -27,7 +27,7 @@ dotnet run --project src/PerformanceTester.Cli -- test --help
 | `-d, --api-duration` | `30s` | `<number><unit>`, unit `s`, `m` or `h` |
 | `-w, --api-workers` | `1` | 1–1000 |
 | `-p, --port` | `8080` | 1–65535 |
-| `-b, --database` | `defaultdb` | not empty. The default doesn't exist: always pass the service's database |
+| `-b, --database` | none: required | not empty; the service's database, as in `scripts/infrastructure/create-databases.sql`. Without it the command is rejected |
 | `-r, --results-folder` | `./test-results` | not empty; created if missing |
 | `--warmup-events` | `200` | 0–10000 |
 | `--warmup-api-calls` | `10` | 0–1000 |

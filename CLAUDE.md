@@ -19,7 +19,7 @@
 
 ## Gotchas
 
-- Always pass `--database` to the tester's `test` command: its default, `defaultdb`, doesn't exist. Each service's database is listed in `scripts/infrastructure/create-databases.sql` (Quarkus: `java21quarkus_db`, not `java21quarkusgraal_db`).
+- The tester's `test` command requires `--database`, the service's database, as listed in `scripts/infrastructure/create-databases.sql` (Quarkus: `java21quarkus_db`, not `java21quarkusgraal_db`).
 - Run Maven through the matching JDK, `mise exec java@21 -- mvn ...` or `java@25`: the `java` on PATH is not GraalVM, and a Java 21 service built with Java 25 fails ("Java 25 (69) is not supported by Byte Buddy").
 - A Java service needs its events library installed first, with the same JDK: `mise exec java@21 -- mvn -q clean install` in `implementations/java21.events` (and `java25.events` for Java 25). The .NET events libraries build through their `ProjectReference`.
 - `run.sh`, `setup-environment.sh` and `uninstall-environment.sh` install or remove tools and edit `~/.bashrc` / `~/.zshrc`; ask before running them.

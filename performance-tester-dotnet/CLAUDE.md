@@ -9,7 +9,7 @@ Run from `performance-tester-dotnet/`. There is no solution file here: a bare `d
 - See integration test logs: add `--logger "console;verbosity=detailed"`
 - Formatting check, as CI runs it: `dotnet format src/PerformanceTester.sln --verify-no-changes`
 - End-to-end CLI tests (Docker running, k6 installed): `dotnet test src/PerformanceTester.Cli.E2E`
-- Run the CLI: `dotnet run --project src/PerformanceTester.Cli -- test --port 8094` or `-- compare --folder <dir>`
+- Run the CLI: `dotnet run --project src/PerformanceTester.Cli -- test --port 8094 --database go_db` or `-- compare --folder <dir>`
 
 ## Conventions
 

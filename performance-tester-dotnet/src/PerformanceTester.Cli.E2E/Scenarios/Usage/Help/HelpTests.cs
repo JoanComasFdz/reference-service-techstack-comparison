@@ -61,7 +61,6 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
         var apiDuration = new Option.ApiDuration(TimeSpan.FromSeconds(30));
         var apiWorkers = new Option.ApiWorkers(1);
         var port = new Option.Port(8080);
-        var database = new Option.Database("defaultdb");
         var resultsFolder = new Option.ResultsFolder("./test-results");
         var warmupEvents = new Option.WarmupEvents(200);
         var warmupApiCalls = new Option.WarmupApiCalls(10);
@@ -73,7 +72,6 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
             apiDuration,
             apiWorkers,
             port,
-            database,
             resultsFolder,
             warmupEvents,
             warmupApiCalls,

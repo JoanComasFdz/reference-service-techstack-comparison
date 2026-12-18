@@ -179,7 +179,7 @@
 <h2>Type a command line</h2>
 <p>
   The <code>test</code> command checks everything before it starts anything: the configuration first, then each option
-  in turn, and the first value it can't use is the only thing it prints. Type a command line (or pick an example) and
+  in turn (a missing <code>--database</code>, which has no default, last), and the first value it can't use is the only thing it prints. Type a command line (or pick an example) and
   see what <code>TestOptions.Parse</code> makes of it, and what the CLI would print before the run starts.
 </p>
 <div class="panel">
@@ -197,7 +197,8 @@
     <button class="cl-example" data-line="test --events abc">not a number</button>
     <button class="cl-example" data-line="test --events -1 --port 0">two mistakes</button>
     <button class="cl-example" data-line="test --warmup-events 20000">too many warmup events</button>
-    <button class="cl-example" data-line="test --rabbitmq-container my-rabbit -d 2m --inactivity-timeout 90s">containers and timeouts</button>
+    <button class="cl-example" data-line="test --port 8094">no database</button>
+    <button class="cl-example" data-line="test -b go_db --rabbitmq-container my-rabbit -d 2m --inactivity-timeout 90s">containers and timeouts</button>
     <button class="cl-example" data-line="compare --folder ./results">compare</button>
   </div>
   <div class="grid2">
@@ -609,7 +610,7 @@
     { name: "--api-duration", alias: "-d", type: "string", def: "30s" },
     { name: "--api-workers", alias: "-w", type: "int", def: 1 },
     { name: "--port", alias: "-p", type: "int", def: 8080 },
-    { name: "--database", alias: "-b", type: "string", def: "defaultdb" },
+    { name: "--database", alias: "-b", type: "string", def: null },
     { name: "--results-folder", alias: "-r", type: "string", def: "./test-results" },
     { name: "--warmup-events", type: "int", def: 200 },
     { name: "--warmup-api-calls", type: "int", def: 10 },
@@ -685,13 +686,13 @@
       ["port", () => v["--port"] >= 1 && v["--port"] <= 65535 ? { value: v["--port"] } : { error: "Port must be between 1 and 65535 (got: " + v["--port"] + ")" }],
       ["warmupEvents", () => between(v["--warmup-events"], 0, 10000, "Warmup event count")],
       ["warmupApiCalls", () => between(v["--warmup-api-calls"], 0, 1000, "Warmup API call count")],
-      ["database", () => nonEmpty(v["--database"], "Database name")],
       ["inactivity", () => duration(v["--inactivity-timeout"], "inactivity timeout")],
       ["warmupInactivity", () => duration(v["--warmup-inactivity-timeout"], "inactivity timeout")],
       ["resultsFolder", () => nonEmpty(v["--results-folder"], "Results folder")],
       ["rabbitMq", () => v["--rabbitmq-container"] === null ? { value: "performancetest-rabbitmq (configuration)" } : nonEmpty(v["--rabbitmq-container"], "RabbitMQ container name")],
       ["postgres", () => v["--postgres-container"] === null ? { value: "performancetest-postgres (configuration)" } : nonEmpty(v["--postgres-container"], "PostgreSQL container name")],
       ["maxFailures", () => nonNegative(v["--max-api-failures"], "Max consecutive API failures")],
+      ["database", () => v["--database"] === null ? { error: "--database is required: the PostgreSQL database of the service under test (for example go_db)" } : nonEmpty(v["--database"], "Database name")],
     ];
     const parsed = {};
     for (const [key, step] of steps) {

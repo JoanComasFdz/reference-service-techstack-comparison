@@ -13,9 +13,12 @@ namespace PerformanceTester.Cli.Testing;
 /// </summary>
 internal static class TestOptions
 {
+    private const string DatabaseRequired = "--database is required: the PostgreSQL database of the service under test (for example go_db)";
+
     /// <summary>
     /// The configuration first, then each option in turn, into its value object; the first that isn't valid is the
-    /// failure, and why. A container option that wasn't typed takes the configuration's container.
+    /// failure, and why. A container option that wasn't typed takes the configuration's container; a database that
+    /// wasn't typed is a failure, checked last.
     /// </summary>
     public static Result<TestRequest, string> Parse(Result<AppConfiguration, string> configuration, TestOptionValues typed) =>
         from app in configuration.MapError(reason => $"Configuration error: {reason}")
@@ -29,7 +32,6 @@ internal static class TestOptions
         from servicePort in Port.Parse(typed.Port)
         from warmupEvents in WarmupEventsCount.Parse(typed.WarmupEvents)
         from warmupApiCalls in WarmupApiCallsCount.Parse(typed.WarmupApiCalls)
-        from databaseName in DatabaseName.Parse(typed.Database)
         from inactivityTimeout in InactivityTimeout.Parse(typed.InactivityTimeout)
         from warmupInactivityTimeout in InactivityTimeout.Parse(typed.WarmupInactivityTimeout)
         from resultsFolder in ResultsOutputFolder.Parse(typed.ResultsFolder)
@@ -40,6 +42,9 @@ internal static class TestOptions
             some => PostgresContainerName.Parse(some.Value),
             none => new Result<PostgresContainerName, string>.Success(app.PostgresContainerName))
         from maxConsecutiveApiFailures in MaxConsecutiveFailures.Parse(typed.MaxApiFailures)
+        from databaseName in typed.Database.Match(
+            some => DatabaseName.Parse(some.Value),
+            none => new Result<DatabaseName, string>.Failure(DatabaseRequired))
         select new TestConfiguration(
             eventCount,
             apiDuration,
