@@ -1,0 +1,1024 @@
+{
+  "test_date": "2026-12-18 22:16:21",
+  "container_info": {
+    "name": "performancetest-postgres",
+    "id": "55fbbe3a755a"
+  },
+  "samples": [
+    {
+      "timestamp": "2026-12-18T22:16:32.961984",
+      "elapsed_seconds": 11.533,
+      "cpu_percent": 0.45,
+      "memory_mb": 502.38
+    },
+    {
+      "timestamp": "2026-12-18T22:16:33.964812",
+      "elapsed_seconds": 12.535,
+      "cpu_percent": 11.19,
+      "memory_mb": 502.63
+    },
+    {
+      "timestamp": "2026-12-18T22:16:34.971127",
+      "elapsed_seconds": 13.542,
+      "cpu_percent": 16.65,
+      "memory_mb": 503.24
+    },
+    {
+      "timestamp": "2026-12-18T22:16:35.974998",
+      "elapsed_seconds": 14.546,
+      "cpu_percent": 12.53,
+      "memory_mb": 503.18
+    },
+    {
+      "timestamp": "2026-12-18T22:16:36.978144",
+      "elapsed_seconds": 15.549,
+      "cpu_percent": 11.96,
+      "memory_mb": 503.29
+    },
+    {
+      "timestamp": "2026-12-18T22:16:37.982229",
+      "elapsed_seconds": 16.553,
+      "cpu_percent": 11.73,
+      "memory_mb": 503.29
+    },
+    {
+      "timestamp": "2026-12-18T22:16:38.985615",
+      "elapsed_seconds": 17.556,
+      "cpu_percent": 12.25,
+      "memory_mb": 503.54
+    },
+    {
+      "timestamp": "2026-12-18T22:16:39.989578",
+      "elapsed_seconds": 18.56,
+      "cpu_percent": 10.78,
+      "memory_mb": 503.54
+    },
+    {
+      "timestamp": "2026-12-18T22:16:40.994056",
+      "elapsed_seconds": 19.565,
+      "cpu_percent": 12.76,
+      "memory_mb": 503.34
+    },
+    {
+      "timestamp": "2026-12-18T22:16:41.997237",
+      "elapsed_seconds": 20.568,
+      "cpu_percent": 11.26,
+      "memory_mb": 503.59
+    },
+    {
+      "timestamp": "2026-12-18T22:16:43.002124",
+      "elapsed_seconds": 21.573,
+      "cpu_percent": 9.25,
+      "memory_mb": 503.95
+    },
+    {
+      "timestamp": "2026-12-18T22:16:44.005821",
+      "elapsed_seconds": 22.576,
+      "cpu_percent": 11.92,
+      "memory_mb": 503.95
+    },
+    {
+      "timestamp": "2026-12-18T22:16:45.009913",
+      "elapsed_seconds": 23.58,
+      "cpu_percent": 16.83,
+      "memory_mb": 504.29
+    },
+    {
+      "timestamp": "2026-12-18T22:16:46.013644",
+      "elapsed_seconds": 24.584,
+      "cpu_percent": 12.39,
+      "memory_mb": 504.14
+    },
+    {
+      "timestamp": "2026-12-18T22:16:47.019626",
+      "elapsed_seconds": 25.59,
+      "cpu_percent": 11.78,
+      "memory_mb": 504.11
+    },
+    {
+      "timestamp": "2026-12-18T22:16:48.023055",
+      "elapsed_seconds": 26.594,
+      "cpu_percent": 10.96,
+      "memory_mb": 504.1
+    },
+    {
+      "timestamp": "2026-12-18T22:16:49.026922",
+      "elapsed_seconds": 27.597,
+      "cpu_percent": 12.66,
+      "memory_mb": 504.1
+    },
+    {
+      "timestamp": "2026-12-18T22:16:50.031025",
+      "elapsed_seconds": 28.602,
+      "cpu_percent": 11.92,
+      "memory_mb": 504.05
+    },
+    {
+      "timestamp": "2026-12-18T22:16:51.034980",
+      "elapsed_seconds": 29.605,
+      "cpu_percent": 12.31,
+      "memory_mb": 504.28
+    },
+    {
+      "timestamp": "2026-12-18T22:16:52.037751",
+      "elapsed_seconds": 30.608,
+      "cpu_percent": 12.02,
+      "memory_mb": 504.28
+    },
+    {
+      "timestamp": "2026-12-18T22:16:53.042328",
+      "elapsed_seconds": 31.613,
+      "cpu_percent": 12.29,
+      "memory_mb": 504.28
+    },
+    {
+      "timestamp": "2026-12-18T22:16:54.046177",
+      "elapsed_seconds": 32.617,
+      "cpu_percent": 11.59,
+      "memory_mb": 504.44
+    },
+    {
+      "timestamp": "2026-12-18T22:16:55.048405",
+      "elapsed_seconds": 33.619,
+      "cpu_percent": 16.48,
+      "memory_mb": 504.89
+    },
+    {
+      "timestamp": "2026-12-18T22:16:56.053145",
+      "elapsed_seconds": 34.624,
+      "cpu_percent": 12.47,
+      "memory_mb": 504.82
+    },
+    {
+      "timestamp": "2026-12-18T22:16:57.056134",
+      "elapsed_seconds": 35.627,
+      "cpu_percent": 12.65,
+      "memory_mb": 504.62
+    },
+    {
+      "timestamp": "2026-12-18T22:16:58.059683",
+      "elapsed_seconds": 36.63,
+      "cpu_percent": 11.67,
+      "memory_mb": 505.15
+    },
+    {
+      "timestamp": "2026-12-18T22:16:59.064209",
+      "elapsed_seconds": 37.635,
+      "cpu_percent": 12.18,
+      "memory_mb": 505.15
+    },
+    {
+      "timestamp": "2026-12-18T22:17:00.067811",
+      "elapsed_seconds": 38.638,
+      "cpu_percent": 11.21,
+      "memory_mb": 505.15
+    },
+    {
+      "timestamp": "2026-12-18T22:17:01.071386",
+      "elapsed_seconds": 39.642,
+      "cpu_percent": 12.47,
+      "memory_mb": 505.29
+    },
+    {
+      "timestamp": "2026-12-18T22:17:02.075293",
+      "elapsed_seconds": 40.646,
+      "cpu_percent": 12.05,
+      "memory_mb": 505.62
+    },
+    {
+      "timestamp": "2026-12-18T22:17:03.079081",
+      "elapsed_seconds": 41.65,
+      "cpu_percent": 11.96,
+      "memory_mb": 505.11
+    },
+    {
+      "timestamp": "2026-12-18T22:17:04.084333",
+      "elapsed_seconds": 42.655,
+      "cpu_percent": 12.04,
+      "memory_mb": 504.91
+    },
+    {
+      "timestamp": "2026-12-18T22:17:05.087731",
+      "elapsed_seconds": 43.658,
+      "cpu_percent": 17.12,
+      "memory_mb": 505.88
+    },
+    {
+      "timestamp": "2026-12-18T22:17:06.092104",
+      "elapsed_seconds": 44.663,
+      "cpu_percent": 12.24,
+      "memory_mb": 505.7
+    },
+    {
+      "timestamp": "2026-12-18T22:17:07.096113",
+      "elapsed_seconds": 45.667,
+      "cpu_percent": 12.62,
+      "memory_mb": 505.83
+    },
+    {
+      "timestamp": "2026-12-18T22:17:08.100332",
+      "elapsed_seconds": 46.671,
+      "cpu_percent": 11.26,
+      "memory_mb": 505.82
+    },
+    {
+      "timestamp": "2026-12-18T22:17:09.104581",
+      "elapsed_seconds": 47.675,
+      "cpu_percent": 12.22,
+      "memory_mb": 505.81
+    },
+    {
+      "timestamp": "2026-12-18T22:17:10.107597",
+      "elapsed_seconds": 48.678,
+      "cpu_percent": 11.89,
+      "memory_mb": 505.81
+    },
+    {
+      "timestamp": "2026-12-18T22:17:11.112082",
+      "elapsed_seconds": 49.683,
+      "cpu_percent": 12.57,
+      "memory_mb": 505.78
+    },
+    {
+      "timestamp": "2026-12-18T22:17:12.115827",
+      "elapsed_seconds": 50.686,
+      "cpu_percent": 12.01,
+      "memory_mb": 505.73
+    },
+    {
+      "timestamp": "2026-12-18T22:17:13.119613",
+      "elapsed_seconds": 51.69,
+      "cpu_percent": 11.09,
+      "memory_mb": 505.73
+    },
+    {
+      "timestamp": "2026-12-18T22:17:14.123562",
+      "elapsed_seconds": 52.694,
+      "cpu_percent": 12.25,
+      "memory_mb": 505.51
+    },
+    {
+      "timestamp": "2026-12-18T22:17:15.126012",
+      "elapsed_seconds": 53.697,
+      "cpu_percent": 18.97,
+      "memory_mb": 506.58
+    },
+    {
+      "timestamp": "2026-12-18T22:17:16.133315",
+      "elapsed_seconds": 54.704,
+      "cpu_percent": 10.71,
+      "memory_mb": 506.61
+    },
+    {
+      "timestamp": "2026-12-18T22:17:17.136279",
+      "elapsed_seconds": 55.707,
+      "cpu_percent": 17.67,
+      "memory_mb": 506.6
+    },
+    {
+      "timestamp": "2026-12-18T22:17:18.141289",
+      "elapsed_seconds": 56.712,
+      "cpu_percent": 19.88,
+      "memory_mb": 506.6
+    },
+    {
+      "timestamp": "2026-12-18T22:17:19.147219",
+      "elapsed_seconds": 57.718,
+      "cpu_percent": 19.71,
+      "memory_mb": 506.6
+    },
+    {
+      "timestamp": "2026-12-18T22:17:20.151009",
+      "elapsed_seconds": 58.722,
+      "cpu_percent": 24.74,
+      "memory_mb": 506.41
+    },
+    {
+      "timestamp": "2026-12-18T22:17:21.155152",
+      "elapsed_seconds": 59.726,
+      "cpu_percent": 21.31,
+      "memory_mb": 506.41
+    },
+    {
+      "timestamp": "2026-12-18T22:17:22.158742",
+      "elapsed_seconds": 60.729,
+      "cpu_percent": 19.88,
+      "memory_mb": 506.41
+    },
+    {
+      "timestamp": "2026-12-18T22:17:23.163264",
+      "elapsed_seconds": 61.734,
+      "cpu_percent": 20.03,
+      "memory_mb": 506.41
+    },
+    {
+      "timestamp": "2026-12-18T22:17:24.166855",
+      "elapsed_seconds": 62.737,
+      "cpu_percent": 21.16,
+      "memory_mb": 506.47
+    },
+    {
+      "timestamp": "2026-12-18T22:17:25.170506",
+      "elapsed_seconds": 63.741,
+      "cpu_percent": 25.01,
+      "memory_mb": 507.14
+    },
+    {
+      "timestamp": "2026-12-18T22:17:26.174218",
+      "elapsed_seconds": 64.745,
+      "cpu_percent": 18.49,
+      "memory_mb": 506.28
+    },
+    {
+      "timestamp": "2026-12-18T22:17:27.178852",
+      "elapsed_seconds": 65.749,
+      "cpu_percent": 17.8,
+      "memory_mb": 506.28
+    },
+    {
+      "timestamp": "2026-12-18T22:17:28.182227",
+      "elapsed_seconds": 66.753,
+      "cpu_percent": 20.84,
+      "memory_mb": 506.23
+    },
+    {
+      "timestamp": "2026-12-18T22:17:29.186424",
+      "elapsed_seconds": 67.757,
+      "cpu_percent": 19.84,
+      "memory_mb": 506.23
+    },
+    {
+      "timestamp": "2026-12-18T22:17:30.190203",
+      "elapsed_seconds": 68.761,
+      "cpu_percent": 19.4,
+      "memory_mb": 506.2
+    },
+    {
+      "timestamp": "2026-12-18T22:17:31.194316",
+      "elapsed_seconds": 69.765,
+      "cpu_percent": 19.75,
+      "memory_mb": 506.2
+    },
+    {
+      "timestamp": "2026-12-18T22:17:32.197361",
+      "elapsed_seconds": 70.768,
+      "cpu_percent": 19.7,
+      "memory_mb": 506.5
+    },
+    {
+      "timestamp": "2026-12-18T22:17:33.201401",
+      "elapsed_seconds": 71.772,
+      "cpu_percent": 20.45,
+      "memory_mb": 506.4
+    },
+    {
+      "timestamp": "2026-12-18T22:17:34.205955",
+      "elapsed_seconds": 72.776,
+      "cpu_percent": 20.13,
+      "memory_mb": 506.4
+    },
+    {
+      "timestamp": "2026-12-18T22:17:35.211079",
+      "elapsed_seconds": 73.782,
+      "cpu_percent": 25.3,
+      "memory_mb": 506.71
+    },
+    {
+      "timestamp": "2026-12-18T22:17:36.214199",
+      "elapsed_seconds": 74.785,
+      "cpu_percent": 20.18,
+      "memory_mb": 506.18
+    },
+    {
+      "timestamp": "2026-12-18T22:17:37.219953",
+      "elapsed_seconds": 75.79,
+      "cpu_percent": 17.3,
+      "memory_mb": 506.34
+    },
+    {
+      "timestamp": "2026-12-18T22:17:38.222563",
+      "elapsed_seconds": 76.793,
+      "cpu_percent": 20.17,
+      "memory_mb": 506.34
+    },
+    {
+      "timestamp": "2026-12-18T22:17:39.226679",
+      "elapsed_seconds": 77.797,
+      "cpu_percent": 19.57,
+      "memory_mb": 506.34
+    },
+    {
+      "timestamp": "2026-12-18T22:17:40.230074",
+      "elapsed_seconds": 78.801,
+      "cpu_percent": 19.68,
+      "memory_mb": 506.34
+    },
+    {
+      "timestamp": "2026-12-18T22:17:41.233308",
+      "elapsed_seconds": 79.804,
+      "cpu_percent": 21.19,
+      "memory_mb": 506.58
+    },
+    {
+      "timestamp": "2026-12-18T22:17:42.237311",
+      "elapsed_seconds": 80.808,
+      "cpu_percent": 19.72,
+      "memory_mb": 506.58
+    },
+    {
+      "timestamp": "2026-12-18T22:17:43.241296",
+      "elapsed_seconds": 81.812,
+      "cpu_percent": 20.82,
+      "memory_mb": 506.58
+    },
+    {
+      "timestamp": "2026-12-18T22:17:44.245519",
+      "elapsed_seconds": 82.816,
+      "cpu_percent": 20.69,
+      "memory_mb": 506.58
+    },
+    {
+      "timestamp": "2026-12-18T22:17:45.249108",
+      "elapsed_seconds": 83.82,
+      "cpu_percent": 22.79,
+      "memory_mb": 510.8
+    },
+    {
+      "timestamp": "2026-12-18T22:17:46.253406",
+      "elapsed_seconds": 84.824,
+      "cpu_percent": 23.13,
+      "memory_mb": 506.02
+    },
+    {
+      "timestamp": "2026-12-18T22:17:47.257619",
+      "elapsed_seconds": 85.828,
+      "cpu_percent": 20.31,
+      "memory_mb": 505.97
+    },
+    {
+      "timestamp": "2026-12-18T22:17:48.260467",
+      "elapsed_seconds": 86.831,
+      "cpu_percent": 16.8,
+      "memory_mb": 505.73
+    },
+    {
+      "timestamp": "2026-12-18T22:17:49.263315",
+      "elapsed_seconds": 87.834,
+      "cpu_percent": 21,
+      "memory_mb": 505.71
+    },
+    {
+      "timestamp": "2026-12-18T22:17:50.266488",
+      "elapsed_seconds": 88.837,
+      "cpu_percent": 19.75,
+      "memory_mb": 505.71
+    },
+    {
+      "timestamp": "2026-12-18T22:17:51.269833",
+      "elapsed_seconds": 89.84,
+      "cpu_percent": 20.79,
+      "memory_mb": 505.68
+    },
+    {
+      "timestamp": "2026-12-18T22:17:52.273372",
+      "elapsed_seconds": 90.844,
+      "cpu_percent": 20.01,
+      "memory_mb": 505.68
+    },
+    {
+      "timestamp": "2026-12-18T22:17:53.276897",
+      "elapsed_seconds": 91.847,
+      "cpu_percent": 21.23,
+      "memory_mb": 505.68
+    },
+    {
+      "timestamp": "2026-12-18T22:17:54.280241",
+      "elapsed_seconds": 92.851,
+      "cpu_percent": 20.13,
+      "memory_mb": 505.88
+    },
+    {
+      "timestamp": "2026-12-18T22:17:55.283152",
+      "elapsed_seconds": 93.854,
+      "cpu_percent": 18.86,
+      "memory_mb": 505.88
+    },
+    {
+      "timestamp": "2026-12-18T22:17:56.287364",
+      "elapsed_seconds": 94.858,
+      "cpu_percent": 25.93,
+      "memory_mb": 506.42
+    },
+    {
+      "timestamp": "2026-12-18T22:17:57.290825",
+      "elapsed_seconds": 95.861,
+      "cpu_percent": 19.75,
+      "memory_mb": 506.25
+    },
+    {
+      "timestamp": "2026-12-18T22:17:58.294626",
+      "elapsed_seconds": 96.865,
+      "cpu_percent": 21.72,
+      "memory_mb": 506.29
+    },
+    {
+      "timestamp": "2026-12-18T22:17:59.297838",
+      "elapsed_seconds": 97.868,
+      "cpu_percent": 17.49,
+      "memory_mb": 506.29
+    },
+    {
+      "timestamp": "2026-12-18T22:18:00.304099",
+      "elapsed_seconds": 98.875,
+      "cpu_percent": 19.98,
+      "memory_mb": 506.29
+    },
+    {
+      "timestamp": "2026-12-18T22:18:01.307737",
+      "elapsed_seconds": 99.878,
+      "cpu_percent": 20.16,
+      "memory_mb": 506.29
+    },
+    {
+      "timestamp": "2026-12-18T22:18:02.310887",
+      "elapsed_seconds": 100.881,
+      "cpu_percent": 20.46,
+      "memory_mb": 506.27
+    },
+    {
+      "timestamp": "2026-12-18T22:18:03.314518",
+      "elapsed_seconds": 101.885,
+      "cpu_percent": 20.46,
+      "memory_mb": 506.27
+    },
+    {
+      "timestamp": "2026-12-18T22:18:04.318405",
+      "elapsed_seconds": 102.889,
+      "cpu_percent": 20.07,
+      "memory_mb": 506.27
+    },
+    {
+      "timestamp": "2026-12-18T22:18:05.321679",
+      "elapsed_seconds": 103.892,
+      "cpu_percent": 20.53,
+      "memory_mb": 506.27
+    },
+    {
+      "timestamp": "2026-12-18T22:18:06.324567",
+      "elapsed_seconds": 104.895,
+      "cpu_percent": 26.22,
+      "memory_mb": 505.72
+    },
+    {
+      "timestamp": "2026-12-18T22:18:07.328920",
+      "elapsed_seconds": 105.899,
+      "cpu_percent": 20.27,
+      "memory_mb": 505.64
+    },
+    {
+      "timestamp": "2026-12-18T22:18:08.331816",
+      "elapsed_seconds": 106.902,
+      "cpu_percent": 20.92,
+      "memory_mb": 505.61
+    },
+    {
+      "timestamp": "2026-12-18T22:18:09.336112",
+      "elapsed_seconds": 107.907,
+      "cpu_percent": 19.67,
+      "memory_mb": 505.58
+    },
+    {
+      "timestamp": "2026-12-18T22:18:10.339987",
+      "elapsed_seconds": 108.911,
+      "cpu_percent": 19.69,
+      "memory_mb": 505.58
+    },
+    {
+      "timestamp": "2026-12-18T22:18:11.344550",
+      "elapsed_seconds": 109.915,
+      "cpu_percent": 22.1,
+      "memory_mb": 505.62
+    },
+    {
+      "timestamp": "2026-12-18T22:18:12.348819",
+      "elapsed_seconds": 110.919,
+      "cpu_percent": 21.27,
+      "memory_mb": 505.62
+    },
+    {
+      "timestamp": "2026-12-18T22:18:13.353211",
+      "elapsed_seconds": 111.924,
+      "cpu_percent": 21.03,
+      "memory_mb": 505.53
+    },
+    {
+      "timestamp": "2026-12-18T22:18:14.356814",
+      "elapsed_seconds": 112.927,
+      "cpu_percent": 20.25,
+      "memory_mb": 505.53
+    },
+    {
+      "timestamp": "2026-12-18T22:18:15.361301",
+      "elapsed_seconds": 113.932,
+      "cpu_percent": 21.38,
+      "memory_mb": 505.53
+    },
+    {
+      "timestamp": "2026-12-18T22:18:16.364698",
+      "elapsed_seconds": 114.935,
+      "cpu_percent": 26.21,
+      "memory_mb": 506.4
+    },
+    {
+      "timestamp": "2026-12-18T22:18:17.368016",
+      "elapsed_seconds": 115.939,
+      "cpu_percent": 20.41,
+      "memory_mb": 506.4
+    },
+    {
+      "timestamp": "2026-12-18T22:18:18.371163",
+      "elapsed_seconds": 116.942,
+      "cpu_percent": 20.81,
+      "memory_mb": 506.32
+    },
+    {
+      "timestamp": "2026-12-18T22:18:19.374188",
+      "elapsed_seconds": 117.945,
+      "cpu_percent": 20.14,
+      "memory_mb": 506.2
+    },
+    {
+      "timestamp": "2026-12-18T22:18:20.378195",
+      "elapsed_seconds": 118.949,
+      "cpu_percent": 18.45,
+      "memory_mb": 506.08
+    },
+    {
+      "timestamp": "2026-12-18T22:18:21.380431",
+      "elapsed_seconds": 119.951,
+      "cpu_percent": 20.34,
+      "memory_mb": 506.08
+    },
+    {
+      "timestamp": "2026-12-18T22:18:22.385516",
+      "elapsed_seconds": 120.956,
+      "cpu_percent": 20.69,
+      "memory_mb": 506.08
+    },
+    {
+      "timestamp": "2026-12-18T22:18:23.388811",
+      "elapsed_seconds": 121.959,
+      "cpu_percent": 21.5,
+      "memory_mb": 506.08
+    },
+    {
+      "timestamp": "2026-12-18T22:18:24.393164",
+      "elapsed_seconds": 122.964,
+      "cpu_percent": 20.23,
+      "memory_mb": 506.3
+    },
+    {
+      "timestamp": "2026-12-18T22:18:25.395790",
+      "elapsed_seconds": 123.966,
+      "cpu_percent": 20.91,
+      "memory_mb": 506.3
+    },
+    {
+      "timestamp": "2026-12-18T22:18:26.399528",
+      "elapsed_seconds": 124.97,
+      "cpu_percent": 25.72,
+      "memory_mb": 506.62
+    },
+    {
+      "timestamp": "2026-12-18T22:18:27.402511",
+      "elapsed_seconds": 125.973,
+      "cpu_percent": 19.85,
+      "memory_mb": 506.59
+    },
+    {
+      "timestamp": "2026-12-18T22:18:28.406044",
+      "elapsed_seconds": 126.977,
+      "cpu_percent": 19.85,
+      "memory_mb": 506.62
+    },
+    {
+      "timestamp": "2026-12-18T22:18:29.409059",
+      "elapsed_seconds": 127.98,
+      "cpu_percent": 19.94,
+      "memory_mb": 506.41
+    },
+    {
+      "timestamp": "2026-12-18T22:18:30.412204",
+      "elapsed_seconds": 128.983,
+      "cpu_percent": 20.68,
+      "memory_mb": 506.41
+    },
+    {
+      "timestamp": "2026-12-18T22:18:31.417724",
+      "elapsed_seconds": 129.988,
+      "cpu_percent": 16.11,
+      "memory_mb": 506.4
+    },
+    {
+      "timestamp": "2026-12-18T22:18:32.420034",
+      "elapsed_seconds": 130.991,
+      "cpu_percent": 20.3,
+      "memory_mb": 506.38
+    },
+    {
+      "timestamp": "2026-12-18T22:18:33.423217",
+      "elapsed_seconds": 131.994,
+      "cpu_percent": 21.57,
+      "memory_mb": 506.38
+    },
+    {
+      "timestamp": "2026-12-18T22:18:34.426707",
+      "elapsed_seconds": 132.997,
+      "cpu_percent": 19.89,
+      "memory_mb": 506.35
+    },
+    {
+      "timestamp": "2026-12-18T22:18:35.430033",
+      "elapsed_seconds": 134.001,
+      "cpu_percent": 20.88,
+      "memory_mb": 506.35
+    },
+    {
+      "timestamp": "2026-12-18T22:18:36.434749",
+      "elapsed_seconds": 135.005,
+      "cpu_percent": 26.54,
+      "memory_mb": 506.3
+    },
+    {
+      "timestamp": "2026-12-18T22:18:37.437506",
+      "elapsed_seconds": 136.008,
+      "cpu_percent": 20.53,
+      "memory_mb": 506.29
+    },
+    {
+      "timestamp": "2026-12-18T22:18:38.442864",
+      "elapsed_seconds": 137.013,
+      "cpu_percent": 21.01,
+      "memory_mb": 506.12
+    },
+    {
+      "timestamp": "2026-12-18T22:18:39.446347",
+      "elapsed_seconds": 138.017,
+      "cpu_percent": 20.06,
+      "memory_mb": 506.12
+    },
+    {
+      "timestamp": "2026-12-18T22:18:40.449744",
+      "elapsed_seconds": 139.02,
+      "cpu_percent": 21.3,
+      "memory_mb": 506.01
+    },
+    {
+      "timestamp": "2026-12-18T22:18:41.453933",
+      "elapsed_seconds": 140.024,
+      "cpu_percent": 20.94,
+      "memory_mb": 506.28
+    },
+    {
+      "timestamp": "2026-12-18T22:18:42.456639",
+      "elapsed_seconds": 141.027,
+      "cpu_percent": 19.18,
+      "memory_mb": 506.18
+    },
+    {
+      "timestamp": "2026-12-18T22:18:43.461153",
+      "elapsed_seconds": 142.032,
+      "cpu_percent": 21.55,
+      "memory_mb": 506.18
+    },
+    {
+      "timestamp": "2026-12-18T22:18:44.464104",
+      "elapsed_seconds": 143.035,
+      "cpu_percent": 20.16,
+      "memory_mb": 506.18
+    },
+    {
+      "timestamp": "2026-12-18T22:18:45.467741",
+      "elapsed_seconds": 144.038,
+      "cpu_percent": 21.79,
+      "memory_mb": 505.99
+    },
+    {
+      "timestamp": "2026-12-18T22:18:46.470548",
+      "elapsed_seconds": 145.041,
+      "cpu_percent": 26.35,
+      "memory_mb": 505.7
+    },
+    {
+      "timestamp": "2026-12-18T22:18:47.475091",
+      "elapsed_seconds": 146.046,
+      "cpu_percent": 20.95,
+      "memory_mb": 505.57
+    },
+    {
+      "timestamp": "2026-12-18T22:18:48.477534",
+      "elapsed_seconds": 147.048,
+      "cpu_percent": 21.13,
+      "memory_mb": 505.51
+    },
+    {
+      "timestamp": "2026-12-18T22:18:49.479532",
+      "elapsed_seconds": 148.05,
+      "cpu_percent": 21.75,
+      "memory_mb": 505.8
+    },
+    {
+      "timestamp": "2026-12-18T22:18:50.484109",
+      "elapsed_seconds": 149.055,
+      "cpu_percent": 20.9,
+      "memory_mb": 505.71
+    },
+    {
+      "timestamp": "2026-12-18T22:18:51.486824",
+      "elapsed_seconds": 150.057,
+      "cpu_percent": 19.52,
+      "memory_mb": 505.71
+    },
+    {
+      "timestamp": "2026-12-18T22:18:52.493118",
+      "elapsed_seconds": 151.064,
+      "cpu_percent": 20.3,
+      "memory_mb": 505.67
+    },
+    {
+      "timestamp": "2026-12-18T22:18:53.496060",
+      "elapsed_seconds": 152.067,
+      "cpu_percent": 17.04,
+      "memory_mb": 505.67
+    },
+    {
+      "timestamp": "2026-12-18T22:18:54.501005",
+      "elapsed_seconds": 153.072,
+      "cpu_percent": 18.79,
+      "memory_mb": 505.69
+    },
+    {
+      "timestamp": "2026-12-18T22:18:55.504430",
+      "elapsed_seconds": 154.075,
+      "cpu_percent": 20.15,
+      "memory_mb": 505.69
+    },
+    {
+      "timestamp": "2026-12-18T22:18:56.508653",
+      "elapsed_seconds": 155.079,
+      "cpu_percent": 25.66,
+      "memory_mb": 505.7
+    },
+    {
+      "timestamp": "2026-12-18T22:18:57.511480",
+      "elapsed_seconds": 156.082,
+      "cpu_percent": 20.59,
+      "memory_mb": 505.68
+    },
+    {
+      "timestamp": "2026-12-18T22:18:58.516074",
+      "elapsed_seconds": 157.087,
+      "cpu_percent": 21.31,
+      "memory_mb": 505.84
+    },
+    {
+      "timestamp": "2026-12-18T22:18:59.517976",
+      "elapsed_seconds": 158.088,
+      "cpu_percent": 20.57,
+      "memory_mb": 505.84
+    },
+    {
+      "timestamp": "2026-12-18T22:19:00.523097",
+      "elapsed_seconds": 159.094,
+      "cpu_percent": 20.58,
+      "memory_mb": 505.58
+    },
+    {
+      "timestamp": "2026-12-18T22:19:01.526483",
+      "elapsed_seconds": 160.097,
+      "cpu_percent": 19.7,
+      "memory_mb": 505.53
+    },
+    {
+      "timestamp": "2026-12-18T22:19:02.528656",
+      "elapsed_seconds": 161.099,
+      "cpu_percent": 21.39,
+      "memory_mb": 505.77
+    },
+    {
+      "timestamp": "2026-12-18T22:19:03.535936",
+      "elapsed_seconds": 162.106,
+      "cpu_percent": 18.13,
+      "memory_mb": 505.66
+    },
+    {
+      "timestamp": "2026-12-18T22:19:04.538756",
+      "elapsed_seconds": 163.109,
+      "cpu_percent": 18.83,
+      "memory_mb": 505.66
+    },
+    {
+      "timestamp": "2026-12-18T22:19:05.541595",
+      "elapsed_seconds": 164.112,
+      "cpu_percent": 20.03,
+      "memory_mb": 505.66
+    },
+    {
+      "timestamp": "2026-12-18T22:19:06.546826",
+      "elapsed_seconds": 165.117,
+      "cpu_percent": 25.76,
+      "memory_mb": 506.19
+    },
+    {
+      "timestamp": "2026-12-18T22:19:07.551150",
+      "elapsed_seconds": 166.122,
+      "cpu_percent": 19.5,
+      "memory_mb": 506.08
+    },
+    {
+      "timestamp": "2026-12-18T22:19:08.555282",
+      "elapsed_seconds": 167.126,
+      "cpu_percent": 19.97,
+      "memory_mb": 505.86
+    },
+    {
+      "timestamp": "2026-12-18T22:19:09.557921",
+      "elapsed_seconds": 168.128,
+      "cpu_percent": 19.03,
+      "memory_mb": 505.86
+    },
+    {
+      "timestamp": "2026-12-18T22:19:10.562521",
+      "elapsed_seconds": 169.133,
+      "cpu_percent": 20.29,
+      "memory_mb": 505.79
+    },
+    {
+      "timestamp": "2026-12-18T22:19:11.565193",
+      "elapsed_seconds": 170.136,
+      "cpu_percent": 20.11,
+      "memory_mb": 505.98
+    },
+    {
+      "timestamp": "2026-12-18T22:19:12.568668",
+      "elapsed_seconds": 171.139,
+      "cpu_percent": 21.38,
+      "memory_mb": 505.96
+    },
+    {
+      "timestamp": "2026-12-18T22:19:13.572571",
+      "elapsed_seconds": 172.143,
+      "cpu_percent": 20.72,
+      "memory_mb": 505.96
+    },
+    {
+      "timestamp": "2026-12-18T22:19:14.576728",
+      "elapsed_seconds": 173.147,
+      "cpu_percent": 18.27,
+      "memory_mb": 505.96
+    },
+    {
+      "timestamp": "2026-12-18T22:19:15.580868",
+      "elapsed_seconds": 174.151,
+      "cpu_percent": 22.08,
+      "memory_mb": 505.98
+    },
+    {
+      "timestamp": "2026-12-18T22:19:16.583360",
+      "elapsed_seconds": 175.154,
+      "cpu_percent": 21.46,
+      "memory_mb": 506.27
+    },
+    {
+      "timestamp": "2026-12-18T22:19:17.588003",
+      "elapsed_seconds": 176.159,
+      "cpu_percent": 0,
+      "memory_mb": 506.27
+    },
+    {
+      "timestamp": "2026-12-18T22:19:18.593218",
+      "elapsed_seconds": 177.164,
+      "cpu_percent": 0.01,
+      "memory_mb": 506.26
+    },
+    {
+      "timestamp": "2026-12-18T22:19:19.597377",
+      "elapsed_seconds": 178.168,
+      "cpu_percent": 0.57,
+      "memory_mb": 505.98
+    },
+    {
+      "timestamp": "2026-12-18T22:19:20.602568",
+      "elapsed_seconds": 179.173,
+      "cpu_percent": 0,
+      "memory_mb": 505.98
+    }
+  ],
+  "summary": {
+    "avg_cpu_percent": 17.99,
+    "peak_cpu_percent": 26.54,
+    "avg_memory_mb": 505.74,
+    "peak_memory_mb": 510.8,
+    "total_samples": 168
+  }
+}
