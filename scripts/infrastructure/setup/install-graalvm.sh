@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 
 # Script to install GraalVM CE builds as additional Java versions in mise
-# GraalVM is not supported by mise's core java plugin, so we install it manually
+# They go into mise's java installs directory as graalvm-jdk-<version>, the names .mise.toml's java@21 / java@25
+# aliases and common.sh's detect_java_versions expect
 
 set -euo pipefail
 

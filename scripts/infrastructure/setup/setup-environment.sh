@@ -3,658 +3,151 @@
 ################################################################################
 # Setup Environment Script
 #
-# Automates the installation of mise and all required tools/runtimes for the
-# Reference Service Tech Stack Comparison project.
+# Installs mise and every tool the project needs: the versions are in .mise.toml
+# (Maven, Go, Rust, .NET 7-11, Bun, Python, k6), plus the GraalVM JDKs 21 and 25
+# (install-graalvm.sh) and the Python reference service's packages.
 #
 # Usage: scripts/infrastructure/setup/setup-environment.sh [OPTIONS]
 #   --non-interactive    Skip prompts, install everything
 #   --help               Show this help message
-#
-# Benefits of mise-based approach:
-#   - Faster startup (<100ms vs traditional SDKMAN)
-#   - Simpler setup (10-15 min)
-#   - Better directory-based version switching
-#   - Unified tool management (one tool for all runtimes)
 ################################################################################
 
 set -euo pipefail
 
-# Configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 LOG_FILE="${ROOT_DIR}/logs/setup-environment.log"
 
-# Source shared library
 source "${ROOT_DIR}/scripts/common.sh"
+
 NON_INTERACTIVE=false
-
-# Installation tracking
-declare -a FAILED_INSTALLS=()
-declare -a SUCCESSFUL_INSTALLS=()
-
-# mise configuration
 MISE_INSTALL_PATH="$HOME/.local/bin/mise"
+FAILED_INSTALLS=()
 
-# Parse command line arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
-        --non-interactive)
-            NON_INTERACTIVE=true
-            shift
-            ;;
-        --help)
-            head -n 17 "$0" | tail -n 13
-            exit 0
-            ;;
-        *)
-            echo "Unknown option: $1"
-            echo "Use --help for usage information"
-            exit 1
-            ;;
+        --non-interactive) NON_INTERACTIVE=true; shift ;;
+        --help) sed -n '4,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "Unknown option: $1"; echo "Use --help for usage information"; exit 1 ;;
     esac
 done
 
-# Check if running on Ubuntu/Debian
-check_os() {
-    if [[ ! -f /etc/os-release ]]; then
-        log_error "Cannot detect OS. This script is designed for Ubuntu/Debian."
-        exit 1
-    fi
-
-    source /etc/os-release
-    if [[ "$ID" != "ubuntu" ]] && [[ "$ID" != "debian" ]]; then
-        log_warn "Detected OS: $ID. This script is optimized for Ubuntu/Debian."
-        if [[ "$NON_INTERACTIVE" == "false" ]]; then
-            read -p "Continue anyway? (y/n) " -n 1 -r
-            echo
-            if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-                exit 1
-            fi
-        fi
-    fi
-
-    log "Detected OS: $PRETTY_NAME"
-}
-
-# Prompt user for confirmation
+# Ask a yes/no question; --non-interactive answers yes
 confirm() {
-    if [[ "$NON_INTERACTIVE" == "true" ]]; then
-        return 0
-    fi
-
-    local message="$1"
-    read -p "$message (y/n) " -n 1 -r
+    [[ "$NON_INTERACTIVE" == "true" ]] && return 0
+    read -p "$1 (y/n) " -n 1 -r
     echo
     [[ $REPLY =~ ^[Yy]$ ]]
 }
 
-# Update package lists
-update_apt() {
-    log "Updating package lists..."
-    sudo apt-get update >> "$LOG_FILE" 2>&1
-}
-
-# Install system prerequisites
-install_prerequisites() {
-    log "Installing system prerequisites..."
-
-    local packages=(
-        "build-essential"
-        "curl"
-        "wget"
-        "unzip"
-        "zip"
-        "ca-certificates"
-        "zlib1g-dev"
-        "git"
-        "pkg-config"
-        "libssl-dev"
-    )
-
-    if sudo apt-get install -y "${packages[@]}" >> "$LOG_FILE" 2>&1; then
-        log "✓ System prerequisites installed"
-        SUCCESSFUL_INSTALLS+=("System Prerequisites")
+# Runs one installation step; a failure is recorded for the summary and the setup goes on
+step() {
+    local name=$1
+    shift
+    log "$name..."
+    if "$@"; then
+        log_success "$name"
     else
-        log_error "Failed to install system prerequisites"
-        FAILED_INSTALLS+=("System Prerequisites")
-        return 1
+        log_error "$name failed (details: $LOG_FILE)"
+        FAILED_INSTALLS+=("$name")
     fi
 }
 
-# Install mise via official installer
+check_os() {
+    # shellcheck source=/dev/null
+    source /etc/os-release 2>/dev/null || { log_error "Cannot detect the OS; this script is for Ubuntu/Debian"; exit 1; }
+    if [[ "$ID" != "ubuntu" && "$ID" != "debian" ]]; then
+        log_warn "Detected OS: $ID. This script is written for Ubuntu/Debian."
+        confirm "Continue anyway?" || exit 1
+    fi
+    log "Detected OS: $PRETTY_NAME"
+}
+
+install_prerequisites() {
+    sudo apt-get update >> "$LOG_FILE" 2>&1 &&
+        sudo apt-get install -y build-essential curl wget unzip zip ca-certificates zlib1g-dev git pkg-config libssl-dev \
+            >> "$LOG_FILE" 2>&1
+}
+
 install_mise() {
-    log "Installing mise..."
-
-    # Check if mise is already installed
-    if command_exists mise; then
-        local current_version
-        current_version=$(mise --version 2>&1 | head -n 1 | awk '{print $2}')
-        log_info "mise is already installed (version: $current_version)"
-
-        if confirm "Reinstall mise?"; then
-            log_info "Reinstalling mise..."
-        else
-            log "✓ Using existing mise installation"
-            SUCCESSFUL_INSTALLS+=("mise (existing)")
-            return 0
-        fi
+    if command_exists mise && ! confirm "mise $(mise --version | awk '{print $1}') is already installed. Reinstall it?"; then
+        log_info "Using the installed mise"
+    else
+        curl -fsSL https://mise.run | sh >> "$LOG_FILE" 2>&1 || return 1
+        [[ -x "$MISE_INSTALL_PATH" ]] || { log_error "mise binary not found at $MISE_INSTALL_PATH"; return 1; }
     fi
-
-    # Download and install mise using official installer
-    log_info "Downloading mise installer..."
-    if ! curl -fsSL https://mise.run | sh >> "$LOG_FILE" 2>&1; then
-        log_error "Failed to download/install mise"
-        FAILED_INSTALLS+=("mise")
-        return 1
-    fi
-
-    # Verify installation
-    if [[ ! -f "$MISE_INSTALL_PATH" ]]; then
-        log_error "mise binary not found at $MISE_INSTALL_PATH"
-        FAILED_INSTALLS+=("mise")
-        return 1
-    fi
-
-    # Make sure mise is executable
-    chmod +x "$MISE_INSTALL_PATH"
-
-    # Add mise to PATH for current session
     export PATH="$HOME/.local/bin:$PATH"
 
-    # Add mise activation to shell config files
-    log_info "Configuring shell integrations..."
-
-    # Configure .bashrc
+    # New shells activate mise (adds ~/.local/bin to PATH and `mise activate`)
     configure_shell_file "$HOME/.bashrc" "bash"
-
-    # Configure .zshrc if it exists
     if [[ -f "$HOME/.zshrc" ]]; then
         configure_shell_file "$HOME/.zshrc" "zsh"
     fi
 
-    # Activate mise for current session
-    eval "$(~/.local/bin/mise activate bash)"
-
-    # Add /snap/bin to PATH for current session (for k6 and other snap packages)
-    export PATH="/snap/bin:$PATH"
-
-    # Verify mise works
-    if ! command_exists mise; then
-        log_error "mise installation failed - command not found"
-        FAILED_INSTALLS+=("mise")
-        return 1
-    fi
-
-    local installed_version
-
-    installed_version=$(mise --version 2>&1 | head -n 1 | awk '{print $2}')
-    log "✓ mise installed successfully (version: $installed_version)"
-    SUCCESSFUL_INSTALLS+=("mise $installed_version")
+    eval "$(mise activate bash)"
 }
 
-
-# Trust existing .mise.toml configuration file
-trust_mise_config() {
-    log "Validating and trusting .mise.toml configuration..."
-
-    local mise_config_file="${ROOT_DIR}/.mise.toml"
-
-    # Verify .mise.toml exists (should be committed in repository)
-    if [[ ! -f "$mise_config_file" ]]; then
-        log_error ".mise.toml not found at $mise_config_file"
-        log_error "This file should be committed to the repository."
-        log_error "Repository may be corrupted or you're not in the correct directory."
-        return 1
-    fi
-
-    log_info "Found .mise.toml: $mise_config_file"
-
-    # Trust the .mise.toml file (required before using mise)
-    log_info "Trusting .mise.toml configuration..."
-    if mise trust "$ROOT_DIR" >> "$LOG_FILE" 2>&1; then
-        log "✓ .mise.toml trusted successfully"
-        log_info "Note: .mise.toml is version-controlled. To customize locally,"
-        log_info "      create .mise.local.toml (which is gitignored)."
-    else
-        log_error "Failed to trust .mise.toml"
-        log_error "You may need to run: mise trust $ROOT_DIR"
-        return 1
-    fi
-}
-
-# Install all mise-managed tools
-install_all_mise_tools() {
-    log "Installing all tools via mise (this will take 10-15 minutes)..."
-    log_info "Tools to install: Maven, Go, Rust, .NET 7-11, Bun, Python 3.13"
-    log_info "Note: Java (GraalVM distributions) will be installed separately via install-graalvm.sh"
-
-    # mise reads .mise.toml from the current directory (trust_mise_config checked it exists)
-    cd "$ROOT_DIR" || {
-        log_error "Failed to change to root directory"
-        return 1
-    }
-
-    # If running in a devcontainer with dotnet pre-installed, skip mise dotnet install
-    # to avoid redundantly downloading ~500MB. Only applies to devcontainers (not WSL2).
-    # Devcontainers set REMOTE_CONTAINERS or CODESPACES environment variables.
-    if [[ -n "${REMOTE_CONTAINERS:-}" ]] || [[ -n "${CODESPACES:-}" ]] || [[ -f "/.dockerenv" && -d "/vscode" ]]; then
-        # Every .NET SDK the project needs (see dotnet in .mise.toml)
-        local required_dotnet_majors="7 8 9 10 11" has_all_dotnet_sdks=true major
-        local installed_dotnet_sdks
-        installed_dotnet_sdks=$(dotnet --list-sdks 2>/dev/null || true)
-        for major in $required_dotnet_majors; do
-            grep -q "^${major}\." <<<"$installed_dotnet_sdks" || has_all_dotnet_sdks=false
-        done
-        if command -v dotnet &>/dev/null && [[ "$has_all_dotnet_sdks" == "true" ]]; then
-            log_info "Devcontainer detected with dotnet SDKs $required_dotnet_majors, configuring mise to skip dotnet install"
-            local local_config="${ROOT_DIR}/.mise.local.toml"
-
-            if [[ -f "$local_config" ]] && grep -q 'disable_tools.*dotnet' "$local_config"; then
-                log_info "mise already configured to skip dotnet in .mise.local.toml"
-            elif [[ -f "$local_config" ]] && grep -q '\[settings\]' "$local_config"; then
-                # Settings section exists, add disable_tools under it
-                sed -i '/\[settings\]/a disable_tools = ["dotnet"]' "$local_config"
-                log "✓ Updated .mise.local.toml to skip dotnet installation"
-            else
-                # Create or append settings section
-                {
-                    echo ""
-                    echo "# Auto-generated: devcontainer dotnet detected, skipping mise dotnet install"
-                    echo "[settings]"
-                    echo 'disable_tools = ["dotnet"]'
-                } >> "$local_config"
-                log "✓ Created .mise.local.toml to skip dotnet installation"
-            fi
-        fi
-    fi
-
-    # Install all tools defined in .mise.toml
-    log_info "Running: mise install"
-    log_info "This may take several minutes depending on your connection..."
-
-    # Run mise install with progress output
-    # Use pipefail to catch errors from mise install (not just from tee)
-    set +e  # Temporarily disable exit on error
-    (
-        set -o pipefail
-        mise install 2>&1 | tee -a "$LOG_FILE"
-    )
-    local install_status=$?
-    set -e  # Re-enable exit on error
-
-    if [[ $install_status -eq 0 ]]; then
-        log "✓ mise tools installed successfully"
-        SUCCESSFUL_INSTALLS+=("mise tools")
-
-        # Verify installations
-        log_info "Verifying tool installations..."
-        mise list >> "$LOG_FILE" 2>&1
-
-        # Count installed tools (excluding missing ones)
-        local tool_count
-        tool_count=$(mise list 2>/dev/null | grep -v "(missing)" | wc -l || echo "0")
-        log_info "Installed tools count: $tool_count"
-
-        return 0
-    else
-        log_error "Some mise tools failed to install"
-        log_error "Check $LOG_FILE for details"
-
-        # Show which tools are missing
-        log_error "Missing tools:"
-        mise list 2>&1 | grep "(missing)" | tee -a "$LOG_FILE"
-
-        FAILED_INSTALLS+=("Some mise tools")
-        return 1
-    fi
-}
-
-# Install GraalVM distributions manually
-install_graalvm() {
-    log "Installing GraalVM distributions..."
-    log_info "GraalVM is not supported by mise's core java plugin"
-    log_info "Installing GraalVM CE builds manually..."
-
-    if [[ -f "$SCRIPT_DIR/install-graalvm.sh" ]]; then
-        if "$SCRIPT_DIR/install-graalvm.sh" 2>&1 | tee -a "$LOG_FILE"; then
-            log "✓ GraalVM distributions installed successfully"
-            SUCCESSFUL_INSTALLS+=("GraalVM JDK 21 & 25")
-            return 0
-        else
-            log_error "Failed to install GraalVM distributions"
-            FAILED_INSTALLS+=("GraalVM")
-            return 1
-        fi
-    else
-        log_error "install-graalvm.sh script not found"
-        FAILED_INSTALLS+=("GraalVM")
-        return 1
-    fi
-}
-
-# Install k6 (system package, not managed by mise)
-install_k6() {
-    log "Installing k6 load testing tool..."
-
-    if command_exists k6; then
-        local k6_version
-        k6_version=$(k6 version 2>&1 | head -n 1 | awk '{print $2}')
-        log_info "k6 already installed (version: $k6_version)"
-        log "✓ k6 available"
-        SUCCESSFUL_INSTALLS+=("k6 (existing)")
-        return 0
-    fi
-
-    log_info "Installing k6 via snap..."
-    if sudo snap install k6 >> "$LOG_FILE" 2>&1; then
-        log "✓ k6 installed successfully"
-        SUCCESSFUL_INSTALLS+=("k6")
-    else
-        log_warn "Failed to install k6 via snap"
-        log_info "You can install k6 manually later: sudo snap install k6"
-        FAILED_INSTALLS+=("k6")
-        return 1
-    fi
-}
-
-# Install Python packages globally (for Python reference service only)
-install_python_packages() {
-    log "Installing Python packages..."
-
-    local python_service_requirements="${ROOT_DIR}/implementations/python/requirements.txt"
-
-    # mise resolves the Python version from .mise.toml in the current directory:
-    # run from the repository root, as verify-environment.sh and the Python wrapper do
+# Every tool .mise.toml lists. In a devcontainer, MISE_DISABLE_TOOLS (devcontainer.json) skips the ones the image has.
+install_mise_tools() {
     cd "$ROOT_DIR" || return 1
-
-    if ! grep -q "python" <<<"$(mise list python 2>/dev/null)"; then
-        log_error "Python not installed via mise."
-        FAILED_INSTALLS+=("Python packages")
-        return 1
-    fi
-
-    local python_version
-    python_version=$(mise exec python -- python --version 2>&1)
-    log_info "Using Python: $python_version"
-
-    local install_success=true
-
-    # Install Python service packages
-    if [[ -f "$python_service_requirements" ]]; then
-        log_info "Installing Python service packages..."
-        if mise exec python -- python -m pip install -q -r "$python_service_requirements" >> "$LOG_FILE" 2>&1; then
-            log "✓ Python service packages installed successfully"
-        else
-            log_error "Failed to install Python service packages"
-            install_success=false
-        fi
-    else
-        log_warn "implementations/python/requirements.txt not found"
-    fi
-
-    if [[ "$install_success" == "true" ]]; then
-        log "✓ All Python packages installed successfully"
-        SUCCESSFUL_INSTALLS+=("Python packages")
-
-        log_info "Installed packages:"
-        mise exec python -- python -m pip list | grep -E "(fastapi|uvicorn|psycopg|sqlalchemy|pika|setproctitle)" | sed 's/^/    /' | tee -a "$LOG_FILE"
-        return 0
-    else
-        log_error "Some Python packages failed to install"
-        FAILED_INSTALLS+=("Python packages")
+    mise trust "$ROOT_DIR" >> "$LOG_FILE" 2>&1 || return 1
+    log_info "Running mise install (10-15 minutes on a fresh machine)..."
+    if ! mise install 2>&1 | tee -a "$LOG_FILE"; then
+        log_error "Missing tools:"
+        mise ls --missing 2>&1 | tee -a "$LOG_FILE"
         return 1
     fi
 }
 
-# Verify shell configuration
-verify_shell_config() {
-    log "Verifying shell configuration..."
-
-    local shell_type
-    shell_type=$(detect_shell)
-
-    if [[ "$shell_type" == "unknown" ]]; then
-        log_warn "Could not detect shell type"
-        log_info "You may need to manually add mise activation to your shell config"
-        return 1
-    fi
-
-    if is_mise_configured_in_shell "$shell_type"; then
-        local config_file
-        config_file=$(get_shell_config_file "$shell_type")
-        log "✓ mise activation configured in $config_file"
-        log_info "Shell configuration verified successfully"
-        log_info "New terminal sessions will have mise automatically activated"
-        return 0
-    else
-        log_warn "Could not verify shell configuration"
-        log_info "You may need to manually add mise activation to your shell config"
-        return 1
-    fi
+install_graalvm() {
+    "$SCRIPT_DIR/install-graalvm.sh" 2>&1 | tee -a "$LOG_FILE"
 }
 
-# Print installation summary
+# The Python reference service's packages, into mise's Python (the one its wrapper runs)
+install_python_packages() {
+    cd "$ROOT_DIR" || return 1
+    mise exec python -- python -m pip install -q -r "$ROOT_DIR/implementations/python/requirements.txt" >> "$LOG_FILE" 2>&1
+}
+
 print_summary() {
     echo ""
-    echo "=========================================="
-    echo "Installation Summary"
-    echo "=========================================="
-    echo ""
-
-    if [[ ${#SUCCESSFUL_INSTALLS[@]} -gt 0 ]]; then
-        echo -e "${GREEN}✓ Successful installations (${#SUCCESSFUL_INSTALLS[@]}):${NC}"
-        for install in "${SUCCESSFUL_INSTALLS[@]}"; do
-            echo "  - $install"
-        done
-        echo ""
-    fi
-
     if [[ ${#FAILED_INSTALLS[@]} -gt 0 ]]; then
-        echo -e "${RED}✗ Failed installations (${#FAILED_INSTALLS[@]}):${NC}"
-        for install in "${FAILED_INSTALLS[@]}"; do
-            echo "  - $install"
-        done
-        echo ""
+        log_error "Failed (${#FAILED_INSTALLS[@]}): ${FAILED_INSTALLS[*]}"
+        echo "Check $LOG_FILE, then run this script again or install the failed parts manually."
+        return
     fi
 
-    echo "=========================================="
-    echo ""
+    log_success "Everything is installed."
+    local config_file
+    config_file=$(get_shell_config_file "$(detect_shell)") || config_file="$HOME/.bashrc"
+    cat <<EOF
 
-    if [[ ${#FAILED_INSTALLS[@]} -eq 0 ]]; then
-        echo -e "${GREEN}✓✓✓ All installations completed successfully! ✓✓✓${NC}"
-        echo ""
-        echo -e "${BLUE}=========================================="
-        echo "Next Steps"
-        echo -e "==========================================${NC}"
-        echo ""
+Next steps:
+  1. Activate mise in this terminal: source $config_file   (new terminals activate it themselves)
+  2. Verify the installation:        scripts/infrastructure/setup/verify-environment.sh
+  3. Check that every service builds: scripts/tools/build/test-all-builds.sh
+  4. Run a quick performance test:   scripts/tools/testing/run-all-tests.sh --events 100 --duration 5s
 
-        # Detect user's default shell and show appropriate config file
-        local shell_type
-        shell_type=$(detect_shell)
-
-        echo "  1. Activate mise in your current terminal:"
-        echo ""
-        if [[ "$shell_type" != "unknown" ]]; then
-            local config_file
-            config_file=$(get_shell_config_file "$shell_type")
-            echo -e "     ${GREEN}source $config_file${NC}"
-        else
-            echo -e "     ${GREEN}source ~/.bashrc${NC}  # or ~/.zshrc if using zsh"
-        fi
-        echo ""
-        echo "     OR simply open a new terminal window/tab."
-        echo "     (mise is configured to activate automatically in new terminals)"
-        echo ""
-        echo "  2. Verify installation:"
-        echo -e "     ${GREEN}scripts/infrastructure/setup/verify-environment.sh${NC}"
-        echo ""
-        echo "  3. Test that all services build:"
-        echo -e "     ${GREEN}scripts/tools/build/test-all-builds.sh${NC}"
-        echo ""
-        echo "  4. Run a quick performance test:"
-        echo -e "     ${GREEN}scripts/tools/testing/run-all-tests.sh --events 100 --duration 5s${NC}"
-        echo ""
-        echo "  5. Run full benchmark:"
-        echo -e "     ${GREEN}scripts/tools/testing/run-all-tests.sh --events 10000 --duration 30s${NC}"
-        echo ""
-        echo -e "${BLUE}=========================================="
-        echo "mise Commands Reference"
-        echo -e "==========================================${NC}"
-        echo ""
-        echo "Scripts/Automation (recommended):"
-        echo -e "  ${GREEN}mise exec java@21 -- mvn package${NC}     # Run command with Java 21"
-        echo -e "  ${GREEN}mise exec java@25 -- java -version${NC}   # Run command with Java 25"
-        echo ""
-        echo "Manual/Interactive (convenience):"
-        echo -e "  ${GREEN}mise use java@21${NC}                     # Switch shell to Java 21"
-        echo -e "  ${GREEN}mise use java@25${NC}                     # Switch shell to Java 25"
-        echo ""
-        echo "Information:"
-        echo -e "  ${GREEN}mise list${NC}                            # Show installed tools"
-        echo -e "  ${GREEN}mise list java${NC}                       # Show Java versions"
-        echo -e "  ${GREEN}mise current${NC}                         # Show active versions"
-        echo -e "  ${GREEN}mise doctor${NC}                          # Check mise health"
-        echo ""
-    else
-        echo -e "${YELLOW}⚠ Some installations failed.${NC}"
-        echo ""
-        echo "Check the log for details:"
-        echo -e "  ${BLUE}$LOG_FILE${NC}"
-        echo ""
-        echo "You can try running this script again, or install failed components manually."
-        echo ""
-    fi
+Java versions: mise exec java@21 -- mvn package   |   mise exec java@25 -- java -version
+EOF
 }
 
-# Main installation flow
 main() {
-    echo "=========================================="
-    echo "mise Environment Setup"
-    echo "=========================================="
-    echo ""
-    echo "This script will install mise and all required tools for the"
-    echo "Reference Service Tech Stack Comparison project."
-    echo ""
-    echo "Estimated time: 10-15 minutes"
-    echo "Log file: $LOG_FILE"
-    echo ""
-
-    # Clear/create log file
     mkdir -p "$(dirname "$LOG_FILE")"
     : > "$LOG_FILE"
-
-    # OS check
+    echo "mise environment setup (log: $LOG_FILE)"
     check_os
+    confirm "Proceed with installation?" || { echo "Installation cancelled."; exit 0; }
 
-    # Confirm installation
-    if ! confirm "Proceed with installation?"; then
-        echo "Installation cancelled."
-        exit 0
-    fi
+    install_prerequisites || { log_error "Failed to install the system prerequisites"; exit 1; }
+    install_mise || { log_error "Failed to install mise; cannot continue"; exit 1; }
 
-    echo ""
-    log "Starting mise-based environment setup..."
-    echo ""
+    step "Installing the mise tools (.mise.toml)" install_mise_tools
+    step "Installing the GraalVM JDKs 21 and 25" install_graalvm
+    step "Installing the Python service's packages" install_python_packages
 
-    # ═══════════════════════════════════════════════════════════
-    # Section 0: System Prerequisites
-    # ═══════════════════════════════════════════════════════════
-    log "═══════════════════════════════════════════════════════════"
-    log "Section 0: System Prerequisites"
-    log "═══════════════════════════════════════════════════════════"
-    echo ""
-
-    # Update package lists
-    update_apt || {
-        log_error "Failed to update package lists"
-        exit 1
-    }
-
-    # Install system prerequisites
-    install_prerequisites || {
-        log_error "Failed to install prerequisites"
-        exit 1
-    }
-
-    echo ""
-
-    # ═══════════════════════════════════════════════════════════
-    # Section 1: SDKs and Runtimes
-    # ═══════════════════════════════════════════════════════════
-    log "═══════════════════════════════════════════════════════════"
-    log "Section 1: SDKs and Runtimes"
-    log "═══════════════════════════════════════════════════════════"
-    echo ""
-
-    # Install mise
-    install_mise || {
-        log_error "Failed to install mise - cannot continue"
-        exit 1
-    }
-
-    # Trust .mise.toml configuration (version-controlled)
-    trust_mise_config || {
-        log_error "Failed to trust mise configuration"
-        exit 1
-    }
-
-    # Install all tools via mise
-    install_all_mise_tools || {
-        log_warn "Some mise tools failed to install"
-    }
-
-    # Install GraalVM distributions manually
-    install_graalvm || {
-        log_warn "GraalVM installation failed"
-    }
-
-    echo ""
-
-    # ═══════════════════════════════════════════════════════════
-    # Section 2: Project Tools
-    # ═══════════════════════════════════════════════════════════
-    log "═══════════════════════════════════════════════════════════"
-    log "Section 2: Project Tools"
-    log "═══════════════════════════════════════════════════════════"
-    echo ""
-
-    # Install k6 (performance testing tool); a failure is recorded for the summary
-    install_k6 || {
-        log_warn "k6 installation failed"
-    }
-
-    # Install Python packages into mise's Python (for the Python reference service)
-    install_python_packages || {
-        log_warn "Python package installation failed"
-    }
-
-    echo ""
-
-    # ═══════════════════════════════════════════════════════════
-    # Section 3: Verification
-    # ═══════════════════════════════════════════════════════════
-    log "═══════════════════════════════════════════════════════════"
-    log "Section 3: Verification"
-    log "═══════════════════════════════════════════════════════════"
-    echo ""
-
-    # Verify shell configuration was set up correctly
-    verify_shell_config || {
-        log_warn "Shell configuration verification had issues (non-critical)"
-    }
-
-    echo ""
-
-    # Print summary
     print_summary
-
-    # Exit with appropriate code
-    if [[ ${#FAILED_INSTALLS[@]} -eq 0 ]]; then
-        exit 0
-    else
-        exit 1
-    fi
+    [[ ${#FAILED_INSTALLS[@]} -eq 0 ]]
 }
 
-# Run main function
 main
