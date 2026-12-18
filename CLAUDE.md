@@ -179,7 +179,7 @@ cargo build --release
 
 **Start Docker containers:**
 ```bash
-docker-compose -f scripts/infrastructure/docker-compose.yml up -d
+docker compose -f scripts/infrastructure/docker-compose.yml up -d
 ```
 
 **Create databases:**
@@ -321,12 +321,12 @@ For a completely automated workflow from environment setup to test results:
 1. **Environment Setup** - Runs `./scripts/infrastructure/setup/setup-environment.sh --non-interactive`
 2. **Verification** - Runs `./scripts/infrastructure/setup/verify-environment.sh`
 3. **Build All Services** - Runs `./scripts/tools/build/test-all-builds.sh`
-4. **Performance Testing** - Runs `./scripts/tools/testing/run-all-tests.sh --events 20000 --duration 60s --native --results-folder ./test-results-{timestamp}`
+4. **Performance Testing** - Runs `./scripts/tools/testing/run-all-tests.sh --events 20000 --duration 120s --native --results-folder ./test-results-{timestamp}`
 5. **Report Generation** - Comparison reports generated automatically
 
 **Default Configuration:**
 - Events: 20,000
-- API Duration: 60 seconds
+- API Duration: 120 seconds
 - GraalVM Mode: Native builds
 - Results Folder: `./test-results-{timestamp}/` (timestamped for each run)
 
@@ -338,7 +338,7 @@ For a completely automated workflow from environment setup to test results:
 - Prints mise activation instructions at completion
 
 **Prerequisites:**
-- Docker infrastructure running (`docker-compose -f scripts/infrastructure/docker-compose.yml up -d`)
+- Docker infrastructure running (`docker compose -f scripts/infrastructure/docker-compose.yml up -d`)
 - Databases created (`docker exec -i performancetest-postgres psql -U admin -d postgres < scripts/infrastructure/create-databases.sql`)
 
 **After Completion:**
@@ -472,7 +472,7 @@ docker exec -i performancetest-postgres psql -U admin -d postgres < scripts/infr
 
 ### RabbitMQ Queue Cleanup
 
-After each service's performance test completes successfully, the test script automatically deletes its queue from RabbitMQ. This fully cleans up after each test and prevents idle queues from accumulating messages. If a test fails, the queue is left intact for debugging.
+After each service's performance test completes successfully, the test script automatically deletes its queue from RabbitMQ. This fully cleans up after each test and prevents idle queues from accumulating messages. If a test fails, the queue is left intact for debugging, and the run goes on with the next service; the script lists the failed services and exits non-zero at the end.
 
 If you need to manually delete a queue:
 ```bash
@@ -668,7 +668,7 @@ Each implementation has a dedicated port:
 
 ```bash
 # Start infrastructure
-docker-compose -f scripts/infrastructure/docker-compose.yml up -d
+docker compose -f scripts/infrastructure/docker-compose.yml up -d
 
 # Services provided:
 # - PostgreSQL: localhost:5432 (admin/admin)
@@ -676,7 +676,7 @@ docker-compose -f scripts/infrastructure/docker-compose.yml up -d
 # - RabbitMQ Management: http://localhost:15672 (admin/admin)
 
 # Stop infrastructure
-docker-compose -f scripts/infrastructure/docker-compose.yml down
+docker compose -f scripts/infrastructure/docker-compose.yml down
 ```
 
 ## Testing Individual Endpoints

@@ -239,11 +239,11 @@ For a completely automated experience from zero to test results:
 **Default configuration:**
 
 - Events: 20,000
-- API Duration: 60 seconds
+- API Duration: 120 seconds
 - Mode: Native GraalVM builds
 - Results: `./test-results-{timestamp}/`
 
-**Note:** Assumes Docker infrastructure is already running (`docker-compose up -d`).
+**Note:** Assumes Docker infrastructure is already running (`docker compose -f scripts/infrastructure/docker-compose.yml up -d`).
 
 ## Prerequisites
 
@@ -252,7 +252,7 @@ For a completely automated experience from zero to test results:
 **Docker & Docker Compose** - For PostgreSQL and RabbitMQ:
 
 ```bash
-docker-compose -f scripts/infrastructure/docker-compose.yml up -d
+docker compose -f scripts/infrastructure/docker-compose.yml up -d
 ```
 
 ### mise

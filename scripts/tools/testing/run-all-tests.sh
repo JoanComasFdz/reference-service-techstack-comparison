@@ -2,7 +2,7 @@
 
 # Master Test Automation Script
 # This script automates testing for all services in the performance test project
-# It: drops DBs, creates DBs, runs each app, tests it, then kills it
+# It: ensures the databases exist, resets RabbitMQ, then builds, starts, tests and stops each service
 
 set -euo pipefail
 
@@ -14,10 +14,9 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 source "${ROOT_DIR}/scripts/common.sh"
 
 POSTGRES_CONTAINER="performancetest-postgres"
-DB_USER="admin"
-DB_PASS="admin"
+DB_USER="${POSTGRES_USER:-admin}"
 RABBITMQ_CONTAINER="performancetest-rabbitmq"
-RABBITMQ_USER="admin"
+RABBITMQ_USER="${RABBITMQ_USER:-admin}"
 RABBITMQ_VHOST="/"
 # POSTGRES_HOST and RABBITMQ_HOST are set by detect_container_environment() after sourcing common.sh
 
@@ -28,6 +27,7 @@ API_WORKERS=1
 GRAAL_MODE="jar"  # Default to jar for quick testing; use --native for native executables
 MAX_SERVICE_STARTUP_WAIT=90  # Maximum time (in seconds) to wait for a service to become available
 RESULTS_FOLDER=""  # Set after argument parsing based on tester type
+FAILED_SERVICES=()  # Services whose test failed; the run goes on and exits non-zero at the end
 
 DOTNET_TESTER_DIR="$ROOT_DIR/performance-tester-dotnet/src/PerformanceTester.Cli"
 DOTNET_TESTER_BIN="$DOTNET_TESTER_DIR/bin/Release/net11.0/performance-tester"
@@ -171,31 +171,6 @@ parse_args() {
     done
 }
 
-# Local logging functions (simpler format without timestamps)
-# Note: These override the shared library functions for this script's specific needs
-log_info() {
-    echo -e "${BLUE}[INFO]${NC} $1"
-}
-
-log_success() {
-    echo -e "${GREEN}[SUCCESS]${NC} $1"
-}
-
-log_warn() {
-    echo -e "${YELLOW}[WARNING]${NC} $1"
-}
-
-log_error() {
-    echo -e "${RED}[ERROR]${NC} $1"
-}
-
-log_section() {
-    echo ""
-    echo -e "${BLUE}========================================${NC}"
-    echo -e "${BLUE}$1${NC}"
-    echo -e "${BLUE}========================================${NC}"
-}
-
 # Function to check if Docker containers are running
 check_docker() {
     log_section "Checking Docker Infrastructure"
@@ -206,12 +181,12 @@ check_docker() {
     local postgres_running=false
     local rabbitmq_running=false
 
-    if docker ps --filter "name=performancetest-postgres" --filter "status=running" --format "{{.Names}}" | grep -q "performancetest-postgres"; then
+    if grep -q "performancetest-postgres" <<<"$(docker ps --filter "name=performancetest-postgres" --filter "status=running" --format "{{.Names}}")"; then
         postgres_running=true
         log_info "PostgreSQL container already running"
     fi
 
-    if docker ps --filter "name=performancetest-rabbitmq" --filter "status=running" --format "{{.Names}}" | grep -q "performancetest-rabbitmq"; then
+    if grep -q "performancetest-rabbitmq" <<<"$(docker ps --filter "name=performancetest-rabbitmq" --filter "status=running" --format "{{.Names}}")"; then
         rabbitmq_running=true
         log_info "RabbitMQ container already running"
     fi
@@ -226,18 +201,18 @@ check_docker() {
     log_info "Setting up Docker infrastructure..."
 
     # Remove containers if they exist (regardless of state or project name)
-    if docker ps -a --filter "name=performancetest-postgres" --format "{{.Names}}" | grep -q "performancetest-postgres"; then
+    if grep -q "performancetest-postgres" <<<"$(docker ps -a --filter "name=performancetest-postgres" --format "{{.Names}}")"; then
         log_info "Removing existing performancetest-postgres container..."
         docker rm -f performancetest-postgres 2>/dev/null || true
     fi
 
-    if docker ps -a --filter "name=performancetest-rabbitmq" --format "{{.Names}}" | grep -q "performancetest-rabbitmq"; then
+    if grep -q "performancetest-rabbitmq" <<<"$(docker ps -a --filter "name=performancetest-rabbitmq" --format "{{.Names}}")"; then
         log_info "Removing existing performancetest-rabbitmq container..."
         docker rm -f performancetest-rabbitmq 2>/dev/null || true
     fi
 
     log_info "Starting Docker containers..."
-    docker-compose -f "$ROOT_DIR/scripts/infrastructure/docker-compose.yml" up -d
+    docker compose -f "$ROOT_DIR/scripts/infrastructure/docker-compose.yml" up -d
     sleep 5
 }
 
@@ -362,7 +337,7 @@ kill_by_port() {
 is_port_listening() {
     local port=$1
     # Try ss first (more reliable in containers)
-    if ss -tlnp 2>/dev/null | grep -q ":$port "; then
+    if grep -q ":$port " <<<"$(ss -tlnp 2>/dev/null)"; then
         return 0
     fi
     # Fall back to lsof
@@ -401,8 +376,9 @@ wait_for_service() {
     local health_check_start=$waited
     while [ $waited -lt $max_wait ]; do
         # Accept any HTTP response (including 404) as proof the service is running
-        # The /kpi endpoint returns 404 when database is empty, which is expected at startup
-        if curl -s -o /dev/null -w "%{http_code}" "http://localhost:$port/kpi" 2>/dev/null | grep -q "[0-9][0-9][0-9]"; then
+        # The /kpi endpoint returns 404 when database is empty, which is expected at startup.
+        # Without --fail, curl exits 0 for any HTTP response and non-zero when nothing answers.
+        if curl -s -o /dev/null --max-time 2 "http://localhost:$port/kpi"; then
             log_success "Service is healthy and responding on port $port (after ${waited}s total)"
             return 0
         fi
@@ -416,12 +392,16 @@ wait_for_service() {
 }
 
 # Function to run tests for a service
+# Usage: run_test <service_name> <port> <start_command> <app_dir> <max_startup_wait> <queue_name>
+# A failure is recorded in FAILED_SERVICES (the service's queue is kept for debugging) and the run goes on;
+# on success the service's queue is deleted so it doesn't collect the next services' events.
 run_test() {
     local service_name=$1
     local port=$2
     local start_command=$3
     local app_dir=$4
     local max_startup_wait=${5:-30}
+    local queue_name=$6
 
     log_section "Testing: $service_name (Port: $port)"
 
@@ -435,45 +415,20 @@ run_test() {
 
     cd "$app_dir"
 
-    # Export environment variables for service configuration
-    # These will be used by all services to connect to PostgreSQL and RabbitMQ
-    export POSTGRES_HOST="$POSTGRES_HOST"
-    export RABBITMQ_HOST="$RABBITMQ_HOST"
-
-    # Database URLs for services that need connection strings
     # Each service has its own database (lowercase to match create-databases.sql)
     local db_name="${service_name%ReferenceService}_db"
     db_name="${db_name,,}"  # Convert to lowercase
-    export DATABASE_URL="postgresql://admin:admin@${POSTGRES_HOST}:5432/${db_name}?schema=public"
 
-    # Individual database connection parameters
-    export DB_HOST="$POSTGRES_HOST"
-    export DB_PORT="5432"
-    export DB_USER="admin"
-    export DB_PASSWORD="admin"
-    export DB_NAME="$db_name"
-
-    # RabbitMQ connection parameters (used by Python test script and services)
-    export RABBITMQ_USER="admin"
-    export RABBITMQ_PASSWORD="admin"
-    export RABBITMQ_PORT="5672"
-    # Full RabbitMQ URL (used by Rust service)
-    export RABBITMQ_URL="amqp://admin:admin@${RABBITMQ_HOST}:5672"
-
-    # .NET-specific configuration overrides (uses double underscore for nested config)
-    # Connection string (used by some .NET services)
-    export ConnectionStrings__DefaultConnection="Host=${POSTGRES_HOST};Port=5432;Database=${db_name};Username=admin;Password=admin"
-    # Individual Postgres settings (used by the dotnet<v> services, which build their own connection string)
-    export Postgres__Host="$POSTGRES_HOST"
-    export Postgres__Port="5432"
-    export Postgres__Database="$db_name"
-    export Postgres__Username="admin"
-    export Postgres__Password="admin"
-    # RabbitMQ settings
-    export RabbitMQ__Host="$RABBITMQ_HOST"
-    export RabbitMQ__Port="$RABBITMQ_PORT"
-    export RabbitMQ__User="$RABBITMQ_USER"
-    export RabbitMQ__Password="$RABBITMQ_PASSWORD"
+    # Only the infrastructure hosts are passed on: they differ inside a container (detect_container_environment).
+    # Everything else (ports, credentials, database names) uses each service's defaults, which match
+    # docker-compose.yml, or whatever the caller exported.
+    export POSTGRES_HOST RABBITMQ_HOST
+    export DB_HOST="$POSTGRES_HOST"           # Go
+    export Postgres__Host="$POSTGRES_HOST"    # .NET
+    export RabbitMQ__Host="$RABBITMQ_HOST"    # .NET
+    # Rust reads only URLs; Bun prefers DATABASE_URL over its POSTGRES_* variables
+    export DATABASE_URL="postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin}@${POSTGRES_HOST}:${POSTGRES_PORT:-5432}/${db_name}"
+    export RABBITMQ_URL="amqp://${RABBITMQ_USER:-admin}:${RABBITMQ_PASSWORD:-admin}@${RABBITMQ_HOST}:${RABBITMQ_PORT:-5672}"
 
     eval "$start_command" > "/tmp/performancetest-${service_name}.log" 2>&1 &
     local app_pid=$!
@@ -484,8 +439,10 @@ run_test() {
     if ! wait_for_service "$port" "$max_startup_wait"; then
         log_error "Failed to start $service_name"
         kill_process "$app_pid"
+        kill_by_port "$port"
         cat "/tmp/performancetest-${service_name}.log" || true
-        return 1
+        FAILED_SERVICES+=("$service_name")
+        return 0
     fi
 
     # Run the tests using .NET performance tester
@@ -507,7 +464,9 @@ run_test() {
 
     if [ $test_result -ne 0 ]; then
         kill_process "$app_pid"
-        return 1
+        kill_by_port "$port"
+        FAILED_SERVICES+=("$service_name")
+        return 0
     fi
 
     # Kill the service
@@ -516,6 +475,8 @@ run_test() {
 
     # Additional cleanup by port (in case process spawned children)
     kill_by_port "$port"
+
+    delete_queue "$queue_name" || true
 
     log_success "Completed testing $service_name"
     echo ""
@@ -537,8 +498,8 @@ test_dotnet_version() {
     run_test "dotnet${v}ReferenceService" "${DOTNET_JIT_PORTS[$v]}" \
         "dotnet bin/Release/net$v.0/dotnet${v}ReferenceService.dll" \
         "$ROOT_DIR/implementations/dotnet$v" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "dotnet$v" || true
+        "$MAX_SERVICE_STARTUP_WAIT" \
+        "dotnet$v"
 
     # A version without an AOT port has no Native AOT implementation (.NET 7: ASP.NET Core AOT needs .NET 8+)
     if [ -z "${DOTNET_AOT_PORTS[$v]:-}" ]; then
@@ -557,8 +518,8 @@ test_dotnet_version() {
     run_test "dotnet${v}AotReferenceService" "${DOTNET_AOT_PORTS[$v]}" \
         "./bin/Release/net$v.0/linux-x64/publish/dotnet${v}AotReferenceService" \
         "$ROOT_DIR/implementations/dotnet${v}aot" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "dotnet${v}aot" || true
+        "$MAX_SERVICE_STARTUP_WAIT" \
+        "dotnet${v}aot"
 }
 
 main() {
@@ -629,8 +590,8 @@ main() {
     run_test "bunReferenceService" 8090 \
         "./bunReferenceService" \
         "$ROOT_DIR/implementations/bun" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_BUN" || true
+        "$MAX_SERVICE_STARTUP_WAIT" \
+        "$QUEUE_NAME_BUN"
 
     # .NET: JIT then Native AOT, for each version
     local dotnet_version
@@ -651,8 +612,8 @@ main() {
     run_test "goReferenceService" 8094 \
         "./goReferenceService" \
         "$ROOT_DIR/implementations/go" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_GO" || true
+        "$MAX_SERVICE_STARTUP_WAIT" \
+        "$QUEUE_NAME_GO"
 
     # Build shared Java 21 library (needed by all Java 21 services)
     log_section "Building Shared Java 21 Library"
@@ -685,8 +646,8 @@ main() {
         run_test "java21QuarkusReferenceService" 8096 \
             "./target/java21QuarkusReferenceService-runner" \
             "$ROOT_DIR/implementations/java21quarkusgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA21_QUARKUS_GRAAL" || true
+            "$MAX_SERVICE_STARTUP_WAIT" \
+            "$QUEUE_NAME_JAVA21_QUARKUS_GRAAL"
     else
         log_section "Building Java 21 Quarkus GraalVM JAR"
         if [ -d "$ROOT_DIR/implementations/java21quarkusgraal" ]; then
@@ -701,8 +662,8 @@ main() {
         run_test "java21QuarkusReferenceService" 8096 \
             "mise exec java@$JAVA_21_VERSION -- java -jar target/java21QuarkusReferenceService.jar" \
             "$ROOT_DIR/implementations/java21quarkusgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA21_QUARKUS_GRAAL" || true
+            "$MAX_SERVICE_STARTUP_WAIT" \
+            "$QUEUE_NAME_JAVA21_QUARKUS_GRAAL"
     fi
 
     # Build Java 21 Spring Boot JAR
@@ -719,8 +680,8 @@ main() {
     run_test "java21SpringBootReferenceService" 8097 \
         "mise exec java@$JAVA_21_VERSION -- java -jar target/java21SpringBootReferenceService.jar" \
         "$ROOT_DIR/implementations/java21springboot" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_JAVA21_SPRINGBOOT" || true
+        "$MAX_SERVICE_STARTUP_WAIT" \
+        "$QUEUE_NAME_JAVA21_SPRINGBOOT"
 
     # Build Java 21 Spring Boot GraalVM
     if [ "$GRAAL_MODE" = "native" ]; then
@@ -737,8 +698,8 @@ main() {
         run_test "java21SpringBootGraalReferenceService" 8098 \
             "./target/java21SpringBootGraalReferenceService" \
             "$ROOT_DIR/implementations/java21springbootgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA21_SPRINGBOOT_GRAAL" || true
+            "$MAX_SERVICE_STARTUP_WAIT" \
+            "$QUEUE_NAME_JAVA21_SPRINGBOOT_GRAAL"
     else
         log_section "Building Java 21 Spring Boot GraalVM JAR"
         if [ -d "$ROOT_DIR/implementations/java21springbootgraal" ]; then
@@ -753,8 +714,8 @@ main() {
         run_test "java21SpringBootGraalReferenceService" 8098 \
             "mise exec java@$JAVA_21_VERSION -- java -jar target/java21SpringBootGraalReferenceService.jar" \
             "$ROOT_DIR/implementations/java21springbootgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA21_SPRINGBOOT_GRAAL" || true
+            "$MAX_SERVICE_STARTUP_WAIT" \
+            "$QUEUE_NAME_JAVA21_SPRINGBOOT_GRAAL"
     fi
 
     # Build shared Java 25 library (needed by all Java 25 services)
@@ -788,8 +749,8 @@ main() {
         run_test "java25QuarkusReferenceService" 8103 \
             "./target/java25QuarkusReferenceService-runner" \
             "$ROOT_DIR/implementations/java25quarkusgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA25_QUARKUS_GRAAL" || true
+            "$MAX_SERVICE_STARTUP_WAIT" \
+            "$QUEUE_NAME_JAVA25_QUARKUS_GRAAL"
     else
         log_section "Building Java 25 Quarkus GraalVM JAR"
         if [ -d "$ROOT_DIR/implementations/java25quarkusgraal" ]; then
@@ -804,8 +765,8 @@ main() {
         run_test "java25QuarkusReferenceService" 8103 \
             "mise exec java@$JAVA_25_VERSION -- java -jar target/java25QuarkusReferenceService.jar" \
             "$ROOT_DIR/implementations/java25quarkusgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA25_QUARKUS_GRAAL" || true
+            "$MAX_SERVICE_STARTUP_WAIT" \
+            "$QUEUE_NAME_JAVA25_QUARKUS_GRAAL"
     fi
 
     # Build Java 25 Spring Boot JAR
@@ -822,8 +783,8 @@ main() {
     run_test "java25SpringBootReferenceService" 8101 \
         "mise exec java@$JAVA_25_VERSION -- java -jar target/java25SpringBootReferenceService.jar" \
         "$ROOT_DIR/implementations/java25springboot" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_JAVA25_SPRINGBOOT" || true
+        "$MAX_SERVICE_STARTUP_WAIT" \
+        "$QUEUE_NAME_JAVA25_SPRINGBOOT"
 
     # Build Java 25 Spring Boot GraalVM
     if [ "$GRAAL_MODE" = "native" ]; then
@@ -840,8 +801,8 @@ main() {
         run_test "java25SpringBootGraalReferenceService" 8102 \
             "./target/java25SpringBootGraalReferenceService" \
             "$ROOT_DIR/implementations/java25springbootgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA25_SPRINGBOOT_GRAAL" || true
+            "$MAX_SERVICE_STARTUP_WAIT" \
+            "$QUEUE_NAME_JAVA25_SPRINGBOOT_GRAAL"
     else
         log_section "Building Java 25 Spring Boot GraalVM JAR"
         if [ -d "$ROOT_DIR/implementations/java25springbootgraal" ]; then
@@ -856,16 +817,16 @@ main() {
         run_test "java25SpringBootGraalReferenceService" 8102 \
             "mise exec java@$JAVA_25_VERSION -- java -jar target/java25SpringBootGraalReferenceService.jar" \
             "$ROOT_DIR/implementations/java25springbootgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA25_SPRINGBOOT_GRAAL" || true
+            "$MAX_SERVICE_STARTUP_WAIT" \
+            "$QUEUE_NAME_JAVA25_SPRINGBOOT_GRAAL"
     fi
 
     # 11. Python (interpreted - no build needed)
     run_test "pythonReferenceService" 8099 \
         "./pythonReferenceService" \
         "$ROOT_DIR/implementations/python" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_PYTHON" || true
+        "$MAX_SERVICE_STARTUP_WAIT" \
+        "$QUEUE_NAME_PYTHON"
 
     # Build Rust binary
     log_section "Building Rust Binary"
@@ -880,8 +841,8 @@ main() {
     run_test "rustReferenceService" 8100 \
         "./target/release/rustReferenceService" \
         "$ROOT_DIR/implementations/rust" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_RUST" || true
+        "$MAX_SERVICE_STARTUP_WAIT" \
+        "$QUEUE_NAME_RUST"
 
     # Summary
     log_section "All Tests Completed!"
@@ -893,13 +854,19 @@ main() {
         log_success "Comparison report generated successfully"
 
         # Find the most recent comparison report
-        latest_report=$(ls -t "$RESULTS_FOLDER"/test-report-comparison-*.md 2>/dev/null | head -1)
+        latest_report=$(ls -t "$RESULTS_FOLDER"/test-report-*-summary.md 2>/dev/null | head -1)
         if [ -n "$latest_report" ]; then
             log_info "Comparison report: $latest_report"
         fi
     else
         log_warn "Failed to generate comparison report"
         log_info "You can manually run: \"$DOTNET_TESTER_BIN\" compare --folder \"$RESULTS_FOLDER\""
+    fi
+
+    if [ ${#FAILED_SERVICES[@]} -gt 0 ]; then
+        log_error "${#FAILED_SERVICES[@]} service(s) failed: ${FAILED_SERVICES[*]}"
+        log_error "Their logs are in /tmp/performancetest-<service>.log; their queues were kept for debugging"
+        exit 1
     fi
 }
 

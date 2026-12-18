@@ -5,6 +5,10 @@
 
 set -e  # Exit on error
 
+# Every path below is relative to the repository root: work from there whatever the caller's directory
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+cd "$ROOT_DIR"
+
 # Function to get directory size in KB
 get_size() {
     local dir=$1
@@ -83,9 +87,7 @@ done
 # Go service
 echo "🐹 Cleaning Go service..."
 cd implementations/go
-safe_remove "go-service" "go-service binary"
 safe_remove "goReferenceService" "goReferenceService binary"
-safe_remove "performancetest-service" "performancetest-service binary"
 cd ../..
 echo ""
 
@@ -161,8 +163,6 @@ echo ""
 echo "🦀 Cleaning Rust service..."
 cd implementations/rust
 safe_remove "target" "target directory"
-safe_remove "rustReferenceService" "rustReferenceService binary"
-safe_remove "rust-actix-reference-service" "rust-actix-reference-service binary"
 cd ../..
 echo ""
 
@@ -203,7 +203,7 @@ echo ""
 printf "✅ Total space saved: %s\n" "$(format_size $total_saved)"
 echo ""
 echo "To rebuild, run the appropriate build command for each service:"
-echo "  - Bun: bunx prisma generate && bun install && bun build index.ts --compile --outfile bunReferenceService"
+echo "  - Bun: bun install && bunx prisma generate && bun run build"
 echo "  - .NET: dotnet build or dotnet publish"
 echo "  - Go: go build"
 echo "  - Java: mvn package"
