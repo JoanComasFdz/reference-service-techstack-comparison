@@ -13,21 +13,10 @@
 
 Each implementation uses its framework's defaults and idiomatic patterns, so the comparison shows how each stack performs out of the box, not how far it can be tuned.
 
-```mermaid
-flowchart LR
-    tester["Performance tester"]
-    rabbit(["RabbitMQ"])
-    service["Reference service<br/>(one of 19)"]
-    db[("PostgreSQL")]
-    k6["k6<br/>(run by the tester)"]
-
-    tester -- "N × instrument.status.changed" --> rabbit
-    rabbit -- "prefetch 50" --> service
-    service -- "one INSERT<br/>per event" --> db
-    service -. "N × instrumentstatus.kpi.updated" .-> rabbit
-    rabbit -. "counted" .-> tester
-    k6 -- "GET /kpi" --> service
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
+  <img alt="The performance tester publishes N instrument.status.changed events to RabbitMQ, which delivers them to the reference service with a prefetch of 50; the service inserts one row per event into PostgreSQL and publishes N instrumentstatus.kpi.updated events, which the tester counts. The tester also runs k6, which calls GET /kpi on the service." src="docs/images/architecture-light.svg">
+</picture>
 
 ## Quick start
 
@@ -47,15 +36,15 @@ It installs every toolchain (through [mise](https://mise.jdx.dev)), verifies the
 |---|---|---|---|---|
 | <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Bun-f9f1e1?logo=bun&logoColor=black"> | Bun + Prisma | Bun executable | 8090 | [`bun`](implementations/bun/) |
 | <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 7 | JIT | 8110 | [`dotnet7`](implementations/dotnet7/) |
-| | .NET 8 | JIT / Native AOT | 8108 / 8109 | [`dotnet8`](implementations/dotnet8/), [`dotnet8aot`](implementations/dotnet8aot/) |
-| | .NET 9 | JIT / Native AOT | 8092 / 8093 | [`dotnet9`](implementations/dotnet9/), [`dotnet9aot`](implementations/dotnet9aot/) |
-| | .NET 10 | JIT / Native AOT | 8104 / 8105 | [`dotnet10`](implementations/dotnet10/), [`dotnet10aot`](implementations/dotnet10aot/) |
-| | .NET 11 | JIT / Native AOT | 8106 / 8107 | [`dotnet11`](implementations/dotnet11/), [`dotnet11aot`](implementations/dotnet11aot/) |
+| <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 8 | JIT / Native AOT | 8108 / 8109 | [`dotnet8`](implementations/dotnet8/), [`dotnet8aot`](implementations/dotnet8aot/) |
+| <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 9 | JIT / Native AOT | 8092 / 8093 | [`dotnet9`](implementations/dotnet9/), [`dotnet9aot`](implementations/dotnet9aot/) |
+| <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 10 | JIT / Native AOT | 8104 / 8105 | [`dotnet10`](implementations/dotnet10/), [`dotnet10aot`](implementations/dotnet10aot/) |
+| <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 11 | JIT / Native AOT | 8106 / 8107 | [`dotnet11`](implementations/dotnet11/), [`dotnet11aot`](implementations/dotnet11aot/) |
 | <img alt="Go" src="https://img.shields.io/badge/Go-00ADD8?logo=go&logoColor=white"> | Go + GORM | Native | 8094 | [`go`](implementations/go/) |
 | <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white"> | Java 21 Quarkus | GraalVM native | 8096 | [`java21quarkusgraal`](implementations/java21quarkusgraal/) |
-| | Java 21 Spring Boot | JVM / GraalVM native | 8097 / 8098 | [`java21springboot`](implementations/java21springboot/), [`java21springbootgraal`](implementations/java21springbootgraal/) |
-| | Java 25 Quarkus | GraalVM native | 8103 | [`java25quarkusgraal`](implementations/java25quarkusgraal/) |
-| | Java 25 Spring Boot | JVM / GraalVM native | 8101 / 8102 | [`java25springboot`](implementations/java25springboot/), [`java25springbootgraal`](implementations/java25springbootgraal/) |
+| <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white"> | Java 21 Spring Boot | JVM / GraalVM native | 8097 / 8098 | [`java21springboot`](implementations/java21springboot/), [`java21springbootgraal`](implementations/java21springbootgraal/) |
+| <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white"> | Java 25 Quarkus | GraalVM native | 8103 | [`java25quarkusgraal`](implementations/java25quarkusgraal/) |
+| <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white"> | Java 25 Spring Boot | JVM / GraalVM native | 8101 / 8102 | [`java25springboot`](implementations/java25springboot/), [`java25springbootgraal`](implementations/java25springbootgraal/) |
 | <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white"> | Python + SQLAlchemy | CPython | 8099 | [`python`](implementations/python/) |
 | <img alt="Rust" src="https://img.shields.io/badge/Rust-B7410E?logo=rust&logoColor=white"> | Rust + Actix Web + SeaORM | Native | 8100 | [`rust`](implementations/rust/) |
 
