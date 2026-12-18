@@ -1,0 +1,478 @@
+{
+  "test_date": "2026-12-18 22:13:07",
+  "sampling_interval_ms": 100,
+  "samples": [
+    {
+      "timestamp": "2026-12-18T22:13:18.213052",
+      "elapsed_seconds": 10.717,
+      "total_events": 201,
+      "events_per_second": 0.14
+    },
+    {
+      "timestamp": "2026-12-18T22:13:18.714558",
+      "elapsed_seconds": 11.219,
+      "total_events": 437,
+      "events_per_second": 470.58
+    },
+    {
+      "timestamp": "2026-12-18T22:13:19.214987",
+      "elapsed_seconds": 11.719,
+      "total_events": 671,
+      "events_per_second": 467.6
+    },
+    {
+      "timestamp": "2026-12-18T22:13:19.715725",
+      "elapsed_seconds": 12.22,
+      "total_events": 950,
+      "events_per_second": 557.18
+    },
+    {
+      "timestamp": "2026-12-18T22:13:20.216786",
+      "elapsed_seconds": 12.721,
+      "total_events": 1231,
+      "events_per_second": 560.81
+    },
+    {
+      "timestamp": "2026-12-18T22:13:20.718355",
+      "elapsed_seconds": 13.223,
+      "total_events": 1512,
+      "events_per_second": 560.24
+    },
+    {
+      "timestamp": "2026-12-18T22:13:21.218865",
+      "elapsed_seconds": 13.723,
+      "total_events": 1778,
+      "events_per_second": 531.46
+    },
+    {
+      "timestamp": "2026-12-18T22:13:21.720013",
+      "elapsed_seconds": 14.224,
+      "total_events": 2037,
+      "events_per_second": 516.81
+    },
+    {
+      "timestamp": "2026-12-18T22:13:22.220384",
+      "elapsed_seconds": 14.725,
+      "total_events": 2309,
+      "events_per_second": 543.6
+    },
+    {
+      "timestamp": "2026-12-18T22:13:22.721035",
+      "elapsed_seconds": 15.225,
+      "total_events": 2587,
+      "events_per_second": 555.28
+    },
+    {
+      "timestamp": "2026-12-18T22:13:23.221138",
+      "elapsed_seconds": 15.725,
+      "total_events": 2868,
+      "events_per_second": 561.88
+    },
+    {
+      "timestamp": "2026-12-18T22:13:23.722149",
+      "elapsed_seconds": 16.226,
+      "total_events": 3145,
+      "events_per_second": 552.88
+    },
+    {
+      "timestamp": "2026-12-18T22:13:24.222167",
+      "elapsed_seconds": 16.726,
+      "total_events": 3397,
+      "events_per_second": 503.98
+    },
+    {
+      "timestamp": "2026-12-18T22:13:24.723018",
+      "elapsed_seconds": 17.227,
+      "total_events": 3676,
+      "events_per_second": 557.05
+    },
+    {
+      "timestamp": "2026-12-18T22:13:25.224244",
+      "elapsed_seconds": 17.729,
+      "total_events": 3955,
+      "events_per_second": 556.64
+    },
+    {
+      "timestamp": "2026-12-18T22:13:25.725409",
+      "elapsed_seconds": 18.23,
+      "total_events": 4235,
+      "events_per_second": 558.7
+    },
+    {
+      "timestamp": "2026-12-18T22:13:26.226912",
+      "elapsed_seconds": 18.731,
+      "total_events": 4501,
+      "events_per_second": 530.41
+    },
+    {
+      "timestamp": "2026-12-18T22:13:26.729204",
+      "elapsed_seconds": 19.234,
+      "total_events": 4761,
+      "events_per_second": 517.63
+    },
+    {
+      "timestamp": "2026-12-18T22:13:27.229385",
+      "elapsed_seconds": 19.734,
+      "total_events": 5022,
+      "events_per_second": 521.81
+    },
+    {
+      "timestamp": "2026-12-18T22:13:27.730474",
+      "elapsed_seconds": 20.235,
+      "total_events": 5237,
+      "events_per_second": 429.07
+    },
+    {
+      "timestamp": "2026-12-18T22:13:28.231394",
+      "elapsed_seconds": 20.736,
+      "total_events": 5426,
+      "events_per_second": 377.31
+    },
+    {
+      "timestamp": "2026-12-18T22:13:28.731944",
+      "elapsed_seconds": 21.236,
+      "total_events": 5702,
+      "events_per_second": 551.39
+    },
+    {
+      "timestamp": "2026-12-18T22:13:29.233715",
+      "elapsed_seconds": 21.738,
+      "total_events": 5969,
+      "events_per_second": 532.11
+    },
+    {
+      "timestamp": "2026-12-18T22:13:29.734923",
+      "elapsed_seconds": 22.239,
+      "total_events": 6247,
+      "events_per_second": 554.66
+    },
+    {
+      "timestamp": "2026-12-18T22:13:30.236627",
+      "elapsed_seconds": 22.741,
+      "total_events": 6520,
+      "events_per_second": 544.15
+    },
+    {
+      "timestamp": "2026-12-18T22:13:30.736789",
+      "elapsed_seconds": 23.241,
+      "total_events": 6796,
+      "events_per_second": 551.82
+    },
+    {
+      "timestamp": "2026-12-18T22:13:31.238358",
+      "elapsed_seconds": 23.743,
+      "total_events": 7030,
+      "events_per_second": 466.54
+    },
+    {
+      "timestamp": "2026-12-18T22:13:31.740384",
+      "elapsed_seconds": 24.245,
+      "total_events": 7282,
+      "events_per_second": 501.97
+    },
+    {
+      "timestamp": "2026-12-18T22:13:32.241046",
+      "elapsed_seconds": 24.745,
+      "total_events": 7565,
+      "events_per_second": 565.25
+    },
+    {
+      "timestamp": "2026-12-18T22:13:32.742511",
+      "elapsed_seconds": 25.247,
+      "total_events": 7842,
+      "events_per_second": 552.38
+    },
+    {
+      "timestamp": "2026-12-18T22:13:33.242633",
+      "elapsed_seconds": 25.747,
+      "total_events": 8115,
+      "events_per_second": 545.87
+    },
+    {
+      "timestamp": "2026-12-18T22:13:33.743603",
+      "elapsed_seconds": 26.248,
+      "total_events": 8385,
+      "events_per_second": 538.95
+    },
+    {
+      "timestamp": "2026-12-18T22:13:34.244408",
+      "elapsed_seconds": 26.749,
+      "total_events": 8644,
+      "events_per_second": 517.17
+    },
+    {
+      "timestamp": "2026-12-18T22:13:34.745928",
+      "elapsed_seconds": 27.25,
+      "total_events": 8929,
+      "events_per_second": 568.27
+    },
+    {
+      "timestamp": "2026-12-18T22:13:35.247839",
+      "elapsed_seconds": 27.752,
+      "total_events": 9207,
+      "events_per_second": 553.88
+    },
+    {
+      "timestamp": "2026-12-18T22:13:35.749487",
+      "elapsed_seconds": 28.254,
+      "total_events": 9484,
+      "events_per_second": 552.18
+    },
+    {
+      "timestamp": "2026-12-18T22:13:36.249989",
+      "elapsed_seconds": 28.754,
+      "total_events": 9747,
+      "events_per_second": 525.47
+    },
+    {
+      "timestamp": "2026-12-18T22:13:36.751796",
+      "elapsed_seconds": 29.256,
+      "total_events": 10010,
+      "events_per_second": 524.11
+    },
+    {
+      "timestamp": "2026-12-18T22:13:37.253529",
+      "elapsed_seconds": 29.758,
+      "total_events": 10293,
+      "events_per_second": 564.05
+    },
+    {
+      "timestamp": "2026-12-18T22:13:37.753669",
+      "elapsed_seconds": 30.258,
+      "total_events": 10573,
+      "events_per_second": 559.84
+    },
+    {
+      "timestamp": "2026-12-18T22:13:38.255253",
+      "elapsed_seconds": 30.76,
+      "total_events": 10850,
+      "events_per_second": 552.25
+    },
+    {
+      "timestamp": "2026-12-18T22:13:38.756388",
+      "elapsed_seconds": 31.261,
+      "total_events": 11056,
+      "events_per_second": 411.07
+    },
+    {
+      "timestamp": "2026-12-18T22:13:39.258130",
+      "elapsed_seconds": 31.762,
+      "total_events": 11267,
+      "events_per_second": 420.53
+    },
+    {
+      "timestamp": "2026-12-18T22:13:39.759175",
+      "elapsed_seconds": 32.264,
+      "total_events": 11541,
+      "events_per_second": 546.86
+    },
+    {
+      "timestamp": "2026-12-18T22:13:40.259744",
+      "elapsed_seconds": 32.764,
+      "total_events": 11829,
+      "events_per_second": 575.35
+    },
+    {
+      "timestamp": "2026-12-18T22:13:40.759977",
+      "elapsed_seconds": 33.264,
+      "total_events": 12108,
+      "events_per_second": 557.74
+    },
+    {
+      "timestamp": "2026-12-18T22:13:41.260850",
+      "elapsed_seconds": 33.765,
+      "total_events": 12380,
+      "events_per_second": 543.05
+    },
+    {
+      "timestamp": "2026-12-18T22:13:41.762925",
+      "elapsed_seconds": 34.267,
+      "total_events": 12633,
+      "events_per_second": 503.91
+    },
+    {
+      "timestamp": "2026-12-18T22:13:42.263238",
+      "elapsed_seconds": 34.768,
+      "total_events": 12905,
+      "events_per_second": 543.66
+    },
+    {
+      "timestamp": "2026-12-18T22:13:42.764841",
+      "elapsed_seconds": 35.269,
+      "total_events": 13192,
+      "events_per_second": 572.17
+    },
+    {
+      "timestamp": "2026-12-18T22:13:43.265396",
+      "elapsed_seconds": 35.77,
+      "total_events": 13469,
+      "events_per_second": 553.39
+    },
+    {
+      "timestamp": "2026-12-18T22:13:43.766849",
+      "elapsed_seconds": 36.271,
+      "total_events": 13735,
+      "events_per_second": 530.46
+    },
+    {
+      "timestamp": "2026-12-18T22:13:44.268095",
+      "elapsed_seconds": 36.772,
+      "total_events": 13990,
+      "events_per_second": 508.73
+    },
+    {
+      "timestamp": "2026-12-18T22:13:44.769219",
+      "elapsed_seconds": 37.274,
+      "total_events": 14269,
+      "events_per_second": 556.75
+    },
+    {
+      "timestamp": "2026-12-18T22:13:45.269944",
+      "elapsed_seconds": 37.774,
+      "total_events": 14554,
+      "events_per_second": 569.18
+    },
+    {
+      "timestamp": "2026-12-18T22:13:45.771200",
+      "elapsed_seconds": 38.276,
+      "total_events": 14831,
+      "events_per_second": 552.61
+    },
+    {
+      "timestamp": "2026-12-18T22:13:46.272080",
+      "elapsed_seconds": 38.776,
+      "total_events": 15094,
+      "events_per_second": 525.08
+    },
+    {
+      "timestamp": "2026-12-18T22:13:46.772948",
+      "elapsed_seconds": 39.277,
+      "total_events": 15332,
+      "events_per_second": 475.18
+    },
+    {
+      "timestamp": "2026-12-18T22:13:47.274300",
+      "elapsed_seconds": 39.779,
+      "total_events": 15605,
+      "events_per_second": 544.53
+    },
+    {
+      "timestamp": "2026-12-18T22:13:47.774420",
+      "elapsed_seconds": 40.279,
+      "total_events": 15885,
+      "events_per_second": 559.87
+    },
+    {
+      "timestamp": "2026-12-18T22:13:48.275703",
+      "elapsed_seconds": 40.78,
+      "total_events": 16157,
+      "events_per_second": 542.61
+    },
+    {
+      "timestamp": "2026-12-18T22:13:48.776438",
+      "elapsed_seconds": 41.281,
+      "total_events": 16427,
+      "events_per_second": 539.21
+    },
+    {
+      "timestamp": "2026-12-18T22:13:49.276572",
+      "elapsed_seconds": 41.781,
+      "total_events": 16661,
+      "events_per_second": 467.87
+    },
+    {
+      "timestamp": "2026-12-18T22:13:49.777381",
+      "elapsed_seconds": 42.282,
+      "total_events": 16853,
+      "events_per_second": 383.38
+    },
+    {
+      "timestamp": "2026-12-18T22:13:50.279214",
+      "elapsed_seconds": 42.784,
+      "total_events": 17109,
+      "events_per_second": 510.13
+    },
+    {
+      "timestamp": "2026-12-18T22:13:50.780180",
+      "elapsed_seconds": 43.285,
+      "total_events": 17384,
+      "events_per_second": 548.94
+    },
+    {
+      "timestamp": "2026-12-18T22:13:51.280504",
+      "elapsed_seconds": 43.785,
+      "total_events": 17659,
+      "events_per_second": 549.64
+    },
+    {
+      "timestamp": "2026-12-18T22:13:51.782058",
+      "elapsed_seconds": 44.286,
+      "total_events": 17923,
+      "events_per_second": 526.36
+    },
+    {
+      "timestamp": "2026-12-18T22:13:52.283150",
+      "elapsed_seconds": 44.787,
+      "total_events": 18178,
+      "events_per_second": 508.89
+    },
+    {
+      "timestamp": "2026-12-18T22:13:52.784979",
+      "elapsed_seconds": 45.289,
+      "total_events": 18467,
+      "events_per_second": 575.89
+    },
+    {
+      "timestamp": "2026-12-18T22:13:53.285552",
+      "elapsed_seconds": 45.79,
+      "total_events": 18748,
+      "events_per_second": 561.36
+    },
+    {
+      "timestamp": "2026-12-18T22:13:53.786426",
+      "elapsed_seconds": 46.291,
+      "total_events": 19021,
+      "events_per_second": 545.05
+    },
+    {
+      "timestamp": "2026-12-18T22:13:54.288507",
+      "elapsed_seconds": 46.793,
+      "total_events": 19274,
+      "events_per_second": 503.9
+    },
+    {
+      "timestamp": "2026-12-18T22:13:54.790475",
+      "elapsed_seconds": 47.295,
+      "total_events": 19514,
+      "events_per_second": 478.12
+    },
+    {
+      "timestamp": "2026-12-18T22:13:55.291739",
+      "elapsed_seconds": 47.796,
+      "total_events": 19806,
+      "events_per_second": 582.53
+    },
+    {
+      "timestamp": "2026-12-18T22:13:55.792481",
+      "elapsed_seconds": 48.297,
+      "total_events": 20088,
+      "events_per_second": 563.16
+    },
+    {
+      "timestamp": "2026-12-18T22:13:55.990159",
+      "elapsed_seconds": 48.494,
+      "total_events": 20200,
+      "events_per_second": 566.58
+    }
+  ],
+  "summary": {
+    "avg_events_per_second": 522.82,
+    "peak_events_per_second": 582.53,
+    "min_events_per_second": 0.14,
+    "std_dev_events_per_second": 74.25,
+    "cv_events_per_second": 14.2,
+    "avg_response_time_ms": 1.913,
+    "total_samples": 77,
+    "total_events": 20200
+  }
+}

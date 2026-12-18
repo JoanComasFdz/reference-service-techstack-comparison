@@ -1,0 +1,79 @@
+{
+  "test_date": "2026-12-18 22:47:13",
+  "total_runtime_seconds": 230.106,
+  "system": {
+    "os": "Linux",
+    "os_release": "Ubuntu 26.04.1 LTS",
+    "os_version": "Unix 6.18.54.1",
+    "wsl_version": "WSL2",
+    "cpu": {
+      "model": "Intel(R) Core(TM) Ultra 9 285HX",
+      "logical_processors": 24,
+      "physical_processors": 1,
+      "speed_mhz": 3072
+    },
+    "ram": {
+      "total_gb": 64,
+      "speed": "5600 MHz",
+      "type": "DDR5",
+      "manufacturer": "Hynix/Hyundai"
+    },
+    "disks": [
+      {
+        "name": "SAMSUNG MZVLC1T0HFLU-00BH1",
+        "size": "953.9G",
+        "type": "SSD (NVMe)",
+        "model": "SAMSUNG MZVLC1T0HFLU-00BH1"
+      },
+      {
+        "name": "SAMSUNG MZVLC1T0HFLU-00BH1",
+        "size": "953.9G",
+        "type": "SSD (NVMe)",
+        "model": "SAMSUNG MZVLC1T0HFLU-00BH1"
+      }
+    ]
+  },
+  "phase_timestamps": {
+    "phase1_start": 11.338,
+    "phase1_end": 11.881,
+    "phase2_start": 11.338,
+    "phase2_end": 109.965,
+    "phase3_start": 109.97,
+    "phase3_end": 230.106
+  },
+  "monitored_process": {
+    "name": "pythonReferenceService",
+    "pid": 30079,
+    "port": 8099
+  },
+  "configuration": {
+    "num_events": 20000,
+    "api_duration": "2m",
+    "api_concurrent_workers": 1,
+    "rabbitmq_exchange": "referenceservice.comparison",
+    "consumer_queue": "performancetesterdotnet",
+    "api_endpoint": "http://localhost:8099/kpi",
+    "publish_event_type": "instrument.status.changed",
+    "consume_event_type": "instrumentstatus.kpi.updated"
+  },
+  "results": {
+    "phase1_publish": {
+      "duration_seconds": 0.543,
+      "throughput_events_per_sec": 36798.56
+    },
+    "phase2_consume": {
+      "duration_seconds": 98.627,
+      "throughput_events_per_sec": 202.78
+    },
+    "phase3_api": {
+      "duration_seconds": 120.063,
+      "total_requests": 55878,
+      "throughput_calls_per_sec": 465.4,
+      "success_count": 55878,
+      "success_percentage": 100,
+      "error_count": 0,
+      "error_percentage": 0,
+      "was_aborted": false
+    }
+  }
+}

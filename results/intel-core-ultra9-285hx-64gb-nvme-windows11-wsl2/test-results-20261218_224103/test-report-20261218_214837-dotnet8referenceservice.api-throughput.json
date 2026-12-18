@@ -1,0 +1,736 @@
+{
+  "test_date": "2026-12-18 21:48:37",
+  "sampling_interval_ms": 100,
+  "samples": [
+    {
+      "timestamp": "2026-12-18T21:49:40.428691",
+      "elapsed_seconds": 63.303,
+      "total_calls": 831,
+      "calls_per_second": 817.51
+    },
+    {
+      "timestamp": "2026-12-18T21:49:41.428468",
+      "elapsed_seconds": 64.302,
+      "total_calls": 1968,
+      "calls_per_second": 1137.25
+    },
+    {
+      "timestamp": "2026-12-18T21:49:42.429331",
+      "elapsed_seconds": 65.303,
+      "total_calls": 2956,
+      "calls_per_second": 987.15
+    },
+    {
+      "timestamp": "2026-12-18T21:49:43.429252",
+      "elapsed_seconds": 66.303,
+      "total_calls": 4002,
+      "calls_per_second": 1046.08
+    },
+    {
+      "timestamp": "2026-12-18T21:49:44.429122",
+      "elapsed_seconds": 67.303,
+      "total_calls": 4792,
+      "calls_per_second": 790.1
+    },
+    {
+      "timestamp": "2026-12-18T21:49:45.428521",
+      "elapsed_seconds": 68.302,
+      "total_calls": 5646,
+      "calls_per_second": 854.51
+    },
+    {
+      "timestamp": "2026-12-18T21:49:46.428919",
+      "elapsed_seconds": 69.303,
+      "total_calls": 6687,
+      "calls_per_second": 1040.59
+    },
+    {
+      "timestamp": "2026-12-18T21:49:47.429472",
+      "elapsed_seconds": 70.303,
+      "total_calls": 7689,
+      "calls_per_second": 1001.45
+    },
+    {
+      "timestamp": "2026-12-18T21:49:48.429177",
+      "elapsed_seconds": 71.303,
+      "total_calls": 8397,
+      "calls_per_second": 708.21
+    },
+    {
+      "timestamp": "2026-12-18T21:49:49.428470",
+      "elapsed_seconds": 72.302,
+      "total_calls": 9488,
+      "calls_per_second": 1091.77
+    },
+    {
+      "timestamp": "2026-12-18T21:49:50.428715",
+      "elapsed_seconds": 73.303,
+      "total_calls": 10447,
+      "calls_per_second": 958.77
+    },
+    {
+      "timestamp": "2026-12-18T21:49:51.428550",
+      "elapsed_seconds": 74.302,
+      "total_calls": 11478,
+      "calls_per_second": 1031.17
+    },
+    {
+      "timestamp": "2026-12-18T21:49:52.428686",
+      "elapsed_seconds": 75.303,
+      "total_calls": 12412,
+      "calls_per_second": 933.87
+    },
+    {
+      "timestamp": "2026-12-18T21:49:53.429222",
+      "elapsed_seconds": 76.303,
+      "total_calls": 13312,
+      "calls_per_second": 899.52
+    },
+    {
+      "timestamp": "2026-12-18T21:49:54.429008",
+      "elapsed_seconds": 77.303,
+      "total_calls": 14221,
+      "calls_per_second": 909.19
+    },
+    {
+      "timestamp": "2026-12-18T21:49:55.428478",
+      "elapsed_seconds": 78.302,
+      "total_calls": 15007,
+      "calls_per_second": 786.42
+    },
+    {
+      "timestamp": "2026-12-18T21:49:56.428942",
+      "elapsed_seconds": 79.303,
+      "total_calls": 16038,
+      "calls_per_second": 1030.52
+    },
+    {
+      "timestamp": "2026-12-18T21:49:57.428501",
+      "elapsed_seconds": 80.302,
+      "total_calls": 17118,
+      "calls_per_second": 1080.48
+    },
+    {
+      "timestamp": "2026-12-18T21:49:58.428562",
+      "elapsed_seconds": 81.302,
+      "total_calls": 18062,
+      "calls_per_second": 943.94
+    },
+    {
+      "timestamp": "2026-12-18T21:49:59.428685",
+      "elapsed_seconds": 82.303,
+      "total_calls": 18866,
+      "calls_per_second": 803.9
+    },
+    {
+      "timestamp": "2026-12-18T21:50:00.428915",
+      "elapsed_seconds": 83.303,
+      "total_calls": 19847,
+      "calls_per_second": 980.77
+    },
+    {
+      "timestamp": "2026-12-18T21:50:01.428644",
+      "elapsed_seconds": 84.303,
+      "total_calls": 21003,
+      "calls_per_second": 1156.31
+    },
+    {
+      "timestamp": "2026-12-18T21:50:02.428689",
+      "elapsed_seconds": 85.303,
+      "total_calls": 22225,
+      "calls_per_second": 1221.94
+    },
+    {
+      "timestamp": "2026-12-18T21:50:03.429075",
+      "elapsed_seconds": 86.303,
+      "total_calls": 23205,
+      "calls_per_second": 979.62
+    },
+    {
+      "timestamp": "2026-12-18T21:50:04.428650",
+      "elapsed_seconds": 87.303,
+      "total_calls": 24517,
+      "calls_per_second": 1312.56
+    },
+    {
+      "timestamp": "2026-12-18T21:50:05.428975",
+      "elapsed_seconds": 88.303,
+      "total_calls": 25544,
+      "calls_per_second": 1026.67
+    },
+    {
+      "timestamp": "2026-12-18T21:50:06.428531",
+      "elapsed_seconds": 89.302,
+      "total_calls": 26690,
+      "calls_per_second": 1146.51
+    },
+    {
+      "timestamp": "2026-12-18T21:50:07.429625",
+      "elapsed_seconds": 90.304,
+      "total_calls": 27780,
+      "calls_per_second": 1088.81
+    },
+    {
+      "timestamp": "2026-12-18T21:50:08.428706",
+      "elapsed_seconds": 91.303,
+      "total_calls": 28746,
+      "calls_per_second": 966.89
+    },
+    {
+      "timestamp": "2026-12-18T21:50:09.428628",
+      "elapsed_seconds": 92.303,
+      "total_calls": 29743,
+      "calls_per_second": 997.08
+    },
+    {
+      "timestamp": "2026-12-18T21:50:10.429385",
+      "elapsed_seconds": 93.303,
+      "total_calls": 30428,
+      "calls_per_second": 684.48
+    },
+    {
+      "timestamp": "2026-12-18T21:50:11.429019",
+      "elapsed_seconds": 94.303,
+      "total_calls": 31547,
+      "calls_per_second": 1119.41
+    },
+    {
+      "timestamp": "2026-12-18T21:50:12.429075",
+      "elapsed_seconds": 95.303,
+      "total_calls": 32716,
+      "calls_per_second": 1168.93
+    },
+    {
+      "timestamp": "2026-12-18T21:50:13.428642",
+      "elapsed_seconds": 96.303,
+      "total_calls": 33778,
+      "calls_per_second": 1062.46
+    },
+    {
+      "timestamp": "2026-12-18T21:50:14.429368",
+      "elapsed_seconds": 97.303,
+      "total_calls": 35022,
+      "calls_per_second": 1243.1
+    },
+    {
+      "timestamp": "2026-12-18T21:50:15.428603",
+      "elapsed_seconds": 98.302,
+      "total_calls": 36085,
+      "calls_per_second": 1063.81
+    },
+    {
+      "timestamp": "2026-12-18T21:50:16.428474",
+      "elapsed_seconds": 99.302,
+      "total_calls": 37194,
+      "calls_per_second": 1109.14
+    },
+    {
+      "timestamp": "2026-12-18T21:50:17.428803",
+      "elapsed_seconds": 100.303,
+      "total_calls": 38292,
+      "calls_per_second": 1097.64
+    },
+    {
+      "timestamp": "2026-12-18T21:50:18.429342",
+      "elapsed_seconds": 101.303,
+      "total_calls": 39124,
+      "calls_per_second": 831.55
+    },
+    {
+      "timestamp": "2026-12-18T21:50:19.428533",
+      "elapsed_seconds": 102.302,
+      "total_calls": 40276,
+      "calls_per_second": 1152.93
+    },
+    {
+      "timestamp": "2026-12-18T21:50:20.428488",
+      "elapsed_seconds": 103.302,
+      "total_calls": 41211,
+      "calls_per_second": 935.04
+    },
+    {
+      "timestamp": "2026-12-18T21:50:21.428809",
+      "elapsed_seconds": 104.303,
+      "total_calls": 42155,
+      "calls_per_second": 943.7
+    },
+    {
+      "timestamp": "2026-12-18T21:50:22.428491",
+      "elapsed_seconds": 105.302,
+      "total_calls": 43449,
+      "calls_per_second": 1294.41
+    },
+    {
+      "timestamp": "2026-12-18T21:50:23.428489",
+      "elapsed_seconds": 106.302,
+      "total_calls": 44504,
+      "calls_per_second": 1055
+    },
+    {
+      "timestamp": "2026-12-18T21:50:24.428459",
+      "elapsed_seconds": 107.302,
+      "total_calls": 45610,
+      "calls_per_second": 1106.03
+    },
+    {
+      "timestamp": "2026-12-18T21:50:25.428576",
+      "elapsed_seconds": 108.302,
+      "total_calls": 46603,
+      "calls_per_second": 992.88
+    },
+    {
+      "timestamp": "2026-12-18T21:50:26.428530",
+      "elapsed_seconds": 109.302,
+      "total_calls": 47701,
+      "calls_per_second": 1098.05
+    },
+    {
+      "timestamp": "2026-12-18T21:50:27.429411",
+      "elapsed_seconds": 110.303,
+      "total_calls": 48794,
+      "calls_per_second": 1092.04
+    },
+    {
+      "timestamp": "2026-12-18T21:50:28.428695",
+      "elapsed_seconds": 111.303,
+      "total_calls": 49710,
+      "calls_per_second": 916.66
+    },
+    {
+      "timestamp": "2026-12-18T21:50:29.428466",
+      "elapsed_seconds": 112.302,
+      "total_calls": 50773,
+      "calls_per_second": 1063.24
+    },
+    {
+      "timestamp": "2026-12-18T21:50:30.428467",
+      "elapsed_seconds": 113.302,
+      "total_calls": 51890,
+      "calls_per_second": 1117
+    },
+    {
+      "timestamp": "2026-12-18T21:50:31.429187",
+      "elapsed_seconds": 114.303,
+      "total_calls": 52664,
+      "calls_per_second": 773.44
+    },
+    {
+      "timestamp": "2026-12-18T21:50:32.428460",
+      "elapsed_seconds": 115.302,
+      "total_calls": 53692,
+      "calls_per_second": 1028.75
+    },
+    {
+      "timestamp": "2026-12-18T21:50:33.428487",
+      "elapsed_seconds": 116.302,
+      "total_calls": 54728,
+      "calls_per_second": 1035.97
+    },
+    {
+      "timestamp": "2026-12-18T21:50:34.428515",
+      "elapsed_seconds": 117.302,
+      "total_calls": 55857,
+      "calls_per_second": 1128.97
+    },
+    {
+      "timestamp": "2026-12-18T21:50:35.428779",
+      "elapsed_seconds": 118.303,
+      "total_calls": 56818,
+      "calls_per_second": 960.75
+    },
+    {
+      "timestamp": "2026-12-18T21:50:36.428755",
+      "elapsed_seconds": 119.303,
+      "total_calls": 57870,
+      "calls_per_second": 1052.02
+    },
+    {
+      "timestamp": "2026-12-18T21:50:37.429091",
+      "elapsed_seconds": 120.303,
+      "total_calls": 59017,
+      "calls_per_second": 1146.62
+    },
+    {
+      "timestamp": "2026-12-18T21:50:38.428634",
+      "elapsed_seconds": 121.303,
+      "total_calls": 59883,
+      "calls_per_second": 866.4
+    },
+    {
+      "timestamp": "2026-12-18T21:50:39.428918",
+      "elapsed_seconds": 122.303,
+      "total_calls": 61021,
+      "calls_per_second": 1137.68
+    },
+    {
+      "timestamp": "2026-12-18T21:50:40.428531",
+      "elapsed_seconds": 123.302,
+      "total_calls": 61819,
+      "calls_per_second": 798.31
+    },
+    {
+      "timestamp": "2026-12-18T21:50:41.428480",
+      "elapsed_seconds": 124.302,
+      "total_calls": 62742,
+      "calls_per_second": 923.05
+    },
+    {
+      "timestamp": "2026-12-18T21:50:42.429275",
+      "elapsed_seconds": 125.303,
+      "total_calls": 63470,
+      "calls_per_second": 727.42
+    },
+    {
+      "timestamp": "2026-12-18T21:50:43.429016",
+      "elapsed_seconds": 126.303,
+      "total_calls": 64259,
+      "calls_per_second": 789.2
+    },
+    {
+      "timestamp": "2026-12-18T21:50:44.428566",
+      "elapsed_seconds": 127.302,
+      "total_calls": 65385,
+      "calls_per_second": 1126.51
+    },
+    {
+      "timestamp": "2026-12-18T21:50:45.429164",
+      "elapsed_seconds": 128.303,
+      "total_calls": 66529,
+      "calls_per_second": 1143.32
+    },
+    {
+      "timestamp": "2026-12-18T21:50:46.428932",
+      "elapsed_seconds": 129.303,
+      "total_calls": 67512,
+      "calls_per_second": 983.23
+    },
+    {
+      "timestamp": "2026-12-18T21:50:47.429009",
+      "elapsed_seconds": 130.303,
+      "total_calls": 68770,
+      "calls_per_second": 1257.9
+    },
+    {
+      "timestamp": "2026-12-18T21:50:48.429185",
+      "elapsed_seconds": 131.303,
+      "total_calls": 69752,
+      "calls_per_second": 981.83
+    },
+    {
+      "timestamp": "2026-12-18T21:50:49.428572",
+      "elapsed_seconds": 132.302,
+      "total_calls": 70881,
+      "calls_per_second": 1129.69
+    },
+    {
+      "timestamp": "2026-12-18T21:50:50.428721",
+      "elapsed_seconds": 133.303,
+      "total_calls": 72075,
+      "calls_per_second": 1193.82
+    },
+    {
+      "timestamp": "2026-12-18T21:50:51.428967",
+      "elapsed_seconds": 134.303,
+      "total_calls": 73128,
+      "calls_per_second": 1052.74
+    },
+    {
+      "timestamp": "2026-12-18T21:50:52.428600",
+      "elapsed_seconds": 135.302,
+      "total_calls": 74412,
+      "calls_per_second": 1284.47
+    },
+    {
+      "timestamp": "2026-12-18T21:50:53.428557",
+      "elapsed_seconds": 136.302,
+      "total_calls": 75257,
+      "calls_per_second": 845.04
+    },
+    {
+      "timestamp": "2026-12-18T21:50:54.428653",
+      "elapsed_seconds": 137.303,
+      "total_calls": 76254,
+      "calls_per_second": 996.9
+    },
+    {
+      "timestamp": "2026-12-18T21:50:55.428605",
+      "elapsed_seconds": 138.302,
+      "total_calls": 77244,
+      "calls_per_second": 990.05
+    },
+    {
+      "timestamp": "2026-12-18T21:50:56.429175",
+      "elapsed_seconds": 139.303,
+      "total_calls": 78258,
+      "calls_per_second": 1013.42
+    },
+    {
+      "timestamp": "2026-12-18T21:50:57.429124",
+      "elapsed_seconds": 140.303,
+      "total_calls": 79393,
+      "calls_per_second": 1135.06
+    },
+    {
+      "timestamp": "2026-12-18T21:50:58.428480",
+      "elapsed_seconds": 141.302,
+      "total_calls": 80441,
+      "calls_per_second": 1048.68
+    },
+    {
+      "timestamp": "2026-12-18T21:50:59.428515",
+      "elapsed_seconds": 142.302,
+      "total_calls": 81482,
+      "calls_per_second": 1040.96
+    },
+    {
+      "timestamp": "2026-12-18T21:51:00.428510",
+      "elapsed_seconds": 143.302,
+      "total_calls": 82682,
+      "calls_per_second": 1200.01
+    },
+    {
+      "timestamp": "2026-12-18T21:51:01.429002",
+      "elapsed_seconds": 144.303,
+      "total_calls": 83664,
+      "calls_per_second": 981.52
+    },
+    {
+      "timestamp": "2026-12-18T21:51:02.428579",
+      "elapsed_seconds": 145.302,
+      "total_calls": 84772,
+      "calls_per_second": 1108.47
+    },
+    {
+      "timestamp": "2026-12-18T21:51:03.428469",
+      "elapsed_seconds": 146.302,
+      "total_calls": 85914,
+      "calls_per_second": 1142.13
+    },
+    {
+      "timestamp": "2026-12-18T21:51:04.428692",
+      "elapsed_seconds": 147.303,
+      "total_calls": 86622,
+      "calls_per_second": 707.84
+    },
+    {
+      "timestamp": "2026-12-18T21:51:05.429079",
+      "elapsed_seconds": 148.303,
+      "total_calls": 87730,
+      "calls_per_second": 1107.57
+    },
+    {
+      "timestamp": "2026-12-18T21:51:06.429297",
+      "elapsed_seconds": 149.303,
+      "total_calls": 88671,
+      "calls_per_second": 940.8
+    },
+    {
+      "timestamp": "2026-12-18T21:51:07.429143",
+      "elapsed_seconds": 150.303,
+      "total_calls": 89800,
+      "calls_per_second": 1129.17
+    },
+    {
+      "timestamp": "2026-12-18T21:51:08.428499",
+      "elapsed_seconds": 151.302,
+      "total_calls": 91063,
+      "calls_per_second": 1263.81
+    },
+    {
+      "timestamp": "2026-12-18T21:51:09.428597",
+      "elapsed_seconds": 152.302,
+      "total_calls": 92075,
+      "calls_per_second": 1011.9
+    },
+    {
+      "timestamp": "2026-12-18T21:51:10.428647",
+      "elapsed_seconds": 153.303,
+      "total_calls": 93144,
+      "calls_per_second": 1068.95
+    },
+    {
+      "timestamp": "2026-12-18T21:51:11.429334",
+      "elapsed_seconds": 154.303,
+      "total_calls": 94013,
+      "calls_per_second": 868.4
+    },
+    {
+      "timestamp": "2026-12-18T21:51:12.429456",
+      "elapsed_seconds": 155.303,
+      "total_calls": 95077,
+      "calls_per_second": 1063.87
+    },
+    {
+      "timestamp": "2026-12-18T21:51:13.429210",
+      "elapsed_seconds": 156.303,
+      "total_calls": 96121,
+      "calls_per_second": 1044.26
+    },
+    {
+      "timestamp": "2026-12-18T21:51:14.428662",
+      "elapsed_seconds": 157.303,
+      "total_calls": 97006,
+      "calls_per_second": 885.49
+    },
+    {
+      "timestamp": "2026-12-18T21:51:15.429088",
+      "elapsed_seconds": 158.303,
+      "total_calls": 97728,
+      "calls_per_second": 721.69
+    },
+    {
+      "timestamp": "2026-12-18T21:51:16.428759",
+      "elapsed_seconds": 159.303,
+      "total_calls": 98771,
+      "calls_per_second": 1043.34
+    },
+    {
+      "timestamp": "2026-12-18T21:51:17.429176",
+      "elapsed_seconds": 160.303,
+      "total_calls": 99822,
+      "calls_per_second": 1050.56
+    },
+    {
+      "timestamp": "2026-12-18T21:51:18.428540",
+      "elapsed_seconds": 161.302,
+      "total_calls": 100834,
+      "calls_per_second": 1012.64
+    },
+    {
+      "timestamp": "2026-12-18T21:51:19.429062",
+      "elapsed_seconds": 162.303,
+      "total_calls": 101781,
+      "calls_per_second": 946.51
+    },
+    {
+      "timestamp": "2026-12-18T21:51:20.428637",
+      "elapsed_seconds": 163.303,
+      "total_calls": 102952,
+      "calls_per_second": 1171.5
+    },
+    {
+      "timestamp": "2026-12-18T21:51:21.429383",
+      "elapsed_seconds": 164.303,
+      "total_calls": 104014,
+      "calls_per_second": 1061.21
+    },
+    {
+      "timestamp": "2026-12-18T21:51:22.429221",
+      "elapsed_seconds": 165.303,
+      "total_calls": 105099,
+      "calls_per_second": 1085.18
+    },
+    {
+      "timestamp": "2026-12-18T21:51:23.428893",
+      "elapsed_seconds": 166.303,
+      "total_calls": 106293,
+      "calls_per_second": 1194.39
+    },
+    {
+      "timestamp": "2026-12-18T21:51:24.428883",
+      "elapsed_seconds": 167.303,
+      "total_calls": 107311,
+      "calls_per_second": 1018.01
+    },
+    {
+      "timestamp": "2026-12-18T21:51:25.428639",
+      "elapsed_seconds": 168.303,
+      "total_calls": 108538,
+      "calls_per_second": 1227.3
+    },
+    {
+      "timestamp": "2026-12-18T21:51:26.428927",
+      "elapsed_seconds": 169.303,
+      "total_calls": 109230,
+      "calls_per_second": 691.8
+    },
+    {
+      "timestamp": "2026-12-18T21:51:27.428775",
+      "elapsed_seconds": 170.303,
+      "total_calls": 110269,
+      "calls_per_second": 1039.16
+    },
+    {
+      "timestamp": "2026-12-18T21:51:28.428531",
+      "elapsed_seconds": 171.302,
+      "total_calls": 111393,
+      "calls_per_second": 1124.27
+    },
+    {
+      "timestamp": "2026-12-18T21:51:29.428655",
+      "elapsed_seconds": 172.303,
+      "total_calls": 112418,
+      "calls_per_second": 1024.87
+    },
+    {
+      "timestamp": "2026-12-18T21:51:30.429214",
+      "elapsed_seconds": 173.303,
+      "total_calls": 113494,
+      "calls_per_second": 1075.4
+    },
+    {
+      "timestamp": "2026-12-18T21:51:31.428721",
+      "elapsed_seconds": 174.303,
+      "total_calls": 114494,
+      "calls_per_second": 1000.49
+    },
+    {
+      "timestamp": "2026-12-18T21:51:32.429184",
+      "elapsed_seconds": 175.303,
+      "total_calls": 115516,
+      "calls_per_second": 1021.53
+    },
+    {
+      "timestamp": "2026-12-18T21:51:33.428494",
+      "elapsed_seconds": 176.302,
+      "total_calls": 116695,
+      "calls_per_second": 1179.81
+    },
+    {
+      "timestamp": "2026-12-18T21:51:34.428827",
+      "elapsed_seconds": 177.303,
+      "total_calls": 117564,
+      "calls_per_second": 868.71
+    },
+    {
+      "timestamp": "2026-12-18T21:51:35.429057",
+      "elapsed_seconds": 178.303,
+      "total_calls": 118364,
+      "calls_per_second": 799.82
+    },
+    {
+      "timestamp": "2026-12-18T21:51:36.429646",
+      "elapsed_seconds": 179.304,
+      "total_calls": 119159,
+      "calls_per_second": 794.53
+    },
+    {
+      "timestamp": "2026-12-18T21:51:37.428948",
+      "elapsed_seconds": 180.303,
+      "total_calls": 119898,
+      "calls_per_second": 739.52
+    },
+    {
+      "timestamp": "2026-12-18T21:51:38.428562",
+      "elapsed_seconds": 181.302,
+      "total_calls": 120966,
+      "calls_per_second": 1068.41
+    },
+    {
+      "timestamp": "2026-12-18T21:51:39.428507",
+      "elapsed_seconds": 182.302,
+      "total_calls": 121980,
+      "calls_per_second": 1014.06
+    }
+  ],
+  "summary": {
+    "avg_calls_per_second": 1016.4,
+    "peak_calls_per_second": 1312.56,
+    "min_calls_per_second": 684.48,
+    "std_dev_calls_per_second": 140.97,
+    "cv_calls_per_second": 13.9,
+    "avg_response_time_ms": 0.984,
+    "total_samples": 120,
+    "total_calls": 121980
+  }
+}

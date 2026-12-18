@@ -1,0 +1,79 @@
+{
+  "test_date": "2026-12-18 22:13:07",
+  "total_runtime_seconds": 168.761,
+  "system": {
+    "os": "Linux",
+    "os_release": "Ubuntu 26.04.1 LTS",
+    "os_version": "Unix 6.18.54.1",
+    "wsl_version": "WSL2",
+    "cpu": {
+      "model": "Intel(R) Core(TM) Ultra 9 285HX",
+      "logical_processors": 24,
+      "physical_processors": 1,
+      "speed_mhz": 3072
+    },
+    "ram": {
+      "total_gb": 64,
+      "speed": "5600 MHz",
+      "type": "DDR5",
+      "manufacturer": "Hynix/Hyundai"
+    },
+    "disks": [
+      {
+        "name": "SAMSUNG MZVLC1T0HFLU-00BH1",
+        "size": "953.9G",
+        "type": "SSD (NVMe)",
+        "model": "SAMSUNG MZVLC1T0HFLU-00BH1"
+      },
+      {
+        "name": "SAMSUNG MZVLC1T0HFLU-00BH1",
+        "size": "953.9G",
+        "type": "SSD (NVMe)",
+        "model": "SAMSUNG MZVLC1T0HFLU-00BH1"
+      }
+    ]
+  },
+  "phase_timestamps": {
+    "phase1_start": 10.708,
+    "phase1_end": 11.269,
+    "phase2_start": 10.708,
+    "phase2_end": 48.495,
+    "phase3_start": 48.5,
+    "phase3_end": 168.761
+  },
+  "monitored_process": {
+    "name": "dotnet11AotReferenceService",
+    "pid": 20645,
+    "port": 8107
+  },
+  "configuration": {
+    "num_events": 20000,
+    "api_duration": "2m",
+    "api_concurrent_workers": 1,
+    "rabbitmq_exchange": "referenceservice.comparison",
+    "consumer_queue": "performancetesterdotnet",
+    "api_endpoint": "http://localhost:8107/kpi",
+    "publish_event_type": "instrument.status.changed",
+    "consume_event_type": "instrumentstatus.kpi.updated"
+  },
+  "results": {
+    "phase1_publish": {
+      "duration_seconds": 0.561,
+      "throughput_events_per_sec": 35657.11
+    },
+    "phase2_consume": {
+      "duration_seconds": 37.787,
+      "throughput_events_per_sec": 529.28
+    },
+    "phase3_api": {
+      "duration_seconds": 120.139,
+      "total_requests": 191560,
+      "throughput_calls_per_sec": 1594.49,
+      "success_count": 191560,
+      "success_percentage": 100,
+      "error_count": 0,
+      "error_percentage": 0,
+      "was_aborted": false
+    }
+  }
+}
