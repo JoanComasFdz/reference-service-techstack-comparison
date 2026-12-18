@@ -51,7 +51,10 @@ public sealed class ResultAsyncExtensionsTests
         var result = new Result<int, string>.Success(3);
 
         var bound = await result.BindAsync(x =>
-            Task.FromResult<Result<string, string>>(new Result<string, string>.Success($"v{x}")));
+        {
+            Result<string, string> next = new Result<string, string>.Success($"v{x}");
+            return Task.FromResult(next);
+        });
 
         Assert.True(bound.IsSuccess);
         Assert.Equal("v3", bound.SuccessValue);
@@ -66,7 +69,8 @@ public sealed class ResultAsyncExtensionsTests
         var bound = await result.BindAsync(x =>
         {
             bindCalled = true;
-            return Task.FromResult<Result<string, string>>(new Result<string, string>.Success("ignored"));
+            Result<string, string> next = new Result<string, string>.Success("ignored");
+            return Task.FromResult(next);
         });
 
         Assert.True(bound.IsFailure);
@@ -78,7 +82,8 @@ public sealed class ResultAsyncExtensionsTests
     public async Task Tap_WhenSuccess_RunsActionAndPassesValueThrough()
     {
         var captured = 0;
-        var task = Task.FromResult<Result<int, string>>(new Result<int, string>.Success(7));
+        Result<int, string> success = new Result<int, string>.Success(7);
+        var task = Task.FromResult(success);
 
         var result = await task.Tap(x => captured = x);
 
@@ -91,7 +96,8 @@ public sealed class ResultAsyncExtensionsTests
     public async Task Tap_WhenFailure_DoesNotRunAction()
     {
         var actionRan = false;
-        var task = Task.FromResult<Result<int, string>>(new Result<int, string>.Failure("e"));
+        Result<int, string> failure = new Result<int, string>.Failure("e");
+        var task = Task.FromResult(failure);
 
         var result = await task.Tap(_ => actionRan = true);
 
@@ -103,7 +109,8 @@ public sealed class ResultAsyncExtensionsTests
     public async Task TapError_WhenFailure_RunsActionWithError()
     {
         string? captured = null;
-        var task = Task.FromResult<Result<int, string>>(new Result<int, string>.Failure("oops"));
+        Result<int, string> failure = new Result<int, string>.Failure("oops");
+        var task = Task.FromResult(failure);
 
         var result = await task.TapError(e => captured = e);
 
@@ -115,7 +122,8 @@ public sealed class ResultAsyncExtensionsTests
     public async Task TapError_WhenSuccess_DoesNotRunAction()
     {
         var actionRan = false;
-        var task = Task.FromResult<Result<int, string>>(new Result<int, string>.Success(1));
+        Result<int, string> success = new Result<int, string>.Success(1);
+        var task = Task.FromResult(success);
 
         var result = await task.TapError(_ => actionRan = true);
 
@@ -126,7 +134,8 @@ public sealed class ResultAsyncExtensionsTests
     [Fact]
     public async Task MapError_WhenFailure_TransformsError()
     {
-        var task = Task.FromResult<Result<int, string>>(new Result<int, string>.Failure("low"));
+        Result<int, string> failure = new Result<int, string>.Failure("low");
+        var task = Task.FromResult(failure);
 
         var result = await task.MapError(e => $"mapped:{e}");
 
@@ -137,7 +146,8 @@ public sealed class ResultAsyncExtensionsTests
     [Fact]
     public async Task MapError_WhenSuccess_PassesThroughUnchanged()
     {
-        var task = Task.FromResult<Result<int, string>>(new Result<int, string>.Success(42));
+        Result<int, string> success = new Result<int, string>.Success(42);
+        var task = Task.FromResult(success);
 
         var result = await task.MapError(e => $"mapped:{e}");
 
