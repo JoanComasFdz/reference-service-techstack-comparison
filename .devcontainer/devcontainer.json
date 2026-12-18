@@ -26,6 +26,9 @@
       "settings": {
         "editor.formatOnSave": true,
         "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "[csharp]": {
+          "editor.defaultFormatter": "ms-dotnettools.csharp"
+        },
         "editor.codeActionsOnSave": {
           "source.fixAll.eslint": "explicit"
         },
@@ -55,10 +58,11 @@
   "containerEnv": {
     "NODE_OPTIONS": "--max-old-space-size=4096",
     "CLAUDE_CONFIG_DIR": "/home/node/.claude",
-    "CLAUDE_CODE_VERSION": "latest",
+    "CLAUDE_CODE_VERSION": "2.1.352",
     "POWERLEVEL9K_DISABLE_GITSTATUS": "true",
     "CONTEXT7_API_KEY": "${localEnv:CONTEXT7_API_KEY}",
     "EDITOR": "code --wait",
+    "VISUAL": "code --wait",
     "DEVCONTAINER": "true",
     "MISE_DISABLE_TOOLS": "dotnet,k6"
   },
