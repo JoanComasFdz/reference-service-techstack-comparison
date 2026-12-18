@@ -2,7 +2,7 @@ namespace PerformanceTester.Reporting;
 
 /// <summary>
 /// Detects the machine a test runs on: its operating system, CPU, RAM and disks, which the report describes. One
-/// implementation per platform (Linux, including WSL; Windows), chosen once by <c>AddReporting</c>.
+/// implementation per platform (Linux, including WSL; macOS; Windows), chosen once by <c>AddReporting</c>.
 /// </summary>
 public interface ISystemInfoDetector
 {

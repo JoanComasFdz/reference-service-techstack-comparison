@@ -554,22 +554,24 @@
   Every report says which machine the run was measured on: the operating system, the CPU, the RAM and the large disks.
   The comparison prints it as its "Test Environment", so runs from different machines aren't compared by mistake.
   Orchestration asks for it in the Reporting phase, through <code>ISystemInfoDetector</code>. This is the slice's one
-  interface, because there are two implementations: <code>AddReporting</code> picks the Linux or the Windows one,
-  once, when the app starts.
+  interface, because there are three implementations: <code>AddReporting</code> picks the Linux, the macOS or the
+  Windows one, once, when the app starts.
 </p>
 <div class="panel">
   <div class="flow" aria-label="Who uses the detector">
     <span class="node station">AddReporting<small> picks the platform's detector, once</small></span><span class="arrowtxt">→</span>
-    <span class="node station shell">LinuxSystemInfoDetector<small> or WindowsSystemInfoDetector</small></span><span class="arrowtxt">→</span>
+    <span class="node station shell">LinuxSystemInfoDetector<small> or MacSystemInfoDetector, WindowsSystemInfoDetector</small></span><span class="arrowtxt">→</span>
     <span class="node station shell">Orchestrator<small> Reporting phase: GetSystemInfoAsync()</small></span><span class="arrowtxt">→</span>
     <span class="node station">SystemInfo<small> data: Os, Cpu, Ram, Disks, WslVersion</small></span><span class="arrowtxt">→</span>
     <span class="node station">TestReport<small> the main file's "system"</small></span>
   </div>
 </div>
 <p>
-  A detector is a shell: it reads files and runs commands (<code>lsblk</code>, PowerShell, WMI queries), and gives
+  A detector is a shell: it reads files and runs commands (<code>lsblk</code>, <code>sysctl</code>, PowerShell, WMI
+  queries), and gives
   their text to <strong>pure parsers</strong> that decide what the text says. Under WSL2 the RAM and the disks come
-  from the Windows host, through PowerShell, because WSL only sees its own virtual machine. The machine is detected
+  from the Windows host, through PowerShell, because WSL only sees its own virtual machine. On macOS the disks aren't
+  listed: no command there gives a whole disk's size and type in a stable text form. The machine is detected
   once, at the first call. Every later call gets the same answer, because the machine doesn't change during a run and
   the commands take seconds.
 </p>
@@ -589,6 +591,7 @@
     <select id="si-platform">
       <option value="linux" selected>Linux (Ubuntu desktop)</option>
       <option value="wsl2">WSL2 on a Windows laptop</option>
+      <option value="macos">macOS (Apple silicon)</option>
       <option value="windows">Windows</option>
     </select>
     <label for="si-speed">Speed:</label>
@@ -693,10 +696,12 @@
   <tr><td><code>ValueObjects/ReportsToCompare.cs</code></td><td><span class="pill data">data</span></td><td>The reports to compare: <code>Parse</code> fails when there is none, so the comparison never gets an empty list.</td></tr>
   <tr><td><code>Comparisons/RunMetrics.cs</code>, <code>Table.cs</code>, <code>Column.cs</code>, <code>Podium.cs</code></td><td><span class="pill data">data</span></td><td>A run's numbers; a table; a column (a union: shown as it is, or ranked); the best three values.</td></tr>
   <tr><td><code>Summaries/SampleStatistics.cs</code></td><td><span class="pill pure">pure</span></td><td>Averages, deviations, percentiles, the series' summaries (<code>ThroughputSummary</code>, <code>ResourceSummary</code>).</td></tr>
-  <tr><td><code>ISystemInfoDetector.cs</code></td><td><span class="pill shell">shell</span></td><td>The one interface: Linux and Windows each implement it. <code>GetSystemInfoAsync</code> always returns a description.</td></tr>
+  <tr><td><code>ISystemInfoDetector.cs</code></td><td><span class="pill shell">shell</span></td><td>The one interface: Linux, macOS and Windows each implement it. <code>GetSystemInfoAsync</code> always returns a description.</td></tr>
   <tr><td><code>SystemInfo.cs</code>, <code>CpuInfo.cs</code>, <code>RamInfo.cs</code>, <code>DiskInfo.cs</code></td><td><span class="pill data">data</span></td><td>The machine: its operating system, CPU, RAM and disks.</td></tr>
   <tr><td><code>Linux/LinuxSystemInfoDetector.cs</code></td><td><span class="pill shell">shell</span></td><td>Reads <code>/etc/os-release</code>, <code>/proc/version</code>, <code>/proc/cpuinfo</code>, <code>/proc/meminfo</code>; runs <code>lsblk</code>, or PowerShell under WSL2; logs what falls back.</td></tr>
   <tr><td><code>Linux/ProcCpuinfo.cs</code>, <code>ProcMeminfo.cs</code>, <code>OsRelease.cs</code>, <code>WslKernel.cs</code>, <code>Lsblk.cs</code>, <code>TextLines.cs</code></td><td><span class="pill pure">pure</span></td><td>What each file or command's text says; splitting text into lines and <code>key: value</code> pairs.</td></tr>
+  <tr><td><code>Mac/MacSystemInfoDetector.cs</code></td><td><span class="pill shell">shell</span></td><td>Runs <code>sw_vers</code> and <code>sysctl</code>; lists no disks; logs what is unknown.</td></tr>
+  <tr><td><code>Mac/SwVers.cs</code>, <code>Mac/Sysctl.cs</code></td><td><span class="pill pure">pure</span></td><td>The commands, and what their output says: the release; the CPU's model and packages, the RAM's size.</td></tr>
   <tr><td><code>Windows/WindowsSystemInfoDetector.cs</code></td><td><span class="pill shell">shell</span></td><td>Asks WMI for the CPU and RAM, and PowerShell (or WMI) for the disks.</td></tr>
   <tr><td><code>Windows/PhysicalDisks.cs</code>, <code>PhysicalMemory.cs</code>, <code>PowerShellJson.cs</code>, <code>PowerShell.cs</code>, <code>WmiHardware.cs</code></td><td><span class="pill pure">pure</span></td><td>The PowerShell queries and what their JSON says (one object or an array); what WMI's answers say.</td></tr>
   <tr><td><code>Windows/PhysicalDisk.cs</code>, <code>MemoryModule.cs</code>, <code>WmiProcessor.cs</code>, <code>WmiMemoryModule.cs</code>, <code>WmiDiskDrive.cs</code></td><td><span class="pill data">data</span></td><td>A disk, a memory module or a processor as Windows describes it.</td></tr>
@@ -1107,6 +1112,7 @@
     linux: [["osrelease", "/etc/os-release is missing"], ["cpuinfo", "/proc/cpuinfo can't be read"], ["lsblk", "lsblk isn't installed"]],
     wsl2: [["powershell", "PowerShell can't be run from WSL"], ["lsblk", "lsblk isn't installed"]],
     windows: [["powershell", "PowerShell can't be run"], ["wmi", "WMI doesn't answer"]],
+    macos: [["swvers", "sw_vers fails"], ["sysctl", "sysctl fails"]],
   };
   const SI_REASONS = {
     osrelease: "Couldn't read /etc/os-release: Could not find file '/etc/os-release'.",
@@ -1114,6 +1120,8 @@
     lsblk: "lsblk couldn't be started: No such file or directory",
     powershell: "powershell.exe couldn't be started: No such file or directory",
     wmi: "WMI couldn't answer the query: Access denied",
+    swvers: "sw_vers timed out after 5s",
+    sysctl: "sysctl exited with 1: sysctl: unknown oid",
   };
   const UNKNOWN_CPU = logical => ({ model: "Unknown CPU", logical_processors: logical, physical_processors: 1 });
   const SI_SCENARIOS = {
@@ -1161,6 +1169,23 @@
           { src: "run lsblk (WSL's disks)", parser: "Lsblk.Disks", fault: "lsblk",
             value: [{ name: "sdc", size: "1.0T", type: "SSD/HDD" }, { name: "sdd", size: "1.0T", type: "SSD/HDD" }] }],
           otherwise: { value: [] } },
+      ],
+    },
+    macos: {
+      os: "macOS", os_version: "Unix 24.2.0",
+      rows: [
+        { key: "os_release", part: "release", attempts: [
+          { src: "run sw_vers -productVersion", parser: "SwVers.Release", fault: "swvers", value: "macOS 15.2" }],
+          otherwise: { value: "24.2.0" } },
+        { key: "cpu", part: "CPU", attempts: [
+          { src: "run sysctl machdep.cpu.brand_string hw.packages hw.memsize", parser: "Sysctl.Cpu", fault: "sysctl",
+            value: { model: "Apple M3 Pro", logical_processors: 12, physical_processors: 1 } }],
+          otherwise: { value: UNKNOWN_CPU(12) } },
+        { key: "ram", part: "RAM", attempts: [
+          { src: "the same sysctl output", parser: "Sysctl.Ram", fault: "sysctl", value: { total_gb: 36 } }],
+          otherwise: { value: { total_gb: 0 } } },
+        { key: "disks", part: "disks", attempts: [
+          { src: "nothing: not listed on macOS", parser: "none", value: [] }] },
       ],
     },
     windows: {
