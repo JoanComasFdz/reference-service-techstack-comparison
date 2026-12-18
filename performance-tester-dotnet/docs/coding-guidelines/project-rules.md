@@ -116,7 +116,11 @@ Code reads top to bottom. An argument that builds or computes something has to b
   ```
 - **A member that only exists to name a value is declared right above the member that uses it,** for example a private `DefaultValue` above the public `Default` built from it.
 - **Where a match arm would break a rule,** move it into a small named method (`running => KeepSamplingFromBaseline(running)`).
-- **Enforced in review.** No analyzer checks it yet.
+- **Suggested by an analyzer, PT0001,** in production and test projects alike (`src/PerformanceTester.Analyzers`, loaded into every project under `src/` by `src/Directory.Build.props`). It runs at `suggestion` severity (`.editorconfig`), so the IDE shows its findings and `dotnet build` doesn't; it becomes a warning once the open questions in [the plan's step 10](../plans/2026-12-16-functional-architecture-plan.md#migration-order) are answered. It reads only the syntax:
+  - **It reports** an argument of a call, of a `new` (target-typed too) or of a `base(…)` / `this(…)` initialiser (a record's primary constructor base too) that is an object creation (an anonymous object too), a call's result (a fluent chain, an awaited call and a member read from a call's result too) or a collection built inline (a non-empty collection expression, an array creation). Lambda bodies are checked like any other code, so a construction nested in a construction is reported as the inner argument.
+  - **It lets through** lambdas, simple expressions (an operator, a cast and an interpolation count as simple whatever their operands are), returns and match arms, statements, the elements of a named collection, indexer arguments and attribute arguments.
+  - **Until the open questions are answered,** it also reports two shapes the rule allows: a fluent chain as an argument (`Use(items.Where(…).Select(…))`), and a short lambda calling a simple member (`candidate => new ServiceName(candidate.Trim())`).
+- **Checked in review:** that a named value sits right above the line that uses it, members that only name a value, and calls under an operator or in an interpolation.
 
 ## Formatting
 

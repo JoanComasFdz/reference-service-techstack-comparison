@@ -4,7 +4,7 @@
 Reads changed paths (relative to the repository root, one per line) on stdin and prints:
 
     mode=skip      nothing that the .NET build reads changed (docs only, or folders this workflow doesn't build)
-    mode=full      a shared input changed (workflow, global.json, .editorconfig, the solution) or a file it can't place
+    mode=full      a shared input changed (workflow, global.json, .editorconfig, the solution, the analyzers) or a file it can't place
     mode=partial   only some projects changed; writes a solution filter with them and every project that depends on them
 
 When GITHUB_OUTPUT is set, writes `mode` and `solution` there, and a summary to GITHUB_STEP_SUMMARY.
@@ -35,6 +35,10 @@ SHARED_INPUTS = {
     f"{TESTER}/.editorconfig",
     SOLUTION,
 }
+
+# Projects that src/Directory.Build.props loads into every project as analyzers. That reference isn't in any
+# project file, so the dependency graph below can't see it: a change to them affects every project.
+SHARED_PROJECT_FOLDERS = (f"{SRC}/PerformanceTester.Analyzers/",)
 
 DOC_SUFFIXES = {".md", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".svg"}
 DOC_FILE_NAMES = {"how-it-works.html", "LICENSE"}
@@ -114,7 +118,7 @@ def decide(changed_paths: list[str]) -> tuple[str, list[str], list[str]]:
 
     changed_projects: set[str] = set()
     for path in changed_paths:
-        if path in SHARED_INPUTS:
+        if path in SHARED_INPUTS or path.startswith(SHARED_PROJECT_FOLDERS):
             return "full", in_solution, [f"shared input changed: {path}"]
         if is_documentation(path) or path in IGNORED_UNDER_TESTER or path.startswith(IGNORED_TESTER_FOLDERS):
             continue

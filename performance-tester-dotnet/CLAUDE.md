@@ -70,11 +70,13 @@ This project follows **Vertical Slice Architecture** rather than traditional lay
 ### Solution Structure
 
 ```
-PerformanceTester.sln (36 projects)
+PerformanceTester.sln (38 projects)
 │
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
-│   └── PerformanceTester.Common/                  # Cross-platform utilities (netstandard2.0)
+│   ├── PerformanceTester.Common/                  # Cross-platform utilities (netstandard2.0)
+│   ├── PerformanceTester.Analyzers/               # Roslyn analyzers for the project rules (PT0001: Arguments), loaded into every project
+│   └── PerformanceTester.Analyzers.Tests/
 │
 ├── Foundation Layer
 │   ├── PerformanceTester.IntegrationTesting/      # Container lifecycle management
@@ -462,6 +464,10 @@ Every project under `src/`, production and test, references StyleCop.Analyzers t
 - **SA1649:** the file is named after its type. StyleCop skips `partial` types here (Dunet unions, classes with `[GeneratedRegex]`), so name those files after their type yourself.
 
 Every other StyleCop rule is off (`src/StyleCop.globalconfig`). Which folder a type goes in is still checked in review; see the [Files](docs/coding-guidelines/project-rules.md#files) rules.
+
+### Arguments (suggested by PT0001)
+
+The [Arguments](docs/coding-guidelines/project-rules.md#arguments) rule (no construction, call result or inline collection as an argument) is checked by the project's own analyzer, `src/PerformanceTester.Analyzers`, which `src/Directory.Build.props` loads into every other project under `src/`. Its one rule, PT0001, runs at `suggestion` severity (`.editorconfig`): the IDE shows its findings, `dotnet build` doesn't, and nothing fails. To list every finding, build once with `dotnet_diagnostic.PT0001.severity = warning` and `-p:TreatWarningsAsErrors=false`. It becomes a warning once the open questions in the [plan's step 10](docs/plans/2026-12-16-functional-architecture-plan.md#migration-order) are answered. Where a named value sits (right above the line that uses it) is still checked in review. Write new code so PT0001 reports nothing.
 
 ### Zero Warnings Policy
 
