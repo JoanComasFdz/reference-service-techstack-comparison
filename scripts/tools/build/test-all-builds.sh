@@ -139,6 +139,7 @@ main() {
     log "Log file: $LOG_FILE"
     echo ""
 
+    warn_java25_unavailable
     log "Testing all implementations..."
     echo ""
     echo "Build Results:"
@@ -146,15 +147,22 @@ main() {
 
     # Event libraries first: the Java implementations depend on them
     check_build "Java 21 Event Library (java21.events)" java21.events "${JAVA_21[@]}" mvn clean install
-    check_build "Java 25 Event Library (java25.events)" java25.events "${JAVA_25[@]}" mvn clean install
+    if ! java25_unavailable; then
+        check_build "Java 25 Event Library (java25.events)" java25.events "${JAVA_25[@]}" mvn clean install
+    fi
     echo ""
 
     check_build "Java 21 Spring Boot (JVM)"     java21springboot      "${JAVA_21[@]}" mvn clean compile
     check_build "Java 21 Spring Boot (GraalVM)" java21springbootgraal "${JAVA_21[@]}" mvn clean compile
     check_build "Java 21 Quarkus (GraalVM)"     java21quarkusgraal    "${JAVA_21[@]}" mvn clean compile
-    check_build "Java 25 Spring Boot (JVM)"     java25springboot      "${JAVA_25[@]}" mvn clean compile
-    check_build "Java 25 Spring Boot (GraalVM)" java25springbootgraal "${JAVA_25[@]}" mvn clean compile
-    check_build "Java 25 Quarkus (GraalVM)"     java25quarkusgraal    "${JAVA_25[@]}" mvn clean compile
+    if java25_unavailable; then
+        printf "%-35s " "Java 25 (3 services)"
+        echo -e "[${YELLOW}⚠ SKIPPED${NC}] no GraalVM for JDK 25 on Intel Macs"
+    else
+        check_build "Java 25 Spring Boot (JVM)"     java25springboot      "${JAVA_25[@]}" mvn clean compile
+        check_build "Java 25 Spring Boot (GraalVM)" java25springbootgraal "${JAVA_25[@]}" mvn clean compile
+        check_build "Java 25 Quarkus (GraalVM)"     java25quarkusgraal    "${JAVA_25[@]}" mvn clean compile
+    fi
 
     # .NET: a JIT implementation per version, and a Native AOT one where it exists (.NET 7 has none)
     local v

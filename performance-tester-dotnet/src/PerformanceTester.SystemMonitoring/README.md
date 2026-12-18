@@ -34,11 +34,13 @@ Decided once, when the slice is registered:
 | Where the tester runs | Source |
 |---|---|
 | In a container (Docker's marker file, `DEVCONTAINER=true`, or a container runtime in `/proc/1/cgroup`) | `/proc`: the container's view, which is what runs the services |
+| On macOS | The Mach host statistics: macOS has no `/proc` |
 | On Windows | PowerShell queries of the Windows host |
 | In WSL2, with PowerShell reachable | PowerShell queries of the Windows host: WSL's `/proc` only sees its own virtual machine |
 | On Linux (or WSL2 without PowerShell) | `/proc` |
 
 - **`/proc`:** CPU is the share of non-idle time between two readings of `/proc/stat` (idle and iowait count as idle; 100 % is every core busy). Memory is `MemTotal − MemAvailable` from `/proc/meminfo`, as Python's psutil computes it.
+- **Mach host statistics (macOS):** CPU is the share of non-idle ticks between two readings of `host_statistics(HOST_CPU_LOAD_INFO)` (user, system, idle and nice ticks; macOS has no iowait), as on Linux. Memory is `hw.memsize` (`sysctlbyname`) minus the free and inactive pages of `host_statistics64(HOST_VM_INFO64)`, as Python's psutil computes it on macOS. The calls go into libSystem (`Mach/MachHost.cs`) and return at once.
 - **Windows host:** CPU is `Win32_Processor.LoadPercentage` averaged over the processors. Memory is `TotalVisibleMemorySize − FreePhysicalMemory`. The two queries run in parallel, with 10 s and 15 s timeouts.
 
 ## Sampling
@@ -53,11 +55,12 @@ The loop is a state machine. `Starting` reads the system at once, for the CPU ba
 
 | Path | Role |
 |---|---|
-| `SystemMonitor.cs` | Shell: the hosted service. Waits for the request, then runs the loop: observe what the state calls for (read `/proc`, or run the PowerShell queries), call `Sampler.Decide`, carry out the actions. |
+| `SystemMonitor.cs` | Shell: the hosted service. Waits for the request, then runs the loop: observe what the state calls for (read `/proc`, read the Mach host statistics, or run the PowerShell queries), call `Sampler.Decide`, carry out the actions. |
 | `SystemMetrics.cs`, `SystemMonitorProgress.cs` | Public data: one sample, and the progress events. |
 | `ServiceCollectionExtensions.cs` | `AddSystemMonitoring()` and `AddSystemMonitoring(SamplingInterval)`: asks `PlatformDetection` where to read, registers `SystemMonitor`. |
-| `Platform/` | `PlatformDetection` (shell, at registration: detects the container and WSL2, finds PowerShell, chooses the source) and its result `DetectedPlatform`; `SystemSource` (union: `/proc` or the Windows host), `PlatformSignals` (pure: what `/proc/version` and `/proc/1/cgroup` say). |
-| `Reading/` | Pure parsers: `ProcStat` (CPU counters), `ProcMeminfo` (memory), `WindowsQueries` (the commands and their output). Records: `CpuCounters`, `MemoryUsage`; union `CpuReading` (counters or a load). |
+| `Platform/` | `PlatformDetection` (shell, at registration: detects the container and WSL2, finds PowerShell, chooses the source) and its result `DetectedPlatform`; `SystemSource` (union: `/proc`, the Windows host or the Mach host statistics), `PlatformSignals` (pure: what `/proc/version` and `/proc/1/cgroup` say). |
+| `Mach/` | `MachHost` (shell): the libSystem calls that read the Mach host statistics on macOS. |
+| `Reading/` | Pure parsers: `ProcStat` (CPU counters), `ProcMeminfo` (memory), `MachStatistics` (the CPU counters and the memory from the Mach host statistics), `WindowsQueries` (the commands and their output). Records: `CpuCounters`, `MemoryUsage`; union `CpuReading` (counters or a load). |
 | `Sampling/` | The sampler state machine. `Sampler` (pure: the whole decision table) and `CpuUsage` (pure: the CPU formula); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions. |
 | `ValueObjects/` | `SampleCount`, `SamplingInterval`. `CpuCount` comes from `PerformanceTester.Infrastructure`. |
 

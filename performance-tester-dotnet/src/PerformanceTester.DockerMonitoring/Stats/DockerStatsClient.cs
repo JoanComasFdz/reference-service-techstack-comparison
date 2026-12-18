@@ -30,9 +30,12 @@ internal sealed class DockerStatsClient : IDisposable
     /// </summary>
     public DockerStatsClient()
     {
-        var endpoint = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
-            ? new Uri("npipe://./pipe/docker_engine")
-            : new Uri("unix:///var/run/docker.sock");
+        var onWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var desktopSocket = Path.Join(home, DockerEndpoint.DesktopSocket);
+        var defaultSocketExists = File.Exists(DockerEndpoint.DefaultSocket);
+        var desktopSocketExists = File.Exists(desktopSocket);
+        var endpoint = DockerEndpoint.Choose(onWindows, defaultSocketExists, desktopSocket, desktopSocketExists);
         _client = new DockerClientBuilder().WithEndpoint(endpoint).Build();
     }
 

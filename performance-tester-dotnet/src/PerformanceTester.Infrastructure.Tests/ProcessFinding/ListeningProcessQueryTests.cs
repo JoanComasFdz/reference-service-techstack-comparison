@@ -30,6 +30,16 @@ public sealed class ListeningProcessQueryTests
     }
 
     [Fact]
+    public void For_OnMacOS_ShouldTryLsof()
+    {
+        var macOS = new SupportedPlatform.MacOS();
+        ListeningProcessQuery[] lsof = [Lsof];
+
+        var queries = ListeningProcessQuery.For(macOS, Port8094);
+        Assert.Equal(lsof, queries);
+    }
+
+    [Fact]
     public void For_OnWindows_ShouldAskGetNetTcpConnection()
     {
         var windows = new SupportedPlatform.Windows();

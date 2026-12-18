@@ -17,9 +17,13 @@ internal partial record SystemSource
     /// </summary>
     partial record WindowsHost(string PowerShellPath);
 
+    /// <summary>The Mach host statistics: macOS, which has no <c>/proc</c>.</summary>
+    partial record MacHost;
+
     /// <summary>A short description for the logs.</summary>
     public string Describe() =>
         Match(
             proc => "/proc (Linux or container)",
-            windowsHost => $"the Windows host, through {windowsHost.PowerShellPath}");
+            windowsHost => $"the Windows host, through {windowsHost.PowerShellPath}",
+            macHost => "the Mach host statistics (macOS)");
 }

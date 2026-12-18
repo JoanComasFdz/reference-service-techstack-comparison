@@ -186,7 +186,7 @@
   <text x="880" y="87" text-anchor="middle">Process (PID)</text>
   <text x="880" y="108" text-anchor="middle" class="small">CPU time, working set, threads</text>
   <rect class="box-os" x="780" y="170" width="200" height="66" rx="8"></rect>
-  <text x="880" y="197" text-anchor="middle">/proc/&lt;pid&gt;/cmdline</text>
+  <text x="880" y="197" text-anchor="middle">/proc/&lt;pid&gt;/cmdline, or ps</text>
   <text x="880" y="218" text-anchor="middle" class="small">read once, for the name</text>
 
   <path id="p-start" class="edge" d="M220,53 L298,53" marker-end="url(#arrow)"></path>
@@ -446,7 +446,8 @@
 <h2>6. Finding the service name</h2>
 <p>
   The operating system calls a Spring Boot service "java" and a .NET service "dotnet". That is useless in a report,
-  so once per run the shell reads <code>/proc/&lt;pid&gt;/cmdline</code> and the pure
+  so once per run the shell reads <code>/proc/&lt;pid&gt;/cmdline</code> (on macOS, which has no <code>/proc</code>,
+  it runs <code>ps -ww -o args= -p PID</code> and the pure <code>PsArguments.Parse</code> splits its line at whitespace) and the pure
   <code>ServiceName.FromCommandLine</code> picks a better name. It builds a lazy list of candidates and takes the
   first; the name the operating system reports is always the last candidate. Linux allows any character but
   <code>/</code> in a file name, line breaks included, so each run of control characters becomes a space
@@ -490,6 +491,7 @@
   <tr><td><code>Sampling/Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table of the loop. <code>ToProcessMetrics</code>: builds a rounded sample.</td></tr>
   <tr><td><code>Sampling/CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings.</td></tr>
   <tr><td><code>ValueObjects/ServiceName.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>A non-empty service name on one line (control characters become spaces), and the pure <code>FromCommandLine</code> that picks it from the command line.</td></tr>
+  <tr><td><code>CommandLines/PsArguments.cs</code></td><td><span class="pill pure">pure</span></td><td>On macOS: the <code>ps</code> command that prints a process's command line, and <code>Parse</code>, which splits its first line at whitespace.</td></tr>
   <tr><td><code>ValueObjects/SampleCount.cs</code>, <code>SamplingInterval.cs</code>, <code>ThreadCount.cs</code></td><td><span class="pill data">data</span></td><td>Value objects: a count that is never negative (with <code>Zero</code> and <code>Next()</code>), an interval that is always positive, a thread count. CPU percentage, memory and CPU count come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
   <tr><td><code>Sampling/SamplerState.cs</code></td><td><span class="pill data">data</span></td><td>Union of the states the loop acts on: Starting, Sampling.</td></tr>
   <tr><td><code>Sampling/Observation.cs</code></td><td><span class="pill data">data</span></td><td>Union of what the shell observed: Running, Exited, Unreadable, Cancelled.</td></tr>

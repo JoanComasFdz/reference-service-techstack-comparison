@@ -27,11 +27,11 @@ var queueCleaner = host.Services.GetRequiredService<QueueCleaner>();
 var purged = await queueCleaner.ClearAllAsync(ct);                   // Result<Unit, string>
 ```
 
-`AddInfrastructure` throws when the host can't run: `PlatformNotSupportedException` on anything but Linux or Windows, and `ArgumentException` for a PostgreSQL connection string Npgsql rejects or a RabbitMQ connection string without a user and password. Every method throws `OperationCanceledException` when its token is cancelled; every other expected problem is a failure value.
+`AddInfrastructure` throws when the host can't run: `PlatformNotSupportedException` on anything but Linux, macOS or Windows, and `ArgumentException` for a PostgreSQL connection string Npgsql rejects or a RabbitMQ connection string without a user and password. Every method throws `OperationCanceledException` when its token is cancelled; every other expected problem is a failure value.
 
 ## What each class does
 
-- **`ServiceDiscovery.FindProcessIdAsync(port, timeout)`** checks every second, for up to `timeout`, whether the port is listening, and if so which process owns it: `lsof -ti :PORT`, then `ss -tlnp` as a fallback on Linux; `Get-NetTCPConnection` on Windows. A command that isn't installed is skipped. Fails when no process listened in time.
+- **`ServiceDiscovery.FindProcessIdAsync(port, timeout)`** checks every second, for up to `timeout`, whether the port is listening, and if so which process owns it: `lsof -ti :PORT`, then `ss -tlnp` as a fallback on Linux; `lsof` on macOS; `Get-NetTCPConnection` on Windows. A command that isn't installed is skipped. Fails when no process listened in time.
 - **`DatabaseCleaner.ClearAsync(databaseName)`** checks that the database exists, then truncates every table in its `public` schema in one `TRUNCATE … CASCADE`, discovering the tables at run time. If PostgreSQL reports an error, it tries once more 2 seconds later. `ClearDatabaseError` says why it failed: `ServerUnreachable`, `DatabaseNotFound` or `RetriesExhausted`; `Describe()` gives a sentence.
 - **`QueueCleaner.ClearAllAsync()`** lists the vhost's queues through the RabbitMQ Management HTTP API and purges them all in parallel. The API's address comes from the AMQP connection string: same host, credentials and vhost; unless given, port the AMQP port + 1 for AMQP ports 20000–29999 (the test containers) and 15672 for any other. Fails when the queues can't be listed or any queue can't be purged, naming each one.
 
@@ -48,7 +48,7 @@ They follow the [value object rules](../../docs/coding-guidelines/project-rules.
 | `ServiceDiscovery.cs`, `DatabaseCleaner.cs`, `QueueCleaner.cs` | Shells: the three public classes. Each reads from the outside world (the OS, PostgreSQL, the Management API), calls pure code, and returns a `Result`. |
 | `ClearDatabaseError.cs` | Public data: why clearing a database failed. |
 | `ServiceCollectionExtensions.cs` | `AddInfrastructure(…)`: detects the platform and parses the connection strings once, then registers the three classes. |
-| `ProcessFinding/` | `ListeningProcessQuery` (pure union: the command for each platform and how to read its output), `SupportedPlatform` (union: Linux or Windows, detected once by `AddInfrastructure`), `CommandOutput` (record). |
+| `ProcessFinding/` | `ListeningProcessQuery` (pure union: the command for each platform and how to read its output), `SupportedPlatform` (union: Linux, macOS or Windows, detected once by `AddInfrastructure`), `CommandOutput` (record). |
 | `Database/` | `TruncateStatement` (pure: the table query, and the `TRUNCATE` with each name safely quoted). |
 | `Queues/` | `ManagementApi` (pure: the API's address, credentials and vhost from the connection string, and its URLs), `PurgeSummary` (pure: the result of purging every queue), `QueuePurge` and `QueueInfo` (records). |
 | `Text/` | `ControlCharacters.Clean` (pure): text from outside the tester (a process's name, a file someone edited) on one line, each run of control characters a space. Used by ProcessMonitoring's `ServiceName` and Reporting's loader. |

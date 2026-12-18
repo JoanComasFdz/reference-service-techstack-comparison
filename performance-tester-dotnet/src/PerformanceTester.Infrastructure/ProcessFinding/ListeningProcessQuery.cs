@@ -23,12 +23,13 @@ internal partial record ListeningProcessQuery
 
     /// <summary>
     /// The commands to try on <paramref name="platform"/>, in order: on Linux <c>lsof</c>, then <c>ss</c> (lsof is
-    /// missing from some minimal images); on Windows <c>Get-NetTCPConnection</c>.
+    /// missing from some minimal images); on macOS <c>lsof</c>; on Windows <c>Get-NetTCPConnection</c>.
     /// </summary>
     public static IReadOnlyList<ListeningProcessQuery> For(SupportedPlatform platform, Port port) =>
         platform.Match<IReadOnlyList<ListeningProcessQuery>>(
             windows: _ => [new GetNetTcpConnection(port)],
-            linux: _ => [new Lsof(port), new Ss(port)]);
+            linux: _ => [new Lsof(port), new Ss(port)],
+            macOS: _ => [new Lsof(port)]);
 
     /// <summary>The program to run.</summary>
     public string FileName =>

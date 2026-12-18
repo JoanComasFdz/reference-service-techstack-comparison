@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.SystemMonitoring.Mach;
 using PerformanceTester.SystemMonitoring.Platform;
 using PerformanceTester.SystemMonitoring.Reading;
 using PerformanceTester.SystemMonitoring.Sampling;
@@ -19,8 +20,8 @@ namespace PerformanceTester.SystemMonitoring;
 /// </summary>
 /// <remarks>
 /// A hosted service with a deferred start: the host starts it, and it waits until
-/// <see cref="StartMonitoringAsync"/> is called. It reads <c>/proc</c> on Linux and in containers, and queries the
-/// Windows host through PowerShell on Windows and from WSL2. When the host stops, it takes two final samples, so the
+/// <see cref="StartMonitoringAsync"/> is called. It reads <c>/proc</c> on Linux and in containers, the Mach host
+/// statistics on macOS, and queries the Windows host through PowerShell on Windows and from WSL2. When the host stops, it takes two final samples, so the
 /// series ends with the other monitors'.
 /// </remarks>
 public sealed class SystemMonitor : BackgroundService
@@ -176,7 +177,8 @@ public sealed class SystemMonitor : BackgroundService
     {
         var reading = _source.Match(
             proc => ReadProcAsync(cancellationToken),
-            windowsHost => ReadWindowsHostAsync(windowsHost.PowerShellPath, cancellationToken));
+            windowsHost => ReadWindowsHostAsync(windowsHost.PowerShellPath, cancellationToken),
+            macHost => ReadMacHostAsync());
         await ((Task)reading).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         return reading.IsCanceled ? new Observation.Cancelled() : await reading;
     }
@@ -194,6 +196,23 @@ public sealed class SystemMonitor : BackgroundService
         return read.Match(
             success => success.Value,
             failure => Unreadable(failure.Error));
+    }
+
+    /// <summary>Reads the Mach host statistics: three calls into the kernel, which return at once.</summary>
+    private static Task<Observation> ReadMacHostAsync()
+    {
+        var at = DateTimeOffset.UtcNow;
+        var pageSize = Environment.SystemPageSize;
+        var read = from ticks in MachHost.CpuTicks()
+                   from vmStatistics in MachHost.VmStatistics()
+                   from totalBytes in MachHost.MemorySize()
+                   from counters in MachStatistics.Cpu(ticks)
+                   from memory in MachStatistics.Memory(totalBytes, pageSize, vmStatistics)
+                   select ToRead(at, counters, memory);
+        var observation = read.Match(
+            success => success.Value,
+            failure => Unreadable(failure.Error));
+        return Task.FromResult(observation);
     }
 
     private static Observation ToRead(DateTimeOffset at, CpuCounters counters, MemoryUsage memory)

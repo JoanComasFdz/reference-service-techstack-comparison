@@ -22,7 +22,7 @@ public static class ServiceCollectionExtensions
     /// <param name="rabbitMqConnectionString">RabbitMQ connection string, <c>amqp://user:password@host:port/vhost</c>.</param>
     /// <param name="rabbitMqManagementPort">The RabbitMQ Management API port; inferred from the AMQP port when not given.</param>
     /// <returns>The service collection, for chaining.</returns>
-    /// <exception cref="PlatformNotSupportedException">When not running on Linux or Windows.</exception>
+    /// <exception cref="PlatformNotSupportedException">When not running on Linux, macOS or Windows.</exception>
     /// <exception cref="ArgumentException">When a connection string is invalid.</exception>
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
@@ -32,9 +32,10 @@ public static class ServiceCollectionExtensions
     {
         // The host can't run on another platform or with an invalid connection string, so they fail the registration.
         SupportedPlatform platform = OperatingSystem.IsLinux() ? new SupportedPlatform.Linux()
+            : OperatingSystem.IsMacOS() ? new SupportedPlatform.MacOS()
             : OperatingSystem.IsWindows() ? new SupportedPlatform.Windows()
             : throw new PlatformNotSupportedException(
-                $"Platform {RuntimeInformation.OSDescription} is not supported. Only Linux and Windows are supported.");
+                $"Platform {RuntimeInformation.OSDescription} is not supported. Only Linux, macOS and Windows are supported.");
         var postgres = PostgresConnectionString.Parse(postgresConnectionString).Match(
             success => success.Value,
             failure => throw new ArgumentException(failure.Error, nameof(postgresConnectionString)));

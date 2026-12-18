@@ -20,7 +20,7 @@ Each implementation uses its framework's defaults and idiomatic patterns, so the
 
 ## Quick start
 
-With Docker running:
+It runs on Ubuntu or Debian (WSL included) and on macOS (Intel or Apple silicon), with Docker running: Docker Engine, or Docker Desktop on Windows and macOS. On macOS the setup needs the Xcode Command Line Tools (`xcode-select --install`; it opens their installer if they are missing) and nothing from Homebrew. The [devcontainer](.devcontainer/README.md) has everything installed, on x64 and arm64 hosts.
 
 ```bash
 git clone https://github.com/JoanComasFdz/reference-service-techstack-comparison.git && cd reference-service-techstack-comparison && ./run.sh
@@ -28,7 +28,7 @@ git clone https://github.com/JoanComasFdz/reference-service-techstack-comparison
 
 It installs every toolchain (through [mise](https://mise.jdx.dev)), verifies the installation, then builds and benchmarks every service with 20,000 events, a 120-second API load test and GraalVM native executables, and writes a comparison of the results. Results go to `test-results-<timestamp>/`, the log to `logs/run-all-setup-test.log`. While mise installs the tools, the console shows one line per tool; `./run.sh --mise-output steps` shows each install step instead (one tool at a time), and `full` shows mise's own progress block.
 
-`run.sh` and the setup scripts install tools and edit `~/.bashrc` / `~/.zshrc`. To benchmark with tools you already have, see [Running the benchmark](#running-the-benchmark).
+`run.sh` and the setup scripts install tools and edit `~/.bashrc` / `~/.zshrc` (on macOS `~/.zshrc`, and `~/.bash_profile` if there is one). To benchmark with tools you already have, see [Running the benchmark](#running-the-benchmark).
 
 ## Implementations
 
@@ -130,6 +130,11 @@ To benchmark one running service, from `performance-tester-dotnet/`:
 ```bash
 dotnet run --project src/PerformanceTester.Cli -- test --port 8094 --database go_db --events 1000 --api-duration 30s
 ```
+
+On macOS, outside a container:
+
+- GraalVM for JDK 25 has no build for Intel Macs: there the three Java 25 services are skipped, with a warning at the start and the end of `run-all-tests.sh`, `test-all-builds.sh` and `verify-environment.sh`. The devcontainer runs them.
+- The tester measures the machine through the Mach host statistics instead of `/proc`, and the reports list no disks. PostgreSQL and RabbitMQ run in Docker Desktop's virtual machine, so their container metrics are that machine's, as on Windows.
 
 Every option of `test` and `compare` is in [the CLI's README](performance-tester-dotnet/src/PerformanceTester.Cli/README.md). For official, comparable results and how to submit them, see [results/README.md](results/README.md).
 

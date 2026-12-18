@@ -13,4 +13,7 @@ internal partial record SupportedPlatform
 
     /// <summary>Linux: <c>lsof</c>, then <c>ss</c>.</summary>
     public partial record Linux;
+
+    /// <summary>macOS: <c>lsof</c>, which it ships (it has no <c>ss</c>).</summary>
+    public partial record MacOS;
 }

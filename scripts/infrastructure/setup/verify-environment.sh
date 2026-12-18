@@ -3,8 +3,9 @@
 # Verify Environment Script
 #
 # Checks that every tool in .mise.toml is installed and runs, that the GraalVM
-# JDKs 21 and 25 (with native-image), ICU (.NET), clang (.NET Native AOT) and the Python
-# service's packages are there, and that Docker and its Compose v2 plugin work. Exits non-zero if a check fails.
+# JDKs 21 and 25 (with native-image), ICU (.NET; on Linux), clang (.NET Native AOT) and the Python
+# service's packages are there, on macOS that the Xcode Command Line Tools are, and that Docker and its
+# Compose v2 plugin work. Exits non-zero if a check fails.
 #
 # Usage: scripts/infrastructure/setup/verify-environment.sh
 ################################################################################
@@ -44,6 +45,7 @@ check() {
 }
 
 echo -e "${BLUE}mise Environment Verification${NC}"
+warn_java25_unavailable
 
 # mise itself, and every tool .mise.toml asks for
 if ! command_exists mise && [[ -x "$HOME/.local/bin/mise" ]]; then
@@ -65,6 +67,10 @@ fi
 # One smoke check per tool, run through mise so the versions are .mise.toml's
 # The GraalVM JDKs are not in [tools] (install-graalvm.sh installs them): without one, mise exec would run the system java
 for java in 21 25; do
+    if [[ "$java" == 25 ]] && java25_unavailable; then
+        echo -e "${YELLOW}⚠${NC} GraalVM JDK 25: skipped, it has no build for Intel Macs (the Java 25 services are skipped)"
+        continue
+    fi
     if ! mise where "java@$java" &>/dev/null; then
         fail "GraalVM JDK $java is not installed (run: scripts/infrastructure/setup/install-graalvm.sh)"
         continue
@@ -86,10 +92,18 @@ for major in 7 8 9 10 11; do
     if [[ -n "$sdk" ]]; then pass ".NET SDK $major: $sdk"; else fail ".NET SDK $major is not installed"; fi
 done
 # dotnet build and run abort without ICU ("Couldn't find a valid ICU package")
-# (setup-environment.sh installs it with the system prerequisites)
-check "ICU (.NET globalization)" bash -c "/sbin/ldconfig -p | grep -m 1 'libicuuc\\.so'"
-# .NET Native AOT links with clang (setup-environment.sh installs it with the system prerequisites)
+# (setup-environment.sh installs it with the system prerequisites). macOS ships ICU (libicucore), and has no ldconfig.
+if [[ "$(uname -s)" != "Darwin" ]]; then
+    check "ICU (.NET globalization)" bash -c "/sbin/ldconfig -p | grep -m 1 'libicuuc\\.so'"
+fi
+# .NET Native AOT links with clang (setup-environment.sh installs it with the system prerequisites; on macOS it
+# comes with the Xcode Command Line Tools, checked below)
 check "clang (.NET Native AOT)" clang --version
+
+# The native builds' compiler, linker and SDK on macOS
+if [[ "$(uname -s)" == "Darwin" ]]; then
+    check "Xcode Command Line Tools" xcode-select -p
+fi
 
 check "Python" mise exec -- python --version
 check "Python service packages" mise exec -- python -c "import fastapi, uvicorn, psycopg, sqlalchemy, pika, setproctitle; print('fastapi, uvicorn, psycopg, sqlalchemy, pika, setproctitle')"

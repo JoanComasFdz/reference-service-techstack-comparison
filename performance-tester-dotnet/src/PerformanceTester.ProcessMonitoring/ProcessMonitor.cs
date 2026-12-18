@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.ProcessMonitoring.CommandLines;
 using PerformanceTester.ProcessMonitoring.Sampling;
 using PerformanceTester.ProcessMonitoring.ValueObjects;
 
@@ -269,7 +270,49 @@ public sealed class ProcessMonitor : BackgroundService
         }
     }
 
-    private static IReadOnlyList<string> ReadCommandLine(ProcessId processId)
+    /// <summary>
+    /// The process's command line: from <c>/proc</c> on Linux, from <c>ps</c> on macOS. Empty when it can't be read.
+    /// </summary>
+    private static IReadOnlyList<string> ReadCommandLine(ProcessId processId) =>
+        OperatingSystem.IsMacOS() ? ReadCommandLineFromPs(processId) : ReadProcCmdline(processId);
+
+    private static IReadOnlyList<string> ReadCommandLineFromPs(ProcessId processId)
+    {
+        var arguments = PsArguments.Arguments(processId.Value);
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = PsArguments.FileName,
+            Arguments = arguments,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        try
+        {
+            using var ps = Process.Start(startInfo);
+            if (ps is null)
+            {
+                return [];
+            }
+
+            var reading = ps.StandardOutput.ReadToEndAsync();
+            if (!ps.WaitForExit(PsArguments.Timeout))
+            {
+                ps.Kill(entireProcessTree: true);
+                return [];
+            }
+
+            return ps.ExitCode == 0 ? PsArguments.Parse(reading.Result) : [];
+        }
+        catch (Win32Exception)
+        {
+            // ps couldn't be started.
+            return [];
+        }
+    }
+
+    private static IReadOnlyList<string> ReadProcCmdline(ProcessId processId)
     {
         var path = $"/proc/{processId.Value}/cmdline";
         if (!File.Exists(path))

@@ -130,11 +130,11 @@ detect_java_versions() {
     # '|| true': without a match grep fails, and under 'set -e -o pipefail' a caller would exit silently here
     # Find Java 21 version (look for GraalVM or regular Java 21.* versions)
     # Pattern matches both "java 21.x" and "graalvm-jdk-21.x" formats
-    JAVA_21_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)21\.' | head -1 | awk '{print $NF}' || true)
+    JAVA_21_VERSION=$(mise list java 2>/dev/null | grep -E '(java[[:space:]]+|graalvm-jdk-)21\.' | head -1 | awk '{print $NF}' || true)
 
     # Find Java 25 version (look for GraalVM or regular Java 25.* versions)
     # Pattern matches both "java 25.x" and "graalvm-jdk-25.x" formats
-    JAVA_25_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)25\.' | head -1 | awk '{print $NF}' || true)
+    JAVA_25_VERSION=$(mise list java 2>/dev/null | grep -E '(java[[:space:]]+|graalvm-jdk-)25\.' | head -1 | awk '{print $NF}' || true)
 
     # Debug: Show what was detected
     if [[ -n "$JAVA_21_VERSION" ]]; then
@@ -147,6 +147,23 @@ detect_java_versions() {
         log_info "Detected Java 25: $JAVA_25_VERSION"
     else
         log_warn "Java 25 not detected"
+    fi
+}
+
+# GraalVM for JDK 25 has no build for Intel Macs (install-graalvm.sh installs only JDK 21 there): the Java 25
+# services are skipped on them, not failed. The devcontainer (linux-x64) runs them.
+java25_unavailable() {
+    [[ "$(uname -s)-$(uname -m)" == "Darwin-x86_64" ]]
+}
+
+# A warning banner, at the start of a script that would build or check Java 25, when java25_unavailable
+warn_java25_unavailable() {
+    if java25_unavailable; then
+        echo ""
+        log_warn "⚠️  ⚠️  ⚠️  Intel Mac: the Java 25 services are SKIPPED on this machine"
+        log_warn "⚠️  GraalVM for JDK 25 has no build for Intel Macs, so Quarkus GraalVM, Spring Boot and"
+        log_warn "⚠️  Spring Boot GraalVM for Java 25 can't run here. To run them, use the devcontainer."
+        echo ""
     fi
 }
 
@@ -167,13 +184,17 @@ detect_shell() {
 }
 
 # Get the shell configuration file path
-# Usage: get_shell_config_file "bash" -> ~/.bashrc
+# Usage: get_shell_config_file "bash" -> ~/.bashrc (~/.bash_profile on macOS, whose terminals open login shells)
 #        get_shell_config_file "zsh"  -> ~/.zshrc
 get_shell_config_file() {
     local shell_type=$1
     case "$shell_type" in
         bash)
-            echo "$HOME/.bashrc"
+            if [[ "$(uname -s)" == "Darwin" ]]; then
+                echo "$HOME/.bash_profile"
+            else
+                echo "$HOME/.bashrc"
+            fi
             ;;
         zsh)
             echo "$HOME/.zshrc"
@@ -259,14 +280,17 @@ docker_compose() {
 
 # Check that Docker can be used: the CLI, a reachable daemon, and Docker Compose. Explains what to do when not.
 check_docker() {
-    local wsl=false
+    local wsl=false macos=false
     grep -qi microsoft /proc/version 2>/dev/null && wsl=true
+    [[ "$(uname -s)" == "Darwin" ]] && macos=true
 
     if ! command_exists docker; then
         log_error "Docker is not installed (the docker command was not found)"
         if [[ "$wsl" == "true" ]]; then
             log_error "  In WSL: install Docker Desktop on Windows and turn on Settings > Resources > WSL integration"
             log_error "  for this distribution, or install Docker Engine inside WSL: https://docs.docker.com/engine/install/"
+        elif [[ "$macos" == "true" ]]; then
+            log_error "  Install Docker Desktop for Mac: https://docs.docker.com/desktop/setup/install/mac-install/"
         else
             log_error "  Install Docker Engine: https://docs.docker.com/engine/install/"
         fi
@@ -275,7 +299,10 @@ check_docker() {
 
     local error
     if ! error=$(docker info 2>&1 >/dev/null); then
-        if grep -qi "permission denied" <<<"$error"; then
+        if [[ "$macos" == "true" ]]; then
+            log_error "Docker is installed, but its daemon is not running or not reachable"
+            log_error "  Start Docker Desktop, and wait until it says it is running"
+        elif grep -qi "permission denied" <<<"$error"; then
             log_error "Docker is installed, but this user may not use it (permission denied on the Docker socket)"
             log_error "  Add yourself to the docker group, then open a new shell: sudo usermod -aG docker \$USER"
         else
@@ -292,7 +319,11 @@ check_docker() {
 
     if ! docker compose version >/dev/null 2>&1 && ! command_exists docker-compose; then
         log_error "Docker Compose not found: neither 'docker compose' (the plugin) nor 'docker-compose' is installed"
-        log_error "  Install the Compose plugin: https://docs.docker.com/compose/install/linux/"
+        if [[ "$macos" == "true" ]]; then
+            log_error "  Docker Desktop includes it: reinstall or update Docker Desktop"
+        else
+            log_error "  Install the Compose plugin: https://docs.docker.com/compose/install/linux/"
+        fi
         return 1
     fi
     local compose
