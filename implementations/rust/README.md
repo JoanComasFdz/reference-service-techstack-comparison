@@ -1,6 +1,6 @@
 # Rust reference service
 
-Rust (stable, 2021 edition) with Actix Web 4 for HTTP, SeaORM 1 (sqlx, Tokio) for PostgreSQL and lapin 2 for RabbitMQ (`Cargo.toml`; resolved versions in `Cargo.lock`). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation.
+Rust (the version `.mise.toml` pins, 2021 edition) with Actix Web 4 for HTTP, SeaORM 1 (sqlx, Tokio) for PostgreSQL and lapin 2 for RabbitMQ (`Cargo.toml`; resolved versions in `Cargo.lock`). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation.
 
 On startup it creates the table `rust_instrument_status` with `CREATE TABLE IF NOT EXISTS`.
 
