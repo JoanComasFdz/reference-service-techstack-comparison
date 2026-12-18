@@ -172,8 +172,9 @@ echo "🧼 Cleaning global artifacts..."
 find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 # Clean all .pyc files across the project
 find . -type f -name "*.pyc" -delete 2>/dev/null || true
-# Clean all log files across the project
-find . -type f -name "*.log" -delete 2>/dev/null || true
+# Clean all log files across the project, except logs/: the scripts that call this one
+# (uninstall-environment.sh) are writing their own log there
+find . -path ./logs -prune -o -type f -name "*.log" -delete 2>/dev/null || true
 echo "  ✓ Removed Python cache directories and compiled files"
 echo "  ✓ Removed log files"
 echo ""

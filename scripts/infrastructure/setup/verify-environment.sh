@@ -11,6 +11,10 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 # Source shared library (for colors and common functions)
 source "${ROOT_DIR}/scripts/common.sh"
 
+# mise resolves tool versions and the java@21 / java@25 aliases from .mise.toml in the
+# current directory: run every check from the repository root, wherever the script is called from
+cd "$ROOT_DIR"
+
 # Activate mise for this script if mise is available
 if command_exists mise; then
     # Initialize PROMPT_COMMAND to avoid "unbound variable" errors with set -u
@@ -75,39 +79,7 @@ check_mise_installed() {
     else
         print_failure "mise is not installed"
         print_info "Install with: curl https://mise.run | sh"
-        print_info "Or run: ./setup-environment.sh"
-    fi
-    return 0
-}
-
-# Function to check if mise is activated in the current shell
-check_mise_activated() {
-    print_subheader "Checking mise Activation"
-
-    # Check if mise is in PATH and functioning
-    if mise version &> /dev/null; then
-        print_success "mise is activated in current shell"
-
-        # Check if MISE_SHELL is set (more reliable indicator than MISE_DATA_DIR)
-        if [[ -n "${MISE_SHELL:-}" ]]; then
-            print_success "mise environment is properly initialized (MISE_SHELL=$MISE_SHELL)"
-        elif [[ -n "${MISE_DATA_DIR:-}" ]]; then
-            print_success "mise environment variables are set"
-            print_info "MISE_DATA_DIR: $MISE_DATA_DIR"
-        else
-            print_warning "mise environment not fully initialized"
-            local shell_type
-            shell_type=$(detect_shell)
-            if [[ "$shell_type" != "unknown" ]]; then
-                print_info "Run: eval \"\$(mise activate $shell_type)\""
-            else
-                print_info "Run: eval \"\$(mise activate bash)\"  # or zsh"
-            fi
-        fi
-    else
-        print_failure "mise is not activated in current shell"
-        print_info "Add to your shell config (~/.bashrc or ~/.zshrc):"
-        print_info "  eval \"\$(mise activate bash)\"  # or zsh"
+        print_info "Or run: scripts/infrastructure/setup/setup-environment.sh"
     fi
     return 0
 }
@@ -115,8 +87,7 @@ check_mise_activated() {
 # Function to check a specific tool version
 check_tool_version() {
     local tool_name=$1
-    local expected_version=$2
-    local check_command=$3
+    local check_command=$2
 
     if command -v "$tool_name" &> /dev/null; then
         ACTUAL_VERSION=$($check_command 2>&1 || echo "unknown")
@@ -146,7 +117,7 @@ check_mise_tools() {
 
     # Check Java 21 (via GraalVM) - Test version switching
     print_info "Checking Java 21 (provided by GraalVM)..."
-    if mise list java 2>/dev/null | grep -qE "(java\s+|graalvm-jdk-)21\."; then
+    if grep -qE "(java\s+|graalvm-jdk-)21\." <<<"$(mise list java 2>/dev/null)"; then
         # Test that we can actually switch to and use Java 21
         if JAVA_21_VERSION=$(mise exec java@21 -- java -version 2>&1 | head -1); then
             print_success "Java 21 is available and functional via mise"
@@ -172,12 +143,12 @@ check_mise_tools() {
         fi
     else
         print_failure "Java 21 is not installed via mise"
-        print_info "Install GraalVM 21: ./install-graalvm.sh"
+        print_info "Install GraalVM 21: scripts/infrastructure/setup/install-graalvm.sh"
     fi
 
     # Check Java 25 (via GraalVM) - Test version switching
     print_info "Checking Java 25 (provided by GraalVM)..."
-    if mise list java 2>/dev/null | grep -qE "(java\s+|graalvm-jdk-)25\."; then
+    if grep -qE "(java\s+|graalvm-jdk-)25\." <<<"$(mise list java 2>/dev/null)"; then
         # Test that we can actually switch to and use Java 25
         if JAVA_25_VERSION=$(mise exec java@25 -- java -version 2>&1 | head -1); then
             print_success "Java 25 is available and functional via mise"
@@ -203,46 +174,13 @@ check_mise_tools() {
         fi
     else
         print_failure "Java 25 is not installed via mise"
-        print_info "Install GraalVM 25: ./install-graalvm.sh"
-    fi
-
-    # Test Java version switching capability
-    print_info "Testing Java version switching..."
-    local switch_test_passed=true
-
-    # Test switching to Java 21
-    if mise list java 2>/dev/null | grep -qE "(java\s+|graalvm-jdk-)21\."; then
-        if mise exec java@21 -- java -version &> /dev/null; then
-            print_success "Can switch to Java 21 (mise exec java@21 -- java -version)"
-        else
-            print_failure "Cannot switch to Java 21"
-            switch_test_passed=false
-        fi
-    fi
-
-    # Test switching to Java 25
-    if mise list java 2>/dev/null | grep -qE "(java\s+|graalvm-jdk-)25\."; then
-        if mise exec java@25 -- java -version &> /dev/null; then
-            print_success "Can switch to Java 25 (mise exec java@25 -- java -version)"
-        else
-            print_failure "Cannot switch to Java 25"
-            switch_test_passed=false
-        fi
-    fi
-
-    if [[ "$switch_test_passed" == true ]]; then
-        print_success "Java version switching is working correctly"
-        print_info "Build scripts will use: mise exec java@21 -- <command>"
-        print_info "                    or: mise exec java@25 -- <command>"
-    else
-        print_failure "Java version switching has issues"
-        print_info "Verify mise is properly activated in your shell"
+        print_info "Install GraalVM 25: scripts/infrastructure/setup/install-graalvm.sh"
     fi
 
     # Check Maven
     print_info "Checking Maven..."
-    if mise list maven 2>/dev/null | grep -q "maven"; then
-        check_tool_version "mvn" "3.10.3" "mvn --version"
+    if grep -q "maven" <<<"$(mise list maven 2>/dev/null)"; then
+        check_tool_version "mvn" "mvn --version"
     else
         print_failure "Maven is not installed via mise"
         print_info "Install with: mise install maven@3.10.3"
@@ -250,8 +188,8 @@ check_mise_tools() {
 
     # Check Go
     print_info "Checking Go..."
-    if mise list go 2>/dev/null | grep -q "go"; then
-        check_tool_version "go" "1.23.12" "go version"
+    if grep -q "go" <<<"$(mise list go 2>/dev/null)"; then
+        check_tool_version "go" "go version"
     else
         print_failure "Go is not installed via mise"
         print_info "Install with: mise install go@1.23.12"
@@ -259,7 +197,7 @@ check_mise_tools() {
 
     # Check Rust
     print_info "Checking Rust..."
-    if mise list rust 2>/dev/null | grep -q "rust"; then
+    if grep -q "rust" <<<"$(mise list rust 2>/dev/null)"; then
         # Test that we can actually use Rust via mise
         if RUST_VERSION=$(mise exec rust@latest -- rustc --version 2>&1); then
             print_success "rustc is available via mise: $RUST_VERSION"
@@ -278,8 +216,8 @@ check_mise_tools() {
 
     # Check Python
     print_info "Checking Python 3.13+..."
-    if mise list python 2>/dev/null | grep -q "python"; then
-        check_tool_version "python3" "3.13.18" "python3 --version"
+    if grep -q "python" <<<"$(mise list python 2>/dev/null)"; then
+        check_tool_version "python3" "python3 --version"
 
         # Check pip via mise's Python
         if mise exec python -- python -c "import pip" &> /dev/null; then
@@ -288,7 +226,7 @@ check_mise_tools() {
             # Check for Python service required packages
             # Use mise exec python (not @latest) to use version from .mise.toml
             print_info "Checking Python service packages..."
-            for pkg in fastapi uvicorn psycopg sqlalchemy pika; do
+            for pkg in fastapi uvicorn psycopg sqlalchemy pika setproctitle; do
                 if mise exec python -- python -c "import $pkg" &> /dev/null; then
                     print_success "$pkg is installed"
                 else
@@ -306,8 +244,8 @@ check_mise_tools() {
 
     # Check Bun
     print_info "Checking Bun..."
-    if mise list bun 2>/dev/null | grep -q "bun"; then
-        check_tool_version "bun" "1.4.5" "bun --version"
+    if grep -q "bun" <<<"$(mise list bun 2>/dev/null)"; then
+        check_tool_version "bun" "bun --version"
     else
         print_failure "Bun is not installed via mise"
         print_info "Install with: mise install bun@1.4.5"
@@ -343,7 +281,7 @@ check_mise_runtime_management() {
 
     # Test Java 21 runtime via mise
     print_info "Testing Java 21 runtime management..."
-    if mise list java 2>/dev/null | grep -qE "(java\s+|graalvm-jdk-)21\."; then
+    if grep -qE "(java\s+|graalvm-jdk-)21\." <<<"$(mise list java 2>/dev/null)"; then
         # Test that mise can set JAVA_HOME and run Java 21
         local java21_home
         java21_home=$(mise exec java@21 -- bash -c 'echo $JAVA_HOME' 2>/dev/null)
@@ -363,7 +301,7 @@ check_mise_runtime_management() {
 
     # Test Java 25 runtime via mise
     print_info "Testing Java 25 runtime management..."
-    if mise list java 2>/dev/null | grep -qE "(java\s+|graalvm-jdk-)25\."; then
+    if grep -qE "(java\s+|graalvm-jdk-)25\." <<<"$(mise list java 2>/dev/null)"; then
         # Test that mise can set JAVA_HOME and run Java 25
         local java25_home
         java25_home=$(mise exec java@25 -- bash -c 'echo $JAVA_HOME' 2>/dev/null)
@@ -383,7 +321,7 @@ check_mise_runtime_management() {
 
     # Test Go runtime management
     print_info "Testing Go runtime management..."
-    if mise list go 2>/dev/null | grep -q "go"; then
+    if grep -q "go" <<<"$(mise list go 2>/dev/null)"; then
         local gopath
         gopath=$(mise exec go@latest -- bash -c 'echo $GOPATH' 2>/dev/null)
         if [[ -n "$gopath" ]]; then
@@ -398,7 +336,7 @@ check_mise_runtime_management() {
     if command -v dotnet &> /dev/null; then
         local dotnet_root="${DOTNET_ROOT:-}"
         if [[ -n "$dotnet_root" ]] && [[ -d "$dotnet_root" ]]; then
-            if mise list dotnet 2>/dev/null | grep -q "dotnet"; then
+            if grep -q "dotnet" <<<"$(mise list dotnet 2>/dev/null)"; then
                 print_success "DOTNET_ROOT: $dotnet_root (mise)"
             else
                 print_success "DOTNET_ROOT: $dotnet_root (system)"
@@ -410,7 +348,7 @@ check_mise_runtime_management() {
 
     # Test Rust runtime management
     print_info "Testing Rust runtime management..."
-    if mise list rust 2>/dev/null | grep -q "rust"; then
+    if grep -q "rust" <<<"$(mise list rust 2>/dev/null)"; then
         local cargo_home
         cargo_home=$(mise exec rust@latest -- bash -c 'echo $CARGO_HOME' 2>/dev/null)
         if [[ -n "$cargo_home" ]] && [[ -d "$cargo_home" ]]; then
@@ -422,7 +360,7 @@ check_mise_runtime_management() {
 
     # Test Python runtime management
     print_info "Testing Python runtime management..."
-    if mise list python 2>/dev/null | grep -q "python"; then
+    if grep -q "python" <<<"$(mise list python 2>/dev/null)"; then
         # Test that mise provides Python with packages
         if mise exec python -- python -c "import sys; print(sys.executable)" &> /dev/null; then
             local python_path
@@ -468,34 +406,14 @@ check_system_packages() {
     fi
 
     # Check Docker Compose
-    print_info "Checking Docker Compose..."
-    if command -v docker-compose &> /dev/null; then
-        COMPOSE_VERSION=$(docker-compose --version 2>&1 || echo "unknown")
-        print_success "docker-compose is installed: $COMPOSE_VERSION"
-    elif docker compose version &> /dev/null; then
+    # The scripts call the v2 plugin (docker compose); the standalone v1 docker-compose is not enough
+    print_info "Checking Docker Compose (v2 plugin)..."
+    if docker compose version &> /dev/null; then
         COMPOSE_VERSION=$(docker compose version 2>&1 || echo "unknown")
         print_success "docker compose (plugin) is installed: $COMPOSE_VERSION"
     else
-        print_failure "Docker Compose is not installed"
+        print_failure "Docker Compose v2 (docker compose) is not installed"
         print_info "Install from: https://docs.docker.com/compose/install/"
-    fi
-}
-
-# Function to check Docker infrastructure
-check_docker_infrastructure() {
-    print_subheader "Checking Docker Infrastructure"
-
-    # Check if Docker is available
-    if ! command -v docker &> /dev/null; then
-        print_warning "Docker is not available - skipping infrastructure checks"
-        return 0
-    fi
-
-    # Check if Docker daemon is running
-    if ! docker ps &> /dev/null; then
-        print_warning "Docker daemon is not running - skipping infrastructure checks"
-        print_info "Start with: sudo systemctl start docker"
-        return 0
     fi
 }
 
@@ -514,9 +432,9 @@ print_summary() {
         echo -e "${GREEN}✓ All critical checks passed!${NC}"
         echo ""
         echo "Next steps:"
-        echo "  1. Build all implementations: ./test-all-builds.sh"
-        echo "  2. Run performance tests: ./run-all-tests.sh --events 1000 --duration 10s"
-        echo "  3. Quick test: ./run-all-tests.sh --events 100 --duration 5s"
+        echo "  1. Build all implementations: scripts/tools/build/test-all-builds.sh"
+        echo "  2. Run performance tests: scripts/tools/testing/run-all-tests.sh --events 1000 --duration 10s"
+        echo "  3. Quick test: scripts/tools/testing/run-all-tests.sh --events 100 --duration 5s"
         echo ""
         if [[ $WARNINGS -gt 0 ]]; then
             echo -e "${YELLOW}Note:${NC} Some warnings were found. Review them above."
@@ -526,7 +444,7 @@ print_summary() {
         echo -e "${RED}✗ Some checks failed.${NC}"
         echo ""
         echo "Remediation steps:"
-        echo "  1. Install missing tools: ./setup-environment.sh"
+        echo "  1. Install missing tools: scripts/infrastructure/setup/setup-environment.sh"
         local shell_type
         shell_type=$(detect_shell)
         if [[ "$shell_type" != "unknown" ]]; then
@@ -535,7 +453,7 @@ print_summary() {
             echo "  2. Activate mise: eval \"\$(mise activate bash)\"  # or zsh"
         fi
         echo "  3. Install all tools: mise install"
-        echo "  4. Re-run this script: ./verify-environment.sh"
+        echo "  4. Re-run this script: scripts/infrastructure/setup/verify-environment.sh"
         echo ""
         return 1
     fi
@@ -549,11 +467,9 @@ main() {
 
     # Run all checks
     check_mise_installed
-    check_mise_activated
     check_mise_tools
     check_mise_runtime_management
     check_system_packages
-    check_docker_infrastructure
 
     # Print summary
     print_summary

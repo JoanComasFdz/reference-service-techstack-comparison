@@ -532,11 +532,11 @@ docker logs performancetest-rabbitmq
 ### Uninstall
 
 ```bash
-# Remove user-installed tools (keeps system packages)
+# Remove user-installed tools (asks before each step; keeps system packages)
 ./scripts/infrastructure/setup/uninstall-environment.sh
 
-# Remove everything including system packages
-./scripts/infrastructure/setup/uninstall-environment.sh --full
+# Answer yes to every step except deleting the Docker volumes
+./scripts/infrastructure/setup/uninstall-environment.sh --non-interactive
 ```
 
 ### mise and Java Version Management
