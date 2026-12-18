@@ -5,7 +5,9 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 /// <summary>
 /// Base value object for non-negative double types (>= 0).
 /// Derived types inherit validation via <see cref="Parse{T}"/>.
-/// Provides comparison and arithmetic operators; arithmetic clamps at 0.
+/// Provides comparison operators. It has no arithmetic: a difference of two values is not always non-negative, and
+/// the result's type would be the base type, not the derived one. Arithmetic is done on <see cref="Value"/>, and its
+/// result parsed if it is a value object again.
 /// </summary>
 public record NonNegativeDouble : IComparable<NonNegativeDouble>
 {
@@ -58,25 +60,5 @@ public record NonNegativeDouble : IComparable<NonNegativeDouble>
     public static bool operator >=(NonNegativeDouble left, double right) => left.Value >= right;
 
     public static bool operator >=(double left, NonNegativeDouble right) => left >= right.Value;
-
-    // -- Arithmetic with double (clamped at 0) --
-
-    public static NonNegativeDouble operator +(NonNegativeDouble left, double right) => new(Math.Max(0, left.Value + right));
-
-    public static NonNegativeDouble operator +(double left, NonNegativeDouble right) => new(Math.Max(0, left + right.Value));
-
-    public static NonNegativeDouble operator -(NonNegativeDouble left, double right) => new(Math.Max(0, left.Value - right));
-
-    public static NonNegativeDouble operator *(NonNegativeDouble left, double right) => new(Math.Max(0, left.Value * right));
-
-    public static NonNegativeDouble operator *(double left, NonNegativeDouble right) => new(Math.Max(0, left * right.Value));
-
-    public static NonNegativeDouble operator /(NonNegativeDouble left, double right) => new(Math.Max(0, left.Value / right));
-
-    // -- Increment / Decrement (clamped at 0) --
-
-    public static NonNegativeDouble operator ++(NonNegativeDouble value) => new(value.Value + 1);
-
-    public static NonNegativeDouble operator --(NonNegativeDouble value) => new(Math.Max(0, value.Value - 1));
 #pragma warning restore CS1591
 }

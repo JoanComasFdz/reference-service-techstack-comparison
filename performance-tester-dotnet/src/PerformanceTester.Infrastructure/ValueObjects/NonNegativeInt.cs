@@ -5,7 +5,10 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 /// <summary>
 /// Base value object for non-negative integer types (>= 0).
 /// Derived types inherit validation via <see cref="Parse{T}"/>.
-/// Provides comparison and arithmetic operators; arithmetic clamps at 0.
+/// Provides comparison operators. It has no arithmetic: a sum or a difference of two counts is not always a valid
+/// count, and its type would be the base type. A derived value object offers the operation that can't fail instead
+/// (<c>SampleCount.Next()</c>); other arithmetic is done on <see cref="Value"/>, and its result parsed if it is a
+/// value object again.
 /// </summary>
 public record NonNegativeInt : IComparable<NonNegativeInt>
 {
@@ -58,25 +61,5 @@ public record NonNegativeInt : IComparable<NonNegativeInt>
     public static bool operator >=(NonNegativeInt left, int right) => left.Value >= right;
 
     public static bool operator >=(int left, NonNegativeInt right) => left >= right.Value;
-
-    // -- Arithmetic with int (clamped at 0) --
-
-    public static NonNegativeInt operator +(NonNegativeInt left, int right) => new(Math.Max(0, left.Value + right));
-
-    public static NonNegativeInt operator +(int left, NonNegativeInt right) => new(Math.Max(0, left + right.Value));
-
-    public static NonNegativeInt operator -(NonNegativeInt left, int right) => new(Math.Max(0, left.Value - right));
-
-    public static NonNegativeInt operator *(NonNegativeInt left, int right) => new(Math.Max(0, left.Value * right));
-
-    public static NonNegativeInt operator *(int left, NonNegativeInt right) => new(Math.Max(0, left * right.Value));
-
-    public static NonNegativeInt operator /(NonNegativeInt left, int right) => new(left.Value / right);
-
-    // -- Increment / Decrement (clamped at 0) --
-
-    public static NonNegativeInt operator ++(NonNegativeInt value) => new(value.Value + 1);
-
-    public static NonNegativeInt operator --(NonNegativeInt value) => new(Math.Max(0, value.Value - 1));
 #pragma warning restore CS1591
 }
