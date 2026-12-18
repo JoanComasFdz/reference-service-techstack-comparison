@@ -26,7 +26,7 @@ With Docker running:
 git clone https://github.com/JoanComasFdz/reference-service-techstack-comparison.git && cd reference-service-techstack-comparison && ./run.sh
 ```
 
-It installs every toolchain (through [mise](https://mise.jdx.dev)), verifies the installation, then builds and benchmarks every service with 20,000 events, a 120-second API load test and GraalVM native executables, and writes a comparison of the results. Results go to `test-results-<timestamp>/`, the log to `logs/run-all-setup-test.log`.
+It installs every toolchain (through [mise](https://mise.jdx.dev)), verifies the installation, then builds and benchmarks every service with 20,000 events, a 120-second API load test and GraalVM native executables, and writes a comparison of the results. Results go to `test-results-<timestamp>/`, the log to `logs/run-all-setup-test.log`. While mise installs the tools, the console shows one line per tool; `./run.sh --mise-output steps` shows each install step instead (one tool at a time), and `full` shows mise's own progress block.
 
 `run.sh` and the setup scripts install tools and edit `~/.bashrc` / `~/.zshrc`. To benchmark with tools you already have, see [Running the benchmark](#running-the-benchmark).
 
