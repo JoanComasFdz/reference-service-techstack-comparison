@@ -52,6 +52,22 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
+    public async Task MoreWarmupEventsThanTheHelpAllowsAreRejected()
+    {
+        // When
+        await Terminal.PerformanceTester.RunAsync(new Command.Test(), new Option.WarmupEvents(20_000));
+        await Terminal.PerformanceTester.WaitUntilFinishedAsync();
+
+        // Then
+        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
+        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        Asserting.That(messages)
+            .ShowsTheError("Warmup event count must be between 0 and 10000 (got: 20000)")
+            .ShowsNoLoggedError();
+        Asserting.That(exit).ExitedWith(new ExitStatus.Rejected());
+    }
+
+    [Fact]
     public async Task APortOutOfRangeIsRejected()
     {
         // When

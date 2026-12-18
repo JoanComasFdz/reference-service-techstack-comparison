@@ -25,12 +25,12 @@ dotnet run --project src/PerformanceTester.Cli -- test --help
 |---|---|---|
 | `-e, --events` | `10000` | not negative |
 | `-d, --api-duration` | `30s` | `<number><unit>`, unit `s`, `m` or `h` |
-| `-w, --api-workers` | `1` | at least 1 |
+| `-w, --api-workers` | `1` | 1–1000 |
 | `-p, --port` | `8080` | 1–65535 |
 | `-b, --database` | `defaultdb` | not empty |
 | `-r, --results-folder` | `./test-results` | not empty; created if missing |
-| `--warmup-events` | `200` | not negative |
-| `--warmup-api-calls` | `10` | not negative |
+| `--warmup-events` | `200` | 0–10000 |
+| `--warmup-api-calls` | `10` | 0–1000 |
 | `--inactivity-timeout` | `120s` | a duration, as `--api-duration` |
 | `--warmup-inactivity-timeout` | `30s` | a duration |
 | `--rabbitmq-container` | the configuration's (`PERFTEST_RABBITMQ_CONTAINER`, else `performancetest-rabbitmq`) | not empty |
