@@ -72,7 +72,8 @@ for java in 21 25; do
     check "Java $java" mise exec "java@$java" -- java -version
     check "native-image (Java $java)" mise exec "java@$java" -- native-image --version
 done
-check "Maven" mise exec -- mvn --version
+# Maven needs a JDK, and .mise.toml has no default java: run it with a GraalVM JDK, as the builds do
+check "Maven" mise exec java@25 -- mvn --version
 check "Go" mise exec -- go version
 check "Rust" mise exec -- cargo --version
 check "Bun" mise exec -- bun --version
