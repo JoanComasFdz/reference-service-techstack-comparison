@@ -45,7 +45,7 @@ It shows the settings, runs Setup → Warmup → EventTest → ApiTest → Teard
 
 ### Configuration
 
-Where RabbitMQ and PostgreSQL are, by increasing precedence: environment variables without a prefix (`RABBITMQ_HOST`, shared with the reference services), `appsettings.json` next to the executable (logging), and `PERFTEST_` environment variables (`PERFTEST_RABBITMQ_HOST`). Keys: `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASS`, `RABBITMQ_VHOST`, `RABBITMQ_CONTAINER`, `POSTGRES_CONTAINER`; each defaults to docker-compose.yml's value. The configuration is only checked by `test`.
+Where RabbitMQ and PostgreSQL are, by increasing precedence: environment variables without a prefix (`RABBITMQ_HOST`, shared with the reference services), `appsettings.json` next to the executable (logging), and `PERFTEST_` environment variables (`PERFTEST_RABBITMQ_HOST`). Keys: `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `RABBITMQ_VHOST`, `RABBITMQ_CONTAINER`, `POSTGRES_CONTAINER`; each defaults to docker-compose.yml's value. The configuration is only checked by `test`.
 
 ### Exit codes
 
@@ -65,7 +65,7 @@ The root holds the entry point; the rest is grouped by concept. Shell classes ga
 | Path | Role |
 |---|---|
 | `Program.cs` | Shell: `Main`. The bootstrap log, the configuration (read once, parsed by `AppConfiguration.Parse`), the commands, and System.CommandLine's invocation. |
-| `Hosting/CommandHost.cs` | Shell: builds, starts and stops a host per command with only its services; the composition root (the one place that resolves a service, the command's runner). |
+| `Hosting/CommandHost.cs` | Shell: builds a host per command with only its services (it doesn't start it: the Orchestrator starts it in Setup and stops it in Teardown; compare has no hosted services); the composition root (the one place that resolves a service, the command's runner). |
 | `Hosting/ServiceCollectionExtensions.cs` | `AddTestRunner(request)` (Orchestration and `TestRunner`), `AddComparisonRunner()` (Reporting and `ComparisonRunner`). |
 | `Configuration/AppConfiguration.cs` | Data, and `Parse` (pure): the configuration's values into connection strings and container names. |
 | `Testing/TestCommand.cs` | Shell: the `test` command, its options and its action. |

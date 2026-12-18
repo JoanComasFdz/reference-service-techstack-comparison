@@ -776,7 +776,7 @@ public static class EventConsumingAssertions
 - Docker.DotNet.Enhanced 4.6.0 (the original Docker.DotNet is unmaintained)
 
 **Phase 5 (CLI):**
-- System.CommandLine 3.0.1 (`System.CommandLine.Hosting` is retired; the CLI's `CommandHost` builds and starts the host per command)
+- System.CommandLine 3.0.1 (`System.CommandLine.Hosting` is retired; the CLI's `CommandHost` builds a host per command; the Orchestrator starts and stops it)
 - Serilog 4.4.2, Serilog.Extensions.Hosting 11.0.1
 
 **Testing (all test projects):**

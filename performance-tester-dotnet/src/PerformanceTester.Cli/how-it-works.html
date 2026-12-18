@@ -133,7 +133,7 @@
 <h2>The big picture</h2>
 <p>
   The CLI is a thin <strong>shell</strong> around <strong>pure</strong> functions. The shell is the code the framework
-  calls (<code>Program.Main</code>, the System.CommandLine commands) and the classes that do things (start a host, run
+  calls (<code>Program.Main</code>, the System.CommandLine commands) and the classes that do things (build a host, run
   the test, write to the console). The pure code decides: is this option valid, what line goes on the screen, which
   exit code. Pick a scenario and press <em>Play</em> to follow it through the boxes.
 </p>
@@ -236,7 +236,7 @@
   <div class="act">
     <h3>Act (shell)</h3>
     <ul>
-      <li><code>CommandHost</code> builds and starts a host with only this command's services.</li>
+      <li><code>CommandHost</code> builds a host with only this command's services; the Orchestrator starts it in Setup, once it found the service.</li>
       <li><code>TestRunner</code> runs the <code>Orchestrator</code>; <code>ConsoleScreen</code> writes the lines;
         the exit code goes back to the shell.</li>
     </ul>
@@ -452,15 +452,15 @@
       ["e4", "The parsed configuration (a <code>Result</code>) is handed to the option parser: if it failed, that is the only error."],
       ["e5", "<code>TestCommand</code> gathers each option's value, cleaned of control characters, and calls <code>TestOptions.Parse</code> (pure)."],
       ["e6", "Every option is valid: a <code>TestRequest</code>, with the connection strings and the run's <code>TestConfiguration</code>."],
-      ["e7", "Only now does anything start: <code>CommandHost</code> builds a host with Orchestration's services and starts it."],
+      ["e7", "Only now is anything built: <code>CommandHost</code> builds a host with Orchestration's services. It doesn't start it: the Orchestrator does, in Setup."],
       ["e8", "The host resolves <code>TestRunner</code>, which prints the settings and starts the progress line."],
-      ["e9", "<code>TestRunner</code> runs the <code>Orchestrator</code>: Setup, Warmup, EventTest, ApiTest, Teardown, Reporting."],
+      ["e9", "<code>TestRunner</code> runs the <code>Orchestrator</code>: Setup (find the service, then start the host and its monitors; an unreachable RabbitMQ fails here), Warmup, EventTest, ApiTest, Teardown (stops the host), Reporting."],
       ["e10", "While it runs, the orchestrator reports <code>TestRunProgress</code>: <code>ProgressBar.For</code> (pure) decides to show, hide or leave the line."],
       ["e11", "<code>ProgressLine.Transition</code> (pure) decides what that does to the console in the current state: erase, write."],
       ["e12", "<code>ConsoleScreen</code> carries it out, under one lock shared with the log, so the line stays at the bottom."],
       ["e13", "The run ends: the report, the failed phase, or a cancellation, as a <code>TestOutcome</code>."],
       ["e14", "<code>TestOutput.Ending</code> (pure) turns the outcome into the results table and <code>[OK] Reports saved to: …</code>, and exit code 0."],
-      ["e15", "<code>ConsoleScreen</code> writes those lines; the host stops."],
+      ["e15", "<code>ConsoleScreen</code> writes those lines; the host, stopped in Teardown, is disposed."],
       ["e16", "Your terminal shows the results, and the shell gets exit code 0."],
     ],
     rejected: [
@@ -483,7 +483,7 @@
       ["e9", "It reads every report in the folder and writes the comparison through Reporting."],
       ["e13", "How it went, as a <code>CompareOutcome</code>: saved, unwritable, nothing to compare, unreadable or cancelled."],
       ["e14", "<code>CompareOutput.Ending</code> (pure): <code>Loaded 3 test report(s)</code>, <code>[OK] Comparison report saved to: …</code>, exit 0."],
-      ["e15", "<code>ConsoleScreen</code> writes them; the host stops."],
+      ["e15", "<code>ConsoleScreen</code> writes them; the host is disposed."],
       ["e16", "Your terminal shows them, and the shell gets exit code 0."],
     ],
   };
