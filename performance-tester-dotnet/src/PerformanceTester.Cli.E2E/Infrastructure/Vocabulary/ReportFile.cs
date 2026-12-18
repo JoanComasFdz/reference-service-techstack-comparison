@@ -51,9 +51,12 @@ public partial record ReportFile
     /// The file named <paramref name="fileName"/>; derived from <see cref="ToShownText"/>, the longest ending first
     /// (every metrics file also ends in ".json").
     /// </summary>
-    public static ReportFile Read(string fileName) =>
-        OfATestRun.Append(new ComparisonSummary())
-            .OrderByDescending(file => file.ToShownText().Length)
-            .FirstOrDefault(file => fileName.EndsWith(file.ToShownText(), StringComparison.Ordinal))
-        ?? new Unlisted(fileName);
+    public static ReportFile Read(string fileName)
+    {
+        var comparisonSummary = new ComparisonSummary();
+        return OfATestRun.Append(comparisonSummary)
+                   .OrderByDescending(file => file.ToShownText().Length)
+                   .FirstOrDefault(file => fileName.EndsWith(file.ToShownText(), StringComparison.Ordinal))
+               ?? new Unlisted(fileName);
+    }
 }

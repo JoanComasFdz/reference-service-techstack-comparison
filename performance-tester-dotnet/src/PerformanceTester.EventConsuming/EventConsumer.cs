@@ -187,7 +187,11 @@ public sealed class EventConsumer : BackgroundService
         Option<TrackingDecision> decided;
         lock (_gate)
         {
-            decided = _tracking.Select(active => new TrackingDecision(active, decide(active.Session)));
+            decided = _tracking.Select(active =>
+            {
+                var step = decide(active.Session);
+                return new TrackingDecision(active, step);
+            });
             _tracking = from current in decided
                         from waiting in StillWaiting(current)
                         select waiting;

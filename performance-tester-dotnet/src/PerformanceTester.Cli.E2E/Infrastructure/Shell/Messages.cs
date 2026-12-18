@@ -15,14 +15,19 @@ public sealed partial class Messages
     public Task<MessagesSnapshot> ReadAsync()
     {
         var lines = _run().Lines;
-        return Task.FromResult(new MessagesSnapshot(
-            Successes: Tagged(lines, "[OK] "),
-            Warnings: Tagged(lines, "[WARN] "),
-            Errors: Tagged(lines, "[ERROR] "),
-            LoggedErrors: lines
-                .Where(line => LoggedError().IsMatch(line)
-                               || line.StartsWith("Unhandled exception", StringComparison.Ordinal))
-                .ToList()));
+        var successes = Tagged(lines, "[OK] ");
+        var warnings = Tagged(lines, "[WARN] ");
+        var errors = Tagged(lines, "[ERROR] ");
+        var loggedErrors = lines
+            .Where(line => LoggedError().IsMatch(line)
+                           || line.StartsWith("Unhandled exception", StringComparison.Ordinal))
+            .ToList();
+        var snapshot = new MessagesSnapshot(
+            Successes: successes,
+            Warnings: warnings,
+            Errors: errors,
+            LoggedErrors: loggedErrors);
+        return Task.FromResult(snapshot);
     }
 
     private static List<string> Tagged(IReadOnlyList<string> lines, string tag) =>

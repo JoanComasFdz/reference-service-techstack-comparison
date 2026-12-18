@@ -150,14 +150,15 @@ internal class ProcessResourceMetricsReportBuilder
             var threads = _targetAvgThreads ?? 25;
             threads += random.Next(-2, 3);
 
-            samples.Add(new ProcessResourceSample
+            var sample = new ProcessResourceSample
             {
                 Timestamp = timestamp,
                 ElapsedSeconds = Math.Round(elapsed, 3),
                 CpuPercent = Math.Round(cpu, 2),
                 MemoryRssMb = Math.Round(ram, 2),
                 Threads = threads
-            });
+            };
+            samples.Add(sample);
         }
 
         return samples;
@@ -175,14 +176,15 @@ internal class ProcessResourceMetricsReportBuilder
             var elapsed = i * samplingIntervalSec;
             var timestamp = _baseTime.AddSeconds(elapsed);
 
-            samples.Add(new ProcessResourceSample
+            var sample = new ProcessResourceSample
             {
                 Timestamp = timestamp,
                 ElapsedSeconds = Math.Round(elapsed, 3),
                 CpuPercent = Math.Round(_startCpu!.Value + (i * _cpuIncrement!.Value), 2),
                 MemoryRssMb = Math.Round(_startMemory!.Value + (i * _memoryIncrement!.Value), 2),
                 Threads = _startThreads!.Value + (i * _threadsIncrement!.Value)
-            });
+            };
+            samples.Add(sample);
         }
 
         return samples;

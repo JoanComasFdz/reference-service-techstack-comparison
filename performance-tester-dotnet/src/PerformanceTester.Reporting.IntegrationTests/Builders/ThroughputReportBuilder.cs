@@ -112,13 +112,14 @@ internal class ThroughputReportBuilder
             var rate = _targetAverage.Value + ((random.NextDouble() - 0.5) * 2 * variance);
             rate = Math.Max(0, rate);
 
-            samples.Add(new ThroughputMetricSample
+            var sample = new ThroughputMetricSample
             {
                 Timestamp = timestamp,
                 ElapsedSeconds = Math.Round(elapsed, 3),
                 Rate = Math.Round(rate, 2),
                 CumulativeCount = (int)(rate * (i + 1))
-            });
+            };
+            samples.Add(sample);
         }
 
         return samples;
@@ -134,13 +135,14 @@ internal class ThroughputReportBuilder
             var timestamp = _baseTime.AddSeconds(elapsed);
             var rate = _startRate!.Value + (i * _rateIncrement!.Value);
 
-            samples.Add(new ThroughputMetricSample
+            var sample = new ThroughputMetricSample
             {
                 Timestamp = timestamp,
                 ElapsedSeconds = Math.Round(elapsed, 3),
                 Rate = Math.Round(rate, 2),
                 CumulativeCount = (i + 1) * 10
-            });
+            };
+            samples.Add(sample);
         }
 
         return samples;

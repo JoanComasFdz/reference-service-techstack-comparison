@@ -28,7 +28,15 @@ public record NonEmptyString
     /// The check shared by derived value objects' <c>Parse</c>.
     /// </summary>
     protected static Result<T, string> Parse<T>(string value, string displayName, Func<string, T> factory)
-        where T : NonEmptyString => !string.IsNullOrWhiteSpace(value)
-            ? new Result<T, string>.Success(factory(value.Trim()))
-            : new Result<T, string>.Failure($"{displayName} cannot be empty");
+        where T : NonEmptyString
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return new Result<T, string>.Failure($"{displayName} cannot be empty");
+        }
+
+        var trimmed = value.Trim();
+        var parsed = factory(trimmed);
+        return new Result<T, string>.Success(parsed);
+    }
 }

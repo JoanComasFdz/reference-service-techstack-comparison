@@ -136,7 +136,8 @@ public static class ApiLoadTestingAssertions
         this AssertingThat<ProgressRecorder<ApiLoadTesterProgress>> assertingThat)
     {
         var received = assertingThat.InstanceToAssert.Received;
-        var names = string.Join(", ", received.Select(progress => progress.GetType().Name));
+        var types = received.Select(progress => progress.GetType().Name);
+        var names = string.Join(", ", types);
         Assert.True(received.Count >= 3, $"Expected at least three events, but received: {names}");
         Assert.IsType<ApiLoadTesterProgress.TestStarted>(received[0]);
         Assert.IsType<ApiLoadTesterProgress.RequestsCounted>(received[1]);

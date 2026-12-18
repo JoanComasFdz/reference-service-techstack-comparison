@@ -130,13 +130,14 @@ internal class ResourceMetricsReportBuilder
             // Memory grows over time with some variance
             var ram = _targetAvgMemory!.Value + (elapsed * 0.5) + random.Next(-2, 2);
 
-            samples.Add(new ContainerResourceSample
+            var sample = new ContainerResourceSample
             {
                 Timestamp = timestamp,
                 ElapsedSeconds = Math.Round(elapsed, 3),
                 CpuPercent = Math.Round(cpu, 2),
                 MemoryMb = Math.Round(ram, 2)
-            });
+            };
+            samples.Add(sample);
         }
 
         return samples;
@@ -154,13 +155,14 @@ internal class ResourceMetricsReportBuilder
             var elapsed = i * samplingIntervalSec;
             var timestamp = _baseTime.AddSeconds(elapsed);
 
-            samples.Add(new ContainerResourceSample
+            var sample = new ContainerResourceSample
             {
                 Timestamp = timestamp,
                 ElapsedSeconds = Math.Round(elapsed, 3),
                 CpuPercent = Math.Round(_startCpu!.Value + (i * _cpuIncrement!.Value), 2),
                 MemoryMb = Math.Round(_startMemory!.Value + (i * _memoryIncrement!.Value), 2)
-            });
+            };
+            samples.Add(sample);
         }
 
         return samples;

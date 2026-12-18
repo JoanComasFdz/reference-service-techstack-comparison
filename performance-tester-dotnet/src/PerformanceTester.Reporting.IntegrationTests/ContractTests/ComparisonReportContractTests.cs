@@ -38,10 +38,12 @@ public sealed class ComparisonReportContractTests : IntegrationTest
         var report1 = CreateTestReportWithMetrics(testDate, "serviceA",
             eventsThroughput: 300.0, apiThroughput: 1000.0,
             avgCpu: 30.0, avgMemory: 100.0);
-        var report2 = CreateTestReportWithMetrics(testDate.AddSeconds(60), "serviceB",
+        var serviceBDate = testDate.AddSeconds(60);
+        var report2 = CreateTestReportWithMetrics(serviceBDate, "serviceB",
             eventsThroughput: 250.0, apiThroughput: 800.0,
             avgCpu: 40.0, avgMemory: 150.0);
-        var report3 = CreateTestReportWithMetrics(testDate.AddSeconds(120), "serviceC",
+        var serviceCDate = testDate.AddSeconds(120);
+        var report3 = CreateTestReportWithMetrics(serviceCDate, "serviceC",
             eventsThroughput: 200.0, apiThroughput: 600.0,
             avgCpu: 50.0, avgMemory: 200.0);
 
@@ -96,10 +98,11 @@ public sealed class ComparisonReportContractTests : IntegrationTest
     public async Task ComparisonReport_Header_ShouldMatchPythonFormat()
     {
         var testDate = new DateTime(2025, 11, 13, 14, 25, 30, DateTimeKind.Utc);
+        var serviceBDate = testDate.AddSeconds(60);
         var reports = new List<TestReport>
         {
             CreateTestReportWithMetrics(testDate, "serviceA", 300.0, 1000.0, 30.0, 100.0),
-            CreateTestReportWithMetrics(testDate.AddSeconds(60), "serviceB", 250.0, 800.0, 40.0, 150.0)
+            CreateTestReportWithMetrics(serviceBDate, "serviceB", 250.0, 800.0, 40.0, 150.0)
         };
 
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
@@ -114,13 +117,16 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             var lines = markdown.Split('\n');
 
             // CONTRACT: First line must be the title
-            Assert.Equal("# Test Results Comparison Report", lines[0].Trim());
+            var title = lines[0].Trim();
+            Assert.Equal("# Test Results Comparison Report", title);
 
             // CONTRACT: Second line is empty
-            Assert.Empty(lines[1].Trim());
+            var secondLine = lines[1].Trim();
+            Assert.Empty(secondLine);
 
             // CONTRACT: Third line has Generated timestamp
-            Assert.StartsWith("**Generated:**", lines[2].Trim());
+            var generatedLine = lines[2].Trim();
+            Assert.StartsWith("**Generated:**", generatedLine);
             AssertContainsPattern(lines[2], @"\*\*Generated:\*\* \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}");
 
             Output.WriteLine("✓ Header format verified");
@@ -138,10 +144,11 @@ public sealed class ComparisonReportContractTests : IntegrationTest
     public async Task ComparisonReport_TestEnvironment_ShouldHaveRequiredFields()
     {
         var testDate = new DateTime(2025, 11, 13, 14, 25, 30, DateTimeKind.Utc);
+        var serviceBDate = testDate.AddSeconds(60);
         var reports = new List<TestReport>
         {
             CreateTestReportWithMetrics(testDate, "serviceA", 300.0, 1000.0, 30.0, 100.0),
-            CreateTestReportWithMetrics(testDate.AddSeconds(60), "serviceB", 250.0, 800.0, 40.0, 150.0)
+            CreateTestReportWithMetrics(serviceBDate, "serviceB", 250.0, 800.0, 40.0, 150.0)
         };
 
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
@@ -181,10 +188,11 @@ public sealed class ComparisonReportContractTests : IntegrationTest
     public async Task ComparisonReport_TestRunsOverview_ShouldHaveCorrectColumns()
     {
         var testDate = new DateTime(2025, 11, 13, 14, 25, 30, DateTimeKind.Utc);
+        var serviceBDate = testDate.AddSeconds(60);
         var reports = new List<TestReport>
         {
             CreateTestReportWithMetrics(testDate, "serviceA", 300.0, 1000.0, 30.0, 100.0),
-            CreateTestReportWithMetrics(testDate.AddSeconds(60), "serviceB", 250.0, 800.0, 40.0, 150.0)
+            CreateTestReportWithMetrics(serviceBDate, "serviceB", 250.0, 800.0, 40.0, 150.0)
         };
 
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
@@ -219,10 +227,11 @@ public sealed class ComparisonReportContractTests : IntegrationTest
     public async Task ComparisonReport_EventThroughputTable_ShouldHaveCorrectColumns()
     {
         var testDate = new DateTime(2025, 11, 13, 14, 25, 30, DateTimeKind.Utc);
+        var serviceBDate = testDate.AddSeconds(60);
         var reports = new List<TestReport>
         {
             CreateTestReportWithMetrics(testDate, "serviceA", 300.0, 1000.0, 30.0, 100.0),
-            CreateTestReportWithMetrics(testDate.AddSeconds(60), "serviceB", 250.0, 800.0, 40.0, 150.0)
+            CreateTestReportWithMetrics(serviceBDate, "serviceB", 250.0, 800.0, 40.0, 150.0)
         };
 
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
@@ -259,10 +268,11 @@ public sealed class ComparisonReportContractTests : IntegrationTest
     public async Task ComparisonReport_ApiThroughputTable_ShouldHaveCorrectColumns()
     {
         var testDate = new DateTime(2025, 11, 13, 14, 25, 30, DateTimeKind.Utc);
+        var serviceBDate = testDate.AddSeconds(60);
         var reports = new List<TestReport>
         {
             CreateTestReportWithMetrics(testDate, "serviceA", 300.0, 1000.0, 30.0, 100.0),
-            CreateTestReportWithMetrics(testDate.AddSeconds(60), "serviceB", 250.0, 800.0, 40.0, 150.0)
+            CreateTestReportWithMetrics(serviceBDate, "serviceB", 250.0, 800.0, 40.0, 150.0)
         };
 
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
@@ -300,10 +310,11 @@ public sealed class ComparisonReportContractTests : IntegrationTest
     public async Task ComparisonReport_ProcessCpuTable_ShouldHaveCorrectColumns()
     {
         var testDate = new DateTime(2025, 11, 13, 14, 25, 30, DateTimeKind.Utc);
+        var serviceBDate = testDate.AddSeconds(60);
         var reports = new List<TestReport>
         {
             CreateTestReportWithMetrics(testDate, "serviceA", 300.0, 1000.0, 30.0, 100.0),
-            CreateTestReportWithMetrics(testDate.AddSeconds(60), "serviceB", 250.0, 800.0, 40.0, 150.0)
+            CreateTestReportWithMetrics(serviceBDate, "serviceB", 250.0, 800.0, 40.0, 150.0)
         };
 
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
@@ -337,10 +348,11 @@ public sealed class ComparisonReportContractTests : IntegrationTest
     public async Task ComparisonReport_ProcessMemoryTable_ShouldHaveCorrectColumns()
     {
         var testDate = new DateTime(2025, 11, 13, 14, 25, 30, DateTimeKind.Utc);
+        var serviceBDate = testDate.AddSeconds(60);
         var reports = new List<TestReport>
         {
             CreateTestReportWithMetrics(testDate, "serviceA", 300.0, 1000.0, 30.0, 100.0),
-            CreateTestReportWithMetrics(testDate.AddSeconds(60), "serviceB", 250.0, 800.0, 40.0, 150.0)
+            CreateTestReportWithMetrics(serviceBDate, "serviceB", 250.0, 800.0, 40.0, 150.0)
         };
 
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
@@ -376,11 +388,13 @@ public sealed class ComparisonReportContractTests : IntegrationTest
         var testDate = new DateTime(2025, 11, 13, 14, 25, 30, DateTimeKind.Utc);
 
         // Create 3 reports with distinct performance to ensure medals
+        var serviceBDate = testDate.AddSeconds(60);
+        var serviceCDate = testDate.AddSeconds(120);
         var reports = new List<TestReport>
         {
             CreateTestReportWithMetrics(testDate, "serviceA", 300.0, 1000.0, 30.0, 100.0),
-            CreateTestReportWithMetrics(testDate.AddSeconds(60), "serviceB", 250.0, 800.0, 40.0, 150.0),
-            CreateTestReportWithMetrics(testDate.AddSeconds(120), "serviceC", 200.0, 600.0, 50.0, 200.0)
+            CreateTestReportWithMetrics(serviceBDate, "serviceB", 250.0, 800.0, 40.0, 150.0),
+            CreateTestReportWithMetrics(serviceCDate, "serviceC", 200.0, 600.0, 50.0, 200.0)
         };
 
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
@@ -413,10 +427,11 @@ public sealed class ComparisonReportContractTests : IntegrationTest
     public async Task ComparisonReport_PerformanceHighlights_ShouldHaveRequiredEntries()
     {
         var testDate = new DateTime(2025, 11, 13, 14, 25, 30, DateTimeKind.Utc);
+        var serviceBDate = testDate.AddSeconds(60);
         var reports = new List<TestReport>
         {
             CreateTestReportWithMetrics(testDate, "serviceA", 300.0, 1000.0, 30.0, 100.0),
-            CreateTestReportWithMetrics(testDate.AddSeconds(60), "serviceB", 250.0, 800.0, 40.0, 150.0)
+            CreateTestReportWithMetrics(serviceBDate, "serviceB", 250.0, 800.0, 40.0, 150.0)
         };
 
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
@@ -455,10 +470,11 @@ public sealed class ComparisonReportContractTests : IntegrationTest
     public async Task ComparisonReport_Footnotes_ShouldExplainStatisticalTerms()
     {
         var testDate = new DateTime(2025, 11, 13, 14, 25, 30, DateTimeKind.Utc);
+        var serviceBDate = testDate.AddSeconds(60);
         var reports = new List<TestReport>
         {
             CreateTestReportWithMetrics(testDate, "serviceA", 300.0, 1000.0, 30.0, 100.0),
-            CreateTestReportWithMetrics(testDate.AddSeconds(60), "serviceB", 250.0, 800.0, 40.0, 150.0)
+            CreateTestReportWithMetrics(serviceBDate, "serviceB", 250.0, 800.0, 40.0, 150.0)
         };
 
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");

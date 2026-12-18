@@ -18,17 +18,25 @@ public sealed partial class ScenarioShapeTests
         "ConnectionFactory", "Environment."
     ];
 
-    public static TheoryData<string> ScenarioFiles() =>
-        new(Sources().Keys);
+    public static TheoryData<string> ScenarioFiles()
+    {
+        var files = Sources().Keys;
+        return new(files);
+    }
 
-    public static TheoryData<string> ScenarioMethods() =>
-        new(ScenarioClasses().SelectMany(type => ScenarioMethodsOf(type).Select(method => $"{type.Name}.{method.Name}")));
+    public static TheoryData<string> ScenarioMethods()
+    {
+        var methods = ScenarioClasses().SelectMany(type => ScenarioMethodsOf(type).Select(method => $"{type.Name}.{method.Name}"));
+        return new(methods);
+    }
 
     [Fact]
     public void ThereAreScenarios()
     {
-        Assert.NotEmpty(Sources());
-        Assert.NotEmpty(ScenarioClasses());
+        var sources = Sources();
+        Assert.NotEmpty(sources);
+        var classes = ScenarioClasses();
+        Assert.NotEmpty(classes);
     }
 
     [Theory]
@@ -66,7 +74,8 @@ public sealed partial class ScenarioShapeTests
     public void AScenarioIsAGivenThenWhenAndThenRounds(string scenario)
     {
         var body = Body(scenario);
-        var rounds = string.Concat(Round().Matches(body).Select(match => match.Groups[1].Value[0]));
+        var initials = Round().Matches(body).Select(match => match.Groups[1].Value[0]);
+        var rounds = string.Concat(initials);
         Assert.True(
             GivenWhenThen().IsMatch(rounds),
             $"{scenario}: its comments are {rounds}, but // Given once (or none), then a // When and a // Then for " +
@@ -149,7 +158,8 @@ public sealed partial class ScenarioShapeTests
                 name => name,
                 name =>
                 {
-                    using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
+                    var stream = assembly.GetManifestResourceStream(name)!;
+                    using var reader = new StreamReader(stream);
                     return reader.ReadToEnd();
                 });
     }

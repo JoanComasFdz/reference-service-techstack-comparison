@@ -26,7 +26,8 @@ public partial record DurationValue
                 $"Invalid {displayName} format: '{duration}'. Expected format: <number><unit> (e.g., 30s, 5m, 2h)");
         }
 
-        var match = DurationPattern().Match(duration.Trim().ToLowerInvariant());
+        var normalized = duration.Trim().ToLowerInvariant();
+        var match = DurationPattern().Match(normalized);
         if (!match.Success)
         {
             return new Result<T, string>.Failure(

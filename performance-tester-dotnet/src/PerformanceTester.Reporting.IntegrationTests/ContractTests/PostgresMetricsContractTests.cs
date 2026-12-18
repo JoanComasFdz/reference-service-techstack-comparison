@@ -158,8 +158,10 @@ public sealed class PostgresMetricsContractTests : IntegrationTest
             var rabbitmqPath = Directory.GetFiles(outputDirectory, "*.rabbitmq-metrics.json").First();
             var postgresPath = Directory.GetFiles(outputDirectory, "*.postgres-metrics.json").First();
 
-            var rabbitmqDoc = JsonDocument.Parse(await File.ReadAllTextAsync(rabbitmqPath));
-            var postgresDoc = JsonDocument.Parse(await File.ReadAllTextAsync(postgresPath));
+            var rabbitmqJson = await File.ReadAllTextAsync(rabbitmqPath);
+            var rabbitmqDoc = JsonDocument.Parse(rabbitmqJson);
+            var postgresJson = await File.ReadAllTextAsync(postgresPath);
+            var postgresDoc = JsonDocument.Parse(postgresJson);
 
             var rabbitmqRoot = rabbitmqDoc.RootElement;
             var postgresRoot = postgresDoc.RootElement;

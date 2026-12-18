@@ -10,15 +10,16 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
         await ReferenceService.IsRunningAsync();
 
         // When
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        var events = new Option.Events(50);
+        var apiDuration = new Option.ApiDuration(TimeSpan.FromSeconds(2));
+        var warmupEvents = new Option.WarmupEvents(10);
+        var warmupApiCalls = new Option.WarmupApiCalls(2);
+        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
         await Terminal.PerformanceTester.RunAsync(
-            new Command.Test(),
-            new Option.Port(ReferenceService.Port),
-            new Option.Database(ReferenceService.Database),
-            new Option.Events(50),
-            new Option.ApiDuration(TimeSpan.FromSeconds(2)),
-            new Option.WarmupEvents(10),
-            new Option.WarmupApiCalls(2),
-            new Option.ResultsFolder(ResultsFolder.Path));
+            test, port, database, events, apiDuration, warmupEvents, warmupApiCalls, resultsFolder);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
@@ -27,21 +28,16 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
         var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
         var folder = await ResultsFolder.ReadAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var inactivityTimeout = new Option.InactivityTimeout(TimeSpan.FromMinutes(2));
         Asserting.That(configuration).ShowsTheSettings(
-            new Option.Events(50),
-            new Option.ApiDuration(TimeSpan.FromSeconds(2)),
-            new Option.Port(ReferenceService.Port),
-            new Option.Database(ReferenceService.Database),
-            new Option.ResultsFolder(ResultsFolder.Path),
-            new Option.WarmupEvents(10),
-            new Option.WarmupApiCalls(2),
-            new Option.InactivityTimeout(TimeSpan.FromMinutes(2)));
+            events, apiDuration, port, database, resultsFolder, warmupEvents, warmupApiCalls, inactivityTimeout);
         Asserting.That(results)
             .ShowsAThroughputForEveryPhase()
             .ShowsEveryApiCallSucceeded();
         Asserting.That(messages).ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}");
         Asserting.That(folder).HasTheReportsOfOneTestRun();
-        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+        var success = new ExitStatus.Success();
+        Asserting.That(exit).ExitedWith(success);
     }
 
     [Fact]
@@ -51,51 +47,71 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
         await ReferenceService.IsRunningAsync();
 
         // When
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        var events = new Option.Events(50);
+        var apiDuration = new Option.ApiDuration(TimeSpan.FromSeconds(2));
+        var warmupEvents = new Option.WarmupEvents(10);
+        var warmupApiCalls = new Option.WarmupApiCalls(2);
+        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
         await Terminal.PerformanceTester.RunAsync(
-            new Command.Test(),
-            new Option.Port(ReferenceService.Port),
-            new Option.Database(ReferenceService.Database),
-            new Option.Events(50),
-            new Option.ApiDuration(TimeSpan.FromSeconds(2)),
-            new Option.WarmupEvents(10),
-            new Option.WarmupApiCalls(2),
-            new Option.ResultsFolder(ResultsFolder.Path));
+            test, port, database, events, apiDuration, warmupEvents, warmupApiCalls, resultsFolder);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var containers = await ResultsFolder.ReadContainerMetricsAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
-        Asserting.That(containers).MonitoredTheContainers(new Container.TheTestRabbitMq(), new Container.TheTestPostgres());
-        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+        var theTestRabbitMq = new Container.TheTestRabbitMq();
+        var theTestPostgres = new Container.TheTestPostgres();
+        Asserting.That(containers).MonitoredTheContainers(theTestRabbitMq, theTestPostgres);
+        var success = new ExitStatus.Success();
+        Asserting.That(exit).ExitedWith(success);
     }
 
     [Fact]
     public async Task TheContainerOptionsChooseTheContainersToMonitorOverTheEnvironment()
     {
         // Given
-        Terminal.Export(new EnvironmentVariable.RabbitMqContainer(), new Container.Missing().ToShownText());
-        Terminal.Export(new EnvironmentVariable.PostgresContainer(), new Container.Missing().ToShownText());
+        var rabbitMqContainerVariable = new EnvironmentVariable.RabbitMqContainer();
+        var missingContainer = new Container.Missing().ToShownText();
+        Terminal.Export(rabbitMqContainerVariable, missingContainer);
+        var postgresContainerVariable = new EnvironmentVariable.PostgresContainer();
+        Terminal.Export(postgresContainerVariable, missingContainer);
         await ReferenceService.IsRunningAsync();
 
         // When
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        var events = new Option.Events(50);
+        var apiDuration = new Option.ApiDuration(TimeSpan.FromSeconds(2));
+        var warmupEvents = new Option.WarmupEvents(10);
+        var warmupApiCalls = new Option.WarmupApiCalls(2);
+        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
+        var theTestRabbitMq = new Container.TheTestRabbitMq();
+        var rabbitMqContainer = new Option.RabbitMqContainer(theTestRabbitMq);
+        var theTestPostgres = new Container.TheTestPostgres();
+        var postgresContainer = new Option.PostgresContainer(theTestPostgres);
         await Terminal.PerformanceTester.RunAsync(
-            new Command.Test(),
-            new Option.Port(ReferenceService.Port),
-            new Option.Database(ReferenceService.Database),
-            new Option.Events(50),
-            new Option.ApiDuration(TimeSpan.FromSeconds(2)),
-            new Option.WarmupEvents(10),
-            new Option.WarmupApiCalls(2),
-            new Option.ResultsFolder(ResultsFolder.Path),
-            new Option.RabbitMqContainer(new Container.TheTestRabbitMq()),
-            new Option.PostgresContainer(new Container.TheTestPostgres()));
+            test,
+            port,
+            database,
+            events,
+            apiDuration,
+            warmupEvents,
+            warmupApiCalls,
+            resultsFolder,
+            rabbitMqContainer,
+            postgresContainer);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var containers = await ResultsFolder.ReadContainerMetricsAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
-        Asserting.That(containers).MonitoredTheContainers(new Container.TheTestRabbitMq(), new Container.TheTestPostgres());
-        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+        Asserting.That(containers).MonitoredTheContainers(theTestRabbitMq, theTestPostgres);
+        var success = new ExitStatus.Success();
+        Asserting.That(exit).ExitedWith(success);
     }
 
     [Fact]
@@ -106,16 +122,17 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
         await ReferenceService.IsRunningAsync();
 
         // When
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        var events = new Option.Events(50);
+        var apiDuration = new Option.ApiDuration(TimeSpan.FromSeconds(30));
+        var warmupEvents = new Option.WarmupEvents(10);
+        var warmupApiCalls = new Option.WarmupApiCalls(0);
+        var maxApiFailures = new Option.MaxApiFailures(3);
+        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
         await Terminal.PerformanceTester.RunAsync(
-            new Command.Test(),
-            new Option.Port(ReferenceService.Port),
-            new Option.Database(ReferenceService.Database),
-            new Option.Events(50),
-            new Option.ApiDuration(TimeSpan.FromSeconds(30)),
-            new Option.WarmupEvents(10),
-            new Option.WarmupApiCalls(0),
-            new Option.MaxApiFailures(3),
-            new Option.ResultsFolder(ResultsFolder.Path));
+            test, port, database, events, apiDuration, warmupEvents, warmupApiCalls, maxApiFailures, resultsFolder);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
@@ -127,6 +144,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
             .ShowsTheWarning("API load test aborted after 3 consecutive failed requests")
             .ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}");
         Asserting.That(folder).HasTheReportsOfOneTestRun();
-        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+        var success = new ExitStatus.Success();
+        Asserting.That(exit).ExitedWith(success);
     }
 }

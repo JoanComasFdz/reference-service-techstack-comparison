@@ -24,7 +24,7 @@ public sealed class TestReportLoader
         try
         {
             var mainFiles = Directory.GetFiles(sourceFolder.Value, "test-report-*.json")
-                .Where(path => ReportFiles.IsMainReport(Path.GetFileName(path)))
+                .Where(path => IsMainReport(path))
                 .Order(StringComparer.Ordinal)
                 .ToList();
             Result<IReadOnlyList<TestReport>, string> loaded = new Result<IReadOnlyList<TestReport>, string>.Success([]);
@@ -72,5 +72,11 @@ public sealed class TestReportLoader
 
         var mainName = Path.GetFileName(mainFile);
         return ReportFiles.Read(mainName, mainJson, supplementary);
+    }
+
+    private static bool IsMainReport(string path)
+    {
+        var fileName = Path.GetFileName(path);
+        return ReportFiles.IsMainReport(fileName);
     }
 }

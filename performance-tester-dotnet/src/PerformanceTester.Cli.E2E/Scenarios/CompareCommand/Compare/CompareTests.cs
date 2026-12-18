@@ -10,7 +10,9 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         ResultsFolder.HasTheReportsOfATestRun();
 
         // When
-        await Terminal.PerformanceTester.RunAsync(new Command.Compare(), new Option.Folder(ResultsFolder.Path));
+        var compare = new Command.Compare();
+        var folderOption = new Option.Folder(ResultsFolder.Path);
+        await Terminal.PerformanceTester.RunAsync(compare, folderOption);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
@@ -21,7 +23,8 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
             .ShowsASuccessStartingWith($"Comparison report saved to: {ResultsFolder.Path}")
             .ShowsNoLoggedError();
         Asserting.That(folder).HasAComparisonSummary();
-        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+        var success = new ExitStatus.Success();
+        Asserting.That(exit).ExitedWith(success);
     }
 
     [Fact]
@@ -29,11 +32,15 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
     {
         // Given
         ResultsFolder.HasTheReportsOfATestRun();
-        Terminal.Export(new EnvironmentVariable.RabbitMqPort(), "1");
-        Terminal.Export(new EnvironmentVariable.PostgresPort(), "1");
+        var rabbitMqPort = new EnvironmentVariable.RabbitMqPort();
+        Terminal.Export(rabbitMqPort, "1");
+        var postgresPort = new EnvironmentVariable.PostgresPort();
+        Terminal.Export(postgresPort, "1");
 
         // When
-        await Terminal.PerformanceTester.RunAsync(new Command.Compare(), new Option.Folder(ResultsFolder.Path));
+        var compare = new Command.Compare();
+        var folderOption = new Option.Folder(ResultsFolder.Path);
+        await Terminal.PerformanceTester.RunAsync(compare, folderOption);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
@@ -42,7 +49,8 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
         Asserting.That(messages).ShowsNoLoggedError();
         Asserting.That(folder).HasAComparisonSummary();
-        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+        var success = new ExitStatus.Success();
+        Asserting.That(exit).ExitedWith(success);
     }
 
     [Fact]
@@ -52,7 +60,9 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         ResultsFolder.IsEmpty();
 
         // When
-        await Terminal.PerformanceTester.RunAsync(new Command.Compare(), new Option.Folder(ResultsFolder.Path));
+        var compare = new Command.Compare();
+        var folderOption = new Option.Folder(ResultsFolder.Path);
+        await Terminal.PerformanceTester.RunAsync(compare, folderOption);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
@@ -61,7 +71,8 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         Asserting.That(messages)
             .ShowsTheWarning($"No test report files found in: {ResultsFolder.Path}")
             .ShowsNoLoggedError();
-        Asserting.That(exit).ExitedWith(new ExitStatus.Rejected());
+        var rejected = new ExitStatus.Rejected();
+        Asserting.That(exit).ExitedWith(rejected);
     }
 
     [Fact]
@@ -71,7 +82,9 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         ResultsFolder.IsMissing();
 
         // When
-        await Terminal.PerformanceTester.RunAsync(new Command.Compare(), new Option.Folder(ResultsFolder.Path));
+        var compare = new Command.Compare();
+        var folderOption = new Option.Folder(ResultsFolder.Path);
+        await Terminal.PerformanceTester.RunAsync(compare, folderOption);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
@@ -80,6 +93,7 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         Asserting.That(messages)
             .ShowsTheError($"Results folder not found: {ResultsFolder.Path}")
             .ShowsNoLoggedError();
-        Asserting.That(exit).ExitedWith(new ExitStatus.Rejected());
+        var rejected = new ExitStatus.Rejected();
+        Asserting.That(exit).ExitedWith(rejected);
     }
 }

@@ -7,9 +7,11 @@ public sealed class HighlightsTests
     [Fact]
     public void Lines_ShouldNameTheBestRunOnEachMeasure()
     {
-        var go = Metrics.Measure(Runs.Of("go", runtime: 30, cpu: 10));
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var go = Metrics.Measure(goReport);
         var fasterEvents = go.Events with { AvgRate = 900, CvRate = 150 };
-        var rust = Metrics.Measure(Runs.Of("rust", runtime: 20, cpu: 4.5)) with { Events = fasterEvents, PeakMemory = 12.5 };
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 4.5);
+        var rust = Metrics.Measure(rustReport) with { Events = fasterEvents, PeakMemory = 12.5 };
         IReadOnlyList<RunMetrics> runs = [go, rust];
         string[] expected =
         [

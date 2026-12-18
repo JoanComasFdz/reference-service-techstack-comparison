@@ -67,7 +67,9 @@ public sealed class OutputReaderTests
         var line = Line("http_reqs", "1");
         var now = Start + OutputReader.ProgressInterval;
         var point = new K6Point.RequestMade(SoonAfter);
-        var progress = new ApiLoadTesterProgress.RequestsCounted(OutputReader.ProgressInterval, ThirtySeconds, Count(42), Count(2));
+        var requests = Count(42);
+        var failed = Count(2);
+        var progress = new ApiLoadTesterProgress.RequestsCounted(OutputReader.ProgressInterval, ThirtySeconds, requests, failed);
         var expectedState = counted with { Requests = Count(42), LastReport = now };
         IReadOnlyList<ReadingAction> expectedActions = [new ReadingAction.KeepPoint(point), new ReadingAction.Report(progress)];
 

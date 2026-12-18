@@ -296,7 +296,8 @@ public sealed class RabbitMqMetricsContractTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.rabbitmq-metrics.json").First();
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
             // CONTRACT: Container metrics no longer include sampling_interval_ms (event-driven)

@@ -28,7 +28,9 @@ public sealed class FileSystem
     /// <returns>Full path to the created temporary directory</returns>
     public string CreateTempDirectory(string prefix)
     {
-        var path = Path.Combine(Path.GetTempPath(), $"{prefix}-{Guid.NewGuid():N}");
+        var tempDir = Path.GetTempPath();
+        var directoryId = Guid.NewGuid();
+        var path = Path.Combine(tempDir, $"{prefix}-{directoryId:N}");
         Directory.CreateDirectory(path);
         return path;
     }

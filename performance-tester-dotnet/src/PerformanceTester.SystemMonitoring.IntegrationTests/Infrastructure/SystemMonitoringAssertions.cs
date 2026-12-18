@@ -139,7 +139,8 @@ public static class SystemMonitoringAssertions
         this AssertingThat<ProgressRecorder<SystemMonitorProgress>> assertingThat)
     {
         var received = assertingThat.InstanceToAssert.Received;
-        var names = string.Join(", ", received.Select(progress => progress.GetType().Name));
+        var types = received.Select(progress => progress.GetType().Name);
+        var names = string.Join(", ", types);
         Assert.True(received.Count >= 4, $"Expected at least four events, but received: {names}");
         Assert.IsType<SystemMonitorProgress.MonitoringRequested>(received[0]);
         Assert.IsType<SystemMonitorProgress.FirstSampleCollected>(received[1]);

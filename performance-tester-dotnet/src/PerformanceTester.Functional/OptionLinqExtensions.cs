@@ -27,7 +27,8 @@ public static class OptionLinqExtensions
     {
         if (option is Option<T>.Some s)
         {
-            return new Option<U>.Some(selector(s.Value));
+            var projected = selector(s.Value);
+            return new Option<U>.Some(projected);
         }
 
         return new Option<U>.None();
@@ -49,7 +50,8 @@ public static class OptionLinqExtensions
         var bound = bind(s.Value);
         if (bound is Option<U>.Some next)
         {
-            return new Option<V>.Some(project(s.Value, next.Value));
+            var projected = project(s.Value, next.Value);
+            return new Option<V>.Some(projected);
         }
 
         return new Option<V>.None();

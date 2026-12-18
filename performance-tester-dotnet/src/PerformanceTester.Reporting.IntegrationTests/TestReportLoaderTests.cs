@@ -145,8 +145,8 @@ public sealed class TestReportLoaderTests : IntegrationTest
             // so compare with tolerance
             for (int i = 0; i < knownSamples.Count; i++)
             {
-                Assert.Equal(Math.Round(knownSamples[i].Rate, 2),
-                    report.EventsThroughputSamples[i].Rate, precision: 2);
+                var expectedRate = Math.Round(knownSamples[i].Rate, 2);
+                Assert.Equal(expectedRate, report.EventsThroughputSamples[i].Rate, precision: 2);
                 Assert.Equal(knownSamples[i].CumulativeCount,
                     report.EventsThroughputSamples[i].CumulativeCount);
             }

@@ -7,6 +7,7 @@ public sealed class ProgressRecorderTests
     [Fact]
     public async Task WaitUntilAsync_WhenAlreadyReported_ShouldReturnWithoutWaiting()
     {
+        int[] bothReports = [1, 2];
         var recorder = new ProgressRecorder<int>();
         recorder.Report(1);
         recorder.Report(2);
@@ -14,7 +15,7 @@ public sealed class ProgressRecorderTests
         var timeout = TimeSpan.FromMilliseconds(50);
         await recorder.WaitUntilAsync(received => received.Count == 2, timeout);
 
-        Assert.Equal([1, 2], recorder.Received);
+        Assert.Equal(bothReports, recorder.Received);
     }
 
     [Fact]
@@ -35,7 +36,8 @@ public sealed class ProgressRecorderTests
         await recorder.WaitUntilAsync(received => received.Contains(3), timeout);
         await reporter;
 
-        Assert.Equal([1, 2, 3, 4, 5], recorder.Received);
+        int[] allFive = [1, 2, 3, 4, 5];
+        Assert.Equal(allFive, recorder.Received);
     }
 
     [Fact]

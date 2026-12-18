@@ -7,6 +7,8 @@ public sealed class TimeSpanExtensionsTests
     [Fact]
     public async Task Tick_EmitsConsecutiveCountersFromZero()
     {
+        int[] firstFour = [0, 1, 2, 3];
+
         var ticks = new List<int>();
 
         await foreach (var i in TimeSpan.FromMilliseconds(1).Tick())
@@ -18,7 +20,7 @@ public sealed class TimeSpanExtensionsTests
             }
         }
 
-        Assert.Equal(new[] { 0, 1, 2, 3 }, ticks);
+        Assert.Equal(firstFour, ticks);
     }
 
     [Fact]

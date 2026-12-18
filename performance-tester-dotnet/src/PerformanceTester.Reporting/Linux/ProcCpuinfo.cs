@@ -46,6 +46,9 @@ internal static class ProcCpuinfo
 
     // "\t\t: 3686.400" → 3686.4, in every culture; null when it isn't a number. Null, not an Option: CpuInfo.SpeedMhz is
     // the report's JSON field, where null is left out.
-    private static double? Megahertz(string value) =>
-        double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var mhz) ? mhz : null;
+    private static double? Megahertz(string value)
+    {
+        var trimmed = value.Trim();
+        return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var mhz) ? mhz : null;
+    }
 }

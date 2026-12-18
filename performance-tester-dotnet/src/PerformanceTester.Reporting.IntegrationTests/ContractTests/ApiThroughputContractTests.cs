@@ -269,7 +269,8 @@ public sealed class ApiThroughputContractTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.api-throughput.json").First();
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var summary = doc.RootElement.GetProperty("summary");
 
             // CONTRACT: Min excludes zeros

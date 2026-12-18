@@ -188,7 +188,8 @@ public static class ContractAssertions
         AssertFieldExists(parent, fieldName);
         var array = parent.GetProperty(fieldName);
         Assert.Equal(JsonValueKind.Array, array.ValueKind);
-        Assert.Equal(expectedCount, array.GetArrayLength());
+        var count = array.GetArrayLength();
+        Assert.Equal(expectedCount, count);
     }
 
     /// <summary>

@@ -36,6 +36,7 @@ public record Url
             return new Result<T, string>.Failure($"{displayName} is not a valid absolute URL: '{trimmed}'");
         }
 
-        return new Result<T, string>.Success(factory(trimmed));
+        var parsed = factory(trimmed);
+        return new Result<T, string>.Success(parsed);
     }
 }

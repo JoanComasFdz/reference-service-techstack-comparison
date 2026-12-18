@@ -9,9 +9,11 @@ public sealed class ConfigurationTable
 
     public Task<ConfigurationTableSnapshot> ReadAsync()
     {
-        var settings = OutputLines.Table(_run().Lines, "Performance Test Configuration")
+        var lines = _run().Lines;
+        var settings = OutputLines.Table(lines, "Performance Test Configuration")
             .Select(row => Option.ReadConfigurationRow(row.Label, row.Value))
             .ToList();
-        return Task.FromResult(new ConfigurationTableSnapshot(settings));
+        var snapshot = new ConfigurationTableSnapshot(settings);
+        return Task.FromResult(snapshot);
     }
 }

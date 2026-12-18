@@ -12,7 +12,15 @@ public record FolderPath
     public sealed override string ToString() => Value;
 
     protected static Result<T, string> Parse<T>(string value, string displayName, Func<string, T> factory)
-        where T : FolderPath => !string.IsNullOrWhiteSpace(value)
-            ? new Result<T, string>.Success(factory(value.Trim()))
-            : new Result<T, string>.Failure($"{displayName} cannot be empty");
+        where T : FolderPath
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return new Result<T, string>.Failure($"{displayName} cannot be empty");
+        }
+
+        var trimmed = value.Trim();
+        var parsed = factory(trimmed);
+        return new Result<T, string>.Success(parsed);
+    }
 }

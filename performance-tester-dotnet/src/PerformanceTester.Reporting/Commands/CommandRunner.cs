@@ -40,7 +40,8 @@ internal sealed class CommandRunner
         using var timeLimit = new CancellationTokenSource(timeout);
         var readingOutput = process.StandardOutput.ReadToEndAsync(timeLimit.Token);
         var readingError = process.StandardError.ReadToEndAsync(timeLimit.Token);
-        var exiting = Task.WhenAll(readingOutput, readingError, process.WaitForExitAsync(timeLimit.Token));
+        var exited = process.WaitForExitAsync(timeLimit.Token);
+        var exiting = Task.WhenAll(readingOutput, readingError, exited);
         await exiting.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (exiting.IsCanceled)
         {

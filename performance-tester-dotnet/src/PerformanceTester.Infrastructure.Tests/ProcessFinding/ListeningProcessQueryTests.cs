@@ -23,16 +23,20 @@ public sealed class ListeningProcessQueryTests
     public void For_OnLinux_ShouldTryLsofThenSs()
     {
         var linux = new SupportedPlatform.Linux();
+        ListeningProcessQuery[] lsofThenSs = [Lsof, Ss];
+
         var queries = ListeningProcessQuery.For(linux, Port8094);
-        Assert.Equal([Lsof, Ss], queries);
+        Assert.Equal(lsofThenSs, queries);
     }
 
     [Fact]
     public void For_OnWindows_ShouldAskGetNetTcpConnection()
     {
         var windows = new SupportedPlatform.Windows();
+        ListeningProcessQuery[] getNetTcpConnection = [GetNetTcpConnection];
+
         var queries = ListeningProcessQuery.For(windows, Port8094);
-        Assert.Equal([GetNetTcpConnection], queries);
+        Assert.Equal(getNetTcpConnection, queries);
     }
 
     [Fact]

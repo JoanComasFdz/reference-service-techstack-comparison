@@ -14,7 +14,11 @@ public sealed partial class Help
         var lines = _run().Lines;
         var description = OutputLines.Section(lines, "Description:").FirstOrDefault()?.Trim() ?? string.Empty;
         var commands = OutputLines.Section(lines, "Commands:")
-            .Select(line => Command.Read(line.Trim().Split(' ')[0]))
+            .Select(line =>
+            {
+                var name = line.Trim().Split(' ')[0];
+                return Command.Read(name);
+            })
             .ToList();
         var options = OutputLines.Section(lines, "Options:")
             .Select(line => OptionLine().Match(line))
@@ -24,7 +28,8 @@ public sealed partial class Help
                 match.Groups["default"].Success ? match.Groups["default"].Value : null))
             .ToList();
 
-        return Task.FromResult(new HelpSnapshot(description, commands, options));
+        var snapshot = new HelpSnapshot(description, commands, options);
+        return Task.FromResult(snapshot);
     }
 
     // "  -e, --events <events>   Number of events … [default: 10000]"

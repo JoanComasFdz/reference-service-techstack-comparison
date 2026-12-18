@@ -45,7 +45,8 @@ internal sealed partial class CliRun : IAsyncDisposable
             startInfo.Environment[name] = value;
         }
 
-        output.WriteLine($"$ performance-tester {string.Join(' ', startInfo.ArgumentList.Skip(1))}");
+        var typed = startInfo.ArgumentList.Skip(1);
+        output.WriteLine($"$ performance-tester {string.Join(' ', typed)}");
 
         var process = new Process { StartInfo = startInfo };
         var run = new CliRun(process, output);

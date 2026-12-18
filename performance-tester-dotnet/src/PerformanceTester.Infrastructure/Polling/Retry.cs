@@ -14,8 +14,11 @@ internal static class Retry
     /// How many attempts <paramref name="interval"/> apart fit in <paramref name="timeout"/>:
     /// <c>⌈timeout / interval⌉</c>, and always at least one.
     /// </summary>
-    public static int AttemptsWithin(TimeSpan timeout, TimeSpan interval) =>
-        Math.Max(1, (int)Math.Ceiling(timeout / interval));
+    public static int AttemptsWithin(TimeSpan timeout, TimeSpan interval)
+    {
+        var attempts = Math.Ceiling(timeout / interval);
+        return Math.Max(1, (int)attempts);
+    }
 
     /// <summary>
     /// Runs <paramref name="attempt"/> up to <paramref name="maxAttempts"/> times, waiting

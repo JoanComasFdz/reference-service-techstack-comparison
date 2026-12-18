@@ -26,7 +26,8 @@ public sealed class LsblkTests
         string[] expected = ["1.0T", "1.0T"];
 
         var disks = Cultures.Under(Cultures.German, () => Lsblk.Disks(Samples.LsblkWsl2));
-        Assert.Equal(expected, disks.Select(disk => disk.Size));
+        var sizes = disks.Select(disk => disk.Size);
+        Assert.Equal(expected, sizes);
     }
 
     [Theory]

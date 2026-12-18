@@ -21,7 +21,7 @@ internal static class OsRelease
     {
         var values = TextLines.Pairs(text, '=')
             .GroupBy(pair => pair.Key, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => ControlCharacters.Clean(group.Last().Value.Trim('"')), StringComparer.Ordinal);
+            .ToDictionary(group => group.Key, group => LastValue(group), StringComparer.Ordinal);
         var prettyName = values.GetValueOrDefault("PRETTY_NAME", string.Empty);
         var name = values.GetValueOrDefault("NAME", string.Empty);
         var versionId = values.GetValueOrDefault("VERSION_ID", string.Empty);
@@ -38,5 +38,12 @@ internal static class OsRelease
         return values.TryGetValue("NAME", out var nameAlone)
             ? new Option<string>.Some(nameAlone)
             : new Option<string>.None();
+    }
+
+    // A key given twice takes its last value, unquoted and cleaned of control characters.
+    private static string LastValue(IGrouping<string, KeyValuePair<string, string>> group)
+    {
+        var unquoted = group.Last().Value.Trim('"');
+        return ControlCharacters.Clean(unquoted);
     }
 }
