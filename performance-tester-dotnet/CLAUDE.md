@@ -458,7 +458,7 @@ Run `dotnet format` to auto-fix `.editorconfig`-enforced violations.
 
 ### One type per file (enforced by StyleCop)
 
-Every project under `src/`, production and test, references StyleCop.Analyzers through `src/Directory.Build.props`, with two rules on as warnings (so errors under `TreatWarningsAsErrors`):
+Every project under `src/`, production and test, references StyleCop.Analyzers through `src/Directory.Build.props`, with two rules on as warnings (errors, since every project builds with `TreatWarningsAsErrors`):
 
 - **SA1402:** a file holds one top-level type: class, record, struct, interface, enum or delegate (`src/stylecop.json`). A Dunet union is one type, since its cases are nested.
 - **SA1649:** the file is named after its type. StyleCop skips `partial` types here (Dunet unions, classes with `[GeneratedRegex]`), so name those files after their type yourself.
@@ -471,7 +471,7 @@ The [Arguments](docs/coding-guidelines/project-rules.md#arguments) rule (no cons
 
 ### Zero Warnings Policy
 
-All projects must compile with **zero warnings**. This is enforced in CI/CD.
+All projects must compile with **zero warnings**. The build enforces it: `src/Directory.Build.props` sets `TreatWarningsAsErrors` for every project under `src/`, so any warning fails the build, locally and in CI. Don't set it, or `NoWarn`, in a project file.
 
 **Why?**
 - Warnings indicate potential bugs or code quality issues

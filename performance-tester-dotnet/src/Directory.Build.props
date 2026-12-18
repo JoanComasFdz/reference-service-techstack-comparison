@@ -1,4 +1,9 @@
 <Project>
+  <!-- Every project under src/ builds with zero warnings: any warning fails the build. -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
   <!--
     StyleCop.Analyzers, for two rules only: SA1402 (one type per file) and SA1649 (the file is named after its type).
     StyleCop.globalconfig turns every other StyleCop rule off; stylecop.json sets which type kinds SA1402 counts.
