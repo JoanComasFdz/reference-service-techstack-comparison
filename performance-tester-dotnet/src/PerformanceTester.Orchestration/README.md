@@ -19,7 +19,7 @@ var run = await orchestrator.RunAsync(config, progress => { /* TestRunProgress *
 
 ## The run
 
-A forward-only `Result` railway: each phase hands its output to the next, and the first failure ends the run with a `TestRunError` naming the phase. It reads as one LINQ query over `Task<Result<…>>` (combinators in `PerformanceTester.Functional`).
+Each phase hands its output to the next, and the first failure ends the run with a `TestRunError` naming the phase. The measured phases are one LINQ query over `Task<Result<…>>`.
 
 | Phase | What it does | Fails when |
 |---|---|---|
@@ -28,15 +28,13 @@ A forward-only `Result` railway: each phase hands its output to the next, and th
 | **EventTest** | Clears the warmup's throughput samples; starts the process, system and Docker monitors; then publishes the events while the service consumes them. | System monitoring can't read the machine; the events aren't consumed before the inactivity timeout; publishing fails. |
 | **ApiTest** | Runs k6 against `/kpi` (the script goes to the results folder). An abort after consecutive failures is reported as failed, but the run goes on with what it measured. | k6 isn't found or fails; the configuration is one k6 can't take (an API duration of `0s`). |
 | **Teardown** | Disconnects the publisher and stops the host, which stops the monitors (each takes its final samples). Runs once the measured phases end, whatever ended them, and can't be cancelled. Reported as a phase only after a measured run. | — |
-| **Reporting** | Collects the samples, detects the machine, builds the `TestReport` (`TestReportContent.Build`, pure) and writes the JSON files and the chart. Only after a measured run. | The machine can't be detected; the report can't be written. |
+| **Reporting** | Collects the samples, detects the machine, builds the `TestReport` (`TestReportContent.Build`, pure) and writes the JSON files and the chart. Only after a measured run. | The report or the chart can't be written. |
 
 ## Progress
 
-`TestRunProgress` is a Dunet union: `PhaseStarted`, `EventsConsumed` (received and expected, at most every 200 ms), `ApiRequestsCounted` (elapsed, duration, requests, at most every 500 ms), `PhaseCompleted` and `PhaseFailed`, each with the phase and a message. The event test reports `PhaseCompleted` twice: when the last event arrives, and with the rate once publishing has finished too.
+`TestRunProgress` is a Dunet union: `PhaseStarted`, `PhaseCompleted` and `PhaseFailed` (each with the phase and a message), `EventsConsumed` (received and expected, at most every 200 ms) and `ApiRequestsCounted` (elapsed, duration, requests, at most every 500 ms). The event test reports `PhaseCompleted` twice: when the last event arrives, and with the rate once publishing has finished too. An aborted API test is reported as `PhaseFailed`, and the run goes on.
 
 ## Structure
-
-The root holds what consumers use; the rest is grouped by concept.
 
 | Path | Role |
 |---|---|
@@ -46,13 +44,13 @@ The root holds what consumers use; the rest is grouped by concept.
 | `Run/` | What the measured phases produce: `RunResult`, `PhaseWindow`, `EventTestOutput`, `ApiTestOutput`. |
 | `Progress/` | `RunProgress` (pure: the slices' progress into the run's, throttled) and `EventProgressStep`. |
 | `Results/` | `TestReportContent` (pure: the run and the samples into the report). |
-| `ValueObjects/` | `ApiDuration`, `InactivityTimeout`, `WorkerCount`, `MaxConsecutiveFailures`, `WarmupEventsCount`, `WarmupApiCallsCount`, `ServiceUrl`, and `Host`, `Username`, `Password` for the CLI's configuration. |
+| `ValueObjects/` | `ApiDuration` and `InactivityTimeout` (on the base `DurationValue`: `<number><unit>`, unit `s`, `m` or `h`), `WorkerCount`, `MaxConsecutiveFailures`, `WarmupEventsCount`, `WarmupApiCallsCount`, `ServiceUrl`, and `Host`, `Username`, `Password` for the CLI's configuration. |
 
-The pure code is unit-tested in `PerformanceTester.Orchestration.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.Orchestration.IntegrationTests`) run whole tests against a configurable fake service, with RabbitMQ and PostgreSQL in Testcontainers.
+The pure code is unit-tested in `PerformanceTester.Orchestration.Tests`. Integration tests (`PerformanceTester.Orchestration.IntegrationTests`) run whole tests against a configurable fake service, with RabbitMQ and PostgreSQL in Testcontainers.
 
 ## Troubleshooting
 
-- **"Service not found on port X":** the service isn't running or listens elsewhere (`lsof -i :8094` on Linux, `netstat -ano | findstr :8094` on Windows).
+- **"No process found listening on port X":** the service isn't running or listens elsewhere (`lsof -i :8094` on Linux, `netstat -ano | findstr :8094` on Windows).
 - **"Inactivity timeout expired":** no event arrived for the timeout. Check the service's logs, the queue bindings in the RabbitMQ management UI, or raise the timeout for a slow service.
 - **"k6 was not found":** install k6 (`sudo snap install k6`, `brew install k6`, `choco install k6`).
 - **Docker samples missing:** check that Docker runs (`docker ps`) and that the containers have the configured names.

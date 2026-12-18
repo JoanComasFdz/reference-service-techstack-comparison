@@ -423,10 +423,6 @@
   <div id="sc-err"></div>
   <pre class="code" id="sc-out"></pre>
 </div>
-<div class="note warn">
-  <strong>Fixed.</strong> The duration used to be written in the largest whole unit, cutting the rest: 90&nbsp;s became
-  <code>1m</code> and 1&nbsp;h&nbsp;30&nbsp;min became <code>1h</code>. Now 90&nbsp;s is <code>90s</code>.
-</div>
 
 <!-- ============================================================ -->
 <h2>5. The summary</h2>
@@ -485,20 +481,20 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
 <table>
   <tr><th>Case</th><th>Carries</th><th>When</th></tr>
   <tr><td><code>TestStarted</code></td><td>Duration</td><td>k6 started.</td></tr>
-  <tr><td><code>RequestsCounted</code></td><td>Elapsed, Duration, Requests, Failed</td><td>While k6 runs, at most every 500&nbsp;ms. Orchestration shows it as <code>API: 12.5s/30.0s (4210 req)</code>.</td></tr>
+  <tr><td><code>RequestsCounted</code></td><td>Elapsed, Duration, Requests, Failed</td><td>While k6 runs, at most every 500&nbsp;ms. The CLI's progress line shows it as <code>12.5/30.0s (4210 req)</code>.</td></tr>
   <tr><td><code>TestFinished</code></td><td>Requests, Failed</td><td>k6 exited, whatever the reason. Last, unless the run was cancelled.</td></tr>
 </table>
 </div>
 <div class="note">
-  <strong>Failures are values.</strong> <code>RunAsync</code> returns <code>Result&lt;ApiLoadTestResult, string&gt;</code>.
-  Before, a missing k6 or a k6 crash threw <code>InvalidOperationException</code>, and an abort was a
-  <code>WasAborted</code> flag next to a nullable reason; now it is <code>Outcome</code>, <code>Completed</code> or
-  <code>Aborted(Reason)</code>. Cancelling used to leave k6 running, still loading the service; now it is killed.
+  <strong>Failures are values.</strong> <code>RunAsync</code> returns <code>Result&lt;ApiLoadTestResult, string&gt;</code>:
+  a failure when k6 is missing, the script can't be written or k6 exits with an unexpected code. How the run ended is
+  the result's <code>Outcome</code>, <code>Completed</code> or <code>Aborted(Reason)</code>. Cancelling kills k6, so it
+  doesn't keep loading the service.
 </div>
 
 <!-- ============================================================ -->
 <h2>8. Files</h2>
-<p>The project root holds what consumers use: <code>ApiLoadTester</code>, the data it returns and the events it reports. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<p>The project root holds what consumers use: <code>ApiLoadTester</code>, the data it returns and the events it reports.</p>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>

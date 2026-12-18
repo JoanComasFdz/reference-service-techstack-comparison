@@ -2,7 +2,7 @@
 
 Turns a test run into files: the JSON report (a main file and six series of samples), the PNG chart, and a Markdown comparison of several runs. It also detects the machine the test ran on.
 
-For an animated walkthrough of the report files, the chart, the comparison and the system information, open [how-it-works.html](how-it-works.html) in a browser. The slice was migrated part by part ([the plan](../../docs/plans/2026-12-16-functional-architecture-plan.md), step 7).
+For an animated walkthrough of the report files, the chart, the comparison and the system information, open [how-it-works.html](how-it-works.html) in a browser.
 
 ## Usage
 
@@ -17,7 +17,7 @@ var compared = await comparisonGenerator.GenerateComparisonReportAsync(sourceFol
 var machine = await systemInfoDetector.GetSystemInfoAsync();                              // SystemInfo: always a description, detected once
 ```
 
-`TestReport` is built by Orchestration (`TestReportContent.Build`) from what the run measured. Writing fails, with the reason, when the folder or a file can't be written; loading fails when a report's file is missing or isn't valid, or the folder can't be read. No report in the folder is an empty list. Comparing takes a `ReportsToCompare`, which `Parse` builds only from at least one report: a folder with nothing to compare is told apart once, where the reports are read (the CLI warns), and the comparison can't be given none. Comparing fails when the file can't be written. `ResultsSourceFolder.Parse` checks that the folder exists.
+Orchestration builds the `TestReport` (`TestReportContent.Build`) from what the run measured. Writing fails, with the reason, when the folder or a file can't be written. Loading fails when a report's file is missing or isn't valid, or the folder can't be read; a folder without reports gives an empty list. `ReportsToCompare.Parse` fails on an empty list, so the comparison is never given none: the CLI reports "nothing to compare" where it reads the reports. Comparing fails when the file can't be written. `ResultsSourceFolder.Parse` checks that the folder exists. `AddReporting` throws `PlatformNotSupportedException` on anything but Linux or Windows.
 
 ## The report files
 
@@ -31,7 +31,7 @@ var machine = await systemInfoDetector.GetSystemInfoAsync();                    
 | `….system-metrics.json` | The machine's CPU and memory, its processor count, and whether it is WSL2. |
 | `….rabbitmq-metrics.json`, `….postgres-metrics.json` | The containers' CPU and memory, with their name and short ID. |
 
-The format matches the original Python tester's: snake_case names, two-space indentation, values rounded half to even (2 or 3 decimals), the main date as `yyyy-MM-dd HH:mm:ss`, and sample times as `yyyy-MM-ddTHH:mm:ss.ffffff` without a time zone. Dates are written the same way in every culture. The service's name is made safe for a file name (`ReportFileName`). `ReportFiles.Read` reads a report back from its main file and the four supplementary files the comparison uses; `TestReportLoader` gives it the files' text. A report read back has its text cleaned (`ReportText.Clean`: each run of control characters becomes a space), so a file someone edited can't put a line break in a name.
+The format matches the original Python tester's: snake_case names, two-space indentation, values rounded half to even (2 or 3 decimals), the main date as `yyyy-MM-dd HH:mm:ss`, and sample times as `yyyy-MM-ddTHH:mm:ss.ffffff` without a time zone. Dates are written the same way in every culture. The service's name is made safe for a file name (`ReportFileName`). `ReportFiles.Read` reads a report back from its main file and its supplementary files (the throughput, process and system files are required; a missing container file means no container samples); `TestReportLoader` gives it the files' text. A report read back has its text cleaned (`ReportText.Clean`: each run of control characters becomes a space), so a file someone edited can't put a line break in a name.
 
 ## The chart
 
@@ -49,7 +49,7 @@ The format matches the original Python tester's: snake_case names, two-space ind
 - **Six tables** ranking the runs: the runs (by runtime), event and API throughput (average, peak, minimum without zeros, standard deviation, CV%, and for the API the total requests and response time), the service's CPU and memory, and the machine's CPU and memory. Each ranked column awards 🥇🥈🥉 to its three best distinct values (within 0.001), highest or lowest first as the column says; ties share a medal.
 - **Performance Highlights**: the best run on six measures; a tie goes to the run that comes first.
 
-It is pure apart from the write: `Metrics.Measure` turns each report into a `RunMetrics`; `Tables` holds the six tables as data (`Table`, `Column`: plain or ranked) and `MarkdownTable.Lines` writes any of them, with `Medals` deciding each podium; `TestEnvironment` and `Highlights` write their sections; `ComparisonMarkdown.Lines` puts them together, given the time and the .NET version the shell reads. It returns `Line`s: a `Line` holds no line break. The text in a report is cleaned where it enters (`ServiceName` when the service is measured, the loader when a file is read back), so a break there is a bug and throws. Numbers and dates are written the same way in every culture. The lines end with the platform's line break, as before.
+It is pure apart from the write: `Metrics.Measure` turns each report into a `RunMetrics`; `Tables` holds the six tables as data (`Table`, `Column`: plain or ranked) and `MarkdownTable.Lines` writes any of them, with `Medals` deciding each podium; `TestEnvironment` and `Highlights` write their sections; `ComparisonMarkdown.Lines` puts them together, given the time and the .NET version the shell reads. It returns `Line`s: a `Line` holds no line break. The text in a report is cleaned where it enters (`ServiceName` when the service is measured, the loader when a file is read back), so a break there is a bug and throws. Numbers and dates are written the same way in every culture. The lines end with the platform's line break.
 
 ## The system information
 
@@ -62,8 +62,6 @@ The detectors are shells: they read files and run commands (through `CommandRunn
 
 ## Structure
 
-The root holds what consumers use; the rest is grouped by concept.
-
 | Path | Role |
 |---|---|
 | `ReportGenerator.cs`, `TestReportLoader.cs` | Shell: write the files a report gives, and read reports back from a folder. |
@@ -71,7 +69,7 @@ The root holds what consumers use; the rest is grouped by concept.
 | `ComparisonReportGenerator.cs` | Shell: writes the Markdown comparison. |
 | `TestReport.cs` and its parts (`PhaseTimestamps`, `MonitoredProcess`, `TestConfiguration`, `TestResults`, `PublishResults`, `ConsumeResults`, `ApiResults`, `ContainerInfo`), the samples (`ThroughputMetricSample`, `ProcessResourceSample`, `SystemResourceSample`, `ContainerResourceSample`) | Public data: the report. |
 | `ServiceCollectionExtensions.cs` | `AddReporting()`. |
-| `Files/` | `ReportFiles` (pure: the files' names and content, and reading them back), `ReportText` (pure: cleans a report read back), `ReportFileName`, `ReportJson` (the serializer options), `Iso8601DateTimeConverter`, and the files' JSON shapes. |
+| `Files/` | `ReportFiles` (pure: the files' names and content, and reading them back), `ReportText` (pure: cleans a report read back), `ReportFileName`, `ReportJson` (the serializer options), `Iso8601DateTimeConverter`, `ReportFile` (a file's name and JSON), and the files' JSON shapes (`*Json`). |
 | `Summaries/` | `SampleStatistics` (pure: averages, deviations, the series' summaries), and the summaries `ThroughputSummary`, `ResourceSummary`. |
 | `Charts/` | `ChartContent`, `PhaseMarks`, `Legends` (pure: what the chart shows); `PanelDrawing`, `ChartImage` (draw it on new plots and encode the PNG); the content's data (`Chart`, `Panel`, `Series`, `AxisLabel`, `PhaseLine`, `PhaseLabel`, `ResourceColors`, `YAxis`) and the configuration (`ChartConfig`, `ChartColors`, …). |
 | `Comparisons/` | `ComparisonMarkdown`, `Metrics`, `Tables`, `MarkdownTable`, `Medals`, `TestEnvironment`, `Highlights`, `Formatting` (pure: the comparison's lines and file name); `RunMetrics`, `Table`, `Column` (a union), `Podium` (data). |
@@ -80,6 +78,6 @@ The root holds what consumers use; the rest is grouped by concept.
 | `Windows/` | `WindowsSystemInfoDetector` (shell); `PhysicalDisks`, `PhysicalMemory`, `PowerShellJson`, `PowerShell`, `WmiHardware` (pure: the PowerShell queries and what their JSON says; what WMI says); `PhysicalDisk`, `MemoryModule`, `WmiProcessor`, `WmiMemoryModule`, `WmiDiskDrive` (data). |
 | `Hardware/` | `DiskSize`, `DiskType`, `MemoryType`, `Undetected` (pure: which disks are listed and how, the disk and memory types, an undetected part). |
 | `Commands/` | `CommandRunner` (shell): runs a command with a time limit; every way it can fail is a `Result` failure. |
-| `ValueObjects/` | `ResultsOutputFolder`, `ResultsSourceFolder`, `ReportsToCompare`, `FilePath` (a file the slice wrote: the chart, the comparison), `Line` (one line, no line break). |
+| `ValueObjects/` | `ResultsOutputFolder` (on the base `FolderPath`), `ResultsSourceFolder` (on the base `ExistingFolderPath`: the folder must exist), `ReportsToCompare`, `FilePath` (a file the slice wrote: the chart, the comparison), `Line` (one line, no line break). |
 
-The pure code is unit-tested in `PerformanceTester.Reporting.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.Reporting.IntegrationTests`) write and read real files, check each file's format against the Python tester's (the contract tests), draw charts (also from reports read back), generate comparisons (also from reports read back, and when the file can't be written), detect the machine they run on, and run real commands with `CommandRunner` (output, not installed, failing, timing out).
+The pure code is unit-tested in `PerformanceTester.Reporting.Tests`. Integration tests (`PerformanceTester.Reporting.IntegrationTests`) write and read real files, check each file's format against the Python tester's (the contract tests), draw charts (also from reports read back), generate comparisons (also from reports read back, and when the file can't be written), detect the machine they run on, and run real commands with `CommandRunner` (output, not installed, failing, timing out).

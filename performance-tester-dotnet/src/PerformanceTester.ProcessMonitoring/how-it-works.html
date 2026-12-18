@@ -482,7 +482,7 @@
 
 <!-- ============================================================ -->
 <h2>8. Files</h2>
-<p>The project root holds what consumers use: <code>ProcessMonitor</code>, the data it returns and the events it reports. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<p>The project root holds what consumers use: <code>ProcessMonitor</code>, the data it returns and the events it reports.</p>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
@@ -511,6 +511,7 @@ the integration tests, which monitor the test process itself.</p>
   "use strict";
   const $ = id => document.getElementById(id);
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) { document.querySelectorAll("svg animateMotion").forEach(motion => motion.parentElement.remove()); }
   const sleep = ms => new Promise(r => setTimeout(r, reduceMotion ? 0 : ms));
 
   // ---------- 2. Lifecycle ----------
