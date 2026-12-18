@@ -19,7 +19,7 @@ public sealed class TestOutputTests
             "{DarkGray:  API Duration        }30s",
             "{DarkGray:  API Workers         }1",
             "{DarkGray:  Port                }8080",
-            "{DarkGray:  Database            }defaultdb",
+            "{DarkGray:  Database            }go_db",
             "{DarkGray:  Results Folder      }./test-results",
             "{DarkGray:  Warmup Events       }200",
             "{DarkGray:  Warmup API Calls    }10",

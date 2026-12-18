@@ -18,6 +18,9 @@ namespace PerformanceTester.EventPublishing;
 /// </remarks>
 public sealed class EventPublisher
 {
+    /// <summary>The CloudEvents <c>type</c> of the events published, also their routing key.</summary>
+    public const string EventType = InstrumentStatusChangedEvent.Type;
+
     private const int BatchSize = 100;
     private const int ProgressLogInterval = 1000;
 

@@ -67,7 +67,7 @@ using (var scope = app.Services.CreateScope())
 app.MapGet("/kpi", async (IInstrumentStatusRepository repository) =>
 {
     var status = await repository.GetLatestAsync();
-    return Results.Ok(status);
+    return status != null ? Results.Ok(status) : Results.NotFound();
 });
 
 app.Run();

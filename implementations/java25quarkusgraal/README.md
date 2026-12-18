@@ -1,6 +1,6 @@
 # Java 25 Quarkus reference service
 
-Quarkus 3.40.2 (Java 25): Quarkus REST with Jackson, Hibernate ORM with Panache over the PostgreSQL JDBC driver, and SmallRye Reactive Messaging for RabbitMQ (versions in `pom.xml`). The event types come from [`java25.events`](../java25.events). It runs as a GraalVM native executable for benchmarks, or as a JAR on the JVM for quick runs. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service), with one deviation.
+Quarkus 3.35.4 (Java 25): Quarkus REST with Jackson, Hibernate ORM with Panache over the PostgreSQL JDBC driver, and SmallRye Reactive Messaging for RabbitMQ (versions in `pom.xml`). The event types come from [`java25.events`](../java25.events). It runs as a GraalVM native executable for benchmarks, or as a JAR on the JVM for quick runs. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service), with one deviation.
 
 **`@Transactional` handler.** The message handler (`StatusChangedHandler.java`) is `@Transactional`: Hibernate ORM in Quarkus writes only inside a transaction (Panache's `persist` fails without one). It is also `@Blocking`, so the database write runs on a worker thread.
 

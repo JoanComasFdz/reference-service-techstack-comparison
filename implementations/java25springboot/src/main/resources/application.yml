@@ -23,13 +23,11 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
     properties:
       hibernate:
-        format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
 logging:
   level:
-    com.joancomasfdz.performancetest: DEBUG
-    org.springframework.amqp: DEBUG
+    com.joancomasfdz.performancetest: INFO
+    org.springframework.amqp: INFO

@@ -56,13 +56,10 @@ public class StatusChangedHandler {
     public InstrumentStatusKpiUpdatedEvent handleStatusChanged(JsonObject message) {
         try {
             InstrumentStatusChangedEvent event = parseEvent(message);
-            logReceivedEvent(event);
 
             String deviceId = event.getDeviceId();
             String previousStatus = event.getPreviousStatus();
             String currentStatus = event.getCurrentStatus();
-
-            logStatusChange(deviceId, previousStatus, currentStatus);
 
             InstrumentStatus status = persistInstrumentStatus(deviceId, previousStatus, currentStatus);
 
@@ -84,27 +81,6 @@ public class StatusChangedHandler {
     private InstrumentStatusChangedEvent parseEvent(JsonObject message) throws Exception {
         String jsonString = message.encode();
         return objectMapper.readValue(jsonString, InstrumentStatusChangedEvent.class);
-    }
-
-    /**
-     * Logs information about the received event.
-     *
-     * @param event the parsed event containing type and source information
-     */
-    private void logReceivedEvent(InstrumentStatusChangedEvent event) {
-        LOG.infof("Received event: %s from %s", event.getType(), event.getSource());
-    }
-
-    /**
-     * Logs details about the status change being processed.
-     *
-     * @param deviceId the identifier of the device whose status changed
-     * @param previousStatus the previous status of the device
-     * @param currentStatus the new current status of the device
-     */
-    private void logStatusChange(String deviceId, String previousStatus, String currentStatus) {
-        LOG.infof("Processing status change for device: %s from %s to %s",
-                deviceId, previousStatus, currentStatus);
     }
 
     /**
@@ -146,7 +122,6 @@ public class StatusChangedHandler {
                 deviceId,
                 currentStatus
         );
-        LOG.infof("Publishing KPI event for device: %s", deviceId);
         return kpiEvent;
     }
 }

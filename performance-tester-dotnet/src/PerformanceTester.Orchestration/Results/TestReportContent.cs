@@ -1,6 +1,7 @@
 using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.EventConsuming;
+using PerformanceTester.EventPublishing;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.Run;
 using PerformanceTester.ProcessMonitoring;
@@ -16,9 +17,6 @@ namespace PerformanceTester.Orchestration.Results;
 internal static class TestReportContent
 {
     private const string Exchange = "referenceservice.comparison";
-    private const string ConsumerQueue = "instrument-status-changed";
-    private const string PublishEventType = "com.referenceservice.instrument.status.changed";
-    private const string ConsumeEventType = "com.referenceservice.instrumentstatus.kpi.updated";
     private const int ShortContainerIdLength = 12;
 
     /// <summary>
@@ -119,10 +117,10 @@ internal static class TestReportContent
             ApiDuration = apiDuration,
             ApiConcurrentWorkers = config.ApiWorkers.Value,
             RabbitmqExchange = Exchange,
-            ConsumerQueue = ConsumerQueue,
+            ConsumerQueue = EventConsumer.DefaultQueueName,
             ApiEndpoint = config.ApiUrl.Value,
-            PublishEventType = PublishEventType,
-            ConsumeEventType = ConsumeEventType,
+            PublishEventType = EventPublisher.EventType,
+            ConsumeEventType = EventConsumer.EventType,
         };
     }
 

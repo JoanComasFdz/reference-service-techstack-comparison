@@ -41,7 +41,7 @@ await publisher.DisconnectAsync(ct);
 
 | Path | Role |
 |---|---|
-| `EventPublisher.cs` | Shell: holds the connection, opens and closes it, and publishes. Draws the random device, status change, event ID and time, then hands them to the pure event builder. |
+| `EventPublisher.cs` | Shell: holds the connection, opens and closes it, and publishes. Draws the random device, status change, event ID and time, then hands them to the pure event builder. Its constant `EventType` (`instrument.status.changed`) is what the test report records. |
 | `PublishMetrics.cs` | Public data: how a publish run went. |
 | `ServiceCollectionExtensions.cs` | `AddEventPublishing(connectionString)`. |
 | `CloudEvents/` | `InstrumentStatusChangedEvent` (pure: builds and serializes the event), `StatusChanges` (the devices and status changes to pick from), `InstrumentStatus` (union) and `StatusTransition` (record). |

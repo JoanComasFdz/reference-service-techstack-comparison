@@ -12,7 +12,7 @@ Consumes the events the service under test publishes after processing each one (
 ## Usage
 
 ```csharp
-builder.Services.AddEventConsuming("amqp://admin:admin@localhost:5672"); // optional 2nd: the queue name
+builder.Services.AddEventConsuming("amqp://admin:admin@localhost:5672"); // optional 2nd: the queue name (default EventConsumer.DefaultQueueName, "performancetesterdotnet")
 var host = builder.Build();
 await host.StartAsync();               // EventConsumer connects and binds its queue before this returns
 
@@ -47,7 +47,7 @@ Every event received counts into the current window. When a window has lasted 50
 
 | Path | Role |
 |---|---|
-| `EventConsumer.cs` | Shell: the hosted service. Connects on start, receives events on RabbitMQ's callback, and moves the throughput window and the tracking session on with pure calls, under a lock. Keeps the samples. |
+| `EventConsumer.cs` | Shell: the hosted service. Connects on start, receives events on RabbitMQ's callback, and moves the throughput window and the tracking session on with pure calls, under a lock. Keeps the samples. Its constants `DefaultQueueName` and `EventType` (`instrumentstatus.kpi.updated`) are what the test report records. |
 | `EventConsumerProgress.cs`, `EventThroughputSample.cs` | Public data: the progress events, and one throughput sample. |
 | `ServiceCollectionExtensions.cs` | `AddEventConsuming(connectionString, queueName)`. |
 | `Tracking/` | `TrackingSession` (pure: the session, and what each start, event or check decides), `TrackingStep` (union: waiting, reached, timed out), `ActiveTracking` and `TrackingDecision` (records the shell keeps and passes). |

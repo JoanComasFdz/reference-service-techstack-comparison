@@ -63,9 +63,10 @@ check_os() {
     log "Detected OS: $PRETTY_NAME"
 }
 
+# clang and zlib1g-dev: .NET Native AOT (implementations/dotnet<v>aot) links with them
 install_prerequisites() {
     sudo apt-get update >> "$LOG_FILE" 2>&1 &&
-        sudo apt-get install -y build-essential curl wget unzip zip ca-certificates zlib1g-dev git pkg-config libssl-dev \
+        sudo apt-get install -y build-essential curl wget unzip zip ca-certificates clang zlib1g-dev git pkg-config libssl-dev \
             >> "$LOG_FILE" 2>&1
 }
 

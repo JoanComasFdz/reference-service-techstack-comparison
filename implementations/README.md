@@ -12,6 +12,7 @@ The services must stay comparable. A change to one service's behaviour or config
 - Acknowledge each message manually, after its row is stored.
 - Read every connection setting from environment variables, with defaults that match `scripts/infrastructure/docker-compose.yml` (user and password `admin`, host `localhost`), and list them in the service's `.env.example`. Use the names the framework expects (`Postgres__Host` in .NET, `DB_HOST` in Go, `DATABASE_URL` in Rust); `run-all-tests.sh` sets each of them.
 - The Native AOT services (`dotnet<v>aot`) use raw SQL through `NpgsqlDataSource` and source-generated JSON, because EF Core's Native AOT support is limited.
+- Log at INFO: one line per stored message (`Saved instrument status to database with ID: …`), nothing per HTTP request, and no SQL statements. Where a framework logs more by default, that log is switched off (SeaORM's statement log in Rust, uvicorn's access log in Python).
 - Builds have no warnings.
 
 These rules are for a fair comparison, not for production: a real service that writes to a database and publishes a message would need an outbox or a transaction around both.

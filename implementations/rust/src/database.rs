@@ -2,13 +2,16 @@ use crate::models::{ActiveModel, Entity as InstrumentStatusEntity, InstrumentSta
 use anyhow::Result;
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ConnectionTrait, Database, DatabaseConnection, DbBackend,
-    EntityTrait, QueryOrder, Statement,
+    ActiveModelTrait, ActiveValue, ConnectOptions, ConnectionTrait, Database, DatabaseConnection,
+    DbBackend, EntityTrait, QueryOrder, Statement,
 };
 
 /// Initialize the database connection
 pub async fn create_pool(database_url: &str) -> Result<DatabaseConnection> {
-    let db = Database::connect(database_url).await?;
+    // SeaORM logs every SQL statement at INFO by default; the other services don't log statements.
+    let mut options = ConnectOptions::new(database_url);
+    options.sqlx_logging(false);
+    let db = Database::connect(options).await?;
     log::info!("Database connection pool created successfully");
     Ok(db)
 }

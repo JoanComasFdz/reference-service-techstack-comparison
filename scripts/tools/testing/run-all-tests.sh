@@ -304,6 +304,7 @@ test_service() {
 
 # Queue names, as each Java implementation declares them
 quarkus_queue() { if [ "$1" = 21 ]; then echo "javaQuarkusGraal"; else echo "javaQuarkusGraal$1"; fi; }
+springboot_queue() { if [ "$1" = 21 ]; then echo "javaSB"; else echo "javaSB$1"; fi; }
 springboot_graal_queue() { if [ "$1" = 21 ]; then echo "javaSBGraal"; else echo "javaSB$1Graal"; fi; }
 
 # The three Java services of one Java version, after its shared events library.
@@ -342,7 +343,7 @@ test_java_version() {
             "$mvn clean package -DskipTests" "$jvm target/${quarkus}.jar"
     fi
 
-    test_service "$springboot" "$springboot_port" "java${java}springboot" "javaSB" \
+    test_service "$springboot" "$springboot_port" "java${java}springboot" "$(springboot_queue "$java")" \
         "$mvn clean package -DskipTests" "$jvm target/${springboot}.jar"
 
     if [ "$GRAAL_MODE" = "native" ]; then

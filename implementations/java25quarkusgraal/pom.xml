@@ -14,7 +14,9 @@
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <quarkus.platform.version>3.40.2</quarkus.platform.version>
+        <!-- The same Quarkus as java21quarkusgraal, which can't go past 3.35.x (see its pom.xml). 3.35.4 builds
+             native images with GraalVM for JDK 25 too. -->
+        <quarkus.platform.version>3.35.4</quarkus.platform.version>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.7.0</surefire-plugin.version>
     </properties>

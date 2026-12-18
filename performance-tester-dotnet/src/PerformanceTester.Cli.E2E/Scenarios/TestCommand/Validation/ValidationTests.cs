@@ -4,6 +4,25 @@ namespace PerformanceTester.Cli.E2E.Scenarios.TestCommand;
 public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
 {
     [Fact]
+    public async Task ATestWithoutADatabaseIsRejected()
+    {
+        // When
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        await Terminal.PerformanceTester.RunAsync(test, port);
+        await Terminal.PerformanceTester.WaitUntilFinishedAsync();
+
+        // Then
+        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
+        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        Asserting.That(messages)
+            .ShowsTheError("--database is required: the PostgreSQL database of the service under test (for example go_db)")
+            .ShowsNoLoggedError();
+        var rejected = new ExitStatus.Rejected();
+        Asserting.That(exit).ExitedWith(rejected);
+    }
+
+    [Fact]
     public async Task ANegativeEventCountIsRejected()
     {
         // When

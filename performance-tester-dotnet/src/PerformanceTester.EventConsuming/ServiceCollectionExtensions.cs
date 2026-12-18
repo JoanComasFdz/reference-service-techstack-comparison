@@ -22,7 +22,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddEventConsuming(
         this IServiceCollection services,
         string rabbitMqConnectionString,
-        string queueName = "performancetesterdotnet")
+        string queueName = EventConsumer.DefaultQueueName)
     {
         // The host can't run without a valid connection string and queue name, so invalid ones fail the registration.
         var connectionString = RabbitMqConnectionString.Parse(rabbitMqConnectionString).Match(
