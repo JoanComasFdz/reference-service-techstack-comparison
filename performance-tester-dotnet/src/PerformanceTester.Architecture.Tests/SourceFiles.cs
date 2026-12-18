@@ -1,6 +1,6 @@
 namespace PerformanceTester.Architecture.Tests;
 
-/// <summary>The C# files of the solution, read from disk: the folder that holds <c>PerformanceTester.sln</c>.</summary>
+/// <summary>The files of the solution, read from disk: the folder that holds <c>PerformanceTester.sln</c>.</summary>
 internal static class SourceFiles
 {
     /// <summary>Every <c>.cs</c> file under <c>src/</c>, build output left out, relative to <c>src/</c> with '/'.</summary>
@@ -13,9 +13,10 @@ internal static class SourceFiles
             .ToList();
     }
 
+    /// <summary>The folder that holds <c>PerformanceTester.sln</c>: <c>src/</c>.</summary>
     // The tests run from src/PerformanceTester.Architecture.Tests/bin/<configuration>/<framework>/: walk up to the
     // solution. Not [CallerFilePath], which a deterministic CI build may rewrite.
-    private static string SrcFolder()
+    public static string SrcFolder()
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (!HoldsTheSolution(folder))

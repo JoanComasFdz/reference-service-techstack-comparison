@@ -1,17 +1,78 @@
-### Test /kpi endpoint - Java Spring Boot (port 8080)
-GET http://localhost:8080/kpi
+# GET /kpi on each service: the latest stored record, or 404 until the service has stored an event.
+# Ports as in scripts/tools/testing/run-all-tests.sh (--help lists them).
+
+### Bun (8090)
+GET http://localhost:8090/kpi
 Accept: application/json
 
-###
-
-### Test /kpi endpoint - Java Spring Boot GraalVM (port 8081)
-GET http://localhost:8081/kpi
+### .NET 7 JIT (8110)
+GET http://localhost:8110/kpi
 Accept: application/json
 
-###
-
-### Test /kpi endpoint - Java Quarkus GraalVM (port 8082)
-GET http://localhost:8082/kpi
+### .NET 8 JIT (8108)
+GET http://localhost:8108/kpi
 Accept: application/json
 
-###
+### .NET 8 Native AOT (8109)
+GET http://localhost:8109/kpi
+Accept: application/json
+
+### .NET 9 JIT (8092)
+GET http://localhost:8092/kpi
+Accept: application/json
+
+### .NET 9 Native AOT (8093)
+GET http://localhost:8093/kpi
+Accept: application/json
+
+### .NET 10 JIT (8104)
+GET http://localhost:8104/kpi
+Accept: application/json
+
+### .NET 10 Native AOT (8105)
+GET http://localhost:8105/kpi
+Accept: application/json
+
+### .NET 11 JIT (8106)
+GET http://localhost:8106/kpi
+Accept: application/json
+
+### .NET 11 Native AOT (8107)
+GET http://localhost:8107/kpi
+Accept: application/json
+
+### Go (8094)
+GET http://localhost:8094/kpi
+Accept: application/json
+
+### Java 21 Quarkus GraalVM (8096)
+GET http://localhost:8096/kpi
+Accept: application/json
+
+### Java 21 Spring Boot (8097)
+GET http://localhost:8097/kpi
+Accept: application/json
+
+### Java 21 Spring Boot GraalVM (8098)
+GET http://localhost:8098/kpi
+Accept: application/json
+
+### Java 25 Quarkus GraalVM (8103)
+GET http://localhost:8103/kpi
+Accept: application/json
+
+### Java 25 Spring Boot (8101)
+GET http://localhost:8101/kpi
+Accept: application/json
+
+### Java 25 Spring Boot GraalVM (8102)
+GET http://localhost:8102/kpi
+Accept: application/json
+
+### Python (8099)
+GET http://localhost:8099/kpi
+Accept: application/json
+
+### Rust (8100)
+GET http://localhost:8100/kpi
+Accept: application/json
