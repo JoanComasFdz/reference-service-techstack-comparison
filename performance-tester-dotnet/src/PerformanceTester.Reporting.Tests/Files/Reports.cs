@@ -35,6 +35,9 @@ internal static class Reports
         SuccessPercentage = 99.9666,
         ErrorCount = 1,
         ErrorPercentage = 0.0333,
+        AvgResponseTimeMs = 0.8156,
+        P95ResponseTimeMs = 1.34,
+        P99ResponseTimeMs = 2.14,
     };
 
     private static readonly TestResults Results = new() { Phase1Publish = Publish, Phase2Consume = Consume, Phase3Api = Api };

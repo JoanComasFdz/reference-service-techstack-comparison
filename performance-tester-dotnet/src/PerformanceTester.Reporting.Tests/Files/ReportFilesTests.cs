@@ -46,6 +46,8 @@ public sealed class ReportFilesTests
         Assert.Equal(42.68, main.GetProperty("results").GetProperty("phase1_publish").GetProperty("throughput_events_per_sec").GetDouble());
         Assert.Equal(100, main.GetProperty("results").GetProperty("phase3_api").GetProperty("throughput_calls_per_sec").GetDouble());
         Assert.Equal(100, main.GetProperty("results").GetProperty("phase3_api").GetProperty("success_percentage").GetDouble());
+        Assert.Equal(0.816, main.GetProperty("results").GetProperty("phase3_api").GetProperty("avg_response_time_ms").GetDouble());
+        Assert.Equal(1.34, main.GetProperty("results").GetProperty("phase3_api").GetProperty("p95_response_time_ms").GetDouble());
     }
 
     [Fact]
@@ -116,6 +118,7 @@ public sealed class ReportFilesTests
         Assert.Equal(report.TestDate, loaded.TestDate);
         Assert.Equal(report.MonitoredProcess, loaded.MonitoredProcess);
         Assert.Equal(report.Configuration, loaded.Configuration);
+        Assert.Equal(2.14, loaded.Results.Phase3Api.P99ResponseTimeMs);
         var cumulativeCounts = loaded.EventsThroughputSamples.Select(sample => sample.CumulativeCount);
         Assert.Equal(expectedCumulativeCounts, cumulativeCounts);
         var apiRates = loaded.ApiThroughputSamples.Select(sample => sample.Rate);

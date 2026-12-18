@@ -9,6 +9,7 @@ public sealed class TestEnvironmentTests
     [Fact]
     public void Lines_ShouldDescribeTheMachineAndTheRuns()
     {
+        // The run ends when the last run ends: 3,665 s after the first one started, plus its 20 s.
         var first = Runs.Of("go", runtime: 30, cpu: 10);
         var later = first.TestDate.AddSeconds(3665);
         var second = Runs.Of("rust", runtime: 20, cpu: 10) with { TestDate = later };
@@ -27,9 +28,9 @@ public sealed class TestEnvironmentTests
             "**Storage:** Unable to retrieve disk information",
             "",
             "**Test Run Information:**",
-            "- **Start Time:** 2026-12-17 09:05:07",
-            "- **End Time:** 2026-12-17 10:06:12",
-            "- **Total Duration:** 1h 1m 5s",
+            "- **Start Time:** 2026-12-17 09:05:07 UTC",
+            "- **End Time:** 2026-12-17 10:06:32 UTC",
+            "- **Total Duration:** 1h 1m 25s",
             "- **Number of Services Tested:** 2",
             "",
         ];

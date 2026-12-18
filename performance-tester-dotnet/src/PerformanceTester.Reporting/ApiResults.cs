@@ -43,6 +43,21 @@ public sealed record ApiResults
     public required double ErrorPercentage { get; init; }
 
     /// <summary>
+    /// Average response time in milliseconds, as k6 measured it. Null in a report written before it was recorded.
+    /// </summary>
+    public double? AvgResponseTimeMs { get; init; }
+
+    /// <summary>
+    /// 95th percentile response time in milliseconds. Null in a report written before it was recorded.
+    /// </summary>
+    public double? P95ResponseTimeMs { get; init; }
+
+    /// <summary>
+    /// 99th percentile response time in milliseconds. Null in a report written before it was recorded.
+    /// </summary>
+    public double? P99ResponseTimeMs { get; init; }
+
+    /// <summary>
     /// True if API load test was aborted early due to consecutive failures.
     /// </summary>
     public bool WasAborted { get; init; } = false;

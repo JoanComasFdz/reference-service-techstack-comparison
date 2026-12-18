@@ -22,14 +22,14 @@ internal static class ChartContent
     }
 
     /// <summary>
-    /// The chart's title: "Performance Metrics - {service} - {Month dd, yyyy} at {HH:mm:ss}", in English whatever the
+    /// The chart's title: "Performance Metrics - {service} - {Month dd, yyyy} at {HH:mm:ss} UTC", in English whatever the
     /// machine's culture.
     /// </summary>
     public static string Title(TestReport report)
     {
         var date = report.TestDate.ToString("MMMM dd, yyyy", CultureInfo.InvariantCulture);
         var time = report.TestDate.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-        return $"Performance Metrics - {report.MonitoredProcess.Name} - {date} at {time}";
+        return $"Performance Metrics - {report.MonitoredProcess.Name} - {date} at {time} UTC";
     }
 
     /// <summary>The chart of <paramref name="report"/>.</summary>

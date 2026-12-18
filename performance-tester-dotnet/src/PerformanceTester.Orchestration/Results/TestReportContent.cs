@@ -161,6 +161,9 @@ internal static class TestReportContent
             SuccessPercentage = successPercentage,
             ErrorCount = result.FailedRequests,
             ErrorPercentage = errorPercentage,
+            AvgResponseTimeMs = result.AverageRequestDurationMs,
+            P95ResponseTimeMs = result.P95RequestDurationMs,
+            P99ResponseTimeMs = result.P99RequestDurationMs,
             WasAborted = result.Outcome is ApiLoadTestOutcome.Aborted,
             AbortReason = abortReason,
         };

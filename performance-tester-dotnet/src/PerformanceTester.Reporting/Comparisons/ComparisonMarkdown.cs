@@ -30,7 +30,7 @@ internal static class ComparisonMarkdown
     public static IReadOnlyList<Line> Lines(ReportsToCompare reports, DateTime generatedAt, System.Version runtimeVersion)
     {
         var runs = reports.Value.Select(Metrics.Measure).ToList();
-        var generated = Formatting.Date(generatedAt);
+        var generated = Formatting.UtcDate(generatedAt);
         var environment = TestEnvironment.Lines(reports, runtimeVersion);
         var overview = MarkdownTable.Lines(Tables.Runs, runs);
         var events = MarkdownTable.Lines(Tables.Events, runs);
