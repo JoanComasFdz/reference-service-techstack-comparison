@@ -28,6 +28,29 @@ public static class EventConsumingAssertions
     }
 
     /// <summary>
+    /// Asserts that the samples cover only the tracking call that started at <paramref name="trackingStartedAt"/>:
+    /// the cumulative count ends at <paramref name="expectedCount"/>, not counting earlier calls, and the first
+    /// sample's window started no earlier than the call, so its rate is at least its events over the time since then.
+    /// </summary>
+    public static AssertingThat<EventConsumer> MeasuredOnlyTheTrackingCall(
+        this AssertingThat<EventConsumer> assertingThat,
+        DateTimeOffset trackingStartedAt,
+        EventCount expectedCount)
+    {
+        var samples = assertingThat.InstanceToAssert.GetThroughputSamples();
+        Assert.NotEmpty(samples);
+        var first = samples.First();
+        var last = samples.Last();
+        Assert.Equal(expectedCount.Value, last.CumulativeEventCount);
+        var sinceCall = (first.Timestamp - trackingStartedAt).TotalSeconds;
+        var lowestRate = first.CumulativeEventCount / sinceCall;
+        Assert.True(
+            first.ThroughputEventsPerSecond >= lowestRate,
+            $"The first sample spans more than the tracking call: {first.ThroughputEventsPerSecond:F2} events/s for {first.CumulativeEventCount} events, {sinceCall:F2}s after the call started");
+        return assertingThat;
+    }
+
+    /// <summary>
     /// Asserts that the tracking outcome is a success.
     /// </summary>
     public static async Task Succeeds(this AssertingThat<Task<Result<Unit, string>>> assertingThat)
