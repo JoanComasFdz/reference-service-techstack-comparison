@@ -204,7 +204,7 @@
   <span><i class="sw shell"></i> Shell: does I/O, holds state (<code>SystemMonitor</code>, <code>AddSystemMonitoring</code>)</span>
   <span><i class="sw pure"></i> Pure function: values in, value out</span>
   <span><i class="sw data"></i> Data: record, union or value object</span>
-  <span><i class="sw os"></i> Operating system: <code>/proc</code>, or the Windows host through PowerShell</span>
+  <span><i class="sw os"></i> Operating system: <code>/proc</code>, the Mach host statistics, or the Windows host through PowerShell</span>
 </div>
 
 <!-- ============================================================ -->
@@ -213,7 +213,8 @@
   <code>AddSystemMonitoring</code> decides once, through <code>PlatformDetection</code>, where to read (<code>SystemSource</code>). <code>SystemMonitor</code> is
   a hosted service with a deferred start: it waits for <code>StartMonitoringAsync</code>, then runs its loop. Each turn,
   it reads the system, hands what it read to the pure <code>Sampler.Decide</code>, and carries out the actions it
-  returns. The parsers that turn <code>/proc</code> text or PowerShell output into numbers are pure too.
+  returns. The parsers that turn <code>/proc</code> text, the Mach host statistics or PowerShell output into numbers are
+  pure too.
 </p>
 <div class="panel">
 <svg viewBox="0 0 1000 330" role="img" aria-label="Components of the SystemMonitoring slice">
@@ -236,8 +237,8 @@
   <text x="350" y="92" text-anchor="middle">SystemSource</text>
   <text x="350" y="108" text-anchor="middle" class="small">chosen at registration</text>
   <rect class="box-pure" x="490" y="70" width="200" height="48" rx="6"></rect>
-  <text x="590" y="92" text-anchor="middle">ProcStat, ProcMeminfo,</text>
-  <text x="590" y="108" text-anchor="middle">WindowsQueries</text>
+  <text x="590" y="90" text-anchor="middle" class="small">ProcStat, ProcMeminfo,</text>
+  <text x="590" y="106" text-anchor="middle" class="small">MachStatistics, WindowsQueries</text>
   <path class="edge" d="M450,94 L488,94" marker-end="url(#arrow)"></path>
   <text x="469" y="86" text-anchor="middle" class="small">text</text>
 
@@ -261,11 +262,13 @@
   <path class="edge" d="M450,258 L488,258" marker-end="url(#arrow)"></path>
   <text x="469" y="250" text-anchor="middle" class="small">act</text>
 
-  <rect class="box-os" x="770" y="40" width="220" height="110" rx="8"></rect>
-  <text x="880" y="64" text-anchor="middle">/proc/stat, /proc/meminfo</text>
-  <text x="880" y="84" text-anchor="middle" class="small">Linux, containers</text>
-  <text x="880" y="112" text-anchor="middle">PowerShell → Windows host</text>
-  <text x="880" y="132" text-anchor="middle" class="small">Windows, WSL2</text>
+  <rect class="box-os" x="770" y="30" width="220" height="164" rx="8"></rect>
+  <text x="880" y="54" text-anchor="middle">/proc/stat, /proc/meminfo</text>
+  <text x="880" y="74" text-anchor="middle" class="small">Linux, containers</text>
+  <text x="880" y="102" text-anchor="middle">Mach host statistics</text>
+  <text x="880" y="122" text-anchor="middle" class="small">macOS (libSystem)</text>
+  <text x="880" y="150" text-anchor="middle">PowerShell → Windows host</text>
+  <text x="880" y="170" text-anchor="middle" class="small">Windows, WSL2</text>
 
   <path id="p-start" class="edge" d="M180,75 L228,75" marker-end="url(#arrow)"></path>
   <path id="p-read" class="edge" d="M768,94 L692,94" marker-end="url(#arrow)"></path>
@@ -280,13 +283,15 @@
 <h2>2. Where the metrics come from</h2>
 <p>
   The right source depends on where the tester runs. In a container, <code>/proc</code> measures the container, which
-  is what runs the services. In WSL2, <code>/proc</code> only sees WSL's virtual machine, so the Windows host is asked
+  is what runs the services. macOS has no <code>/proc</code>: there the kernel's Mach host statistics are read, through
+  libSystem. In WSL2, <code>/proc</code> only sees WSL's virtual machine, so the Windows host is asked
   through PowerShell when it can be run. <code>AddSystemMonitoring</code> reads these signals once, at startup. Pick an
   environment:
 </p>
 <div class="panel">
   <div class="controls">
     <label class="hint"><input type="checkbox" id="pf-container"> in a container</label>
+    <label class="hint"><input type="checkbox" id="pf-macos"> macOS</label>
     <label class="hint"><input type="checkbox" id="pf-windows"> Windows</label>
     <label class="hint"><input type="checkbox" id="pf-wsl"> WSL2 kernel in <code>/proc/version</code></label>
     <label class="hint"><input type="checkbox" id="pf-ps" checked> PowerShell runs</label>
@@ -348,6 +353,8 @@
 <p>
   On <code>/proc</code>, <code>CpuUsage.Between(previous, current)</code> compares two readings of
   <code>/proc/stat</code>'s counters: the share of CPU time that wasn't idle, from 0 to 100 (100 is every core busy).
+  On macOS it compares the Mach host statistics' tick counters the same way (<code>MachStatistics.Cpu</code>: user,
+  system, idle and nice ticks; idle is only idle, as macOS has no iowait).
   On the Windows host, Windows computes the load itself (<code>LoadPercentage</code>), averaged over the processors.
 </p>
 <div class="panel">
@@ -362,7 +369,9 @@
 <h2>5. The parsers</h2>
 <p>
   The text the system prints becomes numbers in pure functions: <code>ProcStat.Parse</code>,
-  <code>ProcMeminfo.Parse</code>, <code>WindowsQueries.ParseCpu</code> and <code>ParseMemory</code>. Each returns a
+  <code>ProcMeminfo.Parse</code>, <code>WindowsQueries.ParseCpu</code> and <code>ParseMemory</code>; on macOS the
+  numbers the kernel returns go through <code>MachStatistics.Cpu</code> and <code>Memory</code> (used memory is the
+  total minus the free and inactive pages, as psutil computes it). Each returns a
   <code>Result</code>: a failure, with the reason, becomes <code>Observation.Unreadable</code>. Pick an example or edit
   the text:
 </p>
@@ -399,13 +408,14 @@
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>SystemMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, runs the loop (read, <code>Sampler.Decide</code>, carry out), reads files and runs PowerShell, keeps the samples.</td></tr>
+  <tr><td><code>SystemMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, runs the loop (read, <code>Sampler.Decide</code>, carry out), reads files, calls the Mach host statistics or runs PowerShell, keeps the samples.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSystemMonitoring</code>: parses the interval, asks <code>PlatformDetection</code> where to read, registers <code>SystemMonitor</code>.</td></tr>
   <tr><td><code>Platform/PlatformDetection.cs</code>, <code>DetectedPlatform.cs</code></td><td><span class="pill shell">shell</span> <span class="pill data">data</span></td><td>Runs once at registration: detects the container and WSL2, finds PowerShell, chooses the source.</td></tr>
   <tr><td><code>Sampling/Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table. <code>ToMetrics</code>: a sample from a reading.</td></tr>
   <tr><td><code>Sampling/CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings of the counters.</td></tr>
   <tr><td><code>Sampling/SamplerState.cs</code>, <code>Observation.cs</code>, <code>SamplerStep.cs</code>, <code>SamplerAction.cs</code></td><td><span class="pill data">data</span></td><td>The state machine's unions.</td></tr>
-  <tr><td><code>Reading/ProcStat.cs</code>, <code>ProcMeminfo.cs</code>, <code>WindowsQueries.cs</code></td><td><span class="pill pure">pure</span></td><td>The parsers (and the PowerShell commands, with their timeouts).</td></tr>
+  <tr><td><code>Reading/ProcStat.cs</code>, <code>ProcMeminfo.cs</code>, <code>MachStatistics.cs</code>, <code>WindowsQueries.cs</code></td><td><span class="pill pure">pure</span></td><td>The parsers (and the PowerShell commands, with their timeouts).</td></tr>
+  <tr><td><code>Mach/MachHost.cs</code></td><td><span class="pill shell">shell</span></td><td>On macOS: the libSystem calls <code>host_statistics</code>, <code>host_statistics64</code> and <code>sysctlbyname("hw.memsize")</code>.</td></tr>
   <tr><td><code>Reading/CpuCounters.cs</code>, <code>CpuReading.cs</code>, <code>MemoryUsage.cs</code></td><td><span class="pill data">data</span></td><td>The counters; counters or a load; memory in MB and percent.</td></tr>
   <tr><td><code>Platform/SystemSource.cs</code>, <code>PlatformSignals.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>Where to read; what <code>/proc/version</code> and <code>/proc/1/cgroup</code> say.</td></tr>
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>SampleCount</code>, <code>SamplingInterval</code>. <code>CpuCount</code> comes from <code>PerformanceTester.Infrastructure</code>.</td></tr>
@@ -465,16 +475,17 @@
 
   // ---- Section 2: source ----
   function renderSource() {
-    const container = $("pf-container").checked, windows = $("pf-windows").checked, wsl = $("pf-wsl").checked, ps = $("pf-ps").checked;
+    const container = $("pf-container").checked, macos = $("pf-macos").checked, windows = $("pf-windows").checked, wsl = $("pf-wsl").checked, ps = $("pf-ps").checked;
     let source, why;
     if (container) { source = "Proc"; why = "a container: /proc measures the container, which runs the services"; }
+    else if (macos) { source = "MacHost"; why = "macOS: no /proc, so the Mach host statistics"; }
     else if (windows) { source = ps ? "WindowsHost(powershell.exe)" : "WindowsHost(powershell.exe)"; why = ps ? "Windows: the host itself, through PowerShell" : "Windows without a working PowerShell: the queries fail at the first sample, and StartMonitoringAsync returns why"; }
     else if (wsl && ps) { source = "WindowsHost(/mnt/c/…/powershell.exe)"; why = "WSL2 with PowerShell: WSL's /proc only sees its own virtual machine"; }
     else if (wsl) { source = "Proc"; why = "WSL2 without PowerShell: /proc, the best there is"; }
     else { source = "Proc"; why = "Linux"; }
-    $("pf-out").innerHTML = result(windows && !ps && !container ? "fail" : "ok", `<b>${esc(source)}</b> <span class="hint">— ${esc(why)}</span>`);
+    $("pf-out").innerHTML = result(windows && !ps && !container && !macos ? "fail" : "ok", `<b>${esc(source)}</b> <span class="hint">— ${esc(why)}</span>`);
   }
-  ["pf-container", "pf-windows", "pf-wsl", "pf-ps"].forEach(id => $(id).addEventListener("change", renderSource));
+  ["pf-container", "pf-macos", "pf-windows", "pf-wsl", "pf-ps"].forEach(id => $(id).addEventListener("change", renderSource));
   renderSource();
 
   // ---- Section 3: decision table ----

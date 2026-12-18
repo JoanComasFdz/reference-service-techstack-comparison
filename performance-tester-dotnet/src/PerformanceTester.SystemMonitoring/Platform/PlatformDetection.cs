@@ -6,8 +6,8 @@ namespace PerformanceTester.SystemMonitoring.Platform;
 
 /// <summary>
 /// Works out, once at startup, where the tester runs and so where the system's metrics come from: <c>/proc</c> in a
-/// container (which measures the container) and on Linux; the Windows host through PowerShell on Windows, and from WSL2
-/// when PowerShell can be run there. Reads files and runs PowerShell: shell code, called by
+/// container (which measures the container) and on Linux; the Mach host statistics on macOS; the Windows host through
+/// PowerShell on Windows, and from WSL2 when PowerShell can be run there. Reads files and runs PowerShell: shell code, called by
 /// <c>AddSystemMonitoring</c>.
 /// </summary>
 internal static class PlatformDetection
@@ -34,6 +34,11 @@ internal static class PlatformDetection
         if (IsContainer())
         {
             return new SystemSource.Proc();
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            return new SystemSource.MacHost();
         }
 
         if (OperatingSystem.IsWindows())
