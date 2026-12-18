@@ -9,7 +9,7 @@ namespace PerformanceTester.ProcessMonitoring.Tests.Sampling;
 public sealed class SamplerTests
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 17, 0, 0, 0, TimeSpan.Zero);
-    private static readonly ProcessId Pid = ProcessId.Create(42).OrThrow();
+    private static readonly ProcessId Pid = ProcessId.Parse(42).OrThrow();
     private static readonly ServiceName GoService = ServiceName.Parse("goReferenceService").OrThrow();
     private static readonly CpuCount EightCores = CpuCount.Parse(8).OrThrow();
     private static readonly SamplingTarget Target = new(Pid, GoService, EightCores);

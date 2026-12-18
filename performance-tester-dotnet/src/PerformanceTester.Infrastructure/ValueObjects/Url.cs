@@ -4,7 +4,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 
 /// <summary>
 /// Base value object for validated absolute URLs.
-/// Derived types inherit validation via <see cref="Create{T}"/>.
+/// Derived types inherit validation via <see cref="Parse{T}"/>.
 /// </summary>
 public record Url
 {
@@ -19,10 +19,10 @@ public record Url
     public sealed override string ToString() => Value;
 
     /// <summary>
-    /// Creates a derived <typeparamref name="T"/> from a raw string.
-    /// Returns Failure if the value is empty or not a well-formed absolute URI.
+    /// The check shared by derived value objects' <c>Parse</c>: fails when the value is empty or not a well-formed
+    /// absolute URI; trims it otherwise.
     /// </summary>
-    protected static Result<T, string> Create<T>(string value, string displayName, Func<string, T> factory)
+    protected static Result<T, string> Parse<T>(string value, string displayName, Func<string, T> factory)
         where T : Url
     {
         if (string.IsNullOrWhiteSpace(value))

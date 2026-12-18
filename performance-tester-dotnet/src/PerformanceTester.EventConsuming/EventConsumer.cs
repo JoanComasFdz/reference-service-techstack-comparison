@@ -221,7 +221,7 @@ public sealed class EventConsumer : BackgroundService
     private static Unit ReportReceived(ActiveTracking active, TrackingSession session)
     {
         // A count of received events is never negative.
-        var received = EventCount.Create(session.Received).OrThrow();
+        var received = EventCount.Parse(session.Received).OrThrow();
         var progress = new EventConsumerProgress.EventReceived(received, session.Expected);
         active.ReportProgress(progress);
         return Unit.Value;
@@ -237,7 +237,7 @@ public sealed class EventConsumer : BackgroundService
     {
         _logger.LogInformation("✓ Target count reached: {Current}/{Expected} events", session.Received, session.Expected);
         // A count of received events is never negative.
-        var received = EventCount.Create(session.Received).OrThrow();
+        var received = EventCount.Parse(session.Received).OrThrow();
         var reached = new EventConsumerProgress.TargetReached(received);
         active.ReportProgress(reached);
         // Sample the events of the last, partial window: a run shorter than 500 ms has no other sample.
@@ -252,7 +252,7 @@ public sealed class EventConsumer : BackgroundService
     {
         _logger.LogError("❌ {Reason}", timedOut.Reason);
         // A count of received events is never negative.
-        var received = EventCount.Create(timedOut.Session.Received).OrThrow();
+        var received = EventCount.Parse(timedOut.Session.Received).OrThrow();
         var progress = new EventConsumerProgress.TimedOut(received, timedOut.Session.Expected);
         active.ReportProgress(progress);
         var failure = new Result<Unit, string>.Failure(timedOut.Reason);

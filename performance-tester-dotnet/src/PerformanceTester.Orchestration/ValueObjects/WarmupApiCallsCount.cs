@@ -11,8 +11,7 @@ public sealed record WarmupApiCallsCount : NonNegativeInt
     private WarmupApiCallsCount(int value) : base(value) { }
 
     /// <summary>
-    /// Creates a <see cref="WarmupApiCallsCount"/> from a raw integer.
-    /// Returns Failure if the value is negative.
+    /// Parses <paramref name="value"/>. Fails when it is negative.
     /// </summary>
     public static Result<WarmupApiCallsCount, string> Parse(int value) =>
         Parse(value, "Warmup API call count", v => new WarmupApiCallsCount(v));

@@ -712,7 +712,7 @@ public static class EventConsumingAssertions
         this AssertingThat<EventConsumer> assertingThat,
         TimeSpan invalidTimeout)
     {
-        var ten = EventCount.Create(10).OrThrow();
+        var ten = EventCount.Parse(10).OrThrow();
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => assertingThat.InstanceToAssert.TrackEventsAsync(ten, invalidTimeout, _ => { }));
     }

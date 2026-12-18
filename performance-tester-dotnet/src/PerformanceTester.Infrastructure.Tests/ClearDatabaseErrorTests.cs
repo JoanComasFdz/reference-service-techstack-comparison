@@ -11,7 +11,7 @@ public sealed class ClearDatabaseErrorTests
     [Fact]
     public void Describe_ShouldSayWhatWentWrong()
     {
-        var goDb = DatabaseName.Create("go_db").OrThrow();
+        var goDb = DatabaseName.Parse("go_db").OrThrow();
         ClearDatabaseError unreachable = new ClearDatabaseError.ServerUnreachable(ConnectionRefused);
         ClearDatabaseError notFound = new ClearDatabaseError.DatabaseNotFound(goDb);
         ClearDatabaseError exhausted = new ClearDatabaseError.RetriesExhausted(2, ConnectionRefused);

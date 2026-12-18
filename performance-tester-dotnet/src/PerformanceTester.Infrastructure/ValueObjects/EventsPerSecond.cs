@@ -10,9 +10,8 @@ public sealed record EventsPerSecond : NonNegativeDouble
     private EventsPerSecond(double value) : base(value) { }
 
     /// <summary>
-    /// Creates an <see cref="EventsPerSecond"/> from a raw double.
-    /// Returns Failure if the value is negative.
+    /// Parses <paramref name="value"/>. Fails when it is negative.
     /// </summary>
-    public static Result<EventsPerSecond, string> Create(double value) =>
-        Create(value, "Events per second", v => new EventsPerSecond(v));
+    public static Result<EventsPerSecond, string> Parse(double value) =>
+        Parse(value, "Events per second", v => new EventsPerSecond(v));
 }

@@ -11,6 +11,10 @@ public sealed record WarmupEventsCount : EventCount
 {
     private WarmupEventsCount(int value) : base(value) { }
 
-    public static Result<WarmupEventsCount, string> Parse(int value) =>
+    /// <summary>
+    /// Parses <paramref name="value"/>. Fails when it is negative. Hides <see cref="EventCount.Parse(int)"/>, so
+    /// <c>WarmupEventsCount.Parse</c> returns a warmup count.
+    /// </summary>
+    public static new Result<WarmupEventsCount, string> Parse(int value) =>
         Parse(value, "Warmup event count", v => new WarmupEventsCount(v));
 }

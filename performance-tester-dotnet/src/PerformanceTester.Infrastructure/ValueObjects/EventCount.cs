@@ -12,9 +12,8 @@ public record EventCount : NonNegativeInt
     protected EventCount(int value) : base(value) { }
 
     /// <summary>
-    /// Creates an <see cref="EventCount"/> from a raw integer.
-    /// Returns Failure if the value is negative.
+    /// Parses <paramref name="value"/>. Fails when it is negative.
     /// </summary>
-    public static Result<EventCount, string> Create(int value) =>
-        Create(value, "Event count", v => new EventCount(v));
+    public static Result<EventCount, string> Parse(int value) =>
+        Parse(value, "Event count", v => new EventCount(v));
 }

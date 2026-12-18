@@ -39,7 +39,7 @@ public static class EventPublishingAssertions
     /// </summary>
     public static async Task PublishesNothing(this AssertingThat<EventPublisher> assertingThat)
     {
-        var none = EventCount.Create(0).OrThrow();
+        var none = EventCount.Parse(0).OrThrow();
         var metrics = await PublishSuccessfullyAsync(assertingThat.InstanceToAssert, none);
         Assert.Equal(0.0, metrics.EventsPerSecond.Value);
     }
@@ -62,7 +62,7 @@ public static class EventPublishingAssertions
     /// </summary>
     public static async Task ThrowsNotConnectedWhenPublishing(this AssertingThat<EventPublisher> assertingThat)
     {
-        var one = EventCount.Create(1).OrThrow();
+        var one = EventCount.Parse(1).OrThrow();
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => assertingThat.InstanceToAssert.PublishEventsAsync(one));
         Assert.Contains("Not connected", exception.Message);

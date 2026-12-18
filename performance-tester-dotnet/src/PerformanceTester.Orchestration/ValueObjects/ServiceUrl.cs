@@ -11,5 +11,5 @@ public sealed record ServiceUrl : Url
     private ServiceUrl(string value) : base(value) { }
 
     public static Result<ServiceUrl, string> Parse(string value) =>
-        Create(value, "Service URL", v => new ServiceUrl(v));
+        Parse(value, "Service URL", v => new ServiceUrl(v));
 }

@@ -114,14 +114,14 @@ public class TestConfigurationBuilder
         var inactivityTimeoutText = Seconds(_inactivityTimeout);
         var warmupInactivityTimeoutText = Seconds(_warmupInactivityTimeout);
         var configuration =
-            from eventCount in EventCount.Create(_eventCount)
+            from eventCount in EventCount.Parse(_eventCount)
             from apiDuration in ApiDuration.Parse(apiDurationText)
             from apiWorkers in WorkerCount.Parse(_apiWorkers)
-            from servicePort in Port.Create(_servicePort)
+            from servicePort in Port.Parse(_servicePort)
             from warmupEventCount in WarmupEventsCount.Parse(_warmupEventCount)
             from warmupApiCallCount in WarmupApiCallsCount.Parse(_warmupApiCallCount)
-            from databaseName in DatabaseName.Create(_databaseName)
-            from resultsFolder in ResultsOutputFolder.Create(_resultsFolder)
+            from databaseName in DatabaseName.Parse(_databaseName)
+            from resultsFolder in ResultsOutputFolder.Parse(_resultsFolder)
             from rabbitMqContainerName in RabbitMqContainerName.Parse(_rabbitMqContainerName)
             from postgresContainerName in PostgresContainerName.Parse(_postgresContainerName)
             from inactivityTimeout in InactivityTimeout.Parse(inactivityTimeoutText)

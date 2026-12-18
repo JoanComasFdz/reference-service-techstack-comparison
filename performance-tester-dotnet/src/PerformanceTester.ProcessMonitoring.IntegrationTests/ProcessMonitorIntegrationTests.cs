@@ -19,7 +19,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     public async Task GetCollectedMetrics_WhenMonitoringCurrentProcess_ShouldCollectMetrics()
     {
         // Arrange - Monitor current test process
-        var currentProcessId = ProcessId.Create(Environment.ProcessId).OrThrow();
+        var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
         var samplingInterval = TimeSpan.FromMilliseconds(100);
         System.CreateProcessMonitoring(samplingInterval);
 
@@ -44,7 +44,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     public async Task GetCollectedMetrics_WithFastSampling_ShouldCollectMultipleSamples()
     {
         // Arrange - Fast sampling to collect many samples quickly
-        var currentProcessId = ProcessId.Create(Environment.ProcessId).OrThrow();
+        var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
         var samplingInterval = TimeSpan.FromMilliseconds(50);
         System.CreateProcessMonitoring(samplingInterval);
 
@@ -72,7 +72,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     public async Task GetCollectedMetrics_WhenMonitoring_ShouldHaveValidMetrics()
     {
         // Arrange
-        var currentProcessId = ProcessId.Create(Environment.ProcessId).OrThrow();
+        var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
         var samplingInterval = TimeSpan.FromMilliseconds(100);
         System.CreateProcessMonitoring(samplingInterval);
 
@@ -106,7 +106,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     public async Task GetCollectedMetrics_WhenMonitoring_ShouldHaveChronologicalTimestamps()
     {
         // Arrange
-        var currentProcessId = ProcessId.Create(Environment.ProcessId).OrThrow();
+        var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
         var samplingInterval = TimeSpan.FromMilliseconds(100);
         System.CreateProcessMonitoring(samplingInterval);
 
@@ -145,7 +145,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     public async Task StartMonitoring_WhenCalledTwice_ShouldNotThrow()
     {
         // Arrange - Monitor current test process
-        var currentProcessId = ProcessId.Create(Environment.ProcessId).OrThrow();
+        var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
         var samplingInterval = TimeSpan.FromMilliseconds(100);
         System.CreateProcessMonitoring(samplingInterval);
         await System.ProcessMonitoring.StartAsync();

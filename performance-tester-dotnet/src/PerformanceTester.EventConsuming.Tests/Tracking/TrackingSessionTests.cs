@@ -11,7 +11,7 @@ public sealed class TrackingSessionTests
 
     private static TrackingSession Expecting(int expected)
     {
-        var count = EventCount.Create(expected).OrThrow();
+        var count = EventCount.Parse(expected).OrThrow();
         return TrackingSession.Start(count, TenSeconds, Start);
     }
 

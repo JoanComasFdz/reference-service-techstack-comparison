@@ -16,7 +16,7 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     [Fact]
     public async Task PublishEventsAsync_WhenPublishing10Events_ShouldSucceed()
     {
-        var eventCount = EventCount.Create(10).OrThrow();
+        var eventCount = EventCount.Parse(10).OrThrow();
         await Asserting.That(System.Publisher).PublishesEvents(eventCount);
     }
 
@@ -24,7 +24,7 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     public async Task PublishEventsAsync_WhenPublishing500Events_ShouldHaveReasonableThroughput()
     {
         // Pipelined publishing manages far more than 500 events/sec.
-        var eventCount = EventCount.Create(500).OrThrow();
+        var eventCount = EventCount.Parse(500).OrThrow();
         await Asserting.That(System.Publisher).PublishesEventsAtLeastAt(eventCount, minimumEventsPerSecond: 500.0);
     }
 
@@ -38,7 +38,7 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     public async Task PublishEventsAsync_WhenPublishing_ShouldCreateMessagesInRabbitMQ()
     {
         // Arrange: a queue bound to the exchange, empty
-        var eventCount = EventCount.Create(5).OrThrow();
+        var eventCount = EventCount.Parse(5).OrThrow();
         const string queueName = "instrument.status.changed";
         const string exchangeName = "referenceservice.comparison";
         const string routingKey = "instrument.status.changed";
@@ -66,7 +66,7 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     public async Task PublishEventsAsync_WhenCancelled_ShouldThrowOperationCanceledException()
     {
         // A large count, so the cancellation happens while publishing.
-        var largeEventCount = EventCount.Create(10000).OrThrow();
+        var largeEventCount = EventCount.Parse(10000).OrThrow();
         using var cts = new CancellationTokenSource();
         cts.CancelAfter(TimeSpan.FromMilliseconds(100));
         await Asserting.That(System.Publisher).ThrowsOperationCanceledWhilePublishing(largeEventCount, cts.Token);

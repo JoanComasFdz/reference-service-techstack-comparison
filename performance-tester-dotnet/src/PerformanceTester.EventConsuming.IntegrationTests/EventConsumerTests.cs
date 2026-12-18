@@ -34,7 +34,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     public async Task TrackEventsAsync_WhenEventsArePublished_ShouldSucceedWhenTheTargetIsReached()
     {
         // 200 events, so the 500 ms sampling interval yields throughput samples.
-        var eventCount = EventCount.Create(200).OrThrow();
+        var eventCount = EventCount.Parse(200).OrThrow();
         await StartConsumingAsync();
         var tracking = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
 
@@ -48,7 +48,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task TrackEventsAsync_WhenNoEventsArrive_ShouldFailWithTheInactivityTimeout()
     {
-        var eventCount = EventCount.Create(10).OrThrow();
+        var eventCount = EventCount.Parse(10).OrThrow();
         await StartConsumingAsync();
 
         await Asserting.That(System.EventConsuming.Consumer)
@@ -60,7 +60,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task TrackEventsAsync_WhenNoEventsAreExpected_ShouldSucceedWithoutWaitingForOne()
     {
-        var none = EventCount.Create(0).OrThrow();
+        var none = EventCount.Parse(0).OrThrow();
         await StartConsumingAsync();
         var progress = new ProgressRecorder<EventConsumerProgress>();
         var tracking = System.EventConsuming.Consumer.TrackEventsAsync(none, TimeSpan.FromSeconds(30), progress.Report);
@@ -75,8 +75,8 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     {
         // Events 2 s apart with a 10 s inactivity timeout: the timeout counts from the last event, not from the start.
         const int eventCount = 5;
-        var expected = EventCount.Create(eventCount).OrThrow();
-        var one = EventCount.Create(1).OrThrow();
+        var expected = EventCount.Parse(eventCount).OrThrow();
+        var one = EventCount.Parse(1).OrThrow();
         await StartConsumingAsync();
         var progress = new ProgressRecorder<EventConsumerProgress>();
         var tracking = System.EventConsuming.Consumer.TrackEventsAsync(expected, TimeSpan.FromSeconds(10), progress.Report);
@@ -112,7 +112,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task GetThroughputSamples_AfterConsuming_ShouldReturnValidSamples()
     {
-        var eventCount = EventCount.Create(200).OrThrow();
+        var eventCount = EventCount.Parse(200).OrThrow();
         await StartConsumingAsync();
         var progress = new ProgressRecorder<EventConsumerProgress>();
         var tracking = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), progress.Report);

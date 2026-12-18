@@ -23,7 +23,7 @@ public sealed class PostgresConnectionStringTests
     public void ForDatabase_ShouldKeepTheServerAndSwitchTheDatabase()
     {
         var connectionString = PostgresConnectionString.Parse(Server).OrThrow();
-        var databaseName = DatabaseName.Create("go_db").OrThrow();
+        var databaseName = DatabaseName.Parse("go_db").OrThrow();
         var forDatabase = connectionString.ForDatabase(databaseName);
         Assert.Equal("Host=localhost;Port=5432;Username=admin;Password=secret;Database=go_db", forDatabase);
     }

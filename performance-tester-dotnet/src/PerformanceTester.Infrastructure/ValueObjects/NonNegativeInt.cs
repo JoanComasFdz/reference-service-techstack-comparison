@@ -4,7 +4,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 
 /// <summary>
 /// Base value object for non-negative integer types (>= 0).
-/// Derived types inherit validation via <see cref="Create{T}"/>.
+/// Derived types inherit validation via <see cref="Parse{T}"/>.
 /// Provides comparison and arithmetic operators; arithmetic clamps at 0.
 /// </summary>
 public record NonNegativeInt : IComparable<NonNegativeInt>
@@ -26,13 +26,6 @@ public record NonNegativeInt : IComparable<NonNegativeInt>
         where T : NonNegativeInt => value >= 0
             ? new Result<T, string>.Success(factory(value))
             : new Result<T, string>.Failure($"{displayName} cannot be negative (got: {value})");
-
-    /// <summary>
-    /// Same as <c>Parse</c>, for the value objects not yet moved to it. Removed in the cross-cutting step of the
-    /// functional architecture plan.
-    /// </summary>
-    protected static Result<T, string> Create<T>(int value, string displayName, Func<int, T> factory)
-        where T : NonNegativeInt => Parse(value, displayName, factory);
 
     /// <inheritdoc/>
     public int CompareTo(NonNegativeInt? other) => other is null ? 1 : Value.CompareTo(other.Value);

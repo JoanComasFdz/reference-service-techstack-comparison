@@ -33,7 +33,7 @@ public sealed class ManagementApiTests
     [Fact]
     public void Parse_WithAGivenManagementPort_ShouldUseItInsteadOfInferring()
     {
-        var given = Port.Create(18080).OrThrow();
+        var given = Port.Parse(18080).OrThrow();
         var managementPort = new Option<Port>.Some(given);
         var expected = new Uri("http://rabbit:18080/api");
 

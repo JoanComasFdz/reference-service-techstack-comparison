@@ -23,16 +23,16 @@ internal static class TestOptions
         select new TestRequest(app, test);
 
     private static Result<TestConfiguration, string> Test(AppConfiguration app, TestOptionValues typed) =>
-        from eventCount in EventCount.Create(typed.Events)
+        from eventCount in EventCount.Parse(typed.Events)
         from apiWorkers in WorkerCount.Parse(typed.ApiWorkers)
         from apiDuration in ApiDuration.Parse(typed.ApiDuration)
-        from servicePort in Port.Create(typed.Port)
+        from servicePort in Port.Parse(typed.Port)
         from warmupEvents in WarmupEventsCount.Parse(typed.WarmupEvents)
         from warmupApiCalls in WarmupApiCallsCount.Parse(typed.WarmupApiCalls)
-        from databaseName in DatabaseName.Create(typed.Database)
+        from databaseName in DatabaseName.Parse(typed.Database)
         from inactivityTimeout in InactivityTimeout.Parse(typed.InactivityTimeout)
         from warmupInactivityTimeout in InactivityTimeout.Parse(typed.WarmupInactivityTimeout)
-        from resultsFolder in ResultsOutputFolder.Create(typed.ResultsFolder)
+        from resultsFolder in ResultsOutputFolder.Parse(typed.ResultsFolder)
         from rabbitMqContainer in typed.RabbitMqContainer.Match(
             some => RabbitMqContainerName.Parse(some.Value),
             none => new Result<RabbitMqContainerName, string>.Success(app.RabbitMqContainerName))
