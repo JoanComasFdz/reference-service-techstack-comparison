@@ -1,7 +1,6 @@
 using System.Text.Json;
 using PerformanceTester.Reporting.IntegrationTests.Builders;
 using PerformanceTester.Reporting.IntegrationTests.Infrastructure;
-using PerformanceTester.Reporting.ValueObjects;
 using Xunit.Abstractions;
 using static PerformanceTester.Reporting.IntegrationTests.ContractTests.ContractAssertions;
 
@@ -60,7 +59,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
             // ═══════════════════════════════════════════════════════════
             // ACT: Generate the report
             // ═══════════════════════════════════════════════════════════
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
             var rawJson = await File.ReadAllTextAsync(filePath);
@@ -194,7 +194,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
             var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
@@ -246,7 +247,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
             var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
@@ -291,7 +293,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
             var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
@@ -342,7 +345,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
             var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
@@ -382,7 +386,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
             var rawJson = await File.ReadAllTextAsync(filePath);
@@ -422,7 +427,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
             var rawJson = await File.ReadAllTextAsync(filePath);

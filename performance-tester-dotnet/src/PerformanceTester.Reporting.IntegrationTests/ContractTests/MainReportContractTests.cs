@@ -1,7 +1,6 @@
 using System.Text.Json;
 using PerformanceTester.Reporting.IntegrationTests.Builders;
 using PerformanceTester.Reporting.IntegrationTests.Infrastructure;
-using PerformanceTester.Reporting.ValueObjects;
 using Xunit.Abstractions;
 using static PerformanceTester.Reporting.IntegrationTests.ContractTests.ContractAssertions;
 
@@ -121,7 +120,8 @@ public sealed class MainReportContractTests : IntegrationTest
             // ═══════════════════════════════════════════════════════════
             // ACT: Generate the report
             // ═══════════════════════════════════════════════════════════
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var files = Directory.GetFiles(outputDirectory, "*.json")
                 .Where(f => !f.Contains("throughput") && !f.Contains("metrics"))
@@ -251,7 +251,8 @@ public sealed class MainReportContractTests : IntegrationTest
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.json")
                 .First(f => !f.Contains("throughput") && !f.Contains("metrics"));
@@ -284,7 +285,8 @@ public sealed class MainReportContractTests : IntegrationTest
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.json")
                 .First(f => !f.Contains("throughput") && !f.Contains("metrics"));
@@ -343,7 +345,8 @@ public sealed class MainReportContractTests : IntegrationTest
         var outputDirectory = System.FileSystem.CreateTempDirectory("contract-test");
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.json")
                 .First(f => !f.Contains("throughput") && !f.Contains("metrics"));

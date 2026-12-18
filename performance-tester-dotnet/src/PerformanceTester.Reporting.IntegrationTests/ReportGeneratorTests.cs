@@ -3,7 +3,6 @@ using System.Text.RegularExpressions;
 using PerformanceTester.Functional;
 using PerformanceTester.Reporting.IntegrationTests.Builders;
 using PerformanceTester.Reporting.IntegrationTests.Infrastructure;
-using PerformanceTester.Reporting.ValueObjects;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -33,7 +32,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             // Assert
             var files = Directory.GetFiles(outputDirectory);
@@ -117,7 +117,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             // Assert - Read main report
             var mainReportPath = Directory.GetFiles(outputDirectory, "*testservice.json").First();
@@ -167,7 +168,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             // Assert - Check that files use sanitized name
             var files = Directory.GetFiles(outputDirectory, "*.json");
@@ -195,7 +197,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             // Assert - Read main report
             var mainReportPath = Directory.GetFiles(outputDirectory, "*testservice.json").First();
@@ -232,7 +235,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             // Assert - Main report timestamp format
             var mainReportPath = Directory.GetFiles(outputDirectory, "*testservice.json").First();
@@ -278,7 +282,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             // Assert
             var eventsThroughputPath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
@@ -317,7 +322,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             // Assert
             var eventsThroughputPath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
@@ -352,7 +358,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             // Assert - Events throughput: 100ms
             var eventsThroughputPath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
@@ -392,7 +399,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             // Assert - Process metrics use "memory_rss_mb" and include "threads"
             var resourceMetricsPath = Directory.GetFiles(outputDirectory, "*.resource-metrics.json").First();
@@ -440,7 +448,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             // Assert
             var mainReportPath = Directory.GetFiles(outputDirectory, "*testservice.json").First();
@@ -478,13 +487,14 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act - Step 1: Generate all JSON reports using production ReportGenerator
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), testReport);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             // Act - Step 2: read the report back from its files, and draw its chart: the path a chart from old results takes
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
             var loaded = (await System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder)).OrThrow();
-            var chartPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(
-                ResultsOutputFolder.FromString(outputDirectory), loaded.Single())).OrThrow().Value;
+            var loadedReport = loaded.Single();
+            var chartPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, loadedReport)).OrThrow().Value;
 
             // Assert - Verify chart was created successfully
             Assert.True(File.Exists(chartPath), "Chart PNG file should exist after round-trip");

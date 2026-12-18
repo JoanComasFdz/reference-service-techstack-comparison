@@ -41,6 +41,13 @@ public sealed class FileSystem
         ResultsSourceFolder.Parse(directory).OrThrow();
 
     /// <summary>
+    /// A folder the test has created, to write reports and charts to.
+    /// </summary>
+    public ResultsOutputFolder OutputFolder(string directory) =>
+        // The test created the folder, so its path isn't empty.
+        ResultsOutputFolder.Parse(directory).OrThrow();
+
+    /// <summary>
     /// Best-effort cleanup of a temporary file. Does not throw exceptions.
     /// </summary>
     /// <param name="path">Path to the file to delete</param>
