@@ -70,11 +70,13 @@ This project follows **Vertical Slice Architecture** rather than traditional lay
 ### Solution Structure
 
 ```
-PerformanceTester.sln (37 projects)
+PerformanceTester.sln (39 projects)
 │
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
-│   └── PerformanceTester.Common/                  # Cross-platform utilities (netstandard2.0)
+│   ├── PerformanceTester.Common/                  # Cross-platform utilities (netstandard2.0)
+│   ├── PerformanceTester.Analyzers/               # Roslyn analyzers for the project rules (PT0001: Arguments), loaded into every project
+│   └── PerformanceTester.Analyzers.Tests/
 │
 ├── Foundation Layer
 │   ├── PerformanceTester.IntegrationTesting/      # Container lifecycle management
@@ -470,6 +472,10 @@ Every other StyleCop rule is off (`src/StyleCop.globalconfig`).
 - **Tests mirror the folders:** `PerformanceTester.Architecture.Tests` fails when `XTests.cs` is not in the folder that mirrors `X.cs` in the project it tests. It reads the source tree instead of referencing projects, so CI runs it in every build (`ALWAYS_BUILT` in `.github/scripts/select-dotnet-projects.py`).
 
 Which concept folder a type belongs in is still checked in review; see the [Files](docs/coding-guidelines/project-rules.md#files) rules.
+
+### Arguments (suggested by PT0001)
+
+The [Arguments](docs/coding-guidelines/project-rules.md#arguments) rule (no construction, call result, chain, call under an operator, inline collection or hidden impure value as an argument) is checked by the project's own analyzer, `src/PerformanceTester.Analyzers`, which `src/Directory.Build.props` loads into every other project under `src/`. Its one rule, PT0001, runs at `suggestion` severity (`.editorconfig`) until the existing findings are fixed, then as a warning. It lets through lambdas, simple expressions, text for people (interpolations and string `+`, unless they hide `Guid.NewGuid()`, the clock or `Random`), `TimeSpan.From…(literal)`, a short lambda calling one member of its parameter and, in test projects (`IsTestProject`), chains and conditions passed to `Assert.*`. For now it also lets through anything inside a `…Builder` fluent expression; that exception is temporary. To list every finding, build once with `dotnet_diagnostic.PT0001.severity = warning` and `-p:TreatWarningsAsErrors=false`. Where a named value sits (right above the line that uses it) is still checked in review. Write new code so PT0001 reports nothing.
 
 ### Zero Warnings Policy
 

@@ -20,4 +20,17 @@
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)stylecop.json" Link="stylecop.json" />
     <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)StyleCop.globalconfig" />
   </ItemGroup>
+
+  <!--
+    PerformanceTester.Analyzers, the project's own analyzers, loaded into every project under src/ except itself.
+    PT0001 reports arguments that break the Arguments rule (docs/coding-guidelines/project-rules.md#arguments),
+    at the severity .editorconfig gives it. The project reference also makes it build first.
+  -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'PerformanceTester.Analyzers'">
+    <!-- PT0001 lets test projects pass chains and conditions to Assert; it reads IsTestProject to tell them apart. -->
+    <CompilerVisibleProperty Include="IsTestProject" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)PerformanceTester.Analyzers/PerformanceTester.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
 </Project>
