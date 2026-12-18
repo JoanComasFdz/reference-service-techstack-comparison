@@ -17,9 +17,6 @@ RUN deb="git-delta_${GIT_DELTA_VERSION}_$(dpkg --print-architecture).deb" \
   && curl -fsSLO "https://github.com/dandavison/delta/releases/download/${GIT_DELTA_VERSION}/${deb}" \
   && dpkg -i "$deb" && rm "$deb"
 
-# Docker group GID 1001, the GID of the Docker socket on WSL2 with Docker Desktop
-RUN (groupmod -g 1001 docker 2>/dev/null || groupadd -g 1001 docker) && usermod -aG docker node
-
 # Directories node owns: the global npm prefix, the shell history volume, the workspace and the Claude config volume
 RUN mkdir -p /usr/local/share/npm-global /commandhistory /workspace /home/node/.claude \
   && touch /commandhistory/.bash_history \
