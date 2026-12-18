@@ -8,8 +8,7 @@ using Serilog;
 namespace PerformanceTester.Cli.Hosting;
 
 /// <summary>
-/// The generic host a command runs in: built with only the services that command uses. Replaces the retired
-/// System.CommandLine.Hosting <c>UseHost</c>. Shell.
+/// The generic host a command runs in: built with only the services that command uses. Shell.
 /// </summary>
 /// <remarks>
 /// The CLI's composition root: the one place outside a <c>ServiceCollectionExtensions</c> that resolves a service,

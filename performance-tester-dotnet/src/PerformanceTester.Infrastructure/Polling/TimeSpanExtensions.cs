@@ -11,8 +11,8 @@ internal static class TimeSpanExtensions
     /// Produces an infinite lazy stream that emits 0 immediately, then 1, 2, … each spaced by this
     /// interval. The delay sits <em>after</em> each yield, so it only elapses when the consumer pulls
     /// the next element — pairing with a short-circuiting terminal to stop all upstream work.
-    /// Honors cancellation before each emission and during each delay (preserving the old poll's
-    /// "throw before the first attempt on an already-cancelled token" contract).
+    /// Honors cancellation before each emission and during each delay, so an already-cancelled token throws
+    /// before the first attempt.
     /// </summary>
     public static async IAsyncEnumerable<int> Tick(
         this TimeSpan interval,

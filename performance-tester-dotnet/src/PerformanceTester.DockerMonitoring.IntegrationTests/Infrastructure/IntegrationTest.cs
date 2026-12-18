@@ -6,7 +6,7 @@ namespace PerformanceTester.DockerMonitoring.IntegrationTests.Infrastructure;
 /// <summary>
 /// Base class for Docker monitoring integration tests.
 /// Provides Docker monitoring system with real container infrastructure.
-/// Automatically handles container initialization via Phase 0 shared infrastructure.
+/// Automatically handles container initialization via the shared PerformanceTester.IntegrationTesting infrastructure.
 /// Uses primary constructor syntax (C# 12).
 /// </summary>
 /// <remarks>

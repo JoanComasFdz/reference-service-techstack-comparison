@@ -32,9 +32,9 @@ public static class ServiceCollectionExtensions
     /// This method orchestrates registration of all performance testing infrastructure:
     /// </para>
     /// <list type="bullet">
-    /// <item><description>Phase 1: Infrastructure (ServiceDiscovery, Database, RabbitMQ)</description></item>
-    /// <item><description>Phase 2: Data Collection (EventPublishing, EventConsuming, DockerMonitoring, ApiLoadTesting)</description></item>
-    /// <item><description>Phase 3: Reporting (system info, report files, chart)</description></item>
+    /// <item><description>Infrastructure (ServiceDiscovery, Database, RabbitMQ)</description></item>
+    /// <item><description>Data collection (EventPublishing, EventConsuming, DockerMonitoring, ApiLoadTesting)</description></item>
+    /// <item><description>Reporting (system info, report files, chart)</description></item>
     /// </list>
     /// <para>
     /// ProcessMonitoring uses deferred start pattern - the process ID is provided after IHost.StartAsync()
@@ -49,12 +49,12 @@ public static class ServiceCollectionExtensions
         RabbitMqContainerName rabbitMqContainerName,
         PostgresContainerName postgresContainerName)
     {
-        // Phase 1: Infrastructure
+        // Infrastructure
         services.AddInfrastructure(
             postgresConnectionString: postgresConnectionString,
             rabbitMqConnectionString: rabbitMqConnectionString);
 
-        // Phase 2: Data Collection Slices
+        // Data-collection slices
         services.AddEventPublishing(rabbitMqConnectionString);
         services.AddEventConsuming(rabbitMqConnectionString);
 
@@ -71,7 +71,7 @@ public static class ServiceCollectionExtensions
         // Monitors CPU and memory at system level (not per-process)
         services.AddSystemMonitoring();
 
-        // Phase 3: Reporting
+        // Reporting
         services.AddReporting();
 
         // Configure host options
