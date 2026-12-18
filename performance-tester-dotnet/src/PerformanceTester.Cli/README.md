@@ -2,7 +2,12 @@
 
 The `performance-tester` command line: `test` runs a performance test against one service, `compare` writes one comparison of every test run in a results folder. This README is the reference for its commands, options, configuration and exit codes.
 
-For an animated walkthrough of what happens when you type a command, how the options are parsed, how the progress line stays at the bottom while the log scrolls, and how each command ends, open [how-it-works.html](how-it-works.html) in a browser.
+<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/Cli/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
+  <img alt="The big picture of the CLI, from its how-it-works page" src="how-it-works-preview-light.webp">
+</picture></a>
+
+[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/Cli/) of what happens when you type a command, how the options are parsed, how the progress line stays at the bottom while the log scrolls, and how each command ends. Its source is [how-it-works.html](how-it-works.html).
 
 ## Usage
 
@@ -27,7 +32,7 @@ dotnet run --project src/PerformanceTester.Cli -- test --help
 | `-d, --api-duration` | `30s` | `<number><unit>`, unit `s`, `m` or `h` |
 | `-w, --api-workers` | `1` | 1–1000 |
 | `-p, --port` | `8080` | 1–65535 |
-| `-b, --database` | `defaultdb` | not empty. The default doesn't exist: always pass the service's database |
+| `-b, --database` | none: required | not empty; the service's database, as in `scripts/infrastructure/create-databases.sql`. Without it the command is rejected |
 | `-r, --results-folder` | `./test-results` | not empty; created if missing |
 | `--warmup-events` | `200` | 0–10000 |
 | `--warmup-api-calls` | `10` | 0–1000 |

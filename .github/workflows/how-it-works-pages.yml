@@ -1,0 +1,63 @@
+# Publishes the performance tester's how-it-works pages to GitHub Pages:
+# https://joancomasfdz.github.io/reference-service-techstack-comparison/
+# scripts/tools/docs/build-pages-site.sh builds the site (an index page, and each slice's page at /<Slice>/).
+#
+# Pull requests that touch the pages build the site without deploying it, so a broken build shows before merge.
+# Needs Pages enabled with "GitHub Actions" as its source (Settings > Pages > Build and deployment > Source).
+name: how-it-works-pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - performance-tester-dotnet/src/*/how-it-works.html
+      - performance-tester-dotnet/src/*/how-it-works-preview-*.webp
+      - performance-tester-dotnet/src/*/README.md # the index page shows each README's first sentence
+      - scripts/tools/docs/build-pages-site.sh
+      - .github/workflows/how-it-works-pages.yml
+  pull_request:
+    paths:
+      - performance-tester-dotnet/src/*/how-it-works.html
+      - performance-tester-dotnet/src/*/how-it-works-preview-*.webp
+      - performance-tester-dotnet/src/*/README.md
+      - scripts/tools/docs/build-pages-site.sh
+      - .github/workflows/how-it-works-pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer push waits for the running one instead of cancelling it mid-deploy.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the site
+        run: ./scripts/tools/docs/build-pages-site.sh _site
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # deploy-pages publishes the uploaded artifact (pages: write), authenticating with an OIDC token (id-token: write).
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,6 +1,6 @@
 # Python reference service
 
-Python 3.13 with FastAPI 0.168.1 on uvicorn 0.58.0, SQLAlchemy 2 over psycopg 3 for PostgreSQL, and pika 1.5.2 for RabbitMQ (versions in `requirements.txt`). The RabbitMQ consumer runs on a background thread with a pika `BlockingConnection`. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service), with one deviation.
+Python 3.13 with FastAPI 0.168.1 on uvicorn 0.58.0, SQLAlchemy 2 over psycopg 3 for PostgreSQL, and pika 1.5.2 for RabbitMQ (versions in `requirements.txt`). The RabbitMQ consumer runs on a background thread with a pika `BlockingConnection`. `GET /kpi` is a plain `def`, so FastAPI runs it in its thread pool: SQLAlchemy's calls block, and would block the event loop in an `async def`. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service), with one deviation.
 
 **Explicit commit.** A SQLAlchemy session doesn't auto-commit, so the service calls `commit()` after each insert (and `rollback()` on failure). It is the only service with an explicit transaction.
 
@@ -32,6 +32,6 @@ Python is pinned in [`.mise.toml`](../../.mise.toml); [`setup-environment.sh`](.
 ./pythonReferenceService
 ```
 
-The wrapper script activates mise, checks the packages are installed, and starts uvicorn with the process named `pythonReferenceService` (through `setproctitle`) rather than `python`. Don't start the service with `python3 main.py`.
+The wrapper script activates mise, checks the packages are installed, and starts uvicorn with the process named `pythonReferenceService` (through `setproctitle`) rather than `python`, and with its access log off, so requests are not logged, as in the other services. Don't start the service with `python3 main.py`.
 
 Port 8099, database `python_db`, queue `pythonFastAPI`.

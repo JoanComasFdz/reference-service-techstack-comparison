@@ -409,7 +409,7 @@
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>SystemMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, runs the loop (read, <code>Sampler.Decide</code>, carry out), reads files, calls the Mach host statistics or runs PowerShell, keeps the samples.</td></tr>
-  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSystemMonitoring</code>: parses the interval, asks <code>PlatformDetection</code> where to read, registers <code>SystemMonitor</code>.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSystemMonitoring()</code> and <code>AddSystemMonitoring(SamplingInterval)</code>: asks <code>PlatformDetection</code> where to read, registers <code>SystemMonitor</code>.</td></tr>
   <tr><td><code>Platform/PlatformDetection.cs</code>, <code>DetectedPlatform.cs</code></td><td><span class="pill shell">shell</span> <span class="pill data">data</span></td><td>Runs once at registration: detects the container and WSL2, finds PowerShell, chooses the source.</td></tr>
   <tr><td><code>Sampling/Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table. <code>ToMetrics</code>: a sample from a reading.</td></tr>
   <tr><td><code>Sampling/CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings of the counters.</td></tr>

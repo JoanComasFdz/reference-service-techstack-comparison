@@ -58,15 +58,10 @@ public class StatusChangedHandler {
                                    @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag,
                                    Channel channel) {
         try {
-            log.info("Received event: {} from {}", event.getType(), event.getSource());
-
             // Extract data from typed event
             String deviceId = event.getDeviceId();
             String previousStatus = event.getPreviousStatus();
             String currentStatus = event.getCurrentStatus();
-
-            log.info("Processing status change for device: {} from {} to {}",
-                    deviceId, previousStatus, currentStatus);
 
             // Save to database
             InstrumentStatus status = new InstrumentStatus(
@@ -83,8 +78,6 @@ public class StatusChangedHandler {
 
             // Manually acknowledge the message after successful processing
             channel.basicAck(deliveryTag, false);
-            log.info("Message acknowledged for device: {}", deviceId);
-
         } catch (Exception e) {
             log.error("Error processing status changed event", e);
             try {
@@ -118,9 +111,6 @@ public class StatusChangedHandler {
                     RabbitConfig.ROUTING_KEY_KPI_UPDATED,
                     kpiEvent
             );
-
-            log.info("Published KPI event for device: {}", deviceId);
-
         } catch (Exception e) {
             log.error("Error publishing KPI event", e);
         }

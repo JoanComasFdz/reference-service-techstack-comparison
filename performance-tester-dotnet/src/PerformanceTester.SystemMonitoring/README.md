@@ -2,7 +2,12 @@
 
 Samples the whole system's CPU and memory usage while the event test runs: the machine's background load, next to the service's own (ProcessMonitoring) and the containers' (DockerMonitoring).
 
-For an animated walkthrough of where the metrics come from, the sampling loop and its final samples, the CPU formula and the parsers, open [how-it-works.html](how-it-works.html) in a browser.
+<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/SystemMonitoring/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
+  <img alt="The big picture of SystemMonitoring, from its how-it-works page" src="how-it-works-preview-light.webp">
+</picture></a>
+
+[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/SystemMonitoring/) of where the metrics come from, the sampling loop and its final samples, the CPU formula and the parsers. Its source is [how-it-works.html](how-it-works.html).
 
 ## Usage
 
@@ -20,7 +25,7 @@ await host.StopAsync();                       // takes two final samples, then s
 var metrics = monitor.GetMetrics();           // IReadOnlyCollection<SystemMetrics>, oldest first
 ```
 
-`monitor.CpuCount` and `monitor.IsWsl2` describe the machine for the report. A second call to `StartMonitoringAsync` is ignored. `AddSystemMonitoring` throws `ArgumentOutOfRangeException` for an interval that isn't positive.
+`monitor.CpuCount` and `monitor.IsWsl2` describe the machine for the report. A second call to `StartMonitoringAsync` is ignored. The interval is a `SamplingInterval` (always positive): build one with `SamplingInterval.Parse(timeSpan)`, or use `SamplingInterval.Default`.
 
 ## Where the metrics come from
 
@@ -52,7 +57,7 @@ The loop is a state machine. `Starting` reads the system at once, for the CPU ba
 |---|---|
 | `SystemMonitor.cs` | Shell: the hosted service. Waits for the request, then runs the loop: observe what the state calls for (read `/proc`, read the Mach host statistics, or run the PowerShell queries), call `Sampler.Decide`, carry out the actions. |
 | `SystemMetrics.cs`, `SystemMonitorProgress.cs` | Public data: one sample, and the progress events. |
-| `ServiceCollectionExtensions.cs` | `AddSystemMonitoring(samplingInterval)`: parses the interval, asks `PlatformDetection` where to read, registers `SystemMonitor`. |
+| `ServiceCollectionExtensions.cs` | `AddSystemMonitoring()` and `AddSystemMonitoring(SamplingInterval)`: asks `PlatformDetection` where to read, registers `SystemMonitor`. |
 | `Platform/` | `PlatformDetection` (shell, at registration: detects the container and WSL2, finds PowerShell, chooses the source) and its result `DetectedPlatform`; `SystemSource` (union: `/proc`, the Windows host or the Mach host statistics), `PlatformSignals` (pure: what `/proc/version` and `/proc/1/cgroup` say). |
 | `Mach/` | `MachHost` (shell): the libSystem calls that read the Mach host statistics on macOS. |
 | `Reading/` | Pure parsers: `ProcStat` (CPU counters), `ProcMeminfo` (memory), `MachStatistics` (the CPU counters and the memory from the Mach host statistics), `WindowsQueries` (the commands and their output). Records: `CpuCounters`, `MemoryUsage`; union `CpuReading` (counters or a load). |

@@ -2,7 +2,12 @@
 
 What the test run needs around the service under test: find its process, empty its database, and empty the RabbitMQ queues. It also holds the value objects that several slices share.
 
-For an animated walkthrough of the process search, the database clearing, the queue purge and the retry, open [how-it-works.html](how-it-works.html) in a browser.
+<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/Infrastructure/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
+  <img alt="The big picture of Infrastructure, from its how-it-works page" src="how-it-works-preview-light.webp">
+</picture></a>
+
+[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/Infrastructure/) of the process search, the database clearing, the queue purge and the retry. Its source is [how-it-works.html](how-it-works.html).
 
 ## Usage
 

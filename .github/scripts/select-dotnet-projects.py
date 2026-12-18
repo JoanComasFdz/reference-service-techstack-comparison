@@ -46,7 +46,7 @@ SHARED_PROJECT_FOLDERS = (f"{SRC}/PerformanceTester.Analyzers/",)
 # They reference no project, so they add seconds.
 ALWAYS_BUILT = {f"{SRC}/PerformanceTester.Architecture.Tests/PerformanceTester.Architecture.Tests.csproj"}
 
-DOC_SUFFIXES = {".md", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".svg"}
+DOC_SUFFIXES = {".md", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 DOC_FILE_NAMES = {"how-it-works.html", "LICENSE"}
 # Files under the tester that the build never reads.
 IGNORED_UNDER_TESTER = {f"{SRC}/.gitignore"}

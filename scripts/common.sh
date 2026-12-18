@@ -397,12 +397,14 @@ delete_queue() {
 
     log_info "Deleting queue '$queue_name'"
 
-    if docker exec "$container" rabbitmqadmin -u "$user" -p "$pass" -V "$vhost" \
-        delete queue name="$queue_name" 2>/dev/null; then
+    # rabbitmqadmin 2.x (RabbitMQ 4 images) takes the queue as --name
+    local output
+    if output=$(docker exec "$container" rabbitmqadmin -u "$user" -p "$pass" -V "$vhost" --non-interactive \
+        delete queue --name "$queue_name" 2>&1); then
         log_success "Deleted queue '$queue_name'"
         return 0
     else
-        log_warn "Failed to delete queue '$queue_name' (may not exist)"
+        log_warn "Failed to delete queue '$queue_name': ${output:-no output}"
         return 1
     fi
 }

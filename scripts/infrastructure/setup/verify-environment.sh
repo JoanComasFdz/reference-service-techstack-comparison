@@ -3,9 +3,9 @@
 # Verify Environment Script
 #
 # Checks that every tool in .mise.toml is installed and runs, that the GraalVM
-# JDKs 21 and 25 (with native-image) and the Python service's packages are there,
-# on macOS that the Xcode Command Line Tools are, and that Docker and its Compose
-# v2 plugin work. Exits non-zero if a check fails.
+# JDKs 21 and 25 (with native-image), ICU (.NET; on Linux), clang (.NET Native AOT) and the Python
+# service's packages are there, on macOS that the Xcode Command Line Tools are, and that Docker and its
+# Compose v2 plugin work. Exits non-zero if a check fails.
 #
 # Usage: scripts/infrastructure/setup/verify-environment.sh
 ################################################################################
@@ -78,7 +78,8 @@ for java in 21 25; do
     check "Java $java" mise exec "java@$java" -- java -version
     check "native-image (Java $java)" mise exec "java@$java" -- native-image --version
 done
-check "Maven" mise exec -- mvn --version
+# Maven needs a JDK, and .mise.toml has no default java: run it with a GraalVM JDK, as the builds do
+check "Maven" mise exec java@25 -- mvn --version
 check "Go" mise exec -- go version
 check "Rust" mise exec -- cargo --version
 check "Bun" mise exec -- bun --version
@@ -90,8 +91,16 @@ for major in 7 8 9 10 11; do
     sdk=$(awk '{print $1}' <<<"$sdks" | grep "^${major}\." | tail -1 || true)
     if [[ -n "$sdk" ]]; then pass ".NET SDK $major: $sdk"; else fail ".NET SDK $major is not installed"; fi
 done
+# dotnet build and run abort without ICU ("Couldn't find a valid ICU package")
+# (setup-environment.sh installs it with the system prerequisites). macOS ships ICU (libicucore), and has no ldconfig.
+if [[ "$(uname -s)" != "Darwin" ]]; then
+    check "ICU (.NET globalization)" bash -c "/sbin/ldconfig -p | grep -m 1 'libicuuc\\.so'"
+fi
+# .NET Native AOT links with clang (setup-environment.sh installs it with the system prerequisites; on macOS it
+# comes with the Xcode Command Line Tools, checked below)
+check "clang (.NET Native AOT)" clang --version
 
-# The native builds' compiler and linker on macOS (on Linux: clang, or gcc, and zlib, from the system's packages)
+# The native builds' compiler, linker and SDK on macOS
 if [[ "$(uname -s)" == "Darwin" ]]; then
     check "Xcode Command Line Tools" xcode-select -p
 fi

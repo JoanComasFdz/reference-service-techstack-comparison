@@ -25,15 +25,14 @@ Defaults are in `appsettings.json`; environment variables override them (`__` se
 | `RabbitMQ__Username` | `admin` |
 | `RabbitMQ__Password` | `admin` |
 | `RabbitMQ__VirtualHost` | `/` |
+| `RabbitMQ__PrefetchCount` | `50` |
 | `Kestrel__Endpoints__Http__Url` | `http://localhost:8107` |
 
-`RabbitMQ__VirtualHost` is read by the code but not listed in `.env.example`.
-
-The prefetch count, `RabbitMQ:PrefetchCount` (50), is set in `appsettings.json`; don't change it.
+Keep the prefetch count at 50, as in every service.
 
 ## Build and run
 
-The .NET SDK is pinned in [`.mise.toml`](../../.mise.toml) and installed by [`setup-environment.sh`](../../scripts/infrastructure/setup/setup-environment.sh). Native AOT on Linux also needs `clang` and `zlib1g-dev`. From this folder:
+The .NET SDK is pinned in [`.mise.toml`](../../.mise.toml) and installed by [`setup-environment.sh`](../../scripts/infrastructure/setup/setup-environment.sh). Native AOT on Linux also needs `clang` and `zlib1g-dev`, which `setup-environment.sh` installs too. From this folder:
 
 ```bash
 dotnet publish -c Release -v quiet

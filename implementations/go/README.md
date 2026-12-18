@@ -6,7 +6,7 @@ On startup GORM's `AutoMigrate` creates the table `go_instrument_status`. It add
 
 ## Configuration
 
-Environment variables, with the defaults in `config.go`:
+Environment variables, with the defaults in `config.go` (`.env.example` lists them):
 
 | Variable | Default |
 |---|---|

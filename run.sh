@@ -6,6 +6,10 @@
 # 2. Verify installation
 # 3. Build and test every service (run-all-tests.sh builds each one in Release right before testing it)
 # 4. Generate comparison report (also run-all-tests.sh)
+#
+# Usage: ./run.sh [--mise-output summary|steps|full]
+#   --mise-output MODE   Passed to setup-environment.sh: how mise install reports progress
+#                        (default summary, one line per tool; see setup-environment.sh --help)
 
 set -euo pipefail
 
@@ -29,6 +33,19 @@ CURRENT_PHASE="Startup"
 EVENTS=20000
 DURATION="120s"
 NATIVE="--native"
+MISE_OUTPUT=summary
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --mise-output)
+            case ${2:-} in
+                summary|steps|full) MISE_OUTPUT=$2; shift 2 ;;
+                *) echo "--mise-output takes summary, steps or full"; exit 1 ;;
+            esac ;;
+        --help) sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "Unknown option: $1"; echo "Use --help for usage information"; exit 1 ;;
+    esac
+done
 
 # Generate timestamp for results folder
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
@@ -68,7 +85,7 @@ main() {
     CURRENT_PHASE="Environment Setup"
     log_section "Phase 1: $CURRENT_PHASE"
     log_info "Running setup-environment.sh in non-interactive mode..."
-    if ./scripts/infrastructure/setup/setup-environment.sh --non-interactive; then
+    if ./scripts/infrastructure/setup/setup-environment.sh --non-interactive --mise-output "$MISE_OUTPUT"; then
         log_success "Environment setup completed successfully"
     else
         log_error "Environment setup failed"
@@ -113,4 +130,4 @@ main() {
 }
 
 # Run main function
-main "$@"
+main

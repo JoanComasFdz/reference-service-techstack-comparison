@@ -49,6 +49,28 @@ public sealed class TestOptionsTests
     }
 
     [Fact]
+    public void Parse_WhenNoDatabaseIsTyped_ShouldFailSayingItIsRequired()
+    {
+        var notTyped = new Functional.Option<string>.None();
+        var typed = Settings.Defaults with { Database = notTyped };
+        Result<TestRequest, string> expected = new Result<TestRequest, string>.Failure("--database is required: the PostgreSQL database of the service under test (for example go_db)");
+
+        var request = TestOptions.Parse(Configuration, typed);
+        Assert.Equal(expected, request);
+    }
+
+    [Fact]
+    public void Parse_WhenNoDatabaseIsTypedAndAnotherOptionIsInvalid_ShouldFailWithTheInvalidOption()
+    {
+        var notTyped = new Functional.Option<string>.None();
+        var typed = Settings.Defaults with { Database = notTyped, Port = 0 };
+        Result<TestRequest, string> expected = new Result<TestRequest, string>.Failure("Port must be between 1 and 65535 (got: 0)");
+
+        var request = TestOptions.Parse(Configuration, typed);
+        Assert.Equal(expected, request);
+    }
+
+    [Fact]
     public void Parse_WhenSeveralOptionsAreInvalid_ShouldFailWithTheFirst()
     {
         var typed = Settings.Defaults with { Events = -1, Port = 0 };

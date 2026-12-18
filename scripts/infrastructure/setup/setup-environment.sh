@@ -10,6 +10,10 @@
 #
 # Usage: scripts/infrastructure/setup/setup-environment.sh [OPTIONS]
 #   --non-interactive    Skip prompts, install everything
+#   --mise-output MODE   How mise install reports progress (the log always gets all of it):
+#                          summary  one line per installed tool, tools install in parallel (default)
+#                          steps    each install step, tools install one at a time (mise --raw)
+#                          full     mise's progress block, reprinted every 3s
 #   --help               Show this help message
 ################################################################################
 
@@ -22,13 +26,19 @@ LOG_FILE="${ROOT_DIR}/logs/setup-environment.log"
 source "${ROOT_DIR}/scripts/common.sh"
 
 NON_INTERACTIVE=false
+MISE_OUTPUT=summary
 MISE_INSTALL_PATH="$HOME/.local/bin/mise"
 FAILED_INSTALLS=()
 
 while [[ $# -gt 0 ]]; do
     case $1 in
         --non-interactive) NON_INTERACTIVE=true; shift ;;
-        --help) sed -n '4,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --mise-output)
+            case ${2:-} in
+                summary|steps|full) MISE_OUTPUT=$2; shift 2 ;;
+                *) echo "--mise-output takes summary, steps or full"; exit 1 ;;
+            esac ;;
+        --help) sed -n '4,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $1"; echo "Use --help for usage information"; exit 1 ;;
     esac
 done
@@ -70,13 +80,16 @@ check_os() {
     log "Detected OS: $PRETTY_NAME"
 }
 
+# clang and zlib1g-dev: .NET Native AOT (implementations/dotnet<v>aot) links with them
+# libicu-dev: pulls in the release's libicu<NN>, which every dotnet command needs (it aborts with
+# "Couldn't find a valid ICU package" without it); the package name carries the ICU version, so name -dev
 install_prerequisites() {
     if is_macos; then
         install_macos_prerequisites
         return
     fi
     sudo apt-get update >> "$LOG_FILE" 2>&1 &&
-        sudo apt-get install -y build-essential curl wget unzip zip ca-certificates zlib1g-dev git pkg-config libssl-dev \
+        sudo apt-get install -y build-essential curl wget unzip zip ca-certificates clang zlib1g-dev libicu-dev git pkg-config libssl-dev \
             >> "$LOG_FILE" 2>&1
 }
 
@@ -123,12 +136,25 @@ install_mise() {
     eval "$(mise activate bash)"
 }
 
+# mise redraws its progress block in place only on a terminal. Its output goes through tee here
+# (and run.sh tees everything), so each redraw would print a new block: --mise-output picks
+# what reaches the console. The log always gets mise's whole output.
+run_mise_install() {
+    case $MISE_OUTPUT in
+        full) mise install 2>&1 | tee -a "$LOG_FILE" ;;
+        steps) mise install --raw 2>&1 | tee -a "$LOG_FILE" ;;
+        # sed, not grep: a run with nothing to install prints nothing, and grep would fail on it
+        summary) mise install 2>&1 | tee -a "$LOG_FILE" \
+            | sed -u -n -E '/by @jdx|✓|✗|WARN|ERROR|· installed/p' ;;
+    esac
+}
+
 # Every tool .mise.toml lists
 install_mise_tools() {
     cd "$ROOT_DIR" || return 1
     mise trust "$ROOT_DIR" >> "$LOG_FILE" 2>&1 || return 1
     log_info "Running mise install (10-15 minutes on a fresh machine)..."
-    if ! mise install 2>&1 | tee -a "$LOG_FILE"; then
+    if ! run_mise_install; then
         log_error "Missing tools:"
         mise ls --missing 2>&1 | tee -a "$LOG_FILE"
         return 1

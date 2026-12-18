@@ -13,7 +13,7 @@ internal sealed record TestOptionValues(
     string ApiDuration,
     int ApiWorkers,
     int Port,
-    string Database,
+    Option<string> Database,
     string ResultsFolder,
     int WarmupEvents,
     int WarmupApiCalls,

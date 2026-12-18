@@ -2,7 +2,12 @@
 
 Publishes `instrument.status.changed` CloudEvents to RabbitMQ as fast as the broker accepts them. These are the events every reference service consumes during the event test.
 
-For an animated walkthrough of the connection, one publish run with its pipelined batches, the event builder, the throughput formula and the connection-string masking, open [how-it-works.html](how-it-works.html) in a browser.
+<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/EventPublishing/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
+  <img alt="The big picture of EventPublishing, from its how-it-works page" src="how-it-works-preview-light.webp">
+</picture></a>
+
+[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/EventPublishing/) of the connection, one publish run with its pipelined batches, the event builder, the throughput formula and the connection-string masking. Its source is [how-it-works.html](how-it-works.html).
 
 ## Usage
 
@@ -36,7 +41,7 @@ await publisher.DisconnectAsync(ct);
 
 | Path | Role |
 |---|---|
-| `EventPublisher.cs` | Shell: holds the connection, opens and closes it, and publishes. Draws the random device, status change, event ID and time, then hands them to the pure event builder. |
+| `EventPublisher.cs` | Shell: holds the connection, opens and closes it, and publishes. Draws the random device, status change, event ID and time, then hands them to the pure event builder. Its constant `EventType` (`instrument.status.changed`) is what the test report records. |
 | `PublishMetrics.cs` | Public data: how a publish run went. |
 | `ServiceCollectionExtensions.cs` | `AddEventPublishing(connectionString)`. |
 | `CloudEvents/` | `InstrumentStatusChangedEvent` (pure: builds and serializes the event), `StatusChanges` (the devices and status changes to pick from), `InstrumentStatus` (union) and `StatusTransition` (record). |

@@ -5,7 +5,7 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import org.jboss.logging.Logger;
+import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * REST endpoint for retrieving instrument status KPI data.
@@ -15,8 +15,6 @@ import org.jboss.logging.Logger;
  */
 @Path("/kpi")
 public class KpiEndpoint {
-
-    private static final Logger LOG = Logger.getLogger(KpiEndpoint.class);
 
     @Inject
     InstrumentStatusRepository repository;
@@ -28,14 +26,15 @@ public class KpiEndpoint {
      * processed and stored in the database. The status information includes
      * device ID, previous status, current status, and timestamp.
      *
-     * @return the most recent InstrumentStatus as JSON, or null if no records exist
+     * @return the most recent InstrumentStatus as JSON, or 404 Not Found if no records exist
      */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    public InstrumentStatus getLatestKpi() {
-        LOG.info("GET /kpi - Fetching latest instrument status");
+    public RestResponse<InstrumentStatus> getLatestKpi() {
         InstrumentStatus status = repository.findLatest();
-        LOG.info("Returning latest instrument status record");
-        return status;
+        if (status == null) {
+            return RestResponse.notFound();
+        }
+        return RestResponse.ok(status);
     }
 }

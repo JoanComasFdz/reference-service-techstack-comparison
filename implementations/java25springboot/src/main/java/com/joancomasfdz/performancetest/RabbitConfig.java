@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Configuration;
 public class RabbitConfig {
 
     public static final String EXCHANGE_NAME = "referenceservice.comparison";
-    public static final String QUEUE_NAME = "javaSB";
+    public static final String QUEUE_NAME = "javaSB25";
     public static final String ROUTING_KEY_STATUS_CHANGED = "instrument.status.changed";
     public static final String ROUTING_KEY_KPI_UPDATED = "instrumentstatus.kpi.updated";
 

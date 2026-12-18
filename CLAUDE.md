@@ -10,7 +10,7 @@
 - Benchmark one running service, from `performance-tester-dotnet/`: `dotnet run --project src/PerformanceTester.Cli -- test --port 8094 --database go_db --events 1000 --api-duration 30s`
 - Compare results: `dotnet run --project src/PerformanceTester.Cli -- compare --folder <results folder>` (from `performance-tester-dotnet/`; writes `test-report-<timestamp>-summary.md` into that folder).
 - Remove build artifacts: `./scripts/tools/build/clean-binaries.sh`
-- Query a service by hand: `curl http://localhost:8094/kpi` (nothing to return until it has stored an event: some services answer 404, others an empty 200).
+- Query a service by hand: `curl http://localhost:8094/kpi` (404 until it has stored an event).
 
 ## Conventions
 
@@ -19,7 +19,7 @@
 
 ## Gotchas
 
-- Always pass `--database` to the tester's `test` command: its default, `defaultdb`, doesn't exist. Each service's database is listed in `scripts/infrastructure/create-databases.sql` (Quarkus: `java21quarkus_db`, not `java21quarkusgraal_db`).
+- The tester's `test` command requires `--database`, the service's database, as listed in `scripts/infrastructure/create-databases.sql` (Quarkus: `java21quarkus_db`, not `java21quarkusgraal_db`).
 - Run Maven through the matching JDK, `mise exec java@21 -- mvn ...` or `java@25`: the `java` on PATH is not GraalVM, and a Java 21 service built with Java 25 fails ("Java 25 (69) is not supported by Byte Buddy").
 - A Java service needs its events library installed first, with the same JDK: `mise exec java@21 -- mvn -q clean install` in `implementations/java21.events` (and `java25.events` for Java 25). The .NET events libraries build through their `ProjectReference`.
 - `run.sh`, `setup-environment.sh` and `uninstall-environment.sh` install or remove tools and edit `~/.bashrc` / `~/.zshrc`; ask before running them.

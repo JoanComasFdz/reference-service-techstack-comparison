@@ -16,22 +16,9 @@ pub async fn handle_status_changed_event(
     // Parse the incoming CloudEvents v1.0 event
     let event: InstrumentStatusChangedEvent = serde_json::from_str(event_json)?;
 
-    log::info!(
-        "Received event: {event_type} from {source}",
-        event_type = event.event_type,
-        source = event.source
-    );
-
     let device_id = event.get_device_id();
     let previous_status = event.get_previous_status();
     let current_status = event.get_current_status();
-
-    log::info!(
-        "Processing status change for device: {device_id} from {previous_status} to {current_status}",
-        device_id = device_id,
-        previous_status = previous_status,
-        current_status = current_status
-    );
 
     // Save instrument status to database using SeaORM
     save_instrument_status(db, device_id, previous_status, current_status).await?;
@@ -56,8 +43,6 @@ async fn publish_kpi_event(channel: &Channel, device_id: &str, current_status: &
 
     // Publish to RabbitMQ
     publish_message(channel, ROUTING_KEY_KPI_UPDATED, &kpi_event_json).await?;
-
-    log::info!("Published KPI event for device: {device_id}");
 
     Ok(())
 }

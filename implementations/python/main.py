@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 import pika
 
 from models import InstrumentStatus, init_db, SessionLocal
@@ -171,7 +171,8 @@ def process_message(ch: Any, method: Any, properties: Any, body: bytes) -> None:
         current_status = data.get('currentStatus', '')
 
         # Save to database
-        save_instrument_status(device_id, previous_status, current_status)
+        status_id = save_instrument_status(device_id, previous_status, current_status)
+        logger.info(f"Saved instrument status to database with ID: {status_id}")
 
         # Publish KPI event
         publish_kpi_event(device_id, current_status)
@@ -245,31 +246,29 @@ def start_rabbitmq_consumer() -> None:
 
 
 @app.get("/kpi")
-async def get_kpi() -> dict[str, Any]:
-    """Get the latest instrument status from database using SQLAlchemy"""
+def get_kpi() -> dict[str, Any]:
+    """Get the latest instrument status from database using SQLAlchemy.
+
+    A plain def: SQLAlchemy's calls block, so FastAPI runs it in its thread pool instead of on the event loop.
+    """
     with SessionLocal() as db:
-        try:
-            # Query latest status
-            status = db.query(InstrumentStatus).order_by(
-                InstrumentStatus.timestamp.desc()
-            ).first()
+        status = db.query(InstrumentStatus).order_by(
+            InstrumentStatus.timestamp.desc()
+        ).first()
 
-            if status:
-                return {
-                    'id': status.id,
-                    'deviceId': status.device_id,
-                    'previousStatus': status.previous_status,
-                    'currentStatus': status.current_status,
-                    'timestamp': status.timestamp.isoformat()
-                }
-            else:
-                return {}
+        if status is None:
+            raise HTTPException(status_code=404)
 
-        except Exception as e:
-            logger.error(f"Error retrieving KPI: {e}")
-            return {}
+        return {
+            'id': status.id,
+            'deviceId': status.device_id,
+            'previousStatus': status.previous_status,
+            'currentStatus': status.current_status,
+            'timestamp': status.timestamp.isoformat()
+        }
 
 
 if __name__ == "__main__":
     SERVER_PORT = int(os.getenv('SERVER_PORT', '8099'))
-    uvicorn.run(app, host="0.0.0.0", port=SERVER_PORT)
+    # No access log: like the other services, requests are not logged
+    uvicorn.run(app, host="0.0.0.0", port=SERVER_PORT, access_log=False)

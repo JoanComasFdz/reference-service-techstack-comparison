@@ -91,6 +91,8 @@ _ReSharper*/
 
 # Java / Maven
 target/
+# Contents of an unpacked Spring Boot JAR (jar xf), never source
+BOOT-INF/
 *.class
 *.jar
 *.war
@@ -174,3 +176,6 @@ shell_config_backup_*/
 # Claude Code personal settings and instructions
 .claude/settings.local.json
 CLAUDE.local.md
+
+# GitHub Pages site built by scripts/tools/docs/build-pages-site.sh
+_site/

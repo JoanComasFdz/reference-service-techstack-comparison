@@ -4,8 +4,6 @@ Spring Boot 3.5.16 on the JVM (Java 21): Spring Web, Spring Data JPA (Hibernate)
 
 On startup Hibernate (`ddl-auto: update`) creates the table `java21springboot_instrument_status`. It adds missing columns but doesn't change or drop existing ones.
 
-The queue is named `javaSB`, the same as [`java25springboot`](../java25springboot)'s: don't run both at the same time.
-
 ## Configuration
 
 Environment variables, with the defaults in `src/main/resources/application.yml` (`.env.example` lists them):

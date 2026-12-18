@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
 using PerformanceTester.IntegrationTesting.Logging;
+using PerformanceTester.SystemMonitoring.ValueObjects;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.SystemMonitoring.IntegrationTests.Infrastructure;
@@ -31,7 +33,10 @@ public sealed class SystemMonitoringFacade : IAsyncDisposable, IDisposable
             builder.Logging.SetMinimumLevel(LogLevel.Debug);
         }
 
-        builder.Services.AddSystemMonitoring(samplingInterval);
+        var interval = samplingInterval is { } value
+            ? SamplingInterval.Parse(value).OrThrow()
+            : SamplingInterval.Default;
+        builder.Services.AddSystemMonitoring(interval);
 
         builder.Services.Configure<HostOptions>(options =>
         {
