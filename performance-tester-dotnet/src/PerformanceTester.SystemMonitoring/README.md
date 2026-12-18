@@ -20,7 +20,7 @@ await host.StopAsync();                       // takes two final samples, then s
 var metrics = monitor.GetMetrics();           // IReadOnlyCollection<SystemMetrics>, oldest first
 ```
 
-`monitor.CpuCount` and `monitor.IsWsl2` describe the machine for the report. A second call to `StartMonitoringAsync` is ignored. `AddSystemMonitoring` throws `ArgumentOutOfRangeException` for an interval that isn't positive.
+`monitor.CpuCount` and `monitor.IsWsl2` describe the machine for the report. A second call to `StartMonitoringAsync` is ignored. The interval is a `SamplingInterval` (always positive): build one with `SamplingInterval.Parse(timeSpan)`, or use `SamplingInterval.Default`.
 
 ## Where the metrics come from
 
@@ -50,7 +50,7 @@ The loop is a state machine. `Starting` reads the system at once, for the CPU ba
 |---|---|
 | `SystemMonitor.cs` | Shell: the hosted service. Waits for the request, then runs the loop: observe what the state calls for (read `/proc`, or run the PowerShell queries), call `Sampler.Decide`, carry out the actions. |
 | `SystemMetrics.cs`, `SystemMonitorProgress.cs` | Public data: one sample, and the progress events. |
-| `ServiceCollectionExtensions.cs` | `AddSystemMonitoring(samplingInterval)`: parses the interval, asks `PlatformDetection` where to read, registers `SystemMonitor`. |
+| `ServiceCollectionExtensions.cs` | `AddSystemMonitoring()` and `AddSystemMonitoring(SamplingInterval)`: asks `PlatformDetection` where to read, registers `SystemMonitor`. |
 | `Platform/` | `PlatformDetection` (shell, at registration: detects the container and WSL2, finds PowerShell, chooses the source) and its result `DetectedPlatform`; `SystemSource` (union: `/proc` or the Windows host), `PlatformSignals` (pure: what `/proc/version` and `/proc/1/cgroup` say). |
 | `Reading/` | Pure parsers: `ProcStat` (CPU counters), `ProcMeminfo` (memory), `WindowsQueries` (the commands and their output). Records: `CpuCounters`, `MemoryUsage`; union `CpuReading` (counters or a load). |
 | `Sampling/` | The sampler state machine. `Sampler` (pure: the whole decision table) and `CpuUsage` (pure: the CPU formula); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions. |

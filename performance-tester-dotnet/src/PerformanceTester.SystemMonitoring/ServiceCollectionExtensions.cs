@@ -11,28 +11,31 @@ namespace PerformanceTester.SystemMonitoring;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
+    /// Registers <see cref="SystemMonitor"/>, sampling every <see cref="SamplingInterval.Default"/> (500 ms).
+    /// </summary>
+    /// <inheritdoc cref="AddSystemMonitoring(IServiceCollection, SamplingInterval)"/>
+    public static IServiceCollection AddSystemMonitoring(this IServiceCollection services) =>
+        services.AddSystemMonitoring(SamplingInterval.Default);
+
+    /// <summary>
     /// Registers <see cref="SystemMonitor"/> as a singleton and as a hosted service. It starts with the host and waits
     /// for <see cref="SystemMonitor.StartMonitoringAsync"/>.
     /// </summary>
     /// <param name="services">Service collection.</param>
-    /// <param name="samplingInterval">The time between samples; 500 ms when not given.</param>
+    /// <param name="samplingInterval">Time between samples.</param>
     /// <returns>The service collection, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">When <paramref name="samplingInterval"/> isn't positive.</exception>
     /// <remarks>
     /// Where the metrics come from is decided here, once, by <see cref="PlatformDetection.Detect"/>.
     /// </remarks>
-    public static IServiceCollection AddSystemMonitoring(this IServiceCollection services, TimeSpan? samplingInterval = null)
+    public static IServiceCollection AddSystemMonitoring(
+        this IServiceCollection services,
+        SamplingInterval samplingInterval)
     {
-        var interval = samplingInterval is { } given
-            ? SamplingInterval.Parse(given).Match(
-                success => success.Value,
-                failure => throw new ArgumentOutOfRangeException(nameof(samplingInterval), given, failure.Error))
-            : SamplingInterval.Default;
         var platform = PlatformDetection.Detect();
         services.AddSingleton(sp =>
         {
             var logger = sp.GetRequiredService<ILogger<SystemMonitor>>();
-            return new SystemMonitor(platform.Source, platform.IsWsl2, interval, logger);
+            return new SystemMonitor(platform.Source, platform.IsWsl2, samplingInterval, logger);
         });
         services.AddHostedService(sp => sp.GetRequiredService<SystemMonitor>());
 
