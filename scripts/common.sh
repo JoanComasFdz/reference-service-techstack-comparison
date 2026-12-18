@@ -150,6 +150,23 @@ detect_java_versions() {
     fi
 }
 
+# GraalVM for JDK 25 has no build for Intel Macs (install-graalvm.sh installs only JDK 21 there): the Java 25
+# services are skipped on them, not failed. The devcontainer (linux-x64) runs them.
+java25_unavailable() {
+    [[ "$(uname -s)-$(uname -m)" == "Darwin-x86_64" ]]
+}
+
+# A warning banner, at the start of a script that would build or check Java 25, when java25_unavailable
+warn_java25_unavailable() {
+    if java25_unavailable; then
+        echo ""
+        log_warn "⚠️  ⚠️  ⚠️  Intel Mac: the Java 25 services are SKIPPED on this machine"
+        log_warn "⚠️  GraalVM for JDK 25 has no build for Intel Macs, so Quarkus GraalVM, Spring Boot and"
+        log_warn "⚠️  Spring Boot GraalVM for Java 25 can't run here. To run them, use the devcontainer."
+        echo ""
+    fi
+}
+
 ################################################################################
 # Shell Configuration Functions
 ################################################################################

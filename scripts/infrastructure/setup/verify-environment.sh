@@ -45,6 +45,7 @@ check() {
 }
 
 echo -e "${BLUE}mise Environment Verification${NC}"
+warn_java25_unavailable
 
 # mise itself, and every tool .mise.toml asks for
 if ! command_exists mise && [[ -x "$HOME/.local/bin/mise" ]]; then
@@ -66,12 +67,12 @@ fi
 # One smoke check per tool, run through mise so the versions are .mise.toml's
 # The GraalVM JDKs are not in [tools] (install-graalvm.sh installs them): without one, mise exec would run the system java
 for java in 21 25; do
+    if [[ "$java" == 25 ]] && java25_unavailable; then
+        echo -e "${YELLOW}⚠${NC} GraalVM JDK 25: skipped, it has no build for Intel Macs (the Java 25 services are skipped)"
+        continue
+    fi
     if ! mise where "java@$java" &>/dev/null; then
-        if [[ "$java" == 25 && "$(uname -s)-$(uname -m)" == "Darwin-x86_64" ]]; then
-            fail "GraalVM JDK 25 has no build for Intel Macs: the Java 25 services can't run here"
-        else
-            fail "GraalVM JDK $java is not installed (run: scripts/infrastructure/setup/install-graalvm.sh)"
-        fi
+        fail "GraalVM JDK $java is not installed (run: scripts/infrastructure/setup/install-graalvm.sh)"
         continue
     fi
     check "Java $java" mise exec "java@$java" -- java -version

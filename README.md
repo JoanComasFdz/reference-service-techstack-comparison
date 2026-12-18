@@ -82,7 +82,7 @@ dotnet run --project src/PerformanceTester.Cli -- test --port 8094 --database go
 
 On macOS, outside a container:
 
-- GraalVM for JDK 25 has no build for Intel Macs: there the Java 25 services can't run, and `run-all-tests.sh` reports them as failed.
+- GraalVM for JDK 25 has no build for Intel Macs: there the three Java 25 services are skipped, with a warning at the start and the end of `run-all-tests.sh`, `test-all-builds.sh` and `verify-environment.sh`. The devcontainer runs them.
 - The tester measures the machine through the Mach host statistics instead of `/proc`, and the reports list no disks. PostgreSQL and RabbitMQ run in Docker Desktop's virtual machine, so their container metrics are that machine's, as on Windows.
 
 For official, comparable results and how to submit them, see [results/README.md](results/README.md).

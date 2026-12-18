@@ -28,6 +28,7 @@ GRAAL_MODE="jar"  # Default to jar for quick testing; use --native for native ex
 MAX_SERVICE_STARTUP_WAIT=90  # Maximum time (in seconds) to wait for a service to answer HTTP
 RESULTS_FOLDER=""  # Set after argument parsing
 FAILED_SERVICES=()  # Services that failed to build or test; the run goes on and exits non-zero at the end
+SKIPPED_SERVICES=()  # Services this machine can't run (java25_unavailable): listed at the end, not a failure
 
 DOTNET_TESTER_DIR="$ROOT_DIR/performance-tester-dotnet/src/PerformanceTester.Cli"
 DOTNET_TESTER_BIN="$DOTNET_TESTER_DIR/bin/Release/net11.0/performance-tester"
@@ -326,12 +327,15 @@ test_java_version() {
     local version=$2
     local quarkus_port=$3 springboot_port=$4 springboot_graal_port=$5
 
+    if [[ "$java" == 25 ]] && java25_unavailable; then
+        log_section "Skipping the Java 25 services"
+        log_warn "⚠️  GraalVM for JDK 25 has no build for Intel Macs: Java 25 Quarkus GraalVM, Spring Boot and Spring Boot GraalVM are skipped"
+        SKIPPED_SERVICES+=("Java 25 services (GraalVM for JDK 25 has no build for Intel Macs)")
+        return 0
+    fi
+
     if [ -z "$version" ]; then
-        if [[ "$java" == 25 && "$(uname -s)-$(uname -m)" == "Darwin-x86_64" ]]; then
-            log_error "Java 25 not found in mise: GraalVM for JDK 25 has no build for Intel Macs"
-        else
-            log_error "Java $java not found in mise: run ./scripts/infrastructure/setup/install-graalvm.sh"
-        fi
+        log_error "Java $java not found in mise: run ./scripts/infrastructure/setup/install-graalvm.sh"
         FAILED_SERVICES+=("Java $java services (Java $java not installed)")
         return 0
     fi
@@ -390,6 +394,7 @@ main() {
     detect_container_environment
 
     log_section "Performance Test - Automated Test Suite"
+    warn_java25_unavailable
     log_info "Test Configuration:"
     log_info "  Events: $NUM_EVENTS"
     log_info "  API Duration: $API_DURATION"
@@ -444,6 +449,13 @@ main() {
     else
         log_warn "Failed to generate comparison report"
         log_info "You can manually run: \"$DOTNET_TESTER_BIN\" compare --folder \"$RESULTS_FOLDER\""
+    fi
+
+    if [ ${#SKIPPED_SERVICES[@]} -gt 0 ]; then
+        local skipped
+        for skipped in "${SKIPPED_SERVICES[@]}"; do
+            log_warn "⚠️  Skipped on this machine: $skipped"
+        done
     fi
 
     if [ ${#FAILED_SERVICES[@]} -gt 0 ]; then

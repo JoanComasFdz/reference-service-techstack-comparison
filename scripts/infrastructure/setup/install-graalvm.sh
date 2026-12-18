@@ -151,7 +151,7 @@ main() {
 
     # Install GraalVM for JDK 25. Its Community builds stop supporting Intel Macs: there is no macos-x64 one.
     if [[ "$platform" == "macos-x64" ]]; then
-        log_warn "GraalVM for JDK 25 has no build for Intel Macs (macos-x64): the Java 25 services can't run here"
+        log_warn "⚠️  GraalVM for JDK 25 has no build for Intel Macs (macos-x64): not installed, the Java 25 services are skipped"
     elif ! install_graalvm "$GRAALVM_25_VERSION" "$(graalvm_url "$GRAALVM_25_VERSION" "$platform")"; then
         log_error "Failed to install GraalVM JDK 25"
         exit 1
