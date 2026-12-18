@@ -15,6 +15,3 @@ public sealed class ConfigurationTable
         return Task.FromResult(new ConfigurationTableSnapshot(settings));
     }
 }
-
-/// <summary>The settings as shown, each read as the option it shows.</summary>
-public sealed record ConfigurationTableSnapshot(IReadOnlyList<Option> Settings);

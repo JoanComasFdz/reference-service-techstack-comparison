@@ -6,14 +6,6 @@ using Xunit.Abstractions;
 namespace PerformanceTester.Orchestration.IntegrationTests;
 
 /// <summary>
-/// Collection definition to disable parallel execution for multiple workers tests.
-/// Required because tests share the ConfigurableReferenceService HTTP listener
-/// and each test uses different ports that need cleanup.
-/// </summary>
-[CollectionDefinition("MultipleWorkersTests", DisableParallelization = true)]
-public class MultipleWorkersTestsCollection { }
-
-/// <summary>
 /// Integration tests for API load testing with multiple concurrent workers.
 /// Tests verify that worker count configuration affects API throughput.
 /// </summary>

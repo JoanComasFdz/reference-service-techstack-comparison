@@ -5,13 +5,6 @@ using Xunit.Abstractions;
 namespace PerformanceTester.Orchestration.IntegrationTests;
 
 /// <summary>
-/// Collection definition to disable parallel execution for warmup failure tests.
-/// Required because tests share the ConfigurableReferenceService HTTP listener.
-/// </summary>
-[CollectionDefinition("WarmupFailureTests", DisableParallelization = true)]
-public class WarmupFailureTestsCollection { }
-
-/// <summary>
 /// Integration tests for warmup phase failure scenarios.
 /// Tests validate that the orchestrator properly handles various warmup failure modes:
 /// - Consumer timeout (no warmup events received)

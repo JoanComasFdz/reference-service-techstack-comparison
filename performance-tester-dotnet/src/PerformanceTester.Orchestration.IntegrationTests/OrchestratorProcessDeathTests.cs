@@ -7,13 +7,6 @@ using Xunit.Abstractions;
 namespace PerformanceTester.Orchestration.IntegrationTests;
 
 /// <summary>
-/// Collection definition to disable parallel execution for process death tests.
-/// Required because tests share the ConfigurableReferenceService and port bindings.
-/// </summary>
-[CollectionDefinition("ProcessDeathTests", DisableParallelization = true)]
-public class ProcessDeathTestsCollection { }
-
-/// <summary>
 /// Integration tests for process death scenarios.
 /// Tests the orchestrator's behavior when the service under test terminates unexpectedly
 /// during different phases of the test workflow.

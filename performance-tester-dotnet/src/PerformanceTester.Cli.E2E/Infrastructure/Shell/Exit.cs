@@ -9,5 +9,3 @@ public sealed class Exit
 
     public Task<ExitSnapshot> ReadAsync() => Task.FromResult(new ExitSnapshot(ExitStatus.Read(_run().ExitCode)));
 }
-
-public sealed record ExitSnapshot(ExitStatus Status);
