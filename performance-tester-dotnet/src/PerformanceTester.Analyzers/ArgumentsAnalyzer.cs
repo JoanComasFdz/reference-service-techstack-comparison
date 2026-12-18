@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -8,15 +9,19 @@ using PerformanceTester.Analyzers.Arguments;
 namespace PerformanceTester.Analyzers;
 
 /// <summary>
-/// Reports an argument that builds or computes something (PT0001): an object creation, a call's result,
-/// or a collection built inline. See the Arguments rule in docs/coding-guidelines/project-rules.md.
+/// Reports an argument that builds or computes something (PT0001). See the Arguments rule in
+/// docs/coding-guidelines/project-rules.md.
 /// <para>
-/// Shell: the compiler calls it for every argument; <see cref="ArgumentShapes"/> decides, this class reports.
+/// Shell: the compiler calls it for every argument; it reads whether the project is a test project
+/// (<c>build_property.IsTestProject</c>, made visible by src/Directory.Build.props), <see cref="ArgumentShapes"/>
+/// decides, and this class reports.
 /// </para>
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ArgumentsAnalyzer : DiagnosticAnalyzer
 {
+    private const string IsTestProjectKey = "build_property.IsTestProject";
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(ArgumentsRule.Descriptor);
 
     public override void Initialize(AnalysisContext context)
@@ -29,7 +34,11 @@ public sealed class ArgumentsAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeArgument(SyntaxNodeAnalysisContext context)
     {
         var argument = (ArgumentSyntax)context.Node;
-        var shape = ArgumentShapes.Classify(argument);
+        var options = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
+        options.TryGetValue(IsTestProjectKey, out var isTestProject);
+        var shape = string.Equals(isTestProject, "true", StringComparison.OrdinalIgnoreCase)
+            ? ArgumentShapes.ClassifyInTests(argument)
+            : ArgumentShapes.ClassifyInProduction(argument);
         if (shape == ArgumentShape.Allowed)
         {
             return;

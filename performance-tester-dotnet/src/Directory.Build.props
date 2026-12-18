@@ -27,6 +27,8 @@
     at the severity .editorconfig gives it. The project reference also makes it build first.
   -->
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'PerformanceTester.Analyzers'">
+    <!-- PT0001 lets test projects pass chains and conditions to Assert; it reads IsTestProject to tell them apart. -->
+    <CompilerVisibleProperty Include="IsTestProject" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)PerformanceTester.Analyzers/PerformanceTester.Analyzers.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />

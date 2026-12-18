@@ -18,6 +18,6 @@ internal static class ArgumentsRule
         category: "Readability",
         defaultSeverity: DiagnosticSeverity.Info,
         isEnabledByDefault: true,
-        description: "Code reads top to bottom. An argument that is an object creation, a call's result or a collection built inline has to be read from the inside out, so it gets its own line first, into a named value. Lambdas, simple expressions (variables, member access, literals, [], operators, nameof, typeof, default, string interpolation) and attribute arguments are allowed.",
+        description: "Code reads top to bottom. An argument that is an object creation, a call's result (a chain too), a call under an operator, a collection built inline or a value that changes on every read has to be read from the inside out, so it gets its own line first, into a named value. Lambdas, simple expressions, text for people, TimeSpan.From… with literals, a short lambda calling one member of its parameter, and in test projects chains and conditions passed to Assert are allowed.",
         helpLinkUri: HelpLink);
 }

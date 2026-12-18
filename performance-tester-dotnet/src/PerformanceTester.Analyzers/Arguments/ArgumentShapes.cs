@@ -6,22 +6,47 @@ namespace PerformanceTester.Analyzers.Arguments;
 
 /// <summary>
 /// Pure: decides from the syntax alone whether an argument breaks the Arguments rule.
+/// The rule covers the arguments of a call, of <c>new</c> (also target-typed) and of a <c>base(…)</c> or
+/// <c>this(…)</c> initialiser, including a record's primary constructor base. Not indexers, not attributes.
 /// </summary>
 internal static class ArgumentShapes
 {
     /// <summary>
-    /// The shape of <paramref name="argument"/>, or <see cref="ArgumentShape.Allowed"/> when the rule doesn't apply:
-    /// the rule covers the arguments of a call, of <c>new</c> (also target-typed) and of a <c>base(…)</c> or
-    /// <c>this(…)</c> initialiser, including a record's primary constructor base. Not indexers, not attributes.
+    /// The shape of <paramref name="argument"/> in production code, or <see cref="ArgumentShape.Allowed"/>.
     /// </summary>
-    public static ArgumentShape Classify(ArgumentSyntax argument)
+    public static ArgumentShape ClassifyInProduction(ArgumentSyntax argument)
     {
         if (!IsChecked(argument))
         {
             return ArgumentShape.Allowed;
         }
 
+        if (ImpureValues.Hide(argument.Expression))
+        {
+            return ArgumentShape.ImpureValue;
+        }
+
+        if (Builders.Enclose(argument))
+        {
+            return ArgumentShape.Allowed;
+        }
+
         return ClassifyExpression(argument.Expression);
+    }
+
+    /// <summary>
+    /// The shape of <paramref name="argument"/> in a test project (<c>IsTestProject</c>): as in production, except
+    /// what <see cref="Asserts"/> lets through in the arguments of <c>Assert.*</c>.
+    /// </summary>
+    public static ArgumentShape ClassifyInTests(ArgumentSyntax argument)
+    {
+        var shape = ClassifyInProduction(argument);
+        if (Asserts.Allow(argument, shape))
+        {
+            return ArgumentShape.Allowed;
+        }
+
+        return shape;
     }
 
     /// <summary>
@@ -32,7 +57,10 @@ internal static class ArgumentShapes
         {
             ArgumentShape.ObjectCreation => "an object creation",
             ArgumentShape.CallResult => "a call's result",
+            ArgumentShape.Chain => "a chain of calls",
+            ArgumentShape.CallUnderOperator => "an operator over a call's result",
             ArgumentShape.Collection => "a collection built inline",
+            ArgumentShape.ImpureValue => "built from a value that changes on every read (a new Guid, the clock, a random number)",
             _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, "An allowed argument has no description."),
         };
 
@@ -46,8 +74,8 @@ internal static class ArgumentShapes
         };
 
     /// <summary>
-    /// Looks through parentheses, <c>!</c> and <c>await</c>, and down a member access to the value it reads from,
-    /// so <c>(Foo())</c>, <c>await FooAsync()</c> and <c>Foo().Value</c> are a call's result like <c>Foo()</c>.
+    /// Looks through parentheses, <c>!</c> and <c>await</c>, so <c>(Foo())</c> and <c>await FooAsync()</c> are a call's
+    /// result like <c>Foo()</c>.
     /// </summary>
     private static ArgumentShape ClassifyExpression(ExpressionSyntax expression) =>
         expression switch
@@ -55,50 +83,50 @@ internal static class ArgumentShapes
             ParenthesizedExpressionSyntax parenthesized => ClassifyExpression(parenthesized.Expression),
             PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression } suppressed => ClassifyExpression(suppressed.Operand),
             AwaitExpressionSyntax awaited => ClassifyExpression(awaited.Expression),
-            MemberAccessExpressionSyntax memberAccess => ClassifyExpression(memberAccess.Expression),
-            ElementAccessExpressionSyntax elementAccess => ClassifyExpression(elementAccess.Expression),
-            ConditionalAccessExpressionSyntax conditionalAccess => ClassifyConditionalAccess(conditionalAccess),
-            InvocationExpressionSyntax invocation when IsNameOf(invocation) => ArgumentShape.Allowed,
-            InvocationExpressionSyntax => ArgumentShape.CallResult,
+            InvocationExpressionSyntax invocation => ClassifyCall(invocation),
+            MemberAccessExpressionSyntax or ElementAccessExpressionSyntax or ConditionalAccessExpressionSyntax => ClassifyRead(expression),
             BaseObjectCreationExpressionSyntax or AnonymousObjectCreationExpressionSyntax => ArgumentShape.ObjectCreation,
             CollectionExpressionSyntax collection when collection.Elements.Count > 0 => ArgumentShape.Collection,
             ArrayCreationExpressionSyntax { Initializer: null } => ArgumentShape.Collection,
             ArrayCreationExpressionSyntax array when array.Initializer.Expressions.Count > 0 => ArgumentShape.Collection,
             ImplicitArrayCreationExpressionSyntax => ArgumentShape.Collection,
+            _ when Operators.IsText(expression) => ArgumentShape.Allowed,
+            _ when Operators.IsOperator(expression) && Operators.HaveCallBeneath(expression) => ArgumentShape.CallUnderOperator,
             _ => ArgumentShape.Allowed,
         };
 
-    /// <summary>
-    /// <c>a?.B()</c> is a call's result, and so is <c>Foo()?.B</c>; <c>a?.B</c> is a member access.
-    /// </summary>
-    private static ArgumentShape ClassifyConditionalAccess(ConditionalAccessExpressionSyntax conditionalAccess)
+    private static ArgumentShape ClassifyCall(InvocationExpressionSyntax invocation)
     {
-        var receiver = ClassifyExpression(conditionalAccess.Expression);
-        if (receiver != ArgumentShape.Allowed)
+        if (Spines.IsNameOf(invocation) || Durations.IsLiteral(invocation) || ShortLambdas.CallsSimpleMember(invocation))
         {
-            return receiver;
+            return ArgumentShape.Allowed;
         }
 
-        return ClassifyBinding(conditionalAccess.WhenNotNull);
+        return CallsToShape(invocation);
     }
 
     /// <summary>
-    /// The part after <c>?.</c>: a call anywhere in it makes the whole a call's result.
+    /// A member or element read: from a call's result (<c>Foo().Value</c>, <c>a?.B()</c>) it is that call's shape;
+    /// from a construction or a collection (<c>new X().Y</c>), that one's; otherwise a simple member access.
     /// </summary>
-    private static ArgumentShape ClassifyBinding(ExpressionSyntax binding) =>
-        binding switch
+    private static ArgumentShape ClassifyRead(ExpressionSyntax read)
+    {
+        var spine = Spines.Of(read);
+        var root = spine[spine.Count - 1];
+        var calls = Spines.CountCalls(read);
+        if (calls == 0)
         {
-            InvocationExpressionSyntax => ArgumentShape.CallResult,
-            ConditionalAccessExpressionSyntax nested => ClassifyConditionalAccess(nested),
-            MemberAccessExpressionSyntax memberAccess => ClassifyBinding(memberAccess.Expression),
-            ElementAccessExpressionSyntax elementAccess => ClassifyBinding(elementAccess.Expression),
-            _ => ArgumentShape.Allowed,
-        };
+            return root is BaseObjectCreationExpressionSyntax or AnonymousObjectCreationExpressionSyntax or CollectionExpressionSyntax
+                ? ClassifyExpression(root)
+                : ArgumentShape.Allowed;
+        }
 
-    /// <summary>
-    /// <c>nameof(x)</c> parses as a call; it is a compile-time constant. A method named <c>nameof</c> would be
-    /// mistaken for it, which no code here has.
-    /// </summary>
-    private static bool IsNameOf(InvocationExpressionSyntax invocation) =>
-        invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" };
+        return CallsToShape(read);
+    }
+
+    private static ArgumentShape CallsToShape(ExpressionSyntax expression)
+    {
+        var calls = Spines.CountCalls(expression);
+        return calls >= 2 ? ArgumentShape.Chain : ArgumentShape.CallResult;
+    }
 }

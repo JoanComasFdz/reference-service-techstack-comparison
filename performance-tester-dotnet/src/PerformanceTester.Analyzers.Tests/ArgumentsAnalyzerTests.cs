@@ -8,7 +8,10 @@ public class ArgumentsAnalyzerTests
 {
     private const string ObjectCreation = "an object creation";
     private const string CallResult = "a call's result";
+    private const string Chain = "a chain of calls";
+    private const string CallUnderOperator = "an operator over a call's result";
     private const string Collection = "a collection built inline";
+    private const string ImpureValue = "built from a value that changes on every read (a new Guid, the clock, a random number)";
 
     [Fact]
     public async Task Analyze_ConstructionAsArgument_Reports()
@@ -146,7 +149,7 @@ public class ArgumentsAnalyzerTests
             }
             """;
 
-        await ArgumentsVerifier.ReportsAsync(code, CallResult);
+        await ArgumentsVerifier.ReportsAsync(code, Chain);
     }
 
     [Fact]
@@ -266,15 +269,73 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ShortLambdaCallingSimpleMember_Reports()
+    public async Task Analyze_ShortLambdaCallingSimpleMember_Allows()
     {
-        // The rule allows this ("a short lambda may call a simple member"); the analyzer has no definition of
-        // "simple member" yet, so it reports it. Asked in the analyzer's PR.
         const string code = """
             public static class Naming
             {
                 public static IEnumerable<ServiceName> Clean(IEnumerable<string> candidates) =>
-                    candidates.Select(candidate => new ServiceName({|#0:candidate.Trim()|}));
+                    candidates.Select(candidate => new ServiceName(candidate.Trim()));
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_ShortLambdaCallingMemberOfAnElement_Allows()
+    {
+        const string code = """
+            public static class Pairs
+            {
+                public static IEnumerable<KeyValuePair<string, string>> Of(IEnumerable<string[]> lines) =>
+                    lines.Select(parts => KeyValuePair.Create(parts[0].Trim(), parts[1]));
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_LambdaPassingItsParameterToAStaticCall_Reports()
+    {
+        const string code = """
+            public static class Files
+            {
+                public static IEnumerable<string> Main(IEnumerable<string> paths) =>
+                    paths.Where(path => IsMain({|#0:System.IO.Path.GetFileName(path)|}));
+
+                private static bool IsMain(string? fileName) => fileName is not null;
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallResult);
+    }
+
+    [Fact]
+    public async Task Analyze_LambdaChainOnItsParameter_Reports()
+    {
+        const string code = """
+            public static class Help
+            {
+                public static IEnumerable<int> Read(IEnumerable<string> lines) =>
+                    lines.Select(line => Count({|#0:line.Trim().Split(' ')|}));
+
+                private static int Count(string[] words) => words.Length;
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, Chain);
+    }
+
+    [Fact]
+    public async Task Analyze_LambdaCallingADelegateOnItsParameter_Reports()
+    {
+        const string code = """
+            public static class Tracking
+            {
+                public static IEnumerable<Sampling> Advance(IEnumerable<Observation> active, Func<double, int> decide) =>
+                    active.Select(observation => new Sampling(observation.Cpu, {|#0:decide(observation.Cpu)|}));
             }
             """;
 
@@ -328,21 +389,372 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_OperatorOverCall_Allows()
+    public async Task Analyze_CallUnderCast_Reports()
     {
-        // An operator is a simple expression, whatever its operands are. Whether a call under an operator or in an
-        // interpolation should be reported is asked in the analyzer's PR.
+        const string code = """
+            public static class Retry
+            {
+                public static int AttemptsWithin(TimeSpan timeout, TimeSpan interval) =>
+                    Math.Max(1, {|#0:(int)Math.Ceiling(timeout / interval)|});
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallUnderOperator);
+    }
+
+    [Fact]
+    public async Task Analyze_CallUnderCoalesce_Reports()
+    {
+        const string code = """
+            public static class Json
+            {
+                public static void Read(string? text)
+                {
+                    Calls.UseText({|#0:text?.Trim() ?? string.Empty|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallUnderOperator);
+    }
+
+    [Fact]
+    public async Task Analyze_CallUnderConditionalOperator_Reports()
+    {
         const string code = """
             public static class Simple
             {
-                public static void Run(int value, string path)
+                public static void Run(int value)
                 {
-                    Calls.Use(value + Calls.Next(), $"{System.IO.Path.GetFileName(path)}");
+                    Calls.Use({|#0:value > 0 ? Calls.Next() : 0|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallUnderOperator);
+    }
+
+    [Fact]
+    public async Task Analyze_ConditionWithCallsOutsideAssert_Reports()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(string message)
+                {
+                    Calls.Use({|#0:message.Contains("timeout") || message.Contains("Timeout")|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallUnderOperator);
+    }
+
+    [Fact]
+    public async Task Analyze_CallsInInterpolation_Allows()
+    {
+        const string code = """
+            public static class Messages
+            {
+                public static void Show(string output, IEnumerable<string> failed)
+                {
+                    Calls.UseText($"The query printed '{output.Trim()}': {string.Join(", ", failed)}");
                 }
             }
             """;
 
         await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_CallsInStringConcatenation_Allows()
+    {
+        const string code = """
+            public static class Messages
+            {
+                public static void Show(string title, double rate)
+                {
+                    Calls.UseText($"{title}\n" + "Mode: " + Math.Round(rate).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_NewGuidInInterpolation_Reports()
+    {
+        const string code = """
+            public static class Scripts
+            {
+                public static string PathIn(string folder) =>
+                    System.IO.Path.Combine(folder, {|#0:$"k6-script-{Guid.NewGuid():N}.js"|});
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, ImpureValue);
+    }
+
+    [Fact]
+    public async Task Analyze_ClockInStringConcatenation_Reports()
+    {
+        const string code = """
+            public static class Messages
+            {
+                public static void Send()
+                {
+                    Calls.UseText({|#0:"{\"timestamp\":\"" + DateTimeOffset.UtcNow.ToString("o") + "\"}"|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, ImpureValue);
+    }
+
+    [Fact]
+    public async Task Analyze_NewGuidAsArgument_Reports()
+    {
+        const string code = """
+            public static class Folders
+            {
+                public static void Create()
+                {
+                    Calls.Use({|#0:Guid.NewGuid()|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, ImpureValue);
+    }
+
+    [Fact]
+    public async Task Analyze_RandomInOperator_Reports()
+    {
+        const string code = """
+            public static class Devices
+            {
+                public static void Pick()
+                {
+                    Calls.Use({|#0:Random.Shared.Next(1, 999) + 1|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, ImpureValue);
+    }
+
+    [Fact]
+    public async Task Analyze_ClockPropertyAsItIs_Allows()
+    {
+        const string code = """
+            public static class Samples
+            {
+                public static void Take()
+                {
+                    Calls.Stamp(DateTimeOffset.UtcNow);
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_TimeSpanFromLiteral_Allows()
+    {
+        const string code = """
+            public static class Waits
+            {
+                public static void Run()
+                {
+                    Calls.Use(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(-1));
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_TimeSpanFromVariable_Reports()
+    {
+        const string code = """
+            public static class Waits
+            {
+                public static void Run(double seconds)
+                {
+                    Calls.Use({|#0:TimeSpan.FromSeconds(seconds)|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallResult);
+    }
+
+    [Fact]
+    public async Task Analyze_OtherCallWithLiterals_Reports()
+    {
+        const string code = """
+            public static class Dates
+            {
+                public static void Run(DateTime start)
+                {
+                    Calls.Use({|#0:start.AddSeconds(60)|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallResult);
+    }
+
+    [Fact]
+    public async Task Analyze_InsideBuilderChain_Allows()
+    {
+        const string code = """
+            public static class Reports
+            {
+                public static void Run(DateTime date)
+                {
+                    Calls.Use(new ReportBuilder(date.AddSeconds(20))
+                        .WithSystemInfo(SystemInfoBuilder.CreateDefault())
+                        .WithResults(new Results(Calls.Next()))
+                        .Build());
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_StaticBuilderCallAsArgument_Allows()
+    {
+        const string code = """
+            public static class Reports
+            {
+                public static void Run()
+                {
+                    Calls.Use(SystemInfoBuilder.CreateDefault());
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_VariableNamedBuilder_Reports()
+    {
+        const string code = """
+            public static class Reports
+            {
+                public static void Run(ReportBuilder builder)
+                {
+                    Calls.Use({|#0:builder.Build()|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallResult);
+    }
+
+    [Fact]
+    public async Task Analyze_ChainInAssertInTests_Allows()
+    {
+        const string code = """
+            public static class ReportFilesTests
+            {
+                public static void Check(System.Text.Json.JsonElement main)
+                {
+                    Assert.Equal(100.0, main.GetProperty("results").GetProperty("success_percentage").GetDouble());
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsInTestsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_ChainInAssertInProduction_Reports()
+    {
+        const string code = """
+            public static class ReportFiles
+            {
+                public static void Check(System.Text.Json.JsonElement main)
+                {
+                    Assert.Equal(100.0, {|#0:main.GetProperty("results").GetDouble()|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, Chain);
+    }
+
+    [Fact]
+    public async Task Analyze_ChainOutsideAssertInTests_Reports()
+    {
+        const string code = """
+            public static class ChartTests
+            {
+                public static void Check(IEnumerable<int> heights)
+                {
+                    Calls.Use({|#0:heights.Take(2).Select(height => height * 2)|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsInTestsAsync(code, Chain);
+    }
+
+    [Fact]
+    public async Task Analyze_ConditionInAssertInTests_Allows()
+    {
+        const string code = """
+            public static class ContractTests
+            {
+                public static void Check(double average, string name, string message)
+                {
+                    Assert.True(Math.Abs(average - 827.6) < 0.1);
+                    Assert.False(!name.Contains('_'));
+                    Assert.True(message.Contains("timeout") || message.Contains("Timeout"));
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsInTestsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_SingleCallAsAssertCondition_Allows()
+    {
+        const string code = """
+            public static class NamingTests
+            {
+                public static void Check(string name)
+                {
+                    Assert.True(name.StartsWith("Perf", StringComparison.Ordinal));
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsInTestsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_ActInsideAssertEqualInTests_Reports()
+    {
+        const string code = """
+            public static class ReadingsTests
+            {
+                public static void Check(double cpu)
+                {
+                    Assert.Equal(2.0, {|#0:Math.Round(cpu, 2)|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsInTestsAsync(code, CallResult);
     }
 
     [Fact]

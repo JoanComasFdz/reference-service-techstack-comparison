@@ -6,7 +6,8 @@ namespace PerformanceTester.Analyzers.Tests;
 
 /// <summary>
 /// Runs <see cref="ArgumentsAnalyzer"/> over a piece of code, compiled against .NET's reference assemblies
-/// together with <see cref="Prelude"/>, the types the examples use.
+/// together with <see cref="Prelude"/>, the types the examples use; as production code, or as a test project
+/// (<c>build_property.IsTestProject = true</c>, as src/Directory.Build.props makes visible).
 /// Mark the reported argument with <c>{|#0:…|}</c>; any other diagnostic, or none, fails the test.
 /// </summary>
 internal static class ArgumentsVerifier
@@ -38,6 +39,50 @@ internal static class ArgumentsVerifier
             public ServiceName OrThrow() => this;
         }
 
+        public sealed record SystemInfo(string Cpu);
+        public sealed record Results(int Count);
+        public sealed record Report(DateTime Date, SystemInfo? Info, Results? Results);
+
+        public static class SystemInfoBuilder
+        {
+            public static SystemInfo CreateDefault() => new("cpu");
+        }
+
+        public sealed class ReportBuilder(DateTime date)
+        {
+            private SystemInfo? _info;
+            private Results? _results;
+
+            public ReportBuilder WithSystemInfo(SystemInfo info)
+            {
+                _info = info;
+                return this;
+            }
+
+            public ReportBuilder WithResults(Results results)
+            {
+                _results = results;
+                return this;
+            }
+
+            public Report Build() => new(date, _info, _results);
+        }
+
+        public static class Assert
+        {
+            public static void Equal(object expected, object actual)
+            {
+            }
+
+            public static void True(bool condition)
+            {
+            }
+
+            public static void False(bool condition)
+            {
+            }
+        }
+
         public static class Calls
         {
             public static void Use(object value)
@@ -52,6 +97,14 @@ internal static class ArgumentsVerifier
             {
             }
 
+            public static void UseText(string text)
+            {
+            }
+
+            public static void Stamp(DateTimeOffset at)
+            {
+            }
+
             public static int Next() => 1;
 
             public static Task<int> NextAsync() => Task.FromResult(1);
@@ -61,6 +114,11 @@ internal static class ArgumentsVerifier
             public static T Match<T>(int value, Func<int, T> positive, Func<int, T> other) => value > 0 ? positive(value) : other(value);
         }
 
+        """;
+
+    private const string TestProjectConfig = """
+        is_global = true
+        build_property.IsTestProject = true
         """;
 
     public static async Task ReportsAsync(string code, string shape)
@@ -84,6 +142,32 @@ internal static class ArgumentsVerifier
             TestCode = Prelude + code,
             ReferenceAssemblies = ReferenceAssemblies.Net.Net100,
         };
+        await test.RunAsync();
+    }
+
+    public static async Task ReportsInTestsAsync(string code, string shape)
+    {
+        var expected = new DiagnosticResult(ArgumentsRule.Descriptor)
+            .WithLocation(0)
+            .WithArguments(shape);
+        var test = new CSharpAnalyzerTest<ArgumentsAnalyzer, DefaultVerifier>
+        {
+            TestCode = Prelude + code,
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net100,
+        };
+        test.TestState.AnalyzerConfigFiles.Add(("/.globalconfig", TestProjectConfig));
+        test.ExpectedDiagnostics.Add(expected);
+        await test.RunAsync();
+    }
+
+    public static async Task AllowsInTestsAsync(string code)
+    {
+        var test = new CSharpAnalyzerTest<ArgumentsAnalyzer, DefaultVerifier>
+        {
+            TestCode = Prelude + code,
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net100,
+        };
+        test.TestState.AnalyzerConfigFiles.Add(("/.globalconfig", TestProjectConfig));
         await test.RunAsync();
     }
 }

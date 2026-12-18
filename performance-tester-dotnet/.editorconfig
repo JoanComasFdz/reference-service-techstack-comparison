@@ -69,8 +69,8 @@ dotnet_diagnostic.CS8604.severity = warning
 
 # --- Project rules (src/PerformanceTester.Analyzers) ---
 
-# PT0001: an argument that is an object creation, a call's result or a collection built inline
-# (docs/coding-guidelines/project-rules.md#arguments). A suggestion while the rule's open questions are answered.
+# PT0001: an argument that builds or computes something (docs/coding-guidelines/project-rules.md#arguments).
+# A suggestion until the existing findings are fixed.
 dotnet_diagnostic.PT0001.severity = suggestion
 
 # E2E scenarios keep their domain folder's namespace, one level above their own folder
