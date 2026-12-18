@@ -7,86 +7,117 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
     public async Task TheToolDescribesItselfAndListsItsCommands()
     {
         // When
-        await Terminal.PerformanceTester.RunAsync(new Option.Help());
+        var helpOption = new Option.Help();
+        await Terminal.PerformanceTester.RunAsync(helpOption);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var help = await Terminal.PerformanceTester.Help.ReadAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var test = new Command.Test();
+        var compare = new Command.Compare();
         Asserting.That(help)
             .Describes("Performance testing tool for microservice comparison")
-            .ListsTheCommands(new Command.Test(), new Command.Compare());
-        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+            .ListsTheCommands(test, compare);
+        var success = new ExitStatus.Success();
+        Asserting.That(exit).ExitedWith(success);
     }
 
     [Fact]
     public async Task TheHelpIsInEnglishOnAGermanMachine()
     {
         // Given
-        Terminal.Export(new EnvironmentVariable.Locale(), "de_DE.UTF-8");
+        var locale = new EnvironmentVariable.Locale();
+        Terminal.Export(locale, "de_DE.UTF-8");
 
         // When
-        await Terminal.PerformanceTester.RunAsync(new Command.Compare(), new Option.Help());
+        var compare = new Command.Compare();
+        var helpOption = new Option.Help();
+        await Terminal.PerformanceTester.RunAsync(compare, helpOption);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var help = await Terminal.PerformanceTester.Help.ReadAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
-        Asserting.That(help).ListsTheOptionsWithTheirDefaults(new Option.Folder("./test-results"), new Option.Help());
-        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+        var folder = new Option.Folder("./test-results");
+        Asserting.That(help).ListsTheOptionsWithTheirDefaults(folder, helpOption);
+        var success = new ExitStatus.Success();
+        Asserting.That(exit).ExitedWith(success);
     }
 
     [Fact]
     public async Task TheTestCommandListsItsOptionsWithTheirDefaults()
     {
         // When
-        await Terminal.PerformanceTester.RunAsync(new Command.Test(), new Option.Help());
+        var test = new Command.Test();
+        var helpOption = new Option.Help();
+        await Terminal.PerformanceTester.RunAsync(test, helpOption);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var help = await Terminal.PerformanceTester.Help.ReadAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var events = new Option.Events(10_000);
+        var apiDuration = new Option.ApiDuration(TimeSpan.FromSeconds(30));
+        var apiWorkers = new Option.ApiWorkers(1);
+        var port = new Option.Port(8080);
+        var database = new Option.Database("defaultdb");
+        var resultsFolder = new Option.ResultsFolder("./test-results");
+        var warmupEvents = new Option.WarmupEvents(200);
+        var warmupApiCalls = new Option.WarmupApiCalls(10);
+        var inactivityTimeout = new Option.InactivityTimeout(TimeSpan.FromMinutes(2));
+        var warmupInactivityTimeout = new Option.WarmupInactivityTimeout(TimeSpan.FromSeconds(30));
+        var maxApiFailures = new Option.MaxApiFailures(3);
         Asserting.That(help).ListsTheOptionsWithTheirDefaults(
-            new Option.Events(10_000),
-            new Option.ApiDuration(TimeSpan.FromSeconds(30)),
-            new Option.ApiWorkers(1),
-            new Option.Port(8080),
-            new Option.Database("defaultdb"),
-            new Option.ResultsFolder("./test-results"),
-            new Option.WarmupEvents(200),
-            new Option.WarmupApiCalls(10),
-            new Option.InactivityTimeout(TimeSpan.FromMinutes(2)),
-            new Option.WarmupInactivityTimeout(TimeSpan.FromSeconds(30)),
-            new Option.MaxApiFailures(3),
-            new Option.Help());
-        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+            events,
+            apiDuration,
+            apiWorkers,
+            port,
+            database,
+            resultsFolder,
+            warmupEvents,
+            warmupApiCalls,
+            inactivityTimeout,
+            warmupInactivityTimeout,
+            maxApiFailures,
+            helpOption);
+        var success = new ExitStatus.Success();
+        Asserting.That(exit).ExitedWith(success);
     }
 
     [Fact]
     public async Task TheCompareCommandListsItsFolderWithItsDefault()
     {
         // When
-        await Terminal.PerformanceTester.RunAsync(new Command.Compare(), new Option.Help());
+        var compare = new Command.Compare();
+        var helpOption = new Option.Help();
+        await Terminal.PerformanceTester.RunAsync(compare, helpOption);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var help = await Terminal.PerformanceTester.Help.ReadAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
-        Asserting.That(help).ListsTheOptionsWithTheirDefaults(new Option.Folder("./test-results"), new Option.Help());
-        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+        var folder = new Option.Folder("./test-results");
+        Asserting.That(help).ListsTheOptionsWithTheirDefaults(folder, helpOption);
+        var success = new ExitStatus.Success();
+        Asserting.That(exit).ExitedWith(success);
     }
 
     [Fact]
     public async Task AnUnknownCommandIsRejectedWithTheToolsHelp()
     {
         // When
-        await Terminal.PerformanceTester.RunAsync(new Command.Unlisted("bogus"));
+        var bogus = new Command.Unlisted("bogus");
+        await Terminal.PerformanceTester.RunAsync(bogus);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var help = await Terminal.PerformanceTester.Help.ReadAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
-        Asserting.That(help).ListsTheCommands(new Command.Test(), new Command.Compare());
-        Asserting.That(exit).ExitedWith(new ExitStatus.Rejected());
+        var test = new Command.Test();
+        var compare = new Command.Compare();
+        Asserting.That(help).ListsTheCommands(test, compare);
+        var rejected = new ExitStatus.Rejected();
+        Asserting.That(exit).ExitedWith(rejected);
     }
 }

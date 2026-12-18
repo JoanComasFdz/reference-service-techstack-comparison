@@ -39,9 +39,11 @@ public abstract class BaseE2E(ITestOutputHelper output) : IntegrationTestBase<Vh
         await CreateReferenceServiceDatabaseAsync();
 
         _currentFolder = Directory.CreateTempSubdirectory("performance-tester-cli-e2e-").FullName;
-        Terminal = new Terminal(_currentFolder, Environment(), Output);
+        var environment = Environment();
+        Terminal = new Terminal(_currentFolder, environment, Output);
         ReferenceService = new ReferenceService(System.RabbitMQ.ConnectionString, Output);
-        ResultsFolder = new ResultsFolder(Path.Combine(_currentFolder, "results", "nested"));
+        var resultsFolder = Path.Combine(_currentFolder, "results", "nested");
+        ResultsFolder = new ResultsFolder(resultsFolder);
     }
 
     public override async Task DisposeAsync()
@@ -58,6 +60,7 @@ public abstract class BaseE2E(ITestOutputHelper output) : IntegrationTestBase<Vh
         var postgres = new NpgsqlConnectionStringBuilder(System.PostgreSQL.ConnectionString);
         var rabbitMq = new Uri(System.RabbitMQ.ConnectionString);
         var rabbitMqUser = rabbitMq.UserInfo.Split(':');
+        var rabbitMqVhost = rabbitMq.AbsolutePath.TrimStart('/');
 
         return new Dictionary<string, string>
         {
@@ -70,7 +73,7 @@ public abstract class BaseE2E(ITestOutputHelper output) : IntegrationTestBase<Vh
             [new EnvironmentVariable.RabbitMqPort().ToShownText()] = rabbitMq.Port.ToString(),
             [new EnvironmentVariable.RabbitMqUser().ToShownText()] = Uri.UnescapeDataString(rabbitMqUser[0]),
             [new EnvironmentVariable.RabbitMqPassword().ToShownText()] = Uri.UnescapeDataString(rabbitMqUser[1]),
-            [new EnvironmentVariable.RabbitMqVhost().ToShownText()] = Uri.UnescapeDataString(rabbitMq.AbsolutePath.TrimStart('/')),
+            [new EnvironmentVariable.RabbitMqVhost().ToShownText()] = Uri.UnescapeDataString(rabbitMqVhost),
             [new EnvironmentVariable.RabbitMqContainer().ToShownText()] = new Container.TheTestRabbitMq().ToShownText(),
             [new EnvironmentVariable.PostgresContainer().ToShownText()] = new Container.TheTestPostgres().ToShownText()
         };

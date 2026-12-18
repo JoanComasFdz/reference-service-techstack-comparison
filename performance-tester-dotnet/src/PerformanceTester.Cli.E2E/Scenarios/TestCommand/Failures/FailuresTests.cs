@@ -10,11 +10,11 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
         ReferenceService.IsNotRunning();
 
         // When
-        await Terminal.PerformanceTester.RunAsync(
-            new Command.Test(),
-            new Option.Port(ReferenceService.Port),
-            new Option.Database(ReferenceService.Database),
-            new Option.ResultsFolder(ResultsFolder.Path));
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
+        await Terminal.PerformanceTester.RunAsync(test, port, database, resultsFolder);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
@@ -23,22 +23,24 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
         Asserting.That(messages).ShowsAnErrorStartingWith($"Setup failed: No service found on port {ReferenceService.Port}");
         Asserting.That(folder).HasNoReports();
-        Asserting.That(exit).ExitedWith(new ExitStatus.TestFailed());
+        var testFailed = new ExitStatus.TestFailed();
+        Asserting.That(exit).ExitedWith(testFailed);
     }
 
     [Fact]
     public async Task ATestRunFailsInSetupWhenRabbitMqCannotBeReached()
     {
         // Given
-        Terminal.Export(new EnvironmentVariable.RabbitMqPort(), "1");
+        var rabbitMqPort = new EnvironmentVariable.RabbitMqPort();
+        Terminal.Export(rabbitMqPort, "1");
         await ReferenceService.IsRunningAsync();
 
         // When
-        await Terminal.PerformanceTester.RunAsync(
-            new Command.Test(),
-            new Option.Port(ReferenceService.Port),
-            new Option.Database(ReferenceService.Database),
-            new Option.ResultsFolder(ResultsFolder.Path));
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
+        await Terminal.PerformanceTester.RunAsync(test, port, database, resultsFolder);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
@@ -47,7 +49,8 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
         Asserting.That(messages).ShowsAnErrorStartingWith("Setup failed: RabbitMQ can't be reached");
         Asserting.That(folder).HasNoReports();
-        Asserting.That(exit).ExitedWith(new ExitStatus.TestFailed());
+        var testFailed = new ExitStatus.TestFailed();
+        Asserting.That(exit).ExitedWith(testFailed);
     }
 
     [Fact]
@@ -58,22 +61,24 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
         await ReferenceService.IsRunningAsync();
 
         // When
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        var events = new Option.Events(50);
+        var apiDuration = new Option.ApiDuration(TimeSpan.FromSeconds(2));
+        var warmupEvents = new Option.WarmupEvents(10);
+        var warmupApiCalls = new Option.WarmupApiCalls(2);
+        var inactivityTimeout = new Option.InactivityTimeout(TimeSpan.FromSeconds(3));
+        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
         await Terminal.PerformanceTester.RunAsync(
-            new Command.Test(),
-            new Option.Port(ReferenceService.Port),
-            new Option.Database(ReferenceService.Database),
-            new Option.Events(50),
-            new Option.ApiDuration(TimeSpan.FromSeconds(2)),
-            new Option.WarmupEvents(10),
-            new Option.WarmupApiCalls(2),
-            new Option.InactivityTimeout(TimeSpan.FromSeconds(3)),
-            new Option.ResultsFolder(ResultsFolder.Path));
+            test, port, database, events, apiDuration, warmupEvents, warmupApiCalls, inactivityTimeout, resultsFolder);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
         Asserting.That(messages).ShowsAnErrorStartingWith("EventTest failed:");
-        Asserting.That(exit).ExitedWith(new ExitStatus.TestFailed());
+        var testFailed = new ExitStatus.TestFailed();
+        Asserting.That(exit).ExitedWith(testFailed);
     }
 }

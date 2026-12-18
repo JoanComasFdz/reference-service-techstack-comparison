@@ -11,23 +11,33 @@ public sealed class ResultsTable
 
     public Task<ResultsTableSnapshot> ReadAsync()
     {
-        var rows = OutputLines.Table(_run().Lines, "Test Results").ToDictionary(row => row.Label, row => row.Value);
-        return Task.FromResult(new ResultsTableSnapshot(
+        var lines = _run().Lines;
+        var rows = OutputLines.Table(lines, "Test Results").ToDictionary(row => row.Label, row => row.Value);
+        var publishThroughput = Number(rows, "Publish Throughput");
+        var consumeThroughput = Number(rows, "Consume Throughput");
+        var apiThroughput = Number(rows, "API Throughput");
+        var successRate = Number(rows, "Success Rate");
+        var snapshot = new ResultsTableSnapshot(
             Shown: rows,
-            PublishThroughput: Number(rows, "Publish Throughput"),
-            ConsumeThroughput: Number(rows, "Consume Throughput"),
-            ApiThroughput: Number(rows, "API Throughput"),
-            SuccessRate: Number(rows, "Success Rate")));
+            PublishThroughput: publishThroughput,
+            ConsumeThroughput: consumeThroughput,
+            ApiThroughput: apiThroughput,
+            SuccessRate: successRate);
+        return Task.FromResult(snapshot);
     }
 
     // "871.1 events/sec", "1,177.8 req/sec", "100.0%": the number the row starts with.
-    private static double? Number(IReadOnlyDictionary<string, string> rows, string label) =>
-        rows.TryGetValue(label, out var shown)
-        && double.TryParse(
-            new string(shown.TakeWhile(c => char.IsDigit(c) || c is '.' or ',').ToArray()),
-            NumberStyles.Number,
-            CultureInfo.InvariantCulture,
-            out var number)
+    private static double? Number(IReadOnlyDictionary<string, string> rows, string label)
+    {
+        if (!rows.TryGetValue(label, out var shown))
+        {
+            return null;
+        }
+
+        var digits = shown.TakeWhile(c => char.IsDigit(c) || c is '.' or ',').ToArray();
+        var start = new string(digits);
+        return double.TryParse(start, NumberStyles.Number, CultureInfo.InvariantCulture, out var number)
             ? number
             : null;
+    }
 }

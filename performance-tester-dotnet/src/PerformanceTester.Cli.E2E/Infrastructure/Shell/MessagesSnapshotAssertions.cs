@@ -52,6 +52,14 @@ public static class MessagesSnapshotAssertions
         return assertingThat;
     }
 
-    private static string Quoted(IReadOnlyList<string> lines) =>
-        lines.Count == 0 ? "(none)" : string.Join(", ", lines.Select(line => $"\"{line}\""));
+    private static string Quoted(IReadOnlyList<string> lines)
+    {
+        if (lines.Count == 0)
+        {
+            return "(none)";
+        }
+
+        var quoted = lines.Select(line => $"\"{line}\"");
+        return string.Join(", ", quoted);
+    }
 }
