@@ -56,7 +56,9 @@ public class IntegrationTestBaseTests(Xunit.Abstractions.ITestOutputHelper outpu
         Assert.NotNull(connection);
         Assert.True(connection.IsOpen);
         Assert.NotNull(result);
-        Assert.Equal(message, Encoding.UTF8.GetString(result.Body.ToArray()));
+        var receivedBytes = result.Body.ToArray();
+        var received = Encoding.UTF8.GetString(receivedBytes);
+        Assert.Equal(message, received);
     }
 
     [Fact]
@@ -71,7 +73,8 @@ public class IntegrationTestBaseTests(Xunit.Abstractions.ITestOutputHelper outpu
         // Act & Assert - no exceptions thrown
         logger.LogInformation("Test information message");
         logger.LogWarning("Test warning message");
-        logger.LogError(new Exception("Test exception"), "Test error message");
+        var error = new Exception("Test exception");
+        logger.LogError(error, "Test error message");
     }
 
     [Fact]

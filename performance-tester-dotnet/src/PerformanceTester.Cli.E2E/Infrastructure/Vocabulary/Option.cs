@@ -88,6 +88,18 @@ public partial record Option
     public IEnumerable<string> ToArguments() =>
         ToShownValue() is { } value ? [ToName(), Unformatted(value)] : [ToName()];
 
+    private static RabbitMqContainer ReadRabbitMqContainer(string shown)
+    {
+        var container = Container.Read(shown);
+        return new RabbitMqContainer(container);
+    }
+
+    private static PostgresContainer ReadPostgresContainer(string shown)
+    {
+        var container = Container.Read(shown);
+        return new PostgresContainer(container);
+    }
+
     /// <summary>
     /// The option named <paramref name="name"/> with the value shown as <paramref name="shown"/>, the reverse of
     /// <see cref="ToName"/> and <see cref="ToShownValue"/>: a value the option's case can't hold stays Unlisted.
@@ -108,8 +120,8 @@ public partial record Option
             ("--warmup-api-calls", { } v) when int.TryParse(v, out var n) => new WarmupApiCalls(n),
             ("--inactivity-timeout", { } v) when Duration.Read(v) is { } d => new InactivityTimeout(d),
             ("--warmup-inactivity-timeout", { } v) when Duration.Read(v) is { } d => new WarmupInactivityTimeout(d),
-            ("--rabbitmq-container", { } v) => new RabbitMqContainer(Container.Read(v)),
-            ("--postgres-container", { } v) => new PostgresContainer(Container.Read(v)),
+            ("--rabbitmq-container", { } v) => ReadRabbitMqContainer(v),
+            ("--postgres-container", { } v) => ReadPostgresContainer(v),
             ("--max-api-failures", { } v) when int.TryParse(v, out var n) => new MaxApiFailures(n),
             ("--folder", { } v) => new Folder(v),
             _ => null
@@ -148,10 +160,16 @@ public partial record Option
     /// The option a configuration table row shows; derived from <see cref="ToConfigurationLabel"/> and
     /// <see cref="Read(string, string?)"/>.
     /// </summary>
-    public static Option ReadConfigurationRow(string label, string shown) =>
-        s_configurationRows.FirstOrDefault(row => row.ToConfigurationLabel() == label) is { } row
-            ? Read(row.ToName(), shown)
-            : new Unlisted(label, shown);
+    public static Option ReadConfigurationRow(string label, string shown)
+    {
+        if (s_configurationRows.FirstOrDefault(candidate => candidate.ToConfigurationLabel() == label) is { } row)
+        {
+            var name = row.ToName();
+            return Read(name, shown);
+        }
+
+        return new Unlisted(label, shown);
+    }
 
     private static string Grouped(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 

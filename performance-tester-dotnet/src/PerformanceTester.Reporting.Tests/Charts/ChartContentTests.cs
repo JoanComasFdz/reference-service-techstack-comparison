@@ -31,13 +31,15 @@ public sealed class ChartContentTests
     {
         var report = Reports.WithSamples();
         string[] expectedLeft = ["Throughput (per second)", "Service CPU (%)", "RabbitMQ CPU (%)", "PostgreSQL CPU (%)", "Overall System CPU (%)"];
+        int[] expectedHeights = [Config.Dimensions.ThroughputHeight, Config.Dimensions.Height];
 
         var chart = ChartContent.Build(report, Config);
-        Assert.Equal(expectedLeft, chart.Panels.Select(panel => panel.Left.Text));
+        var leftLabels = chart.Panels.Select(panel => panel.Left.Text);
+        Assert.Equal(expectedLeft, leftLabels);
         Assert.IsType<Option<AxisLabel>.None>(chart.Panels[0].Right);
         var serviceRight = Assert.IsType<Option<AxisLabel>.Some>(chart.Panels[1].Right);
         Assert.Equal("Service RAM (MB)", serviceRight.Value.Text);
-        Assert.Equal([Config.Dimensions.ThroughputHeight, Config.Dimensions.Height], chart.Panels.Take(2).Select(panel => panel.Height));
+        Assert.Equal(expectedHeights, chart.Panels.Take(2).Select(panel => panel.Height));
         Assert.True(chart.Panels[0].HasTitle);
     }
 
@@ -45,6 +47,7 @@ public sealed class ChartContentTests
     public void Build_ShouldDrawEachSeriesWithItsAverageAndLegend()
     {
         var report = Reports.WithSamples();
+        double[] expectedEventValues = [0, 50.126];
 
         var chart = ChartContent.Build(report, Config);
         var events = chart.Panels[0].Series[0];
@@ -52,7 +55,7 @@ public sealed class ChartContentTests
         var memory = chart.Panels[1].Series[1];
         Assert.Equal(25.06, events.Average);
         Assert.StartsWith("Consumed Events/sec\nAvg: 25.1 (39.90", events.Legend);
-        Assert.Equal([0, 50.126], events.Values);
+        Assert.Equal(expectedEventValues, events.Values);
         Assert.Equal(16.17, cpu.Average);
         Assert.Equal(YAxis.Left, cpu.Axis);
         Assert.StartsWith("RAM\nAvg: 40.6 MB", memory.Legend);
@@ -77,12 +80,14 @@ public sealed class ChartContentTests
         var consumeStart = Reports.TestDate.AddSeconds(5.12345).ToOADate();
         var apiEnd = Reports.TestDate.AddSeconds(41).ToOADate();
         var apiMiddle = Reports.TestDate.AddSeconds(26).ToOADate();
+        string[] expectedLabels = ["Consume: 100", "API: 30s (1w)"];
 
         var chart = ChartContent.Build(report, Config);
         Assert.Equal(4, chart.PhaseLines.Count);
         Assert.Equal(consumeStart, chart.PhaseLines[0].Time, 9);
         Assert.Equal(apiEnd, chart.PhaseLines[3].Time, 9);
-        Assert.Equal(["Consume: 100", "API: 30s (1w)"], chart.PhaseLabels.Select(label => label.Text));
+        var labels = chart.PhaseLabels.Select(label => label.Text);
+        Assert.Equal(expectedLabels, labels);
         Assert.Equal(apiMiddle, chart.PhaseLabels[1].Time, 9);
     }
 }

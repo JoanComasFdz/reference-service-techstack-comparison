@@ -25,9 +25,13 @@ internal sealed record ThroughputWindow(DateTimeOffset StartedAt, int CountAtSta
     {
         var counted = this with { Total = Total + 1 };
         var elapsed = now - StartedAt;
-        return elapsed < SamplingInterval
-            ? new ThroughputStep(counted, new Option<EventThroughputSample>.None())
-            : counted.Close(now, elapsed);
+        if (elapsed >= SamplingInterval)
+        {
+            return counted.Close(now, elapsed);
+        }
+
+        var noSample = new Option<EventThroughputSample>.None();
+        return new ThroughputStep(counted, noSample);
     }
 
     /// <summary>
@@ -38,7 +42,8 @@ internal sealed record ThroughputWindow(DateTimeOffset StartedAt, int CountAtSta
     {
         if (Total == CountAtStart)
         {
-            return new ThroughputStep(this, new Option<EventThroughputSample>.None());
+            var noSample = new Option<EventThroughputSample>.None();
+            return new ThroughputStep(this, noSample);
         }
 
         // A window that closes within the same tick still has a length, so the rate stays finite.

@@ -17,20 +17,26 @@ public sealed class AsyncEnumerableExtensionsTests
     [Fact]
     public async Task Take_YieldsAtMostCountElements()
     {
+        int[] numbers = [1, 2, 3, 4, 5];
+        int[] expected = [1, 2, 3];
+
         var taken = new List<int>();
-        await foreach (var x in AsyncEnumerableExtensions.Take(ToAsync(new[] { 1, 2, 3, 4, 5 }), 3))
+        var source = ToAsync(numbers);
+        await foreach (var x in AsyncEnumerableExtensions.Take(source, 3))
         {
             taken.Add(x);
         }
 
-        Assert.Equal(new[] { 1, 2, 3 }, taken);
+        Assert.Equal(expected, taken);
     }
 
     [Fact]
     public async Task Take_WhenCountIsZero_YieldsNothing()
     {
+        int[] numbers = [1, 2, 3];
         var taken = new List<int>();
-        await foreach (var x in AsyncEnumerableExtensions.Take(ToAsync(new[] { 1, 2, 3 }), 0))
+        var source = ToAsync(numbers);
+        await foreach (var x in AsyncEnumerableExtensions.Take(source, 0))
         {
             taken.Add(x);
         }
@@ -41,13 +47,17 @@ public sealed class AsyncEnumerableExtensionsTests
     [Fact]
     public async Task SelectAwait_ProjectsEachElementInOrder()
     {
+        int[] numbers = [1, 2, 3];
+        string[] expected = ["n1", "n2", "n3"];
+
         var projected = new List<string>();
-        await foreach (var s in ToAsync(new[] { 1, 2, 3 }).SelectAwait(x => Task.FromResult($"n{x}")))
+        var source = ToAsync(numbers);
+        await foreach (var s in source.SelectAwait(x => Task.FromResult($"n{x}")))
         {
             projected.Add(s);
         }
 
-        Assert.Equal(new[] { "n1", "n2", "n3" }, projected);
+        Assert.Equal(expected, projected);
     }
 
     [Fact]
@@ -77,12 +87,13 @@ public sealed class AsyncEnumerableExtensionsTests
     [Fact]
     public async Task FirstSuccessOrLastAsync_WhenAllFail_ReturnsLastFailure()
     {
-        var source = ToAsync(new Result<int, string>[]
-        {
+        Result<int, string>[] failures =
+        [
             new Result<int, string>.Failure("f1"),
             new Result<int, string>.Failure("f2"),
             new Result<int, string>.Failure("f3"),
-        });
+        ];
+        var source = ToAsync(failures);
 
         var result = await source.FirstSuccessOrLastAsync();
 
@@ -93,7 +104,8 @@ public sealed class AsyncEnumerableExtensionsTests
     [Fact]
     public async Task FirstSuccessOrLastAsync_WhenEmpty_Throws()
     {
-        var empty = ToAsync(Array.Empty<Result<int, string>>());
+        Result<int, string>[] none = [];
+        var empty = ToAsync(none);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             async () => await empty.FirstSuccessOrLastAsync());

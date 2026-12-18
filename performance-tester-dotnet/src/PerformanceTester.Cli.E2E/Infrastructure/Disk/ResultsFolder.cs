@@ -30,7 +30,8 @@ public sealed class ResultsFolder
         foreach (var name in assembly.GetManifestResourceNames().Where(name => name.StartsWith("Fixtures/", StringComparison.Ordinal)))
         {
             using var fixture = assembly.GetManifestResourceStream(name)!;
-            using var file = File.Create(System.IO.Path.Combine(Path, name["Fixtures/".Length..]));
+            var filePath = System.IO.Path.Combine(Path, name["Fixtures/".Length..]);
+            using var file = File.Create(filePath);
             fixture.CopyTo(file);
         }
     }
@@ -41,24 +42,38 @@ public sealed class ResultsFolder
         var names = Directory.Exists(Path)
             ? Directory.GetFiles(Path).Select(System.IO.Path.GetFileName).OfType<string>().Order().ToList()
             : [];
-        return Task.FromResult(new ResultsFolderSnapshot(names, names.Select(ReportFile.Read).ToList()));
+        var files = names.Select(ReportFile.Read).ToList();
+        var snapshot = new ResultsFolderSnapshot(names, files);
+        return Task.FromResult(snapshot);
+    }
+
+    private IEnumerable<string> MetricsReports()
+    {
+        if (!Directory.Exists(Path))
+        {
+            return [];
+        }
+
+        var rabbitMqReports = Directory.GetFiles(Path, "*.rabbitmq-metrics.json");
+        var postgresReports = Directory.GetFiles(Path, "*.postgres-metrics.json");
+        return rabbitMqReports.Concat(postgresReports);
     }
 
     /// <summary>The containers the RabbitMQ and PostgreSQL metrics reports say were monitored.</summary>
     public async Task<ContainerMetricsSnapshot> ReadContainerMetricsAsync()
     {
-        var reports = Directory.Exists(Path)
-            ? Directory.GetFiles(Path, "*.rabbitmq-metrics.json").Concat(Directory.GetFiles(Path, "*.postgres-metrics.json"))
-            : [];
         var monitored = new List<MonitoredContainer>();
-        foreach (var report in reports)
+        foreach (var report in MetricsReports())
         {
-            using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report));
+            var text = await File.ReadAllTextAsync(report);
+            using var json = JsonDocument.Parse(text);
             var container = json.RootElement.GetProperty("container_info");
-            monitored.Add(new MonitoredContainer(
-                Container.Read(container.GetProperty("name").GetString() ?? string.Empty),
-                container.GetProperty("id").GetString() ?? string.Empty,
-                json.RootElement.GetProperty("summary").GetProperty("total_samples").GetInt32()));
+            var name = container.GetProperty("name").GetString() ?? string.Empty;
+            var shownContainer = Container.Read(name);
+            var id = container.GetProperty("id").GetString() ?? string.Empty;
+            var samples = json.RootElement.GetProperty("summary").GetProperty("total_samples").GetInt32();
+            var monitoredContainer = new MonitoredContainer(shownContainer, id, samples);
+            monitored.Add(monitoredContainer);
         }
 
         return new ContainerMetricsSnapshot(monitored);

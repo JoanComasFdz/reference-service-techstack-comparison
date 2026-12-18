@@ -94,11 +94,12 @@ public sealed class ReferenceService : IAsyncDisposable
                 Data = new Dictionary<string, object> { ["deviceId"] = "E2E-DEVICE", ["currentStatus"] = "RUNNING" }
             };
             var body = _formatter.EncodeStructuredModeMessage(kpi, out var contentType);
+            var properties = new BasicProperties { ContentType = contentType.ToString(), DeliveryMode = DeliveryModes.Persistent };
             await channel.BasicPublishAsync(
                 Exchange,
                 OutputRoutingKey,
                 mandatory: false,
-                new BasicProperties { ContentType = contentType.ToString(), DeliveryMode = DeliveryModes.Persistent },
+                properties,
                 body);
         }
 

@@ -23,12 +23,12 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
         await ReferenceService.IsRunningAsync();
 
         // When
-        await Terminal.PerformanceTester.RunAsync(
-            new Command.Test(),
-            new Option.Port(ReferenceService.Port),
-            new Option.Database(ReferenceService.Database),
-            new Option.Events(50),
-            new Option.ResultsFolder(ResultsFolder.Path));
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        var events = new Option.Events(50);
+        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
+        await Terminal.PerformanceTester.RunAsync(test, port, database, events, resultsFolder);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
@@ -36,10 +36,11 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
         var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
         var folder = await ResultsFolder.ReadAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
-        Asserting.That(configuration).ShowsTheSettings(new Option.Events(50));
+        Asserting.That(configuration).ShowsTheSettings(events);
         Asserting.That(messages).ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}");
         Asserting.That(folder).HasTheReportsOfOneTestRun();
-        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+        var success = new ExitStatus.Success();
+        Asserting.That(exit).ExitedWith(success);
     }
 }
 ```

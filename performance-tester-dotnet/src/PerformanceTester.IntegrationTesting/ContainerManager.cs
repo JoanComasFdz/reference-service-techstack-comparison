@@ -145,10 +145,9 @@ internal sealed class ContainerManager
             // serialize startup so the first process creates them and the others reuse them.
             using (await AcquireStartupLockAsync(output, ct))
             {
-                await Task.WhenAll(
-                    StartReplacingStaleContainerAsync(_postgresContainer, PostgresContainerName, output, ct),
-                    StartReplacingStaleContainerAsync(_rabbitMqContainer, RabbitMqContainerName, output, ct)
-                );
+                var startingPostgres = StartReplacingStaleContainerAsync(_postgresContainer, PostgresContainerName, output, ct);
+                var startingRabbitMq = StartReplacingStaleContainerAsync(_rabbitMqContainer, RabbitMqContainerName, output, ct);
+                await Task.WhenAll(startingPostgres, startingRabbitMq);
             }
             output?.WriteLine("✓ Containers started");
 
@@ -178,10 +177,9 @@ internal sealed class ContainerManager
             output?.WriteLine("Waiting for containers to be ready...");
             // Wait for containers to be ready to accept connections
             var healthCheckStopwatch = Stopwatch.StartNew();
-            await Task.WhenAll(
-                WaitForPostgresReadyAsync(output, ct),
-                WaitForRabbitMQReadyAsync(output, ct)
-            );
+            var postgresReady = WaitForPostgresReadyAsync(output, ct);
+            var rabbitMqReady = WaitForRabbitMQReadyAsync(output, ct);
+            await Task.WhenAll(postgresReady, rabbitMqReady);
             healthCheckStopwatch.Stop();
             output?.WriteLine($"✓ All containers ready ({healthCheckStopwatch.ElapsedMilliseconds}ms)");
         }
@@ -231,7 +229,8 @@ internal sealed class ContainerManager
     /// </summary>
     private static async Task<IDisposable> AcquireStartupLockAsync(ITestOutputHelper? output, CancellationToken ct)
     {
-        var lockPath = Path.Combine(Path.GetTempPath(), "performance-tester-testcontainers.lock");
+        var tempPath = Path.GetTempPath();
+        var lockPath = Path.Combine(tempPath, "performance-tester-testcontainers.lock");
         var waitedForLock = false;
 
         while (true)
@@ -263,10 +262,8 @@ internal sealed class ContainerManager
 
         try
         {
-            await dockerClient.Containers.RemoveContainerAsync(
-                containerName,
-                new ContainerRemoveParameters { Force = true },
-                ct);
+            var forced = new ContainerRemoveParameters { Force = true };
+            await dockerClient.Containers.RemoveContainerAsync(containerName, forced, ct);
         }
         catch (Exception ex) when (IsAlreadyRemovedOrBeingRemoved(ex))
         {
@@ -347,15 +344,14 @@ internal sealed class ContainerManager
         using var dockerClient = new DockerClientBuilder().Build();
 
         // Check if network already exists
-        var networks = await dockerClient.Networks.ListNetworksAsync(
-            new NetworksListParameters
+        var byName = new NetworksListParameters
+        {
+            Filters = new Dictionary<string, IDictionary<string, bool>>
             {
-                Filters = new Dictionary<string, IDictionary<string, bool>>
-                {
-                    ["name"] = new Dictionary<string, bool> { [NetworkName] = true }
-                }
-            },
-            ct);
+                ["name"] = new Dictionary<string, bool> { [NetworkName] = true }
+            }
+        };
+        var networks = await dockerClient.Networks.ListNetworksAsync(byName, ct);
 
         if (networks.Any(n => n.Name == NetworkName))
         {
@@ -366,13 +362,12 @@ internal sealed class ContainerManager
         // Network doesn't exist, create it
         try
         {
-            await dockerClient.Networks.CreateNetworkAsync(
-                new NetworksCreateParameters
-                {
-                    Name = NetworkName,
-                    Driver = "bridge"
-                },
-                ct);
+            var bridge = new NetworksCreateParameters
+            {
+                Name = NetworkName,
+                Driver = "bridge"
+            };
+            await dockerClient.Networks.CreateNetworkAsync(bridge, ct);
             output?.WriteLine($"✓ Docker network '{NetworkName}' created");
         }
         catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
@@ -396,13 +391,11 @@ internal sealed class ContainerManager
 
         try
         {
-            await dockerClient.Networks.ConnectNetworkAsync(
-                NetworkName,
-                new NetworkConnectParameters
-                {
-                    Container = containerId
-                },
-                ct);
+            var container = new NetworkConnectParameters
+            {
+                Container = containerId
+            };
+            await dockerClient.Networks.ConnectNetworkAsync(NetworkName, container, ct);
             output?.WriteLine($"  ✓ {containerName} connected to network");
         }
         catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.Forbidden && ex.Message.Contains("already"))

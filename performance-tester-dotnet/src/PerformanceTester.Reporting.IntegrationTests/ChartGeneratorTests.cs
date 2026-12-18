@@ -302,7 +302,10 @@ public sealed class ChartGeneratorTests : IntegrationTest
         foreach (var panel in chart.Panels.Skip(1))
         {
             Assert.IsType<Option<AxisLabel>.Some>(panel.Right);
-            Assert.Equal([YAxis.Left, YAxis.Right], panel.Series.Select(series => series.Axis));
+            YAxis[] expectedAxes = [YAxis.Left, YAxis.Right];
+
+            var axes = panel.Series.Select(series => series.Axis);
+            Assert.Equal(expectedAxes, axes);
         }
 
         Output.WriteLine("All 4 resource subplots have CPU and RAM data (dual Y-axes)");
@@ -312,36 +315,42 @@ public sealed class ChartGeneratorTests : IntegrationTest
     public void ChartColors_ShouldMatchSpecification()
     {
         // Verify ChartColors helper class has correct values
-        Assert.Equal("#2ecc71", ChartColors.EventsPrimary.ToLowercaseHex());
-        Assert.Equal("#27ae60", ChartColors.EventsAverage.ToLowercaseHex());
-        Assert.Equal("#e67e22", ChartColors.ApiPrimary.ToLowercaseHex());
-        Assert.Equal("#d35400", ChartColors.ApiAverage.ToLowercaseHex());
+        AssertHex("#2ecc71", ChartColors.EventsPrimary);
+        AssertHex("#27ae60", ChartColors.EventsAverage);
+        AssertHex("#e67e22", ChartColors.ApiPrimary);
+        AssertHex("#d35400", ChartColors.ApiAverage);
 
-        Assert.Equal("#3498db", ChartColors.ServiceCpu.ToLowercaseHex());
-        Assert.Equal("#2980b9", ChartColors.ServiceCpuAvg.ToLowercaseHex());
-        Assert.Equal("#e74c3c", ChartColors.ServiceRam.ToLowercaseHex());
-        Assert.Equal("#c0392b", ChartColors.ServiceRamAvg.ToLowercaseHex());
+        AssertHex("#3498db", ChartColors.ServiceCpu);
+        AssertHex("#2980b9", ChartColors.ServiceCpuAvg);
+        AssertHex("#e74c3c", ChartColors.ServiceRam);
+        AssertHex("#c0392b", ChartColors.ServiceRamAvg);
 
-        Assert.Equal("#9b59b6", ChartColors.RabbitMqCpu.ToLowercaseHex());
-        Assert.Equal("#8e44ad", ChartColors.RabbitMqCpuAvg.ToLowercaseHex());
-        Assert.Equal("#e67e22", ChartColors.RabbitMqRam.ToLowercaseHex());
-        Assert.Equal("#d35400", ChartColors.RabbitMqRamAvg.ToLowercaseHex());
+        AssertHex("#9b59b6", ChartColors.RabbitMqCpu);
+        AssertHex("#8e44ad", ChartColors.RabbitMqCpuAvg);
+        AssertHex("#e67e22", ChartColors.RabbitMqRam);
+        AssertHex("#d35400", ChartColors.RabbitMqRamAvg);
 
-        Assert.Equal("#16a085", ChartColors.PostgresCpu.ToLowercaseHex());
-        Assert.Equal("#138d75", ChartColors.PostgresCpuAvg.ToLowercaseHex());
-        Assert.Equal("#f39c12", ChartColors.PostgresRam.ToLowercaseHex());
-        Assert.Equal("#e67e22", ChartColors.PostgresRamAvg.ToLowercaseHex());
+        AssertHex("#16a085", ChartColors.PostgresCpu);
+        AssertHex("#138d75", ChartColors.PostgresCpuAvg);
+        AssertHex("#f39c12", ChartColors.PostgresRam);
+        AssertHex("#e67e22", ChartColors.PostgresRamAvg);
 
-        Assert.Equal("#34495e", ChartColors.SystemCpu.ToLowercaseHex());
-        Assert.Equal("#2c3e50", ChartColors.SystemCpuAvg.ToLowercaseHex());
-        Assert.Equal("#c0392b", ChartColors.SystemRam.ToLowercaseHex());
-        Assert.Equal("#a93226", ChartColors.SystemRamAvg.ToLowercaseHex());
+        AssertHex("#34495e", ChartColors.SystemCpu);
+        AssertHex("#2c3e50", ChartColors.SystemCpuAvg);
+        AssertHex("#c0392b", ChartColors.SystemRam);
+        AssertHex("#a93226", ChartColors.SystemRamAvg);
 
-        Assert.Equal("#27ae60", ChartColors.ConsumePhase.ToLowercaseHex());
-        Assert.Equal("#2980b9", ChartColors.ConsumeBoundary.ToLowercaseHex());
-        Assert.Equal("#e67e22", ChartColors.ApiPhase.ToLowercaseHex());
+        AssertHex("#27ae60", ChartColors.ConsumePhase);
+        AssertHex("#2980b9", ChartColors.ConsumeBoundary);
+        AssertHex("#e67e22", ChartColors.ApiPhase);
 
         Output.WriteLine("All 16 chart colors match specification");
+    }
+
+    private static void AssertHex(string expectedHex, ScottPlot.Color color)
+    {
+        var hex = color.ToLowercaseHex();
+        Assert.Equal(expectedHex, hex);
     }
 
     [Fact]

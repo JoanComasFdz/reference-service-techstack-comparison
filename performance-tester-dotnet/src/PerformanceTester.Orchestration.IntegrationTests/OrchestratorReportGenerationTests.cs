@@ -32,7 +32,9 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         await System.WaitForServiceHealthyAsync(port: testPort);
 
         // Create unique temporary results folder
-        var resultsFolder = Path.Combine(Path.GetTempPath(), $"test-results-{Guid.NewGuid()}");
+        var tempPath = Path.GetTempPath();
+        var runId = Guid.NewGuid();
+        var resultsFolder = Path.Combine(tempPath, $"test-results-{runId}");
 
         try
         {
@@ -176,18 +178,16 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         await System.WaitForServiceHealthyAsync(port: testPort);
 
         // Create path with nested non-existent directories
-        var nestedResultsFolder = Path.Combine(
-            Path.GetTempPath(),
-            $"nested-{Guid.NewGuid()}",
-            "deep",
-            $"test-results-{Guid.NewGuid()}");
+        var tempPath = Path.GetTempPath();
+        var nestedId = Guid.NewGuid();
+        var runId = Guid.NewGuid();
+        var nestedResultsFolder = Path.Combine(tempPath, $"nested-{nestedId}", "deep", $"test-results-{runId}");
 
         // Get the root of the nested path for cleanup
-        var rootNestedFolder = Path.Combine(
-            Path.GetTempPath(),
-            nestedResultsFolder.Split(Path.DirectorySeparatorChar)
-                .SkipWhile(p => !p.StartsWith("nested-"))
-                .First());
+        var nestedFolderName = nestedResultsFolder.Split(Path.DirectorySeparatorChar)
+            .SkipWhile(p => !p.StartsWith("nested-"))
+            .First();
+        var rootNestedFolder = Path.Combine(tempPath, nestedFolderName);
 
         try
         {
@@ -255,7 +255,9 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         await System.WaitForServiceHealthyAsync(port: testPort);
 
         // Create unique temporary results folder
-        var resultsFolder = Path.Combine(Path.GetTempPath(), $"test-results-{Guid.NewGuid()}");
+        var tempPath = Path.GetTempPath();
+        var runId = Guid.NewGuid();
+        var resultsFolder = Path.Combine(tempPath, $"test-results-{runId}");
 
         try
         {

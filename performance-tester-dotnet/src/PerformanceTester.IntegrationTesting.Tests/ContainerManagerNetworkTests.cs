@@ -43,14 +43,14 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
 
             // Assert - Verify network exists
             using var dockerClient = new DockerClientBuilder().Build();
-            var networks = await dockerClient.Networks.ListNetworksAsync(
-                new NetworksListParameters
+            var byName = new NetworksListParameters
+            {
+                Filters = new Dictionary<string, IDictionary<string, bool>>
                 {
-                    Filters = new Dictionary<string, IDictionary<string, bool>>
-                    {
-                        ["name"] = new Dictionary<string, bool> { [networkName] = true }
-                    }
-                });
+                    ["name"] = new Dictionary<string, bool> { [networkName] = true }
+                }
+            };
+            var networks = await dockerClient.Networks.ListNetworksAsync(byName);
 
             Assert.Single(networks);
             Assert.Equal(networkName, networks[0].Name);
@@ -79,21 +79,23 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
         {
             // Create the network first time
             using var dockerClient = new DockerClientBuilder().Build();
-            await dockerClient.Networks.CreateNetworkAsync(new NetworksCreateParameters
+            var bridge = new NetworksCreateParameters
             {
                 Name = networkName,
                 Driver = "bridge"
-            });
+            };
+            await dockerClient.Networks.CreateNetworkAsync(bridge);
             _output.WriteLine($"✓ First network creation succeeded");
 
             // Act - Try to create network again using raw Docker API (simulates the bug)
             var exception = await Assert.ThrowsAsync<DockerApiException>(async () =>
             {
-                await dockerClient.Networks.CreateNetworkAsync(new NetworksCreateParameters
+                var sameBridge = new NetworksCreateParameters
                 {
                     Name = networkName,
                     Driver = "bridge"
-                });
+                };
+                await dockerClient.Networks.CreateNetworkAsync(sameBridge);
             });
 
             // Assert - Verify it's a Conflict (409) error
@@ -123,11 +125,12 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
         {
             // Create network first time using Docker client
             using var dockerClient = new DockerClientBuilder().Build();
-            var firstCreate = await dockerClient.Networks.CreateNetworkAsync(new NetworksCreateParameters
+            var bridge = new NetworksCreateParameters
             {
                 Name = networkName,
                 Driver = "bridge"
-            });
+            };
+            var firstCreate = await dockerClient.Networks.CreateNetworkAsync(bridge);
             _output.WriteLine($"✓ First creation succeeded, ID: {firstCreate.ID}");
 
             // Act - Try to create again using Testcontainers with our fix pattern
@@ -154,14 +157,14 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
             Assert.True(conflictHandled, "Expected conflict to be caught and handled");
 
             // Verify network still exists and is usable
-            var networks = await dockerClient.Networks.ListNetworksAsync(
-                new NetworksListParameters
+            var byName = new NetworksListParameters
+            {
+                Filters = new Dictionary<string, IDictionary<string, bool>>
                 {
-                    Filters = new Dictionary<string, IDictionary<string, bool>>
-                    {
-                        ["name"] = new Dictionary<string, bool> { [networkName] = true }
-                    }
-                });
+                    ["name"] = new Dictionary<string, bool> { [networkName] = true }
+                }
+            };
+            var networks = await dockerClient.Networks.ListNetworksAsync(byName);
             Assert.Single(networks);
             _output.WriteLine($"✓ Network still exists after conflict handling");
         }
@@ -207,14 +210,14 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
 
             // Assert - Network should exist
             using var dockerClient = new DockerClientBuilder().Build();
-            var networks = await dockerClient.Networks.ListNetworksAsync(
-                new NetworksListParameters
+            var byName = new NetworksListParameters
+            {
+                Filters = new Dictionary<string, IDictionary<string, bool>>
                 {
-                    Filters = new Dictionary<string, IDictionary<string, bool>>
-                    {
-                        ["name"] = new Dictionary<string, bool> { [networkName] = true }
-                    }
-                });
+                    ["name"] = new Dictionary<string, bool> { [networkName] = true }
+                }
+            };
+            var networks = await dockerClient.Networks.ListNetworksAsync(byName);
 
             Assert.Single(networks);
             _output.WriteLine($"✓ Network exists after 3 create attempts");

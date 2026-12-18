@@ -256,7 +256,8 @@ public sealed class MainReportContractTests : IntegrationTest
 
             var filePath = Directory.GetFiles(outputDirectory, "*.json")
                 .First(f => !f.Contains("throughput") && !f.Contains("metrics"));
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var monitoredProcess = doc.RootElement.GetProperty("monitored_process");
 
             // CONTRACT: Python reference shows monitored_process has: pid, name, port

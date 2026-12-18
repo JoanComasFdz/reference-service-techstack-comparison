@@ -7,12 +7,16 @@ public sealed class MarkdownTableTests
     [Fact]
     public void Lines_ShouldSortTheRunsBestFirstAndAwardMedals()
     {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
+        var pythonReport = Runs.Of("python", runtime: 40, cpu: 10);
+        var bunReport = Runs.Of("bun", runtime: 50, cpu: 10);
         IReadOnlyList<RunMetrics> runs =
         [
-            Metrics.Measure(Runs.Of("go", runtime: 30, cpu: 10)),
-            Metrics.Measure(Runs.Of("rust", runtime: 20, cpu: 10)),
-            Metrics.Measure(Runs.Of("python", runtime: 40, cpu: 10)),
-            Metrics.Measure(Runs.Of("bun", runtime: 50, cpu: 10)),
+            Metrics.Measure(goReport),
+            Metrics.Measure(rustReport),
+            Metrics.Measure(pythonReport),
+            Metrics.Measure(bunReport),
         ];
         string[] expected =
         [
@@ -34,12 +38,16 @@ public sealed class MarkdownTableTests
     [Fact]
     public void Lines_ForTheRuns_ShouldRankTheRuntimeLowestFirst()
     {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
+        var pythonReport = Runs.Of("python", runtime: 40, cpu: 10);
+        var bunReport = Runs.Of("bun", runtime: 50, cpu: 10);
         IReadOnlyList<RunMetrics> runs =
         [
-            Metrics.Measure(Runs.Of("go", runtime: 30, cpu: 10)),
-            Metrics.Measure(Runs.Of("rust", runtime: 20, cpu: 10)),
-            Metrics.Measure(Runs.Of("python", runtime: 40, cpu: 10)),
-            Metrics.Measure(Runs.Of("bun", runtime: 50, cpu: 10)),
+            Metrics.Measure(goReport),
+            Metrics.Measure(rustReport),
+            Metrics.Measure(pythonReport),
+            Metrics.Measure(bunReport),
         ];
         string[] expectedRows =
         [
@@ -57,7 +65,8 @@ public sealed class MarkdownTableTests
     [Fact]
     public void Lines_ShouldEndWithTheNotesEachFollowedByABlankLine()
     {
-        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(Runs.Of("go", runtime: 30, cpu: 10))];
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goReport)];
 
         var lines = MarkdownTable.Lines(Tables.Events, runs);
         Assert.StartsWith("***CV%:", lines[^2]);

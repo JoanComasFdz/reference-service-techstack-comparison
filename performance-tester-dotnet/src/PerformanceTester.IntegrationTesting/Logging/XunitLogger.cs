@@ -29,7 +29,8 @@ internal sealed class XunitLogger : ILogger
         Func<TState, Exception?, string> formatter)
     {
         var message = formatter(state, exception);
-        _output.WriteLine($"[{DateTime.UtcNow:HH:mm:ss}Z {logLevel}] {_categoryName}: {message}");
+        var now = DateTime.UtcNow;
+        _output.WriteLine($"[{now:HH:mm:ss}Z {logLevel}] {_categoryName}: {message}");
 
         if (exception != null)
         {

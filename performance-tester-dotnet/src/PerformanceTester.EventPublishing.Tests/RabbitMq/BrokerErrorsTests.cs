@@ -9,10 +9,11 @@ namespace PerformanceTester.EventPublishing.Tests.RabbitMq;
 public sealed class BrokerErrorsTests
 {
     private static readonly ShutdownEventArgs ClosedByBroker = new(ShutdownInitiator.Peer, 320, "CONNECTION_FORCED");
+    private static readonly IOException ConnectionRefused = new("Connection refused");
 
     public static TheoryData<Exception> Expected =>
     [
-        new BrokerUnreachableException(new IOException("Connection refused")),
+        new BrokerUnreachableException(ConnectionRefused),
         new OperationInterruptedException(ClosedByBroker),
         new AlreadyClosedException(ClosedByBroker),
         new IOException("Broken pipe"),

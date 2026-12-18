@@ -17,7 +17,8 @@ internal static class ThroughputMetricSampleBuilder
         for (int i = 0; i < 10; i++)
         {
             var value = targetAverage + ((random.NextDouble() - 0.5) * 2 * variance);
-            rawValues.Add(Math.Max(0, value));
+            var nonNegativeValue = Math.Max(0, value);
+            rawValues.Add(nonNegativeValue);
         }
 
         var currentAvg = rawValues.Average();
@@ -26,13 +27,14 @@ internal static class ThroughputMetricSampleBuilder
         var samples = new List<ThroughputMetricSample>();
         for (int i = 0; i < rawValues.Count; i++)
         {
-            samples.Add(new ThroughputMetricSample
+            var sample = new ThroughputMetricSample
             {
                 Timestamp = baseTime.AddSeconds(i * 0.1),
                 ElapsedSeconds = i * 0.1,
                 Rate = Math.Max(0, rawValues[i] + adjustment),
                 CumulativeCount = (i + 1) * 100
-            });
+            };
+            samples.Add(sample);
         }
 
         return samples;
@@ -50,13 +52,14 @@ internal static class ThroughputMetricSampleBuilder
         var samples = new List<ThroughputMetricSample>();
         for (int i = 0; i < count; i++)
         {
-            samples.Add(new ThroughputMetricSample
+            var sample = new ThroughputMetricSample
             {
                 Timestamp = baseTime.AddSeconds(i * 0.1),
                 ElapsedSeconds = i * 0.1,
                 Rate = startRate + (i * rateIncrement),
                 CumulativeCount = (i + 1) * 10
-            });
+            };
+            samples.Add(sample);
         }
         return samples;
     }

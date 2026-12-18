@@ -109,7 +109,8 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
             // Should timeout during TEST phase showing 0 of expected test events received
             // The progress should show "0/10" (test events, not warmup events)
             Assert.Contains("0", result.FailureError.Message);
-            Assert.Contains(testEventCount.ToString(), result.FailureError.Message);
+            var expectedCount = testEventCount.ToString();
+            Assert.Contains(expectedCount, result.FailureError.Message);
 
             Output.WriteLine($"Test passed. Failure message: {result.FailureError.Message}");
         }
@@ -211,12 +212,13 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
         await System.WaitForServiceHealthyAsync(port: testPort);
 
         // Use a non-existent database name to trigger failure during database clear
+        var missingDatabase = "nonexistent_database_xyz_" + Guid.NewGuid().ToString("N");
         var config = new TestConfigurationBuilder()
             .WithServicePort(testPort)
             .WithWarmupEventCount(warmupEventCount)
             .WithEventCount(10)
             .WithApiDuration(TimeSpan.FromSeconds(3))
-            .WithDatabaseName("nonexistent_database_xyz_" + Guid.NewGuid().ToString("N"))
+            .WithDatabaseName(missingDatabase)
             .Build();
 
         try

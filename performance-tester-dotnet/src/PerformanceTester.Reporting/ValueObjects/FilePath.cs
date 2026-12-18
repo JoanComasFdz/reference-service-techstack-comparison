@@ -20,7 +20,8 @@ public sealed record FilePath
             return new Result<FilePath, string>.Failure("A file's path can't be empty");
         }
 
-        if (path.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+        var invalidCharacters = Path.GetInvalidPathChars();
+        if (path.IndexOfAny(invalidCharacters) >= 0)
         {
             return new Result<FilePath, string>.Failure($"Not a valid file path: \"{path}\"");
         }

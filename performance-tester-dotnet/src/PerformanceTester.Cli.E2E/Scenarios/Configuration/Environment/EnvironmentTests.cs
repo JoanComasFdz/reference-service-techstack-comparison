@@ -7,13 +7,14 @@ public sealed class EnvironmentTests(ITestOutputHelper output) : BaseE2E(output)
     public async Task AnInvalidEnvironmentVariableIsRejectedWithItsReason()
     {
         // Given
-        Terminal.Export(new EnvironmentVariable.PostgresPort(), "abc");
+        var postgresPort = new EnvironmentVariable.PostgresPort();
+        Terminal.Export(postgresPort, "abc");
 
         // When
-        await Terminal.PerformanceTester.RunAsync(
-            new Command.Test(),
-            new Option.Port(ReferenceService.Port),
-            new Option.Database(ReferenceService.Database));
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        await Terminal.PerformanceTester.RunAsync(test, port, database);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
@@ -22,6 +23,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output) : BaseE2E(output)
         Asserting.That(messages)
             .ShowsTheError("Configuration error: Port must be a number (got: 'abc')")
             .ShowsNoLoggedError();
-        Asserting.That(exit).ExitedWith(new ExitStatus.Rejected());
+        var rejected = new ExitStatus.Rejected();
+        Asserting.That(exit).ExitedWith(rejected);
     }
 }

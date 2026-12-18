@@ -21,7 +21,8 @@ public static class ResultAsyncExtensions
     {
         if (result is Result<T, E>.Success success && !predicate(success.Value))
         {
-            return new Result<T, E>.Failure(error(success.Value));
+            var failed = error(success.Value);
+            return new Result<T, E>.Failure(failed);
         }
 
         return result;
@@ -77,7 +78,7 @@ public static class ResultAsyncExtensions
         Func<E, F> map) =>
         result.Match<Result<T, F>>(
             success => new Result<T, F>.Success(success.Value),
-            failure => new Result<T, F>.Failure(map(failure.Error)));
+            failure => MapFailure<T, E, F>(failure.Error, map));
 
     /// <summary>Rewrites the failure value of an awaited result; a success passes through unchanged.</summary>
     public static async Task<Result<T, F>> MapError<T, E, F>(
@@ -90,6 +91,12 @@ public static class ResultAsyncExtensions
             return new Result<T, F>.Success(success.Value);
         }
 
-        return new Result<T, F>.Failure(map(((Result<T, E>.Failure)result).Error));
+        return MapFailure<T, E, F>(((Result<T, E>.Failure)result).Error, map);
+    }
+
+    private static Result<T, F> MapFailure<T, E, F>(E error, Func<E, F> map)
+    {
+        var mapped = map(error);
+        return new Result<T, F>.Failure(mapped);
     }
 }

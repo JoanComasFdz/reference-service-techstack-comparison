@@ -260,7 +260,8 @@ public sealed class ResourceMetricsContractTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.resource-metrics.json").First();
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var summary = doc.RootElement.GetProperty("summary");
 
             // Peak should be 200% (not capped at 100%)
@@ -343,7 +344,8 @@ public sealed class ResourceMetricsContractTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.resource-metrics.json").First();
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var samples = doc.RootElement.GetProperty("samples");
 
             // Every sample must have threads field

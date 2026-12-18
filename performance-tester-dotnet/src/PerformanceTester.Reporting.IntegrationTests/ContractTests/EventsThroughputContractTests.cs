@@ -198,7 +198,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var summary = doc.RootElement.GetProperty("summary");
 
             // CONTRACT: Min excludes zeros
@@ -251,7 +252,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var summary = doc.RootElement.GetProperty("summary");
 
             // Expected sample std dev: sqrt(5000) ≈ 70.71
@@ -297,7 +299,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var summary = doc.RootElement.GetProperty("summary");
 
             // CV% = (std_dev / mean) * 100
@@ -349,7 +352,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var summary = doc.RootElement.GetProperty("summary");
 
             var avg = summary.GetProperty("avg_events_per_second").GetDouble();

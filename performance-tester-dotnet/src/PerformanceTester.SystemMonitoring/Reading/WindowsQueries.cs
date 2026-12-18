@@ -29,7 +29,8 @@ internal static class WindowsQueries
     /// </summary>
     public static Result<double, string> ParseCpu(string output)
     {
-        var loads = output.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        char[] lineBreaks = ['\n', '\r'];
+        var loads = output.Split(lineBreaks, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(line => double.TryParse(line, NumberStyles.Float, CultureInfo.InvariantCulture, out var load) ? load : double.NaN)
             .Where(load => !double.IsNaN(load))
             .ToList();
@@ -38,7 +39,8 @@ internal static class WindowsQueries
             return new Result<double, string>.Failure($"The Windows CPU query printed no load: '{output.Trim()}'");
         }
 
-        var average = Math.Round(loads.Average(), 2);
+        var mean = loads.Average();
+        var average = Math.Round(mean, 2);
         return new Result<double, string>.Success(average);
     }
 
@@ -48,7 +50,8 @@ internal static class WindowsQueries
     /// </summary>
     public static Result<MemoryUsage, string> ParseMemory(string output)
     {
-        var parts = output.Trim().Split([',', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        char[] separators = [',', '\n', '\r'];
+        var parts = output.Trim().Split(separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (parts.Length != 2
             || !long.TryParse(parts[0], out var totalKb)
             || !long.TryParse(parts[1], out var freeKb)

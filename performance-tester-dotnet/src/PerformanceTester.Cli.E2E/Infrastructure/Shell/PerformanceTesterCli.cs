@@ -49,12 +49,18 @@ public sealed class PerformanceTesterCli : IAsyncDisposable
     public Exit Exit { get; }
 
     /// <summary>Types <c>performance-tester &lt;command&gt; &lt;options&gt;</c> and presses Enter.</summary>
-    public Task RunAsync(Command command, params Option[] options) =>
-        StartAsync([command.ToShownText(), .. options.SelectMany(option => option.ToArguments())]);
+    public Task RunAsync(Command command, params Option[] options)
+    {
+        IEnumerable<string> arguments = [command.ToShownText(), .. options.SelectMany(option => option.ToArguments())];
+        return StartAsync(arguments);
+    }
 
     /// <summary>Types <c>performance-tester &lt;options&gt;</c>, with no command, and presses Enter.</summary>
-    public Task RunAsync(params Option[] options) =>
-        StartAsync(options.SelectMany(option => option.ToArguments()));
+    public Task RunAsync(params Option[] options)
+    {
+        var arguments = options.SelectMany(option => option.ToArguments());
+        return StartAsync(arguments);
+    }
 
     /// <summary>Waits until the CLI exits and the prompt is back.</summary>
     public Task WaitUntilFinishedAsync() =>

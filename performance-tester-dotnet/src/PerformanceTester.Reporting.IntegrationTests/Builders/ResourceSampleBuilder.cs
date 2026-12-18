@@ -28,14 +28,15 @@ internal static class ResourceSampleBuilder
         var samples = new List<ProcessResourceSample>();
         for (int i = 0; i < rawCpuValues.Count; i++)
         {
-            samples.Add(new ProcessResourceSample
+            var sample = new ProcessResourceSample
             {
                 Timestamp = baseTime.AddSeconds(i * 0.5),
                 ElapsedSeconds = i * 0.5,
                 CpuPercent = rawCpuValues[i] + cpuAdjustment,
                 MemoryRssMb = rawMemoryValues[i] + memoryAdjustment,
                 Threads = 5 + i
-            });
+            };
+            samples.Add(sample);
         }
 
         return samples;
@@ -55,14 +56,15 @@ internal static class ResourceSampleBuilder
         var samples = new List<ProcessResourceSample>();
         for (int i = 0; i < count; i++)
         {
-            samples.Add(new ProcessResourceSample
+            var sample = new ProcessResourceSample
             {
                 Timestamp = baseTime.AddSeconds(i * 0.5),
                 ElapsedSeconds = i * 0.5,
                 CpuPercent = startCpu + (i * cpuIncrement),
                 MemoryRssMb = startMemory + (i * memoryIncrement),
                 Threads = 5 + i
-            });
+            };
+            samples.Add(sample);
         }
         return samples;
     }
@@ -73,13 +75,14 @@ internal static class ResourceSampleBuilder
 
         for (int i = 0; i < count; i++)
         {
-            samples.Add(new ContainerResourceSample
+            var sample = new ContainerResourceSample
             {
                 Timestamp = baseTime.AddSeconds(i * 3.0),
                 ElapsedSeconds = i * 3.0,
                 CpuPercent = 15.0 + (i * 1.0),
                 MemoryMb = 200.0 + (i * 10.0)
-            });
+            };
+            samples.Add(sample);
         }
 
         return samples;
@@ -98,7 +101,7 @@ internal static class ResourceSampleBuilder
         for (int i = 0; i < count; i++)
         {
             var memoryUsedMb = 3500.0 + (i * 20.0);
-            samples.Add(new SystemResourceSample
+            var sample = new SystemResourceSample
             {
                 Timestamp = baseTime.AddSeconds(i * 0.5),
                 ElapsedSeconds = i * 0.5,
@@ -106,7 +109,8 @@ internal static class ResourceSampleBuilder
                 MemoryUsedMb = memoryUsedMb,
                 MemoryTotalMb = totalMemoryMb,
                 MemoryPercent = Math.Round((memoryUsedMb / totalMemoryMb) * 100.0, 2)
-            });
+            };
+            samples.Add(sample);
         }
 
         return samples;
@@ -126,13 +130,14 @@ internal static class ResourceSampleBuilder
         var samples = new List<ContainerResourceSample>();
         for (int i = 0; i < count; i++)
         {
-            samples.Add(new ContainerResourceSample
+            var sample = new ContainerResourceSample
             {
                 Timestamp = baseTime.AddSeconds(i * 3.0),
                 ElapsedSeconds = i * 3.0,
                 CpuPercent = startCpu + (i * cpuIncrement),
                 MemoryMb = startMemory + (i * memoryIncrement)
-            });
+            };
+            samples.Add(sample);
         }
         return samples;
     }

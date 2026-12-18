@@ -23,9 +23,15 @@ public static class ContainerMetricsSnapshotAssertions
     private static bool IsDockerId(string id) =>
         id.Length is 12 or 64 && id.All(Uri.IsHexDigit);
 
-    private static string Listed(IReadOnlyList<MonitoredContainer> monitored) =>
-        monitored.Count == 0
-            ? "no container"
-            : string.Join(", ", monitored.Select(m =>
-                $"\"{m.Container.ToShownText()}\" (id \"{m.Id}\", {m.Samples} samples)"));
+    private static string Listed(IReadOnlyList<MonitoredContainer> monitored)
+    {
+        if (monitored.Count == 0)
+        {
+            return "no container";
+        }
+
+        var shown = monitored.Select(m =>
+            $"\"{m.Container.ToShownText()}\" (id \"{m.Id}\", {m.Samples} samples)");
+        return string.Join(", ", shown);
+    }
 }

@@ -48,9 +48,13 @@ internal sealed record TrackingSession(EventCount Expected, TimeSpan InactivityT
     public TrackingStep OnCheck(DateTimeOffset now)
     {
         var quiet = now - LastEventAt;
-        return quiet > InactivityTimeout
-            ? new TrackingStep.TimedOut(this, TimeoutReason())
-            : new TrackingStep.Waiting(this);
+        if (quiet <= InactivityTimeout)
+        {
+            return new TrackingStep.Waiting(this);
+        }
+
+        var reason = TimeoutReason();
+        return new TrackingStep.TimedOut(this, reason);
     }
 
     /// <summary>The failure message for an inactivity timeout, as Orchestration reports it.</summary>

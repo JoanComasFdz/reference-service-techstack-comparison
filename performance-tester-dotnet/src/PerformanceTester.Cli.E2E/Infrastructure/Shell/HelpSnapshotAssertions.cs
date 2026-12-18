@@ -32,11 +32,17 @@ public static class HelpSnapshotAssertions
         return assertingThat;
     }
 
-    private static string Names(IEnumerable<Command> commands) =>
-        string.Join(", ", commands.Select(command => $"\"{command.ToShownText()}\""));
+    private static string Names(IEnumerable<Command> commands)
+    {
+        var names = commands.Select(command => $"\"{command.ToShownText()}\"");
+        return string.Join(", ", names);
+    }
 
-    private static string Shown(IEnumerable<Option> options) =>
-        string.Join(", ", options.Select(option => option.ToShownValue() is { } value
+    private static string Shown(IEnumerable<Option> options)
+    {
+        var shown = options.Select(option => option.ToShownValue() is { } value
             ? $"\"{option.ToName()} [default: {value}]\""
-            : $"\"{option.ToName()}\""));
+            : $"\"{option.ToName()}\"");
+        return string.Join(", ", shown);
+    }
 }

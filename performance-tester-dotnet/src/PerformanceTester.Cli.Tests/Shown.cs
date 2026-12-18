@@ -9,10 +9,13 @@ namespace PerformanceTester.Cli.Tests;
 internal static class Shown
 {
     /// <summary>The line's text, each coloured part in brackets with its colour: <c>{Green:[OK] done}</c>.</summary>
-    public static string Text(ConsoleLine line) =>
-        string.Concat(line.Parts.Select(part => part.Color.Match(
+    public static string Text(ConsoleLine line)
+    {
+        var parts = line.Parts.Select(part => part.Color.Match(
             color => $"{{{color.Value}:{part.Text}}}",
-            none => part.Text)));
+            none => part.Text));
+        return string.Concat(parts);
+    }
 
     public static IReadOnlyList<string> Texts(IEnumerable<ConsoleLine> lines) => [.. lines.Select(Text)];
 

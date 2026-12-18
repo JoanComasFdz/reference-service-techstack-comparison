@@ -42,7 +42,8 @@ public sealed class ComparisonMarkdownTests
         ];
 
         var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
-        Assert.Equal(expected, lines.Where(line => line.StartsWith('#')));
+        var headings = lines.Where(line => line.StartsWith('#'));
+        Assert.Equal(expected, headings);
         Assert.Equal("**Generated:** 2026-12-18 07:00:01", lines[2]);
     }
 
@@ -56,7 +57,8 @@ public sealed class ComparisonMarkdownTests
 
         var german = Cultures.Under(Cultures.German, () => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
         Assert.Equal(invariant, german);
-        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 🥇 | 100 | 30s | 1 |", german.Select(line => line.Value));
+        var germanTexts = german.Select(line => line.Value);
+        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 🥇 | 100 | 30s | 1 |", germanTexts);
     }
 
     [Fact]

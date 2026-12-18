@@ -139,7 +139,8 @@ public sealed class ApiLoadTester
         Action<ApiLoadTesterProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        var scriptPath = Path.Combine(scriptDirectory.FullName, $"k6-script-{Guid.NewGuid():N}.js");
+        var scriptId = Guid.NewGuid();
+        var scriptPath = Path.Combine(scriptDirectory.FullName, $"k6-script-{scriptId:N}.js");
         var scriptFile = new FileInfo(scriptPath);
         try
         {

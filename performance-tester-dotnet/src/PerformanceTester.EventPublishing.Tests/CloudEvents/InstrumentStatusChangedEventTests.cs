@@ -20,7 +20,8 @@ public sealed class InstrumentStatusChangedEventTests
         var cloudEvent = InstrumentStatusChangedEvent.Create(Device042, IdleToRunning, Id, Time);
         Assert.Equal("6f1c2b0e-8a4d-4c3e-9b7a-1d2e3f405162", cloudEvent.Id);
         Assert.Equal("instrument.status.changed", cloudEvent.Type);
-        Assert.Equal("urn:uuid:dotnet-performance-tester", cloudEvent.Source?.ToString());
+        var source = cloudEvent.Source?.ToString();
+        Assert.Equal("urn:uuid:dotnet-performance-tester", source);
         Assert.Equal(Time, cloudEvent.Time);
         Assert.Equal("application/json", cloudEvent.DataContentType);
         Assert.True(cloudEvent.IsValid);

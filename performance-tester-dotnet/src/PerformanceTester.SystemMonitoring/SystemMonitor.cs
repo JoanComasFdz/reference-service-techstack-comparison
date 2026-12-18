@@ -79,7 +79,8 @@ public sealed class SystemMonitor : BackgroundService
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("SystemMonitor started, waiting for StartMonitoringAsync()... Source: {Source}", _source.Describe());
+        var source = _source.Describe();
+        _logger.LogInformation("SystemMonitor started, waiting for StartMonitoringAsync()... Source: {Source}", source);
         var request = await WaitForRequestAsync(stoppingToken);
         await request.Match(
             some => MonitorAsync(some.Value, stoppingToken),
@@ -271,7 +272,8 @@ public sealed class SystemMonitor : BackgroundService
         timeLimit.CancelAfter(timeout);
         var readingOutput = process.StandardOutput.ReadToEndAsync(timeLimit.Token);
         var readingError = process.StandardError.ReadToEndAsync(timeLimit.Token);
-        var exiting = Task.WhenAll(readingOutput, readingError, process.WaitForExitAsync(timeLimit.Token));
+        var exited = process.WaitForExitAsync(timeLimit.Token);
+        var exiting = Task.WhenAll(readingOutput, readingError, exited);
         await exiting.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (exiting.IsCanceled)
         {

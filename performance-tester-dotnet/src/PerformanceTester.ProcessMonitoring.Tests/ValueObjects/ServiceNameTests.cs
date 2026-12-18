@@ -50,7 +50,8 @@ public sealed class ServiceNameTests
     public void FromCommandLine_WhenAMatchingArgumentHasNoName_ShouldSkipIt()
     {
         var operatingSystemName = ServiceName.Parse("dotnet").OrThrow();
-        var name = ServiceName.FromCommandLine(operatingSystemName, ["dotnet", ".dll"]);
+        IReadOnlyList<string> commandLine = ["dotnet", ".dll"];
+        var name = ServiceName.FromCommandLine(operatingSystemName, commandLine);
         Assert.Equal("dotnet", name.Value);
     }
 
