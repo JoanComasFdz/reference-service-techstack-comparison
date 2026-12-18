@@ -332,7 +332,7 @@ POSTGRES_HOST="${POSTGRES_HOST:-localhost}"
 RABBITMQ_HOST="${RABBITMQ_HOST:-localhost}"
 
 # Inside a container (the devcontainer) the published ports aren't on localhost: there the infrastructure is reached
-# by container name, once .devcontainer/connect-to-infrastructure-network.sh has joined the performance-infra network.
+# by container name, once .devcontainer/post-start.sh has joined it to the performance-infra network.
 # Sets and exports POSTGRES_HOST and RABBITMQ_HOST.
 detect_container_environment() {
     if [[ "$POSTGRES_HOST" == "localhost" && -f /.dockerenv ]] \
