@@ -132,6 +132,7 @@ Enforced or checked through `.editorconfig` and `dotnet format`:
 - **Pure code gets unit tests:** values in, values out, no fakes.
 - **Shell code gets integration tests** against real PostgreSQL and RabbitMQ (Testcontainers), as described in [01.TESTING_STRATEGY.md](../01.TESTING_STRATEGY.md) and [02.INTEGRATION_TEST_DESIGN.md](../02.INTEGRATION_TEST_DESIGN.md).
 - **Tests observe a slice's progress through `ProgressRecorder<T>`** (in `PerformanceTester.IntegrationTesting`, folder `Progress/`). Pass `recorder.Report` as the progress callback, then `await recorder.WaitUntilAsync(condition)`. No hand-written locks or `TaskCompletionSource` waiters in tests: the recorder's channel hands reports from the slice's threads to the test.
+- **A test that checks the output doesn't depend on the machine's culture runs the code with `Cultures.Under`** (`PerformanceTester.Testing`, shared by the unit-test projects), for example `Cultures.Under(Cultures.German, () => Durations.Format(duration))`. No copy per test project, and no hand-written `try`/`finally` around `CultureInfo.CurrentCulture`.
 - **Wait conditions are pure functions over what was received,** kept in a static class of queries in the test project (for example `ProcessMonitorProgressQueries.CountSamples(received) >= 5`). Assertions on progress use the same queries.
 
 ## Documentation

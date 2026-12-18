@@ -70,7 +70,7 @@ This project follows **Vertical Slice Architecture** rather than traditional lay
 ### Solution Structure
 
 ```
-PerformanceTester.sln (35 projects)
+PerformanceTester.sln (36 projects)
 │
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
@@ -78,6 +78,7 @@ PerformanceTester.sln (35 projects)
 │
 ├── Foundation Layer
 │   ├── PerformanceTester.IntegrationTesting/      # Container lifecycle management
+│   ├── PerformanceTester.Testing/                 # Helpers shared by the unit-test projects (Cultures); no containers
 │   └── PerformanceTester.IntegrationTesting.Tests/
 │
 ├── Phase 1: Infrastructure
@@ -152,6 +153,7 @@ All phases (0–5) are complete. The architecture is being migrated from named d
 |---|---|---|---|
 | IntegrationTesting | Testcontainers lifecycle (`ContainerManager`, `IntegrationTestBase`) for test projects | classes | n/a |
 | Functional | `Result<TSuccess, TFailure>`, `Unit`, `Option<T>`, combinators | types | n/a |
+| Testing | Helpers the unit-test projects share: `Cultures.Under(culture, run)` runs code under another culture (`Cultures.German`, `Cultures.Finnish`) | static class | n/a |
 | Infrastructure | Service discovery (finds the PID listening on a port), database clearing, RabbitMQ queue purging; the value objects shared by several slices | classes (`ServiceDiscovery`, `DatabaseCleaner`, `QueueCleaner`) | yes |
 | EventPublishing | CloudEvents publishing to RabbitMQ (`PublishMetrics`) | class (`EventPublisher`) | yes |
 | EventConsuming | Consumption with inactivity timeout, throughput samples (`EventThroughputSample`) | class (`EventConsumer`) | yes |
