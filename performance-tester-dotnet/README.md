@@ -1,116 +1,50 @@
-# PerformanceTester - .NET Integration Testing Infrastructure
+# Performance tester
 
-This directory contains the .NET rewrite of the Performance Tester, including shared integration testing infrastructure.
+The .NET tool that benchmarks a running reference service: it publishes events to RabbitMQ, waits until the service has consumed them, load-tests its `GET /kpi` with k6, samples the service process, the PostgreSQL and RabbitMQ containers and the machine meanwhile, and writes a report. Its `compare` command turns a folder of reports into one Markdown comparison.
+
+How to run it, its options and its environment variables: [the CLI's README](src/PerformanceTester.Cli/README.md).
 
 ## Projects
 
-### PerformanceTester.IntegrationTesting (Phase 0)
+Each slice is a project under `src/`, with a README and a `how-it-works.html` page.
 
-Shared integration testing infrastructure project that provides foundational components for all integration test projects:
+| Project | Role |
+|---|---|
+| [Cli](src/PerformanceTester.Cli/README.md) | The `performance-tester` executable: the `test` and `compare` commands. |
+| [Orchestration](src/PerformanceTester.Orchestration/README.md) | Runs one test: Setup, Warmup, EventTest, ApiTest, Teardown, Reporting. |
+| [Infrastructure](src/PerformanceTester.Infrastructure/README.md) | Finds the service's process by port, clears its database and RabbitMQ; value objects shared by the slices. |
+| [EventPublishing](src/PerformanceTester.EventPublishing/README.md) | Publishes the test's CloudEvents. |
+| [EventConsuming](src/PerformanceTester.EventConsuming/README.md) | Counts the events the service publishes back, and their throughput. |
+| [ApiLoadTesting](src/PerformanceTester.ApiLoadTesting/README.md) | Runs k6 against `GET /kpi`. |
+| [ProcessMonitoring](src/PerformanceTester.ProcessMonitoring/README.md) | Samples the service process's CPU, memory and threads. |
+| [DockerMonitoring](src/PerformanceTester.DockerMonitoring/README.md) | Samples the PostgreSQL and RabbitMQ containers. |
+| [SystemMonitoring](src/PerformanceTester.SystemMonitoring/README.md) | Samples the machine's CPU and memory. |
+| [Reporting](src/PerformanceTester.Reporting/README.md) | Writes the report files and chart, and the comparison. |
+| `Functional` | `Result<TSuccess, TFailure>`, `Option<T>` and their combinators. |
+| `Analyzers` | PT0001 and PT0002, the project's own analyzers ([project-rules.md](docs/coding-guidelines/project-rules.md)). |
+| `IntegrationTesting`, `Testing` | Shared test helpers ([testing.md](docs/testing.md)). |
 
-- **ContainerManager**: Singleton managing PostgreSQL and RabbitMQ Testcontainers lifecycle
-- **IntegrationTestBase**: Abstract base class providing container initialization and logging capture
-- **Logging Infrastructure**: xUnit test output integration (XunitLogger, XunitLoggerProvider, LoggingTestExtensions)
+Every slice has a `.Tests` project for its pure code and, except the CLI, an `.IntegrationTests` project; the CLI has `Cli.E2E`. `Architecture.Tests` and `Analyzers.Tests` test the source tree and the analyzers.
 
-**Status**: ✅ Complete - All 8 verification tests passing
+## Build and test
 
-### PerformanceTester.IntegrationTesting.Tests (Phase 0 Verification)
-
-Verification test project that validates the Phase 0 shared infrastructure works correctly:
-
-1. ✅ ContainerManager starts PostgreSQL container successfully
-2. ✅ ContainerManager starts RabbitMQ container successfully
-3. ✅ ContainerManager is singleton across multiple calls
-4. ✅ EnsureStartedAsync is idempotent when called multiple times
-5. ✅ XunitLogger writes to test output successfully
-6. ✅ LoggingTestExtensions adds xUnit output to logging builder
-7. ✅ IntegrationTestBase.InitializeAsync ensures containers started
-8. ✅ ContainerManager health checks prevent connection failures
-
-**Test Results**: All 8 tests passing in ~1.2 minutes (includes container startup)
-
-**Note:** All timestamps in report filenames and JSON content are in **UTC**.
-
-## Building
+Run from this folder, with the solution path: there is no solution file here.
 
 ```bash
-# Build entire solution
-dotnet build
-
-# Build specific project
-cd PerformanceTester.IntegrationTesting
-dotnet build
+dotnet build src/PerformanceTester.sln
+dotnet test src/PerformanceTester.sln
+dotnet format src/PerformanceTester.sln --verify-no-changes
 ```
 
-## Running Tests
+You need:
 
-```bash
-# Run all tests
-dotnet test
+- the .NET 11 SDK (pinned by `global.json`) and the .NET 9 SDK, which builds `implementations/dotnet9.events`, referenced by the Orchestration integration tests;
+- Docker running, for the integration and E2E tests (Testcontainers starts PostgreSQL and RabbitMQ);
+- `k6` on `PATH`, for the ApiLoadTesting and Orchestration integration tests and the E2E tests; `lsof` (or `ss`) on Linux, for service discovery.
 
-# Run tests with detailed output
-dotnet test --logger "console;verbosity=detailed"
+The build treats every warning as an error. CI (`.github/workflows/performance-tester-dotnet.yml`) runs the format check, the build and the tests of the projects a change affects.
 
-# Run tests from specific project
-cd PerformanceTester.IntegrationTesting.Tests
-dotnet test
-```
+## Docs
 
-## Prerequisites
-
-- .NET 11.0 SDK (pinned in `global.json`)
-- k6 (API load testing tests)
-- Docker (for Testcontainers)
-- Docker must be running before executing tests
-
-## CLI configuration
-
-The `performance-tester` CLI reads where RabbitMQ and PostgreSQL are from environment variables. A `PERFTEST_`
-variable wins over the same variable without the prefix (which the reference services share).
-
-| Variable | Default |
-|----------|---------|
-| `PERFTEST_POSTGRES_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `_DB` | `localhost` / `5432` / `admin` / `admin` / `postgres` |
-| `PERFTEST_RABBITMQ_HOST` / `_PORT` / `_USER` / `_PASS` | `localhost` / `5672` / `admin` / `admin` |
-| `PERFTEST_RABBITMQ_VHOST` | `/` (the CLI purges every queue of this vhost before it measures) |
-| `PERFTEST_RABBITMQ_CONTAINER` / `PERFTEST_POSTGRES_CONTAINER` | `performancetest-rabbitmq` / `performancetest-postgres` |
-
-`test --rabbitmq-container` and `--postgres-container` override the container variables for one run: the
-containers they name are the ones monitored and reported. `compare` needs none of this: it only reads report files.
-
-The CLI's end-to-end tests (`src/PerformanceTester.Cli.E2E`, rules in its `E2E-TEST-CODE-RULES.md`) run the real
-executable against a fake reference service and the test containers: `dotnet test src/PerformanceTester.Cli.E2E`.
-
-## Key Design Decisions
-
-### Container Lifecycle
-- **Singleton pattern**: One ContainerManager instance per test run
-- **Lazy initialization**: Containers start on first `EnsureStartedAsync()` call
-- **Health checks**: Polls PostgreSQL and RabbitMQ until ready (30s timeout)
-- **Never stopped**: Containers remain running for entire test session
-
-### Test Isolation
-- **Per-test instances**: Each test gets a new test class instance (xUnit default)
-- **Shared containers**: ContainerManager singleton reused across all tests
-- **Fresh DI containers**: Each SystemUnderTest instance creates new DI container
-
-### Performance Expectations
-- **First test**: ~20-25 seconds (container startup + health checks)
-- **Subsequent tests**: ~100ms overhead (per-test DI container)
-- **Total test suite**: ~1.2 minutes for 8 Phase 0 verification tests
-
-## Architecture
-
-See [docs/05.PHASE_0_INTEGRATION_TESTING_DESIGN.md](docs/05.PHASE_0_INTEGRATION_TESTING_DESIGN.md) for complete architecture and design decisions.
-
-## Next Steps
-
-Phase 0 is complete. Future phases will:
-- Phase 1: Infrastructure integration tests (using Phase 0 as foundation)
-- Phase 2+: Additional slice integration tests (EventPublishing, EventConsuming, etc.)
-
-Each test project will:
-1. Reference PerformanceTester.IntegrationTesting
-2. Create project-specific `IntegrationTest` base class
-3. Implement `System` class providing access to SUT and test helpers
-4. Implement `SystemUnderTest` class (named after project being tested)
+- [Coding guidelines](docs/coding-guidelines/CODING_GUIDELINES.md): the baseline and the project rules.
+- [Testing](docs/testing.md): how the tests are built.
