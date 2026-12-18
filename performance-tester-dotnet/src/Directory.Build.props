@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    StyleCop.Analyzers, for two rules only: SA1402 (one type per file) and SA1649 (the file is named after its type).
+    StyleCop.globalconfig turns every other StyleCop rule off; stylecop.json sets which type kinds SA1402 counts.
+  -->
+  <ItemGroup>
+    <PackageReference Include="StyleCop.Analyzers" Version="1.3.180">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)stylecop.json" Link="stylecop.json" />
+    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)StyleCop.globalconfig" />
+  </ItemGroup>
+</Project>
