@@ -24,6 +24,12 @@ namespace PerformanceTester.EventConsuming;
 /// </remarks>
 public sealed class EventConsumer : BackgroundService
 {
+    /// <summary>The queue the consumer declares and reads, unless <c>AddEventConsuming</c> is given another.</summary>
+    public const string DefaultQueueName = "performancetesterdotnet";
+
+    /// <summary>The type of the events consumed, also their routing key.</summary>
+    public const string EventType = Subscription.RoutingKey;
+
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(1);
 
     private readonly RabbitMqConnectionString _connectionString;

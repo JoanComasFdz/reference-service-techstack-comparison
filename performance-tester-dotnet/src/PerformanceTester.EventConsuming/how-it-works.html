@@ -370,7 +370,7 @@
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>EventConsumer.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: connects on start, receives events, moves the window and the session on under a lock, keeps the samples, checks for inactivity every second.</td></tr>
+  <tr><td><code>EventConsumer.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: connects on start, receives events, moves the window and the session on under a lock, keeps the samples, checks for inactivity every second. Its constants <code>DefaultQueueName</code> and <code>EventType</code> are what the test report records.</td></tr>
   <tr><td><code>Tracking/TrackingSession.cs</code></td><td><span class="pill pure">pure</span></td><td>The session (expected, received, last event, timeout) and what <code>OnStart</code>, <code>OnEvent</code> and <code>OnCheck</code> decide.</td></tr>
   <tr><td><code>Tracking/TrackingStep.cs</code></td><td><span class="pill data">data</span></td><td>Union: Waiting, Reached, TimedOut.</td></tr>
   <tr><td><code>Tracking/ActiveTracking.cs</code>, <code>TrackingDecision.cs</code></td><td><span class="pill data">data</span></td><td>The call in progress (session, the caller's outcome, its progress callback); a call with what its session decided.</td></tr>
