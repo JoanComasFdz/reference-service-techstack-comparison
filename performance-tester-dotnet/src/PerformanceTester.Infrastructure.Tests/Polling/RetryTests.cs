@@ -36,6 +36,8 @@ public sealed class RetryTests
     [Fact]
     public async Task UntilSuccessAsync_WhenTheFirstAttemptSucceeds_ShouldNotTryAgain()
     {
+        int[] onlyTheFirst = [1];
+
         var attempts = new List<int>();
         var result = await Retry.UntilSuccessAsync(
             (attempt, _) =>
@@ -46,13 +48,16 @@ public sealed class RetryTests
             maxAttempts: 5,
             OneMillisecond,
             CancellationToken.None);
-        Assert.Equal(10, result.OrThrow());
-        Assert.Equal([1], attempts);
+        var value = result.OrThrow();
+        Assert.Equal(10, value);
+        Assert.Equal(onlyTheFirst, attempts);
     }
 
     [Fact]
     public async Task UntilSuccessAsync_WhenTheThirdAttemptSucceeds_ShouldStopThere()
     {
+        int[] threeAttempts = [1, 2, 3];
+
         var attempts = new List<int>();
         var result = await Retry.UntilSuccessAsync(
             (attempt, _) =>
@@ -63,13 +68,16 @@ public sealed class RetryTests
             maxAttempts: 5,
             OneMillisecond,
             CancellationToken.None);
-        Assert.Equal(3, result.OrThrow());
-        Assert.Equal([1, 2, 3], attempts);
+        var value = result.OrThrow();
+        Assert.Equal(3, value);
+        Assert.Equal(threeAttempts, attempts);
     }
 
     [Fact]
     public async Task UntilSuccessAsync_WhenEveryAttemptFails_ShouldRunMaxAttemptsAndReturnTheLastFailure()
     {
+        int[] fiveAttempts = [1, 2, 3, 4, 5];
+
         var attempts = new List<int>();
         var result = await Retry.UntilSuccessAsync(
             (attempt, _) =>
@@ -82,7 +90,7 @@ public sealed class RetryTests
             CancellationToken.None);
         var failure = Assert.IsType<Result<int, string>.Failure>(result);
         Assert.Equal("fail 5", failure.Error);
-        Assert.Equal([1, 2, 3, 4, 5], attempts);
+        Assert.Equal(fiveAttempts, attempts);
     }
 
     [Fact]
