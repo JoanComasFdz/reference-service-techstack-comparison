@@ -229,7 +229,8 @@ public class RabbitMQ(string ConnectionString, int? ManagementPort = null) : IDi
             credentials = "guest:guest"; // Default RabbitMQ credentials
         }
 
-        var authToken = Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials));
+        var credentialBytes = Encoding.UTF8.GetBytes(credentials);
+        var authToken = Convert.ToBase64String(credentialBytes);
         _httpClient.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Basic", authToken);
 

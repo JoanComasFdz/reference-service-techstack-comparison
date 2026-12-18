@@ -27,7 +27,8 @@ public static class ResultLinqExtensions
     {
         if (result is Result<T, TError>.Success s)
         {
-            return new Result<U, TError>.Success(selector(s.Value));
+            var projected = selector(s.Value);
+            return new Result<U, TError>.Success(projected);
         }
 
         return new Result<U, TError>.Failure(((Result<T, TError>.Failure)result).Error);
@@ -49,7 +50,8 @@ public static class ResultLinqExtensions
         var bound = bind(s.Value);
         if (bound is Result<U, TError>.Success next)
         {
-            return new Result<V, TError>.Success(project(s.Value, next.Value));
+            var projected = project(s.Value, next.Value);
+            return new Result<V, TError>.Success(projected);
         }
 
         return new Result<V, TError>.Failure(((Result<U, TError>.Failure)bound).Error);

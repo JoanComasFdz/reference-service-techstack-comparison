@@ -16,7 +16,8 @@ public static class LoggingTestExtensions
         this ILoggingBuilder builder,
         ITestOutputHelper output)
     {
-        builder.AddProvider(new XunitLoggerProvider(output));
+        var provider = new XunitLoggerProvider(output);
+        builder.AddProvider(provider);
         return builder;
     }
 }

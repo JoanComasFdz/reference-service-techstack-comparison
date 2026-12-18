@@ -63,7 +63,8 @@ public sealed class QueueCleaner : IDisposable
 
     private async Task<Result<Unit, string>> PurgeAllAsync(IReadOnlyList<string> queues, CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Found {QueueCount} queues: {QueueNames}", queues.Count, string.Join(", ", queues));
+        var queueNames = string.Join(", ", queues);
+        _logger.LogInformation("Found {QueueCount} queues: {QueueNames}", queues.Count, queueNames);
         var purging = queues.Select(queue => PurgeAsync(queue, cancellationToken));
         var purges = await Task.WhenAll(purging);
         var summary = PurgeSummary.Of(purges);

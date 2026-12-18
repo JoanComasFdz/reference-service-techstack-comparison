@@ -26,6 +26,7 @@ public record ExistingFolderPath
             return new Result<T, string>.Failure($"{displayName} not found: {trimmed}");
         }
 
-        return new Result<T, string>.Success(factory(trimmed));
+        var parsed = factory(trimmed);
+        return new Result<T, string>.Success(parsed);
     }
 }

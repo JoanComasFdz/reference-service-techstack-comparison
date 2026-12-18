@@ -156,13 +156,15 @@ public sealed class DatabaseCleaner
     private Result<Unit, ClearDatabaseError> Exhausted(NpgsqlException last)
     {
         var exhausted = new ClearDatabaseError.RetriesExhausted(MaxAttempts, last);
-        _logger.LogError(last, "Failed to clear the database: {Reason}", exhausted.Describe());
+        var reason = exhausted.Describe();
+        _logger.LogError(last, "Failed to clear the database: {Reason}", reason);
         return new Result<Unit, ClearDatabaseError>.Failure(exhausted);
     }
 
     private Task<Result<Unit, ClearDatabaseError>> Failed(ClearDatabaseError error)
     {
-        _logger.LogError("Failed to clear the database: {Reason}", error.Describe());
+        var reason = error.Describe();
+        _logger.LogError("Failed to clear the database: {Reason}", reason);
         var failure = new Result<Unit, ClearDatabaseError>.Failure(error);
         return Task.FromResult<Result<Unit, ClearDatabaseError>>(failure);
     }

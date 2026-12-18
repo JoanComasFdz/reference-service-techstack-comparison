@@ -84,9 +84,13 @@ internal static class PlatformDetection
     {
         try
         {
-            return File.Exists(path)
-                ? new Option<string>.Some(File.ReadAllText(path))
-                : new Option<string>.None();
+            if (!File.Exists(path))
+            {
+                return new Option<string>.None();
+            }
+
+            var text = File.ReadAllText(path);
+            return new Option<string>.Some(text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -99,7 +103,8 @@ internal static class PlatformDetection
     /// </summary>
     private static Option<string> FindPowerShell()
     {
-        var candidates = PowerShellOnPath.Concat(PowerShellPaths.Where(File.Exists));
+        var installed = PowerShellPaths.Where(File.Exists);
+        var candidates = PowerShellOnPath.Concat(installed);
         var working = candidates.FirstOrDefault(Runs);
         return working is null ? new Option<string>.None() : new Option<string>.Some(working);
     }
