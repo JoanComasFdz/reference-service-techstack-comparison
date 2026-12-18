@@ -27,7 +27,7 @@ public sealed class AppConfigurationTests
             ["POSTGRES_DB"] = "metrics",
             ["RABBITMQ_HOST"] = "broker",
             ["RABBITMQ_USER"] = "user@site",
-            ["RABBITMQ_PASS"] = "p:ss/word",
+            ["RABBITMQ_PASSWORD"] = "p:ss/word",
             ["RABBITMQ_VHOST"] = "test vhost",
             ["RABBITMQ_CONTAINER"] = "my-rabbit",
         };
