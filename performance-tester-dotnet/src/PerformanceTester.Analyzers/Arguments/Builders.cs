@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace PerformanceTester.Analyzers.Arguments;
 
 /// <summary>
-/// Pure: the builder exception, for now. An argument is allowed when it is, or sits anywhere inside, a fluent
+/// Pure: the builder exception, a deliberate part of the rule. An argument is allowed when it is, or sits anywhere inside, a fluent
 /// expression rooted at <c>new XBuilder(…)</c> or at a static call on a type whose name ends in <c>Builder</c>
 /// (<c>SystemInfoBuilder.CreateDefault()</c>). Name-based on the type: a variable called <c>builder</c> doesn't count.
 /// </summary>
