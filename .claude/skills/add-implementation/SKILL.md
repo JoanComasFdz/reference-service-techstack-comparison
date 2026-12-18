@@ -1,0 +1,17 @@
+---
+name: add-implementation
+description: Add a new reference-service implementation (a new language, framework, runtime or .NET/Java version) to the benchmark and wire it into the database, scripts and docs.
+disable-model-invocation: true
+---
+
+# Add an implementation
+
+1. Create `implementations/<name>/` implementing the spec in `README.md` ("Reference Service Specification") and the rules in `implementations/CLAUDE.md`. Pick an unused port: `./scripts/tools/testing/run-all-tests.sh --help` lists the ones taken. Use a queue name no other service uses.
+2. Read every connection setting from environment variables with defaults matching `scripts/infrastructure/docker-compose.yml`; list them in `implementations/<name>/.env.example`.
+3. Add `<name>_db` to `scripts/infrastructure/create-databases.sql`, in the existing `SELECT ... WHERE NOT EXISTS ... \gexec` form.
+4. Add a `test_service` call to `main` in `scripts/tools/testing/run-all-tests.sh` (service name `<x>ReferenceService`, whose lowercased prefix + `_db` must equal the database name; port; directory; queue; build command; start command), and the service to `show_usage`. For a new .NET version, add it to `DOTNET_VERSIONS` and the port maps instead.
+5. Add a `check_build` line to `scripts/tools/build/test-all-builds.sh`.
+6. If the build leaves an artifact name not yet in `ARTIFACTS` in `scripts/tools/build/clean-binaries.sh`, add it.
+7. If it needs a new tool or SDK version: pin it in `.mise.toml` (setup installs it with `mise install`), add a smoke check to `scripts/infrastructure/setup/verify-environment.sh`, and handle any non-mise install in `setup-environment.sh` / `uninstall-environment.sh`.
+8. Add the service to the Implementations table in `README.md`, and document any deviation from the rules in its own `README.md`.
+9. Verify: `./scripts/tools/build/test-all-builds.sh --stop-on-error`, then start the infrastructure (`mise run infra-up`) and the service, and benchmark it alone: `dotnet run --project src/PerformanceTester.Cli -- test --port <port> --database <name>_db --events 100 --api-duration 5s` from `performance-tester-dotnet/`.
