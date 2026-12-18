@@ -92,7 +92,7 @@ For official, comparable results and how to submit them, see [results/README.md]
 | `scripts/tools/` | `build/test-all-builds.sh`, `build/clean-binaries.sh`, `testing/run-all-tests.sh`. |
 | `run.sh` | Setup, verification and the full benchmark in one command. |
 | `test.http` | Requests to every service's `GET /kpi`. |
-| `.devcontainer/` | A development container ([README](.devcontainer/README.md)). |
+| `.devcontainer/` | A development container with every toolchain installed ([README](.devcontainer/README.md)). |
 
 The toolchains take several GB under `~/.local/share/mise`, and the built services (native images, Rust's `target/`) several more. `./scripts/tools/build/clean-binaries.sh` removes the build output.
 
