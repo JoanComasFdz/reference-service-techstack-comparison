@@ -21,9 +21,10 @@ Defaults are in `appsettings.json`; environment variables override them (`__` se
 | `RabbitMQ__Port` | `5672` |
 | `RabbitMQ__Username` | `admin` |
 | `RabbitMQ__Password` | `admin` |
+| `RabbitMQ__PrefetchCount` | `50` |
 | `Kestrel__Endpoints__Http__Url` | `http://localhost:8092` |
 
-The prefetch count, `RabbitMQ:PrefetchCount` (50), is set in `appsettings.json`; don't change it.
+Keep the prefetch count at 50, as in every service.
 
 ## Build and run
 
