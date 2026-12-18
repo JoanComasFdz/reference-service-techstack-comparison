@@ -26,7 +26,7 @@ internal static class ArgumentShapes
             return ArgumentShape.ImpureValue;
         }
 
-        if (Builders.Enclose(argument))
+        if (Builders.Enclose(argument) || Operators.EncloseInText(argument))
         {
             return ArgumentShape.Allowed;
         }
