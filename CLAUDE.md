@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Pull Requests
+
+- Open every PR against `main` unless the user names another base. A branch created from another branch (to build on unmerged work) still gets its PR against `main`.
+
 ## Project Overview
 
 This is a comprehensive performance comparison of **19 identical microservice implementations** across different programming languages, frameworks, and runtime configurations. Each service follows an identical specification to enable fair, apples-to-apples comparison of framework efficiency, resource usage, and developer experience.

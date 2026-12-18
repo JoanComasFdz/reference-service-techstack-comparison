@@ -170,3 +170,7 @@ shell_config_backup_*/
 
 # Git worktrees
 .worktrees/
+
+# Claude Code personal settings and instructions
+.claude/settings.local.json
+CLAUDE.local.md
