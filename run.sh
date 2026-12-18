@@ -10,15 +10,21 @@
 
 set -euo pipefail
 
-# Get script directory
+# Get script directory; every path below is relative to it, so the script runs from any directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOG_FILE="$SCRIPT_DIR/logs/run-all-setup-test.log"
+cd "$SCRIPT_DIR"
+
+# Not LOG_FILE: common.sh's log_* functions append to LOG_FILE themselves, and the whole output
+# already goes to this file through tee below, so every line would be written twice.
+RUN_LOG="$SCRIPT_DIR/logs/run-all-setup-test.log"
 
 # Ensure logs directory exists before anything tries to write to it
 mkdir -p "$SCRIPT_DIR/logs"
 
 # Source shared library functions
 source "$SCRIPT_DIR/scripts/common.sh"
+
+CURRENT_PHASE="Startup"
 
 # Test configuration defaults
 EVENTS=20000
@@ -34,7 +40,7 @@ error_handler() {
     local exit_code=$?
     log_error "Script failed at phase: $CURRENT_PHASE"
     log_error "Exit code: $exit_code"
-    log_info "Check log file for details: $LOG_FILE"
+    log_info "Check log file for details: $RUN_LOG"
     exit $exit_code
 }
 
@@ -42,17 +48,17 @@ trap error_handler ERR
 
 # Main execution
 main() {
+    # Redirect all output to both console and log file
+    exec > >(tee -a "$RUN_LOG") 2>&1
+
     log_section "MASTER ORCHESTRATION - Complete Setup and Test Pipeline"
     log_info "Configuration:"
     log_info "  Events: $EVENTS"
     log_info "  Duration: $DURATION"
     log_info "  Mode: Native builds"
     log_info "  Results: $RESULTS_FOLDER"
-    log_info "  Log file: $LOG_FILE"
+    log_info "  Log file: $RUN_LOG"
     echo ""
-
-    # Redirect all output to both console and log file
-    exec > >(tee -a "$LOG_FILE") 2>&1
 
     # Phase 1: Setup Environment
     CURRENT_PHASE="Environment Setup"
@@ -109,7 +115,7 @@ main() {
     # Completion
     log_section "ALL PHASES COMPLETED SUCCESSFULLY!"
     log_success "Test results are available in: $RESULTS_FOLDER"
-    log_success "Log file: $LOG_FILE"
+    log_success "Log file: $RUN_LOG"
     echo ""
 }
 

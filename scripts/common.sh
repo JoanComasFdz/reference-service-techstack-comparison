@@ -2,14 +2,13 @@
 ################################################################################
 # Common Library
 #
-# Shared functions and utilities for environment setup scripts
+# Shared functions and utilities for the setup, build and test scripts
 #
-# Usage:
-#   source "$(dirname "$0")/lib/common.sh"
+# Usage (ROOT_DIR is the repository root):
+#   source "$ROOT_DIR/scripts/common.sh"
 #
-#   # Optional: Set LOG_FILE before sourcing to enable file logging
+#   # Optional: set LOG_FILE to also append every log_* line to a file
 #   LOG_FILE="/path/to/logfile.log"
-#   source "$(dirname "$0")/lib/common.sh"
 ################################################################################
 
 # Color definitions
@@ -101,7 +100,7 @@ activate_mise() {
             export PATH="$HOME/.local/bin:$PATH"
         else
             log_error "mise not found in PATH or at $HOME/.local/bin/mise!"
-            log_error "Please install mise: ./setup-environment.sh"
+            log_error "Please install mise: ./scripts/infrastructure/setup/setup-environment.sh"
             return 1
         fi
     fi
@@ -128,13 +127,14 @@ activate_mise() {
 # Detect installed Java versions via mise
 # Sets global variables: JAVA_21_VERSION, JAVA_25_VERSION
 detect_java_versions() {
+    # '|| true': without a match grep fails, and under 'set -e -o pipefail' a caller would exit silently here
     # Find Java 21 version (look for GraalVM or regular Java 21.* versions)
     # Pattern matches both "java 21.x" and "graalvm-jdk-21.x" formats
-    JAVA_21_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)21\.' | head -1 | awk '{print $NF}')
+    JAVA_21_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)21\.' | head -1 | awk '{print $NF}' || true)
 
     # Find Java 25 version (look for GraalVM or regular Java 25.* versions)
     # Pattern matches both "java 25.x" and "graalvm-jdk-25.x" formats
-    JAVA_25_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)25\.' | head -1 | awk '{print $NF}')
+    JAVA_25_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)25\.' | head -1 | awk '{print $NF}' || true)
 
     # Debug: Show what was detected
     if [[ -n "$JAVA_21_VERSION" ]]; then
@@ -252,7 +252,7 @@ configure_shell_file() {
 # Default infrastructure hosts (can be overridden by detect_container_environment)
 POSTGRES_HOST="${POSTGRES_HOST:-localhost}"
 RABBITMQ_HOST="${RABBITMQ_HOST:-localhost}"
-INFRASTRUCTURE_NETWORK="infrastructure_default"
+INFRASTRUCTURE_NETWORK="performance-infra"  # networks.performance-infra.name in docker-compose.yml
 
 # Check if running inside a Docker container
 is_inside_container() {
@@ -293,7 +293,7 @@ connect_to_infrastructure_network() {
     fi
 
     # Check if already connected
-    if docker network inspect "$INFRASTRUCTURE_NETWORK" --format '{{range .Containers}}{{.Name}} {{end}}' 2>/dev/null | grep -q "$container_name"; then
+    if grep -q "$container_name" <<<"$(docker network inspect "$INFRASTRUCTURE_NETWORK" --format '{{range .Containers}}{{.Name}} {{end}}' 2>/dev/null)"; then
         log_info "Container already connected to $INFRASTRUCTURE_NETWORK network"
         return 0
     fi
@@ -385,42 +385,13 @@ detect_container_environment() {
 
     log_error "Could not establish connectivity to infrastructure containers"
     log_error "Please ensure Docker infrastructure is running:"
-    log_error "  docker-compose -f scripts/infrastructure/docker-compose.yml up -d"
+    log_error "  docker compose -f scripts/infrastructure/docker-compose.yml up -d"
     return 1
 }
 
 ################################################################################
 # RabbitMQ Queue Management
 ################################################################################
-
-# Unbind a queue from an exchange
-# Usage: unbind_queue <queue_name> <exchange_name> <routing_key> [vhost]
-# Returns: 0 on success, 1 on failure (logs warning but does not exit)
-unbind_queue() {
-    local queue_name=$1
-    local exchange_name=$2
-    local routing_key=$3
-    local vhost=${4:-/}
-    local container=${RABBITMQ_CONTAINER:-performancetest-rabbitmq}
-    local user=${RABBITMQ_USER:-admin}
-    local pass=${RABBITMQ_PASSWORD:-admin}
-
-    if [[ -z "$queue_name" || -z "$exchange_name" || -z "$routing_key" ]]; then
-        log_warn "unbind_queue: missing required arguments (queue=$queue_name, exchange=$exchange_name, routing_key=$routing_key)"
-        return 1
-    fi
-
-    log_info "Unbinding queue '$queue_name' from exchange '$exchange_name' (routing_key=$routing_key)"
-
-    if docker exec "$container" rabbitmqadmin -u "$user" -p "$pass" -V "$vhost" \
-        delete binding source="$exchange_name" destination_type=queue destination="$queue_name" properties_key="$routing_key" 2>/dev/null; then
-        log_success "Unbound queue '$queue_name' from exchange '$exchange_name'"
-        return 0
-    else
-        log_warn "Failed to unbind queue '$queue_name' (may not exist or already unbound)"
-        return 1
-    fi
-}
 
 # Delete a queue from RabbitMQ
 # Usage: delete_queue <queue_name> [vhost]

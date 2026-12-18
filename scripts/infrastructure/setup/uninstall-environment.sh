@@ -9,8 +9,9 @@
 # Essential system utilities (git, curl, wget, etc.) are NEVER removed.
 # Project-specific tools are prompted individually - you choose what to remove.
 #
-# Usage: ./uninstall-environment.sh [OPTIONS]
-#   --non-interactive    Skip all confirmation prompts (removes everything)
+# Usage: scripts/infrastructure/setup/uninstall-environment.sh [OPTIONS]
+#   --non-interactive    Skip confirmation prompts (removes everything except
+#                        Docker volumes, which are only removed when confirmed)
 #   --help               Show this help message
 ################################################################################
 
@@ -25,6 +26,7 @@ LOG_FILE="${ROOT_DIR}/logs/uninstall-environment.log"
 source "${ROOT_DIR}/scripts/common.sh"
 
 NON_INTERACTIVE=false
+COMPOSE_FILE="${ROOT_DIR}/scripts/infrastructure/docker-compose.yml"
 
 # Global array to track all items to remove (format: "type:value")
 declare -a ITEMS_TO_REMOVE=()
@@ -40,7 +42,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --help)
-            head -n 12 "$0" | tail -n 8
+            head -n 16 "$0" | tail -n 12
             exit 0
             ;;
         *)
@@ -75,6 +77,28 @@ confirm() {
     done
 }
 
+# Prompt for an action that destroys data: never answered automatically.
+# In --non-interactive mode the answer is always no.
+confirm_destructive() {
+    if [[ "$NON_INTERACTIVE" == "true" ]]; then
+        return 1
+    fi
+
+    local message="$1"
+    local reply=""
+    while true; do
+        read -p "$message (y/n) " -n 1 -r reply </dev/tty
+        echo
+        if [[ "$reply" =~ ^[Yy]$ ]]; then
+            return 0
+        elif [[ "$reply" =~ ^[Nn]$ ]]; then
+            return 1
+        else
+            echo "  Please answer 'y' or 'n'"
+        fi
+    done
+}
+
 # Get disk usage of directory
 get_dir_size() {
     if [[ -d "$1" ]]; then
@@ -94,22 +118,11 @@ clean_shell_configs() {
     done
 }
 
-# Display tool information in standardized format
-display_tool_info() {
-    local name="$1"
-    local version="$2"
-    local size="$3"
-
-    log_info "Detected $name installation"
-    [[ -n "$version" ]] && echo "  Version: $version"
-    [[ -n "$size" ]] && [[ "$size" != "0" ]] && echo "  Size: $size"
-    echo ""
-}
-
 # Backup shell configuration files
 backup_shell_configs() {
     log "Backing up shell configuration files..."
-    local backup_dir="${SCRIPT_DIR}/shell_config_backup_$(date +%Y%m%d_%H%M%S)"
+    local backup_dir
+    backup_dir="${ROOT_DIR}/logs/shell_config_backup_$(date +%Y%m%d_%H%M%S)"
     mkdir -p "$backup_dir"
 
     for config in "${SHELL_CONFIGS[@]}"; do
@@ -124,7 +137,8 @@ backup_shell_configs() {
 # Remove mise installation
 uninstall_mise() {
     if command_exists mise || [[ -f "$HOME/.local/bin/mise" ]]; then
-        local size=$(get_dir_size "$HOME/.local/share/mise")
+        local size
+        size=$(get_dir_size "$HOME/.local/share/mise")
         local version=""
 
         if command_exists mise; then
@@ -156,40 +170,11 @@ uninstall_mise() {
     fi
 }
 
-# Remove mise tools (only if keeping mise but wanting to clean tools)
-remove_mise_tools() {
-    if ! command_exists mise; then
-        return 0
-    fi
-
-    # Check if mise itself is being removed
-    local mise_being_removed=false
-    for item in "${ITEMS_TO_REMOVE[@]}"; do
-        if [[ "$item" == "mise" ]]; then
-            mise_being_removed=true
-            break
-        fi
-    done
-
-    if [[ "$mise_being_removed" == "true" ]]; then
-        log_info "mise marked for removal - all tools will be removed automatically"
-        return 0
-    fi
-
-    log_info "mise is being kept - checking individual tools..."
-    echo ""
-
-    # Note: Individual tool removal is handled by mise uninstall command
-    # But since mise is being kept, we'll just inform the user
-    log_info "To remove individual mise tools, use: mise uninstall <tool>@<version>"
-    log_info "To remove all tools: mise prune"
-    echo ""
-}
-
 # Ask about Maven cache cleanup
 ask_remove_maven_cache() {
     if [[ -d "$HOME/.m2/repository" ]]; then
-        local size=$(get_dir_size "$HOME/.m2/repository")
+        local size
+        size=$(get_dir_size "$HOME/.m2/repository")
         log_info "Detected Maven cache (~/.m2/repository)"
         echo "  Size: $size"
         echo ""
@@ -207,7 +192,8 @@ ask_remove_maven_cache() {
 # Ask about Go build cache cleanup
 ask_remove_go_cache() {
     if [[ -d "$HOME/.cache/go-build" ]]; then
-        local size=$(get_dir_size "$HOME/.cache/go-build")
+        local size
+        size=$(get_dir_size "$HOME/.cache/go-build")
         log_info "Detected Go build cache (~/.cache/go-build)"
         echo "  Size: $size"
         echo ""
@@ -222,7 +208,8 @@ ask_remove_go_cache() {
     fi
 
     if [[ -d "$HOME/go" ]]; then
-        local size=$(get_dir_size "$HOME/go")
+        local size
+        size=$(get_dir_size "$HOME/go")
         log_info "Detected Go packages directory (~/go)"
         echo "  Size: $size"
         echo ""
@@ -237,37 +224,39 @@ ask_remove_go_cache() {
     fi
 }
 
-# Ask about Rust target directories cleanup
+# Ask about the Rust target directory cleanup (implementations/rust/target only:
+# the Java implementations' target/ directories are Maven's, not Rust's)
 ask_remove_rust_targets() {
-    if [[ -d "$SCRIPT_DIR/implementations" ]]; then
-        local target_count=$(find "$SCRIPT_DIR/implementations" -type d -name "target" 2>/dev/null | wc -l)
-        if [[ $target_count -gt 0 ]]; then
-            log_info "Detected Rust target directories in implementations/"
-            echo "  Count: $target_count directories"
-            echo ""
+    local rust_target="$ROOT_DIR/implementations/rust/target"
+    if [[ -d "$rust_target" ]]; then
+        local size
+        size=$(get_dir_size "$rust_target")
+        log_info "Detected Rust target directory (implementations/rust/target)"
+        echo "  Size: $size"
+        echo ""
 
-            if confirm "Mark Rust target directories for cleanup?"; then
-                ITEMS_TO_REMOVE+=("rust_targets:$SCRIPT_DIR/implementations")
-                log_info "✓ Marked for cleanup"
-            else
-                log_info "Keeping Rust target directories"
-            fi
-            echo ""
+        if confirm "Mark Rust target directory for cleanup?"; then
+            ITEMS_TO_REMOVE+=("rust_targets:$rust_target")
+            log_info "✓ Marked for cleanup"
+        else
+            log_info "Keeping Rust target directory"
         fi
+        echo ""
     fi
 }
 
 # Ask about node_modules cleanup
 ask_remove_node_modules() {
-    if [[ -d "$SCRIPT_DIR/implementations" ]]; then
-        local node_modules_count=$(find "$SCRIPT_DIR/implementations" -type d -name "node_modules" 2>/dev/null | wc -l)
+    if [[ -d "$ROOT_DIR/implementations" ]]; then
+        local node_modules_count
+        node_modules_count=$(find "$ROOT_DIR/implementations" -type d -name "node_modules" -prune 2>/dev/null | wc -l)
         if [[ $node_modules_count -gt 0 ]]; then
             log_info "Detected node_modules directories in implementations/"
             echo "  Count: $node_modules_count directories"
             echo ""
 
             if confirm "Mark node_modules directories for cleanup?"; then
-                ITEMS_TO_REMOVE+=("node_modules:$SCRIPT_DIR/implementations")
+                ITEMS_TO_REMOVE+=("node_modules:$ROOT_DIR/implementations")
                 log_info "✓ Marked for cleanup"
             else
                 log_info "Keeping node_modules directories"
@@ -280,7 +269,8 @@ ask_remove_node_modules() {
 # Ask about .NET NuGet cache cleanup
 ask_remove_dotnet_cache() {
     if [[ -d "$HOME/.nuget/packages" ]]; then
-        local size=$(get_dir_size "$HOME/.nuget/packages")
+        local size
+        size=$(get_dir_size "$HOME/.nuget/packages")
         log_info "Detected .NET NuGet cache (~/.nuget/packages)"
         echo "  Size: $size"
         echo ""
@@ -295,38 +285,15 @@ ask_remove_dotnet_cache() {
     fi
 }
 
-# Remove shared Python virtual environment
-remove_shared_python_venv() {
-    local venv_dir="$SCRIPT_DIR/venv"
-
-    if [[ -d "$venv_dir" ]]; then
-        local size=$(get_dir_size "$venv_dir")
-        log_info "Detected shared Python virtual environment"
-        echo "  Location: $venv_dir"
-        echo "  Size: $size"
-        echo "  Contains: Python service + performance tester dependencies"
-        echo ""
-
-        if confirm "Mark shared Python venv for removal?"; then
-            ITEMS_TO_REMOVE+=("python_venv:$venv_dir")
-            log_info "✓ Marked for removal"
-        else
-            log_info "Keeping shared Python venv"
-        fi
-        echo ""
-    else
-        log_info "Shared Python venv not found at $venv_dir"
-    fi
-}
-
 # Ask about k6 removal
 ask_remove_k6() {
     if command_exists k6; then
-        local k6_version=$(k6 version 2>&1 | head -n 1 || echo "unknown")
+        local k6_version
+        k6_version=$(k6 version 2>&1 | head -n 1 || echo "unknown")
         log_info "Detected k6 (performance testing tool)"
         echo "  Version: $k6_version"
         echo "  Installed via: snap"
-        echo "  Required for: Performance testing (./run-all-tests.sh)"
+        echo "  Required for: Performance testing (scripts/tools/testing/run-all-tests.sh)"
         echo ""
 
         if confirm "Mark k6 for removal?"; then
@@ -345,38 +312,46 @@ ask_remove_k6() {
 log_preserved_packages() {
     log_info "The following components are NEVER removed by this script:"
     echo ""
-    echo "  Essential utilities:  git, curl, wget, ca-certificates, gnupg2, dirmngr"
-    echo "  APT infrastructure:   software-properties-common, apt-transport-https"
-    echo "  Infrastructure:       Docker, docker-compose"
+    echo "  System packages:      everything setup-environment.sh installed via apt"
+    echo "                        (build-essential, git, curl, wget, ca-certificates, ...)"
+    echo "  Infrastructure:       Docker, Docker Compose"
     echo ""
     log_info "The following components are prompted for removal individually:"
     echo ""
     echo "  SDKs/Runtimes:        mise (and all managed tools), GraalVM"
-    echo "  Project Tools:        k6 (performance testing), Python venv"
+    echo "  Project Tools:        k6 (performance testing)"
     echo "  Caches:               Maven, Go, Rust, NuGet, node_modules"
-    echo "  Infrastructure:       Docker containers, Docker volumes (destructive)"
+    echo "  Build artifacts:      clean-binaries.sh"
+    echo "  Infrastructure:       Docker containers, Docker volumes (destructive,"
+    echo "                        never removed in --non-interactive mode)"
     echo ""
 }
 
 # Clean build artifacts and caches
 clean_build_artifacts() {
-    log "Cleaning build artifacts and caches..."
+    local clean_script="$ROOT_DIR/scripts/tools/build/clean-binaries.sh"
 
-    cd "$SCRIPT_DIR"
-
-    # Run existing clean script if available
-    if [[ -f "clean-binaries.sh" ]]; then
-        bash clean-binaries.sh >> "$LOG_FILE" 2>&1 || true
-        log "✓ Build artifacts cleaned (via clean-binaries.sh)"
+    if [[ ! -f "$clean_script" ]]; then
+        log_warn "clean-binaries.sh not found at $clean_script, skipping"
+        return 0
     fi
+
+    if ! confirm "Remove all build artifacts (clean-binaries.sh)?"; then
+        log_info "Keeping build artifacts"
+        return 0
+    fi
+
+    log "Cleaning build artifacts and caches..."
+    # clean-binaries.sh deletes every *.log in the repository, this script's own log included:
+    # its output goes to the console instead
+    (cd "$ROOT_DIR" && bash "$clean_script") || log_warn "clean-binaries.sh reported an error"
+    log "✓ Build artifacts cleaned (via clean-binaries.sh)"
 }
 
 # Ask about Docker infrastructure cleanup
 ask_remove_docker_infrastructure() {
-    cd "$SCRIPT_DIR"
-
     # Check if docker-compose.yml exists
-    if [[ ! -f "docker-compose.yml" ]]; then
+    if [[ ! -f "$COMPOSE_FILE" ]]; then
         log_info "No docker-compose.yml found, skipping Docker infrastructure check"
         return 0
     fi
@@ -392,15 +367,19 @@ ask_remove_docker_infrastructure() {
     local rabbitmq_running=false
     local has_stopped_containers=false
 
-    if docker ps | grep -q "performancetest-postgres"; then
+    local running_containers all_containers
+    running_containers=$(docker ps --format '{{.Names}}' 2>/dev/null || true)
+    all_containers=$(docker ps -a --format '{{.Names}}' 2>/dev/null || true)
+
+    if grep -q "performancetest-postgres" <<<"$running_containers"; then
         postgres_running=true
     fi
 
-    if docker ps | grep -q "performancetest-rabbitmq"; then
+    if grep -q "performancetest-rabbitmq" <<<"$running_containers"; then
         rabbitmq_running=true
     fi
 
-    if docker ps -a | grep -q "performancetest-"; then
+    if grep -q "performancetest-" <<<"$all_containers"; then
         has_stopped_containers=true
     fi
 
@@ -425,10 +404,10 @@ ask_remove_docker_infrastructure() {
         ITEMS_TO_REMOVE+=("docker_containers")
         log_info "✓ Marked for removal"
 
-        # Ask about volumes
+        # Ask about volumes: deletes data, so never answered automatically
         echo ""
         log_warn "This will also ask about removing volumes (databases, queues)"
-        if confirm "Also mark volumes for removal (THIS WILL DELETE ALL DATA)?"; then
+        if confirm_destructive "Also mark volumes for removal (THIS WILL DELETE ALL DATA)?"; then
             ITEMS_TO_REMOVE+=("docker_volumes")
             log_info "✓ Volumes marked for removal"
         else
@@ -462,9 +441,6 @@ perform_all_removals() {
             k6)
                 echo "  • k6 (performance testing tool)"
                 ;;
-            python_venv)
-                echo "  • Shared Python venv ($value)"
-                ;;
             maven_cache)
                 echo "  • Maven cache (cleanup)"
                 ;;
@@ -478,7 +454,7 @@ perform_all_removals() {
                 echo "  • Go packages directory (cleanup)"
                 ;;
             rust_targets)
-                echo "  • Rust target directories (cleanup)"
+                echo "  • Rust target directory (cleanup)"
                 ;;
             node_modules)
                 echo "  • node_modules directories (cleanup)"
@@ -580,11 +556,6 @@ perform_all_removals() {
                     log_warn "snap not available, cannot remove k6"
                 fi
                 ;;
-            python_venv)
-                log "Removing shared Python venv..."
-                rm -rf "$value" >> "$LOG_FILE" 2>&1
-                log "✓ Shared Python venv removed"
-                ;;
             maven_cache)
                 log "Cleaning Maven cache..."
                 rm -rf "$value" >> "$LOG_FILE" 2>&1
@@ -606,41 +577,31 @@ perform_all_removals() {
                 log "✓ Go packages directory cleaned"
                 ;;
             rust_targets)
-                log "Cleaning Rust target directories..."
-                find "$value" -type d -name "target" -exec rm -rf {} + 2>/dev/null || true
-                log "✓ Rust target directories cleaned"
+                log "Cleaning Rust target directory..."
+                rm -rf "$value" >> "$LOG_FILE" 2>&1
+                log "✓ Rust target directory cleaned"
                 ;;
             node_modules)
                 log "Cleaning node_modules directories..."
-                find "$value" -type d -name "node_modules" -exec rm -rf {} + 2>/dev/null || true
+                find "$value" -type d -name "node_modules" -prune -exec rm -rf {} + 2>/dev/null || true
                 log "✓ node_modules directories cleaned"
                 ;;
             docker_containers)
                 log "Stopping Docker infrastructure containers..."
-                cd "$SCRIPT_DIR"
-                # Try docker compose (v2) first, then docker-compose (v1)
-                if command_exists docker && docker compose version >/dev/null 2>&1; then
-                    docker compose down >> "$LOG_FILE" 2>&1
-                    log "✓ Infrastructure containers stopped (docker compose)"
-                elif command_exists docker-compose; then
-                    docker-compose down >> "$LOG_FILE" 2>&1
-                    log "✓ Infrastructure containers stopped (docker-compose)"
+                if docker compose version >/dev/null 2>&1; then
+                    docker compose -f "$COMPOSE_FILE" down >> "$LOG_FILE" 2>&1
+                    log "✓ Infrastructure containers stopped"
                 else
-                    log_warn "Neither 'docker compose' nor 'docker-compose' available, skipping"
+                    log_warn "'docker compose' (v2 plugin) not available, skipping"
                 fi
                 ;;
             docker_volumes)
                 log "Removing Docker volumes..."
-                cd "$SCRIPT_DIR"
-                # Try docker compose (v2) first, then docker-compose (v1)
-                if command_exists docker && docker compose version >/dev/null 2>&1; then
-                    docker compose down -v >> "$LOG_FILE" 2>&1
-                    log "✓ Volumes removed (docker compose)"
-                elif command_exists docker-compose; then
-                    docker-compose down -v >> "$LOG_FILE" 2>&1
-                    log "✓ Volumes removed (docker-compose)"
+                if docker compose version >/dev/null 2>&1; then
+                    docker compose -f "$COMPOSE_FILE" down -v >> "$LOG_FILE" 2>&1
+                    log "✓ Volumes removed"
                 else
-                    log_warn "Neither 'docker compose' nor 'docker-compose' available, skipping"
+                    log_warn "'docker compose' (v2 plugin) not available, skipping"
                 fi
                 ;;
         esac
@@ -710,7 +671,6 @@ main() {
     log "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     echo ""
     uninstall_mise
-    remove_mise_tools
     echo ""
 
     # Section 2: Project Tools
@@ -719,7 +679,6 @@ main() {
     log "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     echo ""
     ask_remove_k6
-    remove_shared_python_venv
     echo ""
 
     # Section 3: Build Caches
@@ -762,7 +721,6 @@ main() {
 
     # Note about preserved configuration files
     log_info "Note: .mise.toml configuration file is preserved (tracked in git)"
-    log_info "To switch back to SDKMAN approach: git checkout main"
     echo ""
 
     # Check if any tools are still available after mise removal

@@ -6,9 +6,8 @@
 # Automates the installation of mise and all required tools/runtimes for the
 # Reference Service Tech Stack Comparison project.
 #
-# Usage: ./setup-environment.sh [OPTIONS]
+# Usage: scripts/infrastructure/setup/setup-environment.sh [OPTIONS]
 #   --non-interactive    Skip prompts, install everything
-#   --skip-verification  Don't test installations
 #   --help               Show this help message
 #
 # Benefits of mise-based approach:
@@ -28,7 +27,6 @@ LOG_FILE="${ROOT_DIR}/logs/setup-environment.log"
 # Source shared library
 source "${ROOT_DIR}/scripts/common.sh"
 NON_INTERACTIVE=false
-SKIP_VERIFICATION=false
 
 # Installation tracking
 declare -a FAILED_INSTALLS=()
@@ -36,9 +34,6 @@ declare -a SUCCESSFUL_INSTALLS=()
 
 # mise configuration
 MISE_INSTALL_PATH="$HOME/.local/bin/mise"
-MISE_DATA_DIR="$HOME/.local/share/mise"
-MISE_CONFIG_DIR="$HOME/.config/mise"
-MISE_CACHE_DIR="$HOME/.cache/mise"
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
@@ -47,12 +42,8 @@ while [[ $# -gt 0 ]]; do
             NON_INTERACTIVE=true
             shift
             ;;
-        --skip-verification)
-            SKIP_VERIFICATION=true
-            shift
-            ;;
         --help)
-            head -n 18 "$0" | tail -n 14
+            head -n 17 "$0" | tail -n 13
             exit 0
             ;;
         *)
@@ -114,19 +105,13 @@ install_prerequisites() {
         "unzip"
         "zip"
         "ca-certificates"
-        "gnupg2"
-        "dirmngr"
         "zlib1g-dev"
         "git"
-        "software-properties-common"
-        "apt-transport-https"
         "pkg-config"
         "libssl-dev"
-        "libpq-dev"
     )
 
-    sudo apt-get install -y "${packages[@]}" >> "$LOG_FILE" 2>&1
-    if [[ $? -eq 0 ]]; then
+    if sudo apt-get install -y "${packages[@]}" >> "$LOG_FILE" 2>&1; then
         log "✓ System prerequisites installed"
         SUCCESSFUL_INSTALLS+=("System Prerequisites")
     else
@@ -142,7 +127,8 @@ install_mise() {
 
     # Check if mise is already installed
     if command_exists mise; then
-        local current_version=$(mise --version 2>&1 | head -n 1 | awk '{print $2}')
+        local current_version
+        current_version=$(mise --version 2>&1 | head -n 1 | awk '{print $2}')
         log_info "mise is already installed (version: $current_version)"
 
         if confirm "Reinstall mise?"; then
@@ -199,7 +185,9 @@ install_mise() {
         return 1
     fi
 
-    local installed_version=$(mise --version 2>&1 | head -n 1 | awk '{print $2}')
+    local installed_version
+
+    installed_version=$(mise --version 2>&1 | head -n 1 | awk '{print $2}')
     log "✓ mise installed successfully (version: $installed_version)"
     SUCCESSFUL_INSTALLS+=("mise $installed_version")
 }
@@ -237,22 +225,14 @@ trust_mise_config() {
 # Install all mise-managed tools
 install_all_mise_tools() {
     log "Installing all tools via mise (this will take 10-15 minutes)..."
-    log_info "Tools to install: Maven, Go, Rust, .NET 9 + 11, Bun, Python 3.13"
+    log_info "Tools to install: Maven, Go, Rust, .NET 7-11, Bun, Python 3.13"
     log_info "Note: Java (GraalVM distributions) will be installed separately via install-graalvm.sh"
 
-    # Change to script directory (where .mise.toml is located)
+    # mise reads .mise.toml from the current directory (trust_mise_config checked it exists)
     cd "$ROOT_DIR" || {
         log_error "Failed to change to root directory"
         return 1
     }
-
-    # Verify .mise.toml exists
-    if [[ ! -f ".mise.toml" ]]; then
-        log_error ".mise.toml not found. This file should be in the repository."
-        log_error "Repository may be corrupted or you're not in the correct directory."
-        FAILED_INSTALLS+=("mise tools")
-        return 1
-    fi
 
     # If running in a devcontainer with dotnet pre-installed, skip mise dotnet install
     # to avoid redundantly downloading ~500MB. Only applies to devcontainers (not WSL2).
@@ -260,8 +240,10 @@ install_all_mise_tools() {
     if [[ -n "${REMOTE_CONTAINERS:-}" ]] || [[ -n "${CODESPACES:-}" ]] || [[ -f "/.dockerenv" && -d "/vscode" ]]; then
         # Every .NET SDK the project needs (see dotnet in .mise.toml)
         local required_dotnet_majors="7 8 9 10 11" has_all_dotnet_sdks=true major
+        local installed_dotnet_sdks
+        installed_dotnet_sdks=$(dotnet --list-sdks 2>/dev/null || true)
         for major in $required_dotnet_majors; do
-            dotnet --list-sdks 2>/dev/null | grep -q "^${major}\." || has_all_dotnet_sdks=false
+            grep -q "^${major}\." <<<"$installed_dotnet_sdks" || has_all_dotnet_sdks=false
         done
         if command -v dotnet &>/dev/null && [[ "$has_all_dotnet_sdks" == "true" ]]; then
             log_info "Devcontainer detected with dotnet SDKs $required_dotnet_majors, configuring mise to skip dotnet install"
@@ -309,7 +291,8 @@ install_all_mise_tools() {
         mise list >> "$LOG_FILE" 2>&1
 
         # Count installed tools (excluding missing ones)
-        local tool_count=$(mise list 2>/dev/null | grep -v "(missing)" | wc -l || echo "0")
+        local tool_count
+        tool_count=$(mise list 2>/dev/null | grep -v "(missing)" | wc -l || echo "0")
         log_info "Installed tools count: $tool_count"
 
         return 0
@@ -354,7 +337,8 @@ install_k6() {
     log "Installing k6 load testing tool..."
 
     if command_exists k6; then
-        local k6_version=$(k6 version 2>&1 | head -n 1 | awk '{print $2}')
+        local k6_version
+        k6_version=$(k6 version 2>&1 | head -n 1 | awk '{print $2}')
         log_info "k6 already installed (version: $k6_version)"
         log "✓ k6 available"
         SUCCESSFUL_INSTALLS+=("k6 (existing)")
@@ -379,9 +363,11 @@ install_python_packages() {
 
     local python_service_requirements="${ROOT_DIR}/implementations/python/requirements.txt"
 
-    # Use mise exec to ensure we're using the correct Python version
-    # This matches how verify-environment.sh checks packages
-    if ! mise list python 2>/dev/null | grep -q "python"; then
+    # mise resolves the Python version from .mise.toml in the current directory:
+    # run from the repository root, as verify-environment.sh and the Python wrapper do
+    cd "$ROOT_DIR" || return 1
+
+    if ! grep -q "python" <<<"$(mise list python 2>/dev/null)"; then
         log_error "Python not installed via mise."
         FAILED_INSTALLS+=("Python packages")
         return 1
@@ -411,7 +397,7 @@ install_python_packages() {
         SUCCESSFUL_INSTALLS+=("Python packages")
 
         log_info "Installed packages:"
-        mise exec python -- python -m pip list | grep -E "(fastapi|uvicorn|psycopg|sqlalchemy|pika)" | sed 's/^/    /' | tee -a "$LOG_FILE"
+        mise exec python -- python -m pip list | grep -E "(fastapi|uvicorn|psycopg|sqlalchemy|pika|setproctitle)" | sed 's/^/    /' | tee -a "$LOG_FILE"
         return 0
     else
         log_error "Some Python packages failed to install"
@@ -500,16 +486,16 @@ print_summary() {
         echo "     (mise is configured to activate automatically in new terminals)"
         echo ""
         echo "  2. Verify installation:"
-        echo -e "     ${GREEN}./verify-environment.sh${NC}"
+        echo -e "     ${GREEN}scripts/infrastructure/setup/verify-environment.sh${NC}"
         echo ""
         echo "  3. Test that all services build:"
-        echo -e "     ${GREEN}./test-all-builds.sh${NC}"
+        echo -e "     ${GREEN}scripts/tools/build/test-all-builds.sh${NC}"
         echo ""
         echo "  4. Run a quick performance test:"
-        echo -e "     ${GREEN}./run-all-tests.sh --events 100 --duration 5s${NC}"
+        echo -e "     ${GREEN}scripts/tools/testing/run-all-tests.sh --events 100 --duration 5s${NC}"
         echo ""
         echo "  5. Run full benchmark:"
-        echo -e "     ${GREEN}./run-all-tests.sh --events 10000 --duration 30s${NC}"
+        echo -e "     ${GREEN}scripts/tools/testing/run-all-tests.sh --events 10000 --duration 30s${NC}"
         echo ""
         echo -e "${BLUE}=========================================="
         echo "mise Commands Reference"
@@ -555,7 +541,7 @@ main() {
 
     # Clear/create log file
     mkdir -p "$(dirname "$LOG_FILE")"
-    > "$LOG_FILE"
+    : > "$LOG_FILE"
 
     # OS check
     check_os
@@ -632,11 +618,15 @@ main() {
     log "═══════════════════════════════════════════════════════════"
     echo ""
 
-    # Install k6 (performance testing tool)
-    install_k6
+    # Install k6 (performance testing tool); a failure is recorded for the summary
+    install_k6 || {
+        log_warn "k6 installation failed"
+    }
 
-    # Install Python packages globally (for Python reference service)
-    install_python_packages
+    # Install Python packages into mise's Python (for the Python reference service)
+    install_python_packages || {
+        log_warn "Python package installation failed"
+    }
 
     echo ""
 

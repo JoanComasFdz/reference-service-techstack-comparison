@@ -55,10 +55,6 @@ RUSTUP_HOME = "{{ env.HOME }}/.local/share/mise/installs/rust/rustup"
 MAVEN_OPTS = "-Xmx2g -XX:MaxMetaspaceSize=512m"
 
 [settings]
-# Use precompiled Python binaries (much faster than compiling from source)
-python_compile = false
-python_default_packages_file = "{{config_root}}/.default-python-packages"
-
 # Automatically install missing tools when entering directory
 auto_install = true
 
@@ -67,6 +63,10 @@ http_timeout = "300"  # 5 minutes for slow connections
 
 # Verbose output for debugging
 verbose = false
+
+[settings.python]
+# Use precompiled Python binaries (much faster than compiling from source)
+compile = false
 
 [tool_alias.java.versions]
 # Convenient aliases for Java version switching
@@ -78,32 +78,32 @@ graalvm-25 = "graalvm-jdk-25.0.2"  # Explicit alias for backwards compatibility
 
 [tasks.verify]
 description = "Verify all tools are installed correctly"
-run = "./verify-environment.sh"
+run = "scripts/infrastructure/setup/verify-environment.sh"
 
 [tasks.setup]
 description = "Setup complete environment (run this script)"
-run = "./setup-environment.sh"
+run = "scripts/infrastructure/setup/setup-environment.sh"
 
 [tasks.test-builds]
 description = "Test all implementations build successfully"
-run = "./test-all-builds.sh"
+run = "scripts/tools/build/test-all-builds.sh"
 
 [tasks.test-all]
 description = "Run full test suite (10k events, 30s API load)"
-run = "./run-all-tests.sh --events 10000 --duration 30s"
+run = "scripts/tools/testing/run-all-tests.sh --events 10000 --duration 30s"
 
 [tasks.test-quick]
 description = "Run quick test suite (100 events, 5s API load)"
-run = "./run-all-tests.sh --events 100 --duration 5s"
+run = "scripts/tools/testing/run-all-tests.sh --events 100 --duration 5s"
 
 [tasks.clean]
 description = "Clean all build artifacts"
-run = "./clean-binaries.sh"
+run = "scripts/tools/build/clean-binaries.sh"
 
 [tasks.infra-up]
 description = "Start Docker infrastructure (PostgreSQL, RabbitMQ)"
-run = "docker-compose up -d"
+run = "docker compose -f scripts/infrastructure/docker-compose.yml up -d"
 
 [tasks.infra-down]
 description = "Stop Docker infrastructure"
-run = "docker-compose down"
+run = "docker compose -f scripts/infrastructure/docker-compose.yml down"

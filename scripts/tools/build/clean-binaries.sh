@@ -5,6 +5,10 @@
 
 set -e  # Exit on error
 
+# Every path below is relative to the repository root: work from there whatever the caller's directory
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+cd "$ROOT_DIR"
+
 # Function to get directory size in KB
 get_size() {
     local dir=$1
@@ -83,9 +87,7 @@ done
 # Go service
 echo "🐹 Cleaning Go service..."
 cd implementations/go
-safe_remove "go-service" "go-service binary"
 safe_remove "goReferenceService" "goReferenceService binary"
-safe_remove "performancetest-service" "performancetest-service binary"
 cd ../..
 echo ""
 
@@ -161,8 +163,6 @@ echo ""
 echo "🦀 Cleaning Rust service..."
 cd implementations/rust
 safe_remove "target" "target directory"
-safe_remove "rustReferenceService" "rustReferenceService binary"
-safe_remove "rust-actix-reference-service" "rust-actix-reference-service binary"
 cd ../..
 echo ""
 
@@ -172,8 +172,9 @@ echo "🧼 Cleaning global artifacts..."
 find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 # Clean all .pyc files across the project
 find . -type f -name "*.pyc" -delete 2>/dev/null || true
-# Clean all log files across the project
-find . -type f -name "*.log" -delete 2>/dev/null || true
+# Clean all log files across the project, except logs/: the scripts that call this one
+# (uninstall-environment.sh) are writing their own log there
+find . -path ./logs -prune -o -type f -name "*.log" -delete 2>/dev/null || true
 echo "  ✓ Removed Python cache directories and compiled files"
 echo "  ✓ Removed log files"
 echo ""
@@ -203,7 +204,7 @@ echo ""
 printf "✅ Total space saved: %s\n" "$(format_size $total_saved)"
 echo ""
 echo "To rebuild, run the appropriate build command for each service:"
-echo "  - Bun: bunx prisma generate && bun install && bun build index.ts --compile --outfile bunReferenceService"
+echo "  - Bun: bun install && bunx prisma generate && bun run build"
 echo "  - .NET: dotnet build or dotnet publish"
 echo "  - Go: go build"
 echo "  - Java: mvn package"

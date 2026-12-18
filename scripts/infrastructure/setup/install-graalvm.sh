@@ -13,6 +13,10 @@ source "${ROOT_DIR}/scripts/common.sh"
 
 MISE_INSTALLS_DIR="$HOME/.local/share/mise/installs/java"
 
+# One temporary directory for every download, removed on exit
+TMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TMP_DIR"' EXIT
+
 # GraalVM versions to install
 # 21.0.2 is the last GraalVM Community build for JDK 21: later JDK 21 updates ship only as Oracle GraalVM, under a
 # license that is no longer free. 25.0.2 is the latest Community build for JDK 25.
@@ -41,14 +45,12 @@ install_graalvm() {
     # Create mise java installs directory if it doesn't exist
     mkdir -p "$MISE_INSTALLS_DIR"
 
-    # Create temporary directory for download
-    local tmp_dir=$(mktemp -d)
-    trap "rm -rf $tmp_dir" EXIT
+    local archive="${TMP_DIR}/${install_name}.tar.gz"
 
     log "Downloading GraalVM JDK ${version}..."
     log "URL: $download_url"
 
-    if ! curl -L -o "${tmp_dir}/graalvm.tar.gz" "$download_url"; then
+    if ! curl -fL -o "$archive" "$download_url"; then
         log_error "Failed to download GraalVM JDK ${version}"
         return 1
     fi
@@ -57,7 +59,7 @@ install_graalvm() {
     mkdir -p "$install_path"
 
     # Extract and strip the top-level directory
-    if ! tar -xzf "${tmp_dir}/graalvm.tar.gz" -C "$install_path" --strip-components=1; then
+    if ! tar -xzf "$archive" -C "$install_path" --strip-components=1; then
         log_error "Failed to extract GraalVM JDK ${version}"
         rm -rf "$install_path"
         return 1
@@ -70,18 +72,18 @@ install_graalvm() {
         return 1
     fi
 
-    # Verify native-image is available
+    # GraalVM Community builds for JDK 21+ ship native-image in bin/ (the gu installer is gone):
+    # without it, the download is not the distribution the native builds need
     if [[ ! -f "${install_path}/bin/native-image" ]]; then
-        log_warn "native-image not found in ${install_path}/bin"
-        log_warn "You may need to install it with: gu install native-image"
+        log_error "Installation verification failed - native-image not found in ${install_path}/bin"
+        rm -rf "$install_path"
+        return 1
     fi
 
     log "✓ GraalVM JDK ${version} installed successfully"
     log "  Location: $install_path"
     log "  Java: $("${install_path}/bin/java" -version 2>&1 | head -n 1)"
-    if [[ -f "${install_path}/bin/native-image" ]]; then
-        log "  Native Image: Available"
-    fi
+    log "  Native Image: Available"
 
     return 0
 }
@@ -98,7 +100,7 @@ main() {
     # Check if mise is installed
     if ! command_exists mise; then
         log_error "mise is not installed or not in PATH"
-        log_error "Please run ./setup-environment.sh first"
+        log_error "Please run scripts/infrastructure/setup/setup-environment.sh first"
         exit 1
     fi
 
@@ -125,8 +127,8 @@ main() {
     log "Usage:"
     log "  mise use java@graalvm-jdk-21.0.2    # Switch to GraalVM 21"
     log "  mise use java@graalvm-jdk-25.0.2    # Switch to GraalVM 25"
-    log "  mise use java@21                     # Switch to regular Java 21"
-    log "  mise use java@25                     # Switch to regular Java 25"
+    log "  mise use java@21                     # Same as graalvm-jdk-21.0.2 (alias in .mise.toml)"
+    log "  mise use java@25                     # Same as graalvm-jdk-25.0.2 (alias in .mise.toml)"
     log ""
     log "Aliases configured in .mise.toml:"
     log "  mise use java@graalvm-21            # Alias for GraalVM 21"

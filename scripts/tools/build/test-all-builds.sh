@@ -17,12 +17,11 @@ set +e  # Don't exit on error - we want to test all implementations
 # Configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
-LOG_FILE="${ROOT_DIR}/logs/test-all-builds.log"
+LOG_FILE="${ROOT_DIR}/logs/test-all-builds.log"  # Build output goes here; common.sh's log_* lines too
+mkdir -p "$(dirname "$LOG_FILE")"
+: > "$LOG_FILE"
 
-# Source shared library (no LOG_FILE set = stdout only for logging)
-unset LOG_FILE  # Temporarily unset so shared library doesn't log to file
 source "${ROOT_DIR}/scripts/common.sh"
-LOG_FILE="${ROOT_DIR}/logs/test-all-builds.log"  # Restore LOG_FILE
 
 VERBOSE=false
 STOP_ON_ERROR=false
@@ -273,7 +272,7 @@ test_go() {
 
     local result=$?
     cd "$SCRIPT_DIR"
-    test_result "Go 1.23+" $result
+    test_result "Go" $result
     return $result
 }
 
@@ -357,7 +356,7 @@ print_summary() {
         echo -e "${GREEN}✓ All implementations build successfully!${NC}"
         echo ""
         echo "Your environment is ready. Next steps:"
-        echo "  1. Run performance tests: ./run-all-tests.sh"
+        echo "  1. Run performance tests: ./scripts/tools/testing/run-all-tests.sh"
         return 0
     else
         echo -e "${RED}✗ Some implementations failed to build.${NC}"
@@ -365,8 +364,8 @@ print_summary() {
         echo "Check the log file for details: $LOG_FILE"
         echo ""
         echo "Troubleshooting:"
-        echo "  1. Run ./verify-environment.sh to check tool installations"
-        echo "  2. Ensure all required tools are installed: ./setup-environment.sh"
+        echo "  1. Run ./scripts/infrastructure/setup/verify-environment.sh to check tool installations"
+        echo "  2. Ensure all required tools are installed: ./scripts/infrastructure/setup/setup-environment.sh"
         echo "  3. Check the log file for specific error messages"
         return 1
     fi
@@ -381,9 +380,7 @@ main() {
     echo "╚════════════════════════════════════════════════════════════╝"
     echo ""
 
-    # Initialize log file
-    mkdir -p "$(dirname "$LOG_FILE")"
-    echo "Build testing started at $(date)" > "$LOG_FILE"
+    echo "Build testing started at $(date)" >> "$LOG_FILE"
     log "Log file: $LOG_FILE"
     echo ""
 
