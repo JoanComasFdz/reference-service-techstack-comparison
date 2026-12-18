@@ -1,325 +1,37 @@
-# .NET 11 Reference Service
+# .NET 11 reference service
 
-This is a reference implementation of the Performance Test service using .NET 11 and ASP.NET Core.
+ASP.NET Core 11 minimal API (`net11.0`) with Entity Framework Core (Npgsql.EntityFrameworkCore.PostgreSQL 11.0.0) and RabbitMQ.Client 7.3.1. The event types come from [`dotnet11.events`](../dotnet11.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation.
 
-## Features
+The Native AOT variant of this service is [`dotnet11aot`](../dotnet11aot).
 
-- **RabbitMQ Integration**: Subscribes to `instrument.status.changed` events and publishes `instrumentstatus.kpi.updated` events
-- **PostgreSQL Database**: Stores instrument status changes using Entity Framework Core
-- **REST API**: Provides `/kpi` endpoint to retrieve the latest stored status
-- **CloudEvents Support**: Implements CloudEvents v1.0 specification with custom extensions
-- **Minimal API**: Uses ASP.NET Core 11.0 minimal API for lightweight implementation
-
-## Architecture
-
-The service consists of:
-- **Models**: `CloudEvent` and `InstrumentStatus` data models
-- **Services**:
-  - `AppDbContext`: Entity Framework Core database context
-  - `RabbitMqService`: Background service for RabbitMQ message consumption and publishing
-- **Program.cs**: Main application entry point with minimal API endpoint
-
-## Prerequisites
-
-### 1. Install .NET 11 SDK
-
-#### Windows
-1. Download the .NET 11 SDK installer from [https://dotnet.microsoft.com/download/dotnet/11.0](https://dotnet.microsoft.com/download/dotnet/11.0)
-2. Run the installer and follow the prompts
-3. Verify installation:
-   ```powershell
-   dotnet --version
-   ```
-
-#### Linux (Ubuntu/Debian)
-```bash
-# Add .NET backports PPA repository
-sudo add-apt-repository ppa:dotnet/backports
-
-# Update package lists
-sudo apt-get update
-
-# Install .NET 11 SDK and ASP.NET Core runtime
-sudo apt-get install -y dotnet-sdk-11.0
-sudo apt-get install -y aspnetcore-runtime-11.0
-
-# Verify installation
-dotnet --version
-```
-
-#### Linux (Fedora/RHEL/CentOS)
-```bash
-# Add Microsoft package repository
-sudo dnf install dotnet-sdk-11.0
-
-# Verify installation
-dotnet --version
-```
-
-#### macOS
-```bash
-# Using Homebrew
-brew install --cask dotnet-sdk
-
-# Or download from Microsoft
-# Download from https://dotnet.microsoft.com/download/dotnet/11.0
-
-# Verify installation
-dotnet --version
-```
-
-#### WSL (Windows Subsystem for Linux)
-Follow the Linux installation instructions above for your WSL distribution.
-
-### 2. Infrastructure Requirements
-
-Ensure Docker services are running:
-```bash
-# From the project root directory
-cd ..
-docker-compose up -d
-```
-
-This starts:
-- RabbitMQ on port 5672 (Management UI on 15672)
-- PostgreSQL on port 5432
-
-## Building the Service
-
-```bash
-cd dotnet11
-dotnet restore
-dotnet build
-```
-
-## Running the Service
-
-### Option 1: Using dotnet run (Development)
-
-```bash
-cd dotnet11
-dotnet run
-```
-
-The service will start on **port 8106** (HTTP).
-
-### Option 2: Using compiled binary
-
-```bash
-cd dotnet11
-dotnet build -c Release
-dotnet bin/Release/net11.0/dotnet11ReferenceService.dll
-```
-
-### Option 3: Publishing a self-contained executable
-
-```bash
-cd dotnet11
-
-# For Linux x64
-dotnet publish -c Release -r linux-x64 --self-contained
-
-# For Windows x64
-dotnet publish -c Release -r win-x64 --self-contained
-
-# For macOS x64
-dotnet publish -c Release -r osx-x64 --self-contained
-
-# For macOS ARM64 (Apple Silicon)
-dotnet publish -c Release -r osx-arm64 --self-contained
-```
-
-Run the published executable:
-```bash
-# Linux/macOS
-./bin/Release/net11.0/linux-x64/publish/dotnet11ReferenceService
-
-# Windows
-bin\Release\net11.0\win-x64\publish\dotnet11ReferenceService.exe
-```
-
-## Testing the Service
-
-### 1. Verify the service is running
-
-Check the logs for startup messages:
-```
-info: Dotnet11ReferenceService.Services.RabbitMqService[0]
-      RabbitMQ initialized: Exchange=referenceservice.comparison, Queue=dotnet11
-info: Dotnet11ReferenceService.Services.RabbitMqService[0]
-      Started consuming messages from queue: dotnet11
-```
-
-### 2. Send test events
-
-From the project root directory:
-```bash
-cd ..
-python send_events.py -n 5
-```
-
-### 3. Query the KPI endpoint
-
-```bash
-# Using curl
-curl http://localhost:8106/kpi | python3 -m json.tool
-
-# Or using the provided .http file
-# Open test.http in VS Code with REST Client extension
-```
-
-Expected response (returns the latest status):
-```json
-{
-  "id": 1,
-  "deviceId": "DEVICE-001",
-  "previousStatus": "idle",
-  "currentStatus": "running",
-  "timestamp": "2025-10-07T12:34:56.789Z"
-}
-```
-
-If no records exist, returns 404 Not Found.
-
-### 4. Run performance tests
-
-From the implementations/dotnet11 directory:
-```bash
-cd ../../performance-tester-dotnet
-dotnet run --project src/PerformanceTester.Cli -- test --port 8106
-```
+On startup it creates the table `dotnet11_instrument_status` (with an index on `timestamp`) through `EnsureCreated` if it is missing.
 
 ## Configuration
 
-Configuration is managed via `appsettings.json`:
+Defaults are in `appsettings.json`; environment variables override them (`__` separates the levels, e.g. `Postgres__Host` for `Postgres:Host`). `.env.example` lists them.
 
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Host=localhost;Port=5432;Database=dotnet11_db;Username=admin;Password=admin"
-  }
-}
-```
+| Variable | Default |
+|---|---|
+| `Postgres__Host` | `localhost` |
+| `Postgres__Port` | `5432` |
+| `Postgres__Database` | `dotnet11_db` |
+| `Postgres__Username` | `admin` |
+| `Postgres__Password` | `admin` |
+| `RabbitMQ__Host` | `localhost` |
+| `RabbitMQ__Port` | `5672` |
+| `RabbitMQ__Username` | `admin` |
+| `RabbitMQ__Password` | `admin` |
+| `Kestrel__Endpoints__Http__Url` | `http://localhost:8106` |
 
-**Database Setup**: The service uses a dedicated database `dotnet11_db`. Ensure this database exists before running the service:
+The prefetch count, `RabbitMQ:PrefetchCount` (50), is set in `appsettings.json`; don't change it.
+
+## Build and run
+
+The .NET SDK is pinned in [`.mise.toml`](../../.mise.toml) and installed by [`setup-environment.sh`](../../scripts/infrastructure/setup/setup-environment.sh). From this folder:
 
 ```bash
-# Connect to PostgreSQL via Docker
-docker exec -it performancetest-postgres psql -U admin -d postgres
-
-# Create the database
-CREATE DATABASE dotnet11_db;
+dotnet build -c Release -v quiet
+dotnet bin/Release/net11.0/dotnet11ReferenceService.dll
 ```
 
-You can override settings using:
-- **appsettings.Development.json** (for development)
-- **Environment variables**: `ConnectionStrings__DefaultConnection`
-- **Command-line arguments**: `dotnet run --ConnectionStrings:DefaultConnection="..."`
-
-## RabbitMQ Configuration
-
-The service uses the following RabbitMQ settings:
-- **Exchange**: `referenceservice.comparison` (topic exchange)
-- **Queue**: `dotnet11` (durable)
-- **Routing Key (Subscribe)**: `instrument.status.changed`
-- **Routing Key (Publish)**: `instrumentstatus.kpi.updated`
-- **Connection**: `localhost:5672` (admin/admin)
-
-## Database Schema
-
-The service automatically creates the `dotnet11_instrument_status` table using Entity Framework's `EnsureCreatedAsync()`:
-
-| Column           | Type      | Description                          |
-|------------------|-----------|--------------------------------------|
-| id               | bigserial | Primary key (auto-increment)         |
-| device_id        | text      | Device identifier                    |
-| previous_status  | text      | Previous device status               |
-| current_status   | text      | Current device status                |
-| timestamp        | timestamp | When the status change was recorded  |
-
-## Project Structure
-
-```
-dotnet11/
-├── AppDbContext.cs         # Entity Framework DbContext
-├── RabbitMqService.cs      # RabbitMQ background service
-├── InstrumentStatus.cs     # Database entity
-├── Program.cs              # Main application entry point
-├── appsettings.json        # Configuration
-├── appsettings.Development.json
-├── Dotnet11ReferenceService.csproj # Project file
-├── Dotnet11ReferenceService.sln    # Solution file
-└── README.md
-```
-
-## Dependencies
-
-- **RabbitMQ.Client 7.3.1**: RabbitMQ client library for .NET
-- **Npgsql.EntityFrameworkCore.PostgreSQL 11.0.0**: PostgreSQL provider for EF Core
-- **Microsoft.EntityFrameworkCore.Design 11.0.1**: EF Core design-time components
-
-## Performance Considerations
-
-.NET 11 includes several performance improvements:
-- **Native AOT compilation support** (for even faster startup and lower memory)
-- **Improved JSON serialization** with System.Text.Json
-- **Reduced allocation** in async operations
-- **Better garbage collection** for high-throughput scenarios
-
-### Enabling Native AOT (Optional)
-
-For maximum performance, you can compile the service with Native AOT:
-
-1. Update `Dotnet11ReferenceService.csproj`:
-```xml
-<PropertyGroup>
-  <PublishAot>true</PublishAot>
-</PropertyGroup>
-```
-
-2. Publish:
-```bash
-dotnet publish -c Release -r linux-x64
-```
-
-Note: Native AOT has some limitations with reflection-based features.
-
-## Troubleshooting
-
-### Service won't start
-- Ensure RabbitMQ and PostgreSQL are running: `docker-compose ps`
-- Check port 8106 is not already in use: `lsof -i :8106` (Linux/macOS) or `netstat -ano | findstr :8106` (Windows)
-
-### Database connection errors
-- Verify PostgreSQL is accessible: `psql -h localhost -U admin -d dotnet11_db`
-- Ensure the `dotnet11_db` database exists (see Configuration section)
-- Check connection string in `appsettings.json`
-
-### RabbitMQ connection errors
-- Verify RabbitMQ is running: Visit http://localhost:15672
-- Check credentials (default: admin/admin)
-
-### No events received
-- Check RabbitMQ exchange and queue exist in the management UI
-- Verify routing key bindings
-- Check service logs for error messages
-
-## Stopping the Service
-
-Press `Ctrl+C` in the terminal where the service is running.
-
-## Comparison with Java Implementations
-
-This .NET 11 implementation provides:
-- **Simpler dependency management** with NuGet (no Maven/Gradle build complexity)
-- **Smaller memory footprint** compared to traditional JVM
-- **Faster startup time** especially with Native AOT compilation
-- **Modern minimal API** with less boilerplate code
-- **Cross-platform** with excellent Linux, Windows, and macOS support
-
-## Additional Resources
-
-- [.NET 11 Documentation](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/overview)
-- [ASP.NET Core Documentation](https://learn.microsoft.com/en-us/aspnet/core/)
-- [Entity Framework Core](https://learn.microsoft.com/en-us/ef/core/)
-- [RabbitMQ .NET Client](https://www.rabbitmq.com/tutorials/tutorial-one-dotnet)
+Port 8106, database `dotnet11_db`, queue `dotnet11`.

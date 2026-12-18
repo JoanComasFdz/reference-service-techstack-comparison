@@ -1,100 +1,37 @@
-# Python FastAPI Reference Service
+# Python reference service
 
-A simple reference implementation using Python 3.13+ and FastAPI.
+Python 3.13 with FastAPI 0.168.1 on uvicorn 0.58.0, SQLAlchemy 2 over psycopg 3 for PostgreSQL, and pika 1.5.2 for RabbitMQ (versions in `requirements.txt`). The RabbitMQ consumer runs on a background thread with a pika `BlockingConnection`. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service), with one deviation.
 
-## Requirements
+**Explicit commit.** A SQLAlchemy session doesn't auto-commit, so the service calls `commit()` after each insert (and `rollback()` on failure). It is the only service with an explicit transaction.
 
-- Python 3.13+ (minimum 3.9, but 3.13+ recommended for performance)
-- RabbitMQ (via docker-compose)
-- PostgreSQL (via docker-compose)
+On startup `create_all` creates the table `python_instrument_status` if it is missing.
 
-**Why Python 3.13+?** The code uses modern type annotations (PEP 585) like `dict[str, Any]` which require Python 3.9+. Python 3.13 provides significant performance improvements (~10-20% faster) and better developer experience.
+## Configuration
 
-**Note on Dependencies:** This implementation uses **psycopg3** (`psycopg[binary]>=3.2.0`), not psycopg2. Psycopg3 provides better performance and native Python 3.13 support.
+Environment variables, with the defaults in `models.py` and `main.py` (`.env.example` lists them):
 
-## Installation
+| Variable | Default |
+|---|---|
+| `POSTGRES_HOST` | `localhost` |
+| `POSTGRES_PORT` | `5432` |
+| `POSTGRES_DB` | `python_db` |
+| `POSTGRES_USER` | `admin` |
+| `POSTGRES_PASSWORD` | `admin` |
+| `RABBITMQ_HOST` | `localhost` |
+| `RABBITMQ_PORT` | `5672` |
+| `RABBITMQ_USER` | `admin` |
+| `RABBITMQ_PASSWORD` | `admin` |
+| `RABBITMQ_PREFETCH_COUNT` | `50` |
+| `SERVER_PORT` | `8099` |
 
-**Automated Setup (Recommended):**
+## Build and run
 
-The project uses mise for Python version management. Run from the project root:
-
-```bash
-# Install all tools including Python 3.13 and dependencies
-./setup-environment.sh
-
-# Verify installation
-./verify-environment.sh
-```
-
-This will install Python 3.13 and all required packages globally via mise.
-
-**Manual Installation (if not using automated setup):**
+Python is pinned in [`.mise.toml`](../../.mise.toml); [`setup-environment.sh`](../../scripts/infrastructure/setup/setup-environment.sh) installs it and the packages in `requirements.txt` (by hand: `python -m pip install -r requirements.txt`). There is no build step. From this folder:
 
 ```bash
-# If mise is already installed and activated
-python -m pip install -r requirements.txt
-
-# Or create a local virtual environment
-python3.13 -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-## Database Setup
-
-The service uses a dedicated database `python_db`. Create it before running the service:
-
-```bash
-# Connect to PostgreSQL via Docker
-docker exec -it performancetest-postgres psql -U admin -d postgres
-
-# Create the database
-CREATE DATABASE python_db;
-```
-
-The service will automatically create the `python_instrument_status` table on startup.
-
-## Running the Service
-
-```bash
-# Make sure RabbitMQ and PostgreSQL are running
-cd ../..
-docker-compose up -d
-
-# Run the service using the wrapper script (recommended)
-cd implementations/python
 ./pythonReferenceService
-
-# Alternative: Run directly with mise's Python
-python -m uvicorn main:app --host 0.0.0.0 --port 8099
-
-# Or if you have a local venv activated:
-python3.13 main.py
 ```
 
-The service will start on port 8099.
+The wrapper script activates mise, checks the packages are installed, and starts uvicorn with the process named `pythonReferenceService` (through `setproctitle`) rather than `python`. Don't start the service with `python3 main.py`.
 
-**Note:** The `pythonReferenceService` wrapper script:
-- Uses mise to ensure Python 3.13 and all dependencies are available
-- Makes the process appear as "pythonReferenceService" in monitoring tools (not "python3")
-- Validates that all required packages are installed before starting
-- **Recommended for automated testing and production use**
-
-## Testing
-
-Use the provided test.http file in the root directory to test the `/kpi` endpoint.
-
-Or use curl:
-
-```bash
-curl http://localhost:8099/kpi
-```
-
-## Performance Testing
-
-Run the performance tester from the root directory:
-
-```bash
-cd ../../performance-tester-dotnet
-dotnet run --project src/PerformanceTester.Cli -- test --port 8099
-```
+Port 8099, database `python_db`, queue `pythonFastAPI`.
