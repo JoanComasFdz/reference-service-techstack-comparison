@@ -70,8 +70,8 @@ dotnet_diagnostic.CS8604.severity = warning
 # --- Project rules (src/PerformanceTester.Analyzers) ---
 
 # PT0001: an argument that builds or computes something (docs/coding-guidelines/project-rules.md#arguments).
-# A suggestion until the existing findings are fixed.
-dotnet_diagnostic.PT0001.severity = suggestion
+# A warning, so an error under TreatWarningsAsErrors.
+dotnet_diagnostic.PT0001.severity = warning
 
 # E2E scenarios keep their domain folder's namespace, one level above their own folder
 # (src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md, "Adding a scenario", step 3).
