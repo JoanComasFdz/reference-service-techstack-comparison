@@ -8,7 +8,7 @@
 - Build and benchmark every service, quick run: `./scripts/tools/testing/run-all-tests.sh --events 100 --duration 5s`. Add `--native` for GraalVM native executables (each takes minutes to build). Results go to `performance-tester-dotnet/test-results/` unless `--results-folder`.
 - List every service with its port: `./scripts/tools/testing/run-all-tests.sh --help`
 - Benchmark one running service, from `performance-tester-dotnet/`: `dotnet run --project src/PerformanceTester.Cli -- test --port 8094 --database go_db --events 1000 --api-duration 30s`
-- Compare results: `dotnet run --project src/PerformanceTester.Cli -- compare --folder <results folder>` (from `performance-tester-dotnet/`; writes `test-report-<timestamp>-summary.md` there).
+- Compare results: `dotnet run --project src/PerformanceTester.Cli -- compare --folder <results folder>` (from `performance-tester-dotnet/`; writes `test-report-<timestamp>-summary.md` into that folder).
 - Remove build artifacts: `./scripts/tools/build/clean-binaries.sh`
 - Query a service by hand: `curl http://localhost:8094/kpi` (404 until it has stored an event).
 
