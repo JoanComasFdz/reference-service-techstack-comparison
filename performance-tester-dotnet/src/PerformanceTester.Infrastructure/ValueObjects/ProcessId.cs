@@ -1,3 +1,4 @@
+using System.Globalization;
 using PerformanceTester.Functional;
 using static PerformanceTester.Functional.Result<PerformanceTester.Infrastructure.ValueObjects.ProcessId, string>;
 
@@ -17,10 +18,18 @@ public sealed record ProcessId
     /// <summary>
     /// Parses <paramref name="value"/>. Fails when it is not positive.
     /// </summary>
-    public static Result<ProcessId, string> Parse(int value) => value > 0
-            ? new Success(new ProcessId(value))
-            : new Failure($"Process ID must be positive (got: {value})");
+    public static Result<ProcessId, string> Parse(int value)
+    {
+        if (value <= 0)
+        {
+            var message = string.Create(CultureInfo.InvariantCulture, $"Process ID must be positive (got: {value})");
+            return new Failure(message);
+        }
+
+        var processId = new ProcessId(value);
+        return new Success(processId);
+    }
 
     /// <inheritdoc/>
-    public override string ToString() => Value.ToString();
+    public override string ToString() => Value.ToString(CultureInfo.InvariantCulture);
 }

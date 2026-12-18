@@ -58,7 +58,7 @@ public static class ServiceCollectionExtensions
         services.AddEventPublishing(rabbitMqConnectionString);
         services.AddEventConsuming(rabbitMqConnectionString);
 
-        // Docker monitoring - register monitors and expose named delegates
+        // Docker monitoring: one monitor per container
         services.AddDockerMonitoring(rabbitMqContainerName, postgresContainerName);
 
         services.AddApiLoadTesting();

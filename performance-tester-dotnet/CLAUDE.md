@@ -423,15 +423,15 @@ Example output:
 
 **Benefits:**
 - ✅ Testable (inject Testcontainers connection strings)
-- ✅ Configurable (production uses appsettings.json)
+- ✅ Configurable (the CLI builds them from the `POSTGRES_*` and `RABBITMQ_*` environment variables, or their `PERFTEST_`-prefixed overrides: `AppConfiguration.Parse`)
 - ✅ Secure (no credentials in code)
 
 **Pattern:**
 ```csharp
-// DI registration
-builder.Services.AddInfrastructure(
-    postgresConnectionString: configuration["ConnectionStrings:Postgres"],
-    rabbitMqConnectionString: configuration["ConnectionStrings:RabbitMQ"]
+// DI registration (the CLI, through AddOrchestration)
+services.AddInfrastructure(
+    postgresConnectionString: appConfiguration.PostgresConnectionString,
+    rabbitMqConnectionString: appConfiguration.RabbitMqConnectionString
 );
 
 // In tests

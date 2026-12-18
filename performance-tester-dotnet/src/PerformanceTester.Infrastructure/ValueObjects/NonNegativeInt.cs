@@ -1,3 +1,4 @@
+using System.Globalization;
 using PerformanceTester.Functional;
 
 namespace PerformanceTester.Infrastructure.ValueObjects;
@@ -19,16 +20,24 @@ public record NonNegativeInt : IComparable<NonNegativeInt>
     protected NonNegativeInt(int value) => Value = value;
 
     /// <inheritdoc/>
-    public sealed override string ToString() => Value.ToString();
+    public sealed override string ToString() => Value.ToString(CultureInfo.InvariantCulture);
 
 
     /// <summary>
     /// The check shared by derived value objects' <c>Parse</c>.
     /// </summary>
     protected static Result<T, string> Parse<T>(int value, string displayName, Func<int, T> factory)
-        where T : NonNegativeInt => value >= 0
-            ? new Result<T, string>.Success(factory(value))
-            : new Result<T, string>.Failure($"{displayName} cannot be negative (got: {value})");
+        where T : NonNegativeInt
+    {
+        if (value < 0)
+        {
+            var message = string.Create(CultureInfo.InvariantCulture, $"{displayName} cannot be negative (got: {value})");
+            return new Result<T, string>.Failure(message);
+        }
+
+        var parsed = factory(value);
+        return new Result<T, string>.Success(parsed);
+    }
 
     /// <inheritdoc/>
     public int CompareTo(NonNegativeInt? other) => other is null ? 1 : Value.CompareTo(other.Value);

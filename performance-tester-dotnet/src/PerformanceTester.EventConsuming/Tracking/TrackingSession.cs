@@ -1,3 +1,4 @@
+using System.Globalization;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 
@@ -53,6 +54,7 @@ internal sealed record TrackingSession(EventCount Expected, TimeSpan InactivityT
     }
 
     /// <summary>The failure message for an inactivity timeout, as Orchestration reports it.</summary>
-    public string TimeoutReason() =>
-        $"Inactivity timeout expired: No events received for {InactivityTimeout.TotalSeconds}s (received {Received}/{Expected})";
+    public string TimeoutReason() => string.Create(
+        CultureInfo.InvariantCulture,
+        $"Inactivity timeout expired: No events received for {InactivityTimeout.TotalSeconds}s (received {Received}/{Expected})");
 }

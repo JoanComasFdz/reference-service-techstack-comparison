@@ -1,3 +1,4 @@
+using System.Globalization;
 using PerformanceTester.Functional;
 
 namespace PerformanceTester.ApiLoadTesting.ValueObjects;
@@ -19,7 +20,8 @@ public sealed record VirtualUsers
     {
         if (value < 1)
         {
-            return new Result<VirtualUsers, string>.Failure($"Virtual users must be at least 1 (got: {value})");
+            var message = string.Create(CultureInfo.InvariantCulture, $"Virtual users must be at least 1 (got: {value})");
+            return new Result<VirtualUsers, string>.Failure(message);
         }
 
         var users = new VirtualUsers(value);
@@ -27,5 +29,5 @@ public sealed record VirtualUsers
     }
 
     /// <inheritdoc/>
-    public override string ToString() => Value.ToString();
+    public override string ToString() => Value.ToString(CultureInfo.InvariantCulture);
 }

@@ -56,7 +56,7 @@ Where RabbitMQ and PostgreSQL are, by increasing precedence: environment variabl
 | `3` | A phase of the test run failed: `[ERROR] <Phase> failed: <reason>`. |
 | `130` | Ctrl+C. |
 
-Everything the CLI prints (numbers, durations, rates, percentages) is in the invariant culture, whatever the machine's.
+Everything the CLI prints (numbers, durations, rates, percentages) is in the invariant culture, whatever the machine's, and so are the log's lines, on the console and in the log file (`logs/performance-tester-<date>.log`). Only System.CommandLine's own help headings and messages follow the machine's language.
 
 ## Structure
 

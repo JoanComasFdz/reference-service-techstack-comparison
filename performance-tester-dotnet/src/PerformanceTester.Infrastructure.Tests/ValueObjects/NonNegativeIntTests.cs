@@ -1,4 +1,5 @@
 using System.Reflection;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.Infrastructure.Tests.ValueObjects;
@@ -18,5 +19,21 @@ public sealed class NonNegativeIntTests
             .Select(method => method.Name)
             .Intersect(ArithmeticOperators);
         Assert.Empty(declared);
+    }
+
+    [Fact]
+    public void ToString_UnderAnotherCulture_ShouldWriteTheInvariantNumber()
+    {
+        var count = EventCount.Parse(12345).OrThrow();
+        var shown = Cultures.Under(Cultures.Finnish, () => count.ToString());
+        Assert.Equal("12345", shown);
+    }
+
+    [Fact]
+    public void Parse_WhenNegative_ShouldWriteTheValueInTheInvariantCulture()
+    {
+        var parsed = Cultures.Under(Cultures.Finnish, () => EventCount.Parse(-5));
+        var failure = Assert.IsType<Result<EventCount, string>.Failure>(parsed);
+        Assert.Equal("Event count cannot be negative (got: -5)", failure.Error);
     }
 }

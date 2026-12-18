@@ -1,3 +1,4 @@
+using System.Globalization;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using static PerformanceTester.Functional.Result<PerformanceTester.Orchestration.ValueObjects.WorkerCount, string>;
@@ -15,7 +16,8 @@ public sealed record WorkerCount : NonNegativeInt
     {
         if (value < 1)
         {
-            return new Failure($"API workers must be at least 1 (got: {value})");
+            var message = string.Create(CultureInfo.InvariantCulture, $"API workers must be at least 1 (got: {value})");
+            return new Failure(message);
         }
 
         var workers = new WorkerCount(value);

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
@@ -276,7 +277,8 @@ public sealed class SystemMonitor : BackgroundService
         {
             StopTimedOut(process);
             cancellationToken.ThrowIfCancellationRequested();
-            return new Result<string, string>.Failure($"A PowerShell query timed out after {timeout.TotalSeconds}s");
+            var message = string.Create(CultureInfo.InvariantCulture, $"A PowerShell query timed out after {timeout.TotalSeconds}s");
+            return new Result<string, string>.Failure(message);
         }
 
         // Anything other than cancellation is unexpected: let it propagate.
