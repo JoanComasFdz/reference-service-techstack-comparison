@@ -14,7 +14,7 @@ maven = "3.10.3"
 go = "1.23.12"
 
 # Rust
-rust = "stable"
+rust = "1.100.1"
 
 # .NET
 # 11.x: performance-tester-dotnet (pinned via its global.json)
@@ -28,7 +28,7 @@ bun = "1.4.5"
 # Python (precompiled binaries for fast installation)
 python = "3.13.18"
 
-# k6 load testing tool (the performance tester's API load test); same version as .devcontainer/install-k6.sh
+# k6 load testing tool (the performance tester's API load test)
 k6 = "2.4.0"
 
 [env]

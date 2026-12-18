@@ -1,120 +1,66 @@
-# Node.js 26 LTS on Debian 13 (trixie). Node 20 reached end of life in April 2026.
+# Node.js 26 on Debian 13 (trixie). Built with the repository root as context (devcontainer.json); Dockerfile.dockerignore
+# lists the few files it copies. The features in devcontainer.json (zsh, gh, Docker CLI) are added on top of this image.
 FROM node:26-trixie
 
-ARG TZ
-ENV TZ="$TZ"
-
-# npm, pinned so every build gets the same one
-RUN npm install -g npm@12.2.3
-
-# Install basic development tools
+# System packages: clang and zlib1g-dev for .NET Native AOT and GraalVM native-image, pkg-config and libssl-dev for the
+# Rust crates, jq / lsof / netcat for the scripts, fzf for the shell. The base image has gcc, make, git, curl and python3.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-  less \
-  git \
-  procps \
-  sudo \
-  fzf \
-  zsh \
-  man-db \
-  unzip \
-  gnupg2 \
-  gh \
-  iproute2 \
-  iputils-ping \
-  dnsutils \
-  jq \
-  lsof \
-  nano \
-  vim \
-  netcat-openbsd \
-  python3 \
-  python3-pip \
-  python3-venv \
-  curl \
+      clang zlib1g-dev pkg-config libssl-dev \
+      jq lsof netcat-openbsd fzf dnsutils iputils-ping \
   && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Install Docker CLI from official Docker repository (newer than Debian's docker.io)
-# This ensures compatibility with recent Docker Desktop versions
-RUN install -m 0755 -d /etc/apt/keyrings && \
-    curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc && \
-    chmod a+r /etc/apt/keyrings/docker.asc && \
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" > /etc/apt/sources.list.d/docker.list && \
-    apt-get update && \
-    apt-get install -y --no-install-recommends docker-ce-cli docker-compose-plugin && \
-    apt-get clean && rm -rf /var/lib/apt/lists/*
-
-# Install uv (Python package manager with uvx for running Python tools)
-# From the official image, pinned so every build gets the same one
+# npm, uv (for Claude Code's Serena plugin) and delta (git diffs), pinned
+RUN npm install -g npm@12.2.3
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /usr/local/bin/
+ARG GIT_DELTA_VERSION=0.23.0
+RUN deb="git-delta_${GIT_DELTA_VERSION}_$(dpkg --print-architecture).deb" \
+  && curl -fsSLO "https://github.com/dandavison/delta/releases/download/${GIT_DELTA_VERSION}/${deb}" \
+  && dpkg -i "$deb" && rm "$deb"
 
-# Install .NET SDKs: one per benchmarked .NET version (implementations/dotnet<v>*); 11 also builds
-# performance-tester-dotnet. All go into one /usr/share/dotnet root so one `dotnet` host sees them all. Installed with Microsoft's
-# dotnet-install script rather than its apt repository, which is per Debian release; the base image already has
-# .NET's native dependencies (ICU, OpenSSL).
-ENV DOTNET_ROOT=/usr/share/dotnet
-RUN wget https://dot.net/v1/dotnet-install.sh -O /tmp/dotnet-install.sh && \
-  for channel in 11.0 10.0 9.0 8.0 7.0; do \
-    bash /tmp/dotnet-install.sh --channel "$channel" --install-dir "$DOTNET_ROOT" || exit 1; \
-  done && \
-  ln -s "$DOTNET_ROOT/dotnet" /usr/bin/dotnet && \
-  rm /tmp/dotnet-install.sh
-
-# Ensure default node user has access to /usr/local/share
-RUN mkdir -p /usr/local/share/npm-global && \
-  chown -R node:node /usr/local/share
-
-ARG USERNAME=node
-
-# Persist bash history.
-RUN mkdir /commandhistory \
+# Directories node owns: the global npm prefix, the shell history volume, the workspace and the Claude config volume
+RUN mkdir -p /usr/local/share/npm-global /commandhistory /workspace /home/node/.claude \
   && touch /commandhistory/.bash_history \
-  && chown -R $USERNAME /commandhistory
+  && chown -R node:node /usr/local/share/npm-global /commandhistory /workspace /home/node/.claude
 
-# Set `DEVCONTAINER` environment variable to help with orientation
-ENV DEVCONTAINER=true
-
-# Create workspace and config directories and set permissions
-RUN mkdir -p /workspace /home/node/.claude && \
-  chown -R node:node /workspace /home/node/.claude
-
+USER node
 WORKDIR /workspace
 
-ARG GIT_DELTA_VERSION=0.23.0
-RUN ARCH=$(dpkg --print-architecture) && \
-  wget "https://github.com/dandavison/delta/releases/download/${GIT_DELTA_VERSION}/git-delta_${GIT_DELTA_VERSION}_${ARCH}.deb" && \
-  sudo dpkg -i "git-delta_${GIT_DELTA_VERSION}_${ARCH}.deb" && \
-  rm "git-delta_${GIT_DELTA_VERSION}_${ARCH}.deb"
-
-# Set up non-root user
-USER node
-
-# Install global packages
+# mise's shims put every tool of .mise.toml on PATH, for shells, scripts and VS Code extensions alike. The .NET SDKs'
+# shared root (where mise installs them) comes first, so the C# extension finds the real dotnet rather than a shim.
 ENV NPM_CONFIG_PREFIX=/usr/local/share/npm-global
-ENV PATH=$PATH:/usr/local/share/npm-global/bin
+ENV DOTNET_ROOT=/home/node/.local/share/mise/dotnet-root
+ENV PATH=$DOTNET_ROOT:/home/node/.local/share/mise/shims:/home/node/.local/bin:/usr/local/share/npm-global/bin:$PATH
 
-# Set the default shell to zsh rather than sh
-ENV SHELL=/bin/zsh
+# mise, at the path setup-environment.sh installs it to. Its own version is pinned here: .mise.toml can't pin mise.
+ARG MISE_VERSION=2026.11.16
+RUN mkdir -p ~/.local/bin \
+  && arch=$(dpkg --print-architecture | sed 's/amd64/x64/') \
+  && curl -fsSL "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-${arch}" \
+       -o ~/.local/bin/mise \
+  && chmod +x ~/.local/bin/mise
 
-# Default powerline10k theme
-ARG ZSH_IN_DOCKER_VERSION=1.2.1
-RUN sh -c "$(wget -O- https://github.com/deluan/zsh-in-docker/releases/download/v${ZSH_IN_DOCKER_VERSION}/zsh-in-docker.sh)" -- \
-  -p git \
-  -p fzf \
-  -a 'source <(fzf --zsh)' \
-  -a "export PROMPT_COMMAND='history -a' && export HISTFILE=/commandhistory/.bash_history" \
-  -x
+# GraalVM JDKs 21 and 25 with native-image, by the repository's own script (it holds their versions).
+# Before the .mise.toml layer, so a change to .mise.toml doesn't download them again.
+COPY --chown=node:node scripts/common.sh /tmp/repo/scripts/
+COPY --chown=node:node scripts/infrastructure/setup/install-graalvm.sh /tmp/repo/scripts/infrastructure/setup/
+RUN bash /tmp/repo/scripts/infrastructure/setup/install-graalvm.sh && rm -rf /tmp/repo
 
-# Let node fix the mounted Docker socket's permissions and install packages without a password
-# (the container uses the host's Docker through /var/run/docker.sock, not its own)
-USER root
-RUN echo "node ALL=(root) NOPASSWD: /usr/bin/pkill *" > /etc/sudoers.d/node-devcontainer && \
-  echo "node ALL=(root) NOPASSWD: /bin/chmod 666 /var/run/docker.sock" >> /etc/sudoers.d/node-devcontainer && \
-  echo "node ALL=(root) NOPASSWD: /usr/bin/apt-get *" >> /etc/sudoers.d/node-devcontainer && \
-  echo "node ALL=(root) NOPASSWD: /usr/bin/snap *" >> /etc/sudoers.d/node-devcontainer && \
-  chmod 0440 /etc/sudoers.d/node-devcontainer
+# Every tool .mise.toml lists, at its versions. The file is copied as mise's global config, so the tools also
+# resolve outside /workspace; inside it, the workspace's .mise.toml applies (a version changed there and not yet
+# rebuilt is installed on first use).
+COPY --chown=node:node .mise.toml /home/node/.config/mise/config.toml
+# The .NET SDKs one at a time: mise installs them all into one root, and in parallel some installs fail.
+RUN MISE_JOBS=1 mise install dotnet && mise install && rm -rf ~/.cache/mise
 
-# Configure docker group (GID 1001) to match WSL2 Docker Desktop socket ownership
-RUN groupmod -g 1001 docker 2>/dev/null || groupadd -g 1001 docker && \
-    usermod -aG docker node
+# The Python reference service's packages, into mise's Python
+COPY implementations/python/requirements.txt /tmp/requirements.txt
+RUN mise exec python -- python -m pip install -q --no-cache-dir -r /tmp/requirements.txt
 
-USER node
+# Claude Code and its status line, last: they change most often. npm 12 runs no install scripts unless allowed, and
+# Claude Code's fetches its native binary.
+ARG CLAUDE_CODE_VERSION=2.1.352
+ARG CCSTATUSLINE_VERSION=2.2.34
+RUN npm install -g --allow-scripts=@anthropic-ai/claude-code \
+      "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" "ccstatusline@${CCSTATUSLINE_VERSION}" \
+  && npm cache clean --force
+COPY --chown=node:node .devcontainer/ccstatusline.settings.json /home/node/.config/ccstatusline/settings.json

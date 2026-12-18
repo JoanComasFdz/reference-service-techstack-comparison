@@ -45,7 +45,7 @@ check() {
 
 echo -e "${BLUE}mise Environment Verification${NC}"
 
-# mise itself, and every tool .mise.toml asks for (MISE_DISABLE_TOOLS, set in the devcontainer, leaves some out)
+# mise itself, and every tool .mise.toml asks for
 if ! command_exists mise && [[ -x "$HOME/.local/bin/mise" ]]; then
     export PATH="$HOME/.local/bin:$PATH"
 fi

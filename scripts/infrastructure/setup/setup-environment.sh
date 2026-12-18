@@ -90,7 +90,7 @@ install_mise() {
     eval "$(mise activate bash)"
 }
 
-# Every tool .mise.toml lists. In a devcontainer, MISE_DISABLE_TOOLS (devcontainer.json) skips the ones the image has.
+# Every tool .mise.toml lists
 install_mise_tools() {
     cd "$ROOT_DIR" || return 1
     mise trust "$ROOT_DIR" >> "$LOG_FILE" 2>&1 || return 1
