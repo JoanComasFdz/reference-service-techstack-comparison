@@ -375,7 +375,7 @@
   <code>RunProgress.FromEvents(lastReport, now, progress)</code> decides what the run reports: the events consumed, at
   most every 200&nbsp;ms, and the event test completed when the last one arrives. The shell keeps <code>lastReport</code>
   under a lock. The API load tester's counts pass through <code>RunProgress.FromApi</code>. The CLI reads the counts
-  straight from the union; before, it parsed them back out of the message text. Send some events:
+  straight from the union. Send some events:
 </p>
 <div class="panel">
   <div class="controls">
@@ -405,11 +405,10 @@
   <div class="gantt" id="rp-gantt"></div>
   <div class="kv" id="rp-out"></div>
 </div>
-<div class="note warn">
-  <strong>Fixed.</strong> The report's <code>api_duration</code> used the largest whole unit, cutting the rest: a 90-second
-  test was reported as <code>1m</code>. It now uses the largest unit that divides the duration exactly
-  (<code>90s</code>, <code>2m</code>, <code>1h</code>). The success and error percentages are 0 instead of NaN when the
-  API test made no request.
+<div class="note">
+  The report's <code>api_duration</code> is written in the largest unit that divides the duration exactly
+  (<code>90s</code>, <code>2m</code>, <code>1h</code>), so no part of it is cut. The success and error percentages are 0
+  when the API test made no request.
 </div>
 
 <!-- ============================================================ -->
@@ -426,17 +425,14 @@
 </table>
 </div>
 <div class="note">
-  <strong>What changed.</strong> The run was a static module whose dependencies were 33 delegates, bundled into
-  <code>Dependencies</code> records by <code>BuildDependencies</code> factories that read the service provider and
-  captured the token. Progress was a <code>PhaseInfo</code> struct (an enum, a nullable message and the clock read
-  inside it), and the counts travelled as text. Every phase caught every exception; now only the expected ones are
-  values (an unwritable results folder, a failed warmup call), and bugs propagate. Teardown ran twice (as a phase and as
-  cleanup); now it runs once.
+  <strong>Expected problems are values; bugs propagate.</strong> A phase turns only the problems a run expects into
+  its failure (a service that isn't found, an inactivity timeout, an unwritable results folder); a failed warmup API
+  call is only logged. Any other exception propagates, after Teardown.
 </div>
 
 <!-- ============================================================ -->
 <h2>7. Files</h2>
-<p>The project root holds what consumers use: <code>Orchestrator</code>, its configuration, the progress it reports and the error it returns. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<p>The project root holds what consumers use: <code>Orchestrator</code>, its configuration, the progress it reports and the error it returns.</p>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
@@ -483,9 +479,9 @@
   };
   const CASES = {
     ok: {},
-    nosvc: { fail: "Setup", reason: "Service not found on port 8094 within 30s" },
-    warmup: { fail: "Warmup", reason: "Inactivity timeout expired: 0/50 events received" },
-    events: { fail: "EventTest", reason: "Inactivity timeout expired: 3120/10000 events received" },
+    nosvc: { fail: "Setup", reason: "No process found listening on port 8094" },
+    warmup: { fail: "Warmup", reason: "Inactivity timeout expired: No events received for 30s (received 0/50)" },
+    events: { fail: "EventTest", reason: "Inactivity timeout expired: No events received for 120s (received 3120/10000)" },
     abort: { abort: true },
     nok6: { fail: "ApiTest", reason: "API load test failed: k6 was not found (tried k6, ~/.local/bin/k6, /usr/local/bin/k6)…" },
     cancel: { cancel: "EventTest" },
@@ -588,13 +584,13 @@
     Setup: {
       steps: [
         "<code>ServiceDiscovery.FindProcessIdAsync</code>: the process listening on the service's port, waiting up to 30&nbsp;s.",
-        "<code>IHost.StartAsync</code>, unless the host already runs: the monitors' hosted services start and wait to be asked.",
+        "<code>IHost.StartAsync</code>, unless the host already runs: the monitors' hosted services start and wait to be asked, and the event consumer connects to RabbitMQ (if it can't, Setup fails).",
         "<code>DockerMonitor.WarmupAsync</code>: the first Docker API call is slow, so it is made now, not while measuring.",
         "<code>DatabaseCleaner.ClearAsync</code>: empty the service's tables.",
         "<code>QueueCleaner.ClearAllAsync</code>, then 500&nbsp;ms for the consumers to recover.",
         "<code>EventPublisher.ConnectAsync</code>.",
       ],
-      note: "A LINQ query over the five steps: the first failure ends Setup with its reason. The process ID is the phase's output.",
+      note: "One LINQ query over these steps: the first failure ends Setup with its reason. The process ID is the phase's output.",
     },
     Warmup: {
       steps: [
@@ -633,9 +629,9 @@
     Reporting: {
       steps: [
         "Collect the samples: throughput, process, system, RabbitMQ and PostgreSQL containers.",
-        "<code>ISystemInfoDetector.GetSystemInfoAsync</code>: the machine. Without it there is no report.",
+        "<code>ISystemInfoDetector.GetSystemInfoAsync</code>: the machine. It always returns a description; a part it can't detect is unknown.",
         "<code>TestReportContent.Build</code> (pure): the report.",
-        "<code>ReportGenerator.GenerateReportAsync</code> (the JSON files) and <code>ChartGenerator.GenerateChartAsync</code> (the PNG). A folder that can't be written fails the phase.",
+        "<code>ReportGenerator.GenerateReportAsync</code> (the JSON files) and <code>ChartGenerator.GenerateChartAsync</code> (the PNG). A file that can't be written fails the phase.",
       ],
       note: "Only after a measured run: the samples are complete because Teardown has stopped the monitors.",
     },

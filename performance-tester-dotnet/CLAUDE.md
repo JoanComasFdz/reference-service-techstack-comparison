@@ -25,4 +25,4 @@ Run from `performance-tester-dotnet/`. There is no solution file here: a bare `d
 - `*.IntegrationTests`, `PerformanceTester.IntegrationTesting.Tests` (despite its name) and `PerformanceTester.Cli.E2E` start PostgreSQL and RabbitMQ with Testcontainers and need Docker running; they don't use the docker-compose infrastructure.
 - The other `*.Tests` projects and `PerformanceTester.Architecture.Tests` need no Docker.
 - The ApiLoadTesting and Orchestration integration tests and `Cli.E2E` need `k6` on PATH; service discovery needs `lsof` (or `ss`) on Linux.
-- Integration test containers start once per test run and are never stopped; each test gets a fresh DI container, and `VhostIsolatedSystem` gives a test its own RabbitMQ vhost.
+- Integration test containers start once per test run and are never stopped (`docs/testing.md`).

@@ -4,8 +4,8 @@ FROM node:26-trixie
 ARG TZ
 ENV TZ="$TZ"
 
-# Upgrade npm to latest stable version
-RUN npm install -g npm@latest
+# npm, pinned so every build gets the same one
+RUN npm install -g npm@12.2.3
 
 # Install basic development tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -44,8 +44,8 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Install uv (Python package manager with uvx for running Python tools)
-# Using official distroless image for reliability and reproducibility
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+# From the official image, pinned so every build gets the same one
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /usr/local/bin/
 
 # Install .NET SDKs: one per benchmarked .NET version (implementations/dotnet<v>*); 11 also builds
 # performance-tester-dotnet. All go into one /usr/share/dotnet root so one `dotnet` host sees them all. Installed with Microsoft's
@@ -66,8 +66,7 @@ RUN mkdir -p /usr/local/share/npm-global && \
 ARG USERNAME=node
 
 # Persist bash history.
-RUN SNIPPET="export PROMPT_COMMAND='history -a' && export HISTFILE=/commandhistory/.bash_history" \
-  && mkdir /commandhistory \
+RUN mkdir /commandhistory \
   && touch /commandhistory/.bash_history \
   && chown -R $USERNAME /commandhistory
 
@@ -96,10 +95,6 @@ ENV PATH=$PATH:/usr/local/share/npm-global/bin
 # Set the default shell to zsh rather than sh
 ENV SHELL=/bin/zsh
 
-# Set the default editor and visual
-ENV EDITOR=nano
-ENV VISUAL=nano
-
 # Default powerline10k theme
 ARG ZSH_IN_DOCKER_VERSION=1.2.1
 RUN sh -c "$(wget -O- https://github.com/deluan/zsh-in-docker/releases/download/v${ZSH_IN_DOCKER_VERSION}/zsh-in-docker.sh)" -- \
@@ -109,7 +104,8 @@ RUN sh -c "$(wget -O- https://github.com/deluan/zsh-in-docker/releases/download/
   -a "export PROMPT_COMMAND='history -a' && export HISTFILE=/commandhistory/.bash_history" \
   -x
 
-# Configure sudoers for Docker-in-Docker
+# Let node fix the mounted Docker socket's permissions and install packages without a password
+# (the container uses the host's Docker through /var/run/docker.sock, not its own)
 USER root
 RUN echo "node ALL=(root) NOPASSWD: /usr/bin/pkill *" > /etc/sudoers.d/node-devcontainer && \
   echo "node ALL=(root) NOPASSWD: /bin/chmod 666 /var/run/docker.sock" >> /etc/sudoers.d/node-devcontainer && \

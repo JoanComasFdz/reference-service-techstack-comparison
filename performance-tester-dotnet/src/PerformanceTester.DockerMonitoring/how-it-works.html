@@ -452,7 +452,7 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
 
 <!-- ============================================================ -->
 <h2>8. Files</h2>
-<p>The project root holds what consumers use: <code>DockerMonitor</code>, the data it returns and the events it reports. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<p>The project root holds what consumers use: <code>DockerMonitor</code>, the data it returns and the events it reports.</p>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
@@ -482,6 +482,7 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
   "use strict";
   const $ = id => document.getElementById(id);
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) { document.querySelectorAll("svg animateMotion").forEach(motion => motion.parentElement.remove()); }
 
   // ---- The decision table, mirrored from ConnectionDecider and ReconnectPolicy ----
   const INITIAL = 1, MAX_BACKOFF = 30, MAX_JITTER = 0.5, MAX_ATTEMPTS = 10;

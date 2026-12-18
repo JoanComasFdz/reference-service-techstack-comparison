@@ -46,8 +46,6 @@ The loop is a state machine. `Starting` reads the system at once, for the CPU ba
 
 ## Structure
 
-The root holds what consumers use; the rest is grouped by concept.
-
 | Path | Role |
 |---|---|
 | `SystemMonitor.cs` | Shell: the hosted service. Waits for the request, then runs the loop: observe what the state calls for (read `/proc`, or run the PowerShell queries), call `Sampler.Decide`, carry out the actions. |
@@ -58,4 +56,4 @@ The root holds what consumers use; the rest is grouped by concept.
 | `Sampling/` | The sampler state machine. `Sampler` (pure: the whole decision table) and `CpuUsage` (pure: the CPU formula); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions. |
 | `ValueObjects/` | `SampleCount`, `SamplingInterval`. `CpuCount` comes from `PerformanceTester.Infrastructure`. |
 
-The pure code is unit-tested in `PerformanceTester.SystemMonitoring.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.SystemMonitoring.IntegrationTests`) read the real system.
+The pure code is unit-tested in `PerformanceTester.SystemMonitoring.Tests`. Integration tests (`PerformanceTester.SystemMonitoring.IntegrationTests`) read the real system.

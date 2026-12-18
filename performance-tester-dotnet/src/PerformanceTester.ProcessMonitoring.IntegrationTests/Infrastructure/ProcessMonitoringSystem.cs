@@ -4,7 +4,7 @@ namespace PerformanceTester.ProcessMonitoring.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// System under test for ProcessMonitoring integration tests.
-/// Extends base System class (from Phase 0) and adds ProcessMonitoring facade for accessing production services.
+/// Extends the base System class (from PerformanceTester.IntegrationTesting) and adds ProcessMonitoring facade for accessing production services.
 /// Provides access to shared infrastructure helpers (PostgreSQL, RabbitMQ) if needed in future.
 /// </summary>
 /// <remarks>

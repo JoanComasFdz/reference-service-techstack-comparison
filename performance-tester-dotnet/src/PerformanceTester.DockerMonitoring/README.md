@@ -48,8 +48,6 @@ After 10 failed attempts in a row it gives up and reports `Failed`. The count st
 
 ## Structure
 
-The root holds what consumers use; the rest is grouped by concept.
-
 | Path | Role |
 |---|---|
 | `DockerMonitor.cs` | Shell: the hosted service. Waits for the request, then runs one `ContainerMonitor` per container. |
@@ -59,4 +57,4 @@ The root holds what consumers use; the rest is grouped by concept.
 | `Stats/` | Docker access. `DockerStatsClient` wraps the Docker client and the container-ID cache; `DockerStats` (pure) turns a Docker push into `DockerMetrics`. |
 | `ValueObjects/` | `ContainerId`, `RabbitMqContainerName`, `PostgresContainerName`, `SampleCount`, `AttemptCount`. `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`, shared with other slices. |
 
-The pure functions are unit-tested in `PerformanceTester.DockerMonitoring.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.DockerMonitoring.IntegrationTests`) monitor the Testcontainers RabbitMQ and PostgreSQL containers.
+The pure functions are unit-tested in `PerformanceTester.DockerMonitoring.Tests`. Integration tests (`PerformanceTester.DockerMonitoring.IntegrationTests`) monitor the Testcontainers RabbitMQ and PostgreSQL containers.

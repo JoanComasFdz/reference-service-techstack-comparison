@@ -183,6 +183,9 @@
   .meter.hot > div { background: var(--data); }
   .meter.over > div { background: var(--bad); }
   .meter .limit { position: absolute; top: 0; bottom: 0; right: 0; width: 2px; background: var(--bad); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -385,15 +388,14 @@
 </table>
 </div>
 <div class="note">
-  <strong>Failures are values.</strong> Before, a failed read threw <code>SystemMonitoringException</code> out of the
-  hosted service, which made .NET stop the whole host mid-run. Now monitoring stops by itself, reports
-  <code>Failed</code>, and the caller gets the reason. On Linux, a <code>/proc/stat</code> read that failed used to
-  give 0&nbsp;% CPU silently; now it says so.
+  <strong>Failures are values.</strong> A read that fails doesn't throw out of the hosted service, which would make
+  .NET stop the whole host mid-run: monitoring stops by itself, reports <code>Failed</code>, and the caller gets the
+  reason. A <code>/proc/stat</code> read that fails is a failure too, never a silent 0&nbsp;% CPU.
 </div>
 
 <!-- ============================================================ -->
 <h2>7. Files</h2>
-<p>The project root holds what consumers use: <code>SystemMonitor</code>, the data it returns and the events it reports. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<p>The project root holds what consumers use: <code>SystemMonitor</code>, the data it returns and the events it reports.</p>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
@@ -611,6 +613,12 @@
   $("ps-text").addEventListener("input", renderParse);
   pick.dispatchEvent(new Event("change"));
 })();
+</script>
+<script>
+  // Reduced motion: the moving dots in the diagrams stop (SMIL animations ignore the CSS above).
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.querySelectorAll("svg animateMotion").forEach(motion => motion.parentElement.remove());
+  }
 </script>
 </body>
 </html>

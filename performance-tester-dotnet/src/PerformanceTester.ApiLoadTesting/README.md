@@ -42,8 +42,6 @@ k6's usage report to Grafana is turned off (`K6_NO_USAGE_REPORT`). Its error out
 
 ## Structure
 
-The root holds what consumers use; the rest is grouped by concept.
-
 | Path | Role |
 |---|---|
 | `ApiLoadTester.cs` | Shell: finds k6, writes the script, runs k6 and reads its output line by line through `OutputReader.Decide`, carries out the actions, kills k6 when the run ends early. |
@@ -54,4 +52,4 @@ The root holds what consumers use; the rest is grouped by concept.
 | `Summary/` | `LoadTestSummary` (pure: the points into the result). |
 | `ValueObjects/` | `TargetUrl`, `LoadDuration`, `VirtualUsers`, `ConsecutiveFailureLimit`, `RequestCount`. |
 
-The pure code is unit-tested in `PerformanceTester.ApiLoadTesting.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.ApiLoadTesting.IntegrationTests`) run the real k6 against a local Kestrel server.
+The pure code is unit-tested in `PerformanceTester.ApiLoadTesting.Tests`. Integration tests (`PerformanceTester.ApiLoadTesting.IntegrationTests`) run the real k6 against a local Kestrel server.

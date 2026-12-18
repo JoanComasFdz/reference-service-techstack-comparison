@@ -300,7 +300,7 @@ public sealed class RabbitMqMetricsContractTests : IntegrationTest
             var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
-            // CONTRACT: Container metrics no longer include sampling_interval_ms (event-driven)
+            // CONTRACT: Container metrics have no sampling_interval_ms (Docker pushes them; there is no interval)
             AssertFieldNotExists(root, "sampling_interval_ms", "root");
 
             Output.WriteLine("✓ sampling_interval_ms absent (event-driven) verified");

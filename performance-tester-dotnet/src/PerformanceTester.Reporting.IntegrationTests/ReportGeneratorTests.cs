@@ -473,7 +473,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
     /// <summary>
     /// End-to-end integration test that ensures ReportGenerator and ChartGenerator work together.
     /// This test uses the production code path to catch any mismatches between what's written and what's read.
-    /// Prevents regression of the memory_rss_mb vs memory_mb bug.
+    /// Checks that the process metrics are written and read back as memory_rss_mb, not memory_mb.
     /// </summary>
     [Fact]
     public async Task ReportGenerator_And_ChartGenerator_ShouldWorkTogether_RoundTripTest()

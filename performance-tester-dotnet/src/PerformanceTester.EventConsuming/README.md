@@ -40,8 +40,6 @@ Every event received counts into the current window. When a window has lasted 50
 
 ## Structure
 
-The root holds what consumers use; the rest is grouped by concept.
-
 | Path | Role |
 |---|---|
 | `EventConsumer.cs` | Shell: the hosted service. Connects on start, receives events on RabbitMQ's callback, and moves the throughput window and the tracking session on with pure calls, under a lock. Keeps the samples. |
@@ -52,4 +50,4 @@ The root holds what consumers use; the rest is grouped by concept.
 | `RabbitMq/` | `Subscription` (exchange, routing key, prefetch), `ConsumerConnection` (record: the connection and its channel). |
 | `ValueObjects/` | `QueueName`. `RabbitMqConnectionString` and `EventCount` come from `PerformanceTester.Infrastructure`. |
 
-The pure code is unit-tested in `PerformanceTester.EventConsuming.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.EventConsuming.IntegrationTests`) consume from a Testcontainers RabbitMQ, publishing with the production EventPublisher.
+The pure code is unit-tested in `PerformanceTester.EventConsuming.Tests`. Integration tests (`PerformanceTester.EventConsuming.IntegrationTests`) consume from a Testcontainers RabbitMQ, publishing with the production EventPublisher.

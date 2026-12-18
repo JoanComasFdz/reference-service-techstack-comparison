@@ -351,8 +351,7 @@
 
 <p>
   The pure <code>TruncateStatement.For(tables)</code> builds the statement. Each name becomes a quoted identifier with
-  any <code>"</code> doubled, so a name can't end the identifier early. (Before, quotes weren't escaped, so a table
-  named <code>a"b</code> broke the statement.) One table name per line:
+  any <code>"</code> doubled, so a name can't end the identifier early. One table name per line:
 </p>
 <div class="panel">
   <textarea id="tr-tables" rows="4" aria-label="Table names" spellcheck="false">instrument_status
@@ -387,9 +386,9 @@ odd"name</textarea>
   <div id="pq-out"></div>
 </div>
 <div class="note warn">
-  <strong>An unreachable API used to count as success.</strong> If the queues couldn't be listed, the old code logged
-  "no queues found" and reported success, so a run could start with messages left over from the last one. Now it
-  fails, and the run stops in Setup with the reason.
+  <strong>An unreachable API is a failure.</strong> If the queues can't be listed, <code>ClearAllAsync</code> fails
+  rather than reporting that there was nothing to purge, so a run never starts with messages left over from the last
+  one: it stops in Setup with the reason.
 </div>
 
 <!-- ============================================================ -->
@@ -414,7 +413,7 @@ odd"name</textarea>
 <div class="panel">
 <table>
   <tr><th>Call</th><th>Success</th><th>Failure</th></tr>
-  <tr><td><code>ServiceDiscovery.FindProcessIdAsync</code></td><td>The <code>ProcessId</code> listening on the port.</td><td><code>"No service found on port P within T"</code>.</td></tr>
+  <tr><td><code>ServiceDiscovery.FindProcessIdAsync</code></td><td>The <code>ProcessId</code> listening on the port.</td><td><code>"No process found listening on port P"</code>.</td></tr>
   <tr><td><code>DatabaseCleaner.ClearAsync</code></td><td><code>Unit</code>: every table is empty (or there were none).</td><td><code>ClearDatabaseError</code>: <code>ServerUnreachable</code>, <code>DatabaseNotFound</code> or <code>RetriesExhausted</code>; <code>Describe()</code> words it.</td></tr>
   <tr><td><code>QueueCleaner.ClearAllAsync</code></td><td><code>Unit</code>: every queue is empty (or there were none).</td><td><code>"Failed to list RabbitMQ queues at …"</code>, or <code>"Failed to purge N of M queues: name (reason), …"</code>.</td></tr>
 </table>
@@ -423,7 +422,7 @@ odd"name</textarea>
 
 <!-- ============================================================ -->
 <h2>7. Files</h2>
-<p>The project root holds what consumers use: the three classes, the error union and the registration. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<p>The project root holds what consumers use: the three classes, the error union and the registration.</p>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
@@ -436,6 +435,7 @@ odd"name</textarea>
   <tr><td><code>Database/TruncateStatement.cs</code></td><td><span class="pill pure">pure</span></td><td>The table query; the <code>TRUNCATE … CASCADE</code> with quoted names.</td></tr>
   <tr><td><code>Queues/ManagementApi.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>The API's address, credentials and vhost from the connection string; its URLs and auth header.</td></tr>
   <tr><td><code>Queues/PurgeSummary.cs</code>, <code>QueuePurge.cs</code>, <code>QueueInfo.cs</code></td><td><span class="pill pure">pure</span> <span class="pill data">data</span></td><td>The result of purging every queue; one queue's outcome; a queue as the API lists it.</td></tr>
+  <tr><td><code>Text/ControlCharacters.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Clean</code>: text from outside the tester on one line, each run of control characters a space. Used by ProcessMonitoring's <code>ServiceName</code> and Reporting.</td></tr>
   <tr><td><code>Polling/Retry.cs</code>, <code>AsyncEnumerableExtensions.cs</code>, <code>TimeSpanExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td>The retry pipeline and the lazy operators it is built from (<code>Tick</code>, <code>Take</code>, <code>SelectAwait</code>, <code>FirstSuccessOrLastAsync</code>).</td></tr>
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td>The value objects several slices share (<code>ProcessId</code>, <code>Port</code>, <code>DatabaseName</code>, counts, rates, CPU, memory, URLs, <code>RabbitMqConnectionString</code>) and <code>PostgresConnectionString</code>.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddInfrastructure(…)</code>: detects the platform, parses both connection strings, registers the three classes.</td></tr>
@@ -450,6 +450,7 @@ odd"name</textarea>
   "use strict";
   const $ = id => document.getElementById(id);
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) { document.querySelectorAll("svg animateMotion").forEach(motion => motion.parentElement.remove()); }
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const sleep = ms => new Promise(r => setTimeout(r, reduceMotion ? 0 : ms));
   const result = (kind, html) => `<div class="result ${kind}">${html}</div>`;
@@ -570,7 +571,7 @@ odd"name</textarea>
     $("sd-n-pid").classList.add(found ? "ok" : "bad");
     $("sd-out").innerHTML = found
       ? result("ok", `Success(ProcessId 31337) <span class="hint">— found on attempt ${Math.min(max, startsAt + 1)}</span>`)
-      : result("fail", `Failure("No service found on port 8094 within 00:00:${String(timeout).padStart(2, "0")}") <span class="hint">— ${max} attempts, no wait after the last</span>`);
+      : result("fail", `Failure("No process found listening on port 8094") <span class="hint">— ${max} attempts, no wait after the last</span>`);
     sdRunning = false;
     $("sd-go").disabled = false;
   });
@@ -617,7 +618,7 @@ odd"name</textarea>
     if (s === "down") {
       await step("db-n-exists", false);
       ["db-n-t1", "db-n-t2"].forEach(id => $(id).classList.add("off"));
-      end(false, 'Failure(ServerUnreachable) — Describe(): "PostgreSQL server unreachable: Failed to connect to 127.0.0.1:5432" <span class="hint">— a value now; before, the exception escaped</span>');
+      end(false, 'Failure(ServerUnreachable) — Describe(): "PostgreSQL server unreachable: Failed to connect to 127.0.0.1:5432" <span class="hint">— a value, not an exception</span>');
     } else if (s === "missing") {
       await step("db-n-exists", false);
       ["db-n-t1", "db-n-t2"].forEach(id => $(id).classList.add("off"));
@@ -634,7 +635,7 @@ odd"name</textarea>
         end(s === "retry",
           s === "retry"
             ? 'Success(Unit) <span class="hint">— on the second attempt</span>'
-            : 'Failure(RetriesExhausted(2, NpgsqlException)) — Describe(): "All 2 attempts failed: …" <span class="hint">— before, the second failure was thrown instead of returned</span>');
+            : 'Failure(RetriesExhausted(2, NpgsqlException)) — Describe(): "All 2 attempts failed: …" <span class="hint">— the last failure, returned as a value</span>');
       }
     }
     dbRunning = false;

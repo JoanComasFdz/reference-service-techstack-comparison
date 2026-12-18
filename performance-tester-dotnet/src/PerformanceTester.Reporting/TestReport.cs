@@ -47,13 +47,13 @@ public sealed record TestReport
 
     /// <summary>
     /// Event throughput samples collected during Phase 2 (consume).
-    /// Sampling interval: 100ms.
+    /// One per window of at least 500 ms of events.
     /// </summary>
     public IReadOnlyList<ThroughputMetricSample> EventsThroughputSamples { get; init; } = Array.Empty<ThroughputMetricSample>();
 
     /// <summary>
     /// API throughput samples collected during Phase 3 (API load test).
-    /// Sampling interval: 100ms.
+    /// One each time k6 counts its virtual users, about once a second.
     /// </summary>
     public IReadOnlyList<ThroughputMetricSample> ApiThroughputSamples { get; init; } = Array.Empty<ThroughputMetricSample>();
 

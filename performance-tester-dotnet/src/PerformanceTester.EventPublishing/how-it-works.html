@@ -435,7 +435,7 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
 
 <!-- ============================================================ -->
 <h2>8. Files</h2>
-<p>The project root holds what consumers use: <code>EventPublisher</code>, the metrics it returns, and its registration. Everything else is grouped in folders named after a concept, each a namespace.</p>
+<p>The project root holds what consumers use: <code>EventPublisher</code>, the metrics it returns, and its registration.</p>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
@@ -461,6 +461,7 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
   "use strict";
   const $ = id => document.getElementById(id);
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) { document.querySelectorAll("svg animateMotion").forEach(motion => motion.parentElement.remove()); }
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
   // ---- Pure functions, mirrored from the C# ----

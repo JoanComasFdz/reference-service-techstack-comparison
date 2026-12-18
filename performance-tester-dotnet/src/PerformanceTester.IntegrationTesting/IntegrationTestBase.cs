@@ -69,7 +69,7 @@ public abstract class IntegrationTestBase<TSystem> : IAsyncLifetime where TSyste
         }
         else
         {
-            // Legacy behavior for non-vhost systems
+            // Systems without their own vhost use the default one
             Console.WriteLine("[DEBUG] Calling System.InitializeAsync()...");
             await System.InitializeAsync(
                 s_containers.PostgresConnectionString,

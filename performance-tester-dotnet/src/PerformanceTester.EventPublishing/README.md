@@ -34,8 +34,6 @@ await publisher.DisconnectAsync(ct);
 
 ## Structure
 
-The root holds what consumers use; the rest is grouped by concept.
-
 | Path | Role |
 |---|---|
 | `EventPublisher.cs` | Shell: holds the connection, opens and closes it, and publishes. Draws the random device, status change, event ID and time, then hands them to the pure event builder. |
@@ -46,4 +44,4 @@ The root holds what consumers use; the rest is grouped by concept.
 | `RabbitMq/` | `Exchange` (exchange name and routing key), `BrokerErrors` (pure: which exceptions mean the broker is unreachable or the connection closed), `PublisherConnection` (record: the connection and its channel). |
 | `ValueObjects/` | `DeviceId` (`DEVICE-NNN`). `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, masked when shown), `EventCount` and `EventsPerSecond` come from `PerformanceTester.Infrastructure`, shared with other slices. |
 
-The pure functions and the value objects are unit-tested in `PerformanceTester.EventPublishing.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.EventPublishing.IntegrationTests`) publish to a Testcontainers RabbitMQ.
+The pure functions and the value objects are unit-tested in `PerformanceTester.EventPublishing.Tests`. Integration tests (`PerformanceTester.EventPublishing.IntegrationTests`) publish to a Testcontainers RabbitMQ.

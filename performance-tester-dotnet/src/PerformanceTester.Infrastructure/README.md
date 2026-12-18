@@ -28,17 +28,15 @@ var purged = await queueCleaner.ClearAllAsync(ct);                   // Result<U
 
 - **`ServiceDiscovery.FindProcessIdAsync(port, timeout)`** checks every second, for up to `timeout`, whether the port is listening, and if so which process owns it: `lsof -ti :PORT`, then `ss -tlnp` as a fallback on Linux; `Get-NetTCPConnection` on Windows. A command that isn't installed is skipped. Fails when no process listened in time.
 - **`DatabaseCleaner.ClearAsync(databaseName)`** checks that the database exists, then truncates every table in its `public` schema in one `TRUNCATE … CASCADE`, discovering the tables at run time. If PostgreSQL reports an error, it tries once more 2 seconds later. `ClearDatabaseError` says why it failed: `ServerUnreachable`, `DatabaseNotFound` or `RetriesExhausted`; `Describe()` gives a sentence.
-- **`QueueCleaner.ClearAllAsync()`** lists the vhost's queues through the RabbitMQ Management HTTP API and purges them all in parallel. The API's address comes from the AMQP connection string: same host, credentials and vhost; port 15672 for AMQP 5672, the AMQP port + 1 for 20000–29999 (the test containers), unless given. Fails when the queues can't be listed or any queue can't be purged, naming each one.
+- **`QueueCleaner.ClearAllAsync()`** lists the vhost's queues through the RabbitMQ Management HTTP API and purges them all in parallel. The API's address comes from the AMQP connection string: same host, credentials and vhost; unless given, port the AMQP port + 1 for AMQP ports 20000–29999 (the test containers) and 15672 for any other. Fails when the queues can't be listed or any queue can't be purged, naming each one.
 
 ## Shared value objects
 
 `ValueObjects/` holds the value objects used by several slices: `ProcessId`, `Port`, `DatabaseName`, `EventCount`, `EventsPerSecond`, `CpuCount`, `CpuPercent`, `MemoryMB`, `Url`, `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, shown with its credentials masked), and the bases `NonEmptyString`, `NonNegativeInt` and `NonNegativeDouble`. `PostgresConnectionString` is this slice's own: an Npgsql connection string, shown with its password masked.
 
-Each is built with a `Parse` that returns a `Result`; there is no other way in. `ToString()` gives the value, numbers in the invariant culture, so a value object reads the same in a message or a log line on any machine. `NonNegativeInt` and `NonNegativeDouble` compare but do no arithmetic: a difference of two counts can be negative, and the result would lose its type. A count moves on with its own operation that can't fail (`SampleCount.Next()`); anything else is computed on `.Value`, and parsed again if the result is a value object.
+They follow the [value object rules](../../docs/coding-guidelines/project-rules.md#value-objects); `ToString()` writes numbers in the invariant culture. `NonNegativeInt` and `NonNegativeDouble` compare but do no arithmetic, because a difference of two counts can be negative: compute on `.Value` and parse the result again.
 
 ## Structure
-
-The root holds what consumers use; the rest is grouped by concept.
 
 | Path | Role |
 |---|---|
@@ -52,4 +50,4 @@ The root holds what consumers use; the rest is grouped by concept.
 | `Polling/` | `Retry` (runs an attempt until it succeeds, a fixed number of times, waiting between attempts) and the lazy async operators it is built from. |
 | `ValueObjects/` | See above. |
 
-The pure code is unit-tested in `PerformanceTester.Infrastructure.Tests`, whose folders mirror these. Integration tests (`PerformanceTester.Infrastructure.IntegrationTests`) run against Testcontainers PostgreSQL and RabbitMQ, and a TCP listener the test opens.
+The pure code is unit-tested in `PerformanceTester.Infrastructure.Tests`. Integration tests (`PerformanceTester.Infrastructure.IntegrationTests`) run against Testcontainers PostgreSQL and RabbitMQ, and a TCP listener the test opens.

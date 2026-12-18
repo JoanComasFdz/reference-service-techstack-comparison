@@ -21,9 +21,9 @@ namespace PerformanceTester.IntegrationTesting;
 /// All containers are grouped in a shared Docker network for better organization and inter-container communication.
 ///
 /// Container access:
-///   - PostgreSQL: localhost:54320 (testuser/testpass, db: testdb)
-///   - RabbitMQ: localhost:56720 (testuser/testpass)
-///   - RabbitMQ Management UI: http://localhost:15673 (testuser/testpass)
+///   - PostgreSQL: localhost:20000 (testuser/testpass, db: testdb)
+///   - RabbitMQ: localhost:20001 (testuser/testpass)
+///   - RabbitMQ Management UI: http://localhost:20002 (testuser/testpass)
 ///
 /// Manual cleanup commands:
 ///   docker rm -f performance-tester-postgres performance-tester-rabbitmq
