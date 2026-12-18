@@ -8,6 +8,38 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
     : IntegrationTest(output)
 {
     [Fact]
+    public async Task RunTestAsync_WhenRabbitMqCantBeReached_ShouldFailInSetup()
+    {
+        // Arrange: a service that is found, and an orchestrator whose RabbitMQ doesn't listen.
+        const int testPort = 9997;
+        System.ConfigurableReferenceService.ConfigurePublication(eventCount: 10, warmupEventCount: 5);
+        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
+        await System.WaitForServiceHealthyAsync(port: testPort);
+        var config = new TestConfigurationBuilder()
+            .WithEventCount(10)
+            .WithServicePort(testPort)
+            .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
+            .Build();
+        using var orchestration = System.OrchestrationWithUnreachableRabbitMq();
+
+        try
+        {
+            // Act
+            var result = await orchestration.RunTestAsync(config);
+
+            // Assert: the host starts in Setup, after the service was found; the broker's absence is its failure.
+            Assert.True(result.IsFailure, "Expected a failure result when RabbitMQ can't be reached");
+            Assert.Equal(TestPhase.Setup, result.FailureError.Phase);
+            Assert.StartsWith("RabbitMQ can't be reached", result.FailureError.Message);
+        }
+        finally
+        {
+            await System.ConfigurableReferenceService.DisconnectAsync();
+            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+        }
+    }
+
+    [Fact]
     public async Task RunTestAsync_WhenServiceNotRunning_ShouldFailGracefully()
     {
         // Arrange

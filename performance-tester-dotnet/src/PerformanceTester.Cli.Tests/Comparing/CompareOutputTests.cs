@@ -1,0 +1,83 @@
+using PerformanceTester.Cli.Comparing;
+using PerformanceTester.Cli.Ending;
+using PerformanceTester.Functional;
+using PerformanceTester.Reporting;
+using PerformanceTester.Reporting.ValueObjects;
+
+namespace PerformanceTester.Cli.Tests.Comparing;
+
+public sealed class CompareOutputTests
+{
+    // The folder this test runs in exists.
+    private static readonly ResultsSourceFolder Folder = ResultsSourceFolder.Parse(".").OrThrow();
+
+    private static readonly IReadOnlyList<TestReport> TwoReports = [Reports.Measured(), Reports.Measured()];
+
+    // Two reports are at least one.
+    private static readonly ReportsToCompare Two = ReportsToCompare.Parse(TwoReports).OrThrow();
+
+    [Fact]
+    public void Ending_WhenSaved_ShouldSayHowManyReportsAndWhere()
+    {
+        var path = FilePath.Parse("./test-results/comparison.md").OrThrow();
+        var saved = new CompareOutcome.Saved(Two, path);
+        IReadOnlyList<string> expected = ["  Loaded 2 test report(s)", "{Green:[OK] Comparison report saved to: ./test-results/comparison.md}"];
+
+        var ending = CompareOutput.Ending(saved, Folder);
+        var shown = Shown.Texts(ending.Lines);
+        Assert.Equal(expected, shown);
+        Assert.Equal(ExitCode.Success, ending.ExitCode);
+    }
+
+    [Fact]
+    public void Ending_WhenTheComparisonCantBeWritten_ShouldSayWhyAndExitWith1()
+    {
+        var unwritable = new CompareOutcome.Unwritable(Two, "disk full");
+        IReadOnlyList<string> expected = ["  Loaded 2 test report(s)", "{Red:[ERROR] Error writing the comparison: disk full}"];
+
+        var ending = CompareOutput.Ending(unwritable, Folder);
+        var shown = Shown.Texts(ending.Lines);
+        Assert.Equal(expected, shown);
+        Assert.Equal(ExitCode.Error, ending.ExitCode);
+    }
+
+    [Fact]
+    public void Ending_WhenThereIsNothingToCompare_ShouldWarnWithAHint()
+    {
+        var nothing = new CompareOutcome.NothingToCompare();
+        IReadOnlyList<string> expected =
+        [
+            "{Yellow:[WARN] No test report files found in: .}",
+            "Run 'performance-tester test' first to generate reports.",
+        ];
+
+        var ending = CompareOutput.Ending(nothing, Folder);
+        var shown = Shown.Texts(ending.Lines);
+        Assert.Equal(expected, shown);
+        Assert.Equal(ExitCode.Error, ending.ExitCode);
+    }
+
+    [Fact]
+    public void Ending_WhenAReportCantBeRead_ShouldSayWhy()
+    {
+        var unreadable = new CompareOutcome.Unreadable("test-report-1.json isn't valid JSON");
+        IReadOnlyList<string> expected = ["{Red:[ERROR] Error reading the reports: test-report-1.json isn't valid JSON}"];
+
+        var ending = CompareOutput.Ending(unreadable, Folder);
+        var shown = Shown.Texts(ending.Lines);
+        Assert.Equal(expected, shown);
+        Assert.Equal(ExitCode.Error, ending.ExitCode);
+    }
+
+    [Fact]
+    public void Ending_WhenCancelled_ShouldWarnAndExitWith130()
+    {
+        var cancelled = new CompareOutcome.Cancelled();
+        IReadOnlyList<string> expected = ["{Yellow:[WARN] Operation cancelled by user}"];
+
+        var ending = CompareOutput.Ending(cancelled, Folder);
+        var shown = Shown.Texts(ending.Lines);
+        Assert.Equal(expected, shown);
+        Assert.Equal(ExitCode.Cancelled, ending.ExitCode);
+    }
+}

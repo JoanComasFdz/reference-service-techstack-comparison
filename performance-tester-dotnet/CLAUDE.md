@@ -70,7 +70,7 @@ This project follows **Vertical Slice Architecture** rather than traditional lay
 ### Solution Structure
 
 ```
-PerformanceTester.sln (34 projects)
+PerformanceTester.sln (35 projects)
 │
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
@@ -116,6 +116,7 @@ PerformanceTester.sln (34 projects)
 │
 └── Phase 5: CLI
     ├── PerformanceTester.Cli/                     # Command-line interface (test + compare)
+    ├── PerformanceTester.Cli.Tests/                  # Unit tests for its pure functions
     └── PerformanceTester.Cli.E2E/                 # Runs the real CLI end to end (see its E2E-TEST-CODE-RULES.md)
 ```
 
@@ -160,7 +161,7 @@ All phases (0–5) are complete. The architecture is being migrated from named d
 | ApiLoadTesting | k6 load test (`ApiLoadTestResult`), aborted after consecutive failures | class (`ApiLoadTester`) | yes |
 | Reporting | JSON reports, PNG charts, Markdown comparison, system info | classes (`ReportGenerator`, `TestReportLoader`, `ChartGenerator`, `ComparisonReportGenerator`) and `ISystemInfoDetector` (Linux and Windows) | yes |
 | Orchestration | The test run: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting (`TestConfiguration`, `TestRunProgress`, `TestReport`) | class (`Orchestrator`) | yes |
-| Cli | `test` and `compare` commands; `Cli.E2E` runs the real CLI against a fake service (rules: `src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md`) | executable | n/a |
+| Cli | `test` and `compare` commands (System.CommandLine `Command`s, each running in a host built for it by `CommandHost`), the console with its progress line; `Cli.Tests` unit-tests the pure parts, `Cli.E2E` runs the real CLI against a fake service (rules: `src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md`) | executable | yes |
 
 Behaviour worth knowing:
 
@@ -775,7 +776,7 @@ public static class EventConsumingAssertions
 - Docker.DotNet.Enhanced 4.6.0 (the original Docker.DotNet is unmaintained)
 
 **Phase 5 (CLI):**
-- System.CommandLine 3.0.1 (`System.CommandLine.Hosting` is retired; `Program.RunWithHostAsync` builds and starts the host per command)
+- System.CommandLine 3.0.1 (`System.CommandLine.Hosting` is retired; the CLI's `CommandHost` builds a host per command; the Orchestrator starts and stops it)
 - Serilog 4.4.2, Serilog.Extensions.Hosting 11.0.1
 
 **Testing (all test projects):**

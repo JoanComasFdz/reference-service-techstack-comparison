@@ -27,6 +27,30 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
+    public async Task ATestRunFailsInSetupWhenRabbitMqCannotBeReached()
+    {
+        // Given
+        Terminal.Export(new EnvironmentVariable.RabbitMqPort(), "1");
+        await ReferenceService.IsRunningAsync();
+
+        // When
+        await Terminal.PerformanceTester.RunAsync(
+            new Command.Test(),
+            new Option.Port(ReferenceService.Port),
+            new Option.Database(ReferenceService.Database),
+            new Option.ResultsFolder(ResultsFolder.Path));
+        await Terminal.PerformanceTester.WaitUntilFinishedAsync();
+
+        // Then
+        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
+        var folder = await ResultsFolder.ReadAsync();
+        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        Asserting.That(messages).ShowsAnErrorStartingWith("Setup failed: RabbitMQ can't be reached");
+        Asserting.That(folder).HasNoReports();
+        Asserting.That(exit).ExitedWith(new ExitStatus.TestFailed());
+    }
+
+    [Fact]
     public async Task ATestRunFailsWhenTheServiceStopsAnsweringEvents()
     {
         // Given

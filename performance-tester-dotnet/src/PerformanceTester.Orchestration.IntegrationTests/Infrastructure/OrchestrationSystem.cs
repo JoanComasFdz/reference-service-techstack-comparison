@@ -83,6 +83,22 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
     }
 
     /// <summary>
+    /// The Orchestration slice as production registers it, but pointed at a RabbitMQ that doesn't listen (port 1 on
+    /// this machine). The caller disposes it.
+    /// </summary>
+    public OrchestrationFacade OrchestrationWithUnreachableRabbitMq()
+    {
+        var rabbitMqContainerName = RabbitMqContainerName.Parse("performance-tester-rabbitmq").OrThrow();
+        var postgresContainerName = PostgresContainerName.Parse("performance-tester-postgres").OrThrow();
+        return new OrchestrationFacade(
+            postgresConnectionString: base.PostgreSQL.ConnectionString,
+            rabbitMqConnectionString: "amqp://admin:admin@localhost:1",
+            rabbitMqContainerName: rabbitMqContainerName,
+            postgresContainerName: postgresContainerName,
+            output: base.Output);
+    }
+
+    /// <summary>
     /// Waits for the ConfigurableReferenceService to be fully ready by polling its health check endpoint.
     /// More deterministic than arbitrary delays - ensures RabbitMQ connection and queue bindings are complete.
     /// </summary>

@@ -144,4 +144,24 @@ public sealed class ResultAsyncExtensionsTests
         Assert.True(result.IsSuccess);
         Assert.Equal(42, result.SuccessValue);
     }
+
+    [Fact]
+    public void MapError_OfAResult_WhenFailure_TransformsError()
+    {
+        Result<int, string> result = new Result<int, string>.Failure("low");
+
+        var mapped = result.MapError(e => $"mapped:{e}");
+
+        Assert.Equal("mapped:low", mapped.FailureError);
+    }
+
+    [Fact]
+    public void MapError_OfAResult_WhenSuccess_PassesThroughUnchanged()
+    {
+        Result<int, string> result = new Result<int, string>.Success(42);
+
+        var mapped = result.MapError(e => $"mapped:{e}");
+
+        Assert.Equal(42, mapped.SuccessValue);
+    }
 }

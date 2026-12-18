@@ -22,7 +22,7 @@ public partial record EnvironmentVariable
 
     public partial record RabbitMqUser;
 
-    public partial record RabbitMqPass;
+    public partial record RabbitMqPassword;
 
     public partial record RabbitMqVhost;
 
@@ -42,7 +42,7 @@ public partial record EnvironmentVariable
         rabbitMqHost => "PERFTEST_RABBITMQ_HOST",
         rabbitMqPort => "PERFTEST_RABBITMQ_PORT",
         rabbitMqUser => "PERFTEST_RABBITMQ_USER",
-        rabbitMqPass => "PERFTEST_RABBITMQ_PASS",
+        rabbitMqPassword => "PERFTEST_RABBITMQ_PASSWORD",
         rabbitMqVhost => "PERFTEST_RABBITMQ_VHOST",
         rabbitMqContainer => "PERFTEST_RABBITMQ_CONTAINER",
         postgresContainer => "PERFTEST_POSTGRES_CONTAINER",

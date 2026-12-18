@@ -431,7 +431,7 @@ These are **intentional** for fair comparison - do NOT change unless updating al
 3. Use framework defaults (no custom optimization)
 4. **Configure all connection settings via environment variables:**
    - PostgreSQL: `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
-   - RabbitMQ: `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASS`
+   - RabbitMQ: `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`
    - Server port: `SERVER_PORT` (or framework-specific equivalent)
    - All variables must have defaults matching docker-compose.yml
    - **NO hardcoded credentials or connection strings allowed**
