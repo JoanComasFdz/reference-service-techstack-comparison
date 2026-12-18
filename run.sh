@@ -59,6 +59,11 @@ main() {
     log_info "  Log file: $RUN_LOG"
     echo ""
 
+    # Docker first: the tests need it, and this fails in seconds rather than after setup
+    CURRENT_PHASE="Docker Check"
+    log_section "Checking Docker"
+    check_docker || exit 1
+
     # Phase 1: Setup Environment
     CURRENT_PHASE="Environment Setup"
     log_section "Phase 1: $CURRENT_PHASE"

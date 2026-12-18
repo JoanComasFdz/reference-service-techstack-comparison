@@ -141,7 +141,9 @@ parse_args() {
 # Start PostgreSQL and RabbitMQ (a no-op for what already runs) and wait for docker-compose.yml's healthchecks
 start_infrastructure() {
     log_section "Starting Docker Infrastructure"
-    docker compose -f "$COMPOSE_FILE" up -d --wait
+    check_docker || exit 1
+    docker_compose -f "$COMPOSE_FILE" up -d
+    wait_for_healthy 120 "$POSTGRES_CONTAINER" "$RABBITMQ_CONTAINER" || exit 1
     log_success "Docker infrastructure is ready"
 }
 

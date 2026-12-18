@@ -70,13 +70,16 @@ install_prerequisites() {
 }
 
 install_mise() {
-    if command_exists mise && ! confirm "mise $(mise --version | awk '{print $1}') is already installed. Reinstall it?"; then
+    export PATH="$HOME/.local/bin:$PATH"  # where mise.run installs it, so an earlier install is found
+    # An installed mise is kept unless the user asks to reinstall it: --non-interactive (run.sh) must not
+    # re-download it on every run
+    if command_exists mise && { [[ "$NON_INTERACTIVE" == "true" ]] \
+        || ! confirm "mise $(mise --version | awk '{print $1}') is already installed. Reinstall it?"; }; then
         log_info "Using the installed mise"
     else
         curl -fsSL https://mise.run | sh >> "$LOG_FILE" 2>&1 || return 1
         [[ -x "$MISE_INSTALL_PATH" ]] || { log_error "mise binary not found at $MISE_INSTALL_PATH"; return 1; }
     fi
-    export PATH="$HOME/.local/bin:$PATH"
 
     # New shells activate mise (adds ~/.local/bin to PATH and `mise activate`)
     configure_shell_file "$HOME/.bashrc" "bash"

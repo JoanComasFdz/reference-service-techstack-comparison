@@ -88,9 +88,12 @@ done
 check "Python" mise exec -- python --version
 check "Python service packages" mise exec -- python -c "import fastapi, uvicorn, psycopg, sqlalchemy, pika, setproctitle; print('fastapi, uvicorn, psycopg, sqlalchemy, pika, setproctitle')"
 
-# Docker: the test scripts start the infrastructure with the Compose v2 plugin (docker compose)
-check "Docker daemon" docker info --format '{{.ServerVersion}}'
-check "Docker Compose v2" docker compose version
+# Docker: the test scripts start the infrastructure with Docker Compose (the plugin, or the standalone docker-compose)
+if check_docker; then
+    PASSED=$((PASSED + 1))
+else
+    FAILED=$((FAILED + 1))
+fi
 
 echo ""
 echo -e "${GREEN}Passed:${NC} $PASSED   ${RED}Failed:${NC} $FAILED"

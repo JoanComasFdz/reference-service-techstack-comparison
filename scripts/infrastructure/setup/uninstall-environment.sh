@@ -83,14 +83,14 @@ uninstall_mise() {
 
 # Containers always with a confirmation; their volumes (the databases' data) only with an interactive yes
 remove_docker_infrastructure() {
-    command_exists docker && docker compose version &>/dev/null || return 0
-    [[ -n "$(docker compose -f "$COMPOSE_FILE" ps -a -q 2>/dev/null)" ]] || return 0
+    command_exists docker && docker_compose version &>/dev/null || return 0
+    [[ -n "$(docker_compose -f "$COMPOSE_FILE" ps -a -q 2>/dev/null)" ]] || return 0
     confirm "Stop and remove the PostgreSQL and RabbitMQ containers (docker compose down)?" || return 0
 
     if ask "Also delete their volumes? THIS DELETES ALL THEIR DATA"; then
-        docker compose -f "$COMPOSE_FILE" down -v
+        docker_compose -f "$COMPOSE_FILE" down -v
     else
-        docker compose -f "$COMPOSE_FILE" down
+        docker_compose -f "$COMPOSE_FILE" down
     fi
 }
 
