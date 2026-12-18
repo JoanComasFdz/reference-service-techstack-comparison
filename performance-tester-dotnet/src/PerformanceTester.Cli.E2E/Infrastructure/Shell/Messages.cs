@@ -34,9 +34,3 @@ public sealed partial class Messages
     [GeneratedRegex(@"^\[\d{2}:\d{2}:\d{2}Z? (ERR|FTL)\]")]
     private static partial Regex LoggedError();
 }
-
-public sealed record MessagesSnapshot(
-    IReadOnlyList<string> Successes,
-    IReadOnlyList<string> Warnings,
-    IReadOnlyList<string> Errors,
-    IReadOnlyList<string> LoggedErrors);

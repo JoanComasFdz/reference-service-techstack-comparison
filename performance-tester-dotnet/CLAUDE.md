@@ -214,7 +214,7 @@ Behaviour worth knowing:
    - ✅ Expose a public concrete class for consumers (`YourSlice`); an interface only if there are several implementations
    - ✅ Provide DI extension method (`AddYourSlice()`)
    - ✅ Keep slice independent (no project references to other slices)
-   - ✅ Shell classes gather, call pure static functions, and act; one type per file
+   - ✅ Shell classes gather, call pure static functions, and act; one type per file (the build checks it, see [One type per file](#one-type-per-file-enforced-by-stylecop))
    - ✅ Add a `how-it-works.html` that explains the slice, linked from its README (see the project rules' Documentation section)
 
 ### Test Project Dependencies (Anti-Pattern Warning)
@@ -453,6 +453,15 @@ builder.Services.AddInfrastructure(
 2. **Blank line after `}`** — every closing brace must be followed by a blank line, except before another `}`, `else`, `catch`, or `finally`. Enforced by convention (see [06-formatting](docs/coding-guidelines/06-formatting/)).
 
 Run `dotnet format` to auto-fix `.editorconfig`-enforced violations.
+
+### One type per file (enforced by StyleCop)
+
+Every project under `src/`, production and test, references StyleCop.Analyzers through `src/Directory.Build.props`, with two rules on as warnings (so errors under `TreatWarningsAsErrors`):
+
+- **SA1402:** a file holds one top-level type: class, record, struct, interface, enum or delegate (`src/stylecop.json`). A Dunet union is one type, since its cases are nested.
+- **SA1649:** the file is named after its type. StyleCop skips `partial` types here (Dunet unions, classes with `[GeneratedRegex]`), so name those files after their type yourself.
+
+Every other StyleCop rule is off (`src/StyleCop.globalconfig`). Which folder a type goes in is still checked in review; see the [Files](docs/coding-guidelines/project-rules.md#files) rules.
 
 ### Zero Warnings Policy
 

@@ -45,4 +45,4 @@ var requested = new ProcessMonitorProgress.MonitoringRequested(processId);
 
 The blank line goes after the block, not inside a group of named values: a value and the line that uses it stay together (see [Arguments](../project-rules.md#arguments)).
 
-**Not enforced by `.editorconfig`** (no built-in rule). Enforced by convention and code review. Consider adding `StyleCop.Analyzers` (rule `SA1513`) if build-time enforcement is desired.
+**Not enforced by `.editorconfig`** (no built-in rule). Enforced by convention and code review. `StyleCop.Analyzers` is already referenced (for one type per file); turning on its rule `SA1513` in `src/StyleCop.globalconfig` would enforce this at build time.

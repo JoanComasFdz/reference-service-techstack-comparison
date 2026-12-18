@@ -95,8 +95,8 @@ A scenario never repeats any of that.
 
 ## d. Assertions
 
-- Each snapshot record has its own static `<Type>Assertions` class next to it (`ExitSnapshotAssertions` next to
-  `Exit.cs`), with extension methods on `AssertingThat<T>` in the CLI's language: `ListsTheCommands(…)`,
+- Each snapshot record has its own static `<Type>Assertions` class next to it (`ExitSnapshotAssertions.cs` next to
+  `ExitSnapshot.cs`), with extension methods on `AssertingThat<T>` in the CLI's language: `ListsTheCommands(…)`,
   `ShowsTheSettings(…)`, `ExitedWith(…)`, `HasTheReportsOfOneTestRun()`; never `TextIs(…)`.
 - A "must not be there" has its own assertion: `ShowsNoLoggedError()`, `HasNoReports()`.
 - They return the `AssertingThat<T>` for chaining, use xunit's `Assert` inside, and their message says what the user

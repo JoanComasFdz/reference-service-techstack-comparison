@@ -30,6 +30,7 @@ Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md
 - **A folder is a namespace.** `Sampling/` holds `PerformanceTester.ProcessMonitoring.Sampling`. Its types can use the root's types without a `using`; the root adds one `using` per folder it calls.
 - **Value objects live in the slice's `ValueObjects/` folder,** the one role-named folder, shared by every slice.
 - **Test projects mirror the folders:** tests for `Sampling/Sampler.cs` live in `Sampling/SamplerTests.cs`.
+- **Enforced by the build,** in production and test projects alike. StyleCop.Analyzers, referenced once in `src/Directory.Build.props`, runs two rules as warnings (errors under `TreatWarningsAsErrors`): SA1402, one top-level type per file, counting classes, records, structs, interfaces, enums and delegates (`src/stylecop.json`); and SA1649, the file is named after its type. Every other StyleCop rule is off (`src/StyleCop.globalconfig`). A Dunet union passes: its cases are nested. SA1649 skips `partial` types (Dunet unions, classes with `[GeneratedRegex]`), so their file names are still checked in review. The folders a type belongs in are checked in review.
 
 ## Forward-only processes
 

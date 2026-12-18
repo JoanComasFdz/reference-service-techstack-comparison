@@ -64,11 +64,3 @@ public sealed class ResultsFolder
         return new ContainerMetricsSnapshot(monitored);
     }
 }
-
-/// <summary>The files as named on disk, and as the kind of report each is.</summary>
-public sealed record ResultsFolderSnapshot(IReadOnlyList<string> FileNames, IReadOnlyList<ReportFile> Files);
-
-public sealed record ContainerMetricsSnapshot(IReadOnlyList<MonitoredContainer> Containers);
-
-/// <summary>A container as a metrics report names it: its name, its Docker id, how many samples it has.</summary>
-public sealed record MonitoredContainer(Container Container, string Id, int Samples);

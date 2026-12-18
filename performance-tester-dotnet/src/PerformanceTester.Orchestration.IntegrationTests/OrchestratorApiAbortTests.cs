@@ -7,13 +7,6 @@ using Xunit.Abstractions;
 namespace PerformanceTester.Orchestration.IntegrationTests;
 
 /// <summary>
-/// Collection definition to disable parallel execution for API abort tests.
-/// Required because tests share the ConfigurableReferenceService HTTP listener.
-/// </summary>
-[CollectionDefinition("ApiAbortTests", DisableParallelization = true)]
-public class ApiAbortTestsCollection { }
-
-/// <summary>
 /// Integration tests for API load test abort functionality.
 /// Tests the abort behavior when consecutive API failures exceed threshold.
 /// </summary>

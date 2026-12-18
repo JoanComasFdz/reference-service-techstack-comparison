@@ -31,6 +31,3 @@ public sealed partial class Help
     [GeneratedRegex(@"^\s+(?:-\S+,\s+)*(?<name>--[\w-]+)(?:\s+<[^>]+>)?\s{2,}.*?(?:\[default:\s(?<default>[^\]]*)\])?\s*$")]
     private static partial Regex OptionLine();
 }
-
-/// <summary>The help as shown. An option with a default is read with it; a flag or an option without one, without.</summary>
-public sealed record HelpSnapshot(string Description, IReadOnlyList<Command> Commands, IReadOnlyList<Option> Options);
