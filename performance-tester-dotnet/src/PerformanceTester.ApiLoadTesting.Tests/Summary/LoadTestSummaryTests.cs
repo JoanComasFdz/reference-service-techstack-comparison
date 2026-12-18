@@ -89,11 +89,14 @@ public sealed class LoadTestSummaryTests
             .. Requests(5, atMs: 2200),
             Users(1, atMs: 2500),
         ];
+        var oneSecondIn = Start.AddSeconds(1);
+        var twoSecondsIn = Start.AddSeconds(2);
+        var twoAndAHalfSecondsIn = Start.AddMilliseconds(2500);
         List<ApiThroughputSample> expected =
         [
-            new(Start.AddSeconds(1), 10, 10, 2),
-            new(Start.AddSeconds(2), 30, 40, 2),
-            new(Start.AddMilliseconds(2500), 10, 45, 1),
+            new(oneSecondIn, 10, 10, 2),
+            new(twoSecondsIn, 30, 40, 2),
+            new(twoAndAHalfSecondsIn, 10, 45, 1),
         ];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(3), Completed);
@@ -104,9 +107,10 @@ public sealed class LoadTestSummaryTests
     public void Summarize_WhenTwoSamplesShareATime_ShouldGiveTheSecondNoRate()
     {
         List<K6Point> points = [Users(1, atMs: 1000), .. Requests(3, atMs: 1000), Users(1, atMs: 1000)];
+        double[] noRates = [0.0, 0.0];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
         var rates = result.ThroughputSamples.Select(sample => sample.RequestsPerSecond);
-        Assert.Equal([0.0, 0.0], rates);
+        Assert.Equal(noRates, rates);
     }
 }
