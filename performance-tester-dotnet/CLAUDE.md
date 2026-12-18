@@ -70,7 +70,7 @@ This project follows **Vertical Slice Architecture** rather than traditional lay
 ### Solution Structure
 
 ```
-PerformanceTester.sln (38 projects)
+PerformanceTester.sln (39 projects)
 │
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
@@ -81,6 +81,7 @@ PerformanceTester.sln (38 projects)
 ├── Foundation Layer
 │   ├── PerformanceTester.IntegrationTesting/      # Container lifecycle management
 │   ├── PerformanceTester.Testing/                 # Helpers shared by the unit-test projects (Cultures); no containers
+│   ├── PerformanceTester.Architecture.Tests/      # Checks the source tree: each test sits in the folder that mirrors its type
 │   └── PerformanceTester.IntegrationTesting.Tests/
 │
 ├── Phase 1: Infrastructure
@@ -463,7 +464,14 @@ Every project under `src/`, production and test, references StyleCop.Analyzers t
 - **SA1402:** a file holds one top-level type: class, record, struct, interface, enum or delegate (`src/stylecop.json`). A Dunet union is one type, since its cases are nested.
 - **SA1649:** the file is named after its type. StyleCop skips `partial` types here (Dunet unions, classes with `[GeneratedRegex]`), so name those files after their type yourself.
 
-Every other StyleCop rule is off (`src/StyleCop.globalconfig`). Which folder a type goes in is still checked in review; see the [Files](docs/coding-guidelines/project-rules.md#files) rules.
+Every other StyleCop rule is off (`src/StyleCop.globalconfig`).
+
+### Folders (enforced by IDE0130 and Architecture.Tests)
+
+- **A folder is a namespace:** IDE0130 runs in the build (`EnforceCodeStyleInBuild` in `src/Directory.Build.props`; the rule in `.editorconfig`). Two exceptions: the E2E scenarios keep their domain folder's namespace (`.editorconfig` section), and the `IsExternalInit` polyfill must live in `System.Runtime.CompilerServices` (a `#pragma`).
+- **Tests mirror the folders:** `PerformanceTester.Architecture.Tests` fails when `XTests.cs` is not in the folder that mirrors `X.cs` in the project it tests. It reads the source tree instead of referencing projects, so CI runs it in every build (`ALWAYS_BUILT` in `.github/scripts/select-dotnet-projects.py`).
+
+Which concept folder a type belongs in is still checked in review; see the [Files](docs/coding-guidelines/project-rules.md#files) rules.
 
 ### Arguments (suggested by PT0001)
 

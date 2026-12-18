@@ -232,18 +232,17 @@ For a completely automated experience from zero to test results:
 
 1. Installs all tools and runtimes (mise, Java 21/25, Go, Rust, .NET, Bun, Python, k6)
 2. Verifies the installation
-3. Builds all 19 service implementations
-4. Runs comprehensive performance tests
-5. Generates comparison reports
+3. Builds and tests each of the 19 service implementations
+4. Generates comparison reports
 
 **Default configuration:**
 
 - Events: 20,000
-- API Duration: 60 seconds
+- API Duration: 120 seconds
 - Mode: Native GraalVM builds
 - Results: `./test-results-{timestamp}/`
 
-**Note:** Assumes Docker infrastructure is already running (`docker-compose up -d`).
+**Note:** Needs Docker running; the test script starts the infrastructure (`docker compose -f scripts/infrastructure/docker-compose.yml up -d --wait`) and creates the missing databases.
 
 ## Prerequisites
 
@@ -252,7 +251,7 @@ For a completely automated experience from zero to test results:
 **Docker & Docker Compose** - For PostgreSQL and RabbitMQ:
 
 ```bash
-docker-compose -f scripts/infrastructure/docker-compose.yml up -d
+docker compose -f scripts/infrastructure/docker-compose.yml up -d
 ```
 
 ### mise

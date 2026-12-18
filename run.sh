@@ -4,21 +4,26 @@
 # This script runs the complete setup and testing pipeline in non-interactive mode:
 # 1. Setup environment (mise, SDKs, tools)
 # 2. Verify installation
-# 3. Build all services
-# 4. Run performance tests
-# 5. Generate comparison report
+# 3. Build and test every service (run-all-tests.sh builds each one in Release right before testing it)
+# 4. Generate comparison report (also run-all-tests.sh)
 
 set -euo pipefail
 
-# Get script directory
+# Get script directory; every path below is relative to it, so the script runs from any directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOG_FILE="$SCRIPT_DIR/logs/run-all-setup-test.log"
+cd "$SCRIPT_DIR"
+
+# Not LOG_FILE: common.sh's log_* functions append to LOG_FILE themselves, and the whole output
+# already goes to this file through tee below, so every line would be written twice.
+RUN_LOG="$SCRIPT_DIR/logs/run-all-setup-test.log"
 
 # Ensure logs directory exists before anything tries to write to it
 mkdir -p "$SCRIPT_DIR/logs"
 
 # Source shared library functions
 source "$SCRIPT_DIR/scripts/common.sh"
+
+CURRENT_PHASE="Startup"
 
 # Test configuration defaults
 EVENTS=20000
@@ -34,7 +39,7 @@ error_handler() {
     local exit_code=$?
     log_error "Script failed at phase: $CURRENT_PHASE"
     log_error "Exit code: $exit_code"
-    log_info "Check log file for details: $LOG_FILE"
+    log_info "Check log file for details: $RUN_LOG"
     exit $exit_code
 }
 
@@ -42,17 +47,22 @@ trap error_handler ERR
 
 # Main execution
 main() {
+    # Redirect all output to both console and log file
+    exec > >(tee -a "$RUN_LOG") 2>&1
+
     log_section "MASTER ORCHESTRATION - Complete Setup and Test Pipeline"
     log_info "Configuration:"
     log_info "  Events: $EVENTS"
     log_info "  Duration: $DURATION"
     log_info "  Mode: Native builds"
     log_info "  Results: $RESULTS_FOLDER"
-    log_info "  Log file: $LOG_FILE"
+    log_info "  Log file: $RUN_LOG"
     echo ""
 
-    # Redirect all output to both console and log file
-    exec > >(tee -a "$LOG_FILE") 2>&1
+    # Docker first: the tests need it, and this fails in seconds rather than after setup
+    CURRENT_PHASE="Docker Check"
+    log_section "Checking Docker"
+    check_docker || exit 1
 
     # Phase 1: Setup Environment
     CURRENT_PHASE="Environment Setup"
@@ -84,20 +94,9 @@ main() {
         exit 1
     fi
 
-    # Phase 3: Build All Services
-    CURRENT_PHASE="Build All Services"
-    log_section "Phase 3: $CURRENT_PHASE"
-    log_info "Running test-all-builds.sh..."
-    if ./scripts/tools/build/test-all-builds.sh; then
-        log_success "All builds completed successfully"
-    else
-        log_error "Build phase failed"
-        exit 1
-    fi
-
-    # Phase 4: Run Performance Tests
+    # Phase 3: Build and test every service
     CURRENT_PHASE="Performance Testing"
-    log_section "Phase 4: $CURRENT_PHASE"
+    log_section "Phase 3: $CURRENT_PHASE"
     log_info "Running run-all-tests.sh..."
     if ./scripts/tools/testing/run-all-tests.sh --events "$EVENTS" --duration "$DURATION" $NATIVE --results-folder "$RESULTS_FOLDER"; then
         log_success "Performance tests completed successfully"
@@ -109,7 +108,7 @@ main() {
     # Completion
     log_section "ALL PHASES COMPLETED SUCCESSFULLY!"
     log_success "Test results are available in: $RESULTS_FOLDER"
-    log_success "Log file: $LOG_FILE"
+    log_success "Log file: $RUN_LOG"
     echo ""
 }
 

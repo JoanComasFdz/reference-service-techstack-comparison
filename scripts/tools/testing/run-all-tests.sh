@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # Master Test Automation Script
-# This script automates testing for all services in the performance test project
-# It: drops DBs, creates DBs, runs each app, tests it, then kills it
+# Builds, starts, tests and stops every reference service, one after another, then writes the comparison.
+# A service that fails to build or test is recorded and the run goes on; the script exits non-zero at the end.
 
 set -euo pipefail
 
@@ -13,64 +13,31 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 # Source shared library
 source "${ROOT_DIR}/scripts/common.sh"
 
+COMPOSE_FILE="$ROOT_DIR/scripts/infrastructure/docker-compose.yml"
 POSTGRES_CONTAINER="performancetest-postgres"
-DB_USER="admin"
-DB_PASS="admin"
 RABBITMQ_CONTAINER="performancetest-rabbitmq"
-RABBITMQ_USER="admin"
+DB_USER="${POSTGRES_USER:-admin}"
+RABBITMQ_USER="${RABBITMQ_USER:-admin}"
 RABBITMQ_VHOST="/"
-# POSTGRES_HOST and RABBITMQ_HOST are set by detect_container_environment() after sourcing common.sh
 
 # Default test configuration
 NUM_EVENTS=10000
 API_DURATION="30s"
 API_WORKERS=1
 GRAAL_MODE="jar"  # Default to jar for quick testing; use --native for native executables
-MAX_SERVICE_STARTUP_WAIT=90  # Maximum time (in seconds) to wait for a service to become available
-RESULTS_FOLDER=""  # Set after argument parsing based on tester type
+MAX_SERVICE_STARTUP_WAIT=90  # Maximum time (in seconds) to wait for a service to answer HTTP
+RESULTS_FOLDER=""  # Set after argument parsing
+FAILED_SERVICES=()  # Services that failed to build or test; the run goes on and exits non-zero at the end
 
 DOTNET_TESTER_DIR="$ROOT_DIR/performance-tester-dotnet/src/PerformanceTester.Cli"
 DOTNET_TESTER_BIN="$DOTNET_TESTER_DIR/bin/Release/net11.0/performance-tester"
 
-# Queue names for each service (used for deleting queues after tests)
-# These must match the queue names declared by each service implementation
-QUEUE_NAME_BUN="bun"
 # .NET: a JIT and (where the version supports it) a Native AOT implementation per version,
-# implementations/dotnet<v> and dotnet<v>aot; a version without an AOT port has no AOT implementation.
-# Their queues are named dotnet<v> and dotnet<v>aot.
+# implementations/dotnet<v> and dotnet<v>aot, whose queues are named dotnet<v> and dotnet<v>aot.
+# A version without an AOT port has no AOT implementation (.NET 7: ASP.NET Core AOT needs .NET 8+).
 DOTNET_VERSIONS=(7 8 9 10 11)
 declare -A DOTNET_JIT_PORTS=([7]=8110 [8]=8108 [9]=8092 [10]=8104 [11]=8106)
 declare -A DOTNET_AOT_PORTS=([8]=8109 [9]=8093 [10]=8105 [11]=8107)
-QUEUE_NAME_GO="go"
-QUEUE_NAME_PYTHON="pythonFastAPI"
-QUEUE_NAME_RUST="rustActix"
-QUEUE_NAME_JAVA21_SPRINGBOOT="javaSB"
-QUEUE_NAME_JAVA21_SPRINGBOOT_GRAAL="javaSBGraal"
-QUEUE_NAME_JAVA21_QUARKUS_GRAAL="javaQuarkusGraal"
-QUEUE_NAME_JAVA25_SPRINGBOOT="javaSB"
-QUEUE_NAME_JAVA25_SPRINGBOOT_GRAAL="javaSB25Graal"
-QUEUE_NAME_JAVA25_QUARKUS_GRAAL="javaQuarkusGraal25"
-
-# Java version management (mise)
-# Detect available Java versions for Java 21 and Java 25 projects
-JAVA_21_VERSION=""
-JAVA_25_VERSION=""
-
-# Activate mise using shared library function
-if ! activate_mise; then
-    log_error "Failed to activate mise"
-    exit 1
-fi
-
-# Detect Java versions using shared library function
-detect_java_versions
-
-# Detect container environment and set POSTGRES_HOST/RABBITMQ_HOST
-# This must be called early, before any functions that use these variables
-if ! detect_container_environment; then
-    log_error "Failed to detect container environment"
-    exit 1
-fi
 
 # Show usage
 show_usage() {
@@ -101,19 +68,15 @@ EXAMPLES:
     # Full native build for accurate GraalVM benchmarks (takes longer)
     $0 --native
 
-SERVICES TESTED:
-    1. Bun (port 8090)
-    2. Python (port 8099)
-    3. Go (port 8094)
-    4. Rust (port 8100)
-    5. .NET JIT and Native AOT, one pair per version:
-       .NET 7 (port 8110, JIT only), .NET 8 (ports 8108 / 8109), .NET 9 (ports 8092 / 8093), .NET 10 (ports 8104 / 8105), .NET 11 (ports 8106 / 8107)
-    6. Java 21 Spring Boot (port 8097)
-    7. Java 21 Spring Boot GraalVM (port 8098)
-    8. Java 21 Quarkus GraalVM (port 8096)
-    9. Java 25 Spring Boot (port 8101)
-   10. Java 25 Spring Boot GraalVM (port 8102)
-   11. Java 25 Quarkus GraalVM (port 8103)
+SERVICES TESTED (in this order):
+    Bun (8090)
+    .NET JIT and Native AOT, one pair per version:
+       .NET 7 (8110, JIT only), .NET 8 (8108 / 8109), .NET 9 (8092 / 8093), .NET 10 (8104 / 8105), .NET 11 (8106 / 8107)
+    Go (8094)
+    Java 21: Quarkus GraalVM (8096), Spring Boot (8097), Spring Boot GraalVM (8098)
+    Java 25: Quarkus GraalVM (8103), Spring Boot (8101), Spring Boot GraalVM (8102)
+    Python (8099)
+    Rust (8100)
 
 EOF
 }
@@ -171,155 +134,39 @@ parse_args() {
     done
 }
 
-# Local logging functions (simpler format without timestamps)
-# Note: These override the shared library functions for this script's specific needs
-log_info() {
-    echo -e "${BLUE}[INFO]${NC} $1"
+################################################################################
+# Infrastructure
+################################################################################
+
+# Start PostgreSQL and RabbitMQ (a no-op for what already runs) and wait for docker-compose.yml's healthchecks
+start_infrastructure() {
+    log_section "Starting Docker Infrastructure"
+    check_docker || exit 1
+    docker_compose -f "$COMPOSE_FILE" up -d
+    wait_for_healthy 120 "$POSTGRES_CONTAINER" "$RABBITMQ_CONTAINER" || exit 1
+    log_success "Docker infrastructure is ready"
 }
 
-log_success() {
-    echo -e "${GREEN}[SUCCESS]${NC} $1"
-}
-
-log_warn() {
-    echo -e "${YELLOW}[WARNING]${NC} $1"
-}
-
-log_error() {
-    echo -e "${RED}[ERROR]${NC} $1"
-}
-
-log_section() {
-    echo ""
-    echo -e "${BLUE}========================================${NC}"
-    echo -e "${BLUE}$1${NC}"
-    echo -e "${BLUE}========================================${NC}"
-}
-
-# Function to check if Docker containers are running
-check_docker() {
-    log_section "Checking Docker Infrastructure"
-
-    cd "$SCRIPT_DIR"
-
-    # Check if our containers already exist
-    local postgres_running=false
-    local rabbitmq_running=false
-
-    if docker ps --filter "name=performancetest-postgres" --filter "status=running" --format "{{.Names}}" | grep -q "performancetest-postgres"; then
-        postgres_running=true
-        log_info "PostgreSQL container already running"
-    fi
-
-    if docker ps --filter "name=performancetest-rabbitmq" --filter "status=running" --format "{{.Names}}" | grep -q "performancetest-rabbitmq"; then
-        rabbitmq_running=true
-        log_info "RabbitMQ container already running"
-    fi
-
-    # If both are running, we're good
-    if [ "$postgres_running" = true ] && [ "$rabbitmq_running" = true ]; then
-        log_success "Docker infrastructure is ready"
-        return 0
-    fi
-
-    # Otherwise, clean up any existing containers (even if from different project) and recreate
-    log_info "Setting up Docker infrastructure..."
-
-    # Remove containers if they exist (regardless of state or project name)
-    if docker ps -a --filter "name=performancetest-postgres" --format "{{.Names}}" | grep -q "performancetest-postgres"; then
-        log_info "Removing existing performancetest-postgres container..."
-        docker rm -f performancetest-postgres 2>/dev/null || true
-    fi
-
-    if docker ps -a --filter "name=performancetest-rabbitmq" --format "{{.Names}}" | grep -q "performancetest-rabbitmq"; then
-        log_info "Removing existing performancetest-rabbitmq container..."
-        docker rm -f performancetest-rabbitmq 2>/dev/null || true
-    fi
-
-    log_info "Starting Docker containers..."
-    docker-compose -f "$ROOT_DIR/scripts/infrastructure/docker-compose.yml" up -d
-    sleep 5
-}
-
-# Function to wait for PostgreSQL to be ready
-wait_for_postgres() {
-    local max_wait=${1:-$MAX_SERVICE_STARTUP_WAIT}
-    local waited=0
-
-    log_info "Waiting for PostgreSQL to be ready (max ${max_wait}s)"
-
-    while [ $waited -lt $max_wait ]; do
-        # Try to connect to postgres database - this will succeed only when PostgreSQL is fully ready
-        if docker exec "$POSTGRES_CONTAINER" psql -U "$DB_USER" -d postgres -c "SELECT 1" > /dev/null 2>&1; then
-            log_success "PostgreSQL is ready (after ${waited}s)"
-            return 0
-        fi
-        sleep 1
-        waited=$((waited + 1))
-    done
-
-    log_error "PostgreSQL did not become ready within ${max_wait}s"
-    return 1
-}
-
-# Function to ensure all databases exist (idempotent, safe to run repeatedly)
+# Create the databases that don't exist yet (create-databases.sql is idempotent)
 ensure_databases() {
     log_section "Ensuring All Databases Exist"
-
-    # Wait for PostgreSQL to be fully ready before attempting database operations
-    if ! wait_for_postgres; then
-        log_error "Cannot create databases - PostgreSQL not ready"
-        exit 1
-    fi
-
-    if [ -f "$ROOT_DIR/scripts/infrastructure/create-databases.sql" ]; then
-        log_info "Running create-databases.sql (creates databases if they don't exist)"
-        docker exec -i "$POSTGRES_CONTAINER" psql -U "$DB_USER" -d postgres < "$ROOT_DIR/scripts/infrastructure/create-databases.sql" > /dev/null
-        log_success "All databases are ready"
-    else
-        log_error "create-databases.sql not found!"
-        exit 1
-    fi
+    docker exec -i "$POSTGRES_CONTAINER" psql -U "$DB_USER" -d postgres \
+        < "$ROOT_DIR/scripts/infrastructure/create-databases.sql" > /dev/null
+    log_success "All databases are ready"
 }
 
-# Function to wait for RabbitMQ to be ready
-wait_for_rabbitmq() {
-    local max_wait=${1:-$MAX_SERVICE_STARTUP_WAIT}
-    local waited=0
-
-    log_info "Waiting for RabbitMQ to be ready (max ${max_wait}s)"
-
-    while [ $waited -lt $max_wait ]; do
-        # Try to list vhosts - this will succeed only when RabbitMQ is fully ready
-        if docker exec "$RABBITMQ_CONTAINER" rabbitmqctl list_vhosts > /dev/null 2>&1; then
-            log_success "RabbitMQ is ready (after ${waited}s)"
-            return 0
-        fi
-        sleep 1
-        waited=$((waited + 1))
-    done
-
-    log_error "RabbitMQ did not become ready within ${max_wait}s"
-    return 1
-}
-
-# Function to clear RabbitMQ queues
+# Delete and recreate the vhost: removes every queue and exchange an earlier (aborted) run left behind
 clear_rabbitmq() {
     log_section "Clearing RabbitMQ Queues"
-
-    # Wait for RabbitMQ to be fully ready before attempting operations
-    if ! wait_for_rabbitmq; then
-        log_error "Cannot clear RabbitMQ queues - service not ready"
-        exit 1
-    fi
-
-    log_info "Resetting RabbitMQ vhost to clear all queues/exchanges"
     docker exec "$RABBITMQ_CONTAINER" rabbitmqctl delete_vhost "$RABBITMQ_VHOST" 2>/dev/null || true
     docker exec "$RABBITMQ_CONTAINER" rabbitmqctl add_vhost "$RABBITMQ_VHOST"
     docker exec "$RABBITMQ_CONTAINER" rabbitmqctl set_permissions -p "$RABBITMQ_VHOST" "$RABBITMQ_USER" ".*" ".*" ".*"
-
     log_success "RabbitMQ vhost reset complete"
 }
+
+################################################################################
+# Service lifecycle
+################################################################################
 
 # Function to kill a process by PID
 kill_process() {
@@ -336,239 +183,195 @@ kill_process() {
     fi
 }
 
-# Function to kill process by port
+# Kill whatever listens on a port (a launcher's children included, e.g. `mise exec ... java`)
 kill_by_port() {
     local port=$1
-    log_info "Checking for processes on port $port"
-    # Try lsof first
-    local pids=$(lsof -ti ":$port" 2>/dev/null || true)
-    # If lsof didn't find anything, try ss
+    local pids
+    pids=$(lsof -ti ":$port" 2>/dev/null || true)
     if [ -z "$pids" ]; then
         pids=$(ss -tlnp 2>/dev/null | grep ":$port " | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | sort -u || true)
     fi
-    if [ -n "$pids" ]; then
-        for pid in $pids; do
-            kill_process "$pid"
-        done
-    fi
+    local pid
+    for pid in $pids; do
+        kill_process "$pid"
+    done
 }
 
-# Java version helpers (mise)
-# Note: We use 'mise exec java@VERSION -- command' to run commands with specific Java versions
-# This approach does not modify .mise.toml and works correctly in non-interactive scripts
-
-# Function to check if a port is listening
-# Uses ss (preferred) or lsof as fallback
-is_port_listening() {
-    local port=$1
-    # Try ss first (more reliable in containers)
-    if ss -tlnp 2>/dev/null | grep -q ":$port "; then
-        return 0
-    fi
-    # Fall back to lsof
-    if lsof -ti ":$port" > /dev/null 2>&1; then
-        return 0
-    fi
-    return 1
-}
-
-# Function to wait for service to be ready
+# Wait until the service answers HTTP. Any response counts, 404 included: /kpi returns 404 while the database is
+# empty. Without --fail, curl exits 0 for any HTTP response and non-zero when nothing answers.
 wait_for_service() {
     local port=$1
-    local max_wait=$2
-    local waited=0
-
-    log_info "Waiting for service on port $port (max ${max_wait}s)"
-
-    # Phase 1: Wait for port to be listening
-    log_info "Phase 1: Checking if port $port is listening..."
-    while [ $waited -lt $max_wait ]; do
-        if is_port_listening "$port"; then
-            log_success "Port $port is listening (after ${waited}s)"
-            break
+    local deadline=$((SECONDS + MAX_SERVICE_STARTUP_WAIT))
+    log_info "Waiting for the service on port $port to answer HTTP (max ${MAX_SERVICE_STARTUP_WAIT}s)"
+    until curl -s -o /dev/null --max-time 2 "http://localhost:$port/kpi"; do
+        if (( SECONDS >= deadline )); then
+            log_error "Nothing answered on port $port within ${MAX_SERVICE_STARTUP_WAIT}s"
+            return 1
         fi
         sleep 1
-        waited=$((waited + 1))
     done
-
-    if [ $waited -ge $max_wait ]; then
-        log_error "Port $port did not open within ${max_wait}s"
-        return 1
-    fi
-
-    # Phase 2: Wait for HTTP health check
-    log_info "Phase 2: Checking if service responds to HTTP requests..."
-    local health_check_start=$waited
-    while [ $waited -lt $max_wait ]; do
-        # Accept any HTTP response (including 404) as proof the service is running
-        # The /kpi endpoint returns 404 when database is empty, which is expected at startup
-        if curl -s -o /dev/null -w "%{http_code}" "http://localhost:$port/kpi" 2>/dev/null | grep -q "[0-9][0-9][0-9]"; then
-            log_success "Service is healthy and responding on port $port (after ${waited}s total)"
-            return 0
-        fi
-        sleep 1
-        waited=$((waited + 1))
-    done
-
-    log_error "Service did not pass health check within ${max_wait}s"
-    log_error "Port opened after ${health_check_start}s, but HTTP endpoint never responded"
-    return 1
+    log_success "Service is responding on port $port"
 }
 
-# Function to run tests for a service
+# Start a built service, test it, stop it.
+# Usage: run_test <service_name> <port> <start_command> <app_dir> <queue_name>
+# A failure is recorded in FAILED_SERVICES (the service's queue is kept for debugging); on success the queue is
+# deleted, so it doesn't collect the next services' events (the tester only purges queues, it doesn't delete them).
 run_test() {
     local service_name=$1
     local port=$2
     local start_command=$3
     local app_dir=$4
-    local max_startup_wait=${5:-30}
+    local queue_name=$5
+    local log_file="/tmp/performancetest-${service_name}.log"
 
     log_section "Testing: $service_name (Port: $port)"
 
     # Kill any existing process on the port
     kill_by_port "$port"
 
-    # Start the service
-    log_info "Starting $service_name..."
-    log_info "Command: $start_command"
-    log_info "Directory: $app_dir"
-
+    log_info "Starting $service_name: $start_command (in $app_dir)"
     cd "$app_dir"
 
-    # Export environment variables for service configuration
-    # These will be used by all services to connect to PostgreSQL and RabbitMQ
-    export POSTGRES_HOST="$POSTGRES_HOST"
-    export RABBITMQ_HOST="$RABBITMQ_HOST"
-
-    # Database URLs for services that need connection strings
     # Each service has its own database (lowercase to match create-databases.sql)
     local db_name="${service_name%ReferenceService}_db"
-    db_name="${db_name,,}"  # Convert to lowercase
-    export DATABASE_URL="postgresql://admin:admin@${POSTGRES_HOST}:5432/${db_name}?schema=public"
+    db_name="${db_name,,}"
 
-    # Individual database connection parameters
-    export DB_HOST="$POSTGRES_HOST"
-    export DB_PORT="5432"
-    export DB_USER="admin"
-    export DB_PASSWORD="admin"
-    export DB_NAME="$db_name"
+    # Only the infrastructure hosts are passed on: they differ inside a container (detect_container_environment).
+    # Everything else (ports, credentials, database names) uses each service's defaults, which match
+    # docker-compose.yml, or whatever the caller exported.
+    export POSTGRES_HOST RABBITMQ_HOST
+    export DB_HOST="$POSTGRES_HOST"           # Go
+    export Postgres__Host="$POSTGRES_HOST"    # .NET
+    export RabbitMQ__Host="$RABBITMQ_HOST"    # .NET
+    # Rust reads only URLs; Bun prefers DATABASE_URL over its POSTGRES_* variables
+    export DATABASE_URL="postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin}@${POSTGRES_HOST}:${POSTGRES_PORT:-5432}/${db_name}"
+    export RABBITMQ_URL="amqp://${RABBITMQ_USER:-admin}:${RABBITMQ_PASSWORD:-admin}@${RABBITMQ_HOST}:${RABBITMQ_PORT:-5672}"
 
-    # RabbitMQ connection parameters (used by Python test script and services)
-    export RABBITMQ_USER="admin"
-    export RABBITMQ_PASSWORD="admin"
-    export RABBITMQ_PORT="5672"
-    # Full RabbitMQ URL (used by Rust service)
-    export RABBITMQ_URL="amqp://admin:admin@${RABBITMQ_HOST}:5672"
-
-    # .NET-specific configuration overrides (uses double underscore for nested config)
-    # Connection string (used by some .NET services)
-    export ConnectionStrings__DefaultConnection="Host=${POSTGRES_HOST};Port=5432;Database=${db_name};Username=admin;Password=admin"
-    # Individual Postgres settings (used by the dotnet<v> services, which build their own connection string)
-    export Postgres__Host="$POSTGRES_HOST"
-    export Postgres__Port="5432"
-    export Postgres__Database="$db_name"
-    export Postgres__Username="admin"
-    export Postgres__Password="admin"
-    # RabbitMQ settings
-    export RabbitMQ__Host="$RABBITMQ_HOST"
-    export RabbitMQ__Port="$RABBITMQ_PORT"
-    export RabbitMQ__User="$RABBITMQ_USER"
-    export RabbitMQ__Password="$RABBITMQ_PASSWORD"
-
-    eval "$start_command" > "/tmp/performancetest-${service_name}.log" 2>&1 &
+    eval "$start_command" > "$log_file" 2>&1 &
     local app_pid=$!
-
     log_info "Service started with PID: $app_pid"
 
-    # Wait for service to be ready
-    if ! wait_for_service "$port" "$max_startup_wait"; then
-        log_error "Failed to start $service_name"
-        kill_process "$app_pid"
-        cat "/tmp/performancetest-${service_name}.log" || true
-        return 1
-    fi
-
-    # Run the tests using .NET performance tester
-    log_info "Running performance tests..."
-
-    local test_result=0
-    if "$DOTNET_TESTER_BIN" test \
+    local failure=""
+    if ! wait_for_service "$port"; then
+        failure="did not start (log: $log_file)"
+        cat "$log_file" || true
+    elif ! "$DOTNET_TESTER_BIN" test \
         --port "$port" \
         --events "$NUM_EVENTS" \
         --api-duration "$API_DURATION" \
         --api-workers "$API_WORKERS" \
         --results-folder "$RESULTS_FOLDER" \
         --database "$db_name"; then
-        log_success "Tests completed for $service_name"
-    else
-        log_error "Tests failed for $service_name"
-        test_result=1
+        failure="test failed (log: $log_file)"
     fi
 
-    if [ $test_result -ne 0 ]; then
-        kill_process "$app_pid"
-        return 1
-    fi
-
-    # Kill the service
     log_info "Stopping $service_name..."
     kill_process "$app_pid"
+    kill_by_port "$port"  # in case the process spawned children
 
-    # Additional cleanup by port (in case process spawned children)
-    kill_by_port "$port"
+    if [ -n "$failure" ]; then
+        log_error "$service_name: $failure"
+        FAILED_SERVICES+=("$service_name")
+        return 0
+    fi
 
+    delete_queue "$queue_name" || true
     log_success "Completed testing $service_name"
     echo ""
 }
 
-# Main execution
-# Builds and tests implementations/dotnet<v> (JIT) and implementations/dotnet<v>aot (Native AOT).
-test_dotnet_version() {
-    local v=$1
+# Build a service, then run_test it; a failed build is recorded and the service skipped.
+# Usage: test_service <service_name> <port> <implementation_dir> <queue_name> <build_command> <start_command>
+test_service() {
+    local service_name=$1
+    local port=$2
+    local app_dir="$ROOT_DIR/implementations/$3"
+    local queue_name=$4
+    local build_command=$5
+    local start_command=$6
 
-    log_section "Building .NET $v Binary"
-    if [ -d "$ROOT_DIR/implementations/dotnet$v" ]; then
-        cd "$ROOT_DIR/implementations/dotnet$v"
-        log_info "Building .NET $v release binary..."
-        dotnet build -c Release -v quiet
-        log_success ".NET $v binary built successfully"
-    fi
-
-    run_test "dotnet${v}ReferenceService" "${DOTNET_JIT_PORTS[$v]}" \
-        "dotnet bin/Release/net$v.0/dotnet${v}ReferenceService.dll" \
-        "$ROOT_DIR/implementations/dotnet$v" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "dotnet$v" || true
-
-    # A version without an AOT port has no Native AOT implementation (.NET 7: ASP.NET Core AOT needs .NET 8+)
-    if [ -z "${DOTNET_AOT_PORTS[$v]:-}" ]; then
-        log_info ".NET $v has no Native AOT implementation, skipping"
+    log_section "Building $service_name"
+    log_info "Command: $build_command"
+    if ! (cd "$app_dir" && eval "$build_command"); then
+        log_error "Failed to build $service_name"
+        FAILED_SERVICES+=("$service_name (build)")
         return 0
     fi
 
-    log_section "Building .NET $v AOT Native Binary"
-    if [ -d "$ROOT_DIR/implementations/dotnet${v}aot" ]; then
-        cd "$ROOT_DIR/implementations/dotnet${v}aot"
-        log_info "Building .NET $v AOT native binary..."
-        dotnet publish -c Release -v quiet
-        log_success ".NET $v AOT native binary built successfully"
-    fi
-
-    run_test "dotnet${v}AotReferenceService" "${DOTNET_AOT_PORTS[$v]}" \
-        "./bin/Release/net$v.0/linux-x64/publish/dotnet${v}AotReferenceService" \
-        "$ROOT_DIR/implementations/dotnet${v}aot" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "dotnet${v}aot" || true
+    run_test "$service_name" "$port" "$start_command" "$app_dir" "$queue_name"
 }
 
+# Queue names, as each Java implementation declares them
+quarkus_queue() { if [ "$1" = 21 ]; then echo "javaQuarkusGraal"; else echo "javaQuarkusGraal$1"; fi; }
+springboot_graal_queue() { if [ "$1" = 21 ]; then echo "javaSBGraal"; else echo "javaSB$1Graal"; fi; }
+
+# The three Java services of one Java version, after its shared events library.
+# GraalVM services run as native executables with --native, otherwise as JARs on the JVM (quick mode).
+# Usage: test_java_version <21|25> <mise_java_version> <quarkus_port> <springboot_port> <springboot_graal_port>
+test_java_version() {
+    local java=$1
+    local version=$2
+    local quarkus_port=$3 springboot_port=$4 springboot_graal_port=$5
+
+    if [ -z "$version" ]; then
+        log_error "Java $java not found in mise: run ./scripts/infrastructure/setup/setup-environment.sh (or mise install java@$java)"
+        FAILED_SERVICES+=("Java $java services (Java $java not installed)")
+        return 0
+    fi
+
+    local mvn="mise exec java@$version -- mvn -q"
+    local jvm="mise exec java@$version -- java -jar"
+
+    log_section "Building Shared Java $java Library (Java $version)"
+    if ! (cd "$ROOT_DIR/implementations/java${java}.events" && $mvn clean install); then
+        log_error "Failed to build java${java}.events"
+        FAILED_SERVICES+=("Java $java services (java${java}.events build)")
+        return 0
+    fi
+
+    local quarkus="java${java}QuarkusReferenceService"
+    local springboot="java${java}SpringBootReferenceService"
+    local springboot_graal="java${java}SpringBootGraalReferenceService"
+
+    if [ "$GRAAL_MODE" = "native" ]; then
+        test_service "$quarkus" "$quarkus_port" "java${java}quarkusgraal" "$(quarkus_queue "$java")" \
+            "$mvn clean package -Pnative -DskipTests" "./target/${quarkus}-runner"
+    else
+        test_service "$quarkus" "$quarkus_port" "java${java}quarkusgraal" "$(quarkus_queue "$java")" \
+            "$mvn clean package -DskipTests" "$jvm target/${quarkus}.jar"
+    fi
+
+    test_service "$springboot" "$springboot_port" "java${java}springboot" "javaSB" \
+        "$mvn clean package -DskipTests" "$jvm target/${springboot}.jar"
+
+    if [ "$GRAAL_MODE" = "native" ]; then
+        test_service "$springboot_graal" "$springboot_graal_port" "java${java}springbootgraal" "$(springboot_graal_queue "$java")" \
+            "$mvn clean package -Pnative -DskipTests" "./target/${springboot_graal}"
+    else
+        test_service "$springboot_graal" "$springboot_graal_port" "java${java}springbootgraal" "$(springboot_graal_queue "$java")" \
+            "$mvn clean package -DskipTests" "$jvm target/${springboot_graal}.jar"
+    fi
+}
+
+################################################################################
+# Main
+################################################################################
+
 main() {
-    # Parse command-line arguments
     parse_args "$@"
 
     # Set default results folder if not explicitly provided
     if [[ -z "$RESULTS_FOLDER" ]]; then
         RESULTS_FOLDER="$ROOT_DIR/performance-tester-dotnet/test-results"
     fi
+
+    if ! activate_mise; then
+        log_error "Failed to activate mise"
+        exit 1
+    fi
+    detect_java_versions
+    detect_container_environment
 
     log_section "Performance Test - Automated Test Suite"
     log_info "Test Configuration:"
@@ -579,327 +382,61 @@ main() {
     log_info "  Results Folder: $RESULTS_FOLDER"
     echo ""
 
-    # Display detected Java versions
-    log_info "Java Environment:"
-    if [ -n "$JAVA_21_VERSION" ]; then
-        log_info "  Java 21: $JAVA_21_VERSION ✓"
-    else
-        log_error "  Java 21: NOT FOUND - Java 21 services will fail!"
-    fi
-    if [ -n "$JAVA_25_VERSION" ]; then
-        log_info "  Java 25: $JAVA_25_VERSION ✓"
-    else
-        log_error "  Java 25: NOT FOUND - Java 25 services will fail!"
-    fi
-    echo ""
-
-    # Check Docker infrastructure
-    check_docker
-
-    # Ensure databases exist (idempotent - doesn't drop existing databases)
+    start_infrastructure
     ensure_databases
-
-    # Clear RabbitMQ queues
     clear_rabbitmq
 
-    # Build performance tester once in Release mode
     log_section "Building Performance Tester (Release)"
-    log_info "Building .NET performance tester..."
     dotnet build "$DOTNET_TESTER_DIR" -c Release -v quiet
     log_success "Performance tester built successfully"
 
-    # Test each service
-    # Note: All compiled languages are built in release mode before testing
-    # Services are tested in alphabetical order by implementation name
+    test_service "bunReferenceService" 8090 "bun" "bun" \
+        "bun install && bunx prisma generate && bun run build" "./bunReferenceService"
 
-    # Build Bun standalone executable
-    log_section "Building Bun Standalone Executable"
-    if [ -d "$ROOT_DIR/implementations/bun" ]; then
-        cd "$ROOT_DIR/implementations/bun"
-        log_info "Installing Bun dependencies..."
-        bun install
-        log_info "Generating Prisma client..."
-        bunx prisma generate
-        log_info "Building Bun standalone executable..."
-        bun run build
-        log_success "Bun executable built successfully"
-    fi
-
-    # 1. Bun (compiled standalone executable)
-    run_test "bunReferenceService" 8090 \
-        "./bunReferenceService" \
-        "$ROOT_DIR/implementations/bun" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_BUN" || true
-
-    # .NET: JIT then Native AOT, for each version
-    local dotnet_version
-    for dotnet_version in "${DOTNET_VERSIONS[@]}"; do
-        test_dotnet_version "$dotnet_version"
+    local v
+    for v in "${DOTNET_VERSIONS[@]}"; do
+        test_service "dotnet${v}ReferenceService" "${DOTNET_JIT_PORTS[$v]}" "dotnet$v" "dotnet$v" \
+            "dotnet build -c Release -v quiet" "dotnet bin/Release/net$v.0/dotnet${v}ReferenceService.dll"
+        if [ -n "${DOTNET_AOT_PORTS[$v]:-}" ]; then
+            test_service "dotnet${v}AotReferenceService" "${DOTNET_AOT_PORTS[$v]}" "dotnet${v}aot" "dotnet${v}aot" \
+                "dotnet publish -c Release -v quiet" "./bin/Release/net$v.0/linux-x64/publish/dotnet${v}AotReferenceService"
+        fi
     done
 
-    # Build Go binary
-    log_section "Building Go Binary"
-    if [ -d "$ROOT_DIR/implementations/go" ]; then
-        cd "$ROOT_DIR/implementations/go"
-        log_info "Building Go binary..."
-        go build -o goReferenceService
-        log_success "Go binary built successfully"
-    fi
+    test_service "goReferenceService" 8094 "go" "go" \
+        "go build -o goReferenceService" "./goReferenceService"
 
-    # 4. Go (fast startup with pre-built binary)
-    run_test "goReferenceService" 8094 \
-        "./goReferenceService" \
-        "$ROOT_DIR/implementations/go" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_GO" || true
+    test_java_version 21 "$JAVA_21_VERSION" 8096 8097 8098
+    test_java_version 25 "$JAVA_25_VERSION" 8103 8101 8102
 
-    # Build shared Java 21 library (needed by all Java 21 services)
-    log_section "Building Shared Java 21 Library"
-    if [ -d "$ROOT_DIR/implementations/java21.events" ]; then
-        if [ -z "$JAVA_21_VERSION" ]; then
-            log_error "Java 21 not found in mise! Please install it first:"
-            log_error "  Run: ./setup-environment.sh"
-            log_error "  Or manually: mise install java@21"
-            exit 1
-        fi
-        log_info "Using Java 21 ($JAVA_21_VERSION)"
-        cd "$ROOT_DIR/implementations/java21.events"
-        log_info "Building java21.events library..."
-        mise exec "java@$JAVA_21_VERSION" -- mvn clean install -q
-        log_success "Java 21 library built successfully"
-    fi
+    # Python is interpreted: nothing to build
+    test_service "pythonReferenceService" 8099 "python" "pythonFastAPI" \
+        ":" "./pythonReferenceService"
 
-    # Build Java 21 Quarkus GraalVM
-    if [ "$GRAAL_MODE" = "native" ]; then
-        log_section "Building Java 21 Quarkus GraalVM Native Binary"
-        if [ -d "$ROOT_DIR/implementations/java21quarkusgraal" ]; then
-            log_info "Using Java 21 ($JAVA_21_VERSION)"
-            cd "$ROOT_DIR/implementations/java21quarkusgraal"
-            log_info "Building Java 21 Quarkus GraalVM native binary (this will take ~5 minutes)..."
-            mise exec "java@$JAVA_21_VERSION" -- mvn package -Pnative -q -DskipTests
-            log_success "Java 21 Quarkus GraalVM native binary built successfully"
-        fi
+    test_service "rustReferenceService" 8100 "rust" "rustActix" \
+        "cargo build --release -q" "./target/release/rustReferenceService"
 
-        # 5. Java 21 Quarkus GraalVM (fast startup with native executable)
-        run_test "java21QuarkusReferenceService" 8096 \
-            "./target/java21QuarkusReferenceService-runner" \
-            "$ROOT_DIR/implementations/java21quarkusgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA21_QUARKUS_GRAAL" || true
-    else
-        log_section "Building Java 21 Quarkus GraalVM JAR"
-        if [ -d "$ROOT_DIR/implementations/java21quarkusgraal" ]; then
-            log_info "Using Java 21 ($JAVA_21_VERSION)"
-            cd "$ROOT_DIR/implementations/java21quarkusgraal"
-            log_info "Building Java 21 Quarkus GraalVM JAR (quick mode)..."
-            mise exec "java@$JAVA_21_VERSION" -- mvn clean package -q -DskipTests
-            log_success "Java 21 Quarkus GraalVM JAR built successfully"
-        fi
-
-        # 5. Java 21 Quarkus GraalVM (running on JVM for quick testing)
-        run_test "java21QuarkusReferenceService" 8096 \
-            "mise exec java@$JAVA_21_VERSION -- java -jar target/java21QuarkusReferenceService.jar" \
-            "$ROOT_DIR/implementations/java21quarkusgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA21_QUARKUS_GRAAL" || true
-    fi
-
-    # Build Java 21 Spring Boot JAR
-    log_section "Building Java 21 Spring Boot JAR"
-    if [ -d "$ROOT_DIR/implementations/java21springboot" ]; then
-        log_info "Using Java 21 ($JAVA_21_VERSION)"
-        cd "$ROOT_DIR/implementations/java21springboot"
-        log_info "Building Java 21 Spring Boot JAR..."
-        mise exec "java@$JAVA_21_VERSION" -- mvn clean package -q -DskipTests
-        log_success "Java 21 Spring Boot JAR built successfully"
-    fi
-
-    # 6. Java 21 Spring Boot (fast startup with pre-built JAR)
-    run_test "java21SpringBootReferenceService" 8097 \
-        "mise exec java@$JAVA_21_VERSION -- java -jar target/java21SpringBootReferenceService.jar" \
-        "$ROOT_DIR/implementations/java21springboot" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_JAVA21_SPRINGBOOT" || true
-
-    # Build Java 21 Spring Boot GraalVM
-    if [ "$GRAAL_MODE" = "native" ]; then
-        log_section "Building Java 21 Spring Boot GraalVM Native Binary"
-        if [ -d "$ROOT_DIR/implementations/java21springbootgraal" ]; then
-            log_info "Using Java 21 ($JAVA_21_VERSION)"
-            cd "$ROOT_DIR/implementations/java21springbootgraal"
-            log_info "Building Java 21 Spring Boot GraalVM native binary (this will take ~5 minutes)..."
-            mise exec "java@$JAVA_21_VERSION" -- mvn clean package -Pnative -q -DskipTests
-            log_success "Java 21 Spring Boot GraalVM native binary built successfully"
-        fi
-
-        # 7. Java 21 Spring Boot GraalVM (fast startup with native executable)
-        run_test "java21SpringBootGraalReferenceService" 8098 \
-            "./target/java21SpringBootGraalReferenceService" \
-            "$ROOT_DIR/implementations/java21springbootgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA21_SPRINGBOOT_GRAAL" || true
-    else
-        log_section "Building Java 21 Spring Boot GraalVM JAR"
-        if [ -d "$ROOT_DIR/implementations/java21springbootgraal" ]; then
-            log_info "Using Java 21 ($JAVA_21_VERSION)"
-            cd "$ROOT_DIR/implementations/java21springbootgraal"
-            log_info "Building Java 21 Spring Boot GraalVM JAR (quick mode)..."
-            mise exec "java@$JAVA_21_VERSION" -- mvn clean package -q -DskipTests
-            log_success "Java 21 Spring Boot GraalVM JAR built successfully"
-        fi
-
-        # 7. Java 21 Spring Boot GraalVM (running on JVM for quick testing)
-        run_test "java21SpringBootGraalReferenceService" 8098 \
-            "mise exec java@$JAVA_21_VERSION -- java -jar target/java21SpringBootGraalReferenceService.jar" \
-            "$ROOT_DIR/implementations/java21springbootgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA21_SPRINGBOOT_GRAAL" || true
-    fi
-
-    # Build shared Java 25 library (needed by all Java 25 services)
-    log_section "Building Shared Java 25 Library"
-    if [ -d "$ROOT_DIR/implementations/java25.events" ]; then
-        if [ -z "$JAVA_25_VERSION" ]; then
-            log_error "Java 25 not found in mise! Please install it first:"
-            log_error "  Run: ./setup-environment.sh"
-            log_error "  Or manually: mise install java@25"
-            exit 1
-        fi
-        log_info "Using Java 25 ($JAVA_25_VERSION)"
-        cd "$ROOT_DIR/implementations/java25.events"
-        log_info "Building java25.events library..."
-        mise exec "java@$JAVA_25_VERSION" -- mvn clean install -q
-        log_success "Java 25 library built successfully"
-    fi
-
-    # Build Java 25 Quarkus GraalVM
-    if [ "$GRAAL_MODE" = "native" ]; then
-        log_section "Building Java 25 Quarkus GraalVM Native Binary"
-        if [ -d "$ROOT_DIR/implementations/java25quarkusgraal" ]; then
-            log_info "Using Java 25 ($JAVA_25_VERSION)"
-            cd "$ROOT_DIR/implementations/java25quarkusgraal"
-            log_info "Building Java 25 Quarkus GraalVM native binary (this will take ~5 minutes)..."
-            mise exec "java@$JAVA_25_VERSION" -- mvn package -Pnative -q -DskipTests
-            log_success "Java 25 Quarkus GraalVM native binary built successfully"
-        fi
-
-        # 8. Java 25 Quarkus GraalVM (fast startup with native executable)
-        run_test "java25QuarkusReferenceService" 8103 \
-            "./target/java25QuarkusReferenceService-runner" \
-            "$ROOT_DIR/implementations/java25quarkusgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA25_QUARKUS_GRAAL" || true
-    else
-        log_section "Building Java 25 Quarkus GraalVM JAR"
-        if [ -d "$ROOT_DIR/implementations/java25quarkusgraal" ]; then
-            log_info "Using Java 25 ($JAVA_25_VERSION)"
-            cd "$ROOT_DIR/implementations/java25quarkusgraal"
-            log_info "Building Java 25 Quarkus GraalVM JAR (quick mode)..."
-            mise exec "java@$JAVA_25_VERSION" -- mvn clean package -q -DskipTests
-            log_success "Java 25 Quarkus GraalVM JAR built successfully"
-        fi
-
-        # 8. Java 25 Quarkus GraalVM (running on JVM for quick testing)
-        run_test "java25QuarkusReferenceService" 8103 \
-            "mise exec java@$JAVA_25_VERSION -- java -jar target/java25QuarkusReferenceService.jar" \
-            "$ROOT_DIR/implementations/java25quarkusgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA25_QUARKUS_GRAAL" || true
-    fi
-
-    # Build Java 25 Spring Boot JAR
-    log_section "Building Java 25 Spring Boot JAR"
-    if [ -d "$ROOT_DIR/implementations/java25springboot" ]; then
-        log_info "Using Java 25 ($JAVA_25_VERSION)"
-        cd "$ROOT_DIR/implementations/java25springboot"
-        log_info "Building Java 25 Spring Boot JAR..."
-        mise exec "java@$JAVA_25_VERSION" -- mvn clean package -q -DskipTests
-        log_success "Java 25 Spring Boot JAR built successfully"
-    fi
-
-    # 9. Java 25 Spring Boot (fast startup with pre-built JAR)
-    run_test "java25SpringBootReferenceService" 8101 \
-        "mise exec java@$JAVA_25_VERSION -- java -jar target/java25SpringBootReferenceService.jar" \
-        "$ROOT_DIR/implementations/java25springboot" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_JAVA25_SPRINGBOOT" || true
-
-    # Build Java 25 Spring Boot GraalVM
-    if [ "$GRAAL_MODE" = "native" ]; then
-        log_section "Building Java 25 Spring Boot GraalVM Native Binary"
-        if [ -d "$ROOT_DIR/implementations/java25springbootgraal" ]; then
-            log_info "Using Java 25 ($JAVA_25_VERSION)"
-            cd "$ROOT_DIR/implementations/java25springbootgraal"
-            log_info "Building Java 25 Spring Boot GraalVM native binary (this will take ~5 minutes)..."
-            mise exec "java@$JAVA_25_VERSION" -- mvn clean package -Pnative -q -DskipTests
-            log_success "Java 25 Spring Boot GraalVM native binary built successfully"
-        fi
-
-        # 10. Java 25 Spring Boot GraalVM (fast startup with native executable)
-        run_test "java25SpringBootGraalReferenceService" 8102 \
-            "./target/java25SpringBootGraalReferenceService" \
-            "$ROOT_DIR/implementations/java25springbootgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA25_SPRINGBOOT_GRAAL" || true
-    else
-        log_section "Building Java 25 Spring Boot GraalVM JAR"
-        if [ -d "$ROOT_DIR/implementations/java25springbootgraal" ]; then
-            log_info "Using Java 25 ($JAVA_25_VERSION)"
-            cd "$ROOT_DIR/implementations/java25springbootgraal"
-            log_info "Building Java 25 Spring Boot GraalVM JAR (quick mode)..."
-            mise exec "java@$JAVA_25_VERSION" -- mvn clean package -q -DskipTests
-            log_success "Java 25 Spring Boot GraalVM JAR built successfully"
-        fi
-
-        # 10. Java 25 Spring Boot GraalVM (running on JVM for quick testing)
-        run_test "java25SpringBootGraalReferenceService" 8102 \
-            "mise exec java@$JAVA_25_VERSION -- java -jar target/java25SpringBootGraalReferenceService.jar" \
-            "$ROOT_DIR/implementations/java25springbootgraal" \
-            "$MAX_SERVICE_STARTUP_WAIT"
-        delete_queue "$QUEUE_NAME_JAVA25_SPRINGBOOT_GRAAL" || true
-    fi
-
-    # 11. Python (interpreted - no build needed)
-    run_test "pythonReferenceService" 8099 \
-        "./pythonReferenceService" \
-        "$ROOT_DIR/implementations/python" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_PYTHON" || true
-
-    # Build Rust binary
-    log_section "Building Rust Binary"
-    if [ -d "$ROOT_DIR/implementations/rust" ]; then
-        cd "$ROOT_DIR/implementations/rust"
-        log_info "Building Rust release binary..."
-        cargo build --release -q
-        log_success "Rust binary built successfully"
-    fi
-
-    # 12. Rust (fast startup with pre-built binary)
-    run_test "rustReferenceService" 8100 \
-        "./target/release/rustReferenceService" \
-        "$ROOT_DIR/implementations/rust" \
-        "$MAX_SERVICE_STARTUP_WAIT"
-    delete_queue "$QUEUE_NAME_RUST" || true
-
-    # Summary
     log_section "All Tests Completed!"
     log_success "Test results are available in: $RESULTS_FOLDER"
 
-    # Generate comparison report
     log_section "Generating Comparison Report"
     if "$DOTNET_TESTER_BIN" compare --folder "$RESULTS_FOLDER"; then
-        log_success "Comparison report generated successfully"
-
-        # Find the most recent comparison report
-        latest_report=$(ls -t "$RESULTS_FOLDER"/test-report-comparison-*.md 2>/dev/null | head -1)
-        if [ -n "$latest_report" ]; then
-            log_info "Comparison report: $latest_report"
-        fi
+        local latest_report
+        latest_report=$(find "$RESULTS_FOLDER" -maxdepth 1 -name 'test-report-*-summary.md' | sort | tail -1)
+        log_success "Comparison report generated: ${latest_report:-$RESULTS_FOLDER}"
     else
         log_warn "Failed to generate comparison report"
         log_info "You can manually run: \"$DOTNET_TESTER_BIN\" compare --folder \"$RESULTS_FOLDER\""
+    fi
+
+    if [ ${#FAILED_SERVICES[@]} -gt 0 ]; then
+        log_error "${#FAILED_SERVICES[@]} failure(s):"
+        local failed
+        for failed in "${FAILED_SERVICES[@]}"; do
+            log_error "  - $failed"
+        done
+        log_error "Service logs are in /tmp/performancetest-<service>.log; failed services' queues were kept for debugging"
+        exit 1
     fi
 }
 

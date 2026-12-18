@@ -2,14 +2,13 @@
 ################################################################################
 # Common Library
 #
-# Shared functions and utilities for environment setup scripts
+# Shared functions and utilities for the setup, build and test scripts
 #
-# Usage:
-#   source "$(dirname "$0")/lib/common.sh"
+# Usage (ROOT_DIR is the repository root):
+#   source "$ROOT_DIR/scripts/common.sh"
 #
-#   # Optional: Set LOG_FILE before sourcing to enable file logging
+#   # Optional: set LOG_FILE to also append every log_* line to a file
 #   LOG_FILE="/path/to/logfile.log"
-#   source "$(dirname "$0")/lib/common.sh"
 ################################################################################
 
 # Color definitions
@@ -101,7 +100,7 @@ activate_mise() {
             export PATH="$HOME/.local/bin:$PATH"
         else
             log_error "mise not found in PATH or at $HOME/.local/bin/mise!"
-            log_error "Please install mise: ./setup-environment.sh"
+            log_error "Please install mise: ./scripts/infrastructure/setup/setup-environment.sh"
             return 1
         fi
     fi
@@ -128,13 +127,14 @@ activate_mise() {
 # Detect installed Java versions via mise
 # Sets global variables: JAVA_21_VERSION, JAVA_25_VERSION
 detect_java_versions() {
+    # '|| true': without a match grep fails, and under 'set -e -o pipefail' a caller would exit silently here
     # Find Java 21 version (look for GraalVM or regular Java 21.* versions)
     # Pattern matches both "java 21.x" and "graalvm-jdk-21.x" formats
-    JAVA_21_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)21\.' | head -1 | awk '{print $NF}')
+    JAVA_21_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)21\.' | head -1 | awk '{print $NF}' || true)
 
     # Find Java 25 version (look for GraalVM or regular Java 25.* versions)
     # Pattern matches both "java 25.x" and "graalvm-jdk-25.x" formats
-    JAVA_25_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)25\.' | head -1 | awk '{print $NF}')
+    JAVA_25_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)25\.' | head -1 | awk '{print $NF}' || true)
 
     # Debug: Show what was detected
     if [[ -n "$JAVA_21_VERSION" ]]; then
@@ -234,11 +234,6 @@ configure_shell_file() {
         log_info "Added ~/.local/bin to PATH in $shell_file"
     fi
 
-    # Add /snap/bin to PATH
-    if add_config_line 'export PATH="/snap/bin:$PATH"' "# Add /snap/bin to PATH for snap packages"; then
-        log_info "Added /snap/bin to PATH in $shell_file"
-    fi
-
     # Add mise activation
     if add_config_line "eval \"\$(~/.local/bin/mise activate $shell_type)\"" "# mise - polyglot tool version manager"; then
         log_success "Added mise activation to $shell_file"
@@ -246,181 +241,113 @@ configure_shell_file() {
 }
 
 ################################################################################
-# Container Environment Detection
+# Docker
 ################################################################################
 
-# Default infrastructure hosts (can be overridden by detect_container_environment)
+# Run Docker Compose: the plugin (`docker compose`) when it's installed, else the standalone `docker-compose`
+# (v1, or v2 installed on its own). Usage: docker_compose -f <file> up -d
+docker_compose() {
+    if docker compose version >/dev/null 2>&1; then
+        docker compose "$@"
+    elif command_exists docker-compose; then
+        docker-compose "$@"
+    else
+        log_error "Docker Compose not found: neither 'docker compose' (the plugin) nor 'docker-compose' is installed"
+        return 1
+    fi
+}
+
+# Check that Docker can be used: the CLI, a reachable daemon, and Docker Compose. Explains what to do when not.
+check_docker() {
+    local wsl=false
+    grep -qi microsoft /proc/version 2>/dev/null && wsl=true
+
+    if ! command_exists docker; then
+        log_error "Docker is not installed (the docker command was not found)"
+        if [[ "$wsl" == "true" ]]; then
+            log_error "  In WSL: install Docker Desktop on Windows and turn on Settings > Resources > WSL integration"
+            log_error "  for this distribution, or install Docker Engine inside WSL: https://docs.docker.com/engine/install/"
+        else
+            log_error "  Install Docker Engine: https://docs.docker.com/engine/install/"
+        fi
+        return 1
+    fi
+
+    local error
+    if ! error=$(docker info 2>&1 >/dev/null); then
+        if grep -qi "permission denied" <<<"$error"; then
+            log_error "Docker is installed, but this user may not use it (permission denied on the Docker socket)"
+            log_error "  Add yourself to the docker group, then open a new shell: sudo usermod -aG docker \$USER"
+        else
+            log_error "Docker is installed, but its daemon is not running or not reachable"
+            if [[ "$wsl" == "true" ]]; then
+                log_error "  In WSL: start Docker Desktop (with WSL integration on for this distribution),"
+                log_error "  or start Docker Engine: sudo service docker start"
+            else
+                log_error "  Start it: sudo systemctl start docker"
+            fi
+        fi
+        return 1
+    fi
+
+    if ! docker compose version >/dev/null 2>&1 && ! command_exists docker-compose; then
+        log_error "Docker Compose not found: neither 'docker compose' (the plugin) nor 'docker-compose' is installed"
+        log_error "  Install the Compose plugin: https://docs.docker.com/compose/install/linux/"
+        return 1
+    fi
+    local compose
+    compose=$(docker_compose version --short 2>/dev/null || true)
+    [[ -n "$compose" ]] || compose=$(docker_compose version 2>/dev/null | head -n 1 || true)  # v1 has no --short
+
+    log_success "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null) is running; Docker Compose $compose"
+}
+
+# Wait until each container's healthcheck (docker-compose.yml) reports healthy.
+# Usage: wait_for_healthy <timeout_seconds> <container>...
+# (`docker compose up --wait` does this too, but the standalone docker-compose v1 has no --wait.)
+wait_for_healthy() {
+    local timeout=$1
+    shift
+    local deadline=$((SECONDS + timeout))
+    local container status
+    for container in "$@"; do
+        until status=$(docker inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null) && [[ "$status" == "healthy" ]]; do
+            if (( SECONDS >= deadline )); then
+                log_error "$container is not healthy after ${timeout}s (status: ${status:-not found}); see: docker logs $container"
+                return 1
+            fi
+            sleep 2
+        done
+        log_info "$container is healthy"
+    done
+}
+
+################################################################################
+# Infrastructure Hosts
+################################################################################
+
+# Where the services and the tester reach PostgreSQL and RabbitMQ: an exported POSTGRES_HOST / RABBITMQ_HOST wins,
+# otherwise localhost (docker-compose.yml publishes the ports)
 POSTGRES_HOST="${POSTGRES_HOST:-localhost}"
 RABBITMQ_HOST="${RABBITMQ_HOST:-localhost}"
-INFRASTRUCTURE_NETWORK="infrastructure_default"
 
-# Check if running inside a Docker container
-is_inside_container() {
-    [[ -f "/.dockerenv" ]] || grep -q docker /proc/1/cgroup 2>/dev/null
-}
-
-# Test TCP connectivity to a host:port
-# Usage: test_tcp_connectivity host port
-test_tcp_connectivity() {
-    local host=$1
-    local port=$2
-    nc -z -w1 "$host" "$port" 2>/dev/null
-}
-
-# Get the current container name (if running inside a container)
-get_container_name() {
-    if [[ -f "/.dockerenv" ]]; then
-        # Try to get container name from hostname or docker inspect
-        local container_id
-        container_id=$(cat /proc/self/cgroup 2>/dev/null | grep -oE '[0-9a-f]{64}' | head -1)
-        if [[ -n "$container_id" ]]; then
-            docker inspect --format '{{.Name}}' "$container_id" 2>/dev/null | sed 's/^\///'
-        else
-            hostname
-        fi
-    fi
-}
-
-# Connect current container to the infrastructure network
-# This allows containers to reach each other by name
-connect_to_infrastructure_network() {
-    local container_name
-    container_name=$(get_container_name)
-
-    if [[ -z "$container_name" ]]; then
-        log_warn "Could not determine container name"
-        return 1
-    fi
-
-    # Check if already connected
-    if docker network inspect "$INFRASTRUCTURE_NETWORK" --format '{{range .Containers}}{{.Name}} {{end}}' 2>/dev/null | grep -q "$container_name"; then
-        log_info "Container already connected to $INFRASTRUCTURE_NETWORK network"
-        return 0
-    fi
-
-    # Try to connect
-    log_info "Connecting container '$container_name' to $INFRASTRUCTURE_NETWORK network..."
-    if docker network connect "$INFRASTRUCTURE_NETWORK" "$container_name" 2>/dev/null; then
-        log_success "Connected to $INFRASTRUCTURE_NETWORK network"
-        return 0
-    else
-        log_warn "Failed to connect to $INFRASTRUCTURE_NETWORK network"
-        return 1
-    fi
-}
-
-# Detect container environment and set appropriate host variables
-# This function detects if we're running inside a devcontainer/docker container
-# and adjusts POSTGRES_HOST and RABBITMQ_HOST accordingly
-#
-# Sets global variables:
-#   POSTGRES_HOST - either "localhost" or "performancetest-postgres"
-#   RABBITMQ_HOST - either "localhost" or "performancetest-rabbitmq"
-#
-# Usage: detect_container_environment
+# Inside a container (the devcontainer) the published ports aren't on localhost: there the infrastructure is reached
+# by container name, once .devcontainer/connect-to-infrastructure-network.sh has joined the performance-infra network.
+# Sets and exports POSTGRES_HOST and RABBITMQ_HOST.
 detect_container_environment() {
-    log_info "Detecting container environment..."
-
-    # If not inside a container, use localhost
-    if ! is_inside_container; then
-        log_info "Running on host system - using localhost for infrastructure"
-        POSTGRES_HOST="localhost"
-        RABBITMQ_HOST="localhost"
-        export POSTGRES_HOST RABBITMQ_HOST
-        return 0
-    fi
-
-    log_info "Running inside a container - checking infrastructure connectivity"
-
-    # First, try localhost (works if containers share network namespace or ports are mapped)
-    if test_tcp_connectivity "localhost" 5432; then
-        log_info "Infrastructure reachable via localhost"
-        POSTGRES_HOST="localhost"
-        RABBITMQ_HOST="localhost"
-        export POSTGRES_HOST RABBITMQ_HOST
-        return 0
-    fi
-
-    log_info "localhost:5432 not reachable - checking container network"
-
-    # Try container names (works if on same Docker network)
-    if test_tcp_connectivity "performancetest-postgres" 5432; then
-        log_info "Infrastructure reachable via container names"
+    if [[ "$POSTGRES_HOST" == "localhost" && -f /.dockerenv ]] \
+        && ! nc -z -w1 localhost 5432 2>/dev/null \
+        && nc -z -w1 performancetest-postgres 5432 2>/dev/null; then
         POSTGRES_HOST="performancetest-postgres"
         RABBITMQ_HOST="performancetest-rabbitmq"
-        export POSTGRES_HOST RABBITMQ_HOST
-        return 0
     fi
-
-    # Not reachable by container name - try to connect to the infrastructure network
-    log_info "Container names not resolvable - attempting to join infrastructure network"
-
-    if connect_to_infrastructure_network; then
-        # Wait a moment for DNS to propagate
-        sleep 1
-
-        # Verify connectivity after joining
-        if test_tcp_connectivity "performancetest-postgres" 5432; then
-            log_success "Infrastructure now reachable via container names"
-            POSTGRES_HOST="performancetest-postgres"
-            RABBITMQ_HOST="performancetest-rabbitmq"
-            export POSTGRES_HOST RABBITMQ_HOST
-            return 0
-        fi
-    fi
-
-    # Last resort: try to get container IP directly
-    local postgres_ip
-    postgres_ip=$(docker inspect performancetest-postgres --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' 2>/dev/null | head -1)
-
-    if [[ -n "$postgres_ip" ]] && test_tcp_connectivity "$postgres_ip" 5432; then
-        log_warn "Using container IP address directly (less reliable)"
-        POSTGRES_HOST="$postgres_ip"
-        local rabbitmq_ip
-        rabbitmq_ip=$(docker inspect performancetest-rabbitmq --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' 2>/dev/null | head -1)
-        RABBITMQ_HOST="${rabbitmq_ip:-$postgres_ip}"
-        export POSTGRES_HOST RABBITMQ_HOST
-        return 0
-    fi
-
-    log_error "Could not establish connectivity to infrastructure containers"
-    log_error "Please ensure Docker infrastructure is running:"
-    log_error "  docker-compose -f scripts/infrastructure/docker-compose.yml up -d"
-    return 1
+    export POSTGRES_HOST RABBITMQ_HOST
+    log_info "Infrastructure hosts: PostgreSQL=$POSTGRES_HOST, RabbitMQ=$RABBITMQ_HOST"
 }
 
 ################################################################################
 # RabbitMQ Queue Management
 ################################################################################
-
-# Unbind a queue from an exchange
-# Usage: unbind_queue <queue_name> <exchange_name> <routing_key> [vhost]
-# Returns: 0 on success, 1 on failure (logs warning but does not exit)
-unbind_queue() {
-    local queue_name=$1
-    local exchange_name=$2
-    local routing_key=$3
-    local vhost=${4:-/}
-    local container=${RABBITMQ_CONTAINER:-performancetest-rabbitmq}
-    local user=${RABBITMQ_USER:-admin}
-    local pass=${RABBITMQ_PASSWORD:-admin}
-
-    if [[ -z "$queue_name" || -z "$exchange_name" || -z "$routing_key" ]]; then
-        log_warn "unbind_queue: missing required arguments (queue=$queue_name, exchange=$exchange_name, routing_key=$routing_key)"
-        return 1
-    fi
-
-    log_info "Unbinding queue '$queue_name' from exchange '$exchange_name' (routing_key=$routing_key)"
-
-    if docker exec "$container" rabbitmqadmin -u "$user" -p "$pass" -V "$vhost" \
-        delete binding source="$exchange_name" destination_type=queue destination="$queue_name" properties_key="$routing_key" 2>/dev/null; then
-        log_success "Unbound queue '$queue_name' from exchange '$exchange_name'"
-        return 0
-    else
-        log_warn "Failed to unbind queue '$queue_name' (may not exist or already unbound)"
-        return 1
-    fi
-}
 
 # Delete a queue from RabbitMQ
 # Usage: delete_queue <queue_name> [vhost]
