@@ -1,4 +1,3 @@
-using System.Globalization;
 using PerformanceTester.Reporting.Charts;
 using PerformanceTester.Reporting.Summaries;
 
@@ -21,17 +20,9 @@ public sealed class LegendsTests
             TotalCount = 25000,
         };
         const string expected = "Events\nAvg: 2543.1 (0.39ms)\nMin: 2100.5\nMax: 2890.2\nMode: 2543\nStd Dev: 125.4\nCV: 4.9%\n";
-        var previous = CultureInfo.CurrentCulture;
-        try
-        {
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
-            var legend = Legends.Throughput("Events", summary);
-            Assert.Equal(expected, legend);
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = previous;
-        }
+
+        var legend = Cultures.Under(Cultures.German, () => Legends.Throughput("Events", summary));
+        Assert.Equal(expected, legend);
     }
 
     [Fact]

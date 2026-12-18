@@ -18,10 +18,12 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="PerformanceTester.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\PerformanceTester.Cli\PerformanceTester.Cli.csproj" />
+    <ProjectReference Include="..\PerformanceTester.Testing\PerformanceTester.Testing.csproj" />
   </ItemGroup>
 
 </Project>

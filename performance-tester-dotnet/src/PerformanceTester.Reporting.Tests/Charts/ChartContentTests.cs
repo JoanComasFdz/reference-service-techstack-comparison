@@ -1,4 +1,3 @@
-using System.Globalization;
 using PerformanceTester.Functional;
 using PerformanceTester.Reporting.Charts;
 using PerformanceTester.Reporting.Tests.Files;
@@ -22,17 +21,9 @@ public sealed class ChartContentTests
     public void Title_ShouldBeInEnglishWhateverTheCulture()
     {
         var report = Reports.WithSamples();
-        var previous = CultureInfo.CurrentCulture;
-        try
-        {
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
-            var title = ChartContent.Title(report);
-            Assert.Equal("Performance Metrics - go ReferenceService.exe - December 17, 2026 at 09:05:07", title);
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = previous;
-        }
+
+        var title = Cultures.Under(Cultures.German, () => ChartContent.Title(report));
+        Assert.Equal("Performance Metrics - go ReferenceService.exe - December 17, 2026 at 09:05:07", title);
     }
 
     [Fact]
