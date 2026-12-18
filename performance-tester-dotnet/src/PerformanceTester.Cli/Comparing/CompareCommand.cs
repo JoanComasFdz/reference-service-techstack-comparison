@@ -49,8 +49,7 @@ internal sealed class CompareCommand : Command
     private Task<ExitCode> CompareAsync(ResultsSourceFolder folder, CancellationToken cancellationToken) =>
         _host.RunAsync<ComparisonRunner>(
             services => services.AddComparisonRunner(),
-            runner => runner.RunAsync(folder, cancellationToken),
-            cancellationToken);
+            runner => runner.RunAsync(folder, cancellationToken));
 
     private Task<ExitCode> RejectedAsync(string reason)
     {

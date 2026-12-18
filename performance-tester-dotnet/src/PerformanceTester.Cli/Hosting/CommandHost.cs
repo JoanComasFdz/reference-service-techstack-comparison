@@ -8,13 +8,13 @@ using Serilog;
 namespace PerformanceTester.Cli.Hosting;
 
 /// <summary>
-/// The generic host a command runs in: built with only the services that command uses, started, and stopped when the
-/// command ends. Replaces the retired System.CommandLine.Hosting <c>UseHost</c>. Shell.
+/// The generic host a command runs in: built with only the services that command uses. Replaces the retired
+/// System.CommandLine.Hosting <c>UseHost</c>. Shell.
 /// </summary>
 /// <remarks>
 /// The CLI's composition root: the one place outside a <c>ServiceCollectionExtensions</c> that resolves a service,
 /// the command's runner. The configuration and the console are the process's, so they are constructor parameters;
-/// the services, the runner and the token are each command's, so they are parameters of <see cref="RunAsync{TRunner}"/>.
+/// the services and the runner are each command's, so they are parameters of <see cref="RunAsync{TRunner}"/>.
 /// </remarks>
 internal sealed class CommandHost
 {
@@ -28,13 +28,14 @@ internal sealed class CommandHost
     }
 
     /// <summary>
-    /// Builds and starts a host with <paramref name="addServices"/> (which registers <typeparamref name="TRunner"/>),
-    /// runs <paramref name="run"/> on the runner, and stops the host, whatever ended the run.
+    /// Builds a host with <paramref name="addServices"/> (which registers <typeparamref name="TRunner"/>) and runs
+    /// <paramref name="run"/> on the runner. The host isn't started here: what runs in it decides when it starts and
+    /// stops (the Orchestrator starts it in Setup, after it found the service, and stops it in Teardown; the
+    /// comparison has no hosted services). Disposing it stops whatever is still running.
     /// </summary>
     public async Task<ExitCode> RunAsync<TRunner>(
         Action<IServiceCollection> addServices,
-        Func<TRunner, Task<ExitCode>> run,
-        CancellationToken cancellationToken)
+        Func<TRunner, Task<ExitCode>> run)
         where TRunner : notnull
     {
         using var host = Host.CreateDefaultBuilder()
@@ -47,16 +48,8 @@ internal sealed class CommandHost
             })
             .Build();
 
-        await host.StartAsync(cancellationToken);
-        try
-        {
-            var runner = host.Services.GetRequiredService<TRunner>();
-            return await run(runner);
-        }
-        finally
-        {
-            await host.StopAsync(CancellationToken.None);
-        }
+        var runner = host.Services.GetRequiredService<TRunner>();
+        return await run(runner);
     }
 
     /// <summary>

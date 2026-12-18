@@ -39,7 +39,7 @@ internal sealed record AppConfiguration(
         var rmqHostText = Text(values, "RABBITMQ_HOST", "localhost");
         var rmqPortText = Text(values, "RABBITMQ_PORT", "5672");
         var rmqUserText = Secret(values, "RABBITMQ_USER", "admin");
-        var rmqPasswordText = Secret(values, "RABBITMQ_PASS", "admin");
+        var rmqPasswordText = Secret(values, "RABBITMQ_PASSWORD", "admin");
         var rmqVhost = Text(values, "RABBITMQ_VHOST", "/");
         var rmqContainerText = Text(values, "RABBITMQ_CONTAINER", "performancetest-rabbitmq");
         var pgContainerText = Text(values, "POSTGRES_CONTAINER", "performancetest-postgres");

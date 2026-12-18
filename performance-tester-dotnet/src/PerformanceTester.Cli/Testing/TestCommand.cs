@@ -187,8 +187,7 @@ internal sealed class TestCommand : Command
     private Task<ExitCode> RunTestAsync(TestRequest request, CancellationToken cancellationToken) =>
         _host.RunAsync<TestRunner>(
             services => services.AddTestRunner(request),
-            runner => runner.RunAsync(request.Test, cancellationToken),
-            cancellationToken);
+            runner => runner.RunAsync(request.Test, cancellationToken));
 
     private Task<ExitCode> RejectedAsync(string reason)
     {

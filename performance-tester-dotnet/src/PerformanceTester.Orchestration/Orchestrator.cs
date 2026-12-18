@@ -15,6 +15,7 @@ using PerformanceTester.Orchestration.Run;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.SystemMonitoring;
+using RabbitMQ.Client.Exceptions;
 using Serilog.Context;
 
 namespace PerformanceTester.Orchestration;
@@ -237,22 +238,42 @@ public sealed class Orchestrator
     }
 
     /// <summary>
-    /// Starts the host, and with it the monitors' hosted services, which wait until each is asked to start; then warms
-    /// up the Docker API, whose first call is slow. A host that already runs is left as it is.
+    /// Starts the host, and with it the monitors' hosted services, which wait until each is asked to start, and the
+    /// event consumer, which connects to RabbitMQ; then warms up the Docker API, whose first call is slow. A host that
+    /// already runs is left as it is.
     /// </summary>
+    /// <returns>A failure when RabbitMQ can't be reached.</returns>
     private async Task<Result<Unit, string>> StartMonitorsAsync(CancellationToken cancellationToken)
+    {
+        var started = await StartHostAsync(cancellationToken);
+        return await started.BindAsync(_ => WarmupDockerAsync(cancellationToken));
+    }
+
+    private async Task<Result<Unit, string>> StartHostAsync(CancellationToken cancellationToken)
     {
         if (_lifetime.ApplicationStarted.IsCancellationRequested)
         {
             _logger.LogInformation("Host already started, monitoring services are running");
-        }
-        else
-        {
-            _logger.LogInformation("Starting monitoring services...");
-            await _host.StartAsync(cancellationToken);
-            _logger.LogInformation("All monitoring services started");
+            return new Result<Unit, string>.Success(Unit.Value);
         }
 
+        _logger.LogInformation("Starting monitoring services...");
+        try
+        {
+            await _host.StartAsync(cancellationToken);
+        }
+        catch (BrokerUnreachableException ex)
+        {
+            // The event consumer connects while the host starts (EventConsumer.StartAsync).
+            return new Result<Unit, string>.Failure($"RabbitMQ can't be reached: {ex.Message}");
+        }
+
+        _logger.LogInformation("All monitoring services started");
+        return new Result<Unit, string>.Success(Unit.Value);
+    }
+
+    private async Task<Result<Unit, string>> WarmupDockerAsync(CancellationToken cancellationToken)
+    {
         _logger.LogInformation("Warming up Docker API...");
         await _dockerMonitor.WarmupAsync(cancellationToken);
         _logger.LogInformation("Docker API warmup complete");
