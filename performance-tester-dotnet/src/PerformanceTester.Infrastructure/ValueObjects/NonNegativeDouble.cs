@@ -28,6 +28,7 @@ public record NonNegativeDouble : IComparable<NonNegativeDouble>
     protected static Result<T, string> Parse<T>(double value, string displayName, Func<double, T> factory)
         where T : NonNegativeDouble
     {
+        // Written this way so that NaN fails too, as it did before.
         if (!(value >= 0))
         {
             var message = string.Create(CultureInfo.InvariantCulture, $"{displayName} cannot be negative (got: {value})");
