@@ -1,8 +1,33 @@
-# Reference service: tech stack performance comparison
+<h1 align="center">Reference service: tech stack performance comparison</h1>
 
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+<p align="center">
+  The same small event-driven microservice, written 19 times in 6 languages, and benchmarked under identical load.
+</p>
 
-The same small microservice, written 19 times across 6 languages, frameworks and runtimes, and benchmarked under identical load. Each implementation uses its framework's defaults and idiomatic patterns, so the comparison shows how each stack performs out of the box, not how far it can be tuned.
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
+  <a href="https://github.com/JoanComasFdz/reference-service-techstack-comparison/actions/workflows/performance-tester-dotnet.yml"><img alt="performance-tester-dotnet build" src="https://github.com/JoanComasFdz/reference-service-techstack-comparison/actions/workflows/performance-tester-dotnet.yml/badge.svg?branch=main"></a>
+  <a href="#implementations"><img alt="19 implementations" src="https://img.shields.io/badge/implementations-19-informational"></a>
+  <a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/"><img alt="How the tester works" src="https://img.shields.io/badge/docs-how%20the%20tester%20works-8A63D2"></a>
+</p>
+
+Each implementation uses its framework's defaults and idiomatic patterns, so the comparison shows how each stack performs out of the box, not how far it can be tuned.
+
+```mermaid
+flowchart LR
+    tester["Performance tester"]
+    rabbit(["RabbitMQ"])
+    service["Reference service<br/>(one of 19)"]
+    db[("PostgreSQL")]
+    k6["k6<br/>(run by the tester)"]
+
+    tester -- "N × instrument.status.changed" --> rabbit
+    rabbit -- "prefetch 50" --> service
+    service -- "one INSERT<br/>per event" --> db
+    service -. "N × instrumentstatus.kpi.updated" .-> rabbit
+    rabbit -. "counted" .-> tester
+    k6 -- "GET /kpi" --> service
+```
 
 ## Quick start
 
@@ -12,9 +37,48 @@ With Docker running:
 ./run.sh
 ```
 
-It installs every toolchain (through [mise](https://mise.jdx.dev), see below), verifies the installation, then builds and benchmarks every service with 20,000 events, a 120-second API load test and GraalVM native executables, and writes a comparison of the results. Results go to `test-results-<timestamp>/`, the log to `logs/run-all-setup-test.log`.
+It installs every toolchain (through [mise](https://mise.jdx.dev)), verifies the installation, then builds and benchmarks every service with 20,000 events, a 120-second API load test and GraalVM native executables, and writes a comparison of the results. Results go to `test-results-<timestamp>/`, the log to `logs/run-all-setup-test.log`.
 
 `run.sh` and the setup scripts install tools and edit `~/.bashrc` / `~/.zshrc`. To benchmark with tools you already have, see [Running the benchmark](#running-the-benchmark).
+
+## Implementations
+
+| Language | Stack | Runtime | Port | Folder |
+|---|---|---|---|---|
+| <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Bun-f9f1e1?logo=bun&logoColor=black"> | Bun + Prisma | Bun executable | 8090 | [`bun`](implementations/bun/) |
+| <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 7 | JIT | 8110 | [`dotnet7`](implementations/dotnet7/) |
+| | .NET 8 | JIT / Native AOT | 8108 / 8109 | [`dotnet8`](implementations/dotnet8/), [`dotnet8aot`](implementations/dotnet8aot/) |
+| | .NET 9 | JIT / Native AOT | 8092 / 8093 | [`dotnet9`](implementations/dotnet9/), [`dotnet9aot`](implementations/dotnet9aot/) |
+| | .NET 10 | JIT / Native AOT | 8104 / 8105 | [`dotnet10`](implementations/dotnet10/), [`dotnet10aot`](implementations/dotnet10aot/) |
+| | .NET 11 | JIT / Native AOT | 8106 / 8107 | [`dotnet11`](implementations/dotnet11/), [`dotnet11aot`](implementations/dotnet11aot/) |
+| <img alt="Go" src="https://img.shields.io/badge/Go-00ADD8?logo=go&logoColor=white"> | Go + GORM | Native | 8094 | [`go`](implementations/go/) |
+| <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white"> | Java 21 Quarkus | GraalVM native | 8096 | [`java21quarkusgraal`](implementations/java21quarkusgraal/) |
+| | Java 21 Spring Boot | JVM / GraalVM native | 8097 / 8098 | [`java21springboot`](implementations/java21springboot/), [`java21springbootgraal`](implementations/java21springbootgraal/) |
+| | Java 25 Quarkus | GraalVM native | 8103 | [`java25quarkusgraal`](implementations/java25quarkusgraal/) |
+| | Java 25 Spring Boot | JVM / GraalVM native | 8101 / 8102 | [`java25springboot`](implementations/java25springboot/), [`java25springbootgraal`](implementations/java25springbootgraal/) |
+| <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white"> | Python + SQLAlchemy | CPython | 8099 | [`python`](implementations/python/) |
+| <img alt="Rust" src="https://img.shields.io/badge/Rust-B7410E?logo=rust&logoColor=white"> | Rust + Actix Web + SeaORM | Native | 8100 | [`rust`](implementations/rust/) |
+
+The .NET services use EF Core, except the Native AOT ones, which use raw SQL. The Java services use Hibernate. Shared event models live in `implementations/dotnet<v>.events`, `java21.events` and `java25.events`. Without `--native`, the GraalVM services run as JARs on the JVM.
+
+## Results
+
+No official results are published in [`results/`](results/) yet; [results/README.md](results/README.md) says how to run an official benchmark and submit one.
+
+A comparison is a Markdown report, `test-report-<timestamp>-summary.md`: the test machine, then six tables that rank every run (runtime, event throughput, API throughput, the service's CPU and memory, the machine's CPU and memory), with medals for the top three, and the best run on six measures. [The comparison](performance-tester-dotnet/src/PerformanceTester.Reporting/README.md#the-comparison) describes it in full.
+
+Each run also draws a chart of everything it sampled:
+
+<details>
+<summary>A run's chart: an example from the tester's test data, not a benchmark result</summary>
+
+<br>
+
+The .NET 9 service, 1,000 events and a 5-second API test, on a development machine under WSL2. Throughput, then CPU and memory of the service, RabbitMQ, PostgreSQL and the machine.
+
+<img alt="Chart of one test run: throughput, then CPU and memory of the service, RabbitMQ, PostgreSQL and the machine" src="performance-tester-dotnet/src/PerformanceTester.Reporting.IntegrationTests/ReferenceTestResults/test-report-20260122_114200-dotnet9referenceservice.chart.png" width="720">
+
+</details>
 
 ## Reference service specification
 
@@ -28,28 +92,6 @@ Each service:
 
 The rules every implementation follows to keep the comparison fair, and the allowed exceptions, are in [implementations/README.md](implementations/README.md).
 
-## Implementations
-
-| Stack | Runtime | Port | Folder |
-|---|---|---|---|
-| Bun + Prisma | Bun executable | 8090 | [`bun`](implementations/bun/) |
-| .NET 7 | JIT | 8110 | [`dotnet7`](implementations/dotnet7/) |
-| .NET 8 | JIT / Native AOT | 8108 / 8109 | [`dotnet8`](implementations/dotnet8/), [`dotnet8aot`](implementations/dotnet8aot/) |
-| .NET 9 | JIT / Native AOT | 8092 / 8093 | [`dotnet9`](implementations/dotnet9/), [`dotnet9aot`](implementations/dotnet9aot/) |
-| .NET 10 | JIT / Native AOT | 8104 / 8105 | [`dotnet10`](implementations/dotnet10/), [`dotnet10aot`](implementations/dotnet10aot/) |
-| .NET 11 | JIT / Native AOT | 8106 / 8107 | [`dotnet11`](implementations/dotnet11/), [`dotnet11aot`](implementations/dotnet11aot/) |
-| Go + GORM | Native | 8094 | [`go`](implementations/go/) |
-| Java 21 Quarkus | GraalVM native | 8096 | [`java21quarkusgraal`](implementations/java21quarkusgraal/) |
-| Java 21 Spring Boot | JVM | 8097 | [`java21springboot`](implementations/java21springboot/) |
-| Java 21 Spring Boot | GraalVM native | 8098 | [`java21springbootgraal`](implementations/java21springbootgraal/) |
-| Java 25 Quarkus | GraalVM native | 8103 | [`java25quarkusgraal`](implementations/java25quarkusgraal/) |
-| Java 25 Spring Boot | JVM | 8101 | [`java25springboot`](implementations/java25springboot/) |
-| Java 25 Spring Boot | GraalVM native | 8102 | [`java25springbootgraal`](implementations/java25springbootgraal/) |
-| Python + SQLAlchemy | CPython | 8099 | [`python`](implementations/python/) |
-| Rust + Actix Web + SeaORM | Native | 8100 | [`rust`](implementations/rust/) |
-
-The .NET services use EF Core, except the Native AOT ones, which use raw SQL. The Java services use Hibernate. Shared event models live in `implementations/dotnet<v>.events`, `java21.events` and `java25.events`. Without `--native`, the GraalVM services run as JARs on the JVM.
-
 ## What the benchmark measures
 
 The [performance tester](performance-tester-dotnet/README.md) runs each service through:
@@ -58,9 +100,29 @@ The [performance tester](performance-tester-dotnet/README.md) runs each service 
 2. **Event test:** publishes N events as fast as RabbitMQ accepts them and waits until the service has published N `instrumentstatus.kpi.updated` events back. Reports publish and consume throughput.
 3. **API test:** k6 calls `GET /kpi` for a set duration. Reports throughput, success rate and response times (average, p95, p99).
 
-Throughout, it samples the service process (CPU, memory, threads), the PostgreSQL and RabbitMQ containers, and the machine. Each run writes a JSON report, per-metric JSON files and a chart; `compare` turns a folder of runs into one Markdown table.
+Throughout, it samples the service process (CPU, memory, threads), the PostgreSQL and RabbitMQ containers, and the machine. Each run writes a JSON report, per-metric JSON files and a chart; `compare` turns a folder of runs into one Markdown comparison.
 
 It does not measure tuned production configurations, batching, caching, connection-pool tuning or horizontal scaling.
+
+### How the tester works
+
+Each part of the tester has an animated, interactive page: [all of them](https://joancomasfdz.github.io/reference-service-techstack-comparison/), or
+[Cli](https://joancomasfdz.github.io/reference-service-techstack-comparison/Cli/),
+[Orchestration](https://joancomasfdz.github.io/reference-service-techstack-comparison/Orchestration/),
+[Infrastructure](https://joancomasfdz.github.io/reference-service-techstack-comparison/Infrastructure/),
+[EventPublishing](https://joancomasfdz.github.io/reference-service-techstack-comparison/EventPublishing/),
+[EventConsuming](https://joancomasfdz.github.io/reference-service-techstack-comparison/EventConsuming/),
+[ApiLoadTesting](https://joancomasfdz.github.io/reference-service-techstack-comparison/ApiLoadTesting/),
+[ProcessMonitoring](https://joancomasfdz.github.io/reference-service-techstack-comparison/ProcessMonitoring/),
+[DockerMonitoring](https://joancomasfdz.github.io/reference-service-techstack-comparison/DockerMonitoring/),
+[SystemMonitoring](https://joancomasfdz.github.io/reference-service-techstack-comparison/SystemMonitoring/),
+[Reporting](https://joancomasfdz.github.io/reference-service-techstack-comparison/Reporting/).
+Orchestration's page follows one test from setup to report:
+
+<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/Orchestration/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="performance-tester-dotnet/src/PerformanceTester.Orchestration/how-it-works-preview-dark.webp">
+  <img alt="The big picture of Orchestration, from its how-it-works page" src="performance-tester-dotnet/src/PerformanceTester.Orchestration/how-it-works-preview-light.webp">
+</picture></a>
 
 ## Running the benchmark
 
@@ -80,25 +142,35 @@ To benchmark one running service, from `performance-tester-dotnet/`:
 dotnet run --project src/PerformanceTester.Cli -- test --port 8094 --database go_db --events 1000 --api-duration 30s
 ```
 
-For official, comparable results and how to submit them, see [results/README.md](results/README.md).
+Every option of `test` and `compare` is in [the CLI's README](performance-tester-dotnet/src/PerformanceTester.Cli/README.md). For official, comparable results and how to submit them, see [results/README.md](results/README.md).
 
-## Repository layout
+<details>
+<summary><b>Repository layout</b></summary>
+
+<br>
 
 | Path | What |
 |---|---|
 | `implementations/` | The services and their shared event libraries. |
 | `performance-tester-dotnet/` | The benchmark tool. |
 | `scripts/infrastructure/` | `docker-compose.yml` (PostgreSQL, RabbitMQ), `create-databases.sql`, and `setup/` (install, verify and uninstall the toolchains). |
-| `scripts/tools/` | `build/test-all-builds.sh`, `build/clean-binaries.sh`, `testing/run-all-tests.sh`. |
+| `scripts/tools/` | `build/test-all-builds.sh`, `build/clean-binaries.sh`, `testing/run-all-tests.sh`, and `docs/` (the how-it-works site and previews). |
 | `run.sh` | Setup, verification and the full benchmark in one command. |
 | `test.http` | Requests to every service's `GET /kpi`. |
 | `.devcontainer/` | A development container ([README](.devcontainer/README.md)). |
 
 The toolchains take several GB under `~/.local/share/mise`, and the built services (native images, Rust's `target/`) several more. `./scripts/tools/build/clean-binaries.sh` removes the build output.
 
-## Adding an implementation
+</details>
 
-Follow the [specification](#reference-service-specification) and [the rules](implementations/README.md), document any deviation in the service's README, give it an unused port, database and queue, and add it to `create-databases.sql`, `run-all-tests.sh`, `test-all-builds.sh`, `clean-binaries.sh` and the table above.
+<details>
+<summary><b>Adding an implementation</b></summary>
+
+<br>
+
+Follow the [specification](#reference-service-specification) and [the rules](implementations/README.md), document any deviation in the service's README, give it an unused port, database and queue, and add it to `create-databases.sql`, `run-all-tests.sh`, `test-all-builds.sh`, `clean-binaries.sh` and the [implementations table](#implementations).
+
+</details>
 
 ## License
 

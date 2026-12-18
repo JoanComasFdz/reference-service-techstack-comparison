@@ -6,7 +6,7 @@ How to run it, its options and its environment variables: [the CLI's README](src
 
 ## Projects
 
-Each slice is a project under `src/`, with a README and a `how-it-works.html` page.
+Each slice is a project under `src/`, with a README and a `how-it-works.html` page. The pages are [published together](https://joancomasfdz.github.io/reference-service-techstack-comparison/).
 
 | Project | Role |
 |---|---|

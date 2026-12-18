@@ -2,7 +2,12 @@
 
 Consumes the events the service under test publishes after processing each one (`instrumentstatus.kpi.updated`), counts them, and measures their throughput. The event test publishes N events and waits here until the service has processed all N.
 
-For an animated walkthrough of the tracking (with the inactivity timeout), the throughput window and the progress events, open [how-it-works.html](how-it-works.html) in a browser.
+<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/EventConsuming/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
+  <img alt="The big picture of EventConsuming, from its how-it-works page" src="how-it-works-preview-light.webp">
+</picture></a>
+
+[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/EventConsuming/) of the tracking (with the inactivity timeout), the throughput window and the progress events. Its source is [how-it-works.html](how-it-works.html).
 
 ## Usage
 

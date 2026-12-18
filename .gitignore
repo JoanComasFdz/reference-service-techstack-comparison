@@ -174,3 +174,6 @@ shell_config_backup_*/
 # Claude Code personal settings and instructions
 .claude/settings.local.json
 CLAUDE.local.md
+
+# GitHub Pages site built by scripts/tools/docs/build-pages-site.sh
+_site/

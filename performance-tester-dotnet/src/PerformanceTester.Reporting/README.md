@@ -2,7 +2,12 @@
 
 Turns a test run into files: the JSON report (a main file and six series of samples), the PNG chart, and a Markdown comparison of several runs. It also detects the machine the test ran on.
 
-For an animated walkthrough of the report files, the chart, the comparison and the system information, open [how-it-works.html](how-it-works.html) in a browser.
+<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/Reporting/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
+  <img alt="The big picture of Reporting, from its how-it-works page" src="how-it-works-preview-light.webp">
+</picture></a>
+
+[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/Reporting/) of the report files, the chart, the comparison and the system information. Its source is [how-it-works.html](how-it-works.html).
 
 ## Usage
 
