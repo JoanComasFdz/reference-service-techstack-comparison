@@ -384,7 +384,8 @@ public sealed class ConfigurableReferenceService(
                                 else
                                 {
                                     // Success response
-                                    await writer.WriteAsync("{\"deviceId\":\"TEST-DEVICE-001\",\"currentStatus\":\"RUNNING\",\"timestamp\":\"" + DateTimeOffset.UtcNow.ToString("o") + "\"}");
+                                    var timestamp = DateTimeOffset.UtcNow.ToString("o");
+                                    await writer.WriteAsync("{\"deviceId\":\"TEST-DEVICE-001\",\"currentStatus\":\"RUNNING\",\"timestamp\":\"" + timestamp + "\"}");
                                 }
                             }
                             else
@@ -614,12 +615,13 @@ public sealed class ConfigurableReferenceService(
                 DeliveryMode = DeliveryModes.Persistent
             };
 
+            var body = messageBytes.ToArray();
             await _outputChannel!.BasicPublishAsync(
                 exchange: _exchangeName,
                 routingKey: _outputRoutingKey,
                 mandatory: false,
                 basicProperties: properties,
-                body: messageBytes.ToArray(),
+                body: body,
                 cancellationToken: _cancellationTokenSource.Token);
 
             _output?.WriteLine($"    ✓ Published warmup event (ID: {cloudEvent.Id})");
@@ -653,12 +655,13 @@ public sealed class ConfigurableReferenceService(
                     DeliveryMode = DeliveryModes.Persistent
                 };
 
+                var body = messageBytes.ToArray();
                 await _outputChannel!.BasicPublishAsync(
                     exchange: _exchangeName,
                     routingKey: _outputRoutingKey,
                     mandatory: false,
                     basicProperties: properties,
-                    body: messageBytes.ToArray(),
+                    body: body,
                     cancellationToken: _cancellationTokenSource.Token);
 
                 _output?.WriteLine($"  ✓ Published KPI event {i + 1}/{_configuredEventCount} (ID: {cloudEvent.Id})");

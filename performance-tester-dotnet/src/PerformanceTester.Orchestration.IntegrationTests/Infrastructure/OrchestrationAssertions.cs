@@ -90,7 +90,8 @@ public static class OrchestrationAssertions
         params (TestPhase Phase, PhaseEvent Event)[] expected)
     {
         var received = assertingThat.InstanceToAssert.Received;
-        var events = string.Join(", ", TestRunProgressQueries.PhaseEvents(received).Select(e => $"{e.Phase}/{e.Event}"));
+        var phaseEvents = TestRunProgressQueries.PhaseEvents(received).Select(e => $"{e.Phase}/{e.Event}");
+        var events = string.Join(", ", phaseEvents);
         Assert.True(
             TestRunProgressQueries.ReportedInOrder(received, expected),
             $"Expected [{string.Join(", ", expected.Select(e => $"{e.Phase}/{e.Event}"))}] in order, but received: [{events}]");
@@ -105,7 +106,8 @@ public static class OrchestrationAssertions
         TestPhase phase)
     {
         var received = assertingThat.InstanceToAssert.Received;
-        Assert.Contains((phase, PhaseEvent.Failed), TestRunProgressQueries.PhaseEvents(received));
+        var phaseEvents = TestRunProgressQueries.PhaseEvents(received);
+        Assert.Contains((phase, PhaseEvent.Failed), phaseEvents);
         return assertingThat;
     }
 }
