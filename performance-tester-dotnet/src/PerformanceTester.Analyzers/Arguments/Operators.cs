@@ -45,6 +45,18 @@ internal static class Operators
     }
 
     /// <summary>
+    /// True when the argument belongs to a call made inside text for people: in an interpolation hole
+    /// (<c>$"…{string.Join(", ", names.Select(…))}"</c>) or an operand of a <c>+</c> that joins text.
+    /// </summary>
+    public static bool EncloseInText(ArgumentSyntax argument)
+    {
+        var enclosing = argument
+            .Ancestors()
+            .TakeWhile(node => node is not (StatementSyntax or MemberDeclarationSyntax));
+        return enclosing.Any(node => node is InterpolationSyntax || (node is BinaryExpressionSyntax binary && IsText(binary)));
+    }
+
+    /// <summary>
     /// Text for people: an interpolated string, or a <c>+</c> whose operands include a string literal or an
     /// interpolated string.
     /// </summary>

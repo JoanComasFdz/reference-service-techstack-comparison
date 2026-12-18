@@ -467,6 +467,37 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_CallArgumentsInsideInterpolation_Allows()
+    {
+        const string code = """
+            public static class Messages
+            {
+                public static void Show(IEnumerable<Observation> received)
+                {
+                    var text = $"received: {string.Join(", ", received.Select(observation => observation.GetType().Name))}";
+                    Calls.UseText($"names: {string.Join(", ", received.Select(observation => observation.Cpu))}");
+                    Calls.UseText(text);
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_NewGuidInsideInterpolationOutsideArgument_Reports()
+    {
+        const string code = """
+            public static class Folders
+            {
+                public static string Name() => $"results-{string.Concat({|#0:Guid.NewGuid()|})}";
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, ImpureValue);
+    }
+
+    [Fact]
     public async Task Analyze_CallsInStringConcatenation_Allows()
     {
         const string code = """
