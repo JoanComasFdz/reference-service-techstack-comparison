@@ -1,63 +1,44 @@
 using System.CommandLine;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using PerformanceTester.Cli.Commands;
+using PerformanceTester.Cli.Comparing;
 using PerformanceTester.Cli.Configuration;
-using PerformanceTester.Cli.Output;
+using PerformanceTester.Cli.Hosting;
+using PerformanceTester.Cli.Screen;
+using PerformanceTester.Cli.Testing;
 using PerformanceTester.Functional;
 using Serilog;
 
 namespace PerformanceTester.Cli;
 
 /// <summary>
-/// Loads the CLI's configuration (appsettings.json and environment variables), validated.
-/// </summary>
-internal delegate Result<AppConfiguration, string> LoadAppConfigurationDelegate();
-
-/// <summary>
-/// Builds and starts a generic host with only the services a command needs, runs the command's action against
-/// them, and stops the host. Returns the action's exit code.
-/// </summary>
-internal delegate Task<int> RunWithHostDelegate(
-    Action<IServiceCollection> addServices,
-    Func<IServiceProvider, CancellationToken, Task<int>> action,
-    CancellationToken cancellationToken);
-
-/// <summary>
-/// CLI entry point for performance testing tool.
+/// The CLI's entry point: <c>performance-tester test</c> and <c>performance-tester compare</c>.
 /// </summary>
 /// <remarks>
-/// A command validates its options and the configuration before any host starts, so a rejected input shows only
-/// its reason, and it registers only the services it uses: <c>compare</c> never touches RabbitMQ or PostgreSQL.
+/// Shell. Reads the configuration once, parses it (pure), builds the commands and lets System.CommandLine run the one
+/// typed. A command validates its options and the configuration before any host starts, so a rejected input shows
+/// only its reason, and it registers only the services it uses: <c>compare</c> never touches RabbitMQ or PostgreSQL.
+/// Help, version and parse errors never build a host.
 /// </remarks>
-public partial class Program
+public static class Program
 {
-    private const string ConsoleTemplate = "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}";
-
     public static async Task<int> Main(string[] args)
     {
-        // Configure Serilog early for startup logging
-        // Use progress-aware sink to coordinate with progress bar display
+        // One console for the whole process: the log's lines and the commands' lines go through it, so a test run's
+        // progress line stays at the bottom.
+        var screen = new ConsoleScreen();
+        var sink = new ProgressAwareConsoleSink(screen);
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Information()
-            .WriteTo.Sink(new ProgressAwareConsoleSink(ConsoleTemplate))
+            .WriteTo.Sink(sink)
             .CreateBootstrapLogger();
-
         try
         {
             Log.Information("Performance Tester starting...");
-
-            var configuration = BuildConfiguration();
-            var rootCommand = BuildRootCommand(configuration);
-
-            // Parse and invoke (help, version and parse errors never build the host)
-            return await rootCommand.Parse(args).InvokeAsync();
-        }
-        catch (Exception ex)
-        {
-            Log.Fatal(ex, "Application terminated unexpectedly");
-            return 1;
+            var configuration = ReadConfiguration();
+            var exitCode = await configuration.Match(
+                success => RunAsync(args, success.Value, screen),
+                failure => UnreadableAsync(failure.Error, screen));
+            return exitCode;
         }
         finally
         {
@@ -65,68 +46,55 @@ public partial class Program
         }
     }
 
-    private static RootCommand BuildRootCommand(IConfiguration configuration)
+    private static Task<int> RunAsync(string[] args, IConfiguration configuration, ConsoleScreen screen)
     {
+        var values = Values(configuration);
+        var appConfiguration = AppConfiguration.Parse(values);
+        var host = new CommandHost(configuration, screen);
+        var test = new TestCommand(host, screen, appConfiguration);
+        var compare = new CompareCommand(host, screen);
         var rootCommand = new RootCommand("Performance testing tool for microservice comparison");
-
-        RunWithHostDelegate runWithHost = (addServices, action, ct) => RunWithHostAsync(configuration, addServices, action, ct);
-
-        // Add test command
-        rootCommand.Subcommands.Add(TestCommand.Create(() => AppConfiguration.Load(configuration), runWithHost));
-
-        // Add compare command
-        rootCommand.Subcommands.Add(CompareCommand.Create(runWithHost));
-
-        return rootCommand;
+        rootCommand.Subcommands.Add(test);
+        rootCommand.Subcommands.Add(compare);
+        var parsed = rootCommand.Parse(args);
+        return parsed.InvokeAsync();
     }
 
     /// <summary>
     /// The CLI's configuration, by increasing precedence: environment variables without prefix (e.g.
-    /// <c>RABBITMQ_HOST</c>, shared with the reference services), appsettings.json next to the executable (logging,
-    /// connection string defaults), and <c>PERFTEST_</c> environment variables (e.g. <c>PERFTEST_RABBITMQ_HOST</c>).
+    /// <c>RABBITMQ_HOST</c>, shared with the reference services), appsettings.json next to the executable (logging),
+    /// and <c>PERFTEST_</c> environment variables (e.g. <c>PERFTEST_RABBITMQ_HOST</c>). An appsettings.json that isn't
+    /// valid JSON is a failure, with the reason.
     /// </summary>
-    private static IConfiguration BuildConfiguration() =>
-        new ConfigurationBuilder()
-            .AddEnvironmentVariables()
-            .SetBasePath(AppContext.BaseDirectory)
-            .AddJsonFile("appsettings.json", optional: true)
-            .AddEnvironmentVariables("PERFTEST_")
-            .Build();
-
-    /// <summary>
-    /// Builds and starts the generic host, runs a command action against its services,
-    /// then stops the host. Replaces the retired System.CommandLine.Hosting <c>UseHost</c>.
-    /// </summary>
-    private static async Task<int> RunWithHostAsync(
-        IConfiguration configuration,
-        Action<IServiceCollection> addServices,
-        Func<IServiceProvider, CancellationToken, Task<int>> action,
-        CancellationToken cancellationToken)
+    private static Result<IConfiguration, string> ReadConfiguration()
     {
-        using var host = Host.CreateDefaultBuilder()
-            .ConfigureAppConfiguration(config => config.AddConfiguration(configuration))
-            .UseSerilog((context, services, loggerConfig) =>
-            {
-                // File sink is configured in appsettings.json
-                // Console uses our progress-aware sink to coordinate with progress bar
-                loggerConfig
-                    .ReadFrom.Configuration(context.Configuration)
-                    .WriteTo.Sink(new ProgressAwareConsoleSink(ConsoleTemplate))
-                    .Enrich.FromLogContext()
-                    .Enrich.WithMachineName()
-                    .Enrich.WithThreadId();
-            })
-            .ConfigureServices(addServices)
-            .Build();
-
-        await host.StartAsync(cancellationToken);
         try
         {
-            return await action(host.Services, cancellationToken);
+            IConfiguration configuration = new ConfigurationBuilder()
+                .AddEnvironmentVariables()
+                .SetBasePath(AppContext.BaseDirectory)
+                .AddJsonFile("appsettings.json", optional: true)
+                .AddEnvironmentVariables("PERFTEST_")
+                .Build();
+            return new Result<IConfiguration, string>.Success(configuration);
         }
-        finally
+        catch (InvalidDataException ex)
         {
-            await host.StopAsync(CancellationToken.None);
+            return new Result<IConfiguration, string>.Failure(ex.Message);
         }
+    }
+
+    /// <summary>Every value the configuration has, by key, ignoring case as configuration keys do.</summary>
+    private static IReadOnlyDictionary<string, string> Values(IConfiguration configuration) =>
+        configuration.AsEnumerable()
+            .Where(pair => pair.Value is not null)
+            .ToDictionary(pair => pair.Key, pair => pair.Value!, StringComparer.OrdinalIgnoreCase);
+
+    private static Task<int> UnreadableAsync(string reason, ConsoleScreen screen)
+    {
+        var ending = TestOutput.Rejected($"Configuration error: {reason}");
+        screen.Print(ending.Lines);
+        var exitCode = (int)ending.ExitCode;
+        return Task.FromResult(exitCode);
     }
 }

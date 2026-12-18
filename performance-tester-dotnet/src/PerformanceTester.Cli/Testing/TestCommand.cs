@@ -1,263 +1,199 @@
 using System.CommandLine;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using PerformanceTester.Cli.Output;
-using PerformanceTester.DockerMonitoring.ValueObjects;
+using PerformanceTester.Cli.Configuration;
+using PerformanceTester.Cli.Ending;
+using PerformanceTester.Cli.Hosting;
+using PerformanceTester.Cli.Screen;
 using PerformanceTester.Functional;
-using PerformanceTester.Infrastructure.ValueObjects;
-using PerformanceTester.Orchestration;
-using PerformanceTester.Orchestration.ValueObjects;
-using PerformanceTester.Reporting.ValueObjects;
+using PerformanceTester.Infrastructure.Text;
 
-namespace PerformanceTester.Cli.Commands;
+namespace PerformanceTester.Cli.Testing;
 
 /// <summary>
-/// The 'test' command runs a complete performance test against a service.
+/// The <c>test</c> command: runs a complete performance test against a service.
 /// </summary>
-public static class TestCommand
+/// <remarks>
+/// Shell: gathers the options, parses them with the configuration (<see cref="TestOptions.Parse"/>, pure), then either
+/// shows why they were rejected or runs the test in a host built for it. Everything is validated before a host starts,
+/// so a rejected input shows only its reason.
+/// </remarks>
+internal sealed class TestCommand : Command
 {
-    internal static Command Create(LoadAppConfigurationDelegate loadConfiguration, RunWithHostDelegate runWithHost)
+    private readonly System.CommandLine.Option<int> _events = new("--events", "-e")
     {
-        var eventsOption = new System.CommandLine.Option<int>("--events", "-e")
-        {
-            DefaultValueFactory = _ => 10000,
-            Description = "Number of events to publish and consume (non-negative)"
-        };
+        DefaultValueFactory = _ => 10000,
+        Description = "Number of events to publish and consume (non-negative)"
+    };
 
-        var apiDurationOption = new System.CommandLine.Option<string>("--api-duration", "-d")
-        {
-            DefaultValueFactory = _ => "30s",
-            Description = "API load test duration (e.g., 30s, 5m, 2h)"
-        };
+    private readonly System.CommandLine.Option<string> _apiDuration = new("--api-duration", "-d")
+    {
+        DefaultValueFactory = _ => "30s",
+        Description = "API load test duration (e.g., 30s, 5m, 2h)"
+    };
 
-        var apiWorkersOption = new System.CommandLine.Option<int>("--api-workers", "-w")
-        {
-            DefaultValueFactory = _ => 1,
-            Description = "Concurrent virtual users for k6 (1-1000)"
-        };
+    private readonly System.CommandLine.Option<int> _apiWorkers = new("--api-workers", "-w")
+    {
+        DefaultValueFactory = _ => 1,
+        Description = "Concurrent virtual users for k6 (1-1000)"
+    };
 
-        var portOption = new System.CommandLine.Option<int>("--port", "-p")
-        {
-            DefaultValueFactory = _ => 8080,
-            Description = "Service port to test (1-65535)"
-        };
+    private readonly System.CommandLine.Option<int> _port = new("--port", "-p")
+    {
+        DefaultValueFactory = _ => 8080,
+        Description = "Service port to test (1-65535)"
+    };
 
-        var databaseOption = new System.CommandLine.Option<string>("--database", "-b")
-        {
-            DefaultValueFactory = _ => "defaultdb",
-            Description = "PostgreSQL database name for the service"
-        };
+    private readonly System.CommandLine.Option<string> _database = new("--database", "-b")
+    {
+        DefaultValueFactory = _ => "defaultdb",
+        Description = "PostgreSQL database name for the service"
+    };
 
-        var resultsFolderOption = new System.CommandLine.Option<string>("--results-folder", "-r")
-        {
-            DefaultValueFactory = _ => "./test-results",
-            Description = "Directory for test results"
-        };
+    private readonly System.CommandLine.Option<string> _resultsFolder = new("--results-folder", "-r")
+    {
+        DefaultValueFactory = _ => "./test-results",
+        Description = "Directory for test results"
+    };
 
-        var warmupEventsOption = new System.CommandLine.Option<int>("--warmup-events")
-        {
-            DefaultValueFactory = _ => 200,
-            Description = "Events for warmup phase (0-10000)"
-        };
+    private readonly System.CommandLine.Option<int> _warmupEvents = new("--warmup-events")
+    {
+        DefaultValueFactory = _ => 200,
+        Description = "Events for warmup phase (0-10000)"
+    };
 
-        var warmupApiCallsOption = new System.CommandLine.Option<int>("--warmup-api-calls")
-        {
-            DefaultValueFactory = _ => 10,
-            Description = "API calls during warmup (0-1000)"
-        };
+    private readonly System.CommandLine.Option<int> _warmupApiCalls = new("--warmup-api-calls")
+    {
+        DefaultValueFactory = _ => 10,
+        Description = "API calls during warmup (0-1000)"
+    };
 
-        var inactivityTimeoutOption = new System.CommandLine.Option<string>("--inactivity-timeout")
-        {
-            DefaultValueFactory = _ => "120s",
-            Description = "Consumer inactivity timeout (e.g., 120s, 2m)"
-        };
+    private readonly System.CommandLine.Option<string> _inactivityTimeout = new("--inactivity-timeout")
+    {
+        DefaultValueFactory = _ => "120s",
+        Description = "Consumer inactivity timeout (e.g., 120s, 2m)"
+    };
 
-        var warmupInactivityTimeoutOption = new System.CommandLine.Option<string>("--warmup-inactivity-timeout")
-        {
-            DefaultValueFactory = _ => "30s",
-            Description = "Warmup consumer inactivity timeout (e.g., 30s, 1m)"
-        };
+    private readonly System.CommandLine.Option<string> _warmupInactivityTimeout = new("--warmup-inactivity-timeout")
+    {
+        DefaultValueFactory = _ => "30s",
+        Description = "Warmup consumer inactivity timeout (e.g., 30s, 1m)"
+    };
 
-        // No default of their own: without them, the environment's containers (PERFTEST_RABBITMQ_CONTAINER, ...).
-        var rabbitMqContainerOption = new System.CommandLine.Option<string>("--rabbitmq-container")
-        {
-            Description = "RabbitMQ Docker container name [default: $PERFTEST_RABBITMQ_CONTAINER, else performancetest-rabbitmq]"
-        };
+    // No default of their own: without them, the configuration's containers (PERFTEST_RABBITMQ_CONTAINER, ...).
+    private readonly System.CommandLine.Option<string> _rabbitMqContainer = new("--rabbitmq-container")
+    {
+        Description = "RabbitMQ Docker container name [default: $PERFTEST_RABBITMQ_CONTAINER, else performancetest-rabbitmq]"
+    };
 
-        var postgresContainerOption = new System.CommandLine.Option<string>("--postgres-container")
-        {
-            Description = "PostgreSQL Docker container name [default: $PERFTEST_POSTGRES_CONTAINER, else performancetest-postgres]"
-        };
+    private readonly System.CommandLine.Option<string> _postgresContainer = new("--postgres-container")
+    {
+        Description = "PostgreSQL Docker container name [default: $PERFTEST_POSTGRES_CONTAINER, else performancetest-postgres]"
+    };
 
-        var maxConsecutiveApiFailuresOption = new System.CommandLine.Option<int>("--max-api-failures")
-        {
-            DefaultValueFactory = _ => 3,
-            Description = "Maximum consecutive API failures before aborting (0 = disabled)"
-        };
+    private readonly System.CommandLine.Option<int> _maxApiFailures = new("--max-api-failures")
+    {
+        DefaultValueFactory = _ => 3,
+        Description = "Maximum consecutive API failures before aborting (0 = disabled)"
+    };
 
-        var command = new Command("test", "Run performance test against a service")
-        {
-            eventsOption,
-            apiDurationOption,
-            apiWorkersOption,
-            portOption,
-            databaseOption,
-            resultsFolderOption,
-            warmupEventsOption,
-            warmupApiCallsOption,
-            inactivityTimeoutOption,
-            warmupInactivityTimeoutOption,
-            rabbitMqContainerOption,
-            postgresContainerOption,
-            maxConsecutiveApiFailuresOption
-        };
+    private readonly CommandHost _host;
+    private readonly ConsoleScreen _screen;
+    private readonly Result<AppConfiguration, string> _configuration;
 
-        command.SetAction((parseResult, cancellationToken) =>
-        {
-            var consoleWriter = new ConsoleWriter();
-
-            // Everything is validated before a host starts: a rejected input shows only its reason.
-            var appConfigResult = loadConfiguration();
-            if (appConfigResult.IsFailure)
-            {
-                consoleWriter.WriteError($"Configuration error: {appConfigResult.FailureError}");
-                return Task.FromResult(1);
-            }
-
-            var appConfig = appConfigResult.SuccessValue;
-
-            // Parse and validate all CLI options into value objects (first failure short-circuits)
-            var configResult =
-                from EventCount in EventCount.Create(parseResult.GetValue(eventsOption))
-                from ApiWorkers in WorkerCount.Parse(parseResult.GetValue(apiWorkersOption))
-                from ApiDuration in ApiDuration.Parse(parseResult.GetValue(apiDurationOption)!)
-                from ServicePort in Port.Create(parseResult.GetValue(portOption))
-                from WarmupEvents in WarmupEventsCount.Parse(parseResult.GetValue(warmupEventsOption))
-                from WarmupApiCalls in WarmupApiCallsCount.Parse(parseResult.GetValue(warmupApiCallsOption))
-                from DatabaseName in DatabaseName.Create(parseResult.GetValue(databaseOption)!)
-                from InactivityTimeout in InactivityTimeout.Parse(parseResult.GetValue(inactivityTimeoutOption)!)
-                from WarmupInactivityTimeout in InactivityTimeout.Parse(parseResult.GetValue(warmupInactivityTimeoutOption)!)
-                from ResultsFolder in ResultsOutputFolder.Create(parseResult.GetValue(resultsFolderOption)!)
-                from RabbitMqContainer in parseResult.GetValue(rabbitMqContainerOption) is { } rabbitMqContainer
-                    ? RabbitMqContainerName.Parse(rabbitMqContainer)
-                    : new Result<RabbitMqContainerName, string>.Success(appConfig.RabbitMqContainerName)
-                from PostgresContainer in parseResult.GetValue(postgresContainerOption) is { } postgresContainer
-                    ? PostgresContainerName.Parse(postgresContainer)
-                    : new Result<PostgresContainerName, string>.Success(appConfig.PostgresContainerName)
-                from MaxConsecutiveApiFailures in MaxConsecutiveFailures.Parse(parseResult.GetValue(maxConsecutiveApiFailuresOption))
-                select new TestConfiguration(
-                    EventCount,
-                    ApiDuration,
-                    ApiWorkers,
-                    ServicePort,
-                    WarmupEvents,
-                    WarmupApiCalls,
-                    DatabaseName,
-                    ResultsFolder,
-                    RabbitMqContainer,
-                    PostgresContainer,
-                    InactivityTimeout,
-                    WarmupInactivityTimeout,
-                    MaxConsecutiveApiFailures);
-
-            if (configResult.IsFailure)
-            {
-                consoleWriter.WriteError(configResult.FailureError);
-                return Task.FromResult(1);
-            }
-
-            var config = configResult.SuccessValue;
-
-            return runWithHost(
-                services =>
-                {
-                    // The containers the options chose are the ones monitored AND the ones reported.
-                    services.AddOrchestration(
-                        postgresConnectionString: appConfig.PostgresConnectionString,
-                        rabbitMqConnectionString: appConfig.RabbitMqConnectionString,
-                        rabbitMqContainerName: config.RabbitMqContainerName,
-                        postgresContainerName: config.PostgresContainerName);
-                    services.AddSingleton<ProgressReporter>();
-                },
-                (services, ct) => ExecuteAsync(
-                    config,
-                    services.GetRequiredService<ILogger<Program>>(),
-                    consoleWriter,
-                    services.GetRequiredService<ProgressReporter>(),
-                    services,
-                    ct),
-                cancellationToken);
-        });
-
-        return command;
+    /// <param name="configuration">The configuration, parsed once when the CLI starts: it is fixed for the process.</param>
+    public TestCommand(CommandHost host, ConsoleScreen screen, Result<AppConfiguration, string> configuration)
+        : base("test", "Run performance test against a service")
+    {
+        _host = host;
+        _screen = screen;
+        _configuration = configuration;
+        Options.Add(_events);
+        Options.Add(_apiDuration);
+        Options.Add(_apiWorkers);
+        Options.Add(_port);
+        Options.Add(_database);
+        Options.Add(_resultsFolder);
+        Options.Add(_warmupEvents);
+        Options.Add(_warmupApiCalls);
+        Options.Add(_inactivityTimeout);
+        Options.Add(_warmupInactivityTimeout);
+        Options.Add(_rabbitMqContainer);
+        Options.Add(_postgresContainer);
+        Options.Add(_maxApiFailures);
+        SetAction(RunAsync);
     }
 
-    private static async Task<int> ExecuteAsync(
-        TestConfiguration config,
-        ILogger<Program> logger,
-        ConsoleWriter consoleWriter,
-        ProgressReporter progressReporter,
-        IServiceProvider services,
-        CancellationToken cancellationToken)
+    private async Task<int> RunAsync(ParseResult parseResult, CancellationToken cancellationToken)
     {
-        try
-        {
-            // Display configuration
-            consoleWriter.WriteHeader("Performance Test Configuration");
-            consoleWriter.WriteConfigTable(config);
-            consoleWriter.WriteLine();
-            consoleWriter.WriteHeader("Running Performance Test");
-            progressReporter.Initialize();
-
-            var progressAdapter = new OrchestratorProgressAdapter(
-                progressReporter,
-                config.EventCount,
-                config.ApiDuration);
-            var orchestrator = services.GetRequiredService<Orchestrator>();
-            var result = await orchestrator.RunAsync(config, progressAdapter.Report, cancellationToken);
-            return result.Match(
-                success: s =>
-                {
-                    progressReporter.Complete();
-                    consoleWriter.WriteLine();
-                    consoleWriter.WriteHeader("Test Results");
-                    consoleWriter.WriteResultsTable(s.Value);
-                    consoleWriter.WriteLine();
-                    if (s.Value.Results.Phase3Api.WasAborted)
-                    {
-                        // The run still completes (its reports record the abort), but its API numbers are partial.
-                        consoleWriter.WriteWarning(
-                            $"API load test aborted after {config.MaxConsecutiveApiFailures.Value} consecutive failed requests");
-                    }
-
-                    consoleWriter.WriteSuccess($"Reports saved to: {config.ResultsFolder.Value}");
-                    return 0;
-                },
-                failure: f =>
-                {
-                    progressReporter.SetPhaseStatus(PhaseStatus.Failed, message: f.Error.Message);
-                    progressReporter.Complete();
-                    consoleWriter.WriteError($"{f.Error.Phase} failed: {f.Error.Message}");
-                    logger.LogError("Test failed in {Phase}: {Message}", f.Error.Phase, f.Error.Message);
-                    return 3;
-                });
-        }
-        catch (OperationCanceledException)
-        {
-            progressReporter.SetPhaseStatus(PhaseStatus.Cancelled);
-            progressReporter.Complete();
-            consoleWriter.WriteWarning("Test cancelled by user");
-            return 130; // Standard exit code for SIGINT
-        }
-        catch (Exception ex)
-        {
-            progressReporter.SetPhaseStatus(PhaseStatus.Failed, message: ex.Message);
-            progressReporter.Complete();
-            consoleWriter.WriteError($"Unexpected error: {ex.Message}");
-            logger.LogError(ex, "Unexpected error: {Message}", ex.Message);
-            return 1;
-        }
+        var typed = Gather(parseResult);
+        var request = TestOptions.Parse(_configuration, typed);
+        var exitCode = await request.Match(
+            success => RunTestAsync(success.Value, cancellationToken),
+            failure => RejectedAsync(failure.Error));
+        return (int)exitCode;
     }
 
+    /// <summary>The options' values; text comes from outside, so it is cleaned here, where it enters.</summary>
+    private TestOptionValues Gather(ParseResult parseResult)
+    {
+        var events = parseResult.GetValue(_events);
+        var apiDuration = Text(parseResult, _apiDuration);
+        var apiWorkers = parseResult.GetValue(_apiWorkers);
+        var port = parseResult.GetValue(_port);
+        var database = Text(parseResult, _database);
+        var resultsFolder = Text(parseResult, _resultsFolder);
+        var warmupEvents = parseResult.GetValue(_warmupEvents);
+        var warmupApiCalls = parseResult.GetValue(_warmupApiCalls);
+        var inactivityTimeout = Text(parseResult, _inactivityTimeout);
+        var warmupInactivityTimeout = Text(parseResult, _warmupInactivityTimeout);
+        var rabbitMqContainer = OptionalText(parseResult, _rabbitMqContainer);
+        var postgresContainer = OptionalText(parseResult, _postgresContainer);
+        var maxApiFailures = parseResult.GetValue(_maxApiFailures);
+        return new TestOptionValues(
+            events,
+            apiDuration,
+            apiWorkers,
+            port,
+            database,
+            resultsFolder,
+            warmupEvents,
+            warmupApiCalls,
+            inactivityTimeout,
+            warmupInactivityTimeout,
+            rabbitMqContainer,
+            postgresContainer,
+            maxApiFailures);
+    }
+
+    // An option with a default always has a value.
+    private static string Text(ParseResult parseResult, System.CommandLine.Option<string> option)
+    {
+        var value = parseResult.GetValue(option)!;
+        return ControlCharacters.Clean(value);
+    }
+
+    // System.CommandLine gives null for an option without a default that wasn't typed.
+    private static Functional.Option<string> OptionalText(ParseResult parseResult, System.CommandLine.Option<string> option)
+    {
+        var value = parseResult.GetValue(option);
+        if (value is null)
+        {
+            return new Functional.Option<string>.None();
+        }
+
+        var cleaned = ControlCharacters.Clean(value);
+        return new Functional.Option<string>.Some(cleaned);
+    }
+
+    private Task<ExitCode> RunTestAsync(TestRequest request, CancellationToken cancellationToken) =>
+        _host.RunAsync<TestRunner>(
+            services => services.AddTestRunner(request),
+            runner => runner.RunAsync(request.Test, cancellationToken),
+            cancellationToken);
+
+    private Task<ExitCode> RejectedAsync(string reason)
+    {
+        var ending = TestOutput.Rejected(reason);
+        _screen.Print(ending.Lines);
+        return Task.FromResult(ending.ExitCode);
+    }
 }
-

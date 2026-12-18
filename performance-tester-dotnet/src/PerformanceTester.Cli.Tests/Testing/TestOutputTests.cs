@@ -1,0 +1,126 @@
+using PerformanceTester.Cli.Ending;
+using PerformanceTester.Cli.Testing;
+using PerformanceTester.Orchestration;
+
+namespace PerformanceTester.Cli.Tests.Testing;
+
+public sealed class TestOutputTests
+{
+    private static readonly TestConfiguration Config = Settings.Test(Settings.Defaults);
+
+    [Fact]
+    public void Configuration_ShouldShowTheSettingsInTheInvariantCulture()
+    {
+        IReadOnlyList<string> expected =
+        [
+            "",
+            "{Cyan:=== Performance Test Configuration ===}",
+            "{DarkGray:  Events              }10,000",
+            "{DarkGray:  API Duration        }30s",
+            "{DarkGray:  API Workers         }1",
+            "{DarkGray:  Port                }8080",
+            "{DarkGray:  Database            }defaultdb",
+            "{DarkGray:  Results Folder      }./test-results",
+            "{DarkGray:  Warmup Events       }200",
+            "{DarkGray:  Warmup API Calls    }10",
+            "{DarkGray:  Inactivity Timeout  }2m",
+            "",
+            "",
+            "{Cyan:=== Running Performance Test ===}",
+        ];
+
+        var lines = Cultures.Under(Cultures.German, () => TestOutput.Configuration(Config));
+        var shown = Shown.Texts(lines);
+        Assert.Equal(expected, shown);
+    }
+
+    [Fact]
+    public void Ending_WhenTheRunIsMeasured_ShouldShowTheResultsAndWhereTheReportsAre()
+    {
+        var report = Reports.Measured();
+        var measured = new TestOutcome.Measured(report);
+        IReadOnlyList<string> expected =
+        [
+            "",
+            "",
+            "{Cyan:=== Test Results ===}",
+            "{DarkGray:  Service             }goReferenceService",
+            "{DarkGray:  Process ID          }4242",
+            "{DarkGray:  Total Duration      }41.2s",
+            "",
+            "{DarkGray:  Publish Throughput  }5262.7 events/sec",
+            "{DarkGray:  Consume Throughput  }2519.4 events/sec",
+            "",
+            "{DarkGray:  API Throughput      }400.0 req/sec",
+            "{DarkGray:  Total Requests      }12,000",
+            "{DarkGray:  Success Rate        }100.0%",
+            "",
+            "{DarkGray:  Peak CPU            }20.5%",
+            "{DarkGray:  Peak Memory         }41.3 MB",
+            "{DarkGray:  Avg Threads         }10",
+            "",
+            "{Green:[OK] Reports saved to: ./test-results}",
+        ];
+
+        var ending = Cultures.Under(Cultures.German, () => TestOutput.Ending(measured, Config));
+        var shown = Shown.Texts(ending.Lines);
+        Assert.Equal(expected, shown);
+        Assert.Equal(ExitCode.Success, ending.ExitCode);
+    }
+
+    [Fact]
+    public void Ending_WhenTheApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAre()
+    {
+        var api = Reports.Api with { WasAborted = true };
+        var measuredReport = Reports.Measured();
+        var results = measuredReport.Results with { Phase3Api = api };
+        var report = measuredReport with { Results = results };
+        var measured = new TestOutcome.Measured(report);
+        IReadOnlyList<string> expected =
+        [
+            "{Yellow:[WARN] API load test aborted after 3 consecutive failed requests}",
+            "{Green:[OK] Reports saved to: ./test-results}",
+        ];
+
+        var ending = TestOutput.Ending(measured, Config);
+        var shown = Shown.Texts(ending.Lines).TakeLast(2);
+        Assert.Equal(expected, shown);
+        Assert.Equal(ExitCode.Success, ending.ExitCode);
+    }
+
+    [Fact]
+    public void Ending_WhenAPhaseFailed_ShouldNameThePhaseAndExitWith3()
+    {
+        var error = new TestRunError(TestPhase.Setup, "No service found on port 8080 within 00:00:30");
+        var failed = new TestOutcome.Failed(error);
+        IReadOnlyList<string> expected = ["{Red:[ERROR] Setup failed: No service found on port 8080 within 00:00:30}"];
+
+        var ending = TestOutput.Ending(failed, Config);
+        var shown = Shown.Texts(ending.Lines);
+        Assert.Equal(expected, shown);
+        Assert.Equal(ExitCode.TestFailed, ending.ExitCode);
+    }
+
+    [Fact]
+    public void Ending_WhenCancelled_ShouldWarnAndExitWith130()
+    {
+        var cancelled = new TestOutcome.Cancelled();
+        IReadOnlyList<string> expected = ["{Yellow:[WARN] Test cancelled by user}"];
+
+        var ending = TestOutput.Ending(cancelled, Config);
+        var shown = Shown.Texts(ending.Lines);
+        Assert.Equal(expected, shown);
+        Assert.Equal(ExitCode.Cancelled, ending.ExitCode);
+    }
+
+    [Fact]
+    public void Rejected_ShouldShowTheReasonAndExitWith1()
+    {
+        IReadOnlyList<string> expected = ["{Red:[ERROR] Event count cannot be negative (got: -5)}"];
+
+        var ending = TestOutput.Rejected("Event count cannot be negative (got: -5)");
+        var shown = Shown.Texts(ending.Lines);
+        Assert.Equal(expected, shown);
+        Assert.Equal(ExitCode.Error, ending.ExitCode);
+    }
+}

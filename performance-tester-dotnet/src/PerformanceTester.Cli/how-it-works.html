@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the CLI works</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1f2328; --muted: #5f6670; --line: #d9d6cf;
+    --shell: #3b6fd8; --shell-bg: #e8effc;
+    --pure: #1f9d6b; --pure-bg: #e3f5ec;
+    --data: #b7791f; --data-bg: #fbf0dc;
+    --os: #7a5bd1; --os-bg: #efeafb;
+    --bad: #c8463d; --bad-bg: #fbe6e4;
+    --code-bg: #f3f1ec;
+    --term-bg: #1b1e23; --term-ink: #e6e3dc; --term-muted: #8b929b;
+    --t-green: #5cc99b; --t-yellow: #e0c058; --t-red: #ef7d74; --t-cyan: #6fd3e6; --t-gray: #8b929b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1d2024; --ink: #e6e3dc; --muted: #a2a7ae; --line: #34383e;
+      --shell: #7fa6f2; --shell-bg: #1f2b44;
+      --pure: #5cc99b; --pure-bg: #183327;
+      --data: #e0aa58; --data-bg: #3a2c15;
+      --os: #b19cf0; --os-bg: #2b2442;
+      --bad: #ef7d74; --bad-bg: #42201d;
+      --code-bg: #262a2f;
+      --term-bg: #0e1013;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; line-height: 1.2; }
+  h2 { font-size: 1.35rem; margin: 48px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  p, li { max-width: 72ch; }
+  p { margin: 8px 0; }
+  .lede { color: var(--muted); font-size: 1.05rem; }
+  code { font: 0.88em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg);
+    padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0; font-size: 0.9rem; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; display: inline-block; flex: none; }
+  .sw.shell { background: var(--shell-bg); border-color: var(--shell); }
+  .sw.pure { background: var(--pure-bg); border-color: var(--pure); }
+  .sw.data { background: var(--data-bg); border-color: var(--data); }
+  .sw.os { background: var(--os-bg); border-color: var(--os); }
+  button, select, input { font: inherit; font-size: 0.92rem; }
+  button { padding: 6px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button:hover:not(:disabled) { border-color: var(--shell); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--shell); border-color: var(--shell); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
+  select, input[type=text] { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .hint { color: var(--muted); font-size: 0.88rem; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { fill: var(--ink); font: 12.5px system-ui, sans-serif; }
+  svg .small { font-size: 10.5px; fill: var(--muted); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .box-shell { fill: var(--shell-bg); stroke: var(--shell); stroke-width: 2; }
+  .box-pure { fill: var(--pure-bg); stroke: var(--pure); stroke-width: 2; }
+  .box-data { fill: var(--data-bg); stroke: var(--data); stroke-width: 2; }
+  .box-os { fill: var(--os-bg); stroke: var(--os); stroke-width: 2; }
+  .node.lit rect { stroke-width: 4; }
+  .edge { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+  .edge.lit { stroke: var(--shell); stroke-width: 3; }
+  .arrowhead { fill: var(--muted); }
+  .dot { fill: var(--shell); }
+  .caption { min-height: 3.2em; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--code-bg); font-size: 0.93rem; }
+  .diagram-wrap { max-width: 520px; margin: 0 auto; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .terminal { background: var(--term-bg); color: var(--term-ink); border-radius: 8px; padding: 10px 12px;
+    font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; min-height: 120px; }
+  .terminal div { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5em; }
+  .terminal .new { animation: appear 0.6s ease-out; }
+  .terminal .progress { background: rgba(127, 166, 242, 0.16); }
+  .terminal .erased { text-decoration: line-through; opacity: 0.45; }
+  .t-green { color: var(--t-green); } .t-yellow { color: var(--t-yellow); } .t-red { color: var(--t-red); }
+  .t-cyan { color: var(--t-cyan); } .t-gray { color: var(--t-gray); } .t-muted { color: var(--term-muted); }
+  @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .state rect { transition: stroke-width .3s, opacity .3s; }
+  .state.dim { opacity: 0.6; }
+  .state.on rect { stroke-width: 4; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  .pill { display: inline-block; padding: 0 7px; border-radius: 10px; font-size: 0.8rem; border: 1.5px solid; }
+  .pill.shell { color: var(--shell); border-color: var(--shell); }
+  .pill.pure { color: var(--pure); border-color: var(--pure); }
+  .pill.data { color: var(--data); border-color: var(--data); }
+  .step-list { font-size: 0.9rem; margin: 8px 0 0; padding-left: 20px; }
+  .step-list li.on { font-weight: 600; color: var(--shell); }
+  .actions { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--code-bg); border-radius: 8px;
+    padding: 8px 10px; min-height: 4.5em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cmdline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .cmdline input { flex: 1 1 260px; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .sandwich { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 700px) { .sandwich { grid-template-columns: minmax(0, 1fr); } }
+  .sandwich > div { border: 2px solid; border-radius: 8px; padding: 10px 12px; font-size: 0.92rem; }
+  .sandwich .gather { border-color: var(--shell); background: var(--shell-bg); }
+  .sandwich .decide { border-color: var(--pure); background: var(--pure-bg); }
+  .sandwich .act { border-color: var(--shell); background: var(--shell-bg); }
+  .sandwich h3 { margin-top: 0; }
+  .sandwich ul { margin: 0; padding-left: 18px; }
+  @media (prefers-reduced-motion: reduce) {
+    .terminal .new { animation: none; }
+    .state rect { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<h1>How the CLI works</h1>
+<p class="lede">
+  <code>performance-tester</code> has two commands. <code>test</code> runs a performance test against one service and
+  shows its progress; <code>compare</code> writes one comparison of every test run in a folder. This page follows a
+  command from the line you type to the lines the CLI prints and the code it exits with.
+</p>
+<p class="hint">
+  The animations and the parser on this page are simulations written in the page, in JavaScript, after the C# code.
+  Nothing here runs the CLI.
+</p>
+
+<h2>The big picture</h2>
+<p>
+  The CLI is a thin <strong>shell</strong> around <strong>pure</strong> functions. The shell is the code the framework
+  calls (<code>Program.Main</code>, the System.CommandLine commands) and the classes that do things (start a host, run
+  the test, write to the console). The pure code decides: is this option valid, what line goes on the screen, which
+  exit code. Pick a scenario and press <em>Play</em> to follow it through the boxes.
+</p>
+<div class="legend">
+  <span><i class="sw shell"></i>Shell: gathers, acts</span>
+  <span><i class="sw pure"></i>Pure function: decides</span>
+  <span><i class="sw data"></i>Data</span>
+  <span><i class="sw os"></i>Outside the CLI</span>
+</div>
+<div class="panel">
+  <div class="controls">
+    <label for="bp-scenario">Scenario:</label>
+    <select id="bp-scenario">
+      <option value="test" selected>test: a run that completes</option>
+      <option value="rejected">test --port 70000 (rejected)</option>
+      <option value="compare">compare</option>
+    </select>
+    <button id="bp-play" class="primary">Play</button>
+    <button id="bp-step">Step</button>
+    <button id="bp-reset">Reset</button>
+    <label for="bp-speed">Speed:</label>
+    <select id="bp-speed">
+      <option value="2600" selected>slow</option>
+      <option value="1500">normal</option>
+      <option value="700">fast</option>
+    </select>
+  </div>
+  <div class="diagram-wrap">
+    <svg id="bp-svg" viewBox="0 0 360 600" role="img" aria-label="The CLI's types and what flows between them">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+          <path class="arrowhead" d="M0,0 L10,5 L0,10 z"></path>
+        </marker>
+      </defs>
+      <g id="bp-edges"></g>
+      <g id="bp-nodes"></g>
+      <circle id="bp-dot" class="dot" r="6" cx="-20" cy="-20"></circle>
+    </svg>
+  </div>
+  <div id="bp-caption" class="caption" aria-live="polite">Press Play, or Step through one arrow at a time.</div>
+</div>
+
+<h2>Type a command line</h2>
+<p>
+  The <code>test</code> command checks everything before it starts anything: the configuration first, then each option
+  in turn, and the first value it can't use is the only thing it prints. Type a command line (or pick an example) and
+  see what <code>TestOptions.Parse</code> makes of it, and what the CLI would print before the run starts.
+</p>
+<div class="panel">
+  <div class="cmdline">
+    <label for="cl-input" class="hint">performance-tester</label>
+    <input id="cl-input" type="text" value="test --port 8094 --database go_db --events 1000" spellcheck="false" autocomplete="off">
+    <button id="cl-run" class="primary">Parse</button>
+  </div>
+  <div class="controls" style="margin-top:10px">
+    <span class="hint">Examples:</span>
+    <button class="cl-example" data-line="test --port 8094 --database go_db --events 1000">a valid run</button>
+    <button class="cl-example" data-line="test -e -5">negative events</button>
+    <button class="cl-example" data-line="test --api-duration banana">not a duration</button>
+    <button class="cl-example" data-line="test --api-duration 999999999h">too long</button>
+    <button class="cl-example" data-line="test --events abc">not a number</button>
+    <button class="cl-example" data-line="test --events -1 --port 0">two mistakes</button>
+    <button class="cl-example" data-line="test --rabbitmq-container my-rabbit -d 2m --inactivity-timeout 90s">containers and timeouts</button>
+    <button class="cl-example" data-line="compare --folder ./results">compare</button>
+  </div>
+  <div class="grid2">
+    <div>
+      <h3>What the CLI prints</h3>
+      <div id="cl-terminal" class="terminal" aria-live="polite"></div>
+    </div>
+    <div>
+      <h3>What the parser saw</h3>
+      <div id="cl-parsed" class="actions"></div>
+      <p class="hint">The configuration here is the default one (every <code>PERFTEST_</code> variable unset). For
+        <code>compare</code>, the page can't look at your disk, so it assumes the folder exists.</p>
+    </div>
+  </div>
+</div>
+
+<h2>One command as gather, decide, act</h2>
+<p>Each command's action is one sandwich: read what it needs, let pure code decide, then do what was decided.</p>
+<div class="sandwich">
+  <div class="gather">
+    <h3>Gather (shell)</h3>
+    <ul>
+      <li><code>Program</code> reads the configuration once: environment variables and appsettings.json.</li>
+      <li><code>TestCommand</code> reads each option's value; text is cleaned of control characters where it enters, so
+        it stays on one line.</li>
+    </ul>
+  </div>
+  <div class="decide">
+    <h3>Decide (pure)</h3>
+    <ul>
+      <li><code>AppConfiguration.Parse</code>: connection strings and container names, or why not.</li>
+      <li><code>TestOptions.Parse</code>: a <code>TestRequest</code>, or the first reason it can't be.</li>
+      <li><code>TestOutput</code>, <code>ProgressBar</code>, <code>ProgressLine</code>: the lines and the exit code.</li>
+    </ul>
+  </div>
+  <div class="act">
+    <h3>Act (shell)</h3>
+    <ul>
+      <li><code>CommandHost</code> builds and starts a host with only this command's services.</li>
+      <li><code>TestRunner</code> runs the <code>Orchestrator</code>; <code>ConsoleScreen</code> writes the lines;
+        the exit code goes back to the shell.</li>
+    </ul>
+  </div>
+</div>
+<p>
+  The <code>compare</code> command is the same shape: <code>CompareCommand</code> parses the folder (it must exist),
+  <code>ComparisonRunner</code> reads the reports and writes the comparison through Reporting, and the pure
+  <code>CompareOutput</code> turns its <code>CompareOutcome</code> into lines and an exit code. Its host has Reporting
+  only, so it never needs RabbitMQ or PostgreSQL.
+</p>
+
+<h2>A test run's progress line</h2>
+<p>
+  While a test runs, the log scrolls and one <strong>progress line</strong> stays at the bottom. The orchestrator
+  reports <code>TestRunProgress</code>; <code>ProgressBar.For</code> (pure) turns it into a command for the console:
+  show a line, hide it, or leave it. <code>ConsoleScreen</code> holds the one console and asks
+  <code>ProgressLine.Transition</code> (pure) what each command does in the current state; it then erases and writes
+  what it was told. A log line that arrives while a progress line is shown is written <em>above</em> it: erase the
+  line, write the log, write the line again. Step through a short run:
+</p>
+<div class="panel">
+  <div class="controls">
+    <button id="pl-play" class="primary">Play</button>
+    <button id="pl-step">Step</button>
+    <button id="pl-reset">Reset</button>
+    <label for="pl-speed">Speed:</label>
+    <select id="pl-speed">
+      <option value="2800" selected>slow</option>
+      <option value="1600">normal</option>
+      <option value="800">fast</option>
+    </select>
+    <span class="hint" id="pl-counter"></span>
+  </div>
+  <div class="grid2">
+    <div>
+      <h3>The terminal</h3>
+      <div id="pl-terminal" class="terminal" aria-live="polite"></div>
+    </div>
+    <div>
+      <h3>The state machine</h3>
+      <svg id="pl-svg" viewBox="0 0 340 280" role="img" aria-label="The progress line's states">
+        <defs>
+          <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+            <path class="arrowhead" d="M0,0 L10,5 L0,10 z"></path>
+          </marker>
+        </defs>
+        <path class="edge" d="M170,48 L170,76" marker-end="url(#arrow2)"></path>
+        <text class="small" x="178" y="67">StartProgress</text>
+        <path class="edge" d="M120,122 C92,138 92,150 120,166" marker-end="url(#arrow2)"></path>
+        <text class="small" x="4" y="141">ShowProgress</text>
+        <text class="small" x="4" y="155">(again: replace)</text>
+        <path class="edge" d="M220,166 C248,150 248,138 220,122" marker-end="url(#arrow2)"></path>
+        <text class="small" x="252" y="148">Hide</text>
+        <path class="edge" d="M170,212 L170,236" marker-end="url(#arrow2)"></path>
+        <text class="small" x="178" y="229">Stop</text>
+        <path class="edge" d="M245,99 C330,110 330,230 245,250" marker-end="url(#arrow2)"></path>
+        <text class="small" x="252" y="226">Stop</text>
+        <g class="state" id="st-notStarted"><rect class="box-data" x="95" y="8" width="150" height="40" rx="8"></rect>
+          <text x="170" y="33" text-anchor="middle">NotStarted</text></g>
+        <g class="state" id="st-activeNone"><rect class="box-data" x="95" y="76" width="150" height="46" rx="8"></rect>
+          <text x="170" y="96" text-anchor="middle">Active</text><text class="small" x="170" y="112" text-anchor="middle">nothing shown</text></g>
+        <g class="state" id="st-activeLine"><rect class="box-data" x="95" y="166" width="150" height="46" rx="8"></rect>
+          <text x="170" y="186" text-anchor="middle">Active</text><text class="small" x="170" y="202" text-anchor="middle">a line shown</text></g>
+        <g class="state" id="st-stopped"><rect class="box-data" x="95" y="236" width="150" height="32" rx="8"></rect>
+          <text x="170" y="257" text-anchor="middle">Stopped</text></g>
+      </svg>
+      <h3>This step</h3>
+      <div id="pl-actions" class="actions"></div>
+    </div>
+  </div>
+  <ol id="pl-steps" class="step-list"></ol>
+</div>
+<p>
+  Showing a line before the run started, or after it stopped, changes nothing, so a late report can't leave a
+  stray bar behind the results. The line is shown only while there is something to wait for: not at zero, and not
+  once the count reaches its total (the phase is about to complete). Starting, completing or failing the event or API
+  test hides it; the other phases leave it as it is.
+</p>
+
+<h2>How each command ends</h2>
+<p>A run ends as an outcome, a union; the pure output functions turn each case into the last lines and the exit code.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Outcome</th><th>Last lines</th><th>Exit</th></tr></thead>
+  <tbody>
+    <tr><td><code>TestOutcome.Measured</code></td><td>the results table, a warning if the API test was aborted after too many failed requests in a row, <code>[OK] Reports saved to: …</code></td><td>0</td></tr>
+    <tr><td><code>TestOutcome.Failed</code></td><td><code>[ERROR] Setup failed: No service found on port 8094 …</code> (the phase, and why)</td><td>3</td></tr>
+    <tr><td><code>TestOutcome.Cancelled</code></td><td><code>[WARN] Test cancelled by user</code> (Ctrl+C)</td><td>130</td></tr>
+    <tr><td>an option or the configuration rejected</td><td><code>[ERROR] Port must be between 1 and 65535 (got: 70000)</code>; nothing ran</td><td>1</td></tr>
+    <tr><td><code>CompareOutcome.Saved</code></td><td><code>Loaded 3 test report(s)</code>, <code>[OK] Comparison report saved to: …</code></td><td>0</td></tr>
+    <tr><td><code>CompareOutcome.Unwritable</code> / <code>Unreadable</code></td><td><code>[ERROR] Error writing the comparison: …</code> / <code>[ERROR] Error reading the reports: …</code></td><td>1</td></tr>
+    <tr><td><code>CompareOutcome.NothingToCompare</code></td><td><code>[WARN] No test report files found in: …</code> and a hint to run <code>test</code> first</td><td>1</td></tr>
+    <tr><td><code>CompareOutcome.Cancelled</code></td><td><code>[WARN] Operation cancelled by user</code></td><td>130</td></tr>
+  </tbody>
+</table>
+</div>
+<p>
+  Only expected outcomes are caught: cancellation (the token was cancelled) and an appsettings.json that isn't valid
+  JSON. Anything else is a bug: it reaches System.CommandLine, which prints it and exits with 1. Numbers, durations,
+  rates and percentages are written in the invariant culture, so a German machine prints <code>10,000</code> and
+  <code>12.5s</code> like any other.
+</p>
+
+<h2>The files</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>File</th><th>Role</th><th>What it is</th></tr></thead>
+  <tbody>
+    <tr><td><code>Program.cs</code></td><td><span class="pill shell">shell</span></td><td>The entry point: the log, the configuration, the commands.</td></tr>
+    <tr><td><code>Hosting/CommandHost.cs</code></td><td><span class="pill shell">shell</span></td><td>A host per command, with only its services; resolves the command's runner.</td></tr>
+    <tr><td><code>Hosting/ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td>What each command's host registers.</td></tr>
+    <tr><td><code>Configuration/AppConfiguration.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>Connection strings and containers, and <code>Parse</code>.</td></tr>
+    <tr><td><code>Testing/TestCommand.cs</code></td><td><span class="pill shell">shell</span></td><td>The <code>test</code> command: options and action.</td></tr>
+    <tr><td><code>Testing/TestOptions.cs</code></td><td><span class="pill pure">pure</span></td><td>Options and configuration into a <code>TestRequest</code>.</td></tr>
+    <tr><td><code>Testing/TestRunner.cs</code></td><td><span class="pill shell">shell</span></td><td>Runs the orchestrator, drives the progress line, prints the ending.</td></tr>
+    <tr><td><code>Testing/TestOutput.cs</code>, <code>ConfigurationTable.cs</code>, <code>ResultsTable.cs</code>, <code>Durations.cs</code></td><td><span class="pill pure">pure</span></td><td>The lines the test command prints, and its exit code.</td></tr>
+    <tr><td><code>Testing/TestOptionValues.cs</code>, <code>TestRequest.cs</code>, <code>TestOutcome.cs</code></td><td><span class="pill data">data</span></td><td>The typed options, the validated request, how the run ended.</td></tr>
+    <tr><td><code>Comparing/CompareCommand.cs</code>, <code>ComparisonRunner.cs</code></td><td><span class="pill shell">shell</span></td><td>The <code>compare</code> command, and the comparison.</td></tr>
+    <tr><td><code>Comparing/CompareOutput.cs</code></td><td><span class="pill pure">pure</span></td><td>The lines and the exit code of each <code>CompareOutcome</code> (data).</td></tr>
+    <tr><td><code>Progress/ProgressBar.cs</code></td><td><span class="pill pure">pure</span></td><td><code>TestRunProgress</code> into show, hide or leave the progress line.</td></tr>
+    <tr><td><code>Screen/ConsoleScreen.cs</code>, <code>ProgressAwareConsoleSink.cs</code></td><td><span class="pill shell">shell</span></td><td>The one console, shared by the log and the commands.</td></tr>
+    <tr><td><code>Screen/ProgressLine.cs</code></td><td><span class="pill pure">pure</span></td><td>The progress line's state machine.</td></tr>
+    <tr><td><code>Screen/ConsoleLines.cs</code></td><td><span class="pill pure">pure</span></td><td>Each kind of line: <code>[OK]</code>, <code>[WARN]</code>, <code>[ERROR]</code>, headings, rows.</td></tr>
+    <tr><td><code>Screen/ConsoleLine.cs</code>, <code>ConsoleText.cs</code>, <code>ScreenCommand.cs</code>, <code>ScreenAction.cs</code>, <code>ProgressLineState.cs</code>, <code>ScreenStep.cs</code></td><td><span class="pill data">data</span></td><td>Lines in coloured pieces; what the console is asked and what it does.</td></tr>
+    <tr><td><code>Ending/CommandEnding.cs</code>, <code>ExitCode.cs</code></td><td><span class="pill data">data</span></td><td>The lines a command ends with, and its exit code.</td></tr>
+  </tbody>
+</table>
+</div>
+
+</main>
+<script>
+(function () {
+  "use strict";
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---------- Formatting, as the C# code does it (invariant culture) ----------
+  const thousands = n => Math.trunc(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const fixed1 = n => (Math.round(n * 10) / 10).toFixed(1);
+  function formatDuration(seconds) {
+    if (seconds >= 3600 && (seconds / 3600) % 1 === 0) { return (seconds / 3600) + "h"; }
+    if (seconds >= 60 && (seconds / 60) % 1 === 0) { return (seconds / 60) + "m"; }
+    return (Math.round(seconds * 1000) / 1000) + "s";
+  }
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text !== undefined) { e.textContent = text; }
+    return e;
+  }
+
+  // A console line as pieces: [{text, color}] where color is a class or "".
+  const L = {
+    plain: t => [{ text: t, color: "" }],
+    blank: () => [{ text: "", color: "" }],
+    heading: t => [L.blank(), [{ text: "=== " + t + " ===", color: "t-cyan" }]],
+    info: t => [{ text: "  " + t, color: "" }],
+    success: t => [{ text: "[OK] " + t, color: "t-green" }],
+    warning: t => [{ text: "[WARN] " + t, color: "t-yellow" }],
+    error: t => [{ text: "[ERROR] " + t, color: "t-red" }],
+    row: (label, value) => label === "" ? L.blank() : [{ text: "  " + label.padEnd(20), color: "t-gray" }, { text: value, color: "" }],
+  };
+
+  function lineElement(parts, extra) {
+    const div = el("div", extra || "");
+    parts.forEach(p => { div.appendChild(el("span", p.color, p.text)); });
+    return div;
+  }
+
+  // ---------- 1. The big picture ----------
+  const nodes = {
+    terminal: { x: 14, y: 10, w: 332, h: 40, kind: "os", t: "You type: performance-tester …", s: "" },
+    program: { x: 14, y: 76, w: 146, h: 46, kind: "shell", t: "Program.Main", s: "reads the configuration" },
+    config: { x: 200, y: 76, w: 146, h: 46, kind: "pure", t: "AppConfiguration", s: ".Parse" },
+    command: { x: 14, y: 146, w: 146, h: 46, kind: "shell", t: "TestCommand", s: "or CompareCommand" },
+    options: { x: 200, y: 146, w: 146, h: 46, kind: "pure", t: "TestOptions.Parse", s: "or the folder's Parse" },
+    request: { x: 200, y: 216, w: 146, h: 46, kind: "data", t: "TestRequest", s: "or the folder" },
+    host: { x: 14, y: 216, w: 146, h: 46, kind: "shell", t: "CommandHost", s: "a host per command" },
+    runner: { x: 14, y: 286, w: 146, h: 46, kind: "shell", t: "TestRunner", s: "or ComparisonRunner" },
+    orchestrator: { x: 200, y: 286, w: 146, h: 46, kind: "os", t: "Orchestrator", s: "or Reporting" },
+    outcome: { x: 14, y: 356, w: 146, h: 46, kind: "data", t: "TestOutcome", s: "or CompareOutcome" },
+    progress: { x: 200, y: 356, w: 146, h: 46, kind: "pure", t: "ProgressBar.For", s: "TestRunProgress → line" },
+    output: { x: 14, y: 426, w: 146, h: 46, kind: "pure", t: "TestOutput", s: "or CompareOutput" },
+    machine: { x: 200, y: 426, w: 146, h: 46, kind: "pure", t: "ProgressLine", s: ".Transition" },
+    screen: { x: 14, y: 496, w: 332, h: 40, kind: "shell", t: "ConsoleScreen", s: "" },
+    out: { x: 14, y: 562, w: 332, h: 32, kind: "os", t: "Your terminal: the lines, and the exit code", s: "" },
+  };
+  const edges = {
+    e1: { d: "M87,50 L87,76", a: "terminal", b: "program" },
+    e2: { d: "M160,99 L200,99", a: "program", b: "config" },
+    e3: { d: "M87,122 L87,146", a: "program", b: "command" },
+    e4: { d: "M273,122 L273,146", a: "config", b: "options" },
+    e5: { d: "M160,169 L200,169", a: "command", b: "options" },
+    e6: { d: "M273,192 L273,216", a: "options", b: "request" },
+    e7: { d: "M200,239 L160,239", a: "request", b: "host" },
+    e8: { d: "M87,262 L87,286", a: "host", b: "runner" },
+    e9: { d: "M160,309 L200,309", a: "runner", b: "orchestrator" },
+    e10: { d: "M273,332 L273,356", a: "orchestrator", b: "progress" },
+    e11: { d: "M273,402 L273,426", a: "progress", b: "machine" },
+    e12: { d: "M273,472 L273,496", a: "machine", b: "screen" },
+    e13: { d: "M212,332 L148,356", a: "orchestrator", b: "outcome" },
+    e14: { d: "M87,402 L87,426", a: "outcome", b: "output" },
+    e15: { d: "M87,472 L87,496", a: "output", b: "screen" },
+    e16: { d: "M180,536 L180,562", a: "screen", b: "out" },
+    e17: { d: "M14,169 L6,169 L6,449 L14,449", a: "command", b: "output" },
+  };
+  const scenarios = {
+    test: [
+      ["e1", "You type <code>performance-tester test --port 8094 …</code>. <code>Program.Main</code> starts the log and reads the configuration once."],
+      ["e2", "The configuration's values go to <code>AppConfiguration.Parse</code> (pure): connection strings and container names, or the first value that isn't valid."],
+      ["e3", "System.CommandLine parses the command line and calls <code>TestCommand</code>'s action. Help, version and syntax errors stop here, without a host."],
+      ["e4", "The parsed configuration (a <code>Result</code>) is handed to the option parser: if it failed, that is the only error."],
+      ["e5", "<code>TestCommand</code> gathers each option's value, cleaned of control characters, and calls <code>TestOptions.Parse</code> (pure)."],
+      ["e6", "Every option is valid: a <code>TestRequest</code>, with the connection strings and the run's <code>TestConfiguration</code>."],
+      ["e7", "Only now does anything start: <code>CommandHost</code> builds a host with Orchestration's services and starts it."],
+      ["e8", "The host resolves <code>TestRunner</code>, which prints the settings and starts the progress line."],
+      ["e9", "<code>TestRunner</code> runs the <code>Orchestrator</code>: Setup, Warmup, EventTest, ApiTest, Teardown, Reporting."],
+      ["e10", "While it runs, the orchestrator reports <code>TestRunProgress</code>: <code>ProgressBar.For</code> (pure) decides to show, hide or leave the line."],
+      ["e11", "<code>ProgressLine.Transition</code> (pure) decides what that does to the console in the current state: erase, write."],
+      ["e12", "<code>ConsoleScreen</code> carries it out, under one lock shared with the log, so the line stays at the bottom."],
+      ["e13", "The run ends: the report, the failed phase, or a cancellation, as a <code>TestOutcome</code>."],
+      ["e14", "<code>TestOutput.Ending</code> (pure) turns the outcome into the results table and <code>[OK] Reports saved to: …</code>, and exit code 0."],
+      ["e15", "<code>ConsoleScreen</code> writes those lines; the host stops."],
+      ["e16", "Your terminal shows the results, and the shell gets exit code 0."],
+    ],
+    rejected: [
+      ["e1", "You type <code>performance-tester test --port 70000</code>. <code>Program.Main</code> reads the configuration."],
+      ["e2", "<code>AppConfiguration.Parse</code>: the default configuration is valid."],
+      ["e3", "System.CommandLine calls <code>TestCommand</code>'s action: 70000 is a number, so the syntax is fine."],
+      ["e4", "The valid configuration goes to the option parser."],
+      ["e5", "<code>TestOptions.Parse</code> reads the options in turn: the port is out of range, so it fails with the reason."],
+      ["e17", "The failure goes to <code>TestOutput.Rejected</code> (pure): one <code>[ERROR]</code> line and exit code 1. No host was built."],
+      ["e15", "<code>ConsoleScreen</code> writes <code>[ERROR] Port must be between 1 and 65535 (got: 70000)</code>."],
+      ["e16", "Your terminal shows the one line, and the shell gets exit code 1."],
+    ],
+    compare: [
+      ["e1", "You type <code>performance-tester compare --folder ./test-results</code>. <code>Program.Main</code> reads the configuration (compare doesn't use it)."],
+      ["e3", "System.CommandLine calls <code>CompareCommand</code>'s action."],
+      ["e5", "<code>CompareCommand</code> cleans the folder and parses it: it must exist."],
+      ["e6", "The folder exists."],
+      ["e7", "<code>CommandHost</code> builds a host with Reporting only: no RabbitMQ, no PostgreSQL."],
+      ["e8", "The host resolves <code>ComparisonRunner</code>."],
+      ["e9", "It reads every report in the folder and writes the comparison through Reporting."],
+      ["e13", "How it went, as a <code>CompareOutcome</code>: saved, unwritable, nothing to compare, unreadable or cancelled."],
+      ["e14", "<code>CompareOutput.Ending</code> (pure): <code>Loaded 3 test report(s)</code>, <code>[OK] Comparison report saved to: …</code>, exit 0."],
+      ["e15", "<code>ConsoleScreen</code> writes them; the host stops."],
+      ["e16", "Your terminal shows them, and the shell gets exit code 0."],
+    ],
+  };
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const edgeLayer = document.getElementById("bp-edges");
+  const nodeLayer = document.getElementById("bp-nodes");
+  const dot = document.getElementById("bp-dot");
+  const caption = document.getElementById("bp-caption");
+  const edgeEls = {};
+  const nodeEls = {};
+  Object.entries(edges).forEach(([id, e]) => {
+    const p = document.createElementNS(svgNS, "path");
+    p.setAttribute("d", e.d);
+    p.setAttribute("class", "edge");
+    p.setAttribute("marker-end", "url(#arrow)");
+    edgeLayer.appendChild(p);
+    edgeEls[id] = p;
+  });
+  Object.entries(nodes).forEach(([id, n]) => {
+    const g = document.createElementNS(svgNS, "g");
+    g.setAttribute("class", "node");
+    const r = document.createElementNS(svgNS, "rect");
+    r.setAttribute("x", n.x); r.setAttribute("y", n.y); r.setAttribute("width", n.w); r.setAttribute("height", n.h);
+    r.setAttribute("rx", 8); r.setAttribute("class", "box-" + n.kind);
+    g.appendChild(r);
+    const t = document.createElementNS(svgNS, "text");
+    t.setAttribute("x", n.x + n.w / 2); t.setAttribute("y", n.y + (n.s ? n.h / 2 - 2 : n.h / 2 + 4));
+    t.setAttribute("text-anchor", "middle");
+    t.textContent = n.t;
+    g.appendChild(t);
+    if (n.s) {
+      const s = document.createElementNS(svgNS, "text");
+      s.setAttribute("x", n.x + n.w / 2); s.setAttribute("y", n.y + n.h / 2 + 13);
+      s.setAttribute("text-anchor", "middle"); s.setAttribute("class", "small");
+      s.textContent = n.s;
+      g.appendChild(s);
+    }
+    nodeLayer.appendChild(g);
+    nodeEls[id] = g;
+  });
+
+  const bp = { index: 0, timer: null, frame: null, playing: false };
+  const bpScenario = document.getElementById("bp-scenario");
+  const bpSpeed = document.getElementById("bp-speed");
+  const bpPlay = document.getElementById("bp-play");
+
+  function bpClear() {
+    Object.values(edgeEls).forEach(e => e.classList.remove("lit"));
+    Object.values(nodeEls).forEach(n => n.classList.remove("lit"));
+  }
+
+  function bpShowStep(i) {
+    const [edgeId, text] = scenarios[bpScenario.value][i];
+    const edge = edges[edgeId];
+    bpClear();
+    edgeEls[edgeId].classList.add("lit");
+    nodeEls[edge.a].classList.add("lit");
+    caption.innerHTML = (i + 1) + "/" + scenarios[bpScenario.value].length + ". " + text;
+    const path = edgeEls[edgeId];
+    const length = path.getTotalLength();
+    if (bp.frame) { cancelAnimationFrame(bp.frame); }
+    if (reduceMotion) {
+      const end = path.getPointAtLength(length);
+      dot.setAttribute("cx", end.x); dot.setAttribute("cy", end.y);
+      nodeEls[edge.b].classList.add("lit");
+      return;
+    }
+    const travel = Math.max(400, Number(bpSpeed.value) * 0.55);
+    const start = performance.now();
+    const move = now => {
+      const f = Math.min(1, (now - start) / travel);
+      const pt = path.getPointAtLength(f * length);
+      dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y);
+      if (f < 1) { bp.frame = requestAnimationFrame(move); } else { nodeEls[edge.b].classList.add("lit"); }
+    };
+    bp.frame = requestAnimationFrame(move);
+  }
+
+  function bpStep() {
+    const steps = scenarios[bpScenario.value];
+    if (bp.index >= steps.length) { bpStop(); return false; }
+    bpShowStep(bp.index);
+    bp.index += 1;
+    return bp.index < steps.length;
+  }
+
+  function bpStop() {
+    bp.playing = false;
+    clearTimeout(bp.timer);
+    bpPlay.textContent = "Play";
+  }
+
+  function bpTick() {
+    if (!bp.playing) { return; }
+    const more = bpStep();
+    if (more) { bp.timer = setTimeout(bpTick, Number(bpSpeed.value)); } else { bpStop(); }
+  }
+
+  function bpReset() {
+    bpStop();
+    if (bp.frame) { cancelAnimationFrame(bp.frame); }
+    bp.index = 0;
+    bpClear();
+    dot.setAttribute("cx", -20); dot.setAttribute("cy", -20);
+    caption.textContent = "Press Play, or Step through one arrow at a time.";
+  }
+
+  bpPlay.addEventListener("click", () => {
+    if (bp.playing) { bpStop(); return; }
+    if (bp.index >= scenarios[bpScenario.value].length) { bpReset(); }
+    bp.playing = true;
+    bpPlay.textContent = "Pause";
+    bpTick();
+  });
+  document.getElementById("bp-step").addEventListener("click", () => { bpStop(); bpStep(); });
+  document.getElementById("bp-reset").addEventListener("click", bpReset);
+  bpScenario.addEventListener("change", bpReset);
+
+  // ---------- 2. The command line parser ----------
+  const testOptions = [
+    { name: "--events", alias: "-e", type: "int", def: 10000 },
+    { name: "--api-duration", alias: "-d", type: "string", def: "30s" },
+    { name: "--api-workers", alias: "-w", type: "int", def: 1 },
+    { name: "--port", alias: "-p", type: "int", def: 8080 },
+    { name: "--database", alias: "-b", type: "string", def: "defaultdb" },
+    { name: "--results-folder", alias: "-r", type: "string", def: "./test-results" },
+    { name: "--warmup-events", type: "int", def: 200 },
+    { name: "--warmup-api-calls", type: "int", def: 10 },
+    { name: "--inactivity-timeout", type: "string", def: "120s" },
+    { name: "--warmup-inactivity-timeout", type: "string", def: "30s" },
+    { name: "--rabbitmq-container", type: "string", def: null },
+    { name: "--postgres-container", type: "string", def: null },
+    { name: "--max-api-failures", type: "int", def: 3 },
+  ];
+  const compareOptions = [{ name: "--folder", alias: "-f", type: "string", def: "./test-results" }];
+
+  function tokenize(line) {
+    const tokens = [];
+    const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+    let m;
+    while ((m = re.exec(line)) !== null) { tokens.push(m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3]); }
+    return tokens;
+  }
+
+  // System.CommandLine's part: which option gets which text. Returns {values, help} or {error}.
+  function syntax(tokens, options) {
+    const values = {};
+    options.forEach(o => { values[o.name] = o.def; });
+    let help = false;
+    for (let i = 0; i < tokens.length; i++) {
+      let token = tokens[i];
+      if (token === "--help" || token === "-h" || token === "-?") { help = true; continue; }
+      let inline = null;
+      const eq = token.search(/[=:]/);
+      if (token.startsWith("-") && eq > 0) { inline = token.slice(eq + 1); token = token.slice(0, eq); }
+      const option = options.find(o => o.name === token || o.alias === token);
+      if (!option) { return { error: "Unrecognized command or argument '" + tokens[i] + "'." }; }
+      let text = inline;
+      if (text === null) {
+        const next = tokens[i + 1];
+        const isOption = next !== undefined && options.some(o => o.name === next || o.alias === next);
+        if (next === undefined || isOption) { return { error: "Required argument missing for option: '" + option.name + "'." }; }
+        text = next;
+        i += 1;
+      }
+      if (option.type === "int") {
+        if (!/^[+-]?\d+$/.test(text.trim()) || Math.abs(Number(text)) > 2147483647) {
+          return { error: "Cannot parse argument '" + text + "' for option '" + option.name + "' as expected type 'System.Int32'." };
+        }
+        values[option.name] = Number(text);
+      } else {
+        values[option.name] = text;
+      }
+    }
+    return { values: values, help: help };
+  }
+
+  const maxSeconds = { s: 922337203685.4775, m: 15372286728.091293, h: 256204778.80152154 };
+  function duration(text, displayName) {
+    const bad = { error: "Invalid " + displayName + " format: '" + text + "'. Expected format: <number><unit> (e.g., 30s, 5m, 2h)" };
+    if (text.trim() === "") { return bad; }
+    const m = /^([0-9]+)([smh])$/.exec(text.trim().toLowerCase());
+    if (!m) { return bad; }
+    const value = Number(m[1]);
+    if (value > maxSeconds[m[2]]) { return { error: "Invalid " + displayName + ": '" + text + "' is too long" }; }
+    return { value: value * ({ s: 1, m: 60, h: 3600 })[m[2]] };
+  }
+  const nonNegative = (v, name) => v >= 0 ? { value: v } : { error: name + " cannot be negative (got: " + v + ")" };
+  const nonEmpty = (v, name) => v.trim() !== "" ? { value: v.trim() } : { error: name + " cannot be empty" };
+
+  // TestOptions.Parse: in the same order as the C# query; the first failure wins.
+  function parseTest(v) {
+    const steps = [
+      ["events", () => nonNegative(v["--events"], "Event count")],
+      ["apiWorkers", () => v["--api-workers"] >= 1 ? { value: v["--api-workers"] } : { error: "API workers must be at least 1 (got: " + v["--api-workers"] + ")" }],
+      ["apiDuration", () => duration(v["--api-duration"], "API duration")],
+      ["port", () => v["--port"] >= 1 && v["--port"] <= 65535 ? { value: v["--port"] } : { error: "Port must be between 1 and 65535 (got: " + v["--port"] + ")" }],
+      ["warmupEvents", () => nonNegative(v["--warmup-events"], "Warmup event count")],
+      ["warmupApiCalls", () => nonNegative(v["--warmup-api-calls"], "Warmup API call count")],
+      ["database", () => nonEmpty(v["--database"], "Database name")],
+      ["inactivity", () => duration(v["--inactivity-timeout"], "inactivity timeout")],
+      ["warmupInactivity", () => duration(v["--warmup-inactivity-timeout"], "inactivity timeout")],
+      ["resultsFolder", () => nonEmpty(v["--results-folder"], "Results folder")],
+      ["rabbitMq", () => v["--rabbitmq-container"] === null ? { value: "performancetest-rabbitmq (configuration)" } : nonEmpty(v["--rabbitmq-container"], "RabbitMQ container name")],
+      ["postgres", () => v["--postgres-container"] === null ? { value: "performancetest-postgres (configuration)" } : nonEmpty(v["--postgres-container"], "PostgreSQL container name")],
+      ["maxFailures", () => nonNegative(v["--max-api-failures"], "Max consecutive API failures")],
+    ];
+    const parsed = {};
+    for (const [key, step] of steps) {
+      const r = step();
+      if (r.error) { return { error: r.error, parsed: parsed }; }
+      parsed[key] = r.value;
+    }
+    return { parsed: parsed };
+  }
+
+  const clTerminal = document.getElementById("cl-terminal");
+  const clParsed = document.getElementById("cl-parsed");
+  const clInput = document.getElementById("cl-input");
+
+  function showLines(target, lines, exit) {
+    target.innerHTML = "";
+    lines.forEach(parts => target.appendChild(lineElement(parts, reduceMotion ? "" : "new")));
+    target.appendChild(lineElement(L.plain("$ echo $?  →  " + exit), "t-muted"));
+  }
+
+  function runLine() {
+    const tokens = tokenize(clInput.value);
+    if (tokens[0] === "performance-tester") { tokens.shift(); }
+    const command = tokens.shift();
+    if (command !== "test" && command !== "compare") {
+      const message = command === undefined ? "Required command was not provided." : "Unrecognized command or argument '" + command + "'.";
+      clParsed.textContent = "System.CommandLine: no command it knows.\nIt prints the error and the tool's help; no host starts.";
+      showLines(clTerminal, [L.plain(message), L.plain("Description:"), L.plain("  Performance testing tool for microservice comparison"), L.plain("…")], 1);
+      return;
+    }
+    const options = command === "test" ? testOptions : compareOptions;
+    const s = syntax(tokens, options);
+    if (s.error) {
+      clParsed.textContent = "System.CommandLine rejects the syntax before the command's action runs.\nThe action, the parser and the host never run.";
+      showLines(clTerminal, [L.plain(s.error), L.plain("Description:"), L.plain("  …the command's help…")], 1);
+      return;
+    }
+    if (s.help) {
+      clParsed.textContent = "--help: System.CommandLine prints the command's help and its options' defaults.";
+      showLines(clTerminal, [L.plain("Description:"), L.plain("  …the command's help…")], 0);
+      return;
+    }
+    const v = s.values;
+    if (command === "compare") {
+      const folder = nonEmpty(v["--folder"], "Results folder");
+      if (folder.error) {
+        clParsed.textContent = "ResultsSourceFolder.Parse: fails.";
+        showLines(clTerminal, [L.error(folder.error)], 1);
+        return;
+      }
+      clParsed.textContent = "folder = " + folder.value + "\n(assumed to exist; else: [ERROR] Results folder not found: " + folder.value + ")";
+      showLines(clTerminal, [L.info("Loaded 3 test report(s)"), L.success("Comparison report saved to: " + folder.value + "/test-report-<timestamp>-summary.md")], 0);
+      return;
+    }
+    const typed = Object.entries(v).map(([k, x]) => k + " = " + (x === null ? "(not typed)" : JSON.stringify(x))).join("\n");
+    const r = parseTest(v);
+    if (r.error) {
+      clParsed.textContent = typed + "\n\nTestOptions.Parse → Failure:\n" + r.error;
+      showLines(clTerminal, [L.error(r.error)], 1);
+      return;
+    }
+    const p = r.parsed;
+    clParsed.textContent = typed + "\n\nTestOptions.Parse → Success: a TestRequest.\nContainers monitored: " + p.rabbitMq + ", " + p.postgres + ".";
+    const lines = [
+      ...L.heading("Performance Test Configuration"),
+      L.row("Events", thousands(p.events)),
+      L.row("API Duration", formatDuration(p.apiDuration)),
+      L.row("API Workers", String(p.apiWorkers)),
+      L.row("Port", String(p.port)),
+      L.row("Database", p.database),
+      L.row("Results Folder", p.resultsFolder),
+      L.row("Warmup Events", thousands(p.warmupEvents)),
+      L.row("Warmup API Calls", String(p.warmupApiCalls)),
+      L.row("Inactivity Timeout", formatDuration(p.inactivity)),
+      L.blank(),
+      ...L.heading("Running Performance Test"),
+      L.plain("[10:00:00 INF] Starting performance test run … for service on port " + p.port),
+      L.plain("… then the run, and how it ends (see below)"),
+    ];
+    clTerminal.innerHTML = "";
+    lines.forEach(parts => clTerminal.appendChild(lineElement(parts, reduceMotion ? "" : "new")));
+  }
+
+  document.getElementById("cl-run").addEventListener("click", runLine);
+  clInput.addEventListener("keydown", e => { if (e.key === "Enter") { runLine(); } });
+  document.querySelectorAll(".cl-example").forEach(b => b.addEventListener("click", () => { clInput.value = b.dataset.line; runLine(); }));
+  runLine();
+
+  // ---------- 3. The progress line ----------
+  // ProgressBar.For: a TestRunProgress into {kind: "show", line} | {kind: "hide"} | null (leave it).
+  function bar(current, total) {
+    const percent = total > 0 ? Math.min(100, current / total * 100) : 0;
+    const filled = Math.round(percent / 100 * 20);
+    return "\u2588".repeat(filled) + "\u2591".repeat(20 - filled);
+  }
+  const waiting = (c, t) => c > 0 && !(t > 0 && c >= t);
+  function progressBarFor(progress) {
+    switch (progress.type) {
+      case "EventsConsumed":
+        return waiting(progress.received, progress.expected)
+          ? { kind: "show", line: "  Event Processing: " + bar(progress.received, progress.expected) + "  " + thousands(progress.received) + "/" + thousands(progress.expected) + " events" }
+          : { kind: "hide" };
+      case "ApiRequestsCounted":
+        return waiting(progress.elapsed, progress.duration)
+          ? { kind: "show", line: "  API Load Testing: " + bar(progress.elapsed, progress.duration) + "  " + fixed1(progress.elapsed) + "/" + fixed1(progress.duration) + "s (" + progress.requests + " req)" }
+          : { kind: "hide" };
+      default:
+        return progress.phase === "EventTest" || progress.phase === "ApiTest" ? { kind: "hide" } : null;
+    }
+  }
+
+  // ProgressLine.Transition: (state, command) → {state, actions}. state: {name, shown}.
+  function transition(state, command) {
+    const writes = lines => lines.map(parts => ({ kind: "write", parts: parts }));
+    const plainWrite = text => ({ kind: "write", parts: L.plain(text), progress: true });
+    if (state.name !== "Active") {
+      switch (command.kind) {
+        case "print": return { state: state, actions: writes(command.lines) };
+        case "log": return { state: state, actions: writes([L.plain(command.message)]) };
+        case "start": return state.name === "NotStarted" ? { state: { name: "Active", shown: null }, actions: [] } : { state: state, actions: [] };
+        default: return { state: state, actions: [] };
+      }
+    }
+    const shown = state.shown;
+    switch (command.kind) {
+      case "print": return { state: state, actions: shown ? [{ kind: "erase" }, ...writes(command.lines), plainWrite(shown)] : writes(command.lines) };
+      case "log": return { state: state, actions: shown ? [{ kind: "erase" }, ...writes([L.plain(command.message)]), plainWrite(shown)] : writes([L.plain(command.message)]) };
+      case "start": return { state: state, actions: [] };
+      case "show": return { state: { name: "Active", shown: command.line }, actions: shown ? [{ kind: "erase" }, plainWrite(command.line)] : [plainWrite(command.line)] };
+      case "hide": return { state: { name: "Active", shown: null }, actions: shown ? [{ kind: "erase" }] : [] };
+      case "stop": return { state: { name: "Stopped", shown: null }, actions: shown ? [{ kind: "erase" }] : [] };
+    }
+    return { state: state, actions: [] };
+  }
+
+  const configLines = [
+    ...L.heading("Performance Test Configuration"),
+    L.row("Events", "10,000"), L.row("API Duration", "30s"), L.row("Port", "8094"),
+    L.blank(), ...L.heading("Running Performance Test"),
+  ];
+  const resultLines = [
+    L.blank(), ...L.heading("Test Results"),
+    L.row("Service", "goReferenceService"), L.row("Publish Throughput", "5262.7 events/sec"),
+    L.row("API Throughput", "400.0 req/sec"), L.blank(), L.success("Reports saved to: ./test-results"),
+  ];
+  // Each step: what happens, and either a console command or a TestRunProgress for ProgressBar.For.
+  const script = [
+    { say: "TestRunner prints the settings (Print); no run yet, so they are written as they are.", command: { kind: "print", lines: configLines } },
+    { say: "TestRunner starts the progress line (StartProgress).", command: { kind: "start" } },
+    { say: "A log line: nothing shown, so it is just written.", command: { kind: "log", message: "[10:00:01 INF] Service discovered: PID 4242" } },
+    { say: "PhaseStarted(EventTest): ProgressBar.For says hide; nothing is shown, so nothing happens.", progress: { type: "PhaseStarted", phase: "EventTest" } },
+    { say: "EventsConsumed(1,200 of 10,000): show the event line.", progress: { type: "EventsConsumed", received: 1200, expected: 10000 } },
+    { say: "EventsConsumed(4,800 of 10,000): the new line replaces the one shown (erase, write).", progress: { type: "EventsConsumed", received: 4800, expected: 10000 } },
+    { say: "A log line arrives while the line is shown: it goes above it (erase, write the log, write the line again).", command: { kind: "log", message: "[10:00:04 INF] Published 10000 events in 1.90s" } },
+    { say: "EventsConsumed(10,000 of 10,000): every event is in, nothing to wait for: hide.", progress: { type: "EventsConsumed", received: 10000, expected: 10000 } },
+    { say: "PhaseCompleted(EventTest): hide; already hidden, so nothing happens.", progress: { type: "PhaseCompleted", phase: "EventTest" } },
+    { say: "ApiRequestsCounted(7.5 of 30 s, 3,012 requests): show the API line.", progress: { type: "ApiRequestsCounted", elapsed: 7.5, duration: 30, requests: 3012 } },
+    { say: "ApiRequestsCounted(22.5 of 30 s, 9,050 requests): replace it.", progress: { type: "ApiRequestsCounted", elapsed: 22.5, duration: 30, requests: 9050 } },
+    { say: "PhaseCompleted(ApiTest): hide.", progress: { type: "PhaseCompleted", phase: "ApiTest" } },
+    { say: "PhaseStarted(Teardown): another phase; ProgressBar.For leaves the line as it is.", progress: { type: "PhaseStarted", phase: "Teardown" } },
+    { say: "The run ended: TestRunner stops the progress line (StopProgress), whatever ended it.", command: { kind: "stop" } },
+    { say: "TestOutput.Ending's lines are printed (Print); exit code 0.", command: { kind: "print", lines: resultLines } },
+  ];
+
+  const plTerminal = document.getElementById("pl-terminal");
+  const plActions = document.getElementById("pl-actions");
+  const plSteps = document.getElementById("pl-steps");
+  const plCounter = document.getElementById("pl-counter");
+  const plPlay = document.getElementById("pl-play");
+  const plSpeed = document.getElementById("pl-speed");
+  const stateIds = { NotStarted: "st-notStarted", Stopped: "st-stopped" };
+  script.forEach(s => plSteps.appendChild(el("li", "", s.say)));
+  const pl = { index: 0, state: { name: "NotStarted", shown: null }, lines: [], timer: null, playing: false };
+
+  function plRenderState() {
+    const id = pl.state.name === "Active" ? (pl.state.shown ? "st-activeLine" : "st-activeNone") : stateIds[pl.state.name];
+    document.querySelectorAll("#pl-svg .state").forEach(g => {
+      g.classList.toggle("on", g.id === id);
+      g.classList.toggle("dim", g.id !== id);
+    });
+  }
+
+  function plRenderTerminal(fresh) {
+    plTerminal.innerHTML = "";
+    pl.lines.forEach((line, i) => {
+      const cls = (line.progress ? "progress " : "") + (line.erased ? "erased " : "") + (fresh.has(i) && !reduceMotion ? "new" : "");
+      plTerminal.appendChild(lineElement(line.parts, cls.trim()));
+    });
+  }
+
+  function describe(command) {
+    switch (command.kind) {
+      case "print": return "Print(" + command.lines.length + " lines)";
+      case "log": return "Log(\"" + command.message + "\")";
+      case "start": return "StartProgress";
+      case "show": return "ShowProgress(\"" + command.line.trim() + "\")";
+      case "hide": return "HideProgress";
+      case "stop": return "StopProgress";
+    }
+    return command.kind;
+  }
+
+  function plStep() {
+    if (pl.index >= script.length) { return false; }
+    const step = script[pl.index];
+    // Lines erased in the previous step are gone now.
+    pl.lines = pl.lines.filter(l => !l.erased);
+    let header;
+    let command = step.command;
+    if (step.progress) {
+      const decided = progressBarFor(step.progress);
+      header = "ProgressBar.For(" + step.progress.type + ") → " + (decided ? describe(decided) : "leave it (no command)");
+      command = decided;
+    } else {
+      header = "TestRunner → " + describe(command);
+    }
+    const fresh = new Set();
+    let actionText = "no actions";
+    if (command) {
+      const result = transition(pl.state, command);
+      pl.state = result.state;
+      actionText = result.actions.length === 0 ? "no actions" : result.actions.map(a => a.kind === "erase" ? "EraseLastLine" : "Write(\"" + a.parts.map(p => p.text).join("") + "\")").join("\n");
+      result.actions.forEach(a => {
+        if (a.kind === "erase") {
+          for (let i = pl.lines.length - 1; i >= 0; i--) { if (!pl.lines[i].erased) { pl.lines[i].erased = true; break; } }
+        } else {
+          pl.lines.push({ parts: a.parts, progress: !!a.progress });
+          fresh.add(pl.lines.length - 1);
+        }
+      });
+    }
+    plActions.textContent = header + "\nTransition → " + pl.state.name + (pl.state.name === "Active" ? (pl.state.shown ? " (a line shown)" : " (nothing shown)") : "") + "\n\n" + actionText;
+    plRenderTerminal(fresh);
+    plRenderState();
+    Array.from(plSteps.children).forEach((li, i) => li.classList.toggle("on", i === pl.index));
+    pl.index += 1;
+    plCounter.textContent = "step " + pl.index + " of " + script.length;
+    return pl.index < script.length;
+  }
+
+  function plStop() { pl.playing = false; clearTimeout(pl.timer); plPlay.textContent = "Play"; }
+  function plTick() {
+    if (!pl.playing) { return; }
+    if (plStep()) { pl.timer = setTimeout(plTick, Number(plSpeed.value)); } else { plStop(); }
+  }
+  function plReset() {
+    plStop();
+    pl.index = 0;
+    pl.state = { name: "NotStarted", shown: null };
+    pl.lines = [];
+    plTerminal.innerHTML = "";
+    plActions.textContent = "Press Play, or Step.";
+    plCounter.textContent = "step 0 of " + script.length;
+    Array.from(plSteps.children).forEach(li => li.classList.remove("on"));
+    plRenderState();
+  }
+  plPlay.addEventListener("click", () => {
+    if (pl.playing) { plStop(); return; }
+    if (pl.index >= script.length) { plReset(); }
+    pl.playing = true;
+    plPlay.textContent = "Pause";
+    plTick();
+  });
+  document.getElementById("pl-step").addEventListener("click", () => { plStop(); plStep(); });
+  document.getElementById("pl-reset").addEventListener("click", plReset);
+  plReset();
+})();
+</script>
+</body>
+</html>

@@ -36,6 +36,22 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
+    public async Task AnApiDurationTooLongForTheClockIsRejected()
+    {
+        // When
+        await Terminal.PerformanceTester.RunAsync(new Command.Test(), new Option.Unlisted("--api-duration", "999999999h"));
+        await Terminal.PerformanceTester.WaitUntilFinishedAsync();
+
+        // Then
+        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
+        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        Asserting.That(messages)
+            .ShowsTheError("Invalid API duration: '999999999h' is too long")
+            .ShowsNoLoggedError();
+        Asserting.That(exit).ExitedWith(new ExitStatus.Rejected());
+    }
+
+    [Fact]
     public async Task APortOutOfRangeIsRejected()
     {
         // When

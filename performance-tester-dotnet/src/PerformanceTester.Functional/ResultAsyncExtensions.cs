@@ -71,6 +71,14 @@ public static class ResultAsyncExtensions
         return result;
     }
 
+    /// <summary>Rewrites the failure value of a result; a success passes through unchanged.</summary>
+    public static Result<T, F> MapError<T, E, F>(
+        this Result<T, E> result,
+        Func<E, F> map) =>
+        result.Match<Result<T, F>>(
+            success => new Result<T, F>.Success(success.Value),
+            failure => new Result<T, F>.Failure(map(failure.Error)));
+
     /// <summary>Rewrites the failure value of an awaited result; a success passes through unchanged.</summary>
     public static async Task<Result<T, F>> MapError<T, E, F>(
         this Task<Result<T, E>> resultTask,

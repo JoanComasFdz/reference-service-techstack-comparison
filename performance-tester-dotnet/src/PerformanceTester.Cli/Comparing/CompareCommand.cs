@@ -1,134 +1,61 @@
 using System.CommandLine;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using PerformanceTester.Cli.Output;
-using PerformanceTester.Reporting;
+using PerformanceTester.Cli.Ending;
+using PerformanceTester.Cli.Hosting;
+using PerformanceTester.Cli.Screen;
+using PerformanceTester.Infrastructure.Text;
 using PerformanceTester.Reporting.ValueObjects;
 
-namespace PerformanceTester.Cli.Commands;
+namespace PerformanceTester.Cli.Comparing;
 
 /// <summary>
-/// The 'compare' command generates comparison reports from test results.
+/// The <c>compare</c> command: writes one comparison of every test report in a results folder.
 /// </summary>
-public static class CompareCommand
+/// <remarks>
+/// Shell: gathers the folder, parses it (it must exist), then either shows why it was rejected or compares in a host
+/// built with Reporting only: comparing never touches RabbitMQ or PostgreSQL.
+/// </remarks>
+internal sealed class CompareCommand : Command
 {
-    internal static Command Create(RunWithHostDelegate runWithHost)
+    private readonly Option<string> _folder = new("--folder", "-f")
     {
-        var folderOption = new Option<string>("--folder", "-f")
-        {
-            DefaultValueFactory = _ => "./test-results",
-            Description = "Folder containing test result JSON files"
-        };
+        DefaultValueFactory = _ => "./test-results",
+        Description = "Folder containing test result JSON files"
+    };
 
-        var command = new Command("compare", "Generate comparison report from test results")
-        {
-            folderOption
-        };
+    private readonly CommandHost _host;
+    private readonly ConsoleScreen _screen;
 
-        command.SetAction((parseResult, cancellationToken) =>
-        {
-            var consoleWriter = new ConsoleWriter();
-
-            var folderResult = ResultsSourceFolder.Parse(parseResult.GetValue(folderOption)!);
-            if (folderResult.IsFailure)
-            {
-                consoleWriter.WriteError(folderResult.FailureError);
-                return Task.FromResult(1);
-            }
-
-            // Comparing reads report files: it needs reporting only, never RabbitMQ or PostgreSQL.
-            return runWithHost(
-                services => services.AddReporting(),
-                (services, ct) => ExecuteAsync(
-                    folderResult.SuccessValue,
-                    services.GetRequiredService<ILogger<Program>>(),
-                    consoleWriter,
-                    services.GetRequiredService<TestReportLoader>(),
-                    services.GetRequiredService<ComparisonReportGenerator>(),
-                    ct),
-                cancellationToken);
-        });
-
-        return command;
+    public CompareCommand(CommandHost host, ConsoleScreen screen)
+        : base("compare", "Generate comparison report from test results")
+    {
+        _host = host;
+        _screen = screen;
+        Options.Add(_folder);
+        SetAction(RunAsync);
     }
 
-    private static async Task<int> ExecuteAsync(
-        ResultsSourceFolder folder,
-        ILogger<Program> logger,
-        ConsoleWriter consoleWriter,
-        TestReportLoader reportLoader,
-        ComparisonReportGenerator comparisonGenerator,
-        CancellationToken cancellationToken)
+    private async Task<int> RunAsync(ParseResult parseResult, CancellationToken cancellationToken)
     {
-        try
-        {
-            var loaded = await reportLoader.LoadFromFolderAsync(folder, cancellationToken);
-            return await loaded.Match(
-                success => CompareAsync(success.Value, folder, consoleWriter, comparisonGenerator, cancellationToken),
-                failure => Task.FromResult(ReportsUnreadable(failure.Error, consoleWriter)));
-        }
-        catch (OperationCanceledException)
-        {
-            consoleWriter.WriteWarning("Operation cancelled by user");
-            return 130;
-        }
-        catch (Exception ex)
-        {
-            consoleWriter.WriteError($"Error generating comparison: {ex.Message}");
-            logger.LogError(ex, "Failed to generate comparison report");
-            return 1;
-        }
+        // The option has a default, so it always has a value; it comes from outside, so it is cleaned where it enters.
+        var typed = parseResult.GetValue(_folder)!;
+        var cleaned = ControlCharacters.Clean(typed);
+        var folder = ResultsSourceFolder.Parse(cleaned);
+        var exitCode = await folder.Match(
+            success => CompareAsync(success.Value, cancellationToken),
+            failure => RejectedAsync(failure.Error));
+        return (int)exitCode;
     }
 
-    private static Task<int> CompareAsync(
-        IReadOnlyList<TestReport> loaded,
-        ResultsSourceFolder folder,
-        ConsoleWriter consoleWriter,
-        ComparisonReportGenerator comparisonGenerator,
-        CancellationToken cancellationToken)
-    {
-        var toCompare = ReportsToCompare.Parse(loaded);
-        return toCompare.Match(
-            success => WriteComparisonAsync(success.Value, folder, consoleWriter, comparisonGenerator, cancellationToken),
-            _ => Task.FromResult(NothingToCompare(folder, consoleWriter)));
-    }
+    private Task<ExitCode> CompareAsync(ResultsSourceFolder folder, CancellationToken cancellationToken) =>
+        _host.RunAsync<ComparisonRunner>(
+            services => services.AddComparisonRunner(),
+            runner => runner.RunAsync(folder, cancellationToken),
+            cancellationToken);
 
-    private static async Task<int> WriteComparisonAsync(
-        ReportsToCompare testReports,
-        ResultsSourceFolder folder,
-        ConsoleWriter consoleWriter,
-        ComparisonReportGenerator comparisonGenerator,
-        CancellationToken cancellationToken)
+    private Task<ExitCode> RejectedAsync(string reason)
     {
-        consoleWriter.WriteInfo($"Loaded {testReports.Value.Count} test report(s)");
-        var written = await comparisonGenerator.GenerateComparisonReportAsync(folder, testReports, cancellationToken);
-        return written.Match(
-            success => ComparisonSaved(success.Value, consoleWriter),
-            failure => ComparisonUnwritable(failure.Error, consoleWriter));
-    }
-
-    private static int NothingToCompare(ResultsSourceFolder folder, ConsoleWriter consoleWriter)
-    {
-        consoleWriter.WriteWarning($"No test report files found in: {folder.Value}");
-        consoleWriter.WriteLine("Run 'performance-tester test' first to generate reports.");
-        return 1;
-    }
-
-    private static int ComparisonSaved(FilePath path, ConsoleWriter consoleWriter)
-    {
-        consoleWriter.WriteSuccess($"Comparison report saved to: {path}");
-        return 0;
-    }
-
-    private static int ComparisonUnwritable(string reason, ConsoleWriter consoleWriter)
-    {
-        consoleWriter.WriteError($"Error writing the comparison: {reason}");
-        return 1;
-    }
-
-    private static int ReportsUnreadable(string reason, ConsoleWriter consoleWriter)
-    {
-        consoleWriter.WriteError($"Error reading the reports: {reason}");
-        return 1;
+        var ending = CompareOutput.Rejected(reason);
+        _screen.Print(ending.Lines);
+        return Task.FromResult(ending.ExitCode);
     }
 }

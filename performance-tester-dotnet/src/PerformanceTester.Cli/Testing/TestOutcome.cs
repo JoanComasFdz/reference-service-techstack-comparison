@@ -1,0 +1,21 @@
+using Dunet;
+using PerformanceTester.Orchestration;
+using PerformanceTester.Reporting;
+
+namespace PerformanceTester.Cli.Testing;
+
+/// <summary>
+/// How a test run ended.
+/// </summary>
+[Union]
+internal partial record TestOutcome
+{
+    /// <summary>Every phase ran, and the report was written (an aborted API test included).</summary>
+    partial record Measured(TestReport Report);
+
+    /// <summary>A phase failed, and the run stopped there.</summary>
+    partial record Failed(TestRunError Error);
+
+    /// <summary>The user pressed Ctrl+C.</summary>
+    partial record Cancelled;
+}
