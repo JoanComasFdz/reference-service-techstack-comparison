@@ -179,7 +179,8 @@ public sealed class SystemMetricsContractTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.system-metrics.json").First();
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
             // CONTRACT: cpu_count at root level
@@ -227,7 +228,8 @@ public sealed class SystemMetricsContractTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.system-metrics.json").First();
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
             // CONTRACT: is_wsl2 at root level (boolean)
@@ -274,7 +276,8 @@ public sealed class SystemMetricsContractTests : IntegrationTest
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
             var filePath = Directory.GetFiles(outputDirectory, "*.system-metrics.json").First();
-            var doc = JsonDocument.Parse(await File.ReadAllTextAsync(filePath));
+            var json = await File.ReadAllTextAsync(filePath);
+            var doc = JsonDocument.Parse(json);
             var summary = doc.RootElement.GetProperty("summary");
 
             // CONTRACT: min_cpu_percent is present (unique to system metrics)
