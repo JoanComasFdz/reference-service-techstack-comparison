@@ -3,8 +3,8 @@
 # Verify Environment Script
 #
 # Checks that every tool in .mise.toml is installed and runs, that the GraalVM
-# JDKs 21 and 25 (with native-image) and the Python service's packages are there,
-# and that Docker and its Compose v2 plugin work. Exits non-zero if a check fails.
+# JDKs 21 and 25 (with native-image), clang (.NET Native AOT) and the Python
+# service's packages are there, and that Docker and its Compose v2 plugin work. Exits non-zero if a check fails.
 #
 # Usage: scripts/infrastructure/setup/verify-environment.sh
 ################################################################################
@@ -84,6 +84,8 @@ for major in 7 8 9 10 11; do
     sdk=$(awk '{print $1}' <<<"$sdks" | grep "^${major}\." | tail -1 || true)
     if [[ -n "$sdk" ]]; then pass ".NET SDK $major: $sdk"; else fail ".NET SDK $major is not installed"; fi
 done
+# .NET Native AOT links with clang (setup-environment.sh installs it with the system prerequisites)
+check "clang (.NET Native AOT)" clang --version
 
 check "Python" mise exec -- python --version
 check "Python service packages" mise exec -- python -c "import fastapi, uvicorn, psycopg, sqlalchemy, pika, setproctitle; print('fastapi, uvicorn, psycopg, sqlalchemy, pika, setproctitle')"
