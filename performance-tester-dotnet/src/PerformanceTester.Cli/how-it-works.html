@@ -196,6 +196,7 @@
     <button class="cl-example" data-line="test --api-duration 999999999h">too long</button>
     <button class="cl-example" data-line="test --events abc">not a number</button>
     <button class="cl-example" data-line="test --events -1 --port 0">two mistakes</button>
+    <button class="cl-example" data-line="test --warmup-events 20000">too many warmup events</button>
     <button class="cl-example" data-line="test --rabbitmq-container my-rabbit -d 2m --inactivity-timeout 90s">containers and timeouts</button>
     <button class="cl-example" data-line="compare --folder ./results">compare</button>
   </div>
@@ -672,17 +673,18 @@
     return { value: value * ({ s: 1, m: 60, h: 3600 })[m[2]] };
   }
   const nonNegative = (v, name) => v >= 0 ? { value: v } : { error: name + " cannot be negative (got: " + v + ")" };
+  const between = (v, min, max, name) => v >= min && v <= max ? { value: v } : { error: name + " must be between " + min + " and " + max + " (got: " + v + ")" };
   const nonEmpty = (v, name) => v.trim() !== "" ? { value: v.trim() } : { error: name + " cannot be empty" };
 
   // TestOptions.Parse: in the same order as the C# query; the first failure wins.
   function parseTest(v) {
     const steps = [
       ["events", () => nonNegative(v["--events"], "Event count")],
-      ["apiWorkers", () => v["--api-workers"] >= 1 ? { value: v["--api-workers"] } : { error: "API workers must be at least 1 (got: " + v["--api-workers"] + ")" }],
+      ["apiWorkers", () => between(v["--api-workers"], 1, 1000, "API workers")],
       ["apiDuration", () => duration(v["--api-duration"], "API duration")],
       ["port", () => v["--port"] >= 1 && v["--port"] <= 65535 ? { value: v["--port"] } : { error: "Port must be between 1 and 65535 (got: " + v["--port"] + ")" }],
-      ["warmupEvents", () => nonNegative(v["--warmup-events"], "Warmup event count")],
-      ["warmupApiCalls", () => nonNegative(v["--warmup-api-calls"], "Warmup API call count")],
+      ["warmupEvents", () => between(v["--warmup-events"], 0, 10000, "Warmup event count")],
+      ["warmupApiCalls", () => between(v["--warmup-api-calls"], 0, 1000, "Warmup API call count")],
       ["database", () => nonEmpty(v["--database"], "Database name")],
       ["inactivity", () => duration(v["--inactivity-timeout"], "inactivity timeout")],
       ["warmupInactivity", () => duration(v["--warmup-inactivity-timeout"], "inactivity timeout")],

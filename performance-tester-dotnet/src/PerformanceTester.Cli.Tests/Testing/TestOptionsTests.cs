@@ -78,4 +78,34 @@ public sealed class TestOptionsTests
         var request = TestOptions.Parse(Configuration, typed);
         Assert.Equal(expected, request);
     }
+
+    [Theory]
+    [InlineData(0, 200, 10, "API workers must be between 1 and 1000 (got: 0)")]
+    [InlineData(1001, 200, 10, "API workers must be between 1 and 1000 (got: 1001)")]
+    [InlineData(1, 10001, 10, "Warmup event count must be between 0 and 10000 (got: 10001)")]
+    [InlineData(1, -1, 10, "Warmup event count must be between 0 and 10000 (got: -1)")]
+    [InlineData(1, 200, 1001, "Warmup API call count must be between 0 and 1000 (got: 1001)")]
+    public void Parse_WhenACountIsOutsideTheRangeTheHelpStates_ShouldFailWithTheRange(
+        int apiWorkers,
+        int warmupEvents,
+        int warmupApiCalls,
+        string reason)
+    {
+        var typed = Settings.Defaults with { ApiWorkers = apiWorkers, WarmupEvents = warmupEvents, WarmupApiCalls = warmupApiCalls };
+        Result<TestRequest, string> expected = new Result<TestRequest, string>.Failure(reason);
+
+        var request = TestOptions.Parse(Configuration, typed);
+        Assert.Equal(expected, request);
+    }
+
+    [Fact]
+    public void Parse_WhenTheCountsAreAtTheUpperEndOfTheirRange_ShouldAcceptThem()
+    {
+        var typed = Settings.Defaults with { ApiWorkers = 1000, WarmupEvents = 10000, WarmupApiCalls = 1000 };
+
+        var request = TestOptions.Parse(Configuration, typed).OrThrow();
+        Assert.Equal(1000, request.Test.ApiWorkers.Value);
+        Assert.Equal(10000, request.Test.WarmupEventCount.Value);
+        Assert.Equal(1000, request.Test.WarmupApiCallCount.Value);
+    }
 }
