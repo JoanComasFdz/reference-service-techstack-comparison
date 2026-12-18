@@ -2,7 +2,7 @@
 
 ASP.NET Core 7 minimal API (`net7.0`) with Entity Framework Core (Npgsql.EntityFrameworkCore.PostgreSQL 7.0.18) and RabbitMQ.Client 7.2.2. The event types come from [`dotnet7.events`](../dotnet7.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation.
 
-There is no `dotnet7aot`: ASP.NET Core supports Native AOT only from .NET 8. .NET 7 is out of support (since May 2024) and is here for the version comparison; the project sets `CheckEolTargetFramework` to `false` to silence the end-of-life warning. RabbitMQ.Client 7.2.2 is the newest version that still supports .NET 7.
+There is no `dotnet7aot`: ASP.NET Core supports Native AOT only from .NET 8. .NET 7 is out of support (since May 2024) and is here for the version comparison; the project sets `CheckEolTargetFramework` to `false` to silence the end-of-life warning. RabbitMQ.Client stays at 7.2.2: 7.3 and later depend on System.Diagnostics.DiagnosticSource 9, which doesn't support .NET 7 (the build warns).
 
 On startup it creates the table `dotnet7_instrument_status` (with an index on `timestamp`) through `EnsureCreated` if it is missing.
 
