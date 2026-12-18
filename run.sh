@@ -4,9 +4,8 @@
 # This script runs the complete setup and testing pipeline in non-interactive mode:
 # 1. Setup environment (mise, SDKs, tools)
 # 2. Verify installation
-# 3. Build all services
-# 4. Run performance tests
-# 5. Generate comparison report
+# 3. Build and test every service (run-all-tests.sh builds each one in Release right before testing it)
+# 4. Generate comparison report (also run-all-tests.sh)
 
 set -euo pipefail
 
@@ -90,20 +89,9 @@ main() {
         exit 1
     fi
 
-    # Phase 3: Build All Services
-    CURRENT_PHASE="Build All Services"
-    log_section "Phase 3: $CURRENT_PHASE"
-    log_info "Running test-all-builds.sh..."
-    if ./scripts/tools/build/test-all-builds.sh; then
-        log_success "All builds completed successfully"
-    else
-        log_error "Build phase failed"
-        exit 1
-    fi
-
-    # Phase 4: Run Performance Tests
+    # Phase 3: Build and test every service
     CURRENT_PHASE="Performance Testing"
-    log_section "Phase 4: $CURRENT_PHASE"
+    log_section "Phase 3: $CURRENT_PHASE"
     log_info "Running run-all-tests.sh..."
     if ./scripts/tools/testing/run-all-tests.sh --events "$EVENTS" --duration "$DURATION" $NATIVE --results-folder "$RESULTS_FOLDER"; then
         log_success "Performance tests completed successfully"

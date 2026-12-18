@@ -59,7 +59,8 @@
     "POWERLEVEL9K_DISABLE_GITSTATUS": "true",
     "CONTEXT7_API_KEY": "${localEnv:CONTEXT7_API_KEY}",
     "EDITOR": "code --wait",
-    "DEVCONTAINER": "true"
+    "DEVCONTAINER": "true",
+    "MISE_DISABLE_TOOLS": "dotnet,k6"
   },
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=delegated",
   "workspaceFolder": "/workspace",

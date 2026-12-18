@@ -232,11 +232,10 @@ cd implementations/rust
 ### Automated Testing (All Services)
 
 The `run-all-tests.sh` script automates:
-1. Database recreation
+1. Starting the Docker infrastructure and creating the missing databases
 2. RabbitMQ queue clearing
-3. Building each service
-4. Running performance tests
-5. Generating comparison reports
+3. Building each service, then testing it (a service that fails is reported at the end; the others still run)
+4. Generating comparison reports
 
 ```bash
 # Quick test (100 events, 5 seconds API load)
@@ -263,7 +262,7 @@ The `run-all-tests.sh` script automates:
 **Requirements:**
 - Service running on its port
 - .NET 11 SDK (the tester targets net11.0; see `performance-tester-dotnet/global.json`)
-- k6 installed (`sudo snap install k6`)
+- k6 installed (`mise install` from the repository root; it's in `.mise.toml`)
 
 ```bash
 cd performance-tester-dotnet
@@ -320,9 +319,8 @@ For a completely automated workflow from environment setup to test results:
 **Pipeline Stages:**
 1. **Environment Setup** - Runs `./scripts/infrastructure/setup/setup-environment.sh --non-interactive`
 2. **Verification** - Runs `./scripts/infrastructure/setup/verify-environment.sh`
-3. **Build All Services** - Runs `./scripts/tools/build/test-all-builds.sh`
-4. **Performance Testing** - Runs `./scripts/tools/testing/run-all-tests.sh --events 20000 --duration 120s --native --results-folder ./test-results-{timestamp}`
-5. **Report Generation** - Comparison reports generated automatically
+3. **Performance Testing** - Runs `./scripts/tools/testing/run-all-tests.sh --events 20000 --duration 120s --native --results-folder ./test-results-{timestamp}`, which builds each service in Release right before testing it
+4. **Report Generation** - Comparison reports generated automatically
 
 **Default Configuration:**
 - Events: 20,000
@@ -332,14 +330,13 @@ For a completely automated workflow from environment setup to test results:
 
 **Key Features:**
 - Non-interactive mode (no prompts)
-- Stops immediately on any failure
+- Stops immediately if setup or verification fails; a service that fails to build or test is reported at the end and the others still run
 - Logs to `run-all-setup-test.log`
 - Activates mise for script session automatically
 - Prints mise activation instructions at completion
 
 **Prerequisites:**
-- Docker infrastructure running (`docker compose -f scripts/infrastructure/docker-compose.yml up -d`)
-- Databases created (`docker exec -i performancetest-postgres psql -U admin -d postgres < scripts/infrastructure/create-databases.sql`)
+- Docker running (`run-all-tests.sh` starts the infrastructure with `docker compose up -d --wait` and creates the databases that are missing)
 
 **After Completion:**
 Users must activate mise in their current shell:
@@ -519,20 +516,19 @@ docker logs performancetest-rabbitmq
 ```
 
 **Installs:**
-- mise (polyglot tool version manager)
-- Java 21/25 (GraalVM distributions with Native Image support)
-- Apache Maven
-- Go 1.23+
-- Rust
-- .NET 9 SDK (dotnet9 / dotnet9aot services) + .NET 11 SDK (performance-tester-dotnet)
-- Bun runtime
-- Python 3.13+ with pip
-- k6 (for performance testing via snap)
+- mise (polyglot tool version manager), then every tool pinned in `.mise.toml` with `mise install`:
+  - Apache Maven, Go, Rust, Bun, Python 3.13 (plus the Python service's packages)
+  - .NET SDKs 7, 8, 9, 10 and 11 (one per benchmarked version; 11 also builds performance-tester-dotnet)
+  - k6 (the tester's API load test)
+- Java 21/25 (GraalVM Community distributions with Native Image, via `install-graalvm.sh`)
+
+In the devcontainer, `MISE_DISABLE_TOOLS=dotnet,k6` (devcontainer.json) skips what the image already has.
 
 ### Uninstall
 
 ```bash
-# Remove user-installed tools (asks before each step; keeps system packages)
+# Remove mise and its tools, the mise lines in ~/.bashrc / ~/.zshrc, the build artifacts, and optionally
+# the build caches and the Docker containers (asks before each step; keeps system packages)
 ./scripts/infrastructure/setup/uninstall-environment.sh
 
 # Answer yes to every step except deleting the Docker volumes
