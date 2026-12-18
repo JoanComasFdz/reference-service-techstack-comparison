@@ -121,8 +121,9 @@ public sealed class ProcessMonitor : BackgroundService
         using var timer = new PeriodicTimer(_samplingInterval.Value);
 
         var commandLine = ReadCommandLine(request.ProcessId);
-        // The operating system never reports an empty process name, nor fewer than one processor.
-        var operatingSystemName = ServiceName.Parse(process.ProcessName).OrThrow();
+        // A process name made only of control characters is cleaned to nothing: the service is then "unknown".
+        var operatingSystemName = ServiceName.Parse(process.ProcessName).Match(parsed => parsed.Value, _ => ServiceName.Unknown);
+        // The operating system never reports fewer than one processor.
         var cpuCount = CpuCount.Parse(Environment.ProcessorCount).OrThrow();
         var processName = ServiceName.FromCommandLine(operatingSystemName, commandLine);
         var target = new SamplingTarget(request.ProcessId, processName, cpuCount);

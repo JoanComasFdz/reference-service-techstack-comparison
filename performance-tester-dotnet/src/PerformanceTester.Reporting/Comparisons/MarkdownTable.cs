@@ -1,0 +1,65 @@
+namespace PerformanceTester.Reporting.Comparisons;
+
+/// <summary>
+/// Writes a <see cref="Table"/> of runs as Markdown lines.
+/// </summary>
+internal static class MarkdownTable
+{
+    /// <summary>
+    /// The heading, the header and its separator, one row per run (sorted as the table says, numbered from 1, ranked
+    /// values with their medal), then the notes; a blank line after the heading, after the rows and after each note.
+    /// </summary>
+    public static IReadOnlyList<string> Lines(Table table, IReadOnlyList<RunMetrics> runs)
+    {
+        var sorted = table.Order(runs).ToList();
+        var headers = table.Columns.Select(Header).Prepend("#").ToList();
+        var header = Row(headers);
+        var separator = Separator(headers);
+        var columns = table.Columns.Select(column => Cells(column, sorted)).ToList();
+        var rows = sorted.Select((_, index) => NumberedRow(index, columns));
+        var notes = table.Notes.SelectMany(note => new[] { note, string.Empty });
+        return [table.Heading, string.Empty, header, separator, .. rows, string.Empty, .. notes];
+    }
+
+    private static string Header(Column column) => column.Match(plain => plain.Header, ranked => ranked.Header);
+
+    /// <summary>One run of dashes per header, as wide as the header and its two spaces.</summary>
+    private static string Separator(IEnumerable<string> headers)
+    {
+        var dashes = headers.Select(header => new string('-', header.Length + 2));
+        var joined = string.Join("|", dashes);
+        return $"|{joined}|";
+    }
+
+    /// <summary>Each run's cell in <paramref name="column"/>, in the runs' order.</summary>
+    private static IReadOnlyList<string> Cells(Column column, IReadOnlyList<RunMetrics> runs) =>
+        column.Match(
+            plain => runs.Select(plain.Text).ToList(),
+            ranked => RankedCells(ranked, runs));
+
+    private static IReadOnlyList<string> RankedCells(Column.Ranked column, IReadOnlyList<RunMetrics> runs)
+    {
+        var values = runs.Select(column.Value).ToList();
+        var podium = column.Rank(values);
+        return values.Select(value => RankedCell(column, value, podium)).ToList();
+    }
+
+    private static string RankedCell(Column.Ranked column, double value, Podium podium)
+    {
+        var text = column.Text(value);
+        return Medals.Award(text, value, podium);
+    }
+
+    private static string NumberedRow(int index, IReadOnlyList<IReadOnlyList<string>> columns)
+    {
+        var number = Formatting.Count(index + 1);
+        var cells = columns.Select(column => column[index]).Prepend(number);
+        return Row(cells);
+    }
+
+    private static string Row(IEnumerable<string> cells)
+    {
+        var joined = string.Join(" | ", cells);
+        return $"| {joined} |";
+    }
+}

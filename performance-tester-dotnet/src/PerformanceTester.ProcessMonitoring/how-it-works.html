@@ -448,7 +448,9 @@
   The operating system calls a Spring Boot service "java" and a .NET service "dotnet". That is useless in a report,
   so once per run the shell reads <code>/proc/&lt;pid&gt;/cmdline</code> and the pure
   <code>ServiceName.FromCommandLine</code> picks a better name. It builds a lazy list of candidates and takes the
-  first; the name the operating system reports is always the last candidate.
+  first; the name the operating system reports is always the last candidate. Linux allows any character but
+  <code>/</code> in a file name, line breaks included, so each run of control characters becomes a space
+  (<code>ControlCharacters.Clean</code>): a service name is always one line in the reports.
 </p>
 <div class="panel">
   <div class="controls">
@@ -487,7 +489,7 @@
   <tr><td><code>ProcessMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, opens the process, runs the loop (observe, call <code>Sampler.Decide</code>, carry out the actions), keeps the samples.</td></tr>
   <tr><td><code>Sampling/Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table of the loop. <code>ToProcessMetrics</code>: builds a rounded sample.</td></tr>
   <tr><td><code>Sampling/CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings.</td></tr>
-  <tr><td><code>ValueObjects/ServiceName.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>A non-empty service name, and the pure <code>FromCommandLine</code> that picks it from the command line.</td></tr>
+  <tr><td><code>ValueObjects/ServiceName.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>A non-empty service name on one line (control characters become spaces), and the pure <code>FromCommandLine</code> that picks it from the command line.</td></tr>
   <tr><td><code>ValueObjects/SampleCount.cs</code>, <code>SamplingInterval.cs</code>, <code>ThreadCount.cs</code></td><td><span class="pill data">data</span></td><td>Value objects: a count that is never negative (with <code>Zero</code> and <code>Next()</code>), an interval that is always positive, a thread count. CPU percentage, memory and CPU count come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
   <tr><td><code>Sampling/SamplerState.cs</code></td><td><span class="pill data">data</span></td><td>Union of the states the loop acts on: Starting, Sampling.</td></tr>
   <tr><td><code>Sampling/Observation.cs</code></td><td><span class="pill data">data</span></td><td>Union of what the shell observed: Running, Exited, Unreadable, Cancelled.</td></tr>
@@ -844,9 +846,13 @@ the integration tests, which monitor the test process itself.</p>
     { base: "bun", args: ["bun", "run", "index.ts"] },
     { base: "goReferenceSe", args: ["/srv/go/goReferenceService"] },
     { base: "java", args: ["java", "-version"] },
+    { base: "java", args: ["java", "-jar", "/opt/my\nservice.jar"] },
     { base: "rustReferenceService", args: [] },
   ];
   const stripPath = p => p.split("/").pop().replace(/\.[^.]*$/, "");
+  // Mirrors ControlCharacters.Clean: each run of control characters becomes a space, then trim.
+  const clean = s => s.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").trim();
+  const shown = s => s.replace(/\n/g, "↵");
   const isFlag = a => a.startsWith("-");
   const ext = (a, e) => a.toLowerCase().endsWith(e);
 
@@ -883,7 +889,7 @@ the integration tests, which monitor the test process itself.</p>
   const pick = $("sn-pick");
   examples.forEach((ex, i) => {
     const o = document.createElement("option");
-    o.value = i; o.textContent = `[${ex.base}]  ${ex.args.join(" ") || "(unknown)"}`;
+    o.value = i; o.textContent = `[${ex.base}]  ${shown(ex.args.join(" ")) || "(unknown)"}`;
     pick.appendChild(o);
   });
 
@@ -895,7 +901,7 @@ the integration tests, which monitor the test process itself.</p>
     const base = document.createElement("span");
     base.className = "arg"; base.textContent = "OS name: " + ex.base;
     box.appendChild(base);
-    const spans = ex.args.map(a => { const s = document.createElement("span"); s.className = "arg"; s.textContent = a; box.appendChild(s); return s; });
+    const spans = ex.args.map(a => { const s = document.createElement("span"); s.className = "arg"; s.textContent = shown(a); box.appendChild(s); return s; });
     $("sn-result").textContent = "…"; $("sn-rule").textContent = "";
     for (let i = 0; i < spans.length; i++) {
       await sleep(260);
@@ -904,8 +910,9 @@ the integration tests, which monitor the test process itself.</p>
     }
     if (r.hit < 0) base.classList.add("hit");
     await sleep(200);
-    $("sn-result").textContent = r.name;
-    $("sn-rule").textContent = r.rule;
+    const name = clean(r.name);
+    $("sn-result").textContent = name;
+    $("sn-rule").textContent = name === r.name ? r.rule : `${r.rule} Its line break (↵) became a space.`;
   }
   pick.onchange = showName;
   showName();

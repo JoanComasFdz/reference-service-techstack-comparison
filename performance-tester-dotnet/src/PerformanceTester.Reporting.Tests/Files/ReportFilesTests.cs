@@ -125,6 +125,25 @@ public sealed class ReportFilesTests
     }
 
     [Fact]
+    public void Read_WhenAFileWasEditedWithLineBreaks_ShouldCleanTheText()
+    {
+        var edited = Reports.WithSamples();
+        var process = edited.MonitoredProcess with { Name = "go\nservice" };
+        var cpu = edited.System.Cpu with { Model = "Test\r\nCPU" };
+        var system = edited.System with { Cpu = cpu };
+        var configuration = edited.Configuration with { ApiDuration = "30s\n" };
+        var report = edited with { MonitoredProcess = process, System = system, Configuration = configuration };
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
+        Assert.Equal("go service", loaded.MonitoredProcess.Name);
+        Assert.Equal("Test CPU", loaded.System.Cpu.Model);
+        Assert.Equal("30s", loaded.Configuration.ApiDuration);
+    }
+
+    [Fact]
     public void Read_WhenASupplementaryFileIsMissing_ShouldSaySo()
     {
         var report = Reports.WithSamples();

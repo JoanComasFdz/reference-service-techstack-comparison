@@ -1,0 +1,71 @@
+using System.Globalization;
+using PerformanceTester.Reporting.Comparisons;
+
+namespace PerformanceTester.Reporting.Tests.Comparisons;
+
+public sealed class ComparisonMarkdownTests
+{
+    private static readonly DateTime GeneratedAt = new(2026, 12, 18, 7, 0, 1, DateTimeKind.Utc);
+    private static readonly Version Runtime = new(11, 0, 1);
+
+    [Fact]
+    public void FileName_ShouldCarryTheLatestRunsDateInTheGregorianCalendar()
+    {
+        var first = Runs.Of("go", runtime: 30, cpu: 10);
+        var later = first.TestDate.AddMinutes(5);
+        var second = Runs.Of("rust", runtime: 20, cpu: 10) with { TestDate = later };
+        var reports = Runs.ToCompare(second, first);
+        var thai = CultureInfo.GetCultureInfo("th-TH");
+
+        var fileName = Cultures.Under(thai, () => ComparisonMarkdown.FileName(reports));
+        Assert.Equal("test-report-20261217_091007-summary.md", fileName);
+    }
+
+    [Fact]
+    public void Lines_ShouldHaveTheSectionsInOrder()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var reports = Runs.ToCompare(go);
+        string[] expected =
+        [
+            "# Test Results Comparison Report",
+            "## Test Environment",
+            "## Test Runs Overview (sorted by Runtime - lower is better)",
+            "## Throughput Comparison",
+            "### Event Processing Throughput (sorted by Avg - higher is better)",
+            "### API Throughput (sorted by Avg - higher is better)",
+            "## Resource Usage Comparison",
+            "### Process CPU Usage (sorted by Avg CPU % - lower is better)",
+            "### Process Memory Usage (sorted by Avg - lower is better)",
+            "### System-Wide Metrics (sorted by Avg System CPU % - lower is better)",
+            "## Performance Highlights",
+        ];
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        Assert.Equal(expected, lines.Where(line => line.StartsWith('#')));
+        Assert.Equal("**Generated:** 2026-12-18 07:00:01", lines[2]);
+    }
+
+    [Fact]
+    public void Lines_ShouldBeTheSameInEveryCulture()
+    {
+        var go = Runs.Of("go", runtime: 30.5, cpu: 10.25);
+        var rust = Runs.Of("rust", runtime: 20.75, cpu: 4.5);
+        var reports = Runs.ToCompare(go, rust);
+        var invariant = Cultures.Under(CultureInfo.InvariantCulture, () => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
+
+        var german = Cultures.Under(Cultures.German, () => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
+        Assert.Equal(invariant, german);
+        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 🥇 | 100 | 30s | 1 |", german.Select(line => line.Value));
+    }
+
+    [Fact]
+    public void Lines_WhenAReportHoldsALineBreak_ShouldThrow()
+    {
+        // Text is cleaned where it enters; a report built in memory with a line break is a bug in its caller.
+        var broken = Runs.Of("my\nservice", runtime: 30, cpu: 10);
+        var reports = Runs.ToCompare(broken);
+
+        Assert.Throws<InvalidOperationException>(() => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
+    }
+}

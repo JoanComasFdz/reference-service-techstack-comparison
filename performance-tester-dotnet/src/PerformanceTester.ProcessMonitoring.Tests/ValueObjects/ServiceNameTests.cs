@@ -53,4 +53,24 @@ public sealed class ServiceNameTests
         var name = ServiceName.FromCommandLine(operatingSystemName, ["dotnet", ".dll"]);
         Assert.Equal("dotnet", name.Value);
     }
+
+    [Theory]
+    [InlineData("java", new[] { "java", "-jar", "/opt/my\nservice.jar" }, "my service")]
+    [InlineData("go\nservice", new[] { "/srv/go\nservice" }, "go service")]
+    public void FromCommandLine_ShouldTurnControlCharactersIntoSpaces(
+        string baseProcessName,
+        string[] commandLine,
+        string expected)
+    {
+        var operatingSystemName = ServiceName.Parse(baseProcessName).OrThrow();
+        var name = ServiceName.FromCommandLine(operatingSystemName, commandLine);
+        Assert.Equal(expected, name.Value);
+    }
+
+    [Fact]
+    public void Parse_WithOnlyControlCharacters_ShouldFail()
+    {
+        var parsed = ServiceName.Parse("\n\t");
+        Assert.IsType<Result<ServiceName, string>.Failure>(parsed);
+    }
 }
