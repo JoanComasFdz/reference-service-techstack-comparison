@@ -130,11 +130,11 @@ detect_java_versions() {
     # '|| true': without a match grep fails, and under 'set -e -o pipefail' a caller would exit silently here
     # Find Java 21 version (look for GraalVM or regular Java 21.* versions)
     # Pattern matches both "java 21.x" and "graalvm-jdk-21.x" formats
-    JAVA_21_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)21\.' | head -1 | awk '{print $NF}' || true)
+    JAVA_21_VERSION=$(mise list java 2>/dev/null | grep -E '(java[[:space:]]+|graalvm-jdk-)21\.' | head -1 | awk '{print $NF}' || true)
 
     # Find Java 25 version (look for GraalVM or regular Java 25.* versions)
     # Pattern matches both "java 25.x" and "graalvm-jdk-25.x" formats
-    JAVA_25_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)25\.' | head -1 | awk '{print $NF}' || true)
+    JAVA_25_VERSION=$(mise list java 2>/dev/null | grep -E '(java[[:space:]]+|graalvm-jdk-)25\.' | head -1 | awk '{print $NF}' || true)
 
     # Debug: Show what was detected
     if [[ -n "$JAVA_21_VERSION" ]]; then

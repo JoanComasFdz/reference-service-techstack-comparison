@@ -35,9 +35,21 @@ DOTNET_TESTER_BIN="$DOTNET_TESTER_DIR/bin/Release/net11.0/performance-tester"
 # .NET: a JIT and (where the version supports it) a Native AOT implementation per version,
 # implementations/dotnet<v> and dotnet<v>aot, whose queues are named dotnet<v> and dotnet<v>aot.
 # A version without an AOT port has no AOT implementation (.NET 7: ASP.NET Core AOT needs .NET 8+).
+# Indexed by version (indexed arrays, not associative ones: macOS's bash 3.2 has none).
 DOTNET_VERSIONS=(7 8 9 10 11)
-declare -A DOTNET_JIT_PORTS=([7]=8110 [8]=8108 [9]=8092 [10]=8104 [11]=8106)
-declare -A DOTNET_AOT_PORTS=([8]=8109 [9]=8093 [10]=8105 [11]=8107)
+DOTNET_JIT_PORTS=([7]=8110 [8]=8108 [9]=8092 [10]=8104 [11]=8106)
+DOTNET_AOT_PORTS=([8]=8109 [9]=8093 [10]=8105 [11]=8107)
+
+# The .NET runtime identifier of this machine, which the Native AOT executables are published for (they're native code)
+dotnet_rid() {
+    case "$(uname -s)-$(uname -m)" in
+        Linux-x86_64) echo "linux-x64" ;;
+        Linux-aarch64 | Linux-arm64) echo "linux-arm64" ;;
+        Darwin-x86_64) echo "osx-x64" ;;
+        Darwin-arm64) echo "osx-arm64" ;;
+        *) log_error "No .NET runtime identifier for $(uname -s) $(uname -m)"; return 1 ;;
+    esac
+}
 
 # Show usage
 show_usage() {
@@ -234,8 +246,8 @@ run_test() {
     cd "$app_dir"
 
     # Each service has its own database (lowercase to match create-databases.sql)
-    local db_name="${service_name%ReferenceService}_db"
-    db_name="${db_name,,}"
+    local db_name
+    db_name=$(tr '[:upper:]' '[:lower:]' <<<"${service_name%ReferenceService}_db")
 
     # Only the infrastructure hosts are passed on: they differ inside a container (detect_container_environment).
     # Everything else (ports, credentials, database names) uses each service's defaults, which match
@@ -315,7 +327,11 @@ test_java_version() {
     local quarkus_port=$3 springboot_port=$4 springboot_graal_port=$5
 
     if [ -z "$version" ]; then
-        log_error "Java $java not found in mise: run ./scripts/infrastructure/setup/setup-environment.sh (or mise install java@$java)"
+        if [[ "$java" == 25 && "$(uname -s)-$(uname -m)" == "Darwin-x86_64" ]]; then
+            log_error "Java 25 not found in mise: GraalVM for JDK 25 has no build for Intel Macs"
+        else
+            log_error "Java $java not found in mise: run ./scripts/infrastructure/setup/install-graalvm.sh"
+        fi
         FAILED_SERVICES+=("Java $java services (Java $java not installed)")
         return 0
     fi
@@ -393,13 +409,14 @@ main() {
     test_service "bunReferenceService" 8090 "bun" "bun" \
         "bun install && bunx prisma generate && bun run build" "./bunReferenceService"
 
-    local v
+    local v rid
+    rid=$(dotnet_rid) || exit 1
     for v in "${DOTNET_VERSIONS[@]}"; do
         test_service "dotnet${v}ReferenceService" "${DOTNET_JIT_PORTS[$v]}" "dotnet$v" "dotnet$v" \
             "dotnet build -c Release -v quiet" "dotnet bin/Release/net$v.0/dotnet${v}ReferenceService.dll"
         if [ -n "${DOTNET_AOT_PORTS[$v]:-}" ]; then
             test_service "dotnet${v}AotReferenceService" "${DOTNET_AOT_PORTS[$v]}" "dotnet${v}aot" "dotnet${v}aot" \
-                "dotnet publish -c Release -v quiet" "./bin/Release/net$v.0/linux-x64/publish/dotnet${v}AotReferenceService"
+                "dotnet publish -c Release -r $rid -v quiet" "./bin/Release/net$v.0/$rid/publish/dotnet${v}AotReferenceService"
         fi
     done
 
