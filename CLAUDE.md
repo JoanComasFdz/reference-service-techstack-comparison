@@ -336,7 +336,7 @@ For a completely automated workflow from environment setup to test results:
 - Prints mise activation instructions at completion
 
 **Prerequisites:**
-- Docker running (`run-all-tests.sh` starts the infrastructure with `docker compose up -d --wait` and creates the databases that are missing)
+- Docker running, with Docker Compose: the plugin (`docker compose`) or the standalone `docker-compose`. `run.sh` checks this first and says what to fix (in WSL: Docker Desktop's WSL integration, or Docker Engine inside WSL); `run-all-tests.sh` starts the infrastructure, waits for its healthchecks and creates the databases that are missing
 
 **After Completion:**
 Users must activate mise in their current shell:

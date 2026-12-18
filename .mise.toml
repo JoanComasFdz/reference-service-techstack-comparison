@@ -102,8 +102,8 @@ run = "scripts/tools/build/clean-binaries.sh"
 
 [tasks.infra-up]
 description = "Start Docker infrastructure (PostgreSQL, RabbitMQ)"
-run = "docker compose -f scripts/infrastructure/docker-compose.yml up -d"
+run = "bash -c 'source scripts/common.sh && check_docker && docker_compose -f scripts/infrastructure/docker-compose.yml up -d'"
 
 [tasks.infra-down]
 description = "Stop Docker infrastructure"
-run = "docker compose -f scripts/infrastructure/docker-compose.yml down"
+run = "bash -c 'source scripts/common.sh && docker_compose -f scripts/infrastructure/docker-compose.yml down'"

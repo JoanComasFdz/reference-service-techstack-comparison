@@ -241,6 +241,88 @@ configure_shell_file() {
 }
 
 ################################################################################
+# Docker
+################################################################################
+
+# Run Docker Compose: the plugin (`docker compose`) when it's installed, else the standalone `docker-compose`
+# (v1, or v2 installed on its own). Usage: docker_compose -f <file> up -d
+docker_compose() {
+    if docker compose version >/dev/null 2>&1; then
+        docker compose "$@"
+    elif command_exists docker-compose; then
+        docker-compose "$@"
+    else
+        log_error "Docker Compose not found: neither 'docker compose' (the plugin) nor 'docker-compose' is installed"
+        return 1
+    fi
+}
+
+# Check that Docker can be used: the CLI, a reachable daemon, and Docker Compose. Explains what to do when not.
+check_docker() {
+    local wsl=false
+    grep -qi microsoft /proc/version 2>/dev/null && wsl=true
+
+    if ! command_exists docker; then
+        log_error "Docker is not installed (the docker command was not found)"
+        if [[ "$wsl" == "true" ]]; then
+            log_error "  In WSL: install Docker Desktop on Windows and turn on Settings > Resources > WSL integration"
+            log_error "  for this distribution, or install Docker Engine inside WSL: https://docs.docker.com/engine/install/"
+        else
+            log_error "  Install Docker Engine: https://docs.docker.com/engine/install/"
+        fi
+        return 1
+    fi
+
+    local error
+    if ! error=$(docker info 2>&1 >/dev/null); then
+        if grep -qi "permission denied" <<<"$error"; then
+            log_error "Docker is installed, but this user may not use it (permission denied on the Docker socket)"
+            log_error "  Add yourself to the docker group, then open a new shell: sudo usermod -aG docker \$USER"
+        else
+            log_error "Docker is installed, but its daemon is not running or not reachable"
+            if [[ "$wsl" == "true" ]]; then
+                log_error "  In WSL: start Docker Desktop (with WSL integration on for this distribution),"
+                log_error "  or start Docker Engine: sudo service docker start"
+            else
+                log_error "  Start it: sudo systemctl start docker"
+            fi
+        fi
+        return 1
+    fi
+
+    if ! docker compose version >/dev/null 2>&1 && ! command_exists docker-compose; then
+        log_error "Docker Compose not found: neither 'docker compose' (the plugin) nor 'docker-compose' is installed"
+        log_error "  Install the Compose plugin: https://docs.docker.com/compose/install/linux/"
+        return 1
+    fi
+    local compose
+    compose=$(docker_compose version --short 2>/dev/null || true)
+    [[ -n "$compose" ]] || compose=$(docker_compose version 2>/dev/null | head -n 1 || true)  # v1 has no --short
+
+    log_success "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null) is running; Docker Compose $compose"
+}
+
+# Wait until each container's healthcheck (docker-compose.yml) reports healthy.
+# Usage: wait_for_healthy <timeout_seconds> <container>...
+# (`docker compose up --wait` does this too, but the standalone docker-compose v1 has no --wait.)
+wait_for_healthy() {
+    local timeout=$1
+    shift
+    local deadline=$((SECONDS + timeout))
+    local container status
+    for container in "$@"; do
+        until status=$(docker inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null) && [[ "$status" == "healthy" ]]; do
+            if (( SECONDS >= deadline )); then
+                log_error "$container is not healthy after ${timeout}s (status: ${status:-not found}); see: docker logs $container"
+                return 1
+            fi
+            sleep 2
+        done
+        log_info "$container is healthy"
+    done
+}
+
+################################################################################
 # Infrastructure Hosts
 ################################################################################
 
