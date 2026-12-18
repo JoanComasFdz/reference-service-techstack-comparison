@@ -75,7 +75,7 @@ PerformanceTester.sln (39 projects)
 ├── Shared Libraries
 │   ├── PerformanceTester.Functional/              # Result<T>, Option<T>, Unit (dunet)
 │   ├── PerformanceTester.Common/                  # Cross-platform utilities (netstandard2.0)
-│   ├── PerformanceTester.Analyzers/               # Roslyn analyzers for the project rules (PT0001: Arguments), loaded into every project
+│   ├── PerformanceTester.Analyzers/               # Roslyn analyzers for the project rules (PT0001: Arguments; PT0002: a partial type's file name), loaded into every project
 │   └── PerformanceTester.Analyzers.Tests/
 │
 ├── Foundation Layer
@@ -462,7 +462,7 @@ Run `dotnet format` to auto-fix `.editorconfig`-enforced violations.
 Every project under `src/`, production and test, references StyleCop.Analyzers through `src/Directory.Build.props`, with two rules on as warnings (errors, since every project builds with `TreatWarningsAsErrors`):
 
 - **SA1402:** a file holds one top-level type: class, record, struct, interface, enum or delegate (`src/stylecop.json`). A Dunet union is one type, since its cases are nested.
-- **SA1649:** the file is named after its type. StyleCop skips `partial` types here (Dunet unions, classes with `[GeneratedRegex]`), so name those files after their type yourself.
+- **SA1649:** the file is named after its type. StyleCop skips `partial` types here (Dunet unions, classes with `[GeneratedRegex]`); the project's analyzer checks those instead (**PT0002**, a warning, in `src/PerformanceTester.Analyzers`). A generic type's file is named without its parameters (`Result.cs`).
 
 Every other StyleCop rule is off (`src/StyleCop.globalconfig`).
 
