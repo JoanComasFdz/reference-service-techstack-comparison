@@ -114,7 +114,7 @@ dotnet publish -c Release
 **Go:**
 ```bash
 cd implementations/go
-go build                       # Produces: goReferenceService
+go build -o goReferenceService # Plain `go build` names it after the module: go-service
 # Or: make build
 ```
 
@@ -136,7 +136,8 @@ mvn clean package -Pnative -DskipTests
 ```bash
 cd implementations/java21quarkusgraal
 mvn clean package -Pnative -DskipTests
-# Produces: target/quarkus-app/quarkus-run.jar
+# Produces: target/java21QuarkusReferenceService-runner
+# (without -Pnative: target/java21QuarkusReferenceService.jar, an uber-jar)
 ```
 
 **Python:**
@@ -301,10 +302,9 @@ dotnet run --project src/PerformanceTester.Cli -- compare
 
 # Custom results folder
 dotnet run --project src/PerformanceTester.Cli -- compare --folder /path/to/results
-
-# Print to stdout
-dotnet run --project src/PerformanceTester.Cli -- compare --stdout
 ```
+
+The comparison is written next to the reports as `test-report-{timestamp}-summary.md`.
 
 ## Complete Orchestration Pipeline
 
@@ -448,24 +448,15 @@ These are **intentional** for fair comparison - do NOT change unless updating al
 
 **Database Lifecycle Philosophy:** This project uses a "create once, clean many times" approach. Databases are created once and persist between test runs. Only table data is cleared between tests.
 
-```bash
-# Clear data from a specific service's database
-cd performance-tester-dotnet
-./clean-service-data.sh go_db        # Clear Go service database
-./clean-service-data.sh dotnet9_db   # Clear .NET 9 service database
-# ... etc
+- `create-databases.sql` is idempotent: it creates only the databases that don't exist yet (PostgreSQL has no `CREATE DATABASE IF NOT EXISTS`; the script uses `SELECT ... WHERE NOT EXISTS ... \gexec`). `run-all-tests.sh` runs it on every run and never drops a database.
+- Services create their own table schemas on startup (code-first approach).
+- The performance tester truncates every table in the `public` schema of the service's database (`--database`) before the test and again after the warmup, so no manual cleaning is needed.
 
-# Manual database reset (only if absolutely necessary)
-# Note: This is rarely needed - the test scripts handle cleanup automatically
+```bash
+# Manual database reset (rarely needed): drop one service's database, then recreate the missing ones
 docker exec performancetest-postgres psql -U admin -d postgres -c "DROP DATABASE IF EXISTS dotnet9_db;"
 docker exec -i performancetest-postgres psql -U admin -d postgres < scripts/infrastructure/create-databases.sql
 ```
-
-**Key Changes:**
-- `run-all-tests.sh` no longer drops/recreates databases (saves ~20-30 seconds per run)
-- `create-databases.sql` uses `CREATE DATABASE IF NOT EXISTS` (idempotent)
-- Services create their own table schemas on startup (code-first approach)
-- `clean-service-data.sh` dynamically discovers and truncates tables (works for all services)
 
 ### RabbitMQ Queue Cleanup
 
@@ -484,9 +475,16 @@ docker exec performancetest-rabbitmq rabbitmqadmin -u admin -p admin list bindin
 
 ### Clearing RabbitMQ Queues
 
+`run-all-tests.sh` resets the vhost (every queue and exchange) when it starts, and the performance tester purges every queue before each test and after the warmup. By hand:
+
 ```bash
-cd performance-tester-dotnet
-./clear-rabbitmq.sh
+# Empty one queue
+docker exec performancetest-rabbitmq rabbitmqctl purge_queue go
+
+# Remove every queue and exchange (what run-all-tests.sh does at the start)
+docker exec performancetest-rabbitmq rabbitmqctl delete_vhost /
+docker exec performancetest-rabbitmq rabbitmqctl add_vhost /
+docker exec performancetest-rabbitmq rabbitmqctl set_permissions -p / admin ".*" ".*" ".*"
 ```
 
 ### Viewing Service Logs
@@ -567,9 +565,9 @@ mise list java
 All project scripts (`run-all-tests.sh` and `test-all-builds.sh`) use **`mise exec`** exclusively to run commands with specific Java versions. This is the recommended pattern for scripts and automation:
 
 ```bash
-# Scripts automatically detect installed GraalVM versions
-JAVA_21_VERSION=$(mise list java 2>/dev/null | grep "graalvm-jdk-21" | awk '{print $2}' | head -1)
-JAVA_25_VERSION=$(mise list java 2>/dev/null | grep "graalvm-jdk-25" | awk '{print $2}' | head -1)
+# Scripts detect the installed Java versions (detect_java_versions in scripts/common.sh)
+JAVA_21_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)21\.' | head -1 | awk '{print $NF}' || true)
+JAVA_25_VERSION=$(mise list java 2>/dev/null | grep -E '(java\s+|graalvm-jdk-)25\.' | head -1 | awk '{print $NF}' || true)
 
 # Then execute builds with the correct version using mise exec
 mise exec "java@$JAVA_21_VERSION" -- mvn clean install  # For Java 21 projects
@@ -606,18 +604,15 @@ java -version     # Now uses Java 25
 The scripts ensure correct Java versions are used:
 
 1. **Uses Java 21** → Builds `java21.events` library via `mise exec java@21`
-2. **Uses Java 21** → Builds & tests `java21springboot`
-3. **Uses Java 21** → Builds & tests `java21springbootgraal`
-4. **Uses Java 21** → Builds & tests `java21quarkusgraal`
+2. **Uses Java 21** → Builds & tests `java21quarkusgraal`
+3. **Uses Java 21** → Builds & tests `java21springboot`
+4. **Uses Java 21** → Builds & tests `java21springbootgraal`
 5. **Uses Java 25** → Builds `java25.events` library via `mise exec java@25`
-6. **Uses Java 25** → Builds & tests `java25springboot`
-7. **Uses Java 25** → Builds & tests `java25springbootgraal`
-8. **Uses Java 25** → Builds & tests `java25quarkusgraal`
+6. **Uses Java 25** → Builds & tests `java25quarkusgraal`
+7. **Uses Java 25** → Builds & tests `java25springboot`
+8. **Uses Java 25** → Builds & tests `java25springbootgraal`
 
-The scripts will **fail immediately** if:
-- Java 21 or Java 25 are not installed
-- mise is not properly configured
-- GraalVM distributions are not found
+`run-all-tests.sh` exits at once if mise can't be activated. If Java 21 or Java 25 isn't installed, or its events library fails to build, it skips that version's three services, tests the rest, and lists them as failed at the end (exit code 1). `verify-environment.sh` reports a missing GraalVM JDK or `native-image`.
 
 **Troubleshooting:**
 
