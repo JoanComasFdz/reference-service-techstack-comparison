@@ -24,7 +24,7 @@ public sealed class DatabaseCleanerTests(ITestOutputHelper output) : Integration
         await Asserting.That(System.PostgreSQL).DatabaseTableHasRows(testDbName, "test_table");
 
         // Act
-        var databaseName = DatabaseName.Create(testDbName).OrThrow();
+        var databaseName = DatabaseName.Parse(testDbName).OrThrow();
         await Asserting.That(System.DatabaseCleaner).Clears(databaseName);
 
         // Assert
@@ -41,7 +41,7 @@ public sealed class DatabaseCleanerTests(ITestOutputHelper output) : Integration
         await System.PostgreSQL.DropTestDatabaseAsync(testDbName);
         await System.PostgreSQL.CreateTestDatabaseAsync(testDbName);
 
-        var databaseName = DatabaseName.Create(testDbName).OrThrow();
+        var databaseName = DatabaseName.Parse(testDbName).OrThrow();
         await Asserting.That(System.DatabaseCleaner).Clears(databaseName);
 
         await System.PostgreSQL.DropTestDatabaseAsync(testDbName);
@@ -50,7 +50,7 @@ public sealed class DatabaseCleanerTests(ITestOutputHelper output) : Integration
     [Fact]
     public async Task ClearAsync_WhenDatabaseDoesNotExist_ShouldReturnDatabaseNotFound()
     {
-        var nonExistentDb = DatabaseName.Create("database_that_does_not_exist_12345").OrThrow();
+        var nonExistentDb = DatabaseName.Parse("database_that_does_not_exist_12345").OrThrow();
         await Asserting.That(System.DatabaseCleaner).FailsWithDatabaseNotFound(nonExistentDb);
     }
 

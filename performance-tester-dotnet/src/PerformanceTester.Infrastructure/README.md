@@ -34,6 +34,8 @@ var purged = await queueCleaner.ClearAllAsync(ct);                   // Result<U
 
 `ValueObjects/` holds the value objects used by several slices: `ProcessId`, `Port`, `DatabaseName`, `EventCount`, `EventsPerSecond`, `CpuCount`, `CpuPercent`, `MemoryMB`, `Url`, `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, shown with its credentials masked), and the bases `NonEmptyString`, `NonNegativeInt` and `NonNegativeDouble`. `PostgresConnectionString` is this slice's own: an Npgsql connection string, shown with its password masked.
 
+Each is built with a `Parse` that returns a `Result`; there is no other way in. `ToString()` gives the value, numbers in the invariant culture, so a value object reads the same in a message or a log line on any machine. `NonNegativeInt` and `NonNegativeDouble` compare but do no arithmetic: a difference of two counts can be negative, and the result would lose its type. A count moves on with its own operation that can't fail (`SampleCount.Next()`); anything else is computed on `.Value`, and parsed again if the result is a value object.
+
 ## Structure
 
 The root holds what consumers use; the rest is grouped by concept.

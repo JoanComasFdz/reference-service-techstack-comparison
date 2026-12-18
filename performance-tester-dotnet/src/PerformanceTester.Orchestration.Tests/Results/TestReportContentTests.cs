@@ -33,14 +33,14 @@ public sealed class TestReportContentTests
 
     private static TestConfiguration Config()
     {
-        var eventCount = EventCount.Create(1000).OrThrow();
+        var eventCount = EventCount.Parse(1000).OrThrow();
         var apiDuration = ApiDuration.Parse("90s").OrThrow();
         var workers = WorkerCount.Parse(2).OrThrow();
-        var port = Port.Create(8094).OrThrow();
+        var port = Port.Parse(8094).OrThrow();
         var warmupEvents = WarmupEventsCount.Parse(50).OrThrow();
         var warmupCalls = WarmupApiCallsCount.Parse(10).OrThrow();
-        var database = DatabaseName.Create("go_db").OrThrow();
-        var folder = ResultsOutputFolder.Create("results").OrThrow();
+        var database = DatabaseName.Parse("go_db").OrThrow();
+        var folder = ResultsOutputFolder.Parse("results").OrThrow();
         var rabbitMq = RabbitMqContainerName.Parse("performancetest-rabbitmq").OrThrow();
         var postgres = PostgresContainerName.Parse("performancetest-postgres").OrThrow();
         var timeout = InactivityTimeout.Parse("120s").OrThrow();
@@ -51,13 +51,13 @@ public sealed class TestReportContentTests
 
     private static RunResult Run(ApiLoadTestOutcome outcome, int totalRequests, int failedRequests)
     {
-        var processId = ProcessId.Create(4242).OrThrow();
+        var processId = ProcessId.Parse(4242).OrThrow();
         var warmupStart = Start.AddSeconds(1);
         var warmupEnd = Start.AddSeconds(4);
         var warmup = new PhaseWindow(warmupStart, warmupEnd);
-        var published = EventCount.Create(1000).OrThrow();
+        var published = EventCount.Parse(1000).OrThrow();
         var publishDuration = TimeSpan.FromSeconds(2);
-        var rate = EventsPerSecond.Create(500).OrThrow();
+        var rate = EventsPerSecond.Parse(500).OrThrow();
         var publishMetrics = new PublishMetrics(published, publishDuration, rate);
         var eventTestStart = Start.AddSeconds(5);
         var eventTestEnd = Start.AddSeconds(10);

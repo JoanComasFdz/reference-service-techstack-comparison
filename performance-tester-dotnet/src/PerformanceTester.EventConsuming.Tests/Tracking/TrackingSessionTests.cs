@@ -11,7 +11,7 @@ public sealed class TrackingSessionTests
 
     private static TrackingSession Expecting(int expected)
     {
-        var count = EventCount.Create(expected).OrThrow();
+        var count = EventCount.Parse(expected).OrThrow();
         return TrackingSession.Start(count, TenSeconds, Start);
     }
 
@@ -80,5 +80,16 @@ public sealed class TrackingSessionTests
         var step = session.OnCheck(now);
         var timedOut = Assert.IsType<TrackingStep.TimedOut>(step);
         Assert.Equal("Inactivity timeout expired: No events received for 10s (received 3/10)", timedOut.Reason);
+    }
+
+    [Fact]
+    public void TimeoutReason_UnderAnotherCulture_ShouldWriteTheSecondsInTheInvariantCulture()
+    {
+        var count = EventCount.Parse(50).OrThrow();
+        var twoAndAHalfSeconds = TimeSpan.FromMilliseconds(2500);
+        var session = TrackingSession.Start(count, twoAndAHalfSeconds, Start);
+
+        var reason = Cultures.Under(Cultures.Finnish, () => session.TimeoutReason());
+        Assert.Equal("Inactivity timeout expired: No events received for 2.5s (received 0/50)", reason);
     }
 }

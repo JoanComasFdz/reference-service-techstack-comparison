@@ -104,6 +104,7 @@ public sealed class ProcessMonitor : BackgroundService
         {
             _firstSample.TrySetResult();
 
+            // A count of stored samples is never negative.
             var count = SampleCount.Parse(_metrics.Count).OrThrow();
             _logger.LogInformation("ProcessMonitor completed: {Count} samples collected", count);
             var stopped = new ProcessMonitorProgress.MonitoringStopped(request.ProcessId, count);

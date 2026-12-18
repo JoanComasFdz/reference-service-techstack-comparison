@@ -20,6 +20,23 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
+    public async Task TheHelpIsInEnglishOnAGermanMachine()
+    {
+        // Given
+        Terminal.Export(new EnvironmentVariable.Locale(), "de_DE.UTF-8");
+
+        // When
+        await Terminal.PerformanceTester.RunAsync(new Command.Compare(), new Option.Help());
+        await Terminal.PerformanceTester.WaitUntilFinishedAsync();
+
+        // Then
+        var help = await Terminal.PerformanceTester.Help.ReadAsync();
+        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        Asserting.That(help).ListsTheOptionsWithTheirDefaults(new Option.Folder("./test-results"), new Option.Help());
+        Asserting.That(exit).ExitedWith(new ExitStatus.Success());
+    }
+
+    [Fact]
     public async Task TheTestCommandListsItsOptionsWithTheirDefaults()
     {
         // When

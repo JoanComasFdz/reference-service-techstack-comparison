@@ -46,13 +46,13 @@ internal sealed record AppConfiguration(
         return
             // PostgreSQL
             from pgHost in Host.Parse(pgHostText)
-            from pgPort in Port.Create(pgPortText)
+            from pgPort in Port.Parse(pgPortText)
             from pgUser in Username.Parse(pgUserText)
             from pgPassword in Password.Parse(pgPasswordText)
-            from pgDatabase in DatabaseName.Create(pgDatabaseText)
+            from pgDatabase in DatabaseName.Parse(pgDatabaseText)
                 // RabbitMQ
             from rmqHost in Host.Parse(rmqHostText)
-            from rmqPort in Port.Create(rmqPortText)
+            from rmqPort in Port.Parse(rmqPortText)
             from rmqUser in Username.Parse(rmqUserText)
             from rmqPassword in Password.Parse(rmqPasswordText)
                 // Container names

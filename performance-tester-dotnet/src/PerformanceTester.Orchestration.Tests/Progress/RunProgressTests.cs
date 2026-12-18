@@ -10,8 +10,8 @@ namespace PerformanceTester.Orchestration.Tests.Progress;
 public sealed class RunProgressTests
 {
     private static readonly DateTimeOffset LastReport = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
-    private static readonly EventCount Hundred = EventCount.Create(100).OrThrow();
-    private static readonly EventCount Forty = EventCount.Create(40).OrThrow();
+    private static readonly EventCount Hundred = EventCount.Parse(100).OrThrow();
+    private static readonly EventCount Forty = EventCount.Parse(40).OrThrow();
     private static readonly Option<TestRunProgress> Nothing = new Option<TestRunProgress>.None();
 
     [Fact]

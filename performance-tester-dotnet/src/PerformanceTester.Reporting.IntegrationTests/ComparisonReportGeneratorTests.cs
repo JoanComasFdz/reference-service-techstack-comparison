@@ -2,7 +2,6 @@ using JoanComasFdz.AssertingThat;
 using PerformanceTester.Functional;
 using PerformanceTester.Reporting.IntegrationTests.Builders;
 using PerformanceTester.Reporting.IntegrationTests.Infrastructure;
-using PerformanceTester.Reporting.ValueObjects;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -488,7 +487,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         var rust = new TestReportBuilder().WithProcessName("rustReferenceService").WithTestDate(later).Build();
         try
         {
-            var outputFolder = ResultsOutputFolder.FromString(tempDir);
+            var outputFolder = System.FileSystem.OutputFolder(tempDir);
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, go);
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, rust);
             var folder = System.FileSystem.SourceFolder(tempDir);

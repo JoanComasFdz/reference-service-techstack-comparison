@@ -14,7 +14,7 @@ public sealed class ServiceDiscoveryTests(ITestOutputHelper output) : Integratio
     {
         // Arrange - Start a TCP listener on an available port
         var testPortNumber = System.OS.StartProcessOnPort(); // OS assigns available port
-        var testPort = Port.Create(testPortNumber).OrThrow();
+        var testPort = Port.Parse(testPortNumber).OrThrow();
 
         try
         {
@@ -33,7 +33,7 @@ public sealed class ServiceDiscoveryTests(ITestOutputHelper output) : Integratio
     public async Task FindProcessIdAsync_WhenNoServiceOnPort_ShouldReturnFailure()
     {
         // Arrange - port 54321 should be unused
-        var unusedPort = Port.Create(54321).OrThrow();
+        var unusedPort = Port.Parse(54321).OrThrow();
 
         // Act & Assert
         await Asserting.That(System.ServiceDiscovery)

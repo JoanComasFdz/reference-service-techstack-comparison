@@ -4,7 +4,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 
 /// <summary>
 /// Base value object for non-empty string types.
-/// Derived types inherit validation and trimming via <see cref="Create{T}"/>.
+/// Derived types inherit validation and trimming via <see cref="Parse{T}"/>.
 /// </summary>
 public record NonEmptyString
 {
@@ -31,11 +31,4 @@ public record NonEmptyString
         where T : NonEmptyString => !string.IsNullOrWhiteSpace(value)
             ? new Result<T, string>.Success(factory(value.Trim()))
             : new Result<T, string>.Failure($"{displayName} cannot be empty");
-
-    /// <summary>
-    /// Same as <c>Parse</c>, for the value objects not yet moved to it. Removed in the cross-cutting step of the
-    /// functional architecture plan.
-    /// </summary>
-    protected static Result<T, string> Create<T>(string value, string displayName, Func<string, T> factory)
-        where T : NonEmptyString => Parse(value, displayName, factory);
 }

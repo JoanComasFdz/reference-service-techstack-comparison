@@ -1,11 +1,15 @@
+using System.Globalization;
 using PerformanceTester.Functional;
 
 namespace PerformanceTester.Infrastructure.ValueObjects;
 
 /// <summary>
 /// Base value object for non-negative integer types (>= 0).
-/// Derived types inherit validation via <see cref="Create{T}"/>.
-/// Provides comparison and arithmetic operators; arithmetic clamps at 0.
+/// Derived types inherit validation via <see cref="Parse{T}"/>.
+/// Provides comparison operators. It has no arithmetic: a sum or a difference of two counts is not always a valid
+/// count, and its type would be the base type. A derived value object offers the operation that can't fail instead
+/// (<c>SampleCount.Next()</c>); other arithmetic is done on <see cref="Value"/>, and its result parsed if it is a
+/// value object again.
 /// </summary>
 public record NonNegativeInt : IComparable<NonNegativeInt>
 {
@@ -16,23 +20,24 @@ public record NonNegativeInt : IComparable<NonNegativeInt>
     protected NonNegativeInt(int value) => Value = value;
 
     /// <inheritdoc/>
-    public sealed override string ToString() => Value.ToString();
+    public sealed override string ToString() => Value.ToString(CultureInfo.InvariantCulture);
 
 
     /// <summary>
     /// The check shared by derived value objects' <c>Parse</c>.
     /// </summary>
     protected static Result<T, string> Parse<T>(int value, string displayName, Func<int, T> factory)
-        where T : NonNegativeInt => value >= 0
-            ? new Result<T, string>.Success(factory(value))
-            : new Result<T, string>.Failure($"{displayName} cannot be negative (got: {value})");
+        where T : NonNegativeInt
+    {
+        if (value < 0)
+        {
+            var message = string.Create(CultureInfo.InvariantCulture, $"{displayName} cannot be negative (got: {value})");
+            return new Result<T, string>.Failure(message);
+        }
 
-    /// <summary>
-    /// Same as <c>Parse</c>, for the value objects not yet moved to it. Removed in the cross-cutting step of the
-    /// functional architecture plan.
-    /// </summary>
-    protected static Result<T, string> Create<T>(int value, string displayName, Func<int, T> factory)
-        where T : NonNegativeInt => Parse(value, displayName, factory);
+        var parsed = factory(value);
+        return new Result<T, string>.Success(parsed);
+    }
 
     /// <inheritdoc/>
     public int CompareTo(NonNegativeInt? other) => other is null ? 1 : Value.CompareTo(other.Value);
@@ -65,25 +70,5 @@ public record NonNegativeInt : IComparable<NonNegativeInt>
     public static bool operator >=(NonNegativeInt left, int right) => left.Value >= right;
 
     public static bool operator >=(int left, NonNegativeInt right) => left >= right.Value;
-
-    // -- Arithmetic with int (clamped at 0) --
-
-    public static NonNegativeInt operator +(NonNegativeInt left, int right) => new(Math.Max(0, left.Value + right));
-
-    public static NonNegativeInt operator +(int left, NonNegativeInt right) => new(Math.Max(0, left + right.Value));
-
-    public static NonNegativeInt operator -(NonNegativeInt left, int right) => new(Math.Max(0, left.Value - right));
-
-    public static NonNegativeInt operator *(NonNegativeInt left, int right) => new(Math.Max(0, left.Value * right));
-
-    public static NonNegativeInt operator *(int left, NonNegativeInt right) => new(Math.Max(0, left * right.Value));
-
-    public static NonNegativeInt operator /(NonNegativeInt left, int right) => new(left.Value / right);
-
-    // -- Increment / Decrement (clamped at 0) --
-
-    public static NonNegativeInt operator ++(NonNegativeInt value) => new(value.Value + 1);
-
-    public static NonNegativeInt operator --(NonNegativeInt value) => new(Math.Max(0, value.Value - 1));
 #pragma warning restore CS1591
 }

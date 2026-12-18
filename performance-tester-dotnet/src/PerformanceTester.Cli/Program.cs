@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using PerformanceTester.Cli.Comparing;
 using PerformanceTester.Cli.Configuration;
@@ -23,6 +24,11 @@ public static class Program
 {
     public static async Task<int> Main(string[] args)
     {
+        // English on every machine: System.CommandLine would otherwise translate its own help headings and messages
+        // into the machine's language ("Optionen:" on a German one), around the CLI's English texts.
+        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
+        CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
+
         // One console for the whole process: the log's lines and the commands' lines go through it, so a test run's
         // progress line stays at the bottom.
         var screen = new ConsoleScreen();

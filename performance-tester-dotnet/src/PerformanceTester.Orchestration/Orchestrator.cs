@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.ApiLoadTesting;
@@ -131,6 +132,7 @@ public sealed class Orchestrator
         CancellationToken cancellationToken)
     {
         var testStartTime = DateTime.UtcNow;
+        var apiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting API test for {config.ApiDuration.Value.TotalSeconds}s");
         return from processId in PhaseAsync(
                    TestPhase.Setup,
                    "Starting service discovery and infrastructure setup",
@@ -147,11 +149,11 @@ public sealed class Orchestrator
                    TestPhase.EventTest,
                    $"Starting event test with {config.EventCount} events",
                    () => EventTestAsync(processId, config, reportProgress, cancellationToken),
-                   output => Completed(TestPhase.EventTest, $"Event test complete: {output.PublishMetrics.EventsPerSecond.Value:F2} events/s"),
+                   EventTestCompleted,
                    reportProgress)
                from apiTest in PhaseAsync(
                    TestPhase.ApiTest,
-                   $"Starting API test for {config.ApiDuration.Value.TotalSeconds}s",
+                   apiTestStarting,
                    () => ApiTestAsync(config, reportProgress, cancellationToken),
                    ApiTestEnded,
                    reportProgress)
@@ -195,11 +197,25 @@ public sealed class Orchestrator
 
     private static TestRunProgress Completed(TestPhase phase, string message) => new TestRunProgress.PhaseCompleted(phase, message);
 
+    private static TestRunProgress EventTestCompleted(EventTestOutput output)
+    {
+        var message = string.Create(
+            CultureInfo.InvariantCulture,
+            $"Event test complete: {output.PublishMetrics.EventsPerSecond.Value:F2} events/s");
+        return Completed(TestPhase.EventTest, message);
+    }
+
     /// <summary>An aborted API test is reported as failed, but the run goes on with what it measured.</summary>
     private static TestRunProgress ApiTestEnded(ApiTestOutput output) =>
         output.Result.Outcome.Match<TestRunProgress>(
-            completed => Completed(TestPhase.ApiTest, $"API test complete: {output.Result.RequestsPerSecond:F2} req/s"),
+            completed => ApiTestCompleted(output),
             aborted => new TestRunProgress.PhaseFailed(TestPhase.ApiTest, aborted.Reason));
+
+    private static TestRunProgress ApiTestCompleted(ApiTestOutput output)
+    {
+        var message = string.Create(CultureInfo.InvariantCulture, $"API test complete: {output.Result.RequestsPerSecond:F2} req/s");
+        return Completed(TestPhase.ApiTest, message);
+    }
 
     // ---- Setup ----
 

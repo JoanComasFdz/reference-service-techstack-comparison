@@ -69,7 +69,7 @@ public static class InfrastructureAssertions
     /// </summary>
     public static async Task FailsWithServerUnreachable(this AssertingThat<DatabaseCleaner> assertingThat)
     {
-        var anyDatabase = DatabaseName.Create("any_db").OrThrow();
+        var anyDatabase = DatabaseName.Parse("any_db").OrThrow();
         var cleared = await assertingThat.InstanceToAssert.ClearAsync(anyDatabase);
         var failure = Assert.IsType<Result<Unit, ClearDatabaseError>.Failure>(cleared);
         Assert.IsType<ClearDatabaseError.ServerUnreachable>(failure.Error);

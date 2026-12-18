@@ -1,3 +1,4 @@
+using System.Globalization;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using static PerformanceTester.Functional.Result<PerformanceTester.Orchestration.ValueObjects.WarmupEventsCount, string>;
@@ -15,11 +16,18 @@ public sealed record WarmupEventsCount : EventCount
 
     private WarmupEventsCount(int value) : base(value) { }
 
-    public static Result<WarmupEventsCount, string> Parse(int value)
+    /// <summary>
+    /// Parses <paramref name="value"/>. Fails when it is outside 0 to <see cref="Maximum"/>. Hides
+    /// <see cref="EventCount.Parse(int)"/>, so <c>WarmupEventsCount.Parse</c> returns a warmup count.
+    /// </summary>
+    public static new Result<WarmupEventsCount, string> Parse(int value)
     {
         if (value is < 0 or > Maximum)
         {
-            return new Failure($"Warmup event count must be between 0 and {Maximum} (got: {value})");
+            var message = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Warmup event count must be between 0 and {Maximum} (got: {value})");
+            return new Failure(message);
         }
 
         var count = new WarmupEventsCount(value);

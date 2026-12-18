@@ -13,5 +13,5 @@ public sealed record TargetUrl : Url
     /// <summary>
     /// Parses <paramref name="value"/>. Fails when it is empty or not an absolute URL.
     /// </summary>
-    public static Result<TargetUrl, string> Parse(string value) => Create(value, "Target URL", v => new TargetUrl(v));
+    public static Result<TargetUrl, string> Parse(string value) => Parse(value, "Target URL", v => new TargetUrl(v));
 }

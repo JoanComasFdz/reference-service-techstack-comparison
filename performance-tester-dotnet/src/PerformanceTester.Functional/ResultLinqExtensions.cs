@@ -9,7 +9,7 @@ namespace PerformanceTester.Functional;
 /// <b>Example:</b>
 /// <code>
 /// var result =
-///     from count    in EventCount.Create(options.Events)
+///     from count    in EventCount.Parse(options.Events)
 ///     from workers  in WorkerCount.Parse(options.Workers)
 ///     select (count, workers);
 /// </code>

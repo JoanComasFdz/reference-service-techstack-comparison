@@ -9,9 +9,9 @@ namespace PerformanceTester.Cli.Tests.Progress;
 
 public sealed class ProgressBarTests
 {
-    private static readonly EventCount TenThousand = EventCount.Create(10000).OrThrow();
-    private static readonly EventCount ThreeThousand = EventCount.Create(3000).OrThrow();
-    private static readonly EventCount Zero = EventCount.Create(0).OrThrow();
+    private static readonly EventCount TenThousand = EventCount.Parse(10000).OrThrow();
+    private static readonly EventCount ThreeThousand = EventCount.Parse(3000).OrThrow();
+    private static readonly EventCount Zero = EventCount.Parse(0).OrThrow();
     private static readonly Option<ScreenCommand> NoChange = new Option<ScreenCommand>.None();
     private static readonly ScreenCommand HideCommand = new ScreenCommand.HideProgress();
     private static readonly Option<ScreenCommand> Hide = new Option<ScreenCommand>.Some(HideCommand);

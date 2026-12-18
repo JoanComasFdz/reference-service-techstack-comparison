@@ -1,3 +1,4 @@
+using System.Globalization;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using static PerformanceTester.Functional.Result<PerformanceTester.Orchestration.ValueObjects.WorkerCount, string>;
@@ -18,7 +19,8 @@ public sealed record WorkerCount : NonNegativeInt
     {
         if (value is < 1 or > Maximum)
         {
-            return new Failure($"API workers must be between 1 and {Maximum} (got: {value})");
+            var message = string.Create(CultureInfo.InvariantCulture, $"API workers must be between 1 and {Maximum} (got: {value})");
+            return new Failure(message);
         }
 
         var workers = new WorkerCount(value);

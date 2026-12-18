@@ -1,7 +1,6 @@
 using PerformanceTester.Functional;
 using PerformanceTester.Reporting.IntegrationTests.Builders;
 using PerformanceTester.Reporting.IntegrationTests.Infrastructure;
-using PerformanceTester.Reporting.ValueObjects;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -28,7 +27,8 @@ public sealed class TestReportLoaderTests : IntegrationTest
 
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), original);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, original);
 
             // Act
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
@@ -97,8 +97,9 @@ public sealed class TestReportLoaderTests : IntegrationTest
 
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), report1);
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), report2);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, report1);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, report2);
 
             // Act
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
@@ -129,7 +130,8 @@ public sealed class TestReportLoaderTests : IntegrationTest
 
         try
         {
-            await System.Reporting.ReportGenerator.GenerateReportAsync(ResultsOutputFolder.FromString(outputDirectory), original);
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, original);
 
             // Act
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);

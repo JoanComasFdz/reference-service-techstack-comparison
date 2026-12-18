@@ -81,7 +81,7 @@ public sealed class EventPublisher
             "Published {Count} events in {Duration:F2}s ({Throughput:F2} events/sec)",
             metrics.EventCount,
             metrics.Duration.TotalSeconds,
-            metrics.EventsPerSecond);
+            metrics.EventsPerSecond.Value);
         return new Result<PublishMetrics, string>.Success(metrics);
     }
 

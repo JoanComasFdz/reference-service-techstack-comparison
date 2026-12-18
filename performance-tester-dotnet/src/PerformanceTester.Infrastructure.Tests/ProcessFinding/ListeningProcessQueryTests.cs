@@ -6,14 +6,14 @@ namespace PerformanceTester.Infrastructure.Tests.ProcessFinding;
 
 public sealed class ListeningProcessQueryTests
 {
-    private static readonly Port Port8094 = Port.Create(8094).OrThrow();
+    private static readonly Port Port8094 = Port.Parse(8094).OrThrow();
     private static readonly ListeningProcessQuery Lsof = new ListeningProcessQuery.Lsof(Port8094);
     private static readonly ListeningProcessQuery Ss = new ListeningProcessQuery.Ss(Port8094);
     private static readonly ListeningProcessQuery GetNetTcpConnection = new ListeningProcessQuery.GetNetTcpConnection(Port8094);
 
     private static Option<ProcessId> Pid(int value)
     {
-        var processId = ProcessId.Create(value).OrThrow();
+        var processId = ProcessId.Parse(value).OrThrow();
         return new Option<ProcessId>.Some(processId);
     }
 

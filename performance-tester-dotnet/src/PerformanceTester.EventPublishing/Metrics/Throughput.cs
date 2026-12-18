@@ -16,7 +16,7 @@ internal static class Throughput
     {
         var rate = elapsed > TimeSpan.Zero ? count.Value / elapsed.TotalSeconds : 0.0;
         // A count is never negative and the elapsed time is positive here, so the rate isn't negative either.
-        var eventsPerSecond = EventsPerSecond.Create(rate).OrThrow();
+        var eventsPerSecond = EventsPerSecond.Parse(rate).OrThrow();
         return new PublishMetrics(count, elapsed, eventsPerSecond);
     }
 }

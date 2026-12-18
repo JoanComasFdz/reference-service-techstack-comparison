@@ -88,7 +88,7 @@ public static class ProcessMonitoringAssertions
     }
 
     /// <summary>
-    /// Asserts that ProcessId.Create rejects an invalid process ID value.
+    /// Asserts that ProcessId.Parse rejects an invalid process ID value.
     /// With value objects, invalid states are unrepresentable — validation happens at the boundary.
     /// </summary>
     /// <param name="assertingThat">The asserting instance.</param>
@@ -98,10 +98,10 @@ public static class ProcessMonitoringAssertions
         this AssertingThat<ProcessMonitoringSystem> assertingThat,
         int invalidProcessId)
     {
-        var result = ProcessId.Create(invalidProcessId);
+        var result = ProcessId.Parse(invalidProcessId);
         result.Match(
             success: _ => Assert.Fail(
-                $"Expected ProcessId.Create({invalidProcessId}) to return Failure, but it succeeded"),
+                $"Expected ProcessId.Parse({invalidProcessId}) to return Failure, but it succeeded"),
             failure: _ => { });
 
         return assertingThat;

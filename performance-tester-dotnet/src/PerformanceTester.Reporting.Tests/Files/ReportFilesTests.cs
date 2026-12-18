@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using PerformanceTester.Functional;
 using PerformanceTester.Reporting.Files;
@@ -51,21 +50,13 @@ public sealed class ReportFilesTests
     public void Write_ShouldWriteDatesTheSameWayWhateverTheCulture()
     {
         var report = Reports.WithSamples();
-        var previous = CultureInfo.CurrentCulture;
-        try
-        {
-            // Finnish uses '.' as the time separator, so a culture-sensitive format would write 09.05.07.
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fi-FI");
-            var files = ReportFiles.Write(report);
-            var main = Parse(files[0]);
-            var events = Parse(files[1]);
-            Assert.Equal("2026-12-17 09:05:07", main.GetProperty("test_date").GetString());
-            Assert.Equal("2026-12-17T09:05:13.000000", events.GetProperty("samples")[0].GetProperty("timestamp").GetString());
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = previous;
-        }
+
+        // Finnish uses '.' as the time separator, so a culture-sensitive format would write 09.05.07.
+        var files = Cultures.Under(Cultures.Finnish, () => ReportFiles.Write(report));
+        var main = Parse(files[0]);
+        var events = Parse(files[1]);
+        Assert.Equal("2026-12-17 09:05:07", main.GetProperty("test_date").GetString());
+        Assert.Equal("2026-12-17T09:05:13.000000", events.GetProperty("samples")[0].GetProperty("timestamp").GetString());
     }
 
     [Fact]
