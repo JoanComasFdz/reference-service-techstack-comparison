@@ -29,7 +29,8 @@ public sealed class ReportFilesTests
         ];
 
         var files = ReportFiles.Write(report);
-        Assert.Equal(expected, files.Select(file => file.Name));
+        var names = files.Select(file => file.Name);
+        Assert.Equal(expected, names);
     }
 
     [Fact]
@@ -37,7 +38,8 @@ public sealed class ReportFilesTests
     {
         var report = Reports.WithSamples();
 
-        var main = Parse(ReportFiles.Write(report)[0]);
+        var files = ReportFiles.Write(report);
+        var main = Parse(files[0]);
         Assert.Equal("2026-12-17 09:05:07", main.GetProperty("test_date").GetString());
         Assert.Equal(41.235, main.GetProperty("total_runtime_seconds").GetDouble());
         Assert.Equal(5.123, main.GetProperty("phase_timestamps").GetProperty("phase1_start").GetDouble());
@@ -64,7 +66,8 @@ public sealed class ReportFilesTests
     {
         var report = Reports.WithSamples();
 
-        var summary = Parse(ReportFiles.Write(report)[1]).GetProperty("summary");
+        var files = ReportFiles.Write(report);
+        var summary = Parse(files[1]).GetProperty("summary");
         Assert.Equal(25.06, summary.GetProperty("avg_events_per_second").GetDouble());
         Assert.Equal(50.13, summary.GetProperty("min_events_per_second").GetDouble());
         Assert.Equal(50, summary.GetProperty("total_events").GetInt32());
@@ -102,17 +105,25 @@ public sealed class ReportFilesTests
         var report = Reports.WithSamples();
         var files = ReportFiles.Write(report);
         var supplementary = Supplementary(files);
+        int[] expectedCumulativeCounts = [0, 50];
+        double[] expectedApiRates = [100.0, 120.0];
+        double[] expectedCpuPercents = [12.35, 20.0];
+        // Rounded half to even, as Python rounds: 50.625 becomes 50.62.
+        double[] expectedMemoryPercents = [50.0, 50.62];
 
         var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
         Assert.Equal(report.TestDate, loaded.TestDate);
         Assert.Equal(report.MonitoredProcess, loaded.MonitoredProcess);
         Assert.Equal(report.Configuration, loaded.Configuration);
-        Assert.Equal([0, 50], loaded.EventsThroughputSamples.Select(sample => sample.CumulativeCount));
-        Assert.Equal([100.0, 120.0], loaded.ApiThroughputSamples.Select(sample => sample.Rate));
-        Assert.Equal([12.35, 20.0], loaded.ProcessResourceSamples.Select(sample => sample.CpuPercent));
-        // Rounded half to even, as Python rounds: 50.625 becomes 50.62.
-        Assert.Equal([50.0, 50.62], loaded.SystemResourceSamples.Select(sample => sample.MemoryPercent));
+        var cumulativeCounts = loaded.EventsThroughputSamples.Select(sample => sample.CumulativeCount);
+        Assert.Equal(expectedCumulativeCounts, cumulativeCounts);
+        var apiRates = loaded.ApiThroughputSamples.Select(sample => sample.Rate);
+        Assert.Equal(expectedApiRates, apiRates);
+        var cpuPercents = loaded.ProcessResourceSamples.Select(sample => sample.CpuPercent);
+        Assert.Equal(expectedCpuPercents, cpuPercents);
+        var memoryPercents = loaded.SystemResourceSamples.Select(sample => sample.MemoryPercent);
+        Assert.Equal(expectedMemoryPercents, memoryPercents);
     }
 
     [Fact]
@@ -170,11 +181,13 @@ public sealed class ReportFilesTests
         var report = Reports.WithSamples() with { RabbitMqResourceSamples = [sample], RabbitMqContainerInfo = container };
         var files = ReportFiles.Write(report);
         var supplementary = Supplementary(files);
+        double[] expectedMemory = [141.25];
 
         var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
         Assert.Equal(container, loaded.RabbitMqContainerInfo);
-        Assert.Equal([141.25], loaded.RabbitMqResourceSamples.Select(container => container.MemoryMb));
+        var memory = loaded.RabbitMqResourceSamples.Select(container => container.MemoryMb);
+        Assert.Equal(expectedMemory, memory);
     }
 
     [Fact]
