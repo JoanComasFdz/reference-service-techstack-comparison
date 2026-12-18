@@ -71,7 +71,8 @@ public sealed class ApiThroughputContractTests : IntegrationTest
 
             // --- ROOT LEVEL FIELDS ---
             AssertTimestampFormat(root, "test_date", TimestampFormat.TestDate);
-            AssertIntegerValue(root, "sampling_interval_ms", 100);
+            // CONTRACT: the measured interval, the median time between samples (1 s apart here)
+            AssertIntegerValue(root, "sampling_interval_ms", 1000);
 
             // --- ROOT FIELD ORDER ---
             AssertFieldOrder(rawJson, "test_date", "sampling_interval_ms", "samples", "summary");

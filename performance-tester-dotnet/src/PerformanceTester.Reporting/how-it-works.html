@@ -786,7 +786,7 @@
 }`,
     "events-throughput": `{
   "test_date": "2026-12-17 09:05:07",
-  "sampling_interval_ms": 100,
+  "sampling_interval_ms": 500,
   "samples": [
     { "timestamp": "2026-12-17T09:05:13.000000", "elapsed_seconds": 6, "total_events": 0, "events_per_second": 0 },
     { "timestamp": "2026-12-17T09:05:14.000000", "elapsed_seconds": 7, "total_events": 2050, "events_per_second": 2050.13 }
@@ -797,7 +797,7 @@
 }`,
     "api-throughput": `{
   "test_date": "2026-12-17 09:05:07",
-  "sampling_interval_ms": 100,
+  "sampling_interval_ms": 1000,
   "samples": [ { "timestamp": "…", "elapsed_seconds": 12, "total_calls": 100, "calls_per_second": 100 }, … ],
   "summary": { "avg_calls_per_second": 110, "peak_calls_per_second": 120, "min_calls_per_second": 100, …, "total_calls": 220 }
 }`,
@@ -811,7 +811,7 @@
     "system-metrics": `{
   "test_date": "2026-12-17 09:05:07",
   "cpu_count": 8,
-  "sampling_interval_ms": 500,
+  "sampling_interval_ms": 2500,
   "samples": [ { "timestamp": "…", "cpu_percent": 30, "memory_used_mb": 8000, "memory_total_mb": 16000, "memory_percent": 50 }, … ],
   "summary": { "avg_cpu_percent": 35, "peak_cpu_percent": 40, "min_cpu_percent": 30, …, "total_samples": 2 },
   "is_wsl2": false

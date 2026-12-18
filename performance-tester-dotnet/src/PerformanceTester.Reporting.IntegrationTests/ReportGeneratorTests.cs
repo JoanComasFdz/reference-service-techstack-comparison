@@ -361,14 +361,14 @@ public sealed class ReportGeneratorTests : IntegrationTest
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
             await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
 
-            // Assert - Events throughput: 100ms
+            // Assert - Events throughput: the builder's samples are 100 ms apart
             var eventsThroughputPath = Directory.GetFiles(outputDirectory, "*.events-throughput.json").First();
             var json = await File.ReadAllTextAsync(eventsThroughputPath);
             var doc = JsonDocument.Parse(json);
             var samplingInterval = doc.RootElement.GetProperty("sampling_interval_ms").GetInt32();
             Assert.Equal(100, samplingInterval);
 
-            // Assert - Process resources: 500ms
+            // Assert - Process resources: the builder's samples are 500 ms apart
             var resourceMetricsPath = Directory.GetFiles(outputDirectory, "*.resource-metrics.json").First();
             json = await File.ReadAllTextAsync(resourceMetricsPath);
             doc = JsonDocument.Parse(json);
@@ -386,6 +386,73 @@ public sealed class ReportGeneratorTests : IntegrationTest
             System.FileSystem.CleanupTempDirectory(outputDirectory);
         }
     }
+
+    [Fact]
+    public async Task GenerateReportAsync_WhenSamplesAreSlowerThanAimedFor_ShouldWriteTheMeasuredInterval()
+    {
+        // The Windows host's system metrics aim for 500 ms but take about 2.5 s a sample: the file says what happened.
+        // One gap of 3.1 s is an outlier the median ignores.
+        var outputDirectory = System.FileSystem.CreateTempDirectory("report-test");
+        double[] elapsed = [8.1, 10.6, 13.1, 16.2, 18.7];
+        var systemSamples = elapsed.Select(SystemSampleAt).ToList();
+        var testReport = new TestReportBuilder()
+            .WithSystemInfo(SystemInfoBuilder.CreateIntelI9())
+            .WithSystemResourceSamples(systemSamples)
+            .Build();
+
+        try
+        {
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
+
+            var systemMetricsPath = Directory.GetFiles(outputDirectory, "*.system-metrics.json").First();
+            var json = await File.ReadAllTextAsync(systemMetricsPath);
+            var doc = JsonDocument.Parse(json);
+            var samplingInterval = doc.RootElement.GetProperty("sampling_interval_ms").GetInt32();
+            Assert.Equal(2500, samplingInterval);
+        }
+        finally
+        {
+            System.FileSystem.CleanupTempDirectory(outputDirectory);
+        }
+    }
+
+    [Fact]
+    public async Task GenerateReportAsync_WhenASeriesHasOneSample_ShouldWriteTheIntervalAimedFor()
+    {
+        var outputDirectory = System.FileSystem.CreateTempDirectory("report-test");
+        var apiSample = new ThroughputMetricSample { Timestamp = DateTime.UtcNow, ElapsedSeconds = 1.0, Rate = 800, CumulativeCount = 800 };
+        var testReport = new TestReportBuilder()
+            .WithSystemInfo(SystemInfoBuilder.CreateIntelI9())
+            .WithApiThroughputSamples([apiSample])
+            .Build();
+
+        try
+        {
+            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
+
+            var apiThroughputPath = Directory.GetFiles(outputDirectory, "*.api-throughput.json").First();
+            var json = await File.ReadAllTextAsync(apiThroughputPath);
+            var doc = JsonDocument.Parse(json);
+            var samplingInterval = doc.RootElement.GetProperty("sampling_interval_ms").GetInt32();
+            Assert.Equal(1000, samplingInterval);
+        }
+        finally
+        {
+            System.FileSystem.CleanupTempDirectory(outputDirectory);
+        }
+    }
+
+    private static SystemResourceSample SystemSampleAt(double elapsedSeconds) => new()
+    {
+        Timestamp = DateTime.UtcNow,
+        ElapsedSeconds = elapsedSeconds,
+        CpuPercent = 20,
+        MemoryUsedMb = 1000,
+        MemoryTotalMb = 4000,
+        MemoryPercent = 25,
+    };
 
     [Fact]
     public async Task GenerateReportAsync_ShouldDifferentiateBetweenProcessAndContainerMetrics()
