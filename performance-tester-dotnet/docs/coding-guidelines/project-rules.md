@@ -1,6 +1,6 @@
 # Project rules
 
-Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md](coding-rules-csharp.md), the baseline. They override it in two places only, each stated as an exception: [forward-only processes](#forward-only-processes) and [absence](#absence). Where existing code disagrees with either file, the code is wrong; [the migration plan](../plans/2026-12-16-functional-architecture-plan.md) lists the known cases.
+Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md](coding-rules-csharp.md), the baseline. They override it in two places only, each stated as an exception: [forward-only processes](#forward-only-processes) and [absence](#absence). Where code disagrees with either file, the code is wrong.
 
 ## Slices
 
@@ -51,6 +51,7 @@ The baseline says absence is `T?`. This project keeps `Option<T>` from `Performa
 - **A value that may be absent as part of the domain is `Option<T>`.** It forces the caller to handle both cases and composes like `Result` (LINQ `Select`/`SelectMany`). C# has no built-in option type, and `T?` means different things for reference and value types ([Axiom 14](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-14-maybe.md) covers the differences).
 - **`T?` stays at framework boundaries,** where an API already returns or expects `null`. Convert to `Option<T>` where the value enters the slice's own code.
 
+## Results
 
 - **`Result<TSuccess, TFailure>` comes from `PerformanceTester.Functional`,** a Dunet union. Consume it with `Match` or the combinators; add a missing combinator to `PerformanceTester.Functional` rather than checking `IsSuccess` or `IsFailure`.
 - **Use `using static` to shorten construction** in a file that produces `Result`s:
@@ -125,22 +126,46 @@ Code reads top to bottom. An argument that builds or computes something has to b
   ```
 - **A member that only exists to name a value is declared right above the member that uses it,** for example a private `DefaultValue` above the public `Default` built from it.
 - **Where a match arm would break a rule,** move it into a small named method (`running => KeepSamplingFromBaseline(running)`).
-- **Enforced by an analyzer, PT0001,** in production and test projects alike (`src/PerformanceTester.Analyzers`, loaded into every project under `src/` by `src/Directory.Build.props`, which also makes `IsTestProject` visible to it). It reports what the rules above forbid in the arguments of a call, a `new` (target-typed too) or a `base(…)` / `this(…)` initialiser (a record's primary constructor base too), and lets through what they allow. Lambda bodies are checked like any other code. It reads only the syntax, so its exceptions are by name: `Assert`, `TimeSpan.From…`, types ending in `Builder`, and the impure values listed above. It runs as a warning (`.editorconfig`), so an error under `TreatWarningsAsErrors`: the build fails on any argument the rule forbids.
+- **Enforced by an analyzer, PT0001,** in production and test projects alike (`src/PerformanceTester.Analyzers`, loaded into every project under `src/` by `src/Directory.Build.props`, which also makes `IsTestProject` visible to it). It reports what the rules above forbid in the arguments of a call, a `new` (target-typed too) or a `base(…)` / `this(…)` initialiser (a record's primary constructor base too), and lets through what they allow. Lambda bodies are checked like any other code. It reads only the syntax, so its exceptions are by name: `Assert`, `TimeSpan.From…`, types ending in `Builder`, and the impure values listed above. It runs as a warning (`.editorconfig`), so an error under `TreatWarningsAsErrors`: the build fails on any argument the rule forbids. PT0001, PT0002, SA1402 and SA1649 are never suppressed and have no baseline: fix the code.
 - **Checked in review:** that a named value sits right above the line that uses it, and members that only name a value.
 
 ## Formatting
 
-Enforced or checked through `.editorconfig` and `dotnet format`:
+- **Always use braces,** for every `if`, `else`, `for`, `foreach`, `while`, `do` and `using`, guard clauses included. `.editorconfig` sets `csharp_prefer_braces = true:warning`.
+- **A blank line after every `}`,** except before another `}`, `else`, `catch` or `finally`. A named value and the line that uses it stay together (see [Arguments](#arguments)).
+- **Wrap parameters all or nothing:** all on one line, or one per line, in calls, declarations, constructors, `new()` and attributes alike. Never several on a continuation line:
 
-- [06-01. Always use braces](06-formatting/06-01-always-use-braces.md)
-- [06-02. Blank line after a closing brace](06-formatting/06-02-blank-line-after-brace.md)
-- [06-03. All-or-nothing parameter wrapping](06-formatting/06-03-all-or-nothing-params.md)
-- [06-04. Expression body on the same line as `=>`](06-formatting/06-04-expression-body-same-line.md)
+  ```csharp
+  var result = await TestReportLoader.LoadFromFolderAsync(folder, cancellationToken);
+
+  _logger.LogWarning(
+      "Attempt {Attempt}/{Max} failed, retrying in {Delay}s",
+      attempt,
+      MaxRetries,
+      _retryDelay.TotalSeconds);
+  ```
+
+- **An expression body starts on the same line as `=>`.** If it doesn't fit, write a block body. The exception is a member or lambda that only forwards to another call, which may break after `=>`:
+
+  ```csharp
+  public override string ToString() => Value.ToString();
+
+  public static Result<ApiDuration, string> Parse(string duration) =>
+      Parse(duration, "API duration", v => new ApiDuration(v));
+  ```
+
+- **`dotnet format --verify-no-changes`** must pass (CI runs it). The blank-line, wrapping and `=>` rules have no analyzer; they are checked in review.
+
+## Culture and time
+
+- **Timestamps are UTC:** report file names, the reports' `test_date`, log lines.
+- **Text for people and for files is in the invariant culture:** format numbers and dates with `CultureInfo.InvariantCulture`, in log messages, console output and reports alike, so a run under another culture writes the same text.
+- **Text that enters from outside is cleaned once, where it enters:** `ControlCharacters.Clean` (Infrastructure) turns each run of control characters into a space, so a name read from a command line, a report or the machine is always one line.
 
 ## Tests
 
 - **Pure code gets unit tests:** values in, values out, no fakes.
-- **Shell code gets integration tests** against real PostgreSQL and RabbitMQ (Testcontainers), as described in [01.TESTING_STRATEGY.md](../01.TESTING_STRATEGY.md) and [02.INTEGRATION_TEST_DESIGN.md](../02.INTEGRATION_TEST_DESIGN.md).
+- **Shell code gets integration tests** against real PostgreSQL and RabbitMQ (Testcontainers). How they are built: [testing.md](../testing.md).
 - **Tests observe a slice's progress through `ProgressRecorder<T>`** (in `PerformanceTester.IntegrationTesting`, folder `Progress/`). Pass `recorder.Report` as the progress callback, then `await recorder.WaitUntilAsync(condition)`. No hand-written locks or `TaskCompletionSource` waiters in tests: the recorder's channel hands reports from the slice's threads to the test.
 - **A test that checks the output doesn't depend on the machine's culture runs the code with `Cultures.Under`** (`PerformanceTester.Testing`, shared by the unit-test projects), for example `Cultures.Under(Cultures.German, () => Durations.Format(duration))`. No copy per test project, and no hand-written `try`/`finally` around `CultureInfo.CurrentCulture`.
 - **Wait conditions are pure functions over what was received,** kept in a static class of queries in the test project (for example `ProcessMonitorProgressQueries.CountSamples(received) >= 5`). Assertions on progress use the same queries.
