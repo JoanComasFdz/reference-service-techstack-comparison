@@ -6,3 +6,4 @@
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 PT0001 | Readability | Info | ArgumentsAnalyzer, [project-rules.md#arguments](../../docs/coding-guidelines/project-rules.md#arguments)
+PT0002 | Files | Warning | PartialTypeFileNameAnalyzer, [project-rules.md#files](../../docs/coding-guidelines/project-rules.md#files)

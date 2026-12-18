@@ -73,6 +73,9 @@ dotnet_diagnostic.CS8604.severity = warning
 # A warning, so an error under TreatWarningsAsErrors.
 dotnet_diagnostic.PT0001.severity = warning
 
+# PT0002: a partial type's file is named after it (docs/coding-guidelines/project-rules.md#files); SA1649 skips partial types.
+dotnet_diagnostic.PT0002.severity = warning
+
 # E2E scenarios keep their domain folder's namespace, one level above their own folder
 # (src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md, "Adding a scenario", step 3).
 [src/PerformanceTester.Cli.E2E/Scenarios/**.cs]
