@@ -6,7 +6,7 @@ The same small microservice, written 19 times across 6 languages, frameworks and
 
 ## Quick start
 
-With Docker running:
+It runs on Ubuntu or Debian (WSL included) and on macOS (Intel or Apple silicon), with Docker running: Docker Engine, or Docker Desktop on Windows and macOS. On macOS the setup needs the Xcode Command Line Tools (`xcode-select --install`; it opens their installer if they are missing) and nothing from Homebrew. The [devcontainer](.devcontainer/README.md) has everything installed, on x64 and arm64 hosts.
 
 ```bash
 ./run.sh
@@ -14,7 +14,7 @@ With Docker running:
 
 It installs every toolchain (through [mise](https://mise.jdx.dev), see below), verifies the installation, then builds and benchmarks every service with 20,000 events, a 120-second API load test and GraalVM native executables, and writes a comparison of the results. Results go to `test-results-<timestamp>/`, the log to `logs/run-all-setup-test.log`.
 
-`run.sh` and the setup scripts install tools and edit `~/.bashrc` / `~/.zshrc`. To benchmark with tools you already have, see [Running the benchmark](#running-the-benchmark).
+`run.sh` and the setup scripts install tools and edit `~/.bashrc` / `~/.zshrc` (on macOS `~/.zshrc`, and `~/.bash_profile` if there is one). To benchmark with tools you already have, see [Running the benchmark](#running-the-benchmark).
 
 ## Reference service specification
 
@@ -79,6 +79,11 @@ To benchmark one running service, from `performance-tester-dotnet/`:
 ```bash
 dotnet run --project src/PerformanceTester.Cli -- test --port 8094 --database go_db --events 1000 --api-duration 30s
 ```
+
+On macOS, outside a container:
+
+- GraalVM for JDK 25 has no build for Intel Macs: there the Java 25 services can't run, and `run-all-tests.sh` reports them as failed.
+- The tester measures the machine through the Mach host statistics instead of `/proc`, and the reports list no disks. PostgreSQL and RabbitMQ run in Docker Desktop's virtual machine, so their container metrics are that machine's, as on Windows.
 
 For official, comparable results and how to submit them, see [results/README.md](results/README.md).
 

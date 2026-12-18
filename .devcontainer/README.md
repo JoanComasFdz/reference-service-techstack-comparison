@@ -12,6 +12,8 @@ Everything the benchmark needs is in the image, so `./scripts/tools/build/test-a
 - Node, `uv`, the Docker CLI with Compose, `gh`, `delta`, `jq`, `lsof`, fzf;
 - Claude Code, with ccstatusline as its status line.
 
+The image is built for the host's architecture: on an Apple silicon Mac (Docker Desktop) every toolchain is the arm64 build, GraalVM's `linux-aarch64` included, and the .NET Native AOT services are published for `linux-arm64`. Docker Desktop runs the containers in its virtual machine on macOS as on Windows, so the networks and ports below behave the same, and the tester's system metrics are that machine's.
+
 `scripts/infrastructure/setup/verify-environment.sh` checks the toolchains. `setup-environment.sh` isn't needed in the container.
 
 When the container is created, `post-create.sh` installs the Claude Code plugins `.claude/settings.json` enables, pulls the PostgreSQL and RabbitMQ images, and builds the claude-devtools image. Its log is `/tmp/postcreate.log`.
