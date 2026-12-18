@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 import pika
 
 from models import InstrumentStatus, init_db, SessionLocal
@@ -248,26 +248,20 @@ def start_rabbitmq_consumer() -> None:
 async def get_kpi() -> dict[str, Any]:
     """Get the latest instrument status from database using SQLAlchemy"""
     with SessionLocal() as db:
-        try:
-            # Query latest status
-            status = db.query(InstrumentStatus).order_by(
-                InstrumentStatus.timestamp.desc()
-            ).first()
+        status = db.query(InstrumentStatus).order_by(
+            InstrumentStatus.timestamp.desc()
+        ).first()
 
-            if status:
-                return {
-                    'id': status.id,
-                    'deviceId': status.device_id,
-                    'previousStatus': status.previous_status,
-                    'currentStatus': status.current_status,
-                    'timestamp': status.timestamp.isoformat()
-                }
-            else:
-                return {}
+        if status is None:
+            raise HTTPException(status_code=404)
 
-        except Exception as e:
-            logger.error(f"Error retrieving KPI: {e}")
-            return {}
+        return {
+            'id': status.id,
+            'deviceId': status.device_id,
+            'previousStatus': status.previous_status,
+            'currentStatus': status.current_status,
+            'timestamp': status.timestamp.isoformat()
+        }
 
 
 if __name__ == "__main__":

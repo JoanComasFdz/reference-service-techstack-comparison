@@ -217,11 +217,9 @@ async function startHttpServer(): Promise<void> {
             return new Response(JSON.stringify(result), {
               headers: { "Content-Type": "application/json" },
             });
-          } else {
-            return new Response(JSON.stringify({}), {
-              headers: { "Content-Type": "application/json" },
-            });
           }
+
+          return new Response(null, { status: 404 });
         } catch (error) {
           console.error("Error fetching KPI:", error);
           return new Response(JSON.stringify({ error: "Internal server error" }), {

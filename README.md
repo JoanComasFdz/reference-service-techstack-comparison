@@ -24,7 +24,7 @@ Each service:
 2. Consumes `instrument.status.changed` CloudEvents from that queue, with a prefetch of 50, acknowledging each message manually once it is stored.
 3. Inserts one row per event into its own PostgreSQL database (`<service>_db`, created by `scripts/infrastructure/create-databases.sql`).
 4. Publishes an `instrumentstatus.kpi.updated` event to the same exchange.
-5. Serves `GET /kpi`: the latest stored row.
+5. Serves `GET /kpi`: the latest stored row, or 404 when there is none.
 
 The rules every implementation follows to keep the comparison fair, and the allowed exceptions, are in [implementations/README.md](implementations/README.md).
 
