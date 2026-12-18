@@ -2,12 +2,28 @@
   "name": "reference-service-techstack-comparison",
   "build": {
     "dockerfile": "Dockerfile",
-    "args": {
-      "TZ": "${localEnv:TZ:America/Los_Angeles}",
-      "GIT_DELTA_VERSION": "0.23.0",
-      "ZSH_IN_DOCKER_VERSION": "1.2.1"
+    "context": ".."
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/common-utils:2.7.2": {
+      "username": "node",
+      "installZsh": true,
+      "configureZshAsDefaultShell": true,
+      "installOhMyZsh": true,
+      "upgradePackages": false
+    },
+    "ghcr.io/devcontainers/features/github-cli:1.1.3": {
+      "version": "2.107.0"
+    },
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1.11.0": {
+      "version": "29.9.2",
+      "moby": false,
+      "dockerDashComposeVersion": "none"
     }
   },
+  "overrideFeatureInstallOrder": [
+    "ghcr.io/devcontainers/features/common-utils"
+  ],
   "runArgs": [
     "--name=reference-service-techstack-comparison"
   ],
@@ -52,24 +68,24 @@
   "updateRemoteUserUID": true,
   "mounts": [
     "source=reference-service-techstack-comparison-claude-code-bashhistory-${devcontainerId},target=/commandhistory,type=volume",
-    "source=reference-service-techstack-comparison-claude-code-config-${devcontainerId},target=/home/node/.claude,type=volume",
-    "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"
+    "source=reference-service-techstack-comparison-claude-code-config-${devcontainerId},target=/home/node/.claude,type=volume"
   ],
   "containerEnv": {
+    "TZ": "${localEnv:TZ:America/Los_Angeles}",
     "NODE_OPTIONS": "--max-old-space-size=4096",
     "CLAUDE_CONFIG_DIR": "/home/node/.claude",
-    "CLAUDE_CODE_VERSION": "2.1.352",
-    "POWERLEVEL9K_DISABLE_GITSTATUS": "true",
     "CONTEXT7_API_KEY": "${localEnv:CONTEXT7_API_KEY}",
     "EDITOR": "code --wait",
     "VISUAL": "code --wait",
+    "HISTFILE": "/commandhistory/.bash_history",
+    "PROMPT_COMMAND": "history -a",
     "DEVCONTAINER": "true",
-    "MISE_DISABLE_TOOLS": "dotnet,k6"
+    "MISE_TRUSTED_CONFIG_PATHS": "/workspace"
   },
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=delegated",
   "workspaceFolder": "/workspace",
   "forwardPorts": [8090, 8092, 8093, 8094, 8096, 8097, 8098, 8099, 8100, 8101, 8102, 8103, 8104, 8105, 8106, 8107, 8108, 8109, 8110],
-  "postCreateCommand": "bash /workspace/.devcontainer/postcreate-wrapper.sh",
-  "postStartCommand": "bash /workspace/.devcontainer/poststart-wrapper.sh",
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "postStartCommand": "bash .devcontainer/post-start.sh",
   "waitFor": "postStartCommand"
 }

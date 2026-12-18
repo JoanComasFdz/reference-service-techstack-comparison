@@ -1,0 +1,7 @@
+# The image is built with the repository root as context: send only the files the Dockerfile copies
+*
+!.mise.toml
+!scripts/common.sh
+!scripts/infrastructure/setup/install-graalvm.sh
+!implementations/python/requirements.txt
+!.devcontainer/ccstatusline.settings.json
