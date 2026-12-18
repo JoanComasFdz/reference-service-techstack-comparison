@@ -7,8 +7,9 @@ using Xunit.Abstractions;
 namespace PerformanceTester.Reporting.IntegrationTests;
 
 /// <summary>
-/// Integration tests for ISystemInfoDetector (platform-specific detection).
-/// Tests verify cross-platform hardware detection works correctly.
+/// Detects the machine the tests run on with the detector for this platform, reading its real files and running its
+/// real commands. The parsers of what they print are unit-tested with sample outputs in
+/// <c>PerformanceTester.Reporting.Tests</c>.
 /// </summary>
 public sealed class SystemInfoDetectorTests : IntegrationTest
 {
@@ -17,82 +18,44 @@ public sealed class SystemInfoDetectorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GetSystemInfoAsync_ShouldDetectSystemInformation()
+    public async Task GetSystemInfoAsync_ShouldDescribeTheMachine()
     {
-        // Act & Assert
-        await Asserting.That(System.Reporting.SystemInfoDetector).HasSystemInfo();
+        await Asserting.That(System.Reporting.SystemInfoDetector).DescribesTheMachine();
     }
 
     [Fact]
-    public async Task GetSystemInfoAsync_ShouldDetectPopulatedCpuInfo()
+    public async Task GetSystemInfoAsync_ShouldDescribeTheCpu()
     {
-        // Act & Assert
-        await Asserting.That(System.Reporting.SystemInfoDetector).HasPopulatedCpuInfoWithConsistentProcessorCounts();
+        await Asserting.That(System.Reporting.SystemInfoDetector).DescribesTheCpu();
     }
 
     [Fact]
-    public async Task GetSystemInfoAsync_ShouldDetectRamInfoWithReasonableTotalGb()
+    public async Task GetSystemInfoAsync_ShouldDescribeTheRam()
     {
-        // Act & Assert
-        await Asserting.That(System.Reporting.SystemInfoDetector).HasRamInfoWithReasonableTotalGb();
+        await Asserting.That(System.Reporting.SystemInfoDetector).DescribesTheRam();
     }
 
     [Fact]
-    public async Task GetSystemInfoAsync_ShouldDetectDisksWithPopulatedFields()
+    public async Task GetSystemInfoAsync_ShouldDescribeEachDisk()
     {
-        // Act & Assert
-        await Asserting.That(System.Reporting.SystemInfoDetector).HasDisksWithPopulatedFieldsAndPositiveSizes();
+        await Asserting.That(System.Reporting.SystemInfoDetector).DescribesEachDisk();
     }
 
     [Fact]
-    public async Task GetSystemInfoAsync_ShouldCacheResults()
+    public async Task GetSystemInfoAsync_ShouldDetectTheMachineOnce()
     {
-        // Act
-        var result1 = await System.Reporting.SystemInfoDetector.GetSystemInfoAsync();
-        var result2 = await System.Reporting.SystemInfoDetector.GetSystemInfoAsync();
-
-        // Assert
-        Assert.Same(result1, result2); // Should return same instance (cached)
+        await Asserting.That(System.Reporting.SystemInfoDetector).DetectsTheMachineOnce();
     }
 
     [Fact]
-    public async Task GetSystemInfoAsync_ShouldDetectOperatingSystem()
+    public async Task GetSystemInfoAsync_OnLinux_ShouldNameTheDistribution()
     {
-        // Act
-        var systemInfo = await System.Reporting.SystemInfoDetector.GetSystemInfoAsync();
-
-        // Assert
-        Assert.NotNull(systemInfo);
-        Assert.NotNull(systemInfo.Os);
-        Assert.True(systemInfo.Os == "Windows" || systemInfo.Os == "Linux");
-    }
-
-    [Fact]
-    public async Task GetSystemInfoAsync_OnLinux_ShouldReturnDistroNameInOsRelease()
-    {
-        // Skip on Windows
         if (!OperatingSystem.IsLinux())
         {
             Output.WriteLine("Skipping test - only runs on Linux");
             return;
         }
 
-        // Act
-        var systemInfo = await System.Reporting.SystemInfoDetector.GetSystemInfoAsync();
-
-        // Assert
-        Assert.NotNull(systemInfo);
-
-        // OsRelease should contain distro name (e.g., "Ubuntu 24.04" or "Debian 12")
-        // NOT just kernel version like "6.6.87.2"
-        Assert.NotNull(systemInfo.OsRelease);
-        Assert.DoesNotMatch(@"^\d+\.\d+\.\d+(\.\d+)?$", systemInfo.OsRelease); // Should NOT be just a version number
-
-        // Should contain actual distro info
-        var validDistros = new[] { "Ubuntu", "Debian", "Fedora", "CentOS", "Rocky", "Alma", "RHEL", "Arch", "Alpine", "openSUSE" };
-        var containsDistro = validDistros.Any(d => systemInfo.OsRelease.Contains(d, StringComparison.OrdinalIgnoreCase));
-        Assert.True(containsDistro, $"OsRelease '{systemInfo.OsRelease}' should contain a known Linux distribution name");
-
-        Output.WriteLine($"Detected OS Release: {systemInfo.OsRelease}");
+        await Asserting.That(System.Reporting.SystemInfoDetector).NamesTheLinuxDistribution();
     }
 }

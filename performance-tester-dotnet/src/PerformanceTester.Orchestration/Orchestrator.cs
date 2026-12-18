@@ -515,13 +515,7 @@ public sealed class Orchestrator
             systemMetrics.Count,
             rabbitMqMetrics.Count,
             postgresMetrics.Count);
-        var systemInfo = await _systemInfoDetector.GetSystemInfoAsync(cancellationToken);
-        if (systemInfo is null)
-        {
-            return new Result<TestReport, string>.Failure(
-                "System info detection failed — cannot generate report without hardware/OS information");
-        }
-
+        var systemInfo = await _systemInfoDetector.GetSystemInfoAsync();
         var report = TestReportContent.Build(run, config, throughputSamples, processMetrics, systemMetrics, rabbitMqMetrics, postgresMetrics, systemInfo);
         return await WriteReportAsync(report, config, cancellationToken);
     }

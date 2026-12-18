@@ -1,0 +1,78 @@
+using PerformanceTester.Functional;
+using PerformanceTester.Reporting.Windows;
+
+namespace PerformanceTester.Reporting.Tests.Windows;
+
+public sealed class WmiHardwareTests
+{
+    private static readonly Option<string> None = new Option<string>.None();
+
+    [Fact]
+    public void Cpu_ShouldReadTheModelTheCoresAndTheSpeed()
+    {
+        var name = new Option<string>.Some("AMD Ryzen 9 7950X 16-Core Processor    ");
+        var cores = new Option<string>.Some("16");
+        var speed = new Option<string>.Some("4501");
+        var wmiProcessor = new WmiProcessor(name, cores, speed);
+        var processor = new Option<WmiProcessor>.Some(wmiProcessor);
+        var expected = new CpuInfo { Model = "AMD Ryzen 9 7950X 16-Core Processor", LogicalProcessors = 32, PhysicalProcessors = 16, SpeedMhz = 4501 };
+
+        var cpu = WmiHardware.Cpu(processor, 32);
+        Assert.Equal(expected, cpu);
+    }
+
+    [Fact]
+    public void Cpu_WithoutAnything_ShouldBeUndetected()
+    {
+        var empty = new WmiProcessor(None, None, None);
+        var processor = new Option<WmiProcessor>.Some(empty);
+        var noProcessor = new Option<WmiProcessor>.None();
+        var expected = new CpuInfo { Model = "Unknown CPU", LogicalProcessors = 8, PhysicalProcessors = 1 };
+
+        var cpu = WmiHardware.Cpu(processor, 8);
+        var undetected = WmiHardware.Cpu(noProcessor, 8);
+        Assert.Equal(expected, cpu);
+        Assert.Equal(expected, undetected);
+    }
+
+    [Fact]
+    public void Ram_ShouldAddTheModulesAndDescribeTheFirst()
+    {
+        var speed = new Option<string>.Some("4800");
+        var type = new Option<string>.Some("34");
+        var manufacturer = new Option<string>.Some("Kingston ");
+        var module = new WmiMemoryModule(17179869184, speed, type, manufacturer);
+        IReadOnlyList<WmiMemoryModule> modules = [module, module];
+        var expected = new RamInfo { TotalGb = 32.0, Speed = "4800 MHz", Type = "DDR5", Manufacturer = "Kingston" };
+
+        var ram = WmiHardware.Ram(modules).OrThrow();
+        Assert.Equal(expected, ram);
+    }
+
+    [Fact]
+    public void Ram_WithoutAModule_ShouldFail()
+    {
+        var ram = WmiHardware.Ram([]);
+        Assert.IsType<Result<RamInfo, string>.Failure>(ram);
+    }
+
+    [Fact]
+    public void Disks_ShouldListTheLargeDrivesWithTheirTypeFromTheMediaType()
+    {
+        var model = new Option<string>.Some("Samsung SSD 870 EVO 1TB      ");
+        var fixedMedia = new Option<string>.Some("Fixed hard disk media");
+        var removable = new Option<string>.Some("Removable Media");
+        var large = new WmiDiskDrive(model, 1000202273280, fixedMedia);
+        var small = new WmiDiskDrive(model, 64023257088, removable);
+        var unnamed = new WmiDiskDrive(None, 2000396321280, None);
+        IReadOnlyList<WmiDiskDrive> drives = [large, small, unnamed];
+        DiskInfo[] expected =
+        [
+            new() { Name = "Samsung SSD 870 EVO 1TB", Size = "931.5G", Type = "HDD", Model = "Samsung SSD 870 EVO 1TB" },
+            new() { Name = "Unknown Disk", Size = "1.9T", Type = "Unknown" },
+        ];
+
+        var disks = WmiHardware.Disks(drives);
+        Assert.Equal(expected, disks);
+    }
+}

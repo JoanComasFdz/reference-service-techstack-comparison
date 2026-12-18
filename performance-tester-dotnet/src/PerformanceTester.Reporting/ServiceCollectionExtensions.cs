@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
-using PerformanceTester.Reporting.SystemInfoDetection;
+using PerformanceTester.Reporting.Commands;
+using PerformanceTester.Reporting.Linux;
+using PerformanceTester.Reporting.Windows;
 
 namespace PerformanceTester.Reporting;
 
@@ -13,14 +15,13 @@ public static class ServiceCollectionExtensions
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The service collection for chaining.</returns>
+    /// <exception cref="PlatformNotSupportedException">On a platform other than Linux and Windows.</exception>
     /// <remarks>
-    /// Platform detection happens ONCE at startup using Strategy Pattern.
-    /// Uses PerformanceTester.Common for OS detection (same pattern as Infrastructure).
+    /// The system information detector for this platform is chosen here, once.
     /// </remarks>
     public static IServiceCollection AddReporting(this IServiceCollection services)
     {
-        // Platform detection happens ONCE at startup, not per method call
-        // Uses OperatingSystem checks for CA1416 analyzer compatibility
+        services.AddSingleton<CommandRunner>();
         if (OperatingSystem.IsWindows())
         {
             services.AddSingleton<ISystemInfoDetector, WindowsSystemInfoDetector>();
@@ -35,7 +36,6 @@ public static class ServiceCollectionExtensions
                 "Only Linux and Windows are supported.");
         }
 
-        // Register report generators
         services.AddSingleton<ReportGenerator>();
         services.AddSingleton<TestReportLoader>();
         services.AddSingleton(sp =>
