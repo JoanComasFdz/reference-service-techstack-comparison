@@ -23,7 +23,7 @@ Each implementation uses its framework's defaults and idiomatic patterns, so the
 With Docker running:
 
 ```bash
-./run.sh
+git clone https://github.com/JoanComasFdz/reference-service-techstack-comparison.git && cd reference-service-techstack-comparison && ./run.sh
 ```
 
 It installs every toolchain (through [mise](https://mise.jdx.dev)), verifies the installation, then builds and benchmarks every service with 20,000 events, a 120-second API load test and GraalVM native executables, and writes a comparison of the results. Results go to `test-results-<timestamp>/`, the log to `logs/run-all-setup-test.log`.
