@@ -17,6 +17,14 @@ internal static class Runs
         return report with { MonitoredProcess = process, TotalRuntimeSeconds = runtime, ProcessResourceSamples = samples };
     }
 
+    /// <summary><paramref name="report"/> with the API response times k6 measured; null for a report that predates them.</summary>
+    public static TestReport WithResponseTimes(TestReport report, double? average, double? p95, double? p99)
+    {
+        var api = report.Results.Phase3Api with { AvgResponseTimeMs = average, P95ResponseTimeMs = p95, P99ResponseTimeMs = p99 };
+        var results = report.Results with { Phase3Api = api };
+        return report with { Results = results };
+    }
+
     /// <summary><paramref name="reports"/> as the reports to compare.</summary>
     public static ReportsToCompare ToCompare(params TestReport[] reports) =>
         // Every test passes at least one report.

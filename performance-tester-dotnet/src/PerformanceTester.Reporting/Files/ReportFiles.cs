@@ -170,6 +170,9 @@ internal static class ReportFiles
             SuccessPercentage = Math.Round(api.SuccessPercentage, 1),
             ErrorCount = api.ErrorCount,
             ErrorPercentage = Math.Round(api.ErrorPercentage, 1),
+            AvgResponseTimeMs = RoundedOrNull(api.AvgResponseTimeMs, 3),
+            P95ResponseTimeMs = RoundedOrNull(api.P95ResponseTimeMs, 3),
+            P99ResponseTimeMs = RoundedOrNull(api.P99ResponseTimeMs, 3),
         };
         return new TestResults
         {
@@ -198,6 +201,8 @@ internal static class ReportFiles
         var median = gaps.Count % 2 == 1 ? gaps[middle] : (gaps[middle - 1] + gaps[middle]) / 2;
         return (int)Math.Round(median * 1000, MidpointRounding.AwayFromZero);
     }
+
+    private static double? RoundedOrNull(double? value, int decimals) => value is { } known ? Math.Round(known, decimals) : null;
 
     private static EventsThroughputReportJson EventsThroughput(TestReport report, string testDate)
     {

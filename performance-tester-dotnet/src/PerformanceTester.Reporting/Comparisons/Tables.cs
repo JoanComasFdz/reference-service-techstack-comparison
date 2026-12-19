@@ -22,11 +22,12 @@ internal static class Tables
         "*Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.",
         "**Std Dev: Standard deviation measures throughput variability. Lower values indicate more consistent performance.",
         "***CV%: Coefficient of variation (std dev / mean × 100). Lower values indicate more stable relative performance.",
+        "****Response times as k6 measured them, per request. N/A for reports written before they were recorded.",
     ];
 
     private static readonly IReadOnlyList<Column> RunsColumns =
     [
-        new Column.Plain("Test Date", run => Formatting.Date(run.Report.TestDate)),
+        new Column.Plain("Test Date (UTC)", run => Formatting.Date(run.Report.TestDate)),
         Process,
         new Column.Ranked("Runtime (s)", run => run.Report.TotalRuntimeSeconds, TwoDecimals, Medals.LowestFirst),
         new Column.Plain("Events", run => Formatting.Count(run.Report.Configuration.NumEvents)),
@@ -67,7 +68,9 @@ internal static class Tables
         new Column.Ranked("Min (calls/s)*", run => run.Api.MinRate, TwoDecimals, Medals.HighestFirst),
         new Column.Ranked("Std Dev**", run => run.Api.StdDevRate, TwoDecimals, Medals.LowestFirst),
         new Column.Ranked("CV%***", run => run.Api.CvRate, OneDecimal, Medals.LowestFirst),
-        new Column.Ranked("Avg Response Time (ms)", run => run.Api.AvgResponseTimeMs, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase3Api.AvgResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
     ];
 
     /// <summary>The API calls per second, highest average first.</summary>

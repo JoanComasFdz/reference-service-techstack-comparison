@@ -11,6 +11,15 @@ public sealed class FormattingTests
         Assert.Equal("1234.57", text);
     }
 
+    [Fact]
+    public void UtcDate_ShouldSayItIsUtc()
+    {
+        var date = new DateTime(2026, 12, 17, 9, 5, 7, DateTimeKind.Utc);
+
+        var text = Cultures.Under(Cultures.German, () => Formatting.UtcDate(date));
+        Assert.Equal("2026-12-17 09:05:07 UTC", text);
+    }
+
     [Theory]
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]

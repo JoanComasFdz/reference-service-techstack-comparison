@@ -83,15 +83,17 @@ internal static class TestEnvironment
         ];
     }
 
-    /// <summary>When the first and the last run started, the time between them, and how many runs there are.</summary>
+    /// <summary>
+    /// When the first run started and the last one ended (its start plus its runtime), the time between them, and how
+    /// many runs there are.
+    /// </summary>
     private static IReadOnlyList<string> TestRun(IReadOnlyList<TestReport> reports)
     {
-        var dates = reports.Select(report => report.TestDate).Order().ToList();
-        var start = dates[0];
-        var end = dates[^1];
+        var start = reports.Min(report => report.TestDate);
+        var end = reports.Max(Ended);
         var duration = Formatting.Duration((end - start).TotalSeconds);
-        var startText = Formatting.Date(start);
-        var endText = Formatting.Date(end);
+        var startText = Formatting.UtcDate(start);
+        var endText = Formatting.UtcDate(end);
         var services = Formatting.Count(reports.Count);
         return
         [
@@ -103,4 +105,6 @@ internal static class TestEnvironment
             string.Empty,
         ];
     }
+
+    private static DateTime Ended(TestReport report) => report.TestDate.AddSeconds(report.TotalRuntimeSeconds);
 }

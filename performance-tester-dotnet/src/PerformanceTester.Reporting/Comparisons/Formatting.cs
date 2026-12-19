@@ -22,6 +22,9 @@ internal static class Formatting
     /// <summary>A date as <c>yyyy-MM-dd HH:mm:ss</c>.</summary>
     public static string Date(DateTime value) => value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
+    /// <summary>A UTC date as <c>yyyy-MM-dd HH:mm:ss UTC</c>, so a reader doesn't take it for local time.</summary>
+    public static string UtcDate(DateTime value) => $"{Date(value)} UTC";
+
     /// <summary>
     /// A duration as "1h 2m 3s", "2m 3s" or "3s": whole units, rounded down, leaving out the larger units that are
     /// zero.

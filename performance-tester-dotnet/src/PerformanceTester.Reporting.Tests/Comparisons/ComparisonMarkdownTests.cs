@@ -44,7 +44,7 @@ public sealed class ComparisonMarkdownTests
         var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         var headings = lines.Where(line => line.StartsWith('#'));
         Assert.Equal(expected, headings);
-        Assert.Equal("**Generated:** 2026-12-18 07:00:01", lines[2]);
+        Assert.Equal("**Generated:** 2026-12-18 07:00:01 UTC", lines[2]);
     }
 
     [Fact]

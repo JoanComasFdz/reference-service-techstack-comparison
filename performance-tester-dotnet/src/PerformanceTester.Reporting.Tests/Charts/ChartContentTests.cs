@@ -23,7 +23,7 @@ public sealed class ChartContentTests
         var report = Reports.WithSamples();
 
         var title = Cultures.Under(Cultures.German, () => ChartContent.Title(report));
-        Assert.Equal("Performance Metrics - go ReferenceService.exe - December 17, 2026 at 09:05:07", title);
+        Assert.Equal("Performance Metrics - go ReferenceService.exe - December 17, 2026 at 09:05:07 UTC", title);
     }
 
     [Fact]

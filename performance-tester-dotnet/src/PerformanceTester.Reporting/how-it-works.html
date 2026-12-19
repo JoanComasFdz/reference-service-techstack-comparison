@@ -535,7 +535,7 @@
   <tr><th>Table</th><th>Rows sorted by</th><th>Ranked columns</th></tr>
   <tr><td>Test Runs Overview</td><td>runtime, lowest first</td><td>Runtime ↓ (the date, events, API duration and workers are shown as they are)</td></tr>
   <tr><td>Event Processing Throughput</td><td>average, highest first</td><td>Avg ↑, Peak ↑, Min ↑ (zeros left out), Std Dev ↓, CV% ↓</td></tr>
-  <tr><td>API Throughput</td><td>average, highest first</td><td>Total Requests ↑, Avg ↑, Peak ↑, Min ↑, Std Dev ↓, CV% ↓, Avg Response Time ↓</td></tr>
+  <tr><td>API Throughput</td><td>average, highest first</td><td>Total Requests ↑, Avg ↑, Peak ↑, Min ↑, Std Dev ↓, CV% ↓, Avg Response Time ↓, P95 ↓, P99 ↓ (measured by k6)</td></tr>
   <tr><td>Process CPU Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
   <tr><td>Process Memory Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
   <tr><td>System-Wide Metrics</td><td>average CPU, lowest first</td><td>Avg CPU ↓, Peak CPU ↓, Avg Memory ↓</td></tr>
@@ -781,7 +781,8 @@
   "results": {
     "phase1_publish": { "duration_seconds": 2.346, "throughput_events_per_sec": 4262.68 },
     "phase2_consume": { "duration_seconds": 4.9, "throughput_events_per_sec": 2040.82 },
-    "phase3_api": { "duration_seconds": 30, "total_requests": 3000, "throughput_calls_per_sec": 100, "success_count": 2999, "success_percentage": 100, "error_count": 1, "error_percentage": 0 }
+    "phase3_api": { "duration_seconds": 30, "total_requests": 3000, "throughput_calls_per_sec": 100, "success_count": 2999, "success_percentage": 100, "error_count": 1, "error_percentage": 0,
+                    "avg_response_time_ms": 0.816, "p95_response_time_ms": 1.34, "p99_response_time_ms": 2.14 }
   }
 }`,
     "events-throughput": `{
@@ -949,7 +950,7 @@
     const on = new Set([...document.querySelectorAll("#pv-toggles input")].filter(c => c.checked).map(c => c.dataset.key));
     const panels = [{ top: 20, height: 140 }, { top: 175, height: 85 }, { top: 270, height: 85 }, { top: 365, height: 85 }, { top: 460, height: 85 }];
     const left = 70, right = 720, width = right - left;
-    let svg = '<text x="395" y="14" text-anchor="middle" style="font-weight:700">Performance Metrics - dotnet9AotReferenceService - December 17, 2026 at 09:05:07</text>';
+    let svg = '<text x="395" y="14" text-anchor="middle" style="font-weight:700">Performance Metrics - dotnet9AotReferenceService - December 17, 2026 at 09:05:07 UTC</text>';
     const line = (vals, top, height, max) => vals.map((v, i) => `${left + (i / (vals.length - 1)) * width},${top + height - (v / max) * height}`).join(" ");
     panels.forEach((p, index) => {
       svg += `<rect x="${left}" y="${p.top}" width="${width}" height="${p.height}" fill="none" stroke="var(--line)"></rect>`;
@@ -1019,7 +1020,7 @@
       const sorted = [...CM_RUNS].sort((a, b) => a.runtime - b.runtime);
       const podium = podiumOf(CM_RUNS.map(r => r.runtime), "low");
       lines.push("## Test Runs Overview (sorted by Runtime - lower is better)", "",
-        "| # | Test Date | Process | Runtime (s) | …", "|---|-----------|---------|-------------|");
+        "| # | Test Date (UTC) | Process | Runtime (s) | …", "|---|-----------------|---------|-------------|");
       sorted.forEach((r, i) => lines.push(`| ${i + 1} | 2026-12-17 09:05:07 | ${r.name} | ${award(r.runtime.toFixed(2), r.runtime, podium)} | …`));
       lines.push("", "…", "## Performance Highlights", "", "- **Lowest Average CPU Usage:** go - 20.00%", "…");
     }

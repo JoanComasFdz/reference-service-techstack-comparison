@@ -58,7 +58,7 @@ public sealed class MarkdownTableTests
         ];
 
         var lines = MarkdownTable.Lines(Tables.Runs, runs);
-        Assert.Equal("|---|-----------|---------|-------------|--------|--------------|---------|", lines[3]);
+        Assert.Equal("|---|-----------------|---------|-------------|--------|--------------|---------|", lines[3]);
         Assert.Equal(expectedRows, lines.Skip(4).Take(4));
     }
 
@@ -73,5 +73,40 @@ public sealed class MarkdownTableTests
         Assert.Equal("", lines[^1]);
         Assert.Equal("", lines[^3]);
         Assert.StartsWith("**Std Dev:", lines[^4]);
+    }
+
+    [Fact]
+    public void Lines_ForTheApi_ShouldShowTheMeasuredResponseTimesAndNoMedalWhenMissing()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
+        var oldReport = Runs.Of("old", runtime: 40, cpu: 10);
+        var goTimed = Runs.WithResponseTimes(goReport, average: 0.5, p95: 0.9, p99: 1.2);
+        var rustTimed = Runs.WithResponseTimes(rustReport, average: 0.6, p95: 1.0, p99: 1.5);
+        var oldUntimed = Runs.WithResponseTimes(oldReport, average: null, p95: null, p99: null);
+        IReadOnlyList<RunMetrics> runs =
+        [
+            Metrics.Measure(goTimed),
+            Metrics.Measure(rustTimed),
+            Metrics.Measure(oldUntimed),
+        ];
+        string[] expectedTimes =
+        [
+            "0.500 🥇 | 0.900 🥇 | 1.200 🥇 |",
+            "0.600 🥈 | 1.000 🥈 | 1.500 🥈 |",
+            "N/A | N/A | N/A |",
+        ];
+
+        var lines = MarkdownTable.Lines(Tables.Api, runs);
+        Assert.EndsWith("| Avg Response Time (ms)**** | P95 (ms) | P99 (ms) |", lines[2]);
+        var times = lines.Skip(4).Take(3).Select(LastThreeCells);
+        Assert.Equal(expectedTimes, times);
+    }
+
+    private static string LastThreeCells(string row)
+    {
+        var cells = row.Split(" | ");
+        var lastThree = cells.TakeLast(3);
+        return string.Join(" | ", lastThree);
     }
 }

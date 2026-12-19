@@ -11,17 +11,17 @@ internal static class Medals
 
     private static readonly IReadOnlyList<string> Symbols = ["🥇", "🥈", "🥉"];
 
-    /// <summary>The podium of a column where higher is better (throughput, total requests).</summary>
+    /// <summary>The podium of a column where higher is better (throughput, total requests). Missing values (NaN) get no medal.</summary>
     public static Podium HighestFirst(IEnumerable<double> values)
     {
-        var places = values.OrderByDescending(value => value).Distinct().Take(3).ToList();
+        var places = values.Where(IsKnown).OrderByDescending(value => value).Distinct().Take(3).ToList();
         return new Podium(places);
     }
 
-    /// <summary>The podium of a column where lower is better (runtime, resources, variability, response time).</summary>
+    /// <summary>The podium of a column where lower is better (runtime, resources, variability, response time). Missing values (NaN) get no medal.</summary>
     public static Podium LowestFirst(IEnumerable<double> values)
     {
-        var places = values.Order().Distinct().Take(3).ToList();
+        var places = values.Where(IsKnown).Order().Distinct().Take(3).ToList();
         return new Podium(places);
     }
 
@@ -36,4 +36,6 @@ internal static class Medals
             .Select(place => $"{text} {place.Second}")
             .DefaultIfEmpty(text)
             .First();
+
+    private static bool IsKnown(double value) => !double.IsNaN(value);
 }
