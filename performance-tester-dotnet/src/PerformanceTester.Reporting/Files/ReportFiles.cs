@@ -155,23 +155,28 @@ internal static class ReportFiles
         };
     }
 
-    /// <summary>The results, rounded. An API test's abort isn't in the main file: its counts show it.</summary>
+    /// <summary>
+    /// The results, rounded. Built with <c>with</c> so every field the rounding doesn't touch is kept: the warmup and
+    /// an API test's abort are written as they were measured.
+    /// </summary>
     private static TestResults Results(TestResults results)
     {
-        var publish = new PublishResults
+        var publish = results.Phase1Publish with
         {
             DurationSeconds = Math.Round(results.Phase1Publish.DurationSeconds, 3),
             ThroughputEventsPerSec = Math.Round(results.Phase1Publish.ThroughputEventsPerSec, 2),
         };
-        var consume = new ConsumeResults
+        var consume = results.Phase2Consume with
         {
             DurationSeconds = Math.Round(results.Phase2Consume.DurationSeconds, 3),
             ThroughputEventsPerSec = Math.Round(results.Phase2Consume.ThroughputEventsPerSec, 2),
         };
+        var warmup = results.Phase0Warmup is { } measured ? RoundedWarmup(measured) : null;
         var api = RoundedApi(results.Phase3Api);
         var writeApi = results.Phase4WriteApi is { } write ? RoundedApi(write) : null;
-        return new TestResults
+        return results with
         {
+            Phase0Warmup = warmup,
             Phase1Publish = publish,
             Phase2Consume = consume,
             Phase3Api = api,
@@ -201,14 +206,18 @@ internal static class ReportFiles
 
     private static double? RoundedOrNull(double? value, int decimals) => value is { } known ? Math.Round(known, decimals) : null;
 
-    private static ApiResults RoundedApi(ApiResults api) => new()
+    private static WarmupResults RoundedWarmup(WarmupResults warmup) => warmup with
+    {
+        EventsSeconds = Math.Round(warmup.EventsSeconds, 3),
+        ApiSeconds = Math.Round(warmup.ApiSeconds, 3),
+        WriteApiSeconds = Math.Round(warmup.WriteApiSeconds, 3),
+    };
+
+    private static ApiResults RoundedApi(ApiResults api) => api with
     {
         DurationSeconds = Math.Round(api.DurationSeconds, 3),
-        TotalRequests = api.TotalRequests,
         ThroughputCallsPerSec = Math.Round(api.ThroughputCallsPerSec, 2),
-        SuccessCount = api.SuccessCount,
         SuccessPercentage = Math.Round(api.SuccessPercentage, 1),
-        ErrorCount = api.ErrorCount,
         ErrorPercentage = Math.Round(api.ErrorPercentage, 1),
         AvgResponseTimeMs = RoundedOrNull(api.AvgResponseTimeMs, 3),
         P95ResponseTimeMs = RoundedOrNull(api.P95ResponseTimeMs, 3),
