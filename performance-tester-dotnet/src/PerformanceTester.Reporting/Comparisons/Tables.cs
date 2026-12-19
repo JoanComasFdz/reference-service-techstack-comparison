@@ -110,6 +110,16 @@ internal static class Tables
         Process,
         new Column.Ranked("Avg CPU %", run => run.AverageCpu, TwoDecimals, Medals.LowestFirst),
         new Column.Ranked("Peak CPU %", run => run.PeakCpu, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Events CPU %*", run => run.EventsCpu, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("API CPU %*", run => run.ApiCpu, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("CPU ms/event**", run => run.CpuMsPerEvent, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("CPU ms/call**", run => run.CpuMsPerCall, ThreeDecimals, Medals.LowestFirst),
+    ];
+
+    private static readonly IReadOnlyList<string> CpuNotes =
+    [
+        "*Events CPU % and API CPU %: the average during the event test and during the API test. 100 % is one core. Avg CPU % covers both, so a service that finishes the events sooner has more of the API test in it.",
+        "**CPU ms/event and CPU ms/call: the CPU time the service spent per event consumed and per API call. They compare the cost of the work, whatever its rate.",
     ];
 
     /// <summary>The service's CPU, lowest average first.</summary>
@@ -117,7 +127,7 @@ internal static class Tables
         "### Process CPU Usage (sorted by Avg CPU % - lower is better)",
         CpuColumns,
         runs => runs.OrderBy(run => run.AverageCpu),
-        NoNotes);
+        CpuNotes);
 
     private static readonly IReadOnlyList<Column> MemoryColumns =
     [

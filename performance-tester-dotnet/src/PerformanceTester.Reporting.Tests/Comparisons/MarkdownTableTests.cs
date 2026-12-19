@@ -20,18 +20,18 @@ public sealed class MarkdownTableTests
         ];
         string[] expected =
         [
-            "### Process CPU Usage (sorted by Avg CPU % - lower is better)",
+            "### Process Memory Usage (sorted by Avg - lower is better)",
             "",
-            "| # | Process | Avg CPU % | Peak CPU % |",
-            "|---|---------|-----------|------------|",
-            "| 1 | go | 10.00 🥇 | 10.00 🥇 |",
-            "| 2 | rust | 10.00 🥇 | 10.00 🥇 |",
-            "| 3 | python | 10.00 🥇 | 10.00 🥇 |",
-            "| 4 | bun | 10.00 🥇 | 10.00 🥇 |",
+            "| # | Process | Avg Memory (MB) | Peak Memory (MB) |",
+            "|---|---------|-----------------|------------------|",
+            "| 1 | go | 40.56 🥇 | 41.00 🥇 |",
+            "| 2 | rust | 40.56 🥇 | 41.00 🥇 |",
+            "| 3 | python | 40.56 🥇 | 41.00 🥇 |",
+            "| 4 | bun | 40.56 🥇 | 41.00 🥇 |",
             "",
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Cpu, runs);
+        var lines = MarkdownTable.Lines(Tables.Memory, runs);
         Assert.Equal(expected, lines);
     }
 
@@ -101,6 +101,28 @@ public sealed class MarkdownTableTests
         Assert.EndsWith("| Avg Response Time (ms)**** | P95 (ms) | P99 (ms) |", lines[2]);
         var times = lines.Skip(4).Take(3).Select(LastThreeCells);
         Assert.Equal(expectedTimes, times);
+    }
+
+    [Fact]
+    public void Lines_ForTheCpu_ShouldSplitItByPhaseAndPerUnitOfWork()
+    {
+        // One sample in the event test (5.12 s to 10 s: 100 events) and one in the API test (11 s to 41 s: 3,000 calls).
+        // go: 20 % then 50 %, so 0.2 × 4.87655 s / 100 events = 9.753 ms an event, 0.5 × 30 s / 3,000 = 5 ms a call.
+        // rust: half of that.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 0);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 0);
+        var go = Runs.WithPhaseCpu(goReport, eventsCpu: 20, apiCpu: 50);
+        var rust = Runs.WithPhaseCpu(rustReport, eventsCpu: 10, apiCpu: 25);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go), Metrics.Measure(rust)];
+        string[] expectedRows =
+        [
+            "| 1 | rust | 17.50 🥇 | 25.00 🥇 | 10.00 🥇 | 25.00 🥇 | 4.877 🥇 | 2.500 🥇 |",
+            "| 2 | go | 35.00 🥈 | 50.00 🥈 | 20.00 🥈 | 50.00 🥈 | 9.753 🥈 | 5.000 🥈 |",
+        ];
+
+        var lines = MarkdownTable.Lines(Tables.Cpu, runs);
+        Assert.Equal("| # | Process | Avg CPU % | Peak CPU % | Events CPU %* | API CPU %* | CPU ms/event** | CPU ms/call** |", lines[2]);
+        Assert.Equal(expectedRows, lines.Skip(4).Take(2));
     }
 
     private static string LastThreeCells(string row)

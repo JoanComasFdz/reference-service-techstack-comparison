@@ -29,6 +29,11 @@ internal static class Metrics
         var averageSystemCpu = SampleStatistics.CalculateAverage(systemCpu);
         var peakSystemCpu = SampleStatistics.CalculateMax(systemCpu);
         var averageSystemMemory = SampleStatistics.CalculateAverage(systemMemory);
+        var phases = report.PhaseTimestamps;
+        var eventsCpu = PhaseCpu(report, phases.Phase2Start, phases.Phase2End);
+        var apiCpu = PhaseCpu(report, phases.Phase3Start, phases.Phase3End);
+        var cpuMsPerEvent = CpuMsPer(eventsCpu, phases.Phase2End - phases.Phase2Start, report.Configuration.NumEvents);
+        var cpuMsPerCall = CpuMsPer(apiCpu, phases.Phase3End - phases.Phase3Start, report.Results.Phase3Api.TotalRequests);
         return new RunMetrics(
             report,
             events,
@@ -40,6 +45,27 @@ internal static class Metrics
             peakMemory,
             averageSystemCpu,
             peakSystemCpu,
-            averageSystemMemory);
+            averageSystemMemory,
+            eventsCpu,
+            apiCpu,
+            cpuMsPerEvent,
+            cpuMsPerCall);
     }
+
+    /// <summary>The service's average CPU over the samples taken from <paramref name="start"/> to <paramref name="end"/> (elapsed seconds); NaN without one.</summary>
+    private static double PhaseCpu(TestReport report, double start, double end)
+    {
+        var cpu = report.ProcessResourceSamples
+            .Where(sample => sample.ElapsedSeconds >= start && sample.ElapsedSeconds <= end)
+            .Select(sample => sample.CpuPercent)
+            .ToList();
+        return cpu.Count == 0 ? double.NaN : cpu.Average();
+    }
+
+    /// <summary>
+    /// The CPU time per unit of work, in milliseconds: <paramref name="cpuPercent"/> (100 % is one core) over
+    /// <paramref name="seconds"/>, divided by <paramref name="units"/>. NaN when there is no unit or no time.
+    /// </summary>
+    private static double CpuMsPer(double cpuPercent, double seconds, int units) =>
+        units > 0 && seconds > 0 ? cpuPercent / 100 * seconds * 1000 / units : double.NaN;
 }
