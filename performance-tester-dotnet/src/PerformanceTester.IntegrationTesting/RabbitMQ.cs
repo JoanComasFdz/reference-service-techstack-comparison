@@ -173,7 +173,7 @@ public class RabbitMQ(string ConnectionString, int? ManagementPort = null) : IDi
 
             // Get all connections
             var connectionsUrl = $"{baseUrl}/api/connections";
-            var response = await GetHttpClient().GetAsync(connectionsUrl);
+            using var response = await GetHttpClient().GetAsync(connectionsUrl);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -182,7 +182,7 @@ public class RabbitMQ(string ConnectionString, int? ManagementPort = null) : IDi
             }
 
             var connectionsJson = await response.Content.ReadAsStringAsync();
-            var connections = global::System.Text.Json.JsonDocument.Parse(connectionsJson);
+            using var connections = global::System.Text.Json.JsonDocument.Parse(connectionsJson);
 
             // Close each connection
             foreach (var connection in connections.RootElement.EnumerateArray())
@@ -197,7 +197,7 @@ public class RabbitMQ(string ConnectionString, int? ManagementPort = null) : IDi
                         var deleteUrl = $"{baseUrl}/api/connections/{encodedName}";
 
                         // Send DELETE request (ignore response)
-                        await GetHttpClient().DeleteAsync(deleteUrl);
+                        using var deleted = await GetHttpClient().DeleteAsync(deleteUrl);
                     }
                 }
             }
@@ -250,8 +250,8 @@ public class RabbitMQ(string ConnectionString, int? ManagementPort = null) : IDi
         var encodedVhost = Uri.EscapeDataString(vhostName);
         var url = $"{baseUrl}/api/vhosts/{encodedVhost}";
 
-        var content = new StringContent("{}", Encoding.UTF8, "application/json");
-        var response = await GetHttpClient().PutAsync(url, content);
+        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+        using var response = await GetHttpClient().PutAsync(url, content);
         response.EnsureSuccessStatusCode();
     }
 
@@ -268,7 +268,7 @@ public class RabbitMQ(string ConnectionString, int? ManagementPort = null) : IDi
             var encodedVhost = Uri.EscapeDataString(vhostName);
             var url = $"{baseUrl}/api/vhosts/{encodedVhost}";
 
-            var response = await GetHttpClient().DeleteAsync(url);
+            using var response = await GetHttpClient().DeleteAsync(url);
             // Ignore 404 (vhost doesn't exist) - idempotent cleanup
             if (response.StatusCode != global::System.Net.HttpStatusCode.NotFound)
             {
@@ -301,9 +301,9 @@ public class RabbitMQ(string ConnectionString, int? ManagementPort = null) : IDi
             read = ".*"
         };
         var json = global::System.Text.Json.JsonSerializer.Serialize(permissions);
-        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-        var response = await GetHttpClient().PutAsync(url, content);
+        using var response = await GetHttpClient().PutAsync(url, content);
         response.EnsureSuccessStatusCode();
     }
 
