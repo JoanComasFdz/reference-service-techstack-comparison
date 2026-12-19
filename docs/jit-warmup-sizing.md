@@ -1,0 +1,59 @@
+# How much warmup a JIT service needs, and how to make it deterministic
+
+Data: the committed run [`results/intel-core-ultra9-285hx-64gb-nvme-windows11-wsl2/test-results-20261218_224103/`](../results/intel-core-ultra9-285hx-64gb-nvme-windows11-wsl2/test-results-20261218_224103/) (20,000 events, 2 min API, 1 VU). Warmup today: 200 events, 10 read calls, 10 write calls. The tester caps it at 10,000 events and 1,000 calls.
+
+## 1. What the run shows
+
+Event rate (events/s) by how many measured events had been consumed:
+
+| Service | 0-1k | 1-2k | 2-3k | 3-5k | 5-7.5k | 7.5-10k | 10-15k | 15-20k |
+|---|---|---|---|---|---|---|---|---|
+| java25springboot | 157 | 244 | 312 | 314 | 340 | 385 | 408 | 412 |
+| java21springboot | 301 | 364 | 367 | 377 | 412 | 383 | 427 | 445 |
+| dotnet8 | 337 | 371 | 434 | 409 | 365 | 389 | 413 | 428 |
+| dotnet10 | 411 | 456 | 452 | 477 | 459 | 476 | 460 | 471 |
+| dotnet11 | 425 | 460 | 478 | 459 | 476 | 458 | 478 | 481 |
+| rust (native, for noise) | 392 | 474 | 485 | 455 | 423 | 469 | 457 | 461 |
+| dotnet10aot (native) | 538 | 539 | 546 | 547 | 516 | 514 | 517 | 523 |
+
+Read API rate (calls/s) by seconds into the phase:
+
+| Service | 0-2 | 2-5 | 5-10 | 10-15 | 15-20 | 20-30 | 30-45 | 45-60 | 60-120 |
+|---|---|---|---|---|---|---|---|---|---|
+| java25springboot | 438 | 693 | 831 | 830 | 1135 | 1077 | 1077 | 1239 | ~1240 |
+| java21springboot | 647 | 897 | 846 | 1054 | 1085 | 1228 | 1272 | 1279 | ~1260 |
+| .NET JIT, natives, Go, Rust, Bun, Python | flat within noise (±5-10 %) from the first seconds |
+
+- **Spring Boot on the JVM** is the only stack that is far from warm: events keep improving until roughly 10,000-15,000 events (Java 21 is still creeping up at 20,000), the API until 30-45 s, about 35,000-50,000 calls. That ramp costs Java 25 18.5 % of its event average and 10.5 % of its API average.
+- **.NET JIT** (8, 10, 11) loses 10-20 % in the first 1,000-2,000 events and is steady by about 3,000. Its API is already warm, because the event phase warmed the shared code.
+- **Native and AOT** services (GraalVM, .NET AOT, Go, Rust) and Bun/Python show no ramp; their bucket-to-bucket noise is ±5-10 %, which sets the tolerance any warmup check can use.
+
+## 2. Why those numbers, and why they are fairly predictable
+
+Each event or request runs most of its methods about once, so "calls per method" is roughly "events or requests".
+
+- **HotSpot (Java)**: C2, the optimising compiler, is triggered at about 5,000 invocations (`Tier4InvocationThreshold`) or 15,000 invocations plus loop iterations (`Tier4CompileThreshold`), after C1 has profiled the method. Spring's deep call stacks (MVC, Jackson, Hibernate/JDBC, AMQP listener) need many methods past that line, and compilation runs in the background, so the curve flattens around 10,000-15,000 events: what we see.
+- **.NET**: a method is promoted after 30 calls, once no new Tier-0 code has been jitted for 100 ms; since .NET 8 Dynamic PGO adds an instrumented stage before the final tier. That is why .NET settles within 1,000-3,000 events.
+- Thresholds are counts, so a count-based warmup is the deterministic part. The background compile queue and the 100 ms quiet timer are time-based, so the exact point still moves a little from run to run and machine to machine.
+
+## 3. Options
+
+**A. Fixed, larger warmup, same for every service (simplest).** 15,000 events, 40,000 read calls, 40,000 write calls. Covers Spring Boot JVM with a margin based on the HotSpot thresholds. Cost: about 1.5 min more per service, about 30 min more for the 19 services. Needs the caps raised (10,000 / 1,000 today). Deterministic in input, but it doesn't prove the service is warm.
+
+**B. Warm until stable, with fixed rules (recommended).** Same rule for every service:
+- Events in batches of 1,000; read and write API in batches of 2,000 calls.
+- After each batch, compare the median rate of the last 3 batches with the median of the 3 before. Stop when it improved by less than 3 % (a trend test, so ±5-10 % noise doesn't keep it going).
+- Minimum 3,000 events and 6,000 calls (covers .NET); maximum 30,000 events and 60,000 calls. Hitting the maximum is logged and written to the report as "not steady".
+- The report records how much warmup each service needed. That number is itself a fair comparison point ("time to steady state" is a real cost of a JIT stack).
+- Reproducing a run: `--warmup-events N --warmup-api-calls N` keep working as a fixed override, so a past run can be repeated exactly.
+- Expected cost: natives and .NET stop at the minimum (about 15 s each); the two Spring Boot JVM services take about 1.5-2 min each. Roughly 9 min more for the whole suite.
+
+**C. Measure a steady-state window instead of warming longer.** Keep the warmup, and also report the event and API averages over the second half of each phase. Cheap and needs no extra time, but the headline numbers change meaning and "steady" is still decided after the fact.
+
+**D. Make the JIT itself deterministic (not recommended as the default).** `-Xcomp` or lower `Tier4*` thresholds, .NET `TieredCompilation=false` or ReadyToRun, or the JDK 25 AOT cache with training profiles (JEP 515). These change the runtime's default configuration, which breaks the "every stack on defaults" rule unless recorded as a deviation. The JDK 25 AOT cache would fit better as an extra variant (like the `aot` and `graal` ones) than as a change to `java25springboot`.
+
+## 4. Recommendation
+
+Do B, and add a check from C as a guard: after each measured phase compare the first 10 % with the second half, and flag the result in the report when the gap is above 5 %. B makes the stopping rule deterministic and the same for all 19 services; the guard proves afterwards that the measured window was warm.
+
+Sources: HotSpot thresholds as printed by `-XX:+PrintFlagsFinal` (https://www.lmax.com/blog/?p=25750); .NET tiered compilation design (https://github.com/dotnet/runtime/blob/main/docs/design/features/tiered-compilation.md) and runtime config (https://learn.microsoft.com/dotnet/core/runtime-config/compilation); JEP 515 (https://openjdk.org/jeps/515). The exact Tier-3 defaults can be checked on each JDK with `java -XX:+PrintFlagsFinal -version | grep Tier`.
