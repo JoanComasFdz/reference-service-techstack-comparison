@@ -1,3 +1,6 @@
+# No healthchecks: Docker would run them inside the containers during the tests, and the tester counts their CPU
+# as RabbitMQ's / PostgreSQL's (rabbitmq-diagnostics starts an Erlang VM: a 400-700 % spike every ~11 s).
+# The scripts check readiness once, before the tests: wait_for_ready in scripts/common.sh.
 services:
   rabbitmq:
     # Exact versions: every benchmark run measures against the same broker and database.
@@ -13,11 +16,6 @@ services:
       # RabbitMQ 4 does not start on RabbitMQ 3 data: a volume of its own (the old one can be removed:
       # docker volume rm infrastructure_performancetest_rabbitmq_data).
       - performancetest_rabbitmq4_data:/var/lib/rabbitmq
-    healthcheck:
-      test: rabbitmq-diagnostics -q ping
-      interval: 10s
-      timeout: 5s
-      retries: 5
     networks:
       - performance-infra
 
@@ -36,11 +34,6 @@ services:
       # one can be removed: docker volume rm infrastructure_performancetest_postgres_data). A fresh cluster needs
       # its databases: scripts/infrastructure/create-databases.sql.
       - performancetest_postgres18plus_data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d performancetest_db"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     networks:
       - performance-infra
 
