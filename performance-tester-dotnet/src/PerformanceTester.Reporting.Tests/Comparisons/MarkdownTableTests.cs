@@ -125,6 +125,46 @@ public sealed class MarkdownTableTests
         Assert.Equal(expectedRows, lines.Skip(4).Take(2));
     }
 
+    [Fact]
+    public void Lines_ForTheMachine_ShouldListTheRunsInTheOrderTheyRanWithoutMedals()
+    {
+        // The machine's CPU and memory measure the whole machine, not the service: context, not a ranking.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 0);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 0);
+        var go = goReport with { TestDate = goReport.TestDate.AddHours(1) };
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go), Metrics.Measure(rustReport)];
+        string[] expectedRows =
+        [
+            "| 1 | rust | 35.00 | 40.00 | 8050.00 |",
+            "| 2 | go | 35.00 | 40.00 | 8050.00 |",
+        ];
+
+        var lines = MarkdownTable.Lines(Tables.SystemWide, runs);
+        Assert.Equal("### System-Wide Metrics* (in run order - not ranked)", lines[0]);
+        Assert.Equal(expectedRows, lines.Skip(4).Take(2));
+    }
+
+    [Fact]
+    public void Lines_ForTheEvents_ShouldShowTheVariationWithoutMedals()
+    {
+        // A slower service varies less, so the standard deviation and CV% are shown, not ranked.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 0);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 0);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goReport), Metrics.Measure(rustReport)];
+
+        var lines = MarkdownTable.Lines(Tables.Events, runs);
+        var rows = lines.Skip(4).Take(2).ToList();
+        var variation = rows.Select(LastTwoCells);
+        Assert.All(variation, cells => Assert.DoesNotContain("🥇", cells));
+    }
+
+    private static string LastTwoCells(string row)
+    {
+        var cells = row.Split(" | ");
+        var lastTwo = cells.TakeLast(2);
+        return string.Join(" | ", lastTwo);
+    }
+
     private static string LastThreeCells(string row)
     {
         var cells = row.Split(" | ");

@@ -450,8 +450,6 @@ public sealed class ComparisonReportContractTests : IntegrationTest
             // CONTRACT: Required highlight entries
             AssertContainsPattern(markdown, @"Fastest Event Processing");
             AssertContainsPattern(markdown, @"Fastest API Throughput");
-            AssertContainsPattern(markdown, @"Most Stable.*Event Processing");
-            AssertContainsPattern(markdown, @"Most Stable.*API Throughput");
             AssertContainsPattern(markdown, @"Lowest.*CPU");
             AssertContainsPattern(markdown, @"Lowest.*Memory");
 

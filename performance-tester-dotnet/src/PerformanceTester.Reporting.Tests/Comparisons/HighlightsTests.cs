@@ -19,8 +19,6 @@ public sealed class HighlightsTests
             "",
             "- **Fastest Event Processing:** rust - 900.00 events/s",
             "- **Fastest API Throughput:** go - 110.00 calls/s",
-            "- **Most Stable Event Processing:** go - CV: 141.4%",
-            "- **Most Stable API Throughput:** go - CV: 12.9%",
             "- **Lowest Average CPU Usage:** rust - 4.50%",
             "- **Lowest Peak Memory Usage:** rust - 12.50 MB",
             "",

@@ -13,15 +13,15 @@ internal static class Tables
     private static readonly IReadOnlyList<string> EventsNotes =
     [
         "*Min (events/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.",
-        "**Std Dev: Standard deviation measures throughput variability. Lower values indicate more consistent performance.",
-        "***CV%: Coefficient of variation (std dev / mean × 100). Lower values indicate more stable relative performance.",
+        "**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.",
+        "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.",
     ];
 
     private static readonly IReadOnlyList<string> ApiNotes =
     [
         "*Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.",
-        "**Std Dev: Standard deviation measures throughput variability. Lower values indicate more consistent performance.",
-        "***CV%: Coefficient of variation (std dev / mean × 100). Lower values indicate more stable relative performance.",
+        "**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.",
+        "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.",
         "****Response times as k6 measured them, per request. N/A for reports written before they were recorded.",
     ];
 
@@ -48,8 +48,8 @@ internal static class Tables
         new Column.Ranked("Avg (events/s)", run => run.Events.AvgRate, TwoDecimals, Medals.HighestFirst),
         new Column.Ranked("Peak (events/s)", run => run.Events.PeakRate, TwoDecimals, Medals.HighestFirst),
         new Column.Ranked("Min (events/s)*", run => run.Events.MinRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Std Dev**", run => run.Events.StdDevRate, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("CV%***", run => run.Events.CvRate, OneDecimal, Medals.LowestFirst),
+        new Column.Plain("Std Dev**", run => TwoDecimals(run.Events.StdDevRate)),
+        new Column.Plain("CV%***", run => OneDecimal(run.Events.CvRate)),
     ];
 
     /// <summary>The events consumed per second, highest average first.</summary>
@@ -66,8 +66,8 @@ internal static class Tables
         new Column.Ranked("Avg (calls/s)", run => run.Api.AvgRate, TwoDecimals, Medals.HighestFirst),
         new Column.Ranked("Peak (calls/s)", run => run.Api.PeakRate, TwoDecimals, Medals.HighestFirst),
         new Column.Ranked("Min (calls/s)*", run => run.Api.MinRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Std Dev**", run => run.Api.StdDevRate, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("CV%***", run => run.Api.CvRate, OneDecimal, Medals.LowestFirst),
+        new Column.Plain("Std Dev**", run => TwoDecimals(run.Api.StdDevRate)),
+        new Column.Plain("CV%***", run => OneDecimal(run.Api.CvRate)),
         new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase3Api.AvgResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
         new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
         new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
@@ -88,8 +88,8 @@ internal static class Tables
         new Column.Ranked("Avg (calls/s)", run => run.WriteApi.AvgRate, TwoDecimals, Medals.HighestFirst),
         new Column.Ranked("Peak (calls/s)", run => run.WriteApi.PeakRate, TwoDecimals, Medals.HighestFirst),
         new Column.Ranked("Min (calls/s)*", run => run.WriteApi.MinRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Std Dev**", run => run.WriteApi.StdDevRate, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("CV%***", run => run.WriteApi.CvRate, OneDecimal, Medals.LowestFirst),
+        new Column.Plain("Std Dev**", run => TwoDecimals(run.WriteApi.StdDevRate)),
+        new Column.Plain("CV%***", run => OneDecimal(run.WriteApi.CvRate)),
         new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
         new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
         new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
@@ -143,20 +143,28 @@ internal static class Tables
         runs => runs.OrderBy(run => run.AverageMemory),
         NoNotes);
 
+    private static readonly IReadOnlyList<string> SystemWideNotes =
+    [
+        "*The whole machine during each run, as context: the service is only part of it (the host's other processes, and under WSL2 the memory the VM holds), so these are not ranked.",
+    ];
+
     private static readonly IReadOnlyList<Column> SystemWideColumns =
     [
         Process,
-        new Column.Ranked("Avg System CPU %", run => run.AverageSystemCpu, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Peak System CPU %", run => run.PeakSystemCpu, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Avg System Memory (MB)", run => run.AverageSystemMemory, TwoDecimals, Medals.LowestFirst),
+        new Column.Plain("Avg System CPU %", run => TwoDecimals(run.AverageSystemCpu)),
+        new Column.Plain("Peak System CPU %", run => TwoDecimals(run.PeakSystemCpu)),
+        new Column.Plain("Avg System Memory (MB)", run => TwoDecimals(run.AverageSystemMemory)),
     ];
 
-    /// <summary>The whole machine's CPU and memory during each run, lowest average CPU first.</summary>
+    /// <summary>
+    /// The whole machine's CPU and memory during each run, in the order the runs ran. Context, not ranked: they
+    /// measure the machine, not the service.
+    /// </summary>
     public static readonly Table SystemWide = new(
-        "### System-Wide Metrics (sorted by Avg System CPU % - lower is better)",
+        "### System-Wide Metrics* (in run order - not ranked)",
         SystemWideColumns,
-        runs => runs.OrderBy(run => run.AverageSystemCpu),
-        NoNotes);
+        runs => runs.OrderBy(run => run.Report.TestDate),
+        SystemWideNotes);
 
     private static string OneDecimal(double value) => Formatting.Number(value, 1);
 
