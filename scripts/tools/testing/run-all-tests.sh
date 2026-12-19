@@ -138,12 +138,14 @@ parse_args() {
 # Infrastructure
 ################################################################################
 
-# Start PostgreSQL and RabbitMQ (a no-op for what already runs) and wait for docker-compose.yml's healthchecks
+# Start PostgreSQL and RabbitMQ (a no-op for what already runs) and wait until both accept connections
 start_infrastructure() {
     log_section "Starting Docker Infrastructure"
     check_docker || exit 1
     docker_compose -f "$COMPOSE_FILE" up -d
-    wait_for_healthy 120 "$POSTGRES_CONTAINER" "$RABBITMQ_CONTAINER" || exit 1
+    # -h 127.0.0.1: on first start the image runs a temporary server on the Unix socket only, to initialise the cluster
+    wait_for_ready 120 "$POSTGRES_CONTAINER" pg_isready -h 127.0.0.1 -U "$DB_USER" -d postgres || exit 1
+    wait_for_ready 120 "$RABBITMQ_CONTAINER" rabbitmq-diagnostics -q ping || exit 1
     log_success "Docker infrastructure is ready"
 }
 

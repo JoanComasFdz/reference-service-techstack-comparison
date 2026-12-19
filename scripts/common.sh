@@ -302,24 +302,22 @@ check_docker() {
     log_success "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null) is running; Docker Compose $compose"
 }
 
-# Wait until each container's healthcheck (docker-compose.yml) reports healthy.
-# Usage: wait_for_healthy <timeout_seconds> <container>...
-# (`docker compose up --wait` does this too, but the standalone docker-compose v1 has no --wait.)
-wait_for_healthy() {
-    local timeout=$1
-    shift
+# Wait until a container answers a readiness command, run inside it with docker exec.
+# Usage: wait_for_ready <timeout_seconds> <container> <command>...
+# docker-compose.yml has no healthchecks on purpose (Docker would keep running them during the tests and their CPU
+# would count as the container's), so the check runs here, once, until it succeeds.
+wait_for_ready() {
+    local timeout=$1 container=$2
+    shift 2
     local deadline=$((SECONDS + timeout))
-    local container status
-    for container in "$@"; do
-        until status=$(docker inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null) && [[ "$status" == "healthy" ]]; do
-            if (( SECONDS >= deadline )); then
-                log_error "$container is not healthy after ${timeout}s (status: ${status:-not found}); see: docker logs $container"
-                return 1
-            fi
-            sleep 2
-        done
-        log_info "$container is healthy"
+    until docker exec "$container" "$@" > /dev/null 2>&1; do
+        if (( SECONDS >= deadline )); then
+            log_error "$container is not ready after ${timeout}s ($*); see: docker logs $container"
+            return 1
+        fi
+        sleep 2
     done
+    log_info "$container is ready"
 }
 
 ################################################################################
