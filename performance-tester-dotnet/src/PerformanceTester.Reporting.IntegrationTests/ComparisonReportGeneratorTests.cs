@@ -62,7 +62,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             Assert.Contains("## Resource Usage Comparison", markdown);
             Assert.Contains("### Process CPU Usage (sorted by Avg CPU % - lower is better)", markdown);
             Assert.Contains("### Process Memory Usage (sorted by Avg - lower is better)", markdown);
-            Assert.Contains("### System-Wide Metrics (sorted by Avg System CPU % - lower is better)", markdown);
+            Assert.Contains("### System-Wide Metrics* (in run order - not ranked)", markdown);
             Assert.Contains("## Performance Highlights", markdown);
 
             // Verify process names appear in report
@@ -71,8 +71,8 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
 
             // Verify explanatory notes exist
             Assert.Contains("*Min (events/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.", markdown);
-            Assert.Contains("**Std Dev: Standard deviation measures throughput variability. Lower values indicate more consistent performance.", markdown);
-            Assert.Contains("***CV%: Coefficient of variation (std dev / mean × 100). Lower values indicate more stable relative performance.", markdown);
+            Assert.Contains("**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.", markdown);
+            Assert.Contains("***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.", markdown);
 
             Output.WriteLine($"Comparison report created: {outputPath}");
             Output.WriteLine($"Report size: {new FileInfo(outputPath).Length:N0} bytes");
@@ -408,7 +408,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .WithApiThroughput(150.0, cv: 20.0)
                 .Build(),
 
-            // dotnet9ReferenceService: Fastest API, most stable events (lowest event CV), most stable API (lowest API CV)
+            // dotnet9ReferenceService: Fastest API, lowest event and API CV (not a highlight)
             new TestReportBuilder()
                 .WithProcessName("dotnet9ReferenceService")
                 .WithCpu(25.0)
@@ -433,16 +433,13 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Verify each highlight category
             Assert.Contains("**Fastest Event Processing:** goReferenceService - 2000.00 events/s", highlightsSection);
             Assert.Contains("**Fastest API Throughput:** dotnet9ReferenceService - 200.00 calls/s", highlightsSection);
-            Assert.Contains("**Most Stable Event Processing:** dotnet9ReferenceService - CV: 1.6%", highlightsSection);
-            Assert.Contains("**Most Stable API Throughput:** dotnet9ReferenceService - CV: 1.0%", highlightsSection);
+            Assert.DoesNotContain("Most Stable", highlightsSection);
             Assert.Contains("**Lowest Average CPU Usage:** rustReferenceService - 15.00%", highlightsSection);
             Assert.Contains("**Lowest Peak Memory Usage:** goReferenceService - 91.00 MB", highlightsSection);
 
             Output.WriteLine("Performance highlights verified:");
             Output.WriteLine("  Fastest Events: goReferenceService (2000.00 events/s)");
             Output.WriteLine("  Fastest API: dotnet9ReferenceService (200.00 calls/s)");
-            Output.WriteLine("  Most Stable Events: dotnet9ReferenceService (CV: 1.6%)");
-            Output.WriteLine("  Most Stable API: dotnet9ReferenceService (CV: 1.0%)");
             Output.WriteLine("  Lowest CPU: rustReferenceService (15.00%)");
             Output.WriteLine("  Lowest Memory: goReferenceService (91.00 MB)");
         }

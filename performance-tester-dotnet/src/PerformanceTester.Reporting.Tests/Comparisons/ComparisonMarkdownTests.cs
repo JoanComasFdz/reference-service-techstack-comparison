@@ -37,7 +37,7 @@ public sealed class ComparisonMarkdownTests
             "## Resource Usage Comparison",
             "### Process CPU Usage (sorted by Avg CPU % - lower is better)",
             "### Process Memory Usage (sorted by Avg - lower is better)",
-            "### System-Wide Metrics (sorted by Avg System CPU % - lower is better)",
+            "### System-Wide Metrics* (in run order - not ranked)",
             "## Performance Highlights",
         ];
 

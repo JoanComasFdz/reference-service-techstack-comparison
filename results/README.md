@@ -33,6 +33,6 @@ Event processing and API throughput are reported in messages and calls per secon
 
 The benchmark compares latency, not capacity: the API tests run one worker, so a higher calls per second means a shorter round trip per call, not a service that can take more load. No service runs near its limit.
 
-The coefficient of variation (CV%) shows how stable the throughput was: under 5% is very stable, 5–10% acceptable, 10–20% noticeably variable, above 20% inconsistent.
+The coefficient of variation (CV%) shows how stable the throughput was: under 5% is very stable, 5–10% acceptable, 10–20% noticeably variable, above 20% inconsistent. It gets no medal: a slower service varies less, so it says whether a service works steadily or in bursts, not which is better.
 
 Compare results only between similar machines: CPU architecture and core count, memory, storage, operating system and virtualization (WSL2, VMs, containers) all change the numbers.
