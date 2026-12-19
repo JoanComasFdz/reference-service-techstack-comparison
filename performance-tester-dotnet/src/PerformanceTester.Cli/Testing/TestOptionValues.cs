@@ -7,6 +7,7 @@ namespace PerformanceTester.Cli.Testing;
 /// cleaned of control characters.
 /// </summary>
 /// <param name="RabbitMqContainer">The container <c>--rabbitmq-container</c> names; none: the configuration's.</param>
+/// <param name="WarmupFixed">Whether <c>--warmup-fixed</c> was given: the warmup always runs to its limits.</param>
 /// <param name="PostgresContainer">The container <c>--postgres-container</c> names; none: the configuration's.</param>
 internal sealed record TestOptionValues(
     int Events,
@@ -17,6 +18,7 @@ internal sealed record TestOptionValues(
     string ResultsFolder,
     int WarmupEvents,
     int WarmupApiCalls,
+    bool WarmupFixed,
     string InactivityTimeout,
     string WarmupInactivityTimeout,
     Option<string> RabbitMqContainer,

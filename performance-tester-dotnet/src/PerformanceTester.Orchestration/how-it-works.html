@@ -464,7 +464,7 @@
   const PHASES = ["Setup", "Warmup", "EventTest", "ApiTest", "WriteApiTest", "Teardown", "Reporting"];
   const STARTS = {
     Setup: "Starting service discovery and infrastructure setup",
-    Warmup: "Starting warmup with 50 events",
+    Warmup: "Starting warmup: up to 30,000 events and up to 60,000 calls to each API",
     EventTest: "Starting event test with 10000 events",
     ApiTest: "Starting API test for 30s",
     WriteApiTest: "Starting write API test for 30s",
@@ -473,7 +473,7 @@
   };
   const DONE = {
     Setup: "Setup complete, service PID: 4242",
-    Warmup: "Warmup complete",
+    Warmup: "Warmup complete: 6,000 events, 12,000 API calls, 12,000 write API calls",
     EventTest: "Event test complete: 812.40 events/s",
     ApiTest: "API test complete: 1203.55 req/s",
     WriteApiTest: "Write API test complete: 541.20 req/s",
@@ -483,7 +483,7 @@
   const CASES = {
     ok: {},
     nosvc: { fail: "Setup", reason: "No process found listening on port 8094" },
-    warmup: { fail: "Warmup", reason: "Inactivity timeout expired: No events received for 30s (received 0/50)" },
+    warmup: { fail: "Warmup", reason: "Inactivity timeout expired: No events received for 30s (received 0/500)" },
     events: { fail: "EventTest", reason: "Inactivity timeout expired: No events received for 120s (received 3120/10000)" },
     abort: { abort: true },
     nok6: { fail: "ApiTest", reason: "API load test failed: k6 was not found (tried k6, ~/.local/bin/k6, /usr/local/bin/k6)…" },
@@ -597,13 +597,12 @@
     },
     Warmup: {
       steps: [
-        "<code>EventConsumer.TrackEventsAsync</code> for the warmup events, started first so none is missed.",
-        "<code>EventPublisher.PublishEventsAsync</code> for the warmup events.",
-        "Wait until they are consumed, or the warmup inactivity timeout expires.",
-        "Call each API (<code>GET /kpi</code>, then <code>POST /instrument-status</code>) the configured number of times with an <code>HttpClient</code>. A failed call is logged, not a failure: the API tests measure failures.",
+        "Events in batches of 500: for each, <code>EventConsumer.TrackEventsAsync</code> (started first so none is missed), <code>EventPublisher.PublishEventsAsync</code>, and wait until they are consumed or the warmup inactivity timeout expires. Each batch is timed.",
+        "<code>WarmupBatcher.Decide</code> (pure) picks the next step from the batch's time: another batch, or stop once the rate is steady (<code>SteadyRate</code>: the median of the last 6 batches is less than 3 % above the median of the 6 before) or the limit is reached. With <code>WarmupMode.Fixed</code> it always runs to the limit.",
+        "The same for each API, in batches of 1,000 calls with an <code>HttpClient</code>: <code>GET /kpi</code>, then <code>POST /instrument-status</code>. A failed call is logged, not a failure: the API tests measure failures.",
         "Clear the database and the queues again, so the measured test starts empty.",
       ],
-      note: "Not measured: it warms the service, the broker and the database up. Its start and end go into the report.",
+      note: "Not measured: it warms the service, the broker and the database up. Every service gets the same rule, so a JIT runtime warms up for longer than a native one. How much each part did, how long it took and whether it was steady goes into the report, so the comparison can rank the time each service needs to warm up.",
     },
     EventTest: {
       steps: [

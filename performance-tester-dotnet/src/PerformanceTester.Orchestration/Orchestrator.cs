@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Hosting;
@@ -14,6 +15,7 @@ using PerformanceTester.Orchestration.Progress;
 using PerformanceTester.Orchestration.Results;
 using PerformanceTester.Orchestration.Run;
 using PerformanceTester.Orchestration.ValueObjects;
+using PerformanceTester.Orchestration.Warmup;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.SystemMonitoring;
@@ -141,6 +143,7 @@ public sealed class Orchestrator
     {
         var testStartTime = DateTime.UtcNow;
         var apiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting API test for {config.ApiDuration.Value.TotalSeconds}s");
+        var warmupStarting = WarmupStarting(config);
         var writeApiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting write API test for {config.ApiDuration.Value.TotalSeconds}s");
         return from processId in PhaseAsync(
                    TestPhase.Setup,
@@ -150,9 +153,9 @@ public sealed class Orchestrator
                    reportProgress)
                from warmup in PhaseAsync(
                    TestPhase.Warmup,
-                   $"Starting warmup with {config.WarmupEventCount} events",
+                   warmupStarting,
                    () => WarmupAsync(config, cancellationToken),
-                   _ => Completed(TestPhase.Warmup, "Warmup complete"),
+                   WarmupCompleted,
                    reportProgress)
                from eventTest in PhaseAsync(
                    TestPhase.EventTest,
@@ -211,6 +214,25 @@ public sealed class Orchestrator
     }
 
     private static TestRunProgress Completed(TestPhase phase, string message) => new TestRunProgress.PhaseCompleted(phase, message);
+
+    private static string WarmupStarting(TestConfiguration config)
+    {
+        var until = config.WarmupMode is WarmupMode.UntilSteady ? "up to " : string.Empty;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"Starting warmup: {until}{config.WarmupEventCount.Value:N0} events and {until}{config.WarmupApiCallCount.Value:N0} calls to each API");
+    }
+
+    private static TestRunProgress WarmupCompleted(WarmupOutput output)
+    {
+        var message = string.Create(
+            CultureInfo.InvariantCulture,
+            $"Warmup complete: {Amount(output.Events)} events, {Amount(output.ApiCalls)} API calls, {Amount(output.WriteApiCalls)} write API calls");
+        return Completed(TestPhase.Warmup, message);
+    }
+
+    private static string Amount(WarmupAmount amount) =>
+        string.Create(CultureInfo.InvariantCulture, $"{amount.Count:N0}{(amount.Steady ? string.Empty : " (not steady)")}");
 
     private static TestRunProgress EventTestCompleted(EventTestOutput output)
     {
@@ -321,61 +343,77 @@ public sealed class Orchestrator
     // ---- Warmup ----
 
     /// <summary>
-    /// Publishes and consumes the warmup events and calls both APIs, unmeasured, then clears the database and the
-    /// queues again so the measured test starts empty.
+    /// Warms the service up, unmeasured: events first, then the read API, then the write API, each in batches until
+    /// its rate is steady or it reaches its limit (<see cref="SteadyRate"/>; with <see cref="WarmupMode.Fixed"/>, always
+    /// to the limit). Then clears the database and the queues again, so the measured test starts empty.
     /// </summary>
-    private async Task<Result<PhaseWindow, string>> WarmupAsync(TestConfiguration config, CancellationToken cancellationToken)
+    private async Task<Result<WarmupOutput, string>> WarmupAsync(TestConfiguration config, CancellationToken cancellationToken)
     {
         var start = DateTime.UtcNow;
-        _logger.LogInformation(
-            "Warmup: Publishing and consuming {Count} events (timeout: {Timeout}s)",
-            config.WarmupEventCount,
-            config.WarmupInactivityTimeout.Value.TotalSeconds);
-        var consuming = _eventConsumer.TrackEventsAsync(config.WarmupEventCount, config.WarmupInactivityTimeout.Value, _ => { }, cancellationToken);
-        var warmedUp = from published in PublishWarmupEventsAsync(config, cancellationToken)
-                       from consumed in consuming
-                       from called in CallApiAsync(config, cancellationToken)
-                       from posted in CallWriteApiAsync(config, cancellationToken)
+        var eventsPlan = new WarmupPlan(config.WarmupEventCount.Value, SteadyRate.EventBatch, config.WarmupMode);
+        var apiPlan = new WarmupPlan(config.WarmupApiCallCount.Value, SteadyRate.ApiCallBatch, config.WarmupMode);
+        var warmedUp = from events in InBatchesAsync("events", eventsPlan, size => WarmupEventsAsync(config, size, cancellationToken))
+                       from apiCalls in InBatchesAsync("API calls", apiPlan, size => CallApiAsync(config, size, cancellationToken))
+                       from writeApiCalls in InBatchesAsync("write API calls", apiPlan, size => CallWriteApiAsync(config, size, cancellationToken))
                        from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database during warmup", cancellationToken)
                        from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues during warmup", cancellationToken)
-                       select Unit.Value;
-        var result = await warmedUp;
-        var end = DateTime.UtcNow;
-        return result.Select(_ => new PhaseWindow(start, end));
-    }
-
-    private async Task<Result<PublishMetrics, string>> PublishWarmupEventsAsync(TestConfiguration config, CancellationToken cancellationToken)
-    {
-        var published = await _eventPublisher.PublishEventsAsync(config.WarmupEventCount, cancellationToken)
-            .MapError(error => $"Warmup: {error}");
-        published.Match(
-            metrics => _logger.LogInformation(
-                "Warmup: Published {Count} events in {Duration:F2}s ({Rate:F2} events/s)",
-                metrics.Value.EventCount,
-                metrics.Value.Duration.TotalSeconds,
-                metrics.Value.EventsPerSecond.Value),
-            failure => { });
-        return published;
+                       select new WarmupOutput(start, DateTime.UtcNow, events, apiCalls, writeApiCalls);
+        return await warmedUp;
     }
 
     /// <summary>
-    /// Calls the API <see cref="TestConfiguration.WarmupApiCallCount"/> times. A call that fails is logged and doesn't
-    /// fail the warmup: the API test measures failures.
+    /// Runs one part of the warmup in batches, timing each, for as long as <see cref="WarmupBatcher"/> decides. Each
+    /// turn: run the batch the step asks for, then let <see cref="WarmupBatcher"/> decide the next step from its time.
     /// </summary>
-    private async Task<Result<Unit, string>> CallApiAsync(TestConfiguration config, CancellationToken cancellationToken)
+    /// <returns>How much ran and whether its rate was steady; or the failure of the batch that failed.</returns>
+    private async Task<Result<WarmupAmount, string>> InBatchesAsync(
+        string what,
+        WarmupPlan plan,
+        Func<int, Task<Result<Unit, string>>> batch)
     {
-        _logger.LogInformation("Warmup: Making {Count} HTTP calls to API endpoint", config.WarmupApiCallCount);
+        var step = WarmupBatcher.Start(plan);
+        while (step is BatchStep.RunBatch run)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            var ran = await batch(run.Size);
+            var took = ran.Select(_ => stopwatch.Elapsed);
+            step = WarmupBatcher.Decide(plan, run.State, run.Size, took);
+            _logger.LogInformation("Warmup: {Done} of up to {Limit} {What}", run.State.Done + run.Size, plan.Limit, what);
+        }
+
+        var outcome = step.Match(run => throw new UnreachableException("The loop only ends on a Stopped step"), stopped => stopped.Outcome);
+        outcome.Match(
+            amount => _logger.LogInformation("Warmup: {What} done after {Count} in {Seconds:F1}s, rate steady: {Steady}", what, amount.Value.Count, amount.Value.Duration.TotalSeconds, amount.Value.Steady),
+            failure => { });
+        return outcome;
+    }
+
+    /// <summary>Publishes <paramref name="size"/> events and waits until the service has consumed them.</summary>
+    private async Task<Result<Unit, string>> WarmupEventsAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
+    {
+        // A batch is never negative: InBatchesAsync only runs one while events remain.
+        var count = EventCount.Parse(size).OrThrow();
+        var consuming = _eventConsumer.TrackEventsAsync(count, config.WarmupInactivityTimeout.Value, _ => { }, cancellationToken);
+        var warmedUp = from published in _eventPublisher.PublishEventsAsync(count, cancellationToken).MapError(error => $"Warmup: {error}")
+                       from consumed in consuming
+                       select Unit.Value;
+        return await warmedUp;
+    }
+
+    /// <summary>
+    /// Calls the API <paramref name="size"/> times, one call at a time. A call that fails is logged and doesn't fail
+    /// the warmup: the API test measures failures.
+    /// </summary>
+    private async Task<Result<Unit, string>> CallApiAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
+    {
         var succeeded = 0;
-        for (var call = 1; call <= config.WarmupApiCallCount.Value; call++)
+        for (var call = 1; call <= size; call++)
         {
             var answered = await CallApiOnceAsync(config.ApiUrl.Value, call, cancellationToken);
             succeeded += answered ? 1 : 0;
         }
 
-        _logger.LogInformation(
-            "Warmup: API calls complete - {Success} succeeded, {Failed} failed",
-            succeeded,
-            config.WarmupApiCallCount.Value - succeeded);
+        LogFailedCalls("API", size - succeeded);
         return new Result<Unit, string>.Success(Unit.Value);
     }
 
@@ -399,23 +437,19 @@ public sealed class Orchestrator
     }
 
     /// <summary>
-    /// Posts <see cref="TestConfiguration.WarmupApiCallCount"/> events to the write API. A call that fails is logged
-    /// and doesn't fail the warmup: the write API test measures failures.
+    /// Posts <paramref name="size"/> events to the write API, one call at a time. A call that fails is logged and
+    /// doesn't fail the warmup: the write API test measures failures.
     /// </summary>
-    private async Task<Result<Unit, string>> CallWriteApiAsync(TestConfiguration config, CancellationToken cancellationToken)
+    private async Task<Result<Unit, string>> CallWriteApiAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Warmup: Making {Count} HTTP calls to write API endpoint", config.WarmupApiCallCount);
         var succeeded = 0;
-        for (var call = 1; call <= config.WarmupApiCallCount.Value; call++)
+        for (var call = 1; call <= size; call++)
         {
             var answered = await CallWriteApiOnceAsync(config.WriteApiUrl.Value, call, cancellationToken);
             succeeded += answered ? 1 : 0;
         }
 
-        _logger.LogInformation(
-            "Warmup: write API calls complete - {Success} succeeded, {Failed} failed",
-            succeeded,
-            config.WarmupApiCallCount.Value - succeeded);
+        LogFailedCalls("write API", size - succeeded);
         return new Result<Unit, string>.Success(Unit.Value);
     }
 
@@ -436,6 +470,14 @@ public sealed class Orchestrator
         {
             _logger.LogWarning(ex, "Warmup write API call {Index} failed", call);
             return false;
+        }
+    }
+
+    private void LogFailedCalls(string api, int failed)
+    {
+        if (failed > 0)
+        {
+            _logger.LogWarning("Warmup: {Failed} {Api} calls of the batch failed", failed, api);
         }
     }
 

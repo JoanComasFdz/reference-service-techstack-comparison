@@ -1,6 +1,7 @@
 using PerformanceTester.Cli.Configuration;
 using PerformanceTester.Cli.Testing;
 using PerformanceTester.Functional;
+using PerformanceTester.Orchestration;
 
 namespace PerformanceTester.Cli.Tests.Testing;
 
@@ -104,9 +105,9 @@ public sealed class TestOptionsTests
     [Theory]
     [InlineData(0, 200, 10, "API workers must be between 1 and 1000 (got: 0)")]
     [InlineData(1001, 200, 10, "API workers must be between 1 and 1000 (got: 1001)")]
-    [InlineData(1, 10001, 10, "Warmup event count must be between 0 and 10000 (got: 10001)")]
-    [InlineData(1, -1, 10, "Warmup event count must be between 0 and 10000 (got: -1)")]
-    [InlineData(1, 200, 1001, "Warmup API call count must be between 0 and 1000 (got: 1001)")]
+    [InlineData(1, 100001, 10, "Warmup event count must be between 0 and 100000 (got: 100001)")]
+    [InlineData(1, -1, 10, "Warmup event count must be between 0 and 100000 (got: -1)")]
+    [InlineData(1, 200, 200001, "Warmup API call count must be between 0 and 200000 (got: 200001)")]
     public void Parse_WhenACountIsOutsideTheRangeTheHelpStates_ShouldFailWithTheRange(
         int apiWorkers,
         int warmupEvents,
@@ -123,11 +124,22 @@ public sealed class TestOptionsTests
     [Fact]
     public void Parse_WhenTheCountsAreAtTheUpperEndOfTheirRange_ShouldAcceptThem()
     {
-        var typed = Settings.Defaults with { ApiWorkers = 1000, WarmupEvents = 10000, WarmupApiCalls = 1000 };
+        var typed = Settings.Defaults with { ApiWorkers = 1000, WarmupEvents = 100000, WarmupApiCalls = 200000 };
 
         var request = TestOptions.Parse(Configuration, typed).OrThrow();
         Assert.Equal(1000, request.Test.ApiWorkers.Value);
-        Assert.Equal(10000, request.Test.WarmupEventCount.Value);
-        Assert.Equal(1000, request.Test.WarmupApiCallCount.Value);
+        Assert.Equal(100000, request.Test.WarmupEventCount.Value);
+        Assert.Equal(200000, request.Test.WarmupApiCallCount.Value);
+    }
+
+    [Theory]
+    [InlineData(false, WarmupMode.UntilSteady)]
+    [InlineData(true, WarmupMode.Fixed)]
+    public void Parse_ShouldStopTheWarmupOnceSteadyUnlessItIsFixed(bool warmupFixed, WarmupMode expected)
+    {
+        var typed = Settings.Defaults with { WarmupFixed = warmupFixed };
+
+        var request = TestOptions.Parse(Configuration, typed).OrThrow();
+        Assert.Equal(expected, request.Test.WarmupMode);
     }
 }

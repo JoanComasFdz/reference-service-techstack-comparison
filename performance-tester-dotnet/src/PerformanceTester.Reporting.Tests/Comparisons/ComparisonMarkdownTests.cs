@@ -68,6 +68,32 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
+    public void Lines_WhenARunRecordedItsWarmup_ShouldShowOnlyTheRunsThatDid()
+    {
+        var goRun = Runs.Of("go", runtime: 30, cpu: 10);
+        var go = Runs.WithWarmup(goRun);
+        var old = Runs.Of("python", runtime: 40, cpu: 10);
+        var reports = Runs.ToCompare(go, old);
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var heading = lines.IndexOf("### Warmup: Time to Steady State (sorted by Total - lower is better)");
+        Assert.True(heading > lines.IndexOf("### API Throughput (sorted by Avg - higher is better)"));
+        var rows = lines.Skip(heading + 4).TakeWhile(line => line.StartsWith('|')).ToList();
+        Assert.Single(rows);
+        Assert.StartsWith("| 1 | go | 78.75 ", rows[0]);
+    }
+
+    [Fact]
+    public void Lines_WhenNoRunRecordedItsWarmup_ShouldLeaveTheWarmupOut()
+    {
+        var old = Runs.Of("python", runtime: 40, cpu: 10);
+        var reports = Runs.ToCompare(old);
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        Assert.DoesNotContain(lines, line => line.StartsWith("### Warmup", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Lines_ShouldBeTheSameInEveryCulture()
     {
         var go = Runs.Of("go", runtime: 30.5, cpu: 10.25);

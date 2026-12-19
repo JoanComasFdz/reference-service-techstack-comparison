@@ -145,12 +145,27 @@ internal static class TestReportContent
         var writeApi = ApiResultsOf(run.WriteApiTest.Result);
         return new TestResults
         {
+            Phase0Warmup = WarmupResultsOf(run.Warmup, config.WarmupMode),
             Phase1Publish = publish,
             Phase2Consume = consume,
             Phase3Api = api,
             Phase4WriteApi = writeApi,
         };
     }
+
+    private static WarmupResults WarmupResultsOf(WarmupOutput warmup, WarmupMode mode) => new()
+    {
+        Mode = mode is WarmupMode.Fixed ? "fixed" : "until-steady",
+        Events = warmup.Events.Count,
+        EventsSteady = warmup.Events.Steady,
+        EventsSeconds = warmup.Events.Duration.TotalSeconds,
+        ApiCalls = warmup.ApiCalls.Count,
+        ApiSteady = warmup.ApiCalls.Steady,
+        ApiSeconds = warmup.ApiCalls.Duration.TotalSeconds,
+        WriteApiCalls = warmup.WriteApiCalls.Count,
+        WriteApiSteady = warmup.WriteApiCalls.Steady,
+        WriteApiSeconds = warmup.WriteApiCalls.Duration.TotalSeconds,
+    };
 
     private static ApiResults ApiResultsOf(ApiLoadTestResult result)
     {

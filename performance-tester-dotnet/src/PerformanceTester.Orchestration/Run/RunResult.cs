@@ -10,7 +10,7 @@ internal sealed record RunResult(
     Guid TestRunId,
     DateTime TestStartTime,
     ProcessId ServiceProcessId,
-    PhaseWindow Warmup,
+    WarmupOutput Warmup,
     EventTestOutput EventTest,
     ApiTestOutput ApiTest,
     ApiTestOutput WriteApiTest)

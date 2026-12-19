@@ -84,7 +84,7 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
     {
         // When
         var test = new Command.Test();
-        var warmupEvents = new Option.WarmupEvents(20_000);
+        var warmupEvents = new Option.WarmupEvents(200_000);
         await Terminal.PerformanceTester.RunAsync(test, warmupEvents);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
@@ -92,7 +92,7 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
         Asserting.That(messages)
-            .ShowsTheError("Warmup event count must be between 0 and 10000 (got: 20000)")
+            .ShowsTheError("Warmup event count must be between 0 and 100000 (got: 200000)")
             .ShowsNoLoggedError();
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);

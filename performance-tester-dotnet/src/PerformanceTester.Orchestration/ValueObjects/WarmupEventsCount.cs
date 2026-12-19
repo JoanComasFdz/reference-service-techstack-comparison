@@ -6,13 +6,13 @@ using static PerformanceTester.Functional.Result<PerformanceTester.Orchestration
 namespace PerformanceTester.Orchestration.ValueObjects;
 
 /// <summary>
-/// Event count for the warmup phase: 0 to 10,000. Inherits from <see cref="EventCount"/> so it can be passed
+/// Event count for the warmup phase: 0 to 100,000. Inherits from <see cref="EventCount"/> so it can be passed
 /// wherever an <see cref="EventCount"/> is expected.
 /// </summary>
 public sealed record WarmupEventsCount : EventCount
 {
     /// <summary>The most events a warmup publishes.</summary>
-    public const int Maximum = 10000;
+    public const int Maximum = 100000;
 
     private WarmupEventsCount(int value) : base(value) { }
 

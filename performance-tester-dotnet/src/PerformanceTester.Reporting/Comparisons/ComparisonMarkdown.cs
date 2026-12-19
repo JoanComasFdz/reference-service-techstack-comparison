@@ -33,6 +33,7 @@ internal static class ComparisonMarkdown
         var generated = Formatting.UtcDate(generatedAt);
         var environment = TestEnvironment.Lines(reports, runtimeVersion);
         var overview = MarkdownTable.Lines(Tables.Runs, runs);
+        var warmup = WarmupLines(runs);
         var events = MarkdownTable.Lines(Tables.Events, runs);
         var api = MarkdownTable.Lines(Tables.Api, runs);
         var writeApi = WriteApiLines(runs);
@@ -53,6 +54,7 @@ internal static class ComparisonMarkdown
             .. events,
             .. api,
             .. writeApi,
+            .. warmup,
             "## Resource Usage Comparison",
             string.Empty,
             .. cpu,
@@ -69,6 +71,15 @@ internal static class ComparisonMarkdown
         var written = runs.Where(HasWriteTest).ToList();
         return written.Count == 0 ? [] : MarkdownTable.Lines(Tables.WriteApi, written);
     }
+
+    /// <summary>The warmup table, of the runs whose report recorded the warmup; nothing when none has.</summary>
+    private static IReadOnlyList<string> WarmupLines(IReadOnlyList<RunMetrics> runs)
+    {
+        var warmedUp = runs.Where(HasWarmup).ToList();
+        return warmedUp.Count == 0 ? [] : MarkdownTable.Lines(Tables.Warmup, warmedUp);
+    }
+
+    private static bool HasWarmup(RunMetrics run) => run.Report.Results.Phase0Warmup is not null;
 
     private static bool HasWriteTest(RunMetrics run) => run.Report.Results.Phase4WriteApi is not null;
 

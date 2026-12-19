@@ -6,7 +6,8 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// What the comparison ranks for one run: its report, the summaries of its throughput, and the averages and peaks of
 /// the service's and the machine's resources. A series without a sample counts as zero. The service's CPU is also
 /// split by phase, and turned into the CPU time it spent per event and per API call (NaN when there is nothing to
-/// divide by).
+/// divide by). Each throughput's ramp says whether the service was still warming up during that phase (see
+/// <see cref="Ramp"/>).
 /// </summary>
 internal sealed record RunMetrics(
     TestReport Report,
@@ -23,4 +24,7 @@ internal sealed record RunMetrics(
     double EventsCpu,
     double ApiCpu,
     double CpuMsPerEvent,
-    double CpuMsPerCall);
+    double CpuMsPerCall,
+    double EventsRamp,
+    double ApiRamp,
+    double WriteApiRamp);

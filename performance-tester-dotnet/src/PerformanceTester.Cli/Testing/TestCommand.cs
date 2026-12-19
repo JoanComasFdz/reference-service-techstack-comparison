@@ -57,14 +57,19 @@ internal sealed class TestCommand : Command
 
     private readonly System.CommandLine.Option<int> _warmupEvents = new("--warmup-events")
     {
-        DefaultValueFactory = _ => 200,
-        Description = "Events for warmup phase (0-10000)"
+        DefaultValueFactory = _ => 30000,
+        Description = "Most events the warmup publishes; it stops sooner once the event rate is steady (0-100000)"
     };
 
     private readonly System.CommandLine.Option<int> _warmupApiCalls = new("--warmup-api-calls")
     {
-        DefaultValueFactory = _ => 10,
-        Description = "API calls during warmup (0-1000)"
+        DefaultValueFactory = _ => 60000,
+        Description = "Most calls the warmup makes to each API; it stops sooner once the rate is steady (0-200000)"
+    };
+
+    private readonly System.CommandLine.Option<bool> _warmupFixed = new("--warmup-fixed")
+    {
+        Description = "Always run the whole warmup (--warmup-events, --warmup-api-calls), without stopping once the rate is steady"
     };
 
     private readonly System.CommandLine.Option<string> _inactivityTimeout = new("--inactivity-timeout")
@@ -115,6 +120,7 @@ internal sealed class TestCommand : Command
         Options.Add(_resultsFolder);
         Options.Add(_warmupEvents);
         Options.Add(_warmupApiCalls);
+        Options.Add(_warmupFixed);
         Options.Add(_inactivityTimeout);
         Options.Add(_warmupInactivityTimeout);
         Options.Add(_rabbitMqContainer);
@@ -144,6 +150,7 @@ internal sealed class TestCommand : Command
         var resultsFolder = Text(parseResult, _resultsFolder);
         var warmupEvents = parseResult.GetValue(_warmupEvents);
         var warmupApiCalls = parseResult.GetValue(_warmupApiCalls);
+        var warmupFixed = parseResult.GetValue(_warmupFixed);
         var inactivityTimeout = Text(parseResult, _inactivityTimeout);
         var warmupInactivityTimeout = Text(parseResult, _warmupInactivityTimeout);
         var rabbitMqContainer = OptionalText(parseResult, _rabbitMqContainer);
@@ -158,6 +165,7 @@ internal sealed class TestCommand : Command
             resultsFolder,
             warmupEvents,
             warmupApiCalls,
+            warmupFixed,
             inactivityTimeout,
             warmupInactivityTimeout,
             rabbitMqContainer,

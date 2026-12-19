@@ -8,6 +8,11 @@ namespace PerformanceTester.Reporting;
 public sealed record TestResults
 {
     /// <summary>
+    /// What the warmup did before the measured phases. Null in a report from before the warmup was recorded.
+    /// </summary>
+    public WarmupResults? Phase0Warmup { get; init; }
+
+    /// <summary>
     /// Phase 1 (publish events) results.
     /// </summary>
     public required PublishResults Phase1Publish { get; init; }
