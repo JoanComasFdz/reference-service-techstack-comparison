@@ -17,6 +17,7 @@
 - The services must stay comparable: a change to one service's behaviour or configuration applies to all of them, or is recorded as a deviation in that service's README.
 - Open every PR against `main` unless the user names another base. A branch created from another branch (to build on unmerged work) still gets its PR against `main`.
 - When a branch or PR needs changes from `main` (or another branch) or has merge conflicts, rebase it onto that branch and force-push with `--force-with-lease`; do not merge the other branch into it.
+- After opening a PR, watch it until it is merged or closed: fix failing CI and resolve merge conflicts (by rebasing, as above) as soon as they appear.
 
 ## Gotchas
 
