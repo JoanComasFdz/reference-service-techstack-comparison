@@ -1,3 +1,4 @@
+using JoanComasFdz.AssertingThat;
 using PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
@@ -40,10 +41,8 @@ public sealed class OrchestratorCancellationTests(ITestOutputHelper output)
             // The exact exception type depends on which component detects cancellation first:
             // - Publisher: OperationCanceledException (from ThrowIfCancellationRequested)
             // - Consumer: TaskCanceledException (from TrySetCanceled)
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-            {
-                await System.Orchestration.RunTestAsync(config, cancellationToken: cts.Token);
-            });
+            var run = System.Orchestration.RunTestAsync(config, cancellationToken: cts.Token);
+            await Asserting.That(run).IsCancelled();
         }
         finally
         {
@@ -80,10 +79,8 @@ public sealed class OrchestratorCancellationTests(ITestOutputHelper output)
         {
             // Act & Assert
             // When cancelled during API phase, the orchestrator should stop gracefully.
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-            {
-                await System.Orchestration.RunTestAsync(config, cancellationToken: cts.Token);
-            });
+            var run = System.Orchestration.RunTestAsync(config, cancellationToken: cts.Token);
+            await Asserting.That(run).IsCancelled();
         }
         finally
         {

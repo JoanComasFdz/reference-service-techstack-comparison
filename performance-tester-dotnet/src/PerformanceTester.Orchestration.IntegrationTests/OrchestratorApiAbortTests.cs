@@ -48,15 +48,13 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
 
             // Act
             var progress = new ProgressRecorder<TestRunProgress>();
-            var result = await System.Orchestration.RunTestAsync(config, progress: progress.Report);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config, progress: progress.Report);
+            var report = await Asserting.That(run).Succeeds();
 
             // Assert
-            await Asserting.That(report).ApiLoadTestWasAborted("consecutive failures");
-
-            Assert.True(report.Results.Phase3Api.ErrorCount > 0,
-                "Should have recorded errors");
+            Asserting.That(report)
+                .ApiLoadTestWasAborted("consecutive failures")
+                .RecordedApiErrors();
 
             // Verify API phase was reported as failed (not completed)
             Asserting.That(progress).ReportedPhaseFailed(TestPhase.ApiTest);
@@ -102,12 +100,11 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
 
             // Act
             var progress = new ProgressRecorder<TestRunProgress>();
-            var result = await System.Orchestration.RunTestAsync(config, progress: progress.Report);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config, progress: progress.Report);
+            var report = await Asserting.That(run).Succeeds();
 
             // Assert
-            await Asserting.That(report).ApiLoadTestCompletedWithoutAbort();
+            Asserting.That(report).ApiLoadTestCompletedWithoutAbort();
 
             // Verify API phase completed successfully (not failed/aborted)
             Asserting.That(progress).ReportedPhasesInOrder(
@@ -155,17 +152,14 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
             await System.WaitForServiceHealthyAsync(port: config.ServicePort.Value, timeout: TimeSpan.FromSeconds(10));
 
             // Act
-            var result = await System.Orchestration.RunTestAsync(config);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config);
+            var report = await Asserting.That(run).Succeeds();
 
             // Assert
-            await Asserting.That(report).ApiLoadTestCompletedWithoutAbort();
-
-            Assert.True(report.Results.Phase3Api.ErrorCount > 0,
-                "Should have some errors from intermittent failures");
-            Assert.True(report.Results.Phase3Api.SuccessCount > 0,
-                "Should have some successes between failures");
+            Asserting.That(report)
+                .ApiLoadTestCompletedWithoutAbort()
+                .RecordedApiErrors()
+                .RecordedApiSuccesses();
 
             Output.WriteLine($"API test completed without abort despite {report.Results.Phase3Api.ErrorCount} errors");
             Output.WriteLine($"Success count: {report.Results.Phase3Api.SuccessCount}");
@@ -207,17 +201,12 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
 
             // Act
             var progress = new ProgressRecorder<TestRunProgress>();
-            var result = await System.Orchestration.RunTestAsync(config, progress: progress.Report);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config, progress: progress.Report);
+            var report = await Asserting.That(run).Succeeds();
 
             // Assert
-            var writeApi = Assert.IsType<Reporting.ApiResults>(report.Results.Phase4WriteApi);
-            Assert.True(writeApi.TotalRequests > 0, "Expected the write API test to make requests");
-            Assert.Equal(0, writeApi.ErrorCount);
-            Assert.False(writeApi.WasAborted);
-            Assert.NotEmpty(report.WriteApiThroughputSamples);
-            Assert.Equal($"http://localhost:{config.ServicePort.Value}/instrument-status", report.Configuration.WriteApiEndpoint);
+            var writeApiEndpoint = $"http://localhost:{config.ServicePort.Value}/instrument-status";
+            Asserting.That(report).RanTheWriteApiTestAgainst(writeApiEndpoint);
             Asserting.That(progress).ReportedPhasesInOrder(
                 (TestPhase.ApiTest, PhaseEvent.Completed),
                 (TestPhase.WriteApiTest, PhaseEvent.Started),

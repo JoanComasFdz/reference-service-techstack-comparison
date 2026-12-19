@@ -59,20 +59,17 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
         try
         {
             // Act & Assert: Should return failure during event consumption with partial progress
-            var result = await System.Orchestration.RunTestAsync(config);
+            var run = System.Orchestration.RunTestAsync(config);
 
-            Assert.True(result.IsFailure, "Expected a failure result for service death during event publishing");
-            Assert.Equal(TestPhase.EventTest, result.FailureError.Phase);
+            var failure = await Asserting.That(run).FailsIn(TestPhase.EventTest);
 
             // Verify failure message shows partial progress (some events out of 200)
             // The service terminates after processing ~30 input events, which interrupts
             // the output publishing before all 200 events are published
             // Progress format is typically "X/Y" where Y is the expected count
-            Assert.True(
-                result.FailureError.Message.Contains("/200") || result.FailureError.Message.Contains("of 200"),
-                $"Failure should show progress out of 200 expected events. Actual: {result.FailureError.Message}");
+            Asserting.That(failure).MentionsAnyOf("/200", "of 200");
 
-            Output.WriteLine($"Test passed: Failure with message: {result.FailureError.Message}");
+            Output.WriteLine($"Test passed: Failure with message: {failure.Message}");
         }
         finally
         {
@@ -128,17 +125,14 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
         try
         {
             // Act & Assert: Should return failure during warmup phase
-            var result = await System.Orchestration.RunTestAsync(config);
+            var run = System.Orchestration.RunTestAsync(config);
 
-            Assert.True(result.IsFailure, "Expected a failure result for service death during warmup");
-            Assert.Equal(TestPhase.Warmup, result.FailureError.Phase);
+            var failure = await Asserting.That(run).FailsIn(TestPhase.Warmup);
 
             // Verify failure message shows warmup progress (partial progress out of 50 warmup events)
-            Assert.True(
-                result.FailureError.Message.Contains("/50") || result.FailureError.Message.Contains("of 50"),
-                $"Failure should show warmup progress. Actual: {result.FailureError.Message}");
+            Asserting.That(failure).MentionsAnyOf("/50", "of 50");
 
-            Output.WriteLine($"Test passed: Failure during warmup with message: {result.FailureError.Message}");
+            Output.WriteLine($"Test passed: Failure during warmup with message: {failure.Message}");
         }
         finally
         {
@@ -221,25 +215,18 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
             await System.ConfigurableReferenceService.DisconnectAsync();
 
             // Wait for test to complete (should abort due to HTTP failures)
-            var result = await testTask;
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var report = await Asserting.That(testTask).Succeeds();
 
             // Assert: API test should have been aborted due to consecutive failures
-            Assert.True(report.Results.Phase3Api.WasAborted,
-                "API load test should have been aborted due to service death");
-            Assert.NotNull(report.Results.Phase3Api.AbortReason);
-            Assert.Contains("consecutive", report.Results.Phase3Api.AbortReason!, StringComparison.OrdinalIgnoreCase);
+            // Should have SOME successes before death, and errors after
+            Asserting.That(report)
+                .ApiLoadTestWasAborted("consecutive failures")
+                .RecordedApiSuccesses()
+                .RecordedApiErrors();
 
             Output.WriteLine($"API test aborted. Success count: {report.Results.Phase3Api.SuccessCount}, " +
                             $"Error count: {report.Results.Phase3Api.ErrorCount}");
             Output.WriteLine($"Abort reason: {report.Results.Phase3Api.AbortReason}");
-
-            // Should have SOME successes before death, and errors after
-            Assert.True(report.Results.Phase3Api.SuccessCount > 0,
-                "Should have some successful requests before service death");
-            Assert.True(report.Results.Phase3Api.ErrorCount > 0,
-                "Should have errors after service death");
         }
         finally
         {
@@ -297,22 +284,16 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
         try
         {
             // Act: Test should return failure gracefully (not crash) when service dies
-            var result = await System.Orchestration.RunTestAsync(config);
+            var run = System.Orchestration.RunTestAsync(config);
 
             // Assert: The test framework didn't crash - we got a proper failure result
             // This verifies graceful handling of process death
-            Assert.True(result.IsFailure, "Expected a failure result for service death");
-            Assert.Equal(TestPhase.EventTest, result.FailureError.Phase);
-            Assert.NotEmpty(result.FailureError.Message);
-
+            var failure = await Asserting.That(run).FailsIn(TestPhase.EventTest);
             // Verify the failure message contains meaningful progress information
             // The message should include how many events were received before timeout
-            Assert.True(
-                result.FailureError.Message.Contains("Inactivity timeout") ||
-                result.FailureError.Message.Contains("timeout"),
-                $"Failure should mention timeout. Actual: {result.FailureError.Message}");
+            Asserting.That(failure).Mentions("timeout");
 
-            Output.WriteLine($"Test passed: Graceful failure with message: {result.FailureError.Message}");
+            Output.WriteLine($"Test passed: Graceful failure with message: {failure.Message}");
             Output.WriteLine("Process metrics collection stopped gracefully (no crash occurred)");
         }
         finally

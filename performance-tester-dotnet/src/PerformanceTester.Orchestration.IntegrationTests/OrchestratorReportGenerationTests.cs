@@ -1,4 +1,4 @@
-using System.Text.Json;
+using JoanComasFdz.AssertingThat;
 using PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
@@ -49,37 +49,12 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
                 .Build();
 
             // Act
-            var result = await System.Orchestration.RunTestAsync(config);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config);
+            await Asserting.That(run).Succeeds();
 
             // Assert
-            Assert.True(Directory.Exists(resultsFolder),
-                $"Results folder should exist: {resultsFolder}");
-
-            var allFiles = Directory.GetFiles(resultsFolder);
-            Output.WriteLine($"Found {allFiles.Length} files in results folder:");
-            foreach (var file in allFiles)
-            {
-                Output.WriteLine($"  - {Path.GetFileName(file)}");
-            }
-
-            // Should have at least 8 files total
-            Assert.True(
-                allFiles.Length >= 8,
-                $"Expected at least 8 report files, found {allFiles.Length}");
-
-            // Should have exactly 1 chart PNG file
-            var chartFiles = allFiles.Where(f => f.EndsWith(".chart.png")).ToArray();
-            Assert.Single(chartFiles);
-            Output.WriteLine($"Chart file: {Path.GetFileName(chartFiles[0])}");
-
-            // Should have at least 7 JSON files
-            var jsonFiles = allFiles.Where(f => f.EndsWith(".json")).ToArray();
-            Assert.True(
-                jsonFiles.Length >= 7,
-                $"Expected at least 7 JSON files, found {jsonFiles.Length}");
-            Output.WriteLine($"JSON files count: {jsonFiles.Length}");
+            var results = new ResultsFolder(resultsFolder);
+            Asserting.That(results).HoldsEveryReportFile();
         }
         finally
         {
@@ -134,21 +109,11 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
                 .Build();
 
             // Act & Assert
-            var result = await System.Orchestration.RunTestAsync(config);
+            var run = System.Orchestration.RunTestAsync(config);
+            var failure = await Asserting.That(run).Fails();
+            Asserting.That(failure).MentionsAnyOf("access", "path", "directory", "file", "denied");
 
-            Assert.True(result.IsFailure, "Expected a failure result for invalid results folder");
-
-            // Verify the failure message contains filesystem-related information
-            var isFileSystemRelated = result.FailureError.Message.Contains("access", StringComparison.OrdinalIgnoreCase) ||
-                                      result.FailureError.Message.Contains("path", StringComparison.OrdinalIgnoreCase) ||
-                                      result.FailureError.Message.Contains("directory", StringComparison.OrdinalIgnoreCase) ||
-                                      result.FailureError.Message.Contains("file", StringComparison.OrdinalIgnoreCase) ||
-                                      result.FailureError.Message.Contains("denied", StringComparison.OrdinalIgnoreCase);
-
-            Assert.True(isFileSystemRelated,
-                $"Expected a filesystem-related failure message. Got: {result.FailureError.Message}");
-
-            Output.WriteLine($"Got expected failure: {result.FailureError.Phase} - {result.FailureError.Message}");
+            Output.WriteLine($"Got expected failure: {failure.Phase} - {failure.Message}");
         }
         finally
         {
@@ -192,9 +157,8 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         try
         {
             // Verify folder does NOT exist before test
-            Assert.False(Directory.Exists(nestedResultsFolder),
-                $"Results folder should NOT exist before test: {nestedResultsFolder}");
-            Output.WriteLine($"Confirmed results folder does not exist: {nestedResultsFolder}");
+            var results = new ResultsFolder(nestedResultsFolder);
+            Asserting.That(results).DoesNotExist();
 
             var config = new TestConfigurationBuilder()
                 .WithEventCount(eventCount)
@@ -207,19 +171,11 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
                 .Build();
 
             // Act
-            var result = await System.Orchestration.RunTestAsync(config);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config);
+            await Asserting.That(run).Succeeds();
 
-            // Assert - folder IS created after test
-            Assert.True(Directory.Exists(nestedResultsFolder),
-                $"Results folder should be created after test: {nestedResultsFolder}");
-            Output.WriteLine($"Results folder was created: {nestedResultsFolder}");
-
-            // Assert - folder contains files
-            var files = Directory.GetFiles(nestedResultsFolder);
-            Assert.NotEmpty(files);
-            Output.WriteLine($"Results folder contains {files.Length} files");
+            // Assert - folder IS created after test, with the report files in it
+            Asserting.That(results).HoldsReportFiles();
         }
         finally
         {
@@ -272,41 +228,12 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
                 .Build();
 
             // Act
-            var result = await System.Orchestration.RunTestAsync(config);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config);
+            await Asserting.That(run).Succeeds();
 
-            // Assert - get all JSON files
-            var jsonFiles = Directory.GetFiles(resultsFolder, "*.json");
-            Assert.NotEmpty(jsonFiles);
-            Output.WriteLine($"Found {jsonFiles.Length} JSON files to validate:");
-
-            // Validate each JSON file
-            var validationErrors = new List<string>();
-            foreach (var jsonFile in jsonFiles)
-            {
-                var fileName = Path.GetFileName(jsonFile);
-                try
-                {
-                    var content = await File.ReadAllTextAsync(jsonFile);
-
-                    // Parse with JsonDocument - will throw if invalid JSON
-                    using var document = JsonDocument.Parse(content);
-
-                    // Verify it has a valid root element (not Undefined)
-                    Assert.NotEqual(JsonValueKind.Undefined, document.RootElement.ValueKind);
-                    Output.WriteLine($"  Valid: {fileName} (root element type: {document.RootElement.ValueKind})");
-                }
-                catch (JsonException ex)
-                {
-                    validationErrors.Add($"{fileName}: {ex.Message}");
-                    Output.WriteLine($"  INVALID: {fileName} - {ex.Message}");
-                }
-            }
-
-            // Assert no validation errors
-            Assert.Empty(validationErrors);
-            Output.WriteLine($"All {jsonFiles.Length} JSON files are valid");
+            // Assert
+            var results = new ResultsFolder(resultsFolder);
+            await Asserting.That(results).HoldsOnlyValidJson();
         }
         finally
         {
