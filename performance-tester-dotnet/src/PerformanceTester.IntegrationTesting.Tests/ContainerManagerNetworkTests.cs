@@ -3,6 +3,8 @@ using Docker.DotNet;
 using Docker.DotNet.Models;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Networks;
+using JoanComasFdz.AssertingThat;
+using PerformanceTester.IntegrationTesting.Tests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -43,17 +45,7 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
 
             // Assert - Verify network exists
             using var dockerClient = new DockerClientBuilder().Build();
-            var byName = new NetworksListParameters
-            {
-                Filters = new Dictionary<string, IDictionary<string, bool>>
-                {
-                    ["name"] = new Dictionary<string, bool> { [networkName] = true }
-                }
-            };
-            var networks = await dockerClient.Networks.ListNetworksAsync(byName);
-
-            Assert.Single(networks);
-            Assert.Equal(networkName, networks[0].Name);
+            await Asserting.That(dockerClient).HasOneNetworkNamed(networkName);
             _output.WriteLine($"✓ Network '{networkName}' created successfully");
         }
         finally
@@ -87,21 +79,8 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
             await dockerClient.Networks.CreateNetworkAsync(bridge);
             _output.WriteLine($"✓ First network creation succeeded");
 
-            // Act - Try to create network again using raw Docker API (simulates the bug)
-            var exception = await Assert.ThrowsAsync<DockerApiException>(async () =>
-            {
-                var sameBridge = new NetworksCreateParameters
-                {
-                    Name = networkName,
-                    Driver = "bridge"
-                };
-                await dockerClient.Networks.CreateNetworkAsync(sameBridge);
-            });
-
-            // Assert - Verify it's a Conflict (409) error
-            Assert.Equal(HttpStatusCode.Conflict, exception.StatusCode);
-            Assert.Contains("already exists", exception.Message);
-            _output.WriteLine($"✓ Conflict exception thrown as expected: {exception.Message}");
+            // Act & Assert - creating it again with the raw Docker API (simulates the bug) is a 409 Conflict
+            await Asserting.That(dockerClient).RefusesASecondNetworkNamed(networkName);
         }
         finally
         {
@@ -140,33 +119,9 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
                 .WithCleanUp(false)
                 .Build();
 
-            bool conflictHandled = false;
-            try
-            {
-                await network.CreateAsync();
-                _output.WriteLine("Network created (no conflict)");
-            }
-            catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
-            {
-                // This is our fix - handle conflict gracefully
-                conflictHandled = true;
-                _output.WriteLine($"✓ Conflict handled gracefully: {ex.Message}");
-            }
-
-            // Assert - Conflict should have been handled
-            Assert.True(conflictHandled, "Expected conflict to be caught and handled");
-
-            // Verify network still exists and is usable
-            var byName = new NetworksListParameters
-            {
-                Filters = new Dictionary<string, IDictionary<string, bool>>
-                {
-                    ["name"] = new Dictionary<string, bool> { [networkName] = true }
-                }
-            };
-            var networks = await dockerClient.Networks.ListNetworksAsync(byName);
-            Assert.Single(networks);
-            _output.WriteLine($"✓ Network still exists after conflict handling");
+            // Assert - the conflict our fix catches is thrown, and the network still exists
+            await Asserting.That(network).ConflictsWhenCreated();
+            await Asserting.That(dockerClient).HasOneNetworkNamed(networkName);
         }
         finally
         {
@@ -210,17 +165,7 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
 
             // Assert - Network should exist
             using var dockerClient = new DockerClientBuilder().Build();
-            var byName = new NetworksListParameters
-            {
-                Filters = new Dictionary<string, IDictionary<string, bool>>
-                {
-                    ["name"] = new Dictionary<string, bool> { [networkName] = true }
-                }
-            };
-            var networks = await dockerClient.Networks.ListNetworksAsync(byName);
-
-            Assert.Single(networks);
-            _output.WriteLine($"✓ Network exists after 3 create attempts");
+            await Asserting.That(dockerClient).HasOneNetworkNamed(networkName);
         }
         finally
         {
@@ -237,24 +182,8 @@ public class ContainerManagerNetworkTests(ITestOutputHelper output)
     [Fact]
     public async Task ContainerManager_EnsureStartedAsync_IsIdempotent()
     {
-        // Arrange - Get the singleton instance (no cleanup needed - production singleton)
-        var manager = ContainerManager.Instance;
-
-        // Act - Call EnsureStartedAsync multiple times
-        var exception = await Record.ExceptionAsync(async () =>
-        {
-            await manager.EnsureStartedAsync(_output);
-            await manager.EnsureStartedAsync(_output);
-            await manager.EnsureStartedAsync(_output);
-        });
-
-        // Assert - No exception should be thrown
-        Assert.Null(exception);
-        Assert.False(string.IsNullOrEmpty(manager.PostgresConnectionString));
-        Assert.False(string.IsNullOrEmpty(manager.RabbitMqConnectionString));
-        _output.WriteLine("✓ ContainerManager.EnsureStartedAsync is idempotent");
-        _output.WriteLine($"  PostgreSQL: {manager.PostgresConnectionString}");
-        _output.WriteLine($"  RabbitMQ: {manager.RabbitMqConnectionString}");
+        // Act & Assert - calling EnsureStartedAsync again doesn't throw or restart the containers
+        await Asserting.That(ContainerManager.Instance).StartsIdempotently(_output);
     }
 
     /// <summary>

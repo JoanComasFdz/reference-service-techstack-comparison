@@ -89,6 +89,21 @@ public static class EventPublishingAssertions
         Assert.StartsWith("Failed to connect to RabbitMQ", error);
     }
 
+    /// <summary>
+    /// Asserts that <paramref name="queueName"/> holds at least <paramref name="count"/> messages: the published events
+    /// were routed to it.
+    /// </summary>
+    public static async Task QueueHoldsAtLeast(
+        this AssertingThat<IntegrationTesting.RabbitMQ> assertingThat,
+        string queueName,
+        EventCount count)
+    {
+        var messageCount = await assertingThat.InstanceToAssert.GetQueueMessageCountAsync(queueName);
+        Assert.True(
+            messageCount >= count.Value,
+            $"Expected at least {count} messages in queue, but found {messageCount}");
+    }
+
     private static async Task<PublishMetrics> PublishSuccessfullyAsync(EventPublisher publisher, EventCount count)
     {
         var published = await publisher.PublishEventsAsync(count);

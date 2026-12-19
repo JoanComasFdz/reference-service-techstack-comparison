@@ -56,10 +56,7 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
 
         // Assert: the messages reached the queue (give them a moment to route)
         await Task.Delay(100);
-        var queueInfo = await channel.QueueDeclarePassiveAsync(queueName);
-        Assert.True(
-            queueInfo.MessageCount >= eventCount.Value,
-            $"Expected at least {eventCount} messages in queue, but found {queueInfo.MessageCount}");
+        await Asserting.That(System.RabbitMQ).QueueHoldsAtLeast(queueName, eventCount);
     }
 
     [Fact]
