@@ -31,6 +31,8 @@ For a reproducible run: close other applications, leave the machine idle, and di
 
 Event processing and API throughput are reported in messages and calls per second (higher is better); CPU in percent and memory as RSS in MB (lower is better). The top three in each category get a medal.
 
+The benchmark compares latency, not capacity: the API tests run one worker, so a higher calls per second means a shorter round trip per call, not a service that can take more load. No service runs near its limit.
+
 The coefficient of variation (CV%) shows how stable the throughput was: under 5% is very stable, 5–10% acceptable, 10–20% noticeably variable, above 20% inconsistent.
 
 Compare results only between similar machines: CPU architecture and core count, memory, storage, operating system and virtualization (WSL2, VMs, containers) all change the numbers.

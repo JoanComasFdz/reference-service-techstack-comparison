@@ -93,7 +93,7 @@ The [performance tester](performance-tester-dotnet/README.md) runs each service 
 
 Throughout, it samples the service process (CPU, memory, threads), the PostgreSQL and RabbitMQ containers, and the machine. Each run writes a JSON report, per-metric JSON files and a chart; `compare` turns a folder of runs into one Markdown comparison.
 
-It does not measure tuned production configurations, batching, caching, connection-pool tuning or horizontal scaling.
+The goal is to compare each stack's latency, CPU, memory and total runtime under the same, modest load, not to find how much load a stack can take before it breaks. The API tests use one k6 worker, so calls per second is one divided by the round-trip time of a call, and no service runs near its limit. It does not measure maximum capacity, tuned production configurations, batching, caching, connection-pool tuning or horizontal scaling.
 
 ### How the tester works
 
