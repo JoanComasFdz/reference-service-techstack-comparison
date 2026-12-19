@@ -1,3 +1,4 @@
+using JoanComasFdz.AssertingThat;
 using PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
@@ -25,12 +26,11 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
         try
         {
             // Act
-            var result = await orchestration.RunTestAsync(config);
+            var run = orchestration.RunTestAsync(config);
 
             // Assert: the host starts in Setup, after the service was found; the broker's absence is its failure.
-            Assert.True(result.IsFailure, "Expected a failure result when RabbitMQ can't be reached");
-            Assert.Equal(TestPhase.Setup, result.FailureError.Phase);
-            Assert.StartsWith("RabbitMQ can't be reached", result.FailureError.Message);
+            var failure = await Asserting.That(run).FailsIn(TestPhase.Setup);
+            Asserting.That(failure).StartsWith("RabbitMQ can't be reached");
         }
         finally
         {
@@ -55,12 +55,13 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
         try
         {
             // Act & Assert
-            var result = await System.Orchestration.RunTestAsync(config);
+            var run = System.Orchestration.RunTestAsync(config);
 
-            Assert.True(result.IsFailure, "Expected a failure result when service is not found");
-            Assert.Equal(TestPhase.Setup, result.FailureError.Phase);
-            Assert.Contains("No service found", result.FailureError.Message);
-            Assert.Contains($"port {config.ServicePort}", result.FailureError.Message);
+            var failure = await Asserting.That(run).FailsIn(TestPhase.Setup);
+            var portMention = $"port {config.ServicePort}";
+            Asserting.That(failure)
+                .Mentions("No service found")
+                .Mentions(portMention);
         }
         finally
         {
@@ -109,12 +110,12 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
             await System.WaitForServiceHealthyAsync(port: config.ServicePort.Value, timeout: TimeSpan.FromSeconds(10));
 
             // Act & Assert: Should return failure with progress info
-            var result = await System.Orchestration.RunTestAsync(config);
+            var run = System.Orchestration.RunTestAsync(config);
 
-            Assert.True(result.IsFailure, "Expected a failure result for inactivity timeout");
-            Assert.Equal(TestPhase.EventTest, result.FailureError.Phase);
-            Assert.Contains("Inactivity timeout", result.FailureError.Message);
-            Assert.Contains("1/2", result.FailureError.Message);  // Received 1 out of 2
+            var failure = await Asserting.That(run).FailsIn(TestPhase.EventTest);
+            Asserting.That(failure)
+                .Mentions("Inactivity timeout")
+                .Mentions("1/2");  // Received 1 out of 2
         }
         finally
         {

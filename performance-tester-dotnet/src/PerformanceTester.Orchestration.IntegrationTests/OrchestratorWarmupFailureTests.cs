@@ -1,3 +1,4 @@
+using JoanComasFdz.AssertingThat;
 using PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
@@ -49,18 +50,14 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
         try
         {
             // Act & Assert
-            var result = await System.Orchestration.RunTestAsync(config);
+            var run = System.Orchestration.RunTestAsync(config);
 
-            Assert.True(result.IsFailure, "Expected a failure result for warmup consumer timeout");
-            Assert.Equal(TestPhase.Warmup, result.FailureError.Phase);
+            var failure = await Asserting.That(run).FailsIn(TestPhase.Warmup);
 
             // Should mention warmup or inactivity in the error message
-            Assert.True(
-                result.FailureError.Message.Contains("warmup", StringComparison.OrdinalIgnoreCase) ||
-                result.FailureError.Message.Contains("inactivity", StringComparison.OrdinalIgnoreCase),
-                $"Failure message should mention warmup or inactivity. Actual: {result.FailureError.Message}");
+            Asserting.That(failure).MentionsAnyOf("warmup", "inactivity");
 
-            Output.WriteLine($"Test passed. Failure message: {result.FailureError.Message}");
+            Output.WriteLine($"Test passed. Failure message: {failure.Message}");
         }
         finally
         {
@@ -101,18 +98,16 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
         try
         {
             // Act & Assert
-            var result = await System.Orchestration.RunTestAsync(config);
+            var run = System.Orchestration.RunTestAsync(config);
 
-            Assert.True(result.IsFailure, "Expected a failure result for test phase timeout");
-            Assert.Equal(TestPhase.EventTest, result.FailureError.Phase);
+            var failure = await Asserting.That(run).FailsIn(TestPhase.EventTest);
 
             // Should timeout during TEST phase showing 0 of expected test events received
             // The progress should show "0/10" (test events, not warmup events)
-            Assert.Contains("0", result.FailureError.Message);
-            var expectedCount = testEventCount.ToString();
-            Assert.Contains(expectedCount, result.FailureError.Message);
+            var noTestEventReceived = $"0/{testEventCount}";
+            Asserting.That(failure).Mentions(noTestEventReceived);
 
-            Output.WriteLine($"Test passed. Failure message: {result.FailureError.Message}");
+            Output.WriteLine($"Test passed. Failure message: {failure.Message}");
         }
         finally
         {
@@ -158,21 +153,14 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
         try
         {
             // Act - Test should complete successfully because warmup API failures are not fatal
-            var result = await System.Orchestration.RunTestAsync(config);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config);
+            var report = await Asserting.That(run).Succeeds();
 
             // Assert - Verify test actually ran through all phases
-            Assert.True(report.Results.Phase1Publish.DurationSeconds > 0,
-                "Event publish phase should have run");
-            Assert.True(report.Results.Phase2Consume.DurationSeconds > 0,
-                "Event consume phase should have run");
-            Assert.True(report.Results.Phase3Api.DurationSeconds > 0,
-                "API phase should have run");
-
-            // API phase should show errors (from the 500 responses)
-            Assert.True(report.Results.Phase3Api.ErrorCount > 0,
-                "API phase should have recorded errors from 500 responses");
+            // and that the API phase recorded the 500 responses as errors
+            Asserting.That(report)
+                .RanEveryTestPhase()
+                .RecordedApiErrors();
 
             Output.WriteLine($"Test passed. API errors recorded: {report.Results.Phase3Api.ErrorCount}");
             Output.WriteLine($"Phases completed - Publish: {report.Results.Phase1Publish.DurationSeconds:F2}s, " +
@@ -224,20 +212,13 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
         try
         {
             // Act & Assert - Should fail during setup phase with database error
-            var result = await System.Orchestration.RunTestAsync(config);
+            var run = System.Orchestration.RunTestAsync(config);
 
-            Assert.True(result.IsFailure, "Expected a failure result for database clear failure");
-            Assert.Equal(TestPhase.Setup, result.FailureError.Phase);
+            var failure = await Asserting.That(run).FailsIn(TestPhase.Setup);
 
-            Output.WriteLine($"Test passed. Failure phase: {result.FailureError.Phase}");
-            Output.WriteLine($"Failure message: {result.FailureError.Message}");
+            Asserting.That(failure).MentionsAnyOf("database", "does not exist");
 
-            // Verify the failure message is database-related
-            var isDbRelated = result.FailureError.Message.Contains("database", StringComparison.OrdinalIgnoreCase) ||
-                             result.FailureError.Message.Contains("does not exist", StringComparison.OrdinalIgnoreCase);
-
-            Assert.True(isDbRelated,
-                $"Expected a database-related failure message. Got: {result.FailureError.Message}");
+            Output.WriteLine($"Failure message: {failure.Message}");
         }
         finally
         {

@@ -49,21 +49,16 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
             await System.WaitForServiceHealthyAsync(port: testPort, timeout: TimeSpan.FromSeconds(10));
 
             // Act
-            var result = await System.Orchestration.RunTestAsync(config);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config);
+            var report = await Asserting.That(run).Succeeds();
 
             // Assert - Test completes all phases successfully
-            await Asserting.That(report).CompletedAllPhases();
-
-            // Assert - With 2 workers at 5s duration, expect at least 100 requests
+            // With 2 workers at 5s duration, expect at least 100 requests
             // (Conservative: 10 req/s per worker x 2 workers x 5s = 100)
-            Assert.True(
-                report.Results.Phase3Api.TotalRequests >= 100,
-                $"Expected at least 100 requests with 2 workers, got {report.Results.Phase3Api.TotalRequests}");
-
-            // Assert - 100% success rate
-            Assert.Equal(100.0, report.Results.Phase3Api.SuccessPercentage);
+            Asserting.That(report)
+                .CompletedAllPhases()
+                .MadeAtLeastApiRequests(100)
+                .HasFullApiSuccessRate();
 
             Output.WriteLine($"API test with 2 workers completed: {report.Results.Phase3Api.TotalRequests} total requests");
             Output.WriteLine($"Throughput: {report.Results.Phase3Api.ThroughputCallsPerSec:F2} req/sec");
@@ -106,18 +101,15 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
             await System.WaitForServiceHealthyAsync(port: testPort, timeout: TimeSpan.FromSeconds(10));
 
             // Act
-            var result = await System.Orchestration.RunTestAsync(config);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config);
+            var report = await Asserting.That(run).Succeeds();
 
             // Assert - Test completes successfully
-            await Asserting.That(report).CompletedAllPhases();
-
-            // Assert - With 5 workers at 5s duration, expect at least 250 requests
+            // With 5 workers at 5s duration, expect at least 250 requests
             // (Conservative: 10 req/s per worker x 5 workers x 5s = 250)
-            Assert.True(
-                report.Results.Phase3Api.TotalRequests >= 250,
-                $"Expected at least 250 requests with 5 workers, got {report.Results.Phase3Api.TotalRequests}");
+            Asserting.That(report)
+                .CompletedAllPhases()
+                .MadeAtLeastApiRequests(250);
 
             Output.WriteLine($"API test with 5 workers completed: {report.Results.Phase3Api.TotalRequests} total requests");
             Output.WriteLine($"Throughput: {report.Results.Phase3Api.ThroughputCallsPerSec:F2} req/sec");
@@ -164,28 +156,22 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
             await System.WaitForServiceHealthyAsync(port: testPort, timeout: TimeSpan.FromSeconds(10));
 
             // Act
-            var result = await System.Orchestration.RunTestAsync(config);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config);
+            var report = await Asserting.That(run).Succeeds();
 
             // Assert - Test completes (no abort)
-            await Asserting.That(report).ApiLoadTestCompletedWithoutAbort();
-
-            // Assert - Both successes and errors recorded
-            Assert.True(report.Results.Phase3Api.SuccessCount > 0,
-                "Should have some successful requests");
-            Assert.True(report.Results.Phase3Api.ErrorCount > 0,
-                "Should have some error requests from intermittent failures");
-
-            // Assert - Error percentage is approximately 20% (allow 10-30% tolerance)
-            var errorPercentage = 100.0 - report.Results.Phase3Api.SuccessPercentage;
-            Assert.InRange(errorPercentage, 10.0, 30.0);
+            // Every 5th request fails: about 20% errors, with a 10-30% tolerance
+            Asserting.That(report)
+                .ApiLoadTestCompletedWithoutAbort()
+                .RecordedApiSuccesses()
+                .RecordedApiErrors()
+                .HasApiErrorPercentageBetween(10.0, 30.0);
 
             Output.WriteLine($"API test with 3 workers and intermittent errors completed");
             Output.WriteLine($"Total requests: {report.Results.Phase3Api.TotalRequests}");
             Output.WriteLine($"Successes: {report.Results.Phase3Api.SuccessCount}");
             Output.WriteLine($"Errors: {report.Results.Phase3Api.ErrorCount}");
-            Output.WriteLine($"Error percentage: {errorPercentage:F2}% (expected ~20%)");
+            Output.WriteLine($"Success percentage: {report.Results.Phase3Api.SuccessPercentage:F2}% (expected ~80%)");
         }
         finally
         {
@@ -229,16 +215,13 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
             await System.WaitForServiceHealthyAsync(port: testPort, timeout: TimeSpan.FromSeconds(10));
 
             // Act
-            var result = await System.Orchestration.RunTestAsync(config);
-            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
-            var report = result.SuccessValue;
+            var run = System.Orchestration.RunTestAsync(config);
+            var report = await Asserting.That(run).Succeeds();
 
             // Assert - Test completes successfully
-            await Asserting.That(report).CompletedAllPhases();
-
-            // Assert - TotalRequests > 0
-            Assert.True(report.Results.Phase3Api.TotalRequests > 0,
-                $"Expected TotalRequests > 0 with {workerCount} worker(s), got {report.Results.Phase3Api.TotalRequests}");
+            Asserting.That(report)
+                .CompletedAllPhases()
+                .MadeAtLeastApiRequests(1);
 
             Output.WriteLine($"API test with {workerCount} worker(s) completed successfully");
             Output.WriteLine($"Total requests: {report.Results.Phase3Api.TotalRequests}");
