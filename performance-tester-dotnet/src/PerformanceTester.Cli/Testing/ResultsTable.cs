@@ -28,6 +28,10 @@ internal static class ResultsTable
         var api = string.Create(invariant, $"{results.Phase3Api.ThroughputCallsPerSec:F1} req/sec");
         var totalRequests = results.Phase3Api.TotalRequests.ToString("N0", invariant);
         var successRate = string.Create(invariant, $"{results.Phase3Api.SuccessPercentage:F1}%");
+        var writeApi = results.Phase4WriteApi;
+        var writeThroughput = writeApi is null ? "-" : string.Create(invariant, $"{writeApi.ThroughputCallsPerSec:F1} req/sec");
+        var writeRequests = writeApi is null ? "-" : writeApi.TotalRequests.ToString("N0", invariant);
+        var writeSuccessRate = writeApi is null ? "-" : string.Create(invariant, $"{writeApi.SuccessPercentage:F1}%");
         var cpu = string.Create(invariant, $"{peakCpu:F1}%");
         var memory = string.Create(invariant, $"{peakMemory:F1} MB");
         var threads = avgThreads.ToString("F0", invariant);
@@ -43,6 +47,10 @@ internal static class ResultsTable
             ConsoleLines.Row("API Throughput", api),
             ConsoleLines.Row("Total Requests", totalRequests),
             ConsoleLines.Row("Success Rate", successRate),
+            ConsoleLines.Blank,
+            ConsoleLines.Row("Write Throughput", writeThroughput),
+            ConsoleLines.Row("Write Requests", writeRequests),
+            ConsoleLines.Row("Write Success Rate", writeSuccessRate),
             ConsoleLines.Blank,
             ConsoleLines.Row("Peak CPU", cpu),
             ConsoleLines.Row("Peak Memory", memory),

@@ -78,6 +78,7 @@ Each service:
 3. Inserts one row per event into its own PostgreSQL database (`<service>_db`, created by `scripts/infrastructure/create-databases.sql`).
 4. Publishes an `instrumentstatus.kpi.updated` event to the same exchange.
 5. Serves `GET /kpi`: the latest stored row, or 404 when there is none.
+6. Serves `POST /instrument-status`: stores the posted `instrument.status.changed` CloudEvent and returns `201` with the new row's id, or 400 when it is invalid.
 
 The rules every implementation follows to keep the comparison fair, and the allowed exceptions, are in [implementations/README.md](implementations/README.md).
 
@@ -85,9 +86,10 @@ The rules every implementation follows to keep the comparison fair, and the allo
 
 The [performance tester](performance-tester-dotnet/README.md) runs each service through:
 
-1. **Warmup:** 200 events and 10 API calls by default, not measured.
+1. **Warmup:** 200 events and 10 calls to each API by default, not measured.
 2. **Event test:** publishes N events as fast as RabbitMQ accepts them and waits until the service has published N `instrumentstatus.kpi.updated` events back. Reports publish and consume throughput.
 3. **API test:** k6 calls `GET /kpi` for a set duration. Reports throughput, success rate and response times (average, p95, p99).
+4. **Write API test:** k6 posts events to `POST /instrument-status` for the same duration. Reports the same measures as the API test.
 
 Throughout, it samples the service process (CPU, memory, threads), the PostgreSQL and RabbitMQ containers, and the machine. Each run writes a JSON report, per-metric JSON files and a chart; `compare` turns a folder of runs into one Markdown comparison.
 

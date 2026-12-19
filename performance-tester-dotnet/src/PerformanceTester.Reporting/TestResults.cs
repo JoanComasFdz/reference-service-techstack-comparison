@@ -21,4 +21,10 @@ public sealed record TestResults
     /// Phase 3 (API load test) results.
     /// </summary>
     public required ApiResults Phase3Api { get; init; }
+
+    /// <summary>
+    /// Phase 4 (write API load test: <c>POST /instrument-status</c>) results. Null in a report from before the write
+    /// test existed.
+    /// </summary>
+    public ApiResults? Phase4WriteApi { get; init; }
 }

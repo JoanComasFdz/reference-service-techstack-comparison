@@ -25,6 +25,24 @@ internal static class Runs
         return report with { Results = results };
     }
 
+    /// <summary>
+    /// <paramref name="report"/> with a write API test: <paramref name="requests"/> requests, at
+    /// <paramref name="rate"/> calls per second in each of its two samples.
+    /// </summary>
+    public static TestReport WithWriteTest(TestReport report, int requests, double rate)
+    {
+        var writeApi = report.Results.Phase3Api with { TotalRequests = requests, ThroughputCallsPerSec = rate };
+        var results = report.Results with { Phase4WriteApi = writeApi };
+        var first = report.TestDate.AddSeconds(42);
+        var second = report.TestDate.AddSeconds(43);
+        IReadOnlyList<ThroughputMetricSample> samples =
+        [
+            new ThroughputMetricSample { Timestamp = first, ElapsedSeconds = 42, Rate = rate, CumulativeCount = requests / 2 },
+            new ThroughputMetricSample { Timestamp = second, ElapsedSeconds = 43, Rate = rate, CumulativeCount = requests },
+        ];
+        return report with { Results = results, WriteApiThroughputSamples = samples };
+    }
+
     /// <summary><paramref name="reports"/> as the reports to compare.</summary>
     public static ReportsToCompare ToCompare(params TestReport[] reports) =>
         // Every test passes at least one report.

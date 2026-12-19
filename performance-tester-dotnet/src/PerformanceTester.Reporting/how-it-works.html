@@ -225,7 +225,7 @@
 
 <h1>How Reporting works</h1>
 <p class="lede">
-  Reporting turns a test run into files: a JSON report (a main file and six series of samples), a PNG chart, and a
+  Reporting turns a test run into files: a JSON report (a main file and seven series of samples), a PNG chart, and a
   Markdown comparison of several runs. It also detects the machine the test ran on. This page covers the four parts:
   the <strong>report files</strong>, the <strong>chart</strong>, the <strong>comparison</strong> and the
   <strong>system information</strong>. The animations are simulations written in this page; they do not run the real
@@ -243,7 +243,7 @@
 <h2>1. The big picture</h2>
 <p>
   Orchestration builds the <code>TestReport</code> and asks <code>ReportGenerator</code> to write it. The pure
-  <code>ReportFiles.Write</code> decides the seven files' names and JSON; the shell only writes text to the folder.
+  <code>ReportFiles.Write</code> decides the eight files' names and JSON; the shell only writes text to the folder.
   To compare runs, the CLI asks <code>TestReportLoader</code> to read them back: the shell reads the files' text, and
   the pure <code>ReportFiles.Read</code> turns it into reports, and <code>ComparisonReportGenerator</code> writes their
   Markdown comparison back to the same folder (section 8). The report's description of the machine comes from
@@ -318,7 +318,7 @@
 <!-- ============================================================ -->
 <h2>2. Writing a report</h2>
 <p>
-  <code>ReportFiles.Write</code> builds all seven files before anything touches the disk; then the shell creates the
+  <code>ReportFiles.Write</code> builds all eight files before anything touches the disk; then the shell creates the
   folder and writes them. A folder or file that can't be written (no permission, a full disk) is a
   <code>Result</code> failure with the reason, which fails the run's Reporting phase. Write one:
 </p>
@@ -384,8 +384,9 @@
 <h2>5. Reading reports back</h2>
 <p>
   <code>TestReportLoader</code> lists the folder's <code>test-report-*.json</code> files and keeps the main ones
-  (<code>ReportFiles.IsMainReport</code>: not one of the six supplementary suffixes). For each, it reads the main file
-  and the supplementary files next to it, and <code>ReportFiles.Read</code> builds the report, with the samples the
+  (<code>ReportFiles.IsMainReport</code>: not one of the seven supplementary suffixes). For each, it reads the main file
+  and the supplementary files next to it (a report from before the write API test has no
+  <code>write-api-throughput</code> file, and reads back without a write test), and <code>ReportFiles.Read</code> builds the report, with the samples the
   comparison uses, and <code>ReportText.Clean</code> turns each run of control characters in its text into a space: a
   file someone edited can't put a line break in a name. The first report that can't be read stops the load with its reason. Only the file's name is matched, never the
   folder's. Pick what the folder holds:
@@ -463,12 +464,12 @@
   and parses them into a <code>ReportsToCompare</code>, which can't be empty: a folder without reports is told apart
   there, once, and the CLI warns that there is nothing to compare. Then it asks <code>ComparisonReportGenerator</code> to write their Markdown comparison next to them, as
   <code>test-report-{latest run's date}-summary.md</code>. It has the format of the original Python tester's
-  <code>compare_test_results.py</code>: the machine and the runs, six tables that rank the runs with medals, and the
-  highlights.
+  <code>compare_test_results.py</code>: the machine and the runs, six tables that rank the runs with medals (seven when a run has a write API test), and
+  the highlights.
 </p>
 <p>
   Everything in the file is decided by pure code. <code>Metrics.Measure</code> turns each report into a
-  <code>RunMetrics</code>: its throughput summaries and the averages and peaks of its samples. The six tables are
+  <code>RunMetrics</code>: its throughput summaries and the averages and peaks of its samples. The tables are
   <em>data</em> (<code>Tables</code>): their columns, which columns are ranked and which way, and how the rows are
   sorted. <code>MarkdownTable.Lines</code> writes any of them. <code>ComparisonMarkdown.Lines</code> puts the
   sections together, as <code>Line</code>s: values that hold no line break, because a name with one would split a
@@ -528,7 +529,7 @@
   <pre class="code" id="md-table"></pre>
 </div>
 
-<h3>The six tables</h3>
+<h3>The tables</h3>
 <p>Every table is a <code>Table</code> value in <code>Tables</code>; the rows are numbered from 1 in the table's order.</p>
 <div class="panel">
 <table>
@@ -536,11 +537,12 @@
   <tr><td>Test Runs Overview</td><td>runtime, lowest first</td><td>Runtime ↓ (the date, events, API duration and workers are shown as they are)</td></tr>
   <tr><td>Event Processing Throughput</td><td>average, highest first</td><td>Avg ↑, Peak ↑, Min ↑ (zeros left out), Std Dev ↓, CV% ↓</td></tr>
   <tr><td>API Throughput</td><td>average, highest first</td><td>Total Requests ↑, Avg ↑, Peak ↑, Min ↑, Std Dev ↓, CV% ↓, Avg Response Time ↓, P95 ↓, P99 ↓ (measured by k6)</td></tr>
+  <tr><td>Write API Throughput</td><td>average, highest first</td><td>Total Requests ↑, Errors ↓, Avg ↑, Peak ↑, Min ↑, Std Dev ↓, CV% ↓, Avg Response Time ↓, P95 ↓, P99 ↓ (only the runs that have a write API test; the table is left out when none has)</td></tr>
   <tr><td>Process CPU Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
   <tr><td>Process Memory Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
   <tr><td>System-Wide Metrics</td><td>average CPU, lowest first</td><td>Avg CPU ↓, Peak CPU ↓, Avg Memory ↓</td></tr>
 </table>
-<p class="hint">↑ higher is better, ↓ lower is better. The highlights then name the best run on six measures; a tie goes to the run that comes first.</p>
+<p class="hint">↑ higher is better, ↓ lower is better. The highlights then name the best run on six measures, and on the write API's throughput when a run has a write test; a tie goes to the run that comes first.</p>
 </div>
 <div class="note">
   Numbers and dates are the same on every machine: a German one doesn't write <code>100,00</code>, and a Thai one
@@ -685,8 +687,8 @@
   <tr><td><code>Charts/Chart.cs</code>, <code>Panel.cs</code>, <code>Series.cs</code>, <code>AxisLabel.cs</code>, <code>PhaseLine.cs</code>, <code>PhaseLabel.cs</code>, <code>ResourceColors.cs</code>, <code>YAxis.cs</code>, the configuration</td><td><span class="pill data">data</span></td><td>The chart's content, and its look (sizes, fonts, colours).</td></tr>
   <tr><td><code>ComparisonReportGenerator.cs</code></td><td><span class="pill shell">shell</span></td><td>Reads the clock and the .NET version, gets the lines and the file name, writes the file; a file that can't be written is a <code>Result</code> failure.</td></tr>
   <tr><td><code>Comparisons/ComparisonMarkdown.cs</code></td><td><span class="pill pure">pure</span></td><td>The comparison's lines, section by section, and its file name.</td></tr>
-  <tr><td><code>Comparisons/Metrics.cs</code>, <code>TestEnvironment.cs</code>, <code>Highlights.cs</code></td><td><span class="pill pure">pure</span></td><td>A run's numbers; the machine and runs section; the best run on six measures.</td></tr>
-  <tr><td><code>Comparisons/Tables.cs</code>, <code>MarkdownTable.cs</code>, <code>Medals.cs</code>, <code>Formatting.cs</code></td><td><span class="pill pure">pure</span></td><td>The six tables as data; writing a table; the podium and its medals; numbers, dates and durations in the invariant culture.</td></tr>
+  <tr><td><code>Comparisons/Metrics.cs</code>, <code>TestEnvironment.cs</code>, <code>Highlights.cs</code></td><td><span class="pill pure">pure</span></td><td>A run's numbers; the machine and runs section; the best run on six measures, and on the write API's throughput.</td></tr>
+  <tr><td><code>Comparisons/Tables.cs</code>, <code>MarkdownTable.cs</code>, <code>Medals.cs</code>, <code>Formatting.cs</code></td><td><span class="pill pure">pure</span></td><td>The tables as data; writing a table; the podium and its medals; numbers, dates and durations in the invariant culture.</td></tr>
   <tr><td><code>ValueObjects/FilePath.cs</code>, <code>Line.cs</code></td><td><span class="pill data">data</span></td><td>A file the slice wrote (the chart, the comparison); one line of text, without a line break.</td></tr>
   <tr><td><code>ValueObjects/ResultsOutputFolder.cs</code>, <code>ResultsSourceFolder.cs</code>, <code>FolderPath.cs</code>, <code>ExistingFolderPath.cs</code></td><td><span class="pill data">data</span></td><td>The folder a report is written to; the folder reports are read from, which must exist; their bases.</td></tr>
   <tr><td><code>Files/ReportText.cs</code></td><td><span class="pill pure">pure</span></td><td>Cleans the text of a report read back: control characters become spaces.</td></tr>
@@ -730,7 +732,7 @@
     if (!name.trim()) { return ""; }
     return name.replace(/\.(jar|dll|exe)$/i, "").replace(/[^a-zA-Z0-9.-]+/g, "-").replace(/-+/g, "-").replace(/^-+|-+$/g, "").toLowerCase();
   }
-  const SUFFIXES = ["events-throughput", "api-throughput", "resource-metrics", "system-metrics", "rabbitmq-metrics", "postgres-metrics"];
+  const SUFFIXES = ["events-throughput", "api-throughput", "resource-metrics", "system-metrics", "rabbitmq-metrics", "postgres-metrics", "write-api-throughput"];
   const NEEDED = ["events-throughput", "api-throughput", "resource-metrics", "system-metrics"];
   const isMainReport = name => name.startsWith("test-report-") && name.endsWith(".json") && !SUFFIXES.some(s => name.endsWith(`.${s}.json`));
   function summary(rates) {
@@ -754,7 +756,7 @@
     $("wr-go").disabled = true;
     const step = Number($("wr-speed").value);
     $("wr-disk").innerHTML = "";
-    $("wr-out").innerHTML = '<div class="result ok">ReportFiles.Write(report): 7 files built in memory</div>';
+    $("wr-out").innerHTML = '<div class="result ok">ReportFiles.Write(report): 8 files built in memory</div>';
     await sleep(step);
     if ($("wr-deny").checked) {
       $("wr-out").insertAdjacentHTML("beforeend", '<div class="result fail">Failure("Couldn\'t write the report to ./test-results: Access to the path \'./test-results\' is denied.")</div>');
@@ -775,14 +777,16 @@
   "test_date": "2026-12-17 09:05:07",
   "total_runtime_seconds": 41.235,
   "system": { "os": "Linux", "cpu": { "model": "…", "logical_processors": 8, … }, … },
-  "phase_timestamps": { "phase1_start": 5.123, "phase1_end": 7.5, "phase2_start": 5.123, "phase2_end": 10, "phase3_start": 11, "phase3_end": 41 },
+  "phase_timestamps": { "phase1_start": 5.123, "phase1_end": 7.5, "phase2_start": 5.123, "phase2_end": 10, "phase3_start": 11, "phase3_end": 41, "phase4_start": 41.5, "phase4_end": 71.5 },
   "monitored_process": { "name": "dotnet9AotReferenceService", "pid": 4242, "port": 8093 },
   "configuration": { "num_events": 10000, "api_duration": "30s", "api_concurrent_workers": 1, … },
   "results": {
     "phase1_publish": { "duration_seconds": 2.346, "throughput_events_per_sec": 4262.68 },
     "phase2_consume": { "duration_seconds": 4.9, "throughput_events_per_sec": 2040.82 },
     "phase3_api": { "duration_seconds": 30, "total_requests": 3000, "throughput_calls_per_sec": 100, "success_count": 2999, "success_percentage": 100, "error_count": 1, "error_percentage": 0,
-                    "avg_response_time_ms": 0.816, "p95_response_time_ms": 1.34, "p99_response_time_ms": 2.14 }
+                    "avg_response_time_ms": 0.816, "p95_response_time_ms": 1.34, "p99_response_time_ms": 2.14 },
+    "phase4_write_api": { "duration_seconds": 30, "total_requests": 2400, "throughput_calls_per_sec": 80, "success_count": 2400, "success_percentage": 100, "error_count": 0, "error_percentage": 0,
+                          "avg_response_time_ms": 1.21, "p95_response_time_ms": 2.05, "p99_response_time_ms": 3.4 }
   }
 }`,
     "events-throughput": `{
@@ -829,10 +833,17 @@
   "samples": [],
   "summary": { "avg_cpu_percent": 0, "peak_cpu_percent": 0, "avg_memory_mb": 0, "peak_memory_mb": 0, "total_samples": 0 }
 }`,
+    "write-api-throughput": `{
+  "test_date": "2026-12-17 09:05:07",
+  "sampling_interval_ms": 100,
+  "samples": [ { "timestamp": "…", "elapsed_seconds": 42, "total_calls": 80, "calls_per_second": 80 }, … ],
+  "summary": { "avg_calls_per_second": 80, "peak_calls_per_second": 85, "min_calls_per_second": 75, …, "total_calls": 2400 }
+}`,
   };
   const NOTES = {
     "main": "The run itself. The API test's abort isn't written here; its counts show it.",
     "postgres-metrics": "A container that gave no sample keeps its default name and an unknown ID.",
+    "write-api-throughput": "The POST /instrument-status test, after the read API test. Optional when read back: older reports have no such file.",
   };
   function showFile(key) {
     document.querySelectorAll(".filebtn").forEach(b => b.classList.toggle("sel", b.dataset.key === key));
@@ -935,6 +946,7 @@
   const SERIES = [
     { key: "events", panel: 0, name: "Consumed Events/sec", color: "#2ecc71", avg: "#27ae60" },
     { key: "api", panel: 0, name: "API calls/sec", color: "#e67e22", avg: "#d35400" },
+    { key: "write", panel: 0, name: "Write API calls/sec", color: "#8e44ad", avg: "#6c3483" },
     { key: "service", panel: 1, name: "Service", cpu: "#3498db", ram: "#e74c3c" },
     { key: "rabbitmq", panel: 2, name: "RabbitMQ", cpu: "#9b59b6", ram: "#e67e22" },
     { key: "postgres", panel: 3, name: "PostgreSQL", cpu: "#16a085", ram: "#f39c12" },
@@ -954,21 +966,28 @@
     const line = (vals, top, height, max) => vals.map((v, i) => `${left + (i / (vals.length - 1)) * width},${top + height - (v / max) * height}`).join(" ");
     panels.forEach((p, index) => {
       svg += `<rect x="${left}" y="${p.top}" width="${width}" height="${p.height}" fill="none" stroke="var(--line)"></rect>`;
-      [0.2, 0.47, 0.55, 0.95].forEach((f, i) => {
+      [0.2, 0.47, 0.5, 0.72, 0.75, 0.97].forEach((f, i) => {
         const x = left + f * width;
-        svg += `<line x1="${x}" y1="${p.top}" x2="${x}" y2="${p.top + p.height}" stroke="${i < 1 ? "#27ae60" : i < 2 ? "#2980b9" : "#e67e22"}" stroke-dasharray="2 3" opacity="0.6"></line>`;
+        svg += `<line x1="${x}" y1="${p.top}" x2="${x}" y2="${p.top + p.height}" stroke="${i < 1 ? "#27ae60" : i < 2 ? "#2980b9" : i < 4 ? "#e67e22" : "#8e44ad"}" stroke-dasharray="2 3" opacity="0.6"></line>`;
       });
       const legends = [];
       if (index === 0) {
         svg += `<text x="16" y="${p.top + p.height / 2}" class="small" transform="rotate(-90 16 ${p.top + p.height / 2})" text-anchor="middle">Throughput (/s)</text>`;
         svg += `<text x="${left + 0.33 * width}" y="${p.top + 14}" class="small" text-anchor="middle" style="fill:#27ae60;font-weight:700">Consume: 10000</text>`;
-        svg += `<text x="${left + 0.75 * width}" y="${p.top + 14}" class="small" text-anchor="middle" style="fill:#e67e22;font-weight:700">API: 30s (1w)</text>`;
-        SERIES.filter(sr => sr.panel === 0 && on.has(sr.key)).forEach((sr, i) => {
-          const vals = wave(i + 1, 60, i === 0 ? 70 : 40, 12).map((v, j) => (i === 0 ? j < 28 : j > 30) ? v : 0);
+        svg += `<text x="${left + 0.61 * width}" y="${p.top + 14}" class="small" text-anchor="middle" style="fill:#e67e22;font-weight:700">API: 30s (1w)</text>`;
+        svg += `<text x="${left + 0.86 * width}" y="${p.top + 14}" class="small" text-anchor="middle" style="fill:#8e44ad;font-weight:700">Write API</text>`;
+        const shape = {
+          events: { seed: 1, base: 70, from: 0, to: 28, avg: 33, label: "Avg: 1025.1 (0.98ms)" },
+          api: { seed: 2, base: 40, from: 30, to: 43, avg: 26, label: "Avg: 812.4 (1.23ms)" },
+          write: { seed: 3, base: 30, from: 45, to: 59, avg: 18, label: "Avg: 640.2 (1.56ms)" },
+        };
+        SERIES.filter(sr => sr.panel === 0 && on.has(sr.key)).forEach(sr => {
+          const sh = shape[sr.key];
+          const vals = wave(sh.seed, 60, sh.base, 12).map((v, j) => (j >= sh.from && j <= sh.to) ? v : 0);
           svg += `<polyline points="${line(vals, p.top, p.height, 110)}" fill="none" stroke="${sr.color}" stroke-width="2"></polyline>`;
-          const avgY = p.top + p.height - ((i === 0 ? 33 : 26) / 110) * p.height;
+          const avgY = p.top + p.height - (sh.avg / 110) * p.height;
           svg += `<line x1="${left}" y1="${avgY}" x2="${right}" y2="${avgY}" stroke="${sr.avg}" stroke-dasharray="6 4"></line>`;
-          legends.push([sr.name, sr.color, i === 0 ? "Avg: 1025.1 (0.98ms)" : "Avg: 812.4 (1.23ms)"]);
+          legends.push([sr.name, sr.color, sh.label]);
         });
       } else {
         const sr = SERIES.find(x => x.panel === index);

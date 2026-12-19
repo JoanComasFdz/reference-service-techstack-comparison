@@ -11,7 +11,7 @@ namespace PerformanceTester.Cli.E2E.Infrastructure.Fakes;
 /// <summary>
 /// A fake reference service, the system the CLI measures, run inside the test process: it answers each
 /// "instrument.status.changed" event with an "instrumentstatus.kpi.updated" event, as the real services do, and
-/// serves <c>GET /kpi</c> on <see cref="Port"/>. Each scenario gets its own, on a free port and in its own vhost;
+/// serves <c>GET /kpi</c> and <c>POST /instrument-status</c> on <see cref="Port"/>. Each scenario gets its own, on a free port and in its own vhost;
 /// its Given says how it behaves.
 /// </summary>
 public sealed class ReferenceService : IAsyncDisposable
@@ -34,6 +34,7 @@ public sealed class ReferenceService : IAsyncDisposable
     private bool _failsEveryApiCall;
     private int _eventsToAnswer = int.MaxValue;
     private int _eventsAnswered;
+    private int _eventsStored;
 
     internal ReferenceService(string rabbitMqConnectionString, ITestOutputHelper output)
     {
@@ -121,17 +122,29 @@ public sealed class ReferenceService : IAsyncDisposable
             }
 
             var isKpi = context.Request.Url?.AbsolutePath == "/kpi";
-            context.Response.StatusCode = isKpi && _failsEveryApiCall ? 500 : 200;
+            var isWrite = context.Request.HttpMethod == "POST" && context.Request.Url?.AbsolutePath == "/instrument-status";
+            context.Response.StatusCode = isWrite ? 201 : isKpi && _failsEveryApiCall ? 500 : 200;
             context.Response.ContentType = "application/json";
             await using (var writer = new StreamWriter(context.Response.OutputStream))
             {
-                await writer.WriteAsync(context.Response.StatusCode == 200
-                    ? """{"deviceId":"E2E-DEVICE","currentStatus":"RUNNING"}"""
-                    : """{"error":"fake failure"}""");
+                var body = context.Response.StatusCode switch
+                {
+                    201 => StoredEvent(),
+                    200 => """{"deviceId":"E2E-DEVICE","currentStatus":"RUNNING"}""",
+                    _ => """{"error":"fake failure"}""",
+                };
+                await writer.WriteAsync(body);
             }
 
             context.Response.Close();
         }
+    }
+
+    /// <summary>The answer to <c>POST /instrument-status</c>: the next id, as if the event were stored.</summary>
+    private string StoredEvent()
+    {
+        var id = Interlocked.Increment(ref _eventsStored);
+        return $$"""{"id":{{id}}}""";
     }
 
     private static int FreePort()

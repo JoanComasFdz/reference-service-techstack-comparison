@@ -65,7 +65,7 @@ internal static class ProgressBar
     }
 
     private static Option<ScreenCommand> ForPhase(TestPhase phase) =>
-        phase is TestPhase.EventTest or TestPhase.ApiTest ? Hide : NoChange;
+        phase is TestPhase.EventTest or TestPhase.ApiTest or TestPhase.WriteApiTest ? Hide : NoChange;
 
     private static Option<ScreenCommand> Events(int received, int expected)
     {

@@ -189,6 +189,58 @@ async function startConsumer(channel: amqp.ConfirmChannel): Promise<void> {
   console.log(`Consumer started for queue: ${QUEUE_NAME}`);
 }
 
+// A non-empty string, as the write endpoint requires each data field to be
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+// POST /instrument-status: stores one instrument.status.changed event and answers its id
+async function storeInstrumentStatus(req: Request): Promise<Response> {
+  let event: InstrumentStatusChangedEvent;
+  try {
+    event = await req.json();
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid JSON" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const deviceId = event?.data?.deviceId;
+  const previousStatus = event?.data?.previousStatus;
+  const currentStatus = event?.data?.currentStatus;
+  if (!isNonEmptyString(deviceId) || !isNonEmptyString(previousStatus) || !isNonEmptyString(currentStatus)) {
+    return new Response(JSON.stringify({ error: "deviceId, previousStatus and currentStatus are required" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  try {
+    const savedStatus = await prisma.bunInstrumentStatus.create({
+      data: {
+        deviceId,
+        previousStatus,
+        currentStatus,
+        timestamp: new Date(),
+      },
+    });
+
+    console.log(`Saved instrument status to database with ID: ${savedStatus.id}`);
+
+    return new Response(JSON.stringify({ id: savedStatus.id }), {
+      status: 201,
+      headers: { "Content-Type": "application/json" },
+    });
+  } catch (error) {
+    console.error("Error storing instrument status:", error);
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+}
+
 // HTTP server
 async function startHttpServer(): Promise<void> {
   httpServer = Bun.serve({
@@ -219,6 +271,10 @@ async function startHttpServer(): Promise<void> {
             headers: { "Content-Type": "application/json" },
           });
         }
+      }
+
+      if (url.pathname === "/instrument-status" && req.method === "POST") {
+        return storeInstrumentStatus(req);
       }
 
       return new Response("Not Found", { status: 404 });

@@ -4,8 +4,10 @@ using PerformanceTester.ApiLoadTesting.ValueObjects;
 namespace PerformanceTester.ApiLoadTesting.K6;
 
 /// <summary>
-/// Writes the k6 script for one load test: <c>GET</c> the target URL in a loop, checking for <c>200</c>, and abort the
-/// test when a virtual user sees as many failed requests in a row as the limit (zero never aborts).
+/// Writes the k6 script for one load test: send the request in a loop, checking the answer, and abort the test when a
+/// virtual user sees as many failed requests in a row as the limit (zero never aborts). A read <c>GET</c>s the URL and
+/// expects <c>200</c>; a write <c>POST</c>s a new <c>instrument.status.changed</c> CloudEvent and expects <c>201</c>
+/// with the stored row's numeric <c>id</c>.
 /// </summary>
 internal static class K6Script
 {
@@ -16,17 +18,15 @@ internal static class K6Script
 
         let consecutiveFailures = 0;
         const maxConsecutiveFailures = {{MAX_CONSECUTIVE_FAILURES}};
+        const url = {{URL}};
 
         export let options = {
           duration: '{{DURATION}}',
           vus: {{VUS}},
         };
-
+        {{REQUEST}}
         export default function() {
-          let response = http.get({{URL}});
-          let success = check(response, {
-            'status is 200': (r) => r.status === 200,
-          });
+          let success = send();
 
           if (success) {
             consecutiveFailures = 0;
@@ -40,18 +40,88 @@ internal static class K6Script
 
         """;
 
+    private const string ReadRequest = """
+
+        function send() {
+          let response = http.get(url);
+          return check(response, {
+            'status is 200': (r) => r.status === 200,
+          });
+        }
+
+        """;
+
+    // The event has the shape the tester publishes to RabbitMQ: the services parse both with the same code. Its id is
+    // unique in the test (virtual user and iteration); device and transition cycle like the publisher's.
+    private const string WriteRequest = """
+
+        // Only 201 counts as a success in http_req_failed.
+        http.setResponseCallback(http.expectedStatuses(201));
+
+        const params = { headers: { 'Content-Type': 'application/json' } };
+        const transitions = [
+          ['IDLE', 'RUNNING'],
+          ['RUNNING', 'IDLE'],
+          ['IDLE', 'ERROR'],
+          ['ERROR', 'IDLE'],
+          ['RUNNING', 'ERROR'],
+          ['ERROR', 'RUNNING'],
+        ];
+
+        function statusChangedEvent() {
+          const iteration = exec.scenario.iterationInTest;
+          const transition = transitions[iteration % transitions.length];
+          const device = String(iteration % 999 + 1).padStart(3, '0');
+          const now = new Date().toISOString();
+          return JSON.stringify({
+            specversion: '1.0',
+            id: `${exec.vu.idInTest}-${exec.vu.iterationInScenario}`,
+            source: 'urn:uuid:dotnet-performance-tester',
+            type: 'instrument.status.changed',
+            time: now,
+            datacontenttype: 'application/json',
+            dataschema: 'https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json',
+            data: {
+              deviceId: `DEVICE-${device}`,
+              previousStatus: transition[0],
+              currentStatus: transition[1],
+              timestamp: now,
+            },
+          });
+        }
+
+        function hasId(response) {
+          try {
+            return Number.isInteger(response.json('id'));
+          } catch (e) {
+            return false;
+          }
+        }
+
+        function send() {
+          let response = http.post(url, statusChangedEvent(), params);
+          return check(response, {
+            'status is 201': (r) => r.status === 201,
+            'body has the id': (r) => hasId(r),
+          });
+        }
+
+        """;
+
     /// <summary>
     /// The script's text. The URL is written as a JSON string literal, so a quote in it can't break the script.
     /// </summary>
     public static string Render(
-        TargetUrl targetUrl,
+        LoadRequest request,
         LoadDuration duration,
         VirtualUsers virtualUsers,
         ConsecutiveFailureLimit failureLimit)
     {
-        var urlLiteral = JsonSerializer.Serialize(targetUrl.Value);
+        var urlLiteral = JsonSerializer.Serialize(request.Target.Value);
         var durationText = FormatDuration(duration);
+        var send = request.Match(read => ReadRequest, write => WriteRequest);
         return Template
+            .Replace("{{REQUEST}}", send)
             .Replace("{{URL}}", urlLiteral)
             .Replace("{{DURATION}}", durationText)
             .Replace("{{VUS}}", $"{virtualUsers}")

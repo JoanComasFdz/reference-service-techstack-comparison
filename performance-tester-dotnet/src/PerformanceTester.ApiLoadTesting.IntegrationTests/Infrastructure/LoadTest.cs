@@ -7,14 +7,14 @@ namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
 /// The arguments of one <see cref="ApiLoadTester.RunAsync"/> call, except the progress callback and the token.
 /// </summary>
 public sealed record LoadTest(
-    TargetUrl TargetUrl,
+    LoadRequest Request,
     LoadDuration Duration,
     VirtualUsers VirtualUsers,
     ConsecutiveFailureLimit FailureLimit,
     DirectoryInfo ScriptDirectory)
 {
     /// <summary>
-    /// A load test against <paramref name="server"/>, writing its script to the default directory.
+    /// A load test reading from <paramref name="server"/> (<c>GET</c>), writing its script to the default directory.
     /// </summary>
     public static LoadTest Against(TestHttpServer server, int seconds, int virtualUsers, int failureLimit = 3)
     {
@@ -23,8 +23,12 @@ public sealed record LoadTest(
         var duration = LoadDuration.Parse(time).OrThrow();
         var users = ValueObjects.VirtualUsers.Parse(virtualUsers).OrThrow();
         var limit = ConsecutiveFailureLimit.Parse(failureLimit).OrThrow();
-        return new LoadTest(targetUrl, duration, users, limit, ApiLoadTester.DefaultScriptDirectory);
+        var read = new LoadRequest.Read(targetUrl);
+        return new LoadTest(read, duration, users, limit, ApiLoadTester.DefaultScriptDirectory);
     }
+
+    /// <summary>The same load test, posting events to the server instead of reading from it.</summary>
+    public LoadTest Writing() => this with { Request = new LoadRequest.Write(Request.Target) };
 
     /// <summary>The same load test, writing its script to <paramref name="directory"/>.</summary>
     public LoadTest WritingScriptTo(DirectoryInfo directory) => this with { ScriptDirectory = directory };

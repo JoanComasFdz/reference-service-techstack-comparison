@@ -1,7 +1,7 @@
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
-/// The comparison's six tables: which columns each one shows, which of them are ranked and which way, and how its
+/// The comparison's seven tables: which columns each one shows, which of them are ranked and which way, and how its
 /// rows are sorted. <see cref="MarkdownTable"/> writes them.
 /// </summary>
 internal static class Tables
@@ -73,11 +73,36 @@ internal static class Tables
         new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
     ];
 
-    /// <summary>The API calls per second, highest average first.</summary>
+    /// <summary>The read API calls (<c>GET /kpi</c>) per second, highest average first.</summary>
     public static readonly Table Api = new(
         "### API Throughput (sorted by Avg - higher is better)",
         ApiColumns,
         runs => runs.OrderByDescending(run => run.Api.AvgRate),
+        ApiNotes);
+
+    private static readonly IReadOnlyList<Column> WriteApiColumns =
+    [
+        Process,
+        new Column.Ranked("Total Requests", run => run.Report.Results.Phase4WriteApi?.TotalRequests ?? 0, WholeNumber, Medals.HighestFirst),
+        new Column.Ranked("Errors", run => run.Report.Results.Phase4WriteApi?.ErrorCount ?? 0, WholeNumber, Medals.LowestFirst),
+        new Column.Ranked("Avg (calls/s)", run => run.WriteApi.AvgRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Peak (calls/s)", run => run.WriteApi.PeakRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Min (calls/s)*", run => run.WriteApi.MinRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Std Dev**", run => run.WriteApi.StdDevRate, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("CV%***", run => run.WriteApi.CvRate, OneDecimal, Medals.LowestFirst),
+        new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
+    ];
+
+    /// <summary>
+    /// The write API calls (<c>POST /instrument-status</c>) per second, highest average first. Only runs that have a
+    /// write test are in it.
+    /// </summary>
+    public static readonly Table WriteApi = new(
+        "### Write API Throughput (sorted by Avg - higher is better)",
+        WriteApiColumns,
+        runs => runs.OrderByDescending(run => run.WriteApi.AvgRate),
         ApiNotes);
 
     private static readonly IReadOnlyList<Column> CpuColumns =

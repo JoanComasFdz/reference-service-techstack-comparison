@@ -14,6 +14,8 @@ public partial record ReportFile
 
     public partial record ApiThroughput;
 
+    public partial record WriteApiThroughput;
+
     public partial record PostgresMetrics;
 
     public partial record RabbitMqMetrics;
@@ -33,6 +35,7 @@ public partial record ReportFile
         resourceMetrics => ".resource-metrics.json",
         eventsThroughput => ".events-throughput.json",
         apiThroughput => ".api-throughput.json",
+        writeApiThroughput => ".write-api-throughput.json",
         postgresMetrics => ".postgres-metrics.json",
         rabbitMqMetrics => ".rabbitmq-metrics.json",
         systemMetrics => ".system-metrics.json",
@@ -43,7 +46,7 @@ public partial record ReportFile
     /// <summary>Every file one test run writes.</summary>
     public static IReadOnlyList<ReportFile> OfATestRun { get; } =
     [
-        new Summary(), new ResourceMetrics(), new EventsThroughput(), new ApiThroughput(),
+        new Summary(), new ResourceMetrics(), new EventsThroughput(), new ApiThroughput(), new WriteApiThroughput(),
         new PostgresMetrics(), new RabbitMqMetrics(), new SystemMetrics(), new Chart()
     ];
 

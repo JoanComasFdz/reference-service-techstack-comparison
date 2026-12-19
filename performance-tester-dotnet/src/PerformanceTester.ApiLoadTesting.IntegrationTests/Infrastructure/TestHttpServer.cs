@@ -8,7 +8,7 @@ namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// Simple HTTP server for testing API load testing functionality.
-/// Returns "Hello World" for all requests by default.
+/// Returns "Hello World" for every GET, and 201 with a new <c>{"id": n}</c> for every POST, by default.
 /// Can be configured to return error responses for testing abort scenarios.
 /// Each test should use a different port to enable parallel execution.
 /// Uses Kestrel (ASP.NET Core) for reliable cross-platform HTTP serving.
@@ -27,7 +27,7 @@ public sealed class TestHttpServer : IDisposable
     /// Creates a test HTTP server that returns 200 OK for all requests.
     /// </summary>
     /// <param name="port">Port to listen on.</param>
-    public TestHttpServer(int port) : this(port, alwaysFail: false)
+    public TestHttpServer(int port) : this(port, alwaysFail: false, postsWithoutId: false)
     {
     }
 
@@ -36,7 +36,8 @@ public sealed class TestHttpServer : IDisposable
     /// </summary>
     /// <param name="port">Port to listen on.</param>
     /// <param name="alwaysFail">If true, returns 500 Internal Server Error for all requests.</param>
-    public TestHttpServer(int port, bool alwaysFail)
+    /// <param name="postsWithoutId">If true, answers a POST like a GET: 200 "Hello World", without an id.</param>
+    public TestHttpServer(int port, bool alwaysFail, bool postsWithoutId = false)
     {
         BaseUrl = $"http://localhost:{port}/";
 
@@ -56,7 +57,8 @@ public sealed class TestHttpServer : IDisposable
         if (alwaysFail)
         {
             // Return 500 Internal Server Error for all requests
-            app.MapGet("/{**catch-all}", (HttpContext context) =>
+            string[] methods = ["GET", "POST"];
+            app.MapMethods("/{**catch-all}", methods, (HttpContext context) =>
             {
                 context.Response.StatusCode = StatusCodes.Status500InternalServerError;
                 return Results.Text("Internal Server Error");
@@ -66,6 +68,8 @@ public sealed class TestHttpServer : IDisposable
         {
             // Handle all requests with "Hello World"
             app.MapGet("/{**catch-all}", () => "Hello World");
+            var lastId = 0;
+            app.MapPost("/{**catch-all}", () => postsWithoutId ? Results.Text("Hello World") : Stored(ref lastId));
         }
 
         _host = app;
@@ -75,6 +79,14 @@ public sealed class TestHttpServer : IDisposable
 
         // Give Kestrel an extra moment to fully bind and be ready for connections
         Thread.Sleep(500);
+    }
+
+    /// <summary>201 with the next id, as a reference service answers a stored event.</summary>
+    private static IResult Stored(ref int lastId)
+    {
+        var id = Interlocked.Increment(ref lastId);
+        var body = new { id };
+        return Results.Json(body, statusCode: StatusCodes.Status201Created);
     }
 
     public void Dispose()

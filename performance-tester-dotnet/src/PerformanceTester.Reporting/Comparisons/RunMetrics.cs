@@ -10,6 +10,7 @@ internal sealed record RunMetrics(
     TestReport Report,
     ThroughputSummary Events,
     ThroughputSummary Api,
+    ThroughputSummary WriteApi,
     double AverageCpu,
     double PeakCpu,
     double AverageMemory,

@@ -67,7 +67,12 @@ public sealed class TestReportContentTests
         var apiTestStart = Start.AddSeconds(11);
         var apiTestEnd = Start.AddSeconds(101);
         var apiTest = new ApiTestOutput(apiResult, apiTestStart, apiTestEnd);
-        return new RunResult(Guid.Empty, Start, processId, warmup, eventTest, apiTest);
+        var completed = new ApiLoadTestOutcome.Completed();
+        var writeApiResult = new ApiLoadTestResult(4500, apiDuration, 2, 6, 10, 18, 50, [], completed);
+        var writeApiTestStart = Start.AddSeconds(102);
+        var writeApiTestEnd = Start.AddSeconds(192);
+        var writeApiTest = new ApiTestOutput(writeApiResult, writeApiTestStart, writeApiTestEnd);
+        return new RunResult(Guid.Empty, Start, processId, warmup, eventTest, apiTest, writeApiTest);
     }
 
     private static TestReport Build(RunResult run, IReadOnlyCollection<ProcessMetrics> processMetrics, IReadOnlyCollection<DockerMetrics> rabbitMqMetrics)
@@ -104,14 +109,39 @@ public sealed class TestReportContentTests
     {
         var completed = new ApiLoadTestOutcome.Completed();
         var run = Run(completed, totalRequests: 9000, failedRequests: 0);
-        var expected = new PhaseTimestamps { Phase1Start = 5, Phase1End = 7, Phase2Start = 5, Phase2End = 10, Phase3Start = 11, Phase3End = 101 };
+        var expected = new PhaseTimestamps
+        {
+            Phase1Start = 5,
+            Phase1End = 7,
+            Phase2Start = 5,
+            Phase2End = 10,
+            Phase3Start = 11,
+            Phase3End = 101,
+            Phase4Start = 102,
+            Phase4End = 192,
+        };
 
         var report = Build(run, [], []);
         Assert.Equal(expected, report.PhaseTimestamps);
-        Assert.Equal(101, report.TotalRuntimeSeconds);
+        Assert.Equal(192, report.TotalRuntimeSeconds);
         Assert.Equal(200, report.Results.Phase2Consume.ThroughputEventsPerSec);
         Assert.Equal("90s", report.Configuration.ApiDuration);
         Assert.Equal("http://localhost:8094/kpi", report.Configuration.ApiEndpoint);
+        Assert.Equal("http://localhost:8094/instrument-status", report.Configuration.WriteApiEndpoint);
+    }
+
+    [Fact]
+    public void Build_ShouldReportTheWriteApiTestApartFromTheReadApiTest()
+    {
+        var completed = new ApiLoadTestOutcome.Completed();
+        var run = Run(completed, totalRequests: 9000, failedRequests: 0);
+
+        var report = Build(run, [], []);
+        var writeApi = Assert.IsType<ApiResults>(report.Results.Phase4WriteApi);
+        Assert.Equal(4500, writeApi.TotalRequests);
+        Assert.Equal(2, writeApi.ErrorCount);
+        Assert.Equal(50, writeApi.ThroughputCallsPerSec);
+        Assert.Equal(9000, report.Results.Phase3Api.TotalRequests);
     }
 
     [Fact]

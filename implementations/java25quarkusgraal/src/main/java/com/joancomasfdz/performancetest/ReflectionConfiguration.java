@@ -22,7 +22,8 @@ import com.joancomasfdz.java25.events.InstrumentStatusKpiUpdatedEvent;
 @RegisterForReflection(targets = {
     CloudEvent.class,
     InstrumentStatusChangedEvent.class,
-    InstrumentStatusKpiUpdatedEvent.class
+    InstrumentStatusKpiUpdatedEvent.class,
+    CreatedInstrumentStatus.class
 })
 public class ReflectionConfiguration {
 

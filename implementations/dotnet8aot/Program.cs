@@ -1,5 +1,6 @@
 using Npgsql;
 using Dotnet8ReferenceServiceAoT;
+using Dotnet8.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -68,6 +69,32 @@ app.MapGet("/kpi", async (IInstrumentStatusRepository repository) =>
 {
     var status = await repository.GetLatestAsync();
     return status != null ? Results.Ok(status) : Results.NotFound();
+});
+
+// Write endpoint: stores one instrument.status.changed event and answers its id
+app.MapPost("/instrument-status", async (InstrumentStatusChangedEvent statusChangedEvent, IInstrumentStatusRepository repository, ILogger<Program> logger) =>
+{
+    var deviceId = statusChangedEvent.GetDeviceId();
+    var previousStatus = statusChangedEvent.GetPreviousStatus();
+    var currentStatus = statusChangedEvent.GetCurrentStatus();
+    if (string.IsNullOrEmpty(deviceId) || string.IsNullOrEmpty(previousStatus) || string.IsNullOrEmpty(currentStatus))
+    {
+        return Results.BadRequest();
+    }
+
+    var instrumentStatus = new InstrumentStatus
+    {
+        DeviceId = deviceId,
+        PreviousStatus = previousStatus,
+        CurrentStatus = currentStatus,
+        Timestamp = DateTime.UtcNow
+    };
+
+    var id = await repository.AddAsync(instrumentStatus);
+
+    logger.LogInformation("Saved instrument status to database with ID: {Id}", id);
+
+    return Results.Json(new CreatedInstrumentStatus(id), AppJsonSerializerContext.Default.CreatedInstrumentStatus, statusCode: StatusCodes.Status201Created);
 });
 
 app.Run();

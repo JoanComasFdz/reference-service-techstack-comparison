@@ -42,11 +42,16 @@ internal static class TestOutput
     {
         var rows = ResultsTable.Rows(measured.Report);
         var heading = ConsoleLines.Heading("Test Results");
-        // The run still completes when the API test is aborted (its reports record the abort), but its API numbers
+        // The run still completes when an API test is aborted (its reports record the abort), but its API numbers
         // are partial.
-        IReadOnlyList<ConsoleLine> aborted = measured.Report.Results.Phase3Api.WasAborted
-            ? [ConsoleLines.Warning($"API load test aborted after {config.MaxConsecutiveApiFailures.Value} consecutive failed requests")]
+        var limit = config.MaxConsecutiveApiFailures.Value;
+        IReadOnlyList<ConsoleLine> readAborted = measured.Report.Results.Phase3Api.WasAborted
+            ? [ConsoleLines.Warning($"API load test aborted after {limit} consecutive failed requests")]
             : [];
+        IReadOnlyList<ConsoleLine> writeAborted = measured.Report.Results.Phase4WriteApi?.WasAborted == true
+            ? [ConsoleLines.Warning($"Write API load test aborted after {limit} consecutive failed requests")]
+            : [];
+        IReadOnlyList<ConsoleLine> aborted = [.. readAborted, .. writeAborted];
         var saved = ConsoleLines.Success($"Reports saved to: {config.ResultsFolder.Value}");
         IReadOnlyList<ConsoleLine> lines = [ConsoleLines.Blank, .. heading, .. rows, ConsoleLines.Blank, .. aborted, saved];
         return new CommandEnding(lines, ExitCode.Success);
