@@ -24,7 +24,9 @@ internal static class ReportFiles
     ];
 
     private const string TestDateFormat = "yyyy-MM-dd HH:mm:ss";
-    private const int ThroughputSamplingIntervalMs = 100;
+    // The intervals the producers aim for, written when a series has fewer than two samples to measure one from.
+    private const int EventsSamplingIntervalMs = 500;
+    private const int ApiSamplingIntervalMs = 1000;
     private const int ResourceSamplingIntervalMs = 500;
     private const string DefaultRabbitMqContainer = "performancetest-rabbitmq";
     private const string DefaultPostgresContainer = "performancetest-postgres";
@@ -177,6 +179,26 @@ internal static class ReportFiles
         };
     }
 
+    /// <summary>
+    /// The median time between consecutive samples, in whole milliseconds: what the series was really sampled at, which
+    /// can be slower than the producer aims for (the Windows host's system metrics take about 2.5 s a sample). With
+    /// fewer than two samples there is nothing to measure, so it is <paramref name="nominalMs"/>.
+    /// </summary>
+    private static int SamplingIntervalMs(IEnumerable<double> elapsedSeconds, int nominalMs)
+    {
+        var times = elapsedSeconds.Order().ToList();
+        var later = times.Skip(1);
+        var gaps = times.Zip(later, (first, second) => second - first).Order().ToList();
+        if (gaps.Count == 0)
+        {
+            return nominalMs;
+        }
+
+        var middle = gaps.Count / 2;
+        var median = gaps.Count % 2 == 1 ? gaps[middle] : (gaps[middle - 1] + gaps[middle]) / 2;
+        return (int)Math.Round(median * 1000, MidpointRounding.AwayFromZero);
+    }
+
     private static EventsThroughputReportJson EventsThroughput(TestReport report, string testDate)
     {
         var samples = report.EventsThroughputSamples;
@@ -192,10 +214,12 @@ internal static class ReportFiles
             TotalSamples = summary.TotalSamples,
             TotalEvents = summary.TotalCount,
         };
+        var elapsed = samples.Select(sample => sample.ElapsedSeconds);
+        var interval = SamplingIntervalMs(elapsed, EventsSamplingIntervalMs);
         return new EventsThroughputReportJson
         {
             TestDateFormatted = testDate,
-            SamplingIntervalMs = ThroughputSamplingIntervalMs,
+            SamplingIntervalMs = interval,
             Samples = samples.Select(EventSampleJson).ToList(),
             Summary = summaryJson,
         };
@@ -224,10 +248,12 @@ internal static class ReportFiles
             TotalSamples = summary.TotalSamples,
             TotalCalls = summary.TotalCount,
         };
+        var elapsed = samples.Select(sample => sample.ElapsedSeconds);
+        var interval = SamplingIntervalMs(elapsed, ApiSamplingIntervalMs);
         return new ApiThroughputReportJson
         {
             TestDateFormatted = testDate,
-            SamplingIntervalMs = ThroughputSamplingIntervalMs,
+            SamplingIntervalMs = interval,
             Samples = samples.Select(ApiSampleJson).ToList(),
             Summary = summaryJson,
         };
@@ -262,11 +288,13 @@ internal static class ReportFiles
             PeakMemoryRssMb = memory.Max,
             TotalSamples = samples.Count,
         };
+        var elapsed = samples.Select(sample => sample.ElapsedSeconds);
+        var interval = SamplingIntervalMs(elapsed, ResourceSamplingIntervalMs);
         return new ProcessResourceReportJson
         {
             TestDateFormatted = testDate,
             ProcessInfo = process,
-            SamplingIntervalMs = ResourceSamplingIntervalMs,
+            SamplingIntervalMs = interval,
             Samples = samples.Select(ProcessSampleJson).ToList(),
             Summary = summary,
         };
@@ -301,11 +329,13 @@ internal static class ReportFiles
             PeakMemoryPercent = memoryPercent.Max,
             TotalSamples = samples.Count,
         };
+        var elapsed = samples.Select(sample => sample.ElapsedSeconds);
+        var interval = SamplingIntervalMs(elapsed, ResourceSamplingIntervalMs);
         return new SystemMetricsReportJson
         {
             TestDateFormatted = testDate,
             CpuCount = report.System.Cpu.LogicalProcessors,
-            SamplingIntervalMs = ResourceSamplingIntervalMs,
+            SamplingIntervalMs = interval,
             Samples = samples.Select(SystemSampleJson).ToList(),
             Summary = summary,
             IsWsl2 = report.System.WslVersion == "WSL2",
