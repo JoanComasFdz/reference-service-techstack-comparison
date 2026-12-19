@@ -1,10 +1,8 @@
-using System.Data;
-using System.Text;
+using JoanComasFdz.AssertingThat;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 using PerformanceTester.IntegrationTesting.Logging;
-using RabbitMQ.Client;
+using PerformanceTester.IntegrationTesting.Tests.Infrastructure;
 
 namespace PerformanceTester.IntegrationTesting.Tests;
 
@@ -16,18 +14,8 @@ public class IntegrationTestBaseTests(Xunit.Abstractions.ITestOutputHelper outpu
     {
         // Arrange - already done by base class InitializeAsync
 
-        // Act - attempt to connect to PostgreSQL
-        using var connection = new NpgsqlConnection(System.PostgreSQL.ConnectionString);
-        await connection.OpenAsync();
-
-        var command = connection.CreateCommand();
-        command.CommandText = "SELECT 1";
-        var result = await command.ExecuteScalarAsync();
-
-        // Assert - connection successful and can query
-        Assert.NotNull(connection);
-        Assert.Equal(ConnectionState.Open, connection.State);
-        Assert.Equal(1, result);
+        // Act & Assert - a connection opens and answers a query
+        await Asserting.That(System.PostgreSQL).AnswersQueries();
     }
 
     [Fact]
@@ -35,30 +23,8 @@ public class IntegrationTestBaseTests(Xunit.Abstractions.ITestOutputHelper outpu
     {
         // Arrange - already done by base class
 
-        // Act - attempt to connect to RabbitMQ and publish/consume message
-        var factory = new ConnectionFactory
-        {
-            Uri = new Uri(System.RabbitMQ.ConnectionString)
-        };
-        using var connection = await factory.CreateConnectionAsync();
-        using var channel = await connection.CreateChannelAsync();
-
-        var queueName = "test-queue-verification";
-        await channel.QueueDeclareAsync(queue: queueName, durable: false, exclusive: true, autoDelete: true, arguments: null);
-
-        var message = "test-message";
-        var body = Encoding.UTF8.GetBytes(message);
-        await channel.BasicPublishAsync(exchange: "", routingKey: queueName, body: body);
-
-        var result = await channel.BasicGetAsync(queueName, autoAck: true);
-
-        // Assert - connection successful and can publish/consume
-        Assert.NotNull(connection);
-        Assert.True(connection.IsOpen);
-        Assert.NotNull(result);
-        var receivedBytes = result.Body.ToArray();
-        var received = Encoding.UTF8.GetString(receivedBytes);
-        Assert.Equal(message, received);
+        // Act & Assert - a message published to a queue can be read back
+        await Asserting.That(System.RabbitMQ).RoundTripsAMessageThrough("test-queue-verification");
     }
 
     [Fact]
@@ -85,11 +51,10 @@ public class IntegrationTestBaseTests(Xunit.Abstractions.ITestOutputHelper outpu
         services.AddLogging(builder => builder.AddXunitOutput(Output));
         var provider = services.BuildServiceProvider();
 
-        // Act
+        // Act - resolving the logger throws when logging isn't configured
         var logger = provider.GetRequiredService<ILogger<IntegrationTestBaseTests>>();
 
         // Assert
-        Assert.NotNull(logger);
         logger.LogInformation("✓ Logging infrastructure configured successfully");
     }
 
@@ -99,8 +64,7 @@ public class IntegrationTestBaseTests(Xunit.Abstractions.ITestOutputHelper outpu
         // Arrange/Act - base class already called InitializeAsync
 
         // Assert - containers are started (connection strings populated)
-        Assert.NotEmpty(System.PostgreSQL.ConnectionString);
-        Assert.NotEmpty(System.RabbitMQ.ConnectionString);
+        Asserting.That(System).HasStartedTheContainers();
     }
 
     [Fact]
@@ -108,51 +72,21 @@ public class IntegrationTestBaseTests(Xunit.Abstractions.ITestOutputHelper outpu
     {
         // Arrange - containers started with health checks in InitializeAsync
 
-        // Act - immediate connection attempts should succeed
-        using var pgConnection = new NpgsqlConnection(
-            System.PostgreSQL.ConnectionString);
-        await pgConnection.OpenAsync();
-
-        var factory = new ConnectionFactory
-        {
-            Uri = new Uri(System.RabbitMQ.ConnectionString)
-        };
-        using var rmqConnection = await factory.CreateConnectionAsync();
-
-        // Assert - connections succeed without retry logic
-        Assert.Equal(ConnectionState.Open, pgConnection.State);
-        Assert.True(rmqConnection.IsOpen);
+        // Act & Assert - immediate connection attempts succeed, without retry logic
+        await Asserting.That(System.PostgreSQL).AnswersQueries();
+        await Asserting.That(System.RabbitMQ).AcceptsConnections();
     }
 
     [Fact]
     public void ContainerManager_IsSingleton_AcrossMultipleCalls()
     {
-        // Act
-        var instance1 = ContainerManager.Instance;
-        var instance2 = ContainerManager.Instance;
-
-        // Assert
-        Assert.Same(instance1, instance2);
+        Asserting.That(ContainerManager.Instance).IsTheOnlyInstance();
     }
 
     [Fact]
     public async Task EnsureStartedAsync_IsIdempotent_WhenCalledMultipleTimes()
     {
-        // Arrange
-        var manager = ContainerManager.Instance;
-
-        // Act - call multiple times (should show "reusing" message on 2nd and 3rd calls)
-        await manager.EnsureStartedAsync(Output);
-        var connectionString1 = System.PostgreSQL.ConnectionString;
-
-        await manager.EnsureStartedAsync(Output);
-        var connectionString2 = System.PostgreSQL.ConnectionString;
-
-        await manager.EnsureStartedAsync(Output);
-        var connectionString3 = System.PostgreSQL.ConnectionString;
-
-        // Assert - same connection strings (containers not restarted)
-        Assert.Equal(connectionString1, connectionString2);
-        Assert.Equal(connectionString2, connectionString3);
+        // Act & Assert - the 2nd and 3rd calls reuse the containers
+        await Asserting.That(ContainerManager.Instance).StartsIdempotently(Output);
     }
 }
