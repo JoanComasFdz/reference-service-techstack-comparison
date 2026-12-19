@@ -125,7 +125,7 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
         {
             try
             {
-                var response = await httpClient.GetAsync(healthUrl);
+                using var response = await httpClient.GetAsync(healthUrl);
 
                 if (response.IsSuccessStatusCode)
                 {

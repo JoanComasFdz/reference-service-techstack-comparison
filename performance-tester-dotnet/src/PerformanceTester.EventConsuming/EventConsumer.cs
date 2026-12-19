@@ -388,8 +388,7 @@ public sealed class EventConsumer : BackgroundService
         }
         finally
         {
-            await open.Channel.DisposeAsync();
-            await open.Connection.DisposeAsync();
+            await open.DisposeAsync();
         }
 
         _logger.LogInformation("✓ EventConsumer disconnected: {Count} throughput samples", _samples.Count);

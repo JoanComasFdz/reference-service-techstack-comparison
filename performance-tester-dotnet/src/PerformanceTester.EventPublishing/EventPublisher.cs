@@ -248,8 +248,7 @@ public sealed class EventPublisher
         }
         finally
         {
-            await open.Channel.DisposeAsync();
-            await open.Connection.DisposeAsync();
+            await open.DisposeAsync();
         }
     }
 
