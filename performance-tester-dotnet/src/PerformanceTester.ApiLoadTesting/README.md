@@ -1,6 +1,6 @@
 # PerformanceTester.ApiLoadTesting
 
-Loads the service's `GET /kpi` endpoint with [k6](https://grafana.com/docs/k6/latest/) for a set duration, and measures how many requests were made, how many failed, how long they took and how fast they went.
+Loads the service's API with [k6](https://grafana.com/docs/k6/latest/) for a set duration, and measures how many requests were made, how many failed, how long they took and how fast they went.
 
 <a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/ApiLoadTesting/"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
@@ -16,7 +16,8 @@ builder.Services.AddApiLoadTesting();
 var tester = host.Services.GetRequiredService<ApiLoadTester>();
 
 var run = await tester.RunAsync(
-    targetUrl,                              // TargetUrl.Parse("http://localhost:8094/kpi")
+    request,                                // new LoadRequest.Read(TargetUrl.Parse("http://localhost:8094/kpi"))
+                                            // or new LoadRequest.Write(… "/instrument-status")
     duration,                               // LoadDuration.Parse(TimeSpan.FromSeconds(30))
     virtualUsers,                           // VirtualUsers.Parse(1)
     failureLimit,                           // ConsecutiveFailureLimit.Parse(3); 0 never aborts
@@ -34,7 +35,7 @@ k6 must be installed: on the `PATH`, in `~/.local/bin` or in `/usr/local/bin` (`
 
 A forward-only railway: find k6 (`k6 version`) → write the script → run `k6 run --out json=- script.js` → interpret the exit code → summarise. Any step that fails ends the run with its reason.
 
-- **The script** (`K6Script`): each virtual user calls the URL in a loop and checks for `200`. After as many failed requests in a row as the limit, it calls `exec.test.abort`, and k6 exits with code 108.
+- **The script** (`K6Script`): each virtual user sends the request in a loop and checks the answer. A `Read` `GET`s the URL and expects `200`. A `Write` `POST`s a new `instrument.status.changed` CloudEvent, in the shape the tester publishes to RabbitMQ (an id unique in the test, devices and transitions cycling like the publisher's), and expects `201` with a numeric `id` in the body; only `201` counts as a success in `http_req_failed`. After as many failed requests in a row as the limit, it calls `exec.test.abort`, and k6 exits with code 108.
 - **Reading k6's output** (`OutputReader`): k6 writes one JSON line per measurement, about a dozen per request. Each line goes through `OutputReader.Decide`, which keeps the four metrics the summary needs (`http_reqs`, `http_req_duration`, `http_req_failed`, `vus`), counts the requests and failures, and reports progress at most every 500 ms.
 - **The exit code** (`K6Exit`): `0` completed, `108` aborted (the reason is read from k6's error output), anything else is a failure with the end of k6's error output.
 - **The summary** (`LoadTestSummary`): request counts; average, 95th and 99th percentile response times (nearest rank); requests per second over the run; and a throughput sample each time k6 counts its virtual users (once a second), whose rate is the requests since the previous sample over the time between them.
@@ -50,6 +51,7 @@ k6's usage report to Grafana is turned off (`K6_NO_USAGE_REPORT`). Its error out
 | Path | Role |
 |---|---|
 | `ApiLoadTester.cs` | Shell: finds k6, writes the script, runs k6 and reads its output line by line through `OutputReader.Decide`, carries out the actions, kills k6 when the run ends early. |
+| `LoadRequest.cs` | Public data: what to send (union: `Read` or `Write`, each with its URL). |
 | `ApiLoadTestResult.cs`, `ApiThroughputSample.cs`, `ApiLoadTestOutcome.cs`, `ApiLoadTesterProgress.cs` | Public data: the result, its samples, how the run ended (union), and the progress events (union). |
 | `ServiceCollectionExtensions.cs` | `AddApiLoadTesting()`: registers `ApiLoadTester` as a singleton. |
 | `K6/` | Pure: `K6Script` (the script), `K6Output` (a JSON line into a `K6Point` or a `ParseLineError`), `K6Exit` (the exit code and the abort reason). `K6Point` and `ParseLineError` are unions. |

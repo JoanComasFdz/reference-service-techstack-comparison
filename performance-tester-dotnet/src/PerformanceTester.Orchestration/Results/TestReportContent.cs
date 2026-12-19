@@ -49,6 +49,7 @@ internal static class TestReportContent
             Results = results,
             EventsThroughputSamples = throughputSamples.Select(sample => EventSample(sample, start)).ToList(),
             ApiThroughputSamples = run.ApiTest.Result.ThroughputSamples.Select(sample => ApiSample(sample, start)).ToList(),
+            WriteApiThroughputSamples = run.WriteApiTest.Result.ThroughputSamples.Select(sample => ApiSample(sample, start)).ToList(),
             ProcessResourceSamples = processMetrics.Select(metrics => ProcessSample(metrics, start)).ToList(),
             SystemResourceSamples = systemMetrics.Select(metrics => SystemSample(metrics, start)).ToList(),
             RabbitMqResourceSamples = rabbitMqMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
@@ -78,8 +79,8 @@ internal static class TestReportContent
     public static double Percentage(int part, int total) => total > 0 ? part * 100.0 / total : 0;
 
     /// <summary>
-    /// When the publisher (phase 1), the consumer (phase 2) and the API test (phase 3) ran, in seconds since the run
-    /// started. Publishing and consuming start together; publishing ends after its own duration.
+    /// When the publisher (phase 1), the consumer (phase 2), the API test (phase 3) and the write API test (phase 4) ran,
+    /// in seconds since the run started. Publishing and consuming start together; publishing ends after its own duration.
     /// </summary>
     private static PhaseTimestamps PhaseTimestampsOf(RunResult run)
     {
@@ -93,6 +94,8 @@ internal static class TestReportContent
             Phase2End = (run.EventTest.End - start).TotalSeconds,
             Phase3Start = (run.ApiTest.Start - start).TotalSeconds,
             Phase3End = (run.ApiTest.End - start).TotalSeconds,
+            Phase4Start = (run.WriteApiTest.Start - start).TotalSeconds,
+            Phase4End = (run.WriteApiTest.End - start).TotalSeconds,
         };
     }
 
@@ -119,6 +122,7 @@ internal static class TestReportContent
             RabbitmqExchange = Exchange,
             ConsumerQueue = EventConsumer.DefaultQueueName,
             ApiEndpoint = config.ApiUrl.Value,
+            WriteApiEndpoint = config.WriteApiUrl.Value,
             PublishEventType = EventPublisher.EventType,
             ConsumeEventType = EventConsumer.EventType,
         };
@@ -138,11 +142,13 @@ internal static class TestReportContent
             ThroughputEventsPerSec = config.EventCount.Value / consumeDuration.TotalSeconds,
         };
         var api = ApiResultsOf(run.ApiTest.Result);
+        var writeApi = ApiResultsOf(run.WriteApiTest.Result);
         return new TestResults
         {
             Phase1Publish = publish,
             Phase2Consume = consume,
             Phase3Api = api,
+            Phase4WriteApi = writeApi,
         };
     }
 

@@ -36,4 +36,14 @@ public sealed record PhaseTimestamps
     /// Phase 3 (API load test) end time.
     /// </summary>
     public required double Phase3End { get; init; }
+
+    /// <summary>
+    /// Phase 4 (write API load test) start time. Null in a report from before the write test existed.
+    /// </summary>
+    public double? Phase4Start { get; init; }
+
+    /// <summary>
+    /// Phase 4 (write API load test) end time. Null in a report from before the write test existed.
+    /// </summary>
+    public double? Phase4End { get; init; }
 }

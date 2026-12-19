@@ -1,6 +1,6 @@
 # PerformanceTester.Reporting
 
-Turns a test run into files: the JSON report (a main file and six series of samples), the PNG chart, and a Markdown comparison of several runs. It also detects the machine the test ran on.
+Turns a test run into files: the JSON report (a main file and seven series of samples), the PNG chart, and a Markdown comparison of several runs. It also detects the machine the test ran on.
 
 <a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/Reporting/"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
@@ -26,23 +26,23 @@ Orchestration builds the `TestReport` (`TestReportContent.Build`) from what the 
 
 ## The report files
 
-`ReportFiles.Write` (pure) turns a `TestReport` into seven files named `test-report-{yyyyMMdd_HHmmss}-{service}`:
+`ReportFiles.Write` (pure) turns a `TestReport` into eight files named `test-report-{yyyyMMdd_HHmmss}-{service}`:
 
 | File | Holds |
 |---|---|
 | `….json` | The run: date, runtime, machine, phase timestamps, service, configuration, results. |
-| `….events-throughput.json`, `….api-throughput.json` | Throughput samples, with average, peak, minimum (zeros left out), standard deviation, coefficient of variation and average response time. |
+| `….events-throughput.json`, `….api-throughput.json`, `….write-api-throughput.json` | Throughput samples (events consumed, `GET /kpi` calls, `POST /instrument-status` calls), with average, peak, minimum (zeros left out), standard deviation, coefficient of variation and average response time. |
 | `….resource-metrics.json` | The service's CPU, memory and threads. |
 | `….system-metrics.json` | The machine's CPU and memory, its processor count, and whether it is WSL2. |
 | `….rabbitmq-metrics.json`, `….postgres-metrics.json` | The containers' CPU and memory, with their name and short ID. |
 
-The format matches the original Python tester's: snake_case names, two-space indentation, values rounded half to even (2 or 3 decimals), the main date as `yyyy-MM-dd HH:mm:ss`, and sample times as `yyyy-MM-ddTHH:mm:ss.ffffff` without a time zone. `sampling_interval_ms` is measured: the median time between a series' samples, in whole milliseconds (the interval the producer aims for when there are fewer than two samples). It shows when sampling ran slower than intended, like the Windows host's system metrics at about 2.5 s a sample. Dates are written the same way in every culture. The service's name is made safe for a file name (`ReportFileName`). `ReportFiles.Read` reads a report back from its main file and its supplementary files (the throughput, process and system files are required; a missing container file means no container samples); `TestReportLoader` gives it the files' text. A report read back has its text cleaned (`ReportText.Clean`: each run of control characters becomes a space), so a file someone edited can't put a line break in a name.
+The format matches the original Python tester's: snake_case names, two-space indentation, values rounded half to even (2 or 3 decimals), the main date as `yyyy-MM-dd HH:mm:ss`, and sample times as `yyyy-MM-ddTHH:mm:ss.ffffff` without a time zone. `sampling_interval_ms` is measured: the median time between a series' samples, in whole milliseconds (the interval the producer aims for when there are fewer than two samples). It shows when sampling ran slower than intended, like the Windows host's system metrics at about 2.5 s a sample. Dates are written the same way in every culture. The service's name is made safe for a file name (`ReportFileName`). `ReportFiles.Read` reads a report back from its main file and its supplementary files (the events and API throughput, process and system files are required; a missing container file means no container samples, and a missing write API file, as in reports from before the write test, means no write test: `Phase4WriteApi` and the phase 4 timestamps are null); `TestReportLoader` gives it the files' text. A report read back has its text cleaned (`ReportText.Clean`: each run of control characters becomes a space), so a file someone edited can't put a line break in a name.
 
 ## The chart
 
 `ChartGenerator` draws the chart from the `TestReport`'s samples, in memory; it doesn't read the report's files. A report read back with `TestReportLoader` draws the same chart, so there is one path whether the report was just measured or comes from old results.
 
-- **`ChartContent.Build`** (pure) decides what the chart shows. That's the title, and five stacked panels: throughput (events and API calls per second), then CPU (left axis) and RAM (right axis) for the service, RabbitMQ, PostgreSQL and the machine. Each series has its legend (`Legends`: average, minimum, maximum, mode, and for throughput the standard deviation and coefficient of variation) and a dashed average line. There are also dotted lines where consuming and the API test start and end, with a label for each. A series without a sample is left out; a resource panel keeps its two axes.
+- **`ChartContent.Build`** (pure) decides what the chart shows. That's the title, and five stacked panels: throughput (events, API calls and write API calls per second), then CPU (left axis) and RAM (right axis) for the service, RabbitMQ, PostgreSQL and the machine. Each series has its legend (`Legends`: average, minimum, maximum, mode, and for throughput the standard deviation and coefficient of variation) and a dashed average line. There are also dotted lines where consuming, the API test and the write API test start and end, with a label for each. A series without a sample is left out; a resource panel keeps its two axes.
 - **`PanelDrawing.Draw`** draws that content on new ScottPlot plots, and **`ChartImage.Encode`** stacks them into one PNG, 2400 px wide, in memory.
 - **`ChartGenerator`** writes the PNG as `{report base name}.chart.png` and returns its path, or a failure when it can't be written.
 
@@ -51,10 +51,10 @@ The format matches the original Python tester's: snake_case names, two-space ind
 `ComparisonReportGenerator` writes the Markdown comparison of several reports to their folder, as `test-report-{latest run's yyyyMMdd_HHmmss}-summary.md`. The CLI's `compare` command reads the reports with `TestReportLoader` first. The format is the original Python tester's (`compare_test_results.py`):
 
 - The header, then **Test Environment**: the first report's machine (CPU, cores, memory, platform, drives; under WSL the Windows host's drives), the .NET version, when the first run started and the last one ended (its start plus its runtime), and the time between them. Every time in the comparison and in a chart's title is UTC, and says so.
-- **Six tables** ranking the runs: the runs (by runtime), event and API throughput (average, peak, minimum without zeros, standard deviation, CV%, and for the API the total requests and the average, p95 and p99 response times k6 measured, which the main report records in `results.phase3_api`; a report written before they were recorded shows N/A, with no medal), the service's CPU and memory, and the machine's CPU and memory. Each ranked column awards 🥇🥈🥉 to its three best distinct values (within 0.001), highest or lowest first as the column says; ties share a medal.
-- **Performance Highlights**: the best run on six measures; a tie goes to the run that comes first.
+- **Six or seven tables** ranking the runs: the runs (by runtime), event, API and write API throughput (average, peak, minimum without zeros, standard deviation, CV%, and for the APIs the total requests and the average, p95 and p99 response times k6 measured, which the main report records in `results.phase3_api` and `results.phase4_write_api`, plus the errors for the write API; a report written before the response times were recorded shows N/A, with no medal; the write API table lists only the runs that have a write test, and is left out when none has), the service's CPU and memory, and the machine's CPU and memory. Each ranked column awards 🥇🥈🥉 to its three best distinct values (within 0.001), highest or lowest first as the column says; ties share a medal.
+- **Performance Highlights**: the best run on six measures, and on write API throughput when a run has a write test; a tie goes to the run that comes first.
 
-It is pure apart from the write: `Metrics.Measure` turns each report into a `RunMetrics`; `Tables` holds the six tables as data (`Table`, `Column`: plain or ranked) and `MarkdownTable.Lines` writes any of them, with `Medals` deciding each podium; `TestEnvironment` and `Highlights` write their sections; `ComparisonMarkdown.Lines` puts them together, given the time and the .NET version the shell reads. It returns `Line`s: a `Line` holds no line break. The text in a report is cleaned where it enters (`ServiceName` when the service is measured, the loader when a file is read back), so a break there is a bug and throws. Numbers and dates are written the same way in every culture. The lines end with the platform's line break.
+It is pure apart from the write: `Metrics.Measure` turns each report into a `RunMetrics`; `Tables` holds the seven tables as data (`Table`, `Column`: plain or ranked) and `MarkdownTable.Lines` writes any of them, with `Medals` deciding each podium; `TestEnvironment` and `Highlights` write their sections; `ComparisonMarkdown.Lines` puts them together, given the time and the .NET version the shell reads. It returns `Line`s: a `Line` holds no line break. The text in a report is cleaned where it enters (`ServiceName` when the service is measured, the loader when a file is read back), so a break there is a bug and throws. Numbers and dates are written the same way in every culture. The lines end with the platform's line break.
 
 ## The system information
 

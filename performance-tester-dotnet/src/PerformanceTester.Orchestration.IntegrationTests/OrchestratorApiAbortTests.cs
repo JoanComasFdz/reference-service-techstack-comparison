@@ -176,4 +176,58 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
             await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
         }
     }
+
+    /// <summary>
+    /// Verifies that after the read API test, the write API test posts events to /instrument-status and is reported
+    /// apart from the read test.
+    /// </summary>
+    [Fact]
+    public async Task RunTestAsync_WhenTheServiceStoresEvents_ShouldReportTheWriteApiTestApart()
+    {
+        // Arrange
+        System.ConfigurableReferenceService.ConfigureHttpResponse(statusCode: 200);
+        System.ConfigurableReferenceService.ConfigurePublication(
+            eventCount: 1,
+            warmupEventCount: 1);
+
+        var apiDuration = TimeSpan.FromSeconds(3);
+        var config = new TestConfigurationBuilder()
+            .WithEventCount(1)
+            .WithWarmupEventCount(1)
+            .WithWarmupApiCallCount(3)
+            .WithApiDuration(apiDuration)
+            .WithServicePort(9994)
+            .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
+            .Build();
+
+        try
+        {
+            await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: config.ServicePort.Value);
+            await System.WaitForServiceHealthyAsync(port: config.ServicePort.Value, timeout: TimeSpan.FromSeconds(10));
+
+            // Act
+            var progress = new ProgressRecorder<TestRunProgress>();
+            var result = await System.Orchestration.RunTestAsync(config, progress: progress.Report);
+            Assert.True(result.IsSuccess, $"Expected success but got failure: {(result.IsFailure ? result.FailureError.Message : "")}");
+            var report = result.SuccessValue;
+
+            // Assert
+            var writeApi = Assert.IsType<Reporting.ApiResults>(report.Results.Phase4WriteApi);
+            Assert.True(writeApi.TotalRequests > 0, "Expected the write API test to make requests");
+            Assert.Equal(0, writeApi.ErrorCount);
+            Assert.False(writeApi.WasAborted);
+            Assert.NotEmpty(report.WriteApiThroughputSamples);
+            Assert.Equal($"http://localhost:{config.ServicePort.Value}/instrument-status", report.Configuration.WriteApiEndpoint);
+            Asserting.That(progress).ReportedPhasesInOrder(
+                (TestPhase.ApiTest, PhaseEvent.Completed),
+                (TestPhase.WriteApiTest, PhaseEvent.Started),
+                (TestPhase.WriteApiTest, PhaseEvent.Completed),
+                (TestPhase.Teardown, PhaseEvent.Started));
+        }
+        finally
+        {
+            await System.ConfigurableReferenceService.DisconnectAsync();
+            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+        }
+    }
 }

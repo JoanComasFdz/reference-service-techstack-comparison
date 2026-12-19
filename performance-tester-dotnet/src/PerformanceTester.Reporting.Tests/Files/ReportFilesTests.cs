@@ -14,7 +14,7 @@ public sealed class ReportFilesTests
             suffix => files.Single(file => file.Name.EndsWith($".{suffix}.json", StringComparison.Ordinal)).Json);
 
     [Fact]
-    public void Write_ShouldNameTheSevenFilesAfterTheDateAndTheService()
+    public void Write_ShouldNameTheEightFilesAfterTheDateAndTheService()
     {
         var report = Reports.WithSamples();
         string[] expected =
@@ -26,6 +26,7 @@ public sealed class ReportFilesTests
             "test-report-20261217_090507-go-referenceservice.system-metrics.json",
             "test-report-20261217_090507-go-referenceservice.rabbitmq-metrics.json",
             "test-report-20261217_090507-go-referenceservice.postgres-metrics.json",
+            "test-report-20261217_090507-go-referenceservice.write-api-throughput.json",
         ];
 
         var files = ReportFiles.Write(report);
@@ -191,6 +192,45 @@ public sealed class ReportFilesTests
         Assert.Equal(container, loaded.RabbitMqContainerInfo);
         var memory = loaded.RabbitMqResourceSamples.Select(container => container.MemoryMb);
         Assert.Equal(expectedMemory, memory);
+    }
+
+    [Fact]
+    public void Read_ShouldReadBackTheWriteApiTest()
+    {
+        var withSamples = Reports.WithSamples();
+        var writeApi = withSamples.Results.Phase3Api with { TotalRequests = 600, ThroughputCallsPerSec = 300.004 };
+        var results = withSamples.Results with { Phase4WriteApi = writeApi };
+        var phases = withSamples.PhaseTimestamps with { Phase4Start = 42.00049, Phase4End = 72.5 };
+        var at = withSamples.TestDate.AddSeconds(43);
+        IReadOnlyList<ThroughputMetricSample> samples = [new ThroughputMetricSample { Timestamp = at, ElapsedSeconds = 43, Rate = 300, CumulativeCount = 300 }];
+        var report = withSamples with { Results = results, PhaseTimestamps = phases, WriteApiThroughputSamples = samples };
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+        double[] expectedRates = [300.0];
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
+        var loadedWriteApi = Assert.IsType<ApiResults>(loaded.Results.Phase4WriteApi);
+        Assert.Equal(600, loadedWriteApi.TotalRequests);
+        Assert.Equal(300, loadedWriteApi.ThroughputCallsPerSec);
+        Assert.Equal(42, loaded.PhaseTimestamps.Phase4Start);
+        var rates = loaded.WriteApiThroughputSamples.Select(sample => sample.Rate);
+        Assert.Equal(expectedRates, rates);
+    }
+
+    [Fact]
+    public void Read_WhenTheReportIsFromBeforeTheWriteTest_ShouldHaveNoWriteApiTest()
+    {
+        var report = Reports.WithSamples();
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+        supplementary.Remove("write-api-throughput");
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
+        Assert.Null(loaded.Results.Phase4WriteApi);
+        Assert.Null(loaded.PhaseTimestamps.Phase4Start);
+        Assert.Empty(loaded.WriteApiThroughputSamples);
     }
 
     [Fact]

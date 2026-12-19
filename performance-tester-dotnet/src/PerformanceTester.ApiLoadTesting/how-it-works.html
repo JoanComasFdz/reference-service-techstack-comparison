@@ -208,8 +208,9 @@
 
 <h1>How ApiLoadTesting works</h1>
 <p class="lede">
-  After the event test, <code>ApiLoadTester</code> loads the service's <code>GET /kpi</code> endpoint with <a href="https://grafana.com/docs/k6/latest/" target="_blank" rel="noopener">k6</a>: virtual
-  users call it in a loop for a set duration. The result says how many requests were made, how many failed, how long
+  After the event test, <code>ApiLoadTester</code> loads the service's API with <a href="https://grafana.com/docs/k6/latest/" target="_blank" rel="noopener">k6</a>, twice: virtual
+  users read <code>GET /kpi</code> in a loop for a set duration (<code>LoadRequest.Read</code>), then post events to
+  <code>POST /instrument-status</code> for the same duration (<code>LoadRequest.Write</code>). The result says how many requests were made, how many failed, how long
   they took and how fast they went. This page shows a run step by step, how k6's output is read while it runs, the
   script, the summary and k6's exit codes. The animations are simulations written in this page; they do not run k6 or
   the real code.
@@ -408,13 +409,17 @@
 <!-- ============================================================ -->
 <h2>4. The script</h2>
 <p>
-  <code>K6Script.Render</code> fills a template. Each virtual user calls the URL in a loop and checks for
-  <code>200</code>; after as many failed requests in a row as the limit, it calls <code>exec.test.abort</code>, and k6
+  <code>K6Script.Render</code> fills a template. Each virtual user sends the request in a loop and checks the answer: a
+  read <code>GET</code>s the URL and expects <code>200</code>; a write <code>POST</code>s a new
+  <code>instrument.status.changed</code> CloudEvent, in the shape the tester publishes to RabbitMQ, and expects
+  <code>201</code> with a numeric <code>id</code> (only <code>201</code> counts as a success in
+  <code>http_req_failed</code>). After as many failed requests in a row as the limit, it calls <code>exec.test.abort</code>, and k6
   exits with code 108. A limit of 0 never aborts. The URL is written as a JSON string, so a quote in it can't break the
   script. The duration is whole seconds, or milliseconds when it isn't a whole number of seconds.
 </p>
 <div class="panel">
   <div class="form">
+    <label for="sc-kind">Request</label><select id="sc-kind"><option value="read">Read (GET /kpi)</option><option value="write">Write (POST /instrument-status)</option></select>
     <label for="sc-url">Target URL</label><input type="text" id="sc-url" value="http://localhost:8094/kpi">
     <label for="sc-ms">Duration (ms)</label><input type="number" id="sc-ms" value="90000" min="1" step="500">
     <label for="sc-vus">Virtual users</label><input type="number" id="sc-vus" value="1" min="1">
@@ -500,6 +505,7 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>ApiLoadTester.cs</code></td><td><span class="pill shell">shell</span></td><td>The run: finds k6, writes the script, runs k6 and reads its output through <code>OutputReader.Decide</code>, carries out the actions, kills k6 when the run ends early.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddApiLoadTesting</code>: registers <code>ApiLoadTester</code> as a singleton.</td></tr>
+  <tr><td><code>LoadRequest.cs</code></td><td><span class="pill data">data</span></td><td>What to send (union): <code>Read</code> or <code>Write</code>, each with its URL.</td></tr>
   <tr><td><code>K6/K6Script.cs</code></td><td><span class="pill pure">pure</span></td><td>The script's text, and the duration as k6 reads it.</td></tr>
   <tr><td><code>K6/K6Output.cs</code></td><td><span class="pill pure">pure</span></td><td><code>ParseLine</code>: a JSON line into a <code>K6Point</code>, or why it was skipped.</td></tr>
   <tr><td><code>K6/K6Exit.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Interpret</code>: the exit code into an outcome or a failure; <code>AbortReason</code>.</td></tr>
@@ -573,24 +579,50 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
     return JSON.stringify(text).replace(/'/g, "\\u0027").replace(/&/g, "\\u0026").replace(/</g, "\\u003C")
       .replace(/>/g, "\\u003E").replace(/\+/g, "\\u002B");
   }
-  function renderScript(url, ms, vus, limit) {
+  const READ_REQUEST = `
+function send() {
+  let response = http.get(url);
+  return check(response, {
+    'status is 200': (r) => r.status === 200,
+  });
+}
+`;
+  const WRITE_REQUEST = `
+// Only 201 counts as a success in http_req_failed.
+http.setResponseCallback(http.expectedStatuses(201));
+
+const params = { headers: { 'Content-Type': 'application/json' } };
+const transitions = [ ['IDLE', 'RUNNING'], ['RUNNING', 'IDLE'], … ];
+
+function statusChangedEvent() {
+  // an instrument.status.changed CloudEvent: id \${vu}-\${iteration},
+  // data: { deviceId: 'DEVICE-NNN', previousStatus, currentStatus, timestamp }
+}
+
+function send() {
+  let response = http.post(url, statusChangedEvent(), params);
+  return check(response, {
+    'status is 201': (r) => r.status === 201,
+    'body has the id': (r) => hasId(r),
+  });
+}
+`;
+  function renderScript(kind, url, ms, vus, limit) {
     return `import http from 'k6/http';
 import { check } from 'k6';
 import exec from 'k6/execution';
 
 let consecutiveFailures = 0;
 const maxConsecutiveFailures = ${limit};
+const url = ${jsonLiteral(url)};
 
 export let options = {
   duration: '${formatDuration(ms)}',
   vus: ${vus},
 };
-
+${kind === "write" ? WRITE_REQUEST : READ_REQUEST}
 export default function() {
-  let response = http.get(${jsonLiteral(url)});
-  let success = check(response, {
-    'status is 200': (r) => r.status === 200,
-  });
+  let success = send();
 
   if (success) {
     consecutiveFailures = 0;
@@ -784,6 +816,7 @@ export default function() {
 
   // ---- 4. The script ----
   function showScript() {
+    const kind = $("sc-kind").value;
     const url = $("sc-url").value.trim();
     const ms = Math.trunc(Number($("sc-ms").value));
     const vus = Math.trunc(Number($("sc-vus").value));
@@ -796,10 +829,16 @@ export default function() {
     if (!(vus >= 1)) { errors.push("VirtualUsers.Parse: Virtual users must be at least 1"); }
     if (!(limit >= 0)) { errors.push("ConsecutiveFailureLimit.Parse: Consecutive failure limit cannot be negative"); }
     $("sc-err").innerHTML = errors.map(e => `<div class="result fail">${esc(e)}</div>`).join("");
-    $("sc-out").innerHTML = errors.length ? "" : renderScript(esc(url), ms, vus, limit)
+    $("sc-out").innerHTML = errors.length ? "" : renderScript(kind, esc(url), ms, vus, limit)
       .replace(/(duration: ')([^']+)(')/, '$1<span class="json"><span class="hl">$2</span></span>$3');
   }
   ["sc-url", "sc-ms", "sc-vus", "sc-limit"].forEach(id => $(id).addEventListener("input", showScript));
+  $("sc-kind").addEventListener("change", () => {
+    const url = new URL($("sc-url").value.trim(), "http://localhost:8094");
+    url.pathname = $("sc-kind").value === "write" ? "/instrument-status" : "/kpi";
+    $("sc-url").value = url.toString();
+    showScript();
+  });
   showScript();
 
   // ---- 5. Percentiles ----

@@ -5,6 +5,7 @@ namespace Dotnet9ReferenceServiceAoT;
 
 [JsonSerializable(typeof(List<InstrumentStatus>))]
 [JsonSerializable(typeof(InstrumentStatus))]
+[JsonSerializable(typeof(CreatedInstrumentStatus))]
 [JsonSerializable(typeof(CloudEvent))]
 [JsonSerializable(typeof(InstrumentStatusChangedEvent))]
 [JsonSerializable(typeof(InstrumentStatusKpiUpdatedEvent))]

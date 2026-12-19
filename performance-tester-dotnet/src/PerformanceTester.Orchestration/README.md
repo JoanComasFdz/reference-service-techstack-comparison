@@ -1,6 +1,6 @@
 # PerformanceTester.Orchestration
 
-Runs a performance test against one service: it composes every other slice into Setup → Warmup → EventTest → ApiTest → Teardown → Reporting, and writes the report.
+Runs a performance test against one service: it composes every other slice into Setup → Warmup → EventTest → ApiTest → WriteApiTest → Teardown → Reporting, and writes the report.
 
 <a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/Orchestration/"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
@@ -29,15 +29,16 @@ Each phase hands its output to the next, and the first failure ends the run with
 | Phase | What it does | Fails when |
 |---|---|---|
 | **Setup** | Finds the process listening on the service's port; starts the host (and with it the monitors, which wait to be asked); warms up the Docker API; clears the database and the queues; connects the publisher. | The service isn't found in 30 s; the database or the queues can't be cleared; RabbitMQ can't be reached. |
-| **Warmup** | Publishes and consumes the warmup events, calls the API (a failed call is only logged), then clears the database and the queues again. Not measured. | Publishing fails; the events aren't consumed before the warmup inactivity timeout; clearing fails. |
+| **Warmup** | Publishes and consumes the warmup events, calls both APIs (`GET /kpi` and `POST /instrument-status`; a failed call is only logged), then clears the database and the queues again. Not measured. | Publishing fails; the events aren't consumed before the warmup inactivity timeout; clearing fails. |
 | **EventTest** | Clears the warmup's throughput samples; starts the process, system and Docker monitors; then publishes the events while the service consumes them. | System monitoring can't read the machine; the events aren't consumed before the inactivity timeout; publishing fails. |
 | **ApiTest** | Runs k6 against `/kpi` (the script goes to the results folder). An abort after consecutive failures is reported as failed, but the run goes on with what it measured. | k6 isn't found or fails; the configuration is one k6 can't take (an API duration of `0s`). |
+| **WriteApiTest** | Clears the database, so every service's write test starts from an empty table, then runs k6 against `POST /instrument-status` for the same duration and workers: each request posts a new `instrument.status.changed` event and expects `201` with the new id. Reported apart from the read test (`Phase4WriteApi`); an abort is handled the same way. | The database can't be cleared; k6 isn't found or fails. |
 | **Teardown** | Disconnects the publisher and stops the host, which stops the monitors (each takes its final samples). Runs once the measured phases end, whatever ended them, and can't be cancelled. Reported as a phase only after a measured run. | — |
 | **Reporting** | Collects the samples, detects the machine, builds the `TestReport` (`TestReportContent.Build`, pure) and writes the JSON files and the chart. Only after a measured run. | The report or the chart can't be written. |
 
 ## Progress
 
-`TestRunProgress` is a Dunet union: `PhaseStarted`, `PhaseCompleted` and `PhaseFailed` (each with the phase and a message), `EventsConsumed` (received and expected, at most every 200 ms) and `ApiRequestsCounted` (elapsed, duration, requests, at most every 500 ms). The event test reports `PhaseCompleted` twice: when the last event arrives, and with the rate once publishing has finished too. An aborted API test is reported as `PhaseFailed`, and the run goes on.
+`TestRunProgress` is a Dunet union: `PhaseStarted`, `PhaseCompleted` and `PhaseFailed` (each with the phase and a message), `EventsConsumed` (received and expected, at most every 200 ms) and `ApiRequestsCounted` (elapsed, duration, requests, at most every 500 ms). The event test reports `PhaseCompleted` twice: when the last event arrives, and with the rate once publishing has finished too. Both API tests report `ApiRequestsCounted`. An aborted API test, read or write, is reported as `PhaseFailed`, and the run goes on.
 
 ## Structure
 

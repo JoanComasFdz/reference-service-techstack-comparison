@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.ApiLoadTesting;
@@ -12,6 +13,7 @@ using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.Progress;
 using PerformanceTester.Orchestration.Results;
 using PerformanceTester.Orchestration.Run;
+using PerformanceTester.Orchestration.ValueObjects;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.SystemMonitoring;
@@ -21,7 +23,8 @@ using Serilog.Context;
 namespace PerformanceTester.Orchestration;
 
 /// <summary>
-/// Runs a performance test against one service: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting.
+/// Runs a performance test against one service: Setup → Warmup → EventTest → ApiTest → WriteApiTest → Teardown →
+/// Reporting.
 /// </summary>
 /// <remarks>
 /// The run only moves forward, so it is a <see cref="Result{TSuccess, TFailure}"/> railway: each phase hands its output
@@ -35,6 +38,11 @@ public sealed class Orchestrator
     private static readonly TimeSpan ServiceDiscoveryTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan QueueRecoveryDelay = TimeSpan.FromMilliseconds(500);
     private static readonly HttpClient WarmupClient = new();
+
+    // One instrument.status.changed event, in the shape the tester publishes, for the write API's warmup calls.
+    private const string WarmupEvent = """
+        {"specversion":"1.0","id":"warmup","source":"urn:uuid:dotnet-performance-tester","type":"instrument.status.changed","time":"2025-01-01T00:00:00.000Z","datacontenttype":"application/json","dataschema":"https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json","data":{"deviceId":"DEVICE-001","previousStatus":"IDLE","currentStatus":"RUNNING","timestamp":"2025-01-01T00:00:00.000Z"}}
+        """;
 
     private readonly ServiceDiscovery _serviceDiscovery;
     private readonly DatabaseCleaner _databaseCleaner;
@@ -124,7 +132,7 @@ public sealed class Orchestrator
 
     private static readonly TestRunError Stopped = new(TestPhase.Setup, "The run stopped before it was measured");
 
-    /// <summary>The measured part of the run: Setup → Warmup → EventTest → ApiTest.</summary>
+    /// <summary>The measured part of the run: Setup → Warmup → EventTest → ApiTest → WriteApiTest.</summary>
     private Task<Result<RunResult, TestRunError>> MeasureAsync(
         Guid testRunId,
         TestConfiguration config,
@@ -133,6 +141,7 @@ public sealed class Orchestrator
     {
         var testStartTime = DateTime.UtcNow;
         var apiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting API test for {config.ApiDuration.Value.TotalSeconds}s");
+        var writeApiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting write API test for {config.ApiDuration.Value.TotalSeconds}s");
         return from processId in PhaseAsync(
                    TestPhase.Setup,
                    "Starting service discovery and infrastructure setup",
@@ -155,9 +164,15 @@ public sealed class Orchestrator
                    TestPhase.ApiTest,
                    apiTestStarting,
                    () => ApiTestAsync(config, reportProgress, cancellationToken),
-                   ApiTestEnded,
+                   output => ApiTestEnded(TestPhase.ApiTest, output),
                    reportProgress)
-               select new RunResult(testRunId, testStartTime, processId, warmup, eventTest, apiTest);
+               from writeApiTest in PhaseAsync(
+                   TestPhase.WriteApiTest,
+                   writeApiTestStarting,
+                   () => WriteApiTestAsync(config, reportProgress, cancellationToken),
+                   output => ApiTestEnded(TestPhase.WriteApiTest, output),
+                   reportProgress)
+               select new RunResult(testRunId, testStartTime, processId, warmup, eventTest, apiTest, writeApiTest);
     }
 
     /// <summary>
@@ -206,15 +221,16 @@ public sealed class Orchestrator
     }
 
     /// <summary>An aborted API test is reported as failed, but the run goes on with what it measured.</summary>
-    private static TestRunProgress ApiTestEnded(ApiTestOutput output) =>
+    private static TestRunProgress ApiTestEnded(TestPhase phase, ApiTestOutput output) =>
         output.Result.Outcome.Match<TestRunProgress>(
-            completed => ApiTestCompleted(output),
-            aborted => new TestRunProgress.PhaseFailed(TestPhase.ApiTest, aborted.Reason));
+            completed => ApiTestCompleted(phase, output),
+            aborted => new TestRunProgress.PhaseFailed(phase, aborted.Reason));
 
-    private static TestRunProgress ApiTestCompleted(ApiTestOutput output)
+    private static TestRunProgress ApiTestCompleted(TestPhase phase, ApiTestOutput output)
     {
-        var message = string.Create(CultureInfo.InvariantCulture, $"API test complete: {output.Result.RequestsPerSecond:F2} req/s");
-        return Completed(TestPhase.ApiTest, message);
+        var name = phase is TestPhase.WriteApiTest ? "Write API test" : "API test";
+        var message = string.Create(CultureInfo.InvariantCulture, $"{name} complete: {output.Result.RequestsPerSecond:F2} req/s");
+        return Completed(phase, message);
     }
 
     // ---- Setup ----
@@ -305,8 +321,8 @@ public sealed class Orchestrator
     // ---- Warmup ----
 
     /// <summary>
-    /// Publishes and consumes the warmup events and calls the API, unmeasured, then clears the database and the queues
-    /// again so the measured test starts empty.
+    /// Publishes and consumes the warmup events and calls both APIs, unmeasured, then clears the database and the
+    /// queues again so the measured test starts empty.
     /// </summary>
     private async Task<Result<PhaseWindow, string>> WarmupAsync(TestConfiguration config, CancellationToken cancellationToken)
     {
@@ -319,6 +335,7 @@ public sealed class Orchestrator
         var warmedUp = from published in PublishWarmupEventsAsync(config, cancellationToken)
                        from consumed in consuming
                        from called in CallApiAsync(config, cancellationToken)
+                       from posted in CallWriteApiAsync(config, cancellationToken)
                        from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database during warmup", cancellationToken)
                        from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues during warmup", cancellationToken)
                        select Unit.Value;
@@ -377,6 +394,47 @@ public sealed class Orchestrator
         catch (HttpRequestException ex)
         {
             _logger.LogWarning(ex, "Warmup API call {Index} failed", call);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Posts <see cref="TestConfiguration.WarmupApiCallCount"/> events to the write API. A call that fails is logged
+    /// and doesn't fail the warmup: the write API test measures failures.
+    /// </summary>
+    private async Task<Result<Unit, string>> CallWriteApiAsync(TestConfiguration config, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Warmup: Making {Count} HTTP calls to write API endpoint", config.WarmupApiCallCount);
+        var succeeded = 0;
+        for (var call = 1; call <= config.WarmupApiCallCount.Value; call++)
+        {
+            var answered = await CallWriteApiOnceAsync(config.WriteApiUrl.Value, call, cancellationToken);
+            succeeded += answered ? 1 : 0;
+        }
+
+        _logger.LogInformation(
+            "Warmup: write API calls complete - {Success} succeeded, {Failed} failed",
+            succeeded,
+            config.WarmupApiCallCount.Value - succeeded);
+        return new Result<Unit, string>.Success(Unit.Value);
+    }
+
+    private async Task<bool> CallWriteApiOnceAsync(string url, int call, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var content = new StringContent(WarmupEvent, Encoding.UTF8, "application/json");
+            using var response = await WarmupClient.PostAsync(url, content, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Warmup write API call {Index} failed with status {StatusCode}", call, response.StatusCode);
+            }
+
+            return response.IsSuccessStatusCode;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "Warmup write API call {Index} failed", call);
             return false;
         }
     }
@@ -461,28 +519,59 @@ public sealed class Orchestrator
 
     // ---- API test ----
 
+    /// <summary>The read API test: k6 calls <c>GET /kpi</c>.</summary>
+    private Task<Result<ApiTestOutput, string>> ApiTestAsync(
+        TestConfiguration config,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken) =>
+        LoadApiAsync(config, config.ApiUrl, url => new LoadRequest.Read(url), "API load test", reportProgress, cancellationToken);
+
     /// <summary>
-    /// Converts the configuration to the load tester's value objects, then runs k6. A value it rejects (an API duration
-    /// of 0s) fails the phase. The script goes to the results folder.
+    /// The write API test: clears the database, so every service's test starts from an empty table, then k6 posts
+    /// events to <c>/instrument-status</c>.
     /// </summary>
-    private async Task<Result<ApiTestOutput, string>> ApiTestAsync(
+    private async Task<Result<ApiTestOutput, string>> WriteApiTestAsync(
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
+        var cleared = await ClearDatabaseAsync(config, "Failed to clear database before the write API test", cancellationToken);
+        return await cleared.BindAsync(_ => LoadApiAsync(
+            config,
+            config.WriteApiUrl,
+            url => new LoadRequest.Write(url),
+            "Write API load test",
+            reportProgress,
+            cancellationToken));
+    }
+
+    /// <summary>
+    /// Converts the configuration to the load tester's value objects, then runs k6. A value it rejects (an API duration
+    /// of 0s) fails the phase. The script goes to the results folder.
+    /// </summary>
+    private async Task<Result<ApiTestOutput, string>> LoadApiAsync(
+        TestConfiguration config,
+        ServiceUrl url,
+        Func<TargetUrl, LoadRequest> toRequest,
+        string name,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
         _logger.LogInformation(
-            "Starting API load test for {Duration}s with {Workers} worker(s)",
+            "Starting {Name} for {Duration}s with {Workers} worker(s)",
+            name,
             config.ApiDuration.Value.TotalSeconds,
             config.ApiWorkers);
-        var settings = from targetUrl in TargetUrl.Parse(config.ApiUrl.Value)
+        var settings = from targetUrl in TargetUrl.Parse(url.Value)
+                       let request = toRequest(targetUrl)
                        from duration in LoadDuration.Parse(config.ApiDuration.Value)
                        from virtualUsers in VirtualUsers.Parse(config.ApiWorkers.Value)
                        from failureLimit in ConsecutiveFailureLimit.Parse(config.MaxConsecutiveApiFailures.Value)
-                       select (targetUrl, duration, virtualUsers, failureLimit);
+                       select (request, duration, virtualUsers, failureLimit);
         var scriptDirectory = new DirectoryInfo(config.ResultsFolder.Value);
         var start = DateTime.UtcNow;
         var run = await settings.BindAsync(s => _apiLoadTester.RunAsync(
-            s.targetUrl,
+            s.request,
             s.duration,
             s.virtualUsers,
             s.failureLimit,
@@ -491,20 +580,22 @@ public sealed class Orchestrator
             cancellationToken));
         var end = DateTime.UtcNow;
         return run.Match(
-            success => ApiTestSucceeded(success.Value, start, end),
-            failure => new Result<ApiTestOutput, string>.Failure($"API load test failed: {failure.Error}"));
+            success => ApiTestSucceeded(name, success.Value, start, end),
+            failure => new Result<ApiTestOutput, string>.Failure($"{name} failed: {failure.Error}"));
     }
 
-    private Result<ApiTestOutput, string> ApiTestSucceeded(ApiLoadTestResult result, DateTime start, DateTime end)
+    private Result<ApiTestOutput, string> ApiTestSucceeded(string name, ApiLoadTestResult result, DateTime start, DateTime end)
     {
         _logger.LogInformation(
-            "API load test complete: {Requests} requests in {Duration:F2}s ({Rate:F2} req/s, {Failures} failures)",
+            "{Name} complete: {Requests} requests in {Duration:F2}s ({Rate:F2} req/s, {Failures} failures)",
+            name,
             result.TotalRequests,
             result.TotalDuration.TotalSeconds,
             result.RequestsPerSecond,
             result.FailedRequests);
         _logger.LogInformation(
-            "API response times: P95={P95:F2}ms, P99={P99:F2}ms",
+            "{Name} response times: P95={P95:F2}ms, P99={P99:F2}ms",
+            name,
             result.P95RequestDurationMs,
             result.P99RequestDurationMs);
         var output = new ApiTestOutput(result, start, end);

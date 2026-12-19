@@ -7,7 +7,7 @@ namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
 /// The Markdown comparison of several runs, in the format of the original Python tester's
-/// <c>compare_test_results.py</c>: the machine and the runs, then six tables ranking them with medals, then the
+/// <c>compare_test_results.py</c>: the machine and the runs, then the tables ranking them (the write API's only when a run has a write test) with medals, then the
 /// highlights. Nothing is written here.
 /// </summary>
 internal static class ComparisonMarkdown
@@ -35,6 +35,7 @@ internal static class ComparisonMarkdown
         var overview = MarkdownTable.Lines(Tables.Runs, runs);
         var events = MarkdownTable.Lines(Tables.Events, runs);
         var api = MarkdownTable.Lines(Tables.Api, runs);
+        var writeApi = WriteApiLines(runs);
         var cpu = MarkdownTable.Lines(Tables.Cpu, runs);
         var memory = MarkdownTable.Lines(Tables.Memory, runs);
         var systemWide = MarkdownTable.Lines(Tables.SystemWide, runs);
@@ -51,6 +52,7 @@ internal static class ComparisonMarkdown
             string.Empty,
             .. events,
             .. api,
+            .. writeApi,
             "## Resource Usage Comparison",
             string.Empty,
             .. cpu,
@@ -60,6 +62,15 @@ internal static class ComparisonMarkdown
         ];
         return texts.Select(ToLine).ToList();
     }
+
+    /// <summary>The write API table, of the runs that have a write test; nothing when none has one.</summary>
+    private static IReadOnlyList<string> WriteApiLines(IReadOnlyList<RunMetrics> runs)
+    {
+        var written = runs.Where(HasWriteTest).ToList();
+        return written.Count == 0 ? [] : MarkdownTable.Lines(Tables.WriteApi, written);
+    }
+
+    private static bool HasWriteTest(RunMetrics run) => run.Report.Results.Phase4WriteApi is not null;
 
     private static Line ToLine(string text) =>
         // The text in a report is cleaned where it enters (ServiceName when the service is measured, the report loader

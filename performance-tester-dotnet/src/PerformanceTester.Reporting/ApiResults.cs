@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 namespace PerformanceTester.Reporting;
 
 /// <summary>
-/// Phase 3 API load test results.
+/// An API load test's results: phase 3 (the read test, <c>GET /kpi</c>) or phase 4 (the write test,
+/// <c>POST /instrument-status</c>).
 /// </summary>
 public sealed record ApiResults
 {

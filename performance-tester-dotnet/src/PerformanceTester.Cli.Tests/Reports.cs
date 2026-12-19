@@ -40,7 +40,19 @@ internal static class Reports
         ErrorPercentage = 0.0083,
     };
 
-    private static readonly TestResults Results = new() { Phase1Publish = Publish, Phase2Consume = Consume, Phase3Api = Api };
+    /// <summary>The write API test's results: 6,000 requests, all successful.</summary>
+    public static readonly ApiResults WriteApi = new()
+    {
+        DurationSeconds = 30.0002,
+        TotalRequests = 6000,
+        ThroughputCallsPerSec = 199.998,
+        SuccessCount = 6000,
+        SuccessPercentage = 100,
+        ErrorCount = 0,
+        ErrorPercentage = 0,
+    };
+
+    private static readonly TestResults Results = new() { Phase1Publish = Publish, Phase2Consume = Consume, Phase3Api = Api, Phase4WriteApi = WriteApi };
 
     /// <summary>A measured run: two process samples (peak CPU 20.5%, peak memory 41.26 MB, 9 and 10 threads).</summary>
     public static TestReport Measured()

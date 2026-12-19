@@ -11,8 +11,8 @@ using PerformanceTester.Functional;
 namespace PerformanceTester.ApiLoadTesting;
 
 /// <summary>
-/// Loads the service's HTTP API with k6: virtual users call the target URL in a loop for a set duration, and the
-/// result says how many requests were made, how many failed, how long they took and how fast they went.
+/// Loads the service's HTTP API with k6: virtual users send the request in a loop for a set duration (a read of
+/// <c>/kpi</c> or a write to <c>/instrument-status</c>), and the result says how many requests were made, how many failed, how long they took and how fast they went.
 /// </summary>
 /// <remarks>
 /// Each run finds k6, writes a script for the run, runs k6 and reads its JSON output while it runs, then summarises.
@@ -34,9 +34,9 @@ public sealed class ApiLoadTester
     public static DirectoryInfo DefaultScriptDirectory { get; } = DefaultScriptDirectoryUnderHome();
 
     /// <summary>
-    /// Runs k6 against <paramref name="targetUrl"/> for <paramref name="duration"/>, and waits until it exits.
+    /// Runs k6 with <paramref name="request"/> for <paramref name="duration"/>, and waits until it exits.
     /// </summary>
-    /// <param name="targetUrl">The endpoint to call.</param>
+    /// <param name="request">What to send, and to which endpoint.</param>
     /// <param name="duration">How long to send requests.</param>
     /// <param name="virtualUsers">How many virtual users send requests at the same time.</param>
     /// <param name="failureLimit">After how many failed requests in a row a virtual user aborts the test.</param>
@@ -49,7 +49,7 @@ public sealed class ApiLoadTester
     /// </returns>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
     public async Task<Result<ApiLoadTestResult, string>> RunAsync(
-        TargetUrl targetUrl,
+        LoadRequest request,
         LoadDuration duration,
         VirtualUsers virtualUsers,
         ConsecutiveFailureLimit failureLimit,
@@ -58,12 +58,13 @@ public sealed class ApiLoadTester
         CancellationToken cancellationToken = default)
     {
         _logger.LogInformation(
-            "=== Starting API load test: {Url}, duration: {Duration}, VUs: {VUs}, maxConsecutiveFailures: {MaxFailures} ===",
-            targetUrl,
+            "=== Starting API load test: {Method} {Url}, duration: {Duration}, VUs: {VUs}, maxConsecutiveFailures: {MaxFailures} ===",
+            request.Method,
+            request.Target,
             duration,
             virtualUsers,
             failureLimit);
-        var script = K6Script.Render(targetUrl, duration, virtualUsers, failureLimit);
+        var script = K6Script.Render(request, duration, virtualUsers, failureLimit);
         var k6 = await FindK6Async(cancellationToken);
         var result = await k6.BindAsync(k6Path => RunScriptAsync(k6Path, script, scriptDirectory, duration, reportProgress, cancellationToken));
         result.Match(

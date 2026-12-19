@@ -30,6 +30,16 @@ public static class ChartColors
     /// </summary>
     public static readonly Color ApiAverage = Color.FromHex("#d35400");
 
+    /// <summary>
+    /// Write API throughput primary line color: #8e44ad (purple)
+    /// </summary>
+    public static readonly Color WriteApiPrimary = Color.FromHex("#8e44ad");
+
+    /// <summary>
+    /// Write API throughput average line color: #6c3483 (darker purple)
+    /// </summary>
+    public static readonly Color WriteApiAverage = Color.FromHex("#6c3483");
+
     // Service Resource Colors (Subplot 2)
 
     /// <summary>
@@ -134,4 +144,9 @@ public static class ChartColors
     /// API phase start/end boundary and label color: #e67e22 (orange)
     /// </summary>
     public static readonly Color ApiPhase = Color.FromHex("#e67e22");
+
+    /// <summary>
+    /// Write API phase start/end boundary and label color: #8e44ad (purple)
+    /// </summary>
+    public static readonly Color WriteApiPhase = Color.FromHex("#8e44ad");
 }

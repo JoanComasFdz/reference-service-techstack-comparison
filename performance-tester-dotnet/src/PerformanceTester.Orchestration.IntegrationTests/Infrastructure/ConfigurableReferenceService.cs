@@ -11,7 +11,8 @@ namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 /// Configurable event publisher for integration tests.
 /// Acts as a bi-directional mock service: consumes input events and publishes output events at a controlled rate.
 /// Used for testing timeout scenarios and slow service behavior.
-/// Exposes HTTP endpoints: /health (readiness), /kpi (mock data per reference service spec), / (service name).
+/// Exposes HTTP endpoints: /health (readiness), /kpi (mock data per reference service spec), POST /instrument-status
+/// (201 with a new id, per the spec), / (service name).
 /// </summary>
 /// <param name="connectionString">RabbitMQ connection string</param>
 /// <param name="output">Test output helper for logging</param>
@@ -57,6 +58,7 @@ public sealed class ConfigurableReferenceService(
     private int _httpStatusCode = 200;
     private int _failEveryNthRequest = 0;
     private int _kpiRequestCount = 0;
+    private int _storedEventCount = 0;
 
     // Connection state
     private IConnection? _connection;
@@ -352,6 +354,15 @@ public sealed class ConfigurableReferenceService(
                                     await using var writer = new StreamWriter(context.Response.OutputStream);
                                     await writer.WriteAsync("{\"status\":\"not ready\",\"rabbitMq\":\"disconnected\"}");
                                 }
+                            }
+                            else if (context.Request.HttpMethod == "POST" && context.Request.Url?.AbsolutePath == "/instrument-status")
+                            {
+                                // Write endpoint - answers as if the event were stored (reference service specification)
+                                var id = Interlocked.Increment(ref _storedEventCount);
+                                context.Response.StatusCode = 201;
+                                context.Response.ContentType = "application/json";
+                                await using var writer = new StreamWriter(context.Response.OutputStream);
+                                await writer.WriteAsync("{\"id\":" + id + "}");
                             }
                             else if (context.Request.Url?.AbsolutePath == "/kpi")
                             {

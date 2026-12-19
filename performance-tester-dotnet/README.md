@@ -1,6 +1,6 @@
 # Performance tester
 
-The .NET tool that benchmarks a running reference service: it publishes events to RabbitMQ, waits until the service has consumed them, load-tests its `GET /kpi` with k6, samples the service process, the PostgreSQL and RabbitMQ containers and the machine meanwhile, and writes a report. Its `compare` command turns a folder of reports into one Markdown comparison.
+The .NET tool that benchmarks a running reference service: it publishes events to RabbitMQ, waits until the service has consumed them, load-tests its `GET /kpi` and `POST /instrument-status` with k6, samples the service process, the PostgreSQL and RabbitMQ containers and the machine meanwhile, and writes a report. Its `compare` command turns a folder of reports into one Markdown comparison.
 
 How to run it, its options and its environment variables: [the CLI's README](src/PerformanceTester.Cli/README.md).
 
@@ -15,7 +15,7 @@ Each slice is a project under `src/`, with a README and a `how-it-works.html` pa
 | [Infrastructure](src/PerformanceTester.Infrastructure/README.md) | Finds the service's process by port, clears its database and RabbitMQ; value objects shared by the slices. |
 | [EventPublishing](src/PerformanceTester.EventPublishing/README.md) | Publishes the test's CloudEvents. |
 | [EventConsuming](src/PerformanceTester.EventConsuming/README.md) | Counts the events the service publishes back, and their throughput. |
-| [ApiLoadTesting](src/PerformanceTester.ApiLoadTesting/README.md) | Runs k6 against `GET /kpi`. |
+| [ApiLoadTesting](src/PerformanceTester.ApiLoadTesting/README.md) | Runs k6 against `GET /kpi` (read) or `POST /instrument-status` (write). |
 | [ProcessMonitoring](src/PerformanceTester.ProcessMonitoring/README.md) | Samples the service process's CPU, memory and threads. |
 | [DockerMonitoring](src/PerformanceTester.DockerMonitoring/README.md) | Samples the PostgreSQL and RabbitMQ containers. |
 | [SystemMonitoring](src/PerformanceTester.SystemMonitoring/README.md) | Samples the machine's CPU and memory. |

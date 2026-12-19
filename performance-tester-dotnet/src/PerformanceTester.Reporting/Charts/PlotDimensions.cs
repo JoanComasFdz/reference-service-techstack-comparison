@@ -21,9 +21,9 @@ internal sealed record PlotDimensions
     public int Height { get; init; } = 480;
 
     /// <summary>
-    /// Throughput plot height (taller for title and 2 legend items).
+    /// Throughput plot height (taller for title and 3 legend items: events, read API, write API).
     /// </summary>
-    public int ThroughputHeight { get; init; } = 630;
+    public int ThroughputHeight { get; init; } = 900;
 
     /// <summary>
     /// Left padding in pixels.

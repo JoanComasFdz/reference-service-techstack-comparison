@@ -15,6 +15,7 @@ internal static class Metrics
     {
         var events = SampleStatistics.CalculateThroughputSummary(report.EventsThroughputSamples, sample => sample.Rate, sample => sample.CumulativeCount);
         var api = SampleStatistics.CalculateThroughputSummary(report.ApiThroughputSamples, sample => sample.Rate, sample => sample.CumulativeCount);
+        var writeApi = SampleStatistics.CalculateThroughputSummary(report.WriteApiThroughputSamples, sample => sample.Rate, sample => sample.CumulativeCount);
         var cpu = report.ProcessResourceSamples.Select(sample => sample.CpuPercent).ToList();
         var memory = report.ProcessResourceSamples.Select(sample => sample.MemoryRssMb).ToList();
         var systemCpu = report.SystemResourceSamples.Select(sample => sample.CpuPercent).ToList();
@@ -30,6 +31,7 @@ internal static class Metrics
             report,
             events,
             api,
+            writeApi,
             averageCpu,
             peakCpu,
             averageMemory,

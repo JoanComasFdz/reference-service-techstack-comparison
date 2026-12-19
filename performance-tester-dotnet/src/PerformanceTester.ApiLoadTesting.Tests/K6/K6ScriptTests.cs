@@ -39,8 +39,12 @@ public sealed class K6ScriptTests
         var virtualUsers = VirtualUsers.Parse(4).OrThrow();
         var failureLimit = ConsecutiveFailureLimit.Parse(3).OrThrow();
 
-        var script = K6Script.Render(targetUrl, duration, virtualUsers, failureLimit);
-        Assert.Contains("http.get(\"http://localhost:8094/kpi\")", script);
+        var read = new LoadRequest.Read(targetUrl);
+
+        var script = K6Script.Render(read, duration, virtualUsers, failureLimit);
+        Assert.Contains("const url = \"http://localhost:8094/kpi\";", script);
+        Assert.Contains("http.get(url)", script);
+        Assert.Contains("r.status === 200", script);
         Assert.Contains("duration: '30s'", script);
         Assert.Contains("vus: 4,", script);
         Assert.Contains("const maxConsecutiveFailures = 3;", script);
@@ -56,7 +60,29 @@ public sealed class K6ScriptTests
         var virtualUsers = VirtualUsers.Parse(1).OrThrow();
         var failureLimit = ConsecutiveFailureLimit.Parse(0).OrThrow();
 
-        var script = K6Script.Render(targetUrl, duration, virtualUsers, failureLimit);
-        Assert.Contains("http.get(\"http://localhost:8094/kpi?name=\\u0027x\\u0027\")", script);
+        var read = new LoadRequest.Read(targetUrl);
+
+        var script = K6Script.Render(read, duration, virtualUsers, failureLimit);
+        Assert.Contains("const url = \"http://localhost:8094/kpi?name=\\u0027x\\u0027\";", script);
+    }
+
+    [Fact]
+    public void Render_WhenWriting_ShouldPostAnEventAndExpectTheNewId()
+    {
+        var targetUrl = TargetUrl.Parse("http://localhost:8094/instrument-status").OrThrow();
+        var time = TimeSpan.FromSeconds(30);
+        var duration = Duration(time);
+        var virtualUsers = VirtualUsers.Parse(4).OrThrow();
+        var failureLimit = ConsecutiveFailureLimit.Parse(3).OrThrow();
+        var write = new LoadRequest.Write(targetUrl);
+
+        var script = K6Script.Render(write, duration, virtualUsers, failureLimit);
+        Assert.Contains("const url = \"http://localhost:8094/instrument-status\";", script);
+        Assert.Contains("http.post(url, statusChangedEvent(), params)", script);
+        Assert.Contains("type: 'instrument.status.changed'", script);
+        Assert.Contains("r.status === 201", script);
+        Assert.Contains("http.expectedStatuses(201)", script);
+        Assert.DoesNotContain("http.get(", script);
+        Assert.DoesNotContain("{{", script);
     }
 }

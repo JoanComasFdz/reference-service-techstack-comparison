@@ -3,12 +3,12 @@ using ScottPlot;
 namespace PerformanceTester.Reporting.Charts;
 
 /// <summary>
-/// Where the phases are on the chart's time axis: lines where consuming starts and ends and where the API test starts
-/// and ends, and a label for each of the two.
+/// Where the phases are on the chart's time axis: lines where consuming starts and ends, where the API test starts and
+/// ends and, in a report that has one, where the write API test starts and ends; and a label for each phase.
 /// </summary>
 internal static class PhaseMarks
 {
-    /// <summary>The four phase lines.</summary>
+    /// <summary>The phase lines: four, and two more for the write API test when the report has one.</summary>
     public static IReadOnlyList<PhaseLine> Lines(TestReport report)
     {
         var phases = report.PhaseTimestamps;
@@ -22,11 +22,30 @@ internal static class PhaseMarks
             new PhaseLine(consumeEnd, ChartColors.ConsumeBoundary),
             new PhaseLine(apiStart, ChartColors.ApiPhase),
             new PhaseLine(apiEnd, ChartColors.ApiPhase),
+            .. WriteApiLines(report),
+        ];
+    }
+
+    private static IReadOnlyList<PhaseLine> WriteApiLines(TestReport report)
+    {
+        var phases = report.PhaseTimestamps;
+        if (phases.Phase4Start is not { } start || phases.Phase4End is not { } end)
+        {
+            return [];
+        }
+
+        var writeStart = Time(report, start);
+        var writeEnd = Time(report, end);
+        return
+        [
+            new PhaseLine(writeStart, ChartColors.WriteApiPhase),
+            new PhaseLine(writeEnd, ChartColors.WriteApiPhase),
         ];
     }
 
     /// <summary>
-    /// The two phase labels: "Consume: {events}" and "API: {duration} ({workers}w)", each halfway through its phase.
+    /// The phase labels: "Consume: {events}", "API: {duration} ({workers}w)" and, when the report has a write API test,
+    /// "Write API", each halfway through its phase.
     /// </summary>
     public static IReadOnlyList<PhaseLabel> Labels(TestReport report)
     {
@@ -40,7 +59,20 @@ internal static class PhaseMarks
         [
             new PhaseLabel(consume, consumeMiddle, ChartColors.ConsumePhase),
             new PhaseLabel(api, apiMiddle, ChartColors.ApiPhase),
+            .. WriteApiLabel(report),
         ];
+    }
+
+    private static IReadOnlyList<PhaseLabel> WriteApiLabel(TestReport report)
+    {
+        var phases = report.PhaseTimestamps;
+        if (phases.Phase4Start is not { } start || phases.Phase4End is not { } end)
+        {
+            return [];
+        }
+
+        var middle = Time(report, (start + end) / 2);
+        return [new PhaseLabel("Write API", middle, ChartColors.WriteApiPhase)];
     }
 
     private static string ApiLabel(TestConfiguration configuration) =>

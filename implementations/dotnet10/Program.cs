@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Dotnet10ReferenceService;
+using Dotnet10.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,5 +37,32 @@ app.MapGet("/kpi", async (AppDbContext db) =>
         .FirstOrDefaultAsync();
     return status != null ? Results.Ok(status) : Results.NotFound();
 }).WithName("GetLatestInstrumentStatus");
+
+// Write endpoint: stores one instrument.status.changed event and answers its id
+app.MapPost("/instrument-status", async (InstrumentStatusChangedEvent statusChangedEvent, AppDbContext db, ILogger<Program> logger) =>
+{
+    var deviceId = statusChangedEvent.GetDeviceId();
+    var previousStatus = statusChangedEvent.GetPreviousStatus();
+    var currentStatus = statusChangedEvent.GetCurrentStatus();
+    if (string.IsNullOrEmpty(deviceId) || string.IsNullOrEmpty(previousStatus) || string.IsNullOrEmpty(currentStatus))
+    {
+        return Results.BadRequest();
+    }
+
+    var instrumentStatus = new InstrumentStatus
+    {
+        DeviceId = deviceId,
+        PreviousStatus = previousStatus,
+        CurrentStatus = currentStatus,
+        Timestamp = DateTime.UtcNow
+    };
+
+    db.InstrumentStatuses.Add(instrumentStatus);
+    await db.SaveChangesAsync();
+
+    logger.LogInformation("Saved instrument status to database with ID: {Id}", instrumentStatus.Id);
+
+    return Results.Json(new { id = instrumentStatus.Id }, statusCode: StatusCodes.Status201Created);
+}).WithName("StoreInstrumentStatus");
 
 app.Run();

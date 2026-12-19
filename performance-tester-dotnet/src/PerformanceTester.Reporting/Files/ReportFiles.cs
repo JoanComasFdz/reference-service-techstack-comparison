@@ -6,8 +6,8 @@ using PerformanceTester.Reporting.Summaries;
 namespace PerformanceTester.Reporting.Files;
 
 /// <summary>
-/// The seven files of a test's report, and the report read back from them. A main file
-/// (<c>test-report-{timestamp}-{service}.json</c>) and six supplementary files next to it, one per series of samples,
+/// The eight files of a test's report, and the report read back from them. A main file
+/// (<c>test-report-{timestamp}-{service}.json</c>) and seven supplementary files next to it, one per series of samples,
 /// each with its summary. Values are rounded as the original Python tester rounded them.
 /// </summary>
 internal static class ReportFiles
@@ -21,6 +21,7 @@ internal static class ReportFiles
         "system-metrics",
         "rabbitmq-metrics",
         "postgres-metrics",
+        "write-api-throughput",
     ];
 
     private const string TestDateFormat = "yyyy-MM-dd HH:mm:ss";
@@ -51,7 +52,7 @@ internal static class ReportFiles
         && !SupplementarySuffixes.Any(suffix => fileName.EndsWith($".{suffix}.json", StringComparison.Ordinal));
 
     /// <summary>
-    /// The seven files for <paramref name="report"/>: the main file first.
+    /// The eight files for <paramref name="report"/>: the main file first.
     /// </summary>
     public static IReadOnlyList<ReportFile> Write(TestReport report)
     {
@@ -59,7 +60,8 @@ internal static class ReportFiles
         var testDate = report.TestDate.ToString(TestDateFormat, CultureInfo.InvariantCulture);
         var main = Main(report, testDate);
         var eventsThroughput = EventsThroughput(report, testDate);
-        var apiThroughput = ApiThroughput(report, testDate);
+        var apiThroughput = ApiThroughput(report.ApiThroughputSamples, testDate);
+        var writeApiThroughput = ApiThroughput(report.WriteApiThroughputSamples, testDate);
         var processResources = ProcessResources(report, testDate);
         var systemMetrics = SystemMetrics(report, testDate);
         var rabbitMqInfo = report.RabbitMqContainerInfo ?? DefaultContainer(DefaultRabbitMqContainer);
@@ -75,12 +77,14 @@ internal static class ReportFiles
             File($"{baseName}.system-metrics.json", systemMetrics),
             File($"{baseName}.rabbitmq-metrics.json", rabbitMq),
             File($"{baseName}.postgres-metrics.json", postgres),
+            File($"{baseName}.write-api-throughput.json", writeApiThroughput),
         ];
     }
 
     /// <summary>
     /// The report read back from its main file and its supplementary files, or why it couldn't be. The throughput, process
-    /// and system files are needed; the container files are optional (a report without them has no container samples).
+    /// and system files are needed; the container files and the write API file are optional (a report without one has
+    /// none of its samples: reports from before the write test have no write API file).
     /// Its text is cleaned (<see cref="ReportText.Clean"/>): a file someone edited can't put a line break in a name.
     /// </summary>
     /// <param name="mainName">The main file's name, for the failure.</param>
@@ -96,6 +100,7 @@ internal static class ReportFiles
         from main in Deserialize<TestReport>(mainName, mainJson)
         from events in Supplementary<EventsThroughputReportJson>(mainName, "events-throughput", supplementaryJson)
         from api in Supplementary<ApiThroughputReportJson>(mainName, "api-throughput", supplementaryJson)
+        from writeApi in Optional<ApiThroughputReportJson>(mainName, "write-api-throughput", supplementaryJson)
         from process in Supplementary<ProcessResourceReportJson>(mainName, "resource-metrics", supplementaryJson)
         from system in Supplementary<SystemMetricsReportJson>(mainName, "system-metrics", supplementaryJson)
         from rabbitMq in OptionalContainer(mainName, "rabbitmq-metrics", supplementaryJson)
@@ -104,6 +109,7 @@ internal static class ReportFiles
         {
             EventsThroughputSamples = events.Samples.Select(EventSample).ToArray(),
             ApiThroughputSamples = api.Samples.Select(ApiSample).ToArray(),
+            WriteApiThroughputSamples = writeApi.Match(file => file.Value.Samples.Select(ApiSample).ToArray(), none => []),
             ProcessResourceSamples = process.Samples,
             SystemResourceSamples = system.Samples,
             RabbitMqResourceSamples = rabbitMq.Match(container => container.Value.Samples, none => []),
@@ -133,6 +139,8 @@ internal static class ReportFiles
             Phase2End = Math.Round(phases.Phase2End, 3),
             Phase3Start = Math.Round(phases.Phase3Start, 3),
             Phase3End = Math.Round(phases.Phase3End, 3),
+            Phase4Start = RoundedOrNull(phases.Phase4Start, 3),
+            Phase4End = RoundedOrNull(phases.Phase4End, 3),
         };
         var results = Results(report.Results);
         return new MainReportJson
@@ -147,7 +155,7 @@ internal static class ReportFiles
         };
     }
 
-    /// <summary>The results, rounded. The API test's abort isn't in the main file: its counts show it.</summary>
+    /// <summary>The results, rounded. An API test's abort isn't in the main file: its counts show it.</summary>
     private static TestResults Results(TestResults results)
     {
         var publish = new PublishResults
@@ -160,25 +168,14 @@ internal static class ReportFiles
             DurationSeconds = Math.Round(results.Phase2Consume.DurationSeconds, 3),
             ThroughputEventsPerSec = Math.Round(results.Phase2Consume.ThroughputEventsPerSec, 2),
         };
-        var api = results.Phase3Api;
-        var roundedApi = new ApiResults
-        {
-            DurationSeconds = Math.Round(api.DurationSeconds, 3),
-            TotalRequests = api.TotalRequests,
-            ThroughputCallsPerSec = Math.Round(api.ThroughputCallsPerSec, 2),
-            SuccessCount = api.SuccessCount,
-            SuccessPercentage = Math.Round(api.SuccessPercentage, 1),
-            ErrorCount = api.ErrorCount,
-            ErrorPercentage = Math.Round(api.ErrorPercentage, 1),
-            AvgResponseTimeMs = RoundedOrNull(api.AvgResponseTimeMs, 3),
-            P95ResponseTimeMs = RoundedOrNull(api.P95ResponseTimeMs, 3),
-            P99ResponseTimeMs = RoundedOrNull(api.P99ResponseTimeMs, 3),
-        };
+        var api = RoundedApi(results.Phase3Api);
+        var writeApi = results.Phase4WriteApi is { } write ? RoundedApi(write) : null;
         return new TestResults
         {
             Phase1Publish = publish,
             Phase2Consume = consume,
-            Phase3Api = roundedApi,
+            Phase3Api = api,
+            Phase4WriteApi = writeApi,
         };
     }
 
@@ -203,6 +200,20 @@ internal static class ReportFiles
     }
 
     private static double? RoundedOrNull(double? value, int decimals) => value is { } known ? Math.Round(known, decimals) : null;
+
+    private static ApiResults RoundedApi(ApiResults api) => new()
+    {
+        DurationSeconds = Math.Round(api.DurationSeconds, 3),
+        TotalRequests = api.TotalRequests,
+        ThroughputCallsPerSec = Math.Round(api.ThroughputCallsPerSec, 2),
+        SuccessCount = api.SuccessCount,
+        SuccessPercentage = Math.Round(api.SuccessPercentage, 1),
+        ErrorCount = api.ErrorCount,
+        ErrorPercentage = Math.Round(api.ErrorPercentage, 1),
+        AvgResponseTimeMs = RoundedOrNull(api.AvgResponseTimeMs, 3),
+        P95ResponseTimeMs = RoundedOrNull(api.P95ResponseTimeMs, 3),
+        P99ResponseTimeMs = RoundedOrNull(api.P99ResponseTimeMs, 3),
+    };
 
     private static EventsThroughputReportJson EventsThroughput(TestReport report, string testDate)
     {
@@ -238,9 +249,8 @@ internal static class ReportFiles
         TotalEvents = sample.CumulativeCount,
     };
 
-    private static ApiThroughputReportJson ApiThroughput(TestReport report, string testDate)
+    private static ApiThroughputReportJson ApiThroughput(IReadOnlyList<ThroughputMetricSample> samples, string testDate)
     {
-        var samples = report.ApiThroughputSamples;
         var summary = SampleStatistics.CalculateThroughputSummary(samples, sample => sample.Rate, sample => sample.CumulativeCount);
         var summaryJson = new ApiThroughputSummaryJson
         {
@@ -401,16 +411,22 @@ internal static class ReportFiles
     private static Result<Option<ContainerMetricsReportJson>, string> OptionalContainer(
         string mainName,
         string suffix,
+        IReadOnlyDictionary<string, string> supplementaryJson) =>
+        Optional<ContainerMetricsReportJson>(mainName, suffix, supplementaryJson);
+
+    private static Result<Option<T>, string> Optional<T>(
+        string mainName,
+        string suffix,
         IReadOnlyDictionary<string, string> supplementaryJson)
     {
         if (!supplementaryJson.ContainsKey(suffix))
         {
-            var none = new Option<ContainerMetricsReportJson>.None();
-            return new Result<Option<ContainerMetricsReportJson>, string>.Success(none);
+            var none = new Option<T>.None();
+            return new Result<Option<T>, string>.Success(none);
         }
 
-        return Supplementary<ContainerMetricsReportJson>(mainName, suffix, supplementaryJson)
-            .Select<ContainerMetricsReportJson, string, Option<ContainerMetricsReportJson>>(container => new Option<ContainerMetricsReportJson>.Some(container));
+        return Supplementary<T>(mainName, suffix, supplementaryJson)
+            .Select<T, string, Option<T>>(file => new Option<T>.Some(file));
     }
 
     private static Result<T, string> Deserialize<T>(string name, string json)

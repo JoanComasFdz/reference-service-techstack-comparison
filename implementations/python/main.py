@@ -11,7 +11,10 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 import pika
 
 from models import InstrumentStatus, init_db, SessionLocal
@@ -266,6 +269,34 @@ def get_kpi() -> dict[str, Any]:
             'currentStatus': status.current_status,
             'timestamp': status.timestamp.isoformat()
         }
+
+
+class InstrumentStatusChangedData(BaseModel):
+    deviceId: str = Field(min_length=1)
+    previousStatus: str = Field(min_length=1)
+    currentStatus: str = Field(min_length=1)
+
+
+class InstrumentStatusChangedEvent(BaseModel):
+    """The instrument.status.changed CloudEvent: only its data is read."""
+    data: InstrumentStatusChangedData
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """An invalid body is a 400, as in every service (FastAPI answers 422 by default)."""
+    return JSONResponse(status_code=400, content={'error': 'deviceId, previousStatus and currentStatus are required'})
+
+
+@app.post("/instrument-status", status_code=201)
+def post_instrument_status(event: InstrumentStatusChangedEvent) -> dict[str, int]:
+    """Store one instrument.status.changed event and answer its id.
+
+    A plain def, like get_kpi: SQLAlchemy's calls block, so FastAPI runs it in its thread pool.
+    """
+    status_id = save_instrument_status(event.data.deviceId, event.data.previousStatus, event.data.currentStatus)
+    logger.info(f"Saved instrument status to database with ID: {status_id}")
+    return {'id': status_id}
 
 
 if __name__ == "__main__":

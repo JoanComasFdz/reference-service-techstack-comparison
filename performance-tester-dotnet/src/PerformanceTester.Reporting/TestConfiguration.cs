@@ -38,6 +38,11 @@ public sealed record TestConfiguration
     public required string ApiEndpoint { get; init; }
 
     /// <summary>
+    /// Write API endpoint URL tested (<c>POST</c>). Null in a report from before the write test existed.
+    /// </summary>
+    public string? WriteApiEndpoint { get; init; }
+
+    /// <summary>
     /// Published event type (CloudEvent type field).
     /// </summary>
     public required string PublishEventType { get; init; }

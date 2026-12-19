@@ -15,7 +15,7 @@ public static class ApiLoadTestingAssertions
         Action<ApiLoadTesterProgress> reportProgress,
         CancellationToken cancellationToken = default) =>
         tester.RunAsync(
-            loadTest.TargetUrl,
+            loadTest.Request,
             loadTest.Duration,
             loadTest.VirtualUsers,
             loadTest.FailureLimit,

@@ -209,8 +209,8 @@
 
 <h1>How Orchestration works</h1>
 <p class="lede">
-  <code>Orchestrator</code> runs a performance test against one service. It composes every other slice into six phases:
-  Setup → Warmup → EventTest → ApiTest → Teardown → Reporting. Then it writes the report. This page shows how the
+  <code>Orchestrator</code> runs a performance test against one service. It composes every other slice into seven phases:
+  Setup → Warmup → EventTest → ApiTest → WriteApiTest → Teardown → Reporting. Then it writes the report. This page shows how the
   slices fit together, how a run moves forward and how it ends, what each phase does, and how progress and the report
   are built. The animations are simulations written in this page; they do not run the real code.
 </p>
@@ -252,7 +252,7 @@
 
   <rect class="box-shell" x="220" y="66" width="380" height="96" rx="6"></rect>
   <text x="410" y="86" text-anchor="middle">the railway: PhaseAsync for each phase</text>
-  <text x="410" y="108" text-anchor="middle" class="small mono">Setup → Warmup → EventTest → ApiTest</text>
+  <text x="410" y="108" text-anchor="middle" class="small mono">Setup → Warmup → EventTest → ApiTest → WriteApiTest</text>
   <text x="410" y="126" text-anchor="middle" class="small mono">→ Teardown (always) → Reporting</text>
   <text x="410" y="148" text-anchor="middle" class="small">the first failure ends the run</text>
 
@@ -340,6 +340,7 @@
     <span class="node station" id="rn-Warmup">Warmup</span><span class="arrowtxt">→</span>
     <span class="node station" id="rn-EventTest">EventTest</span><span class="arrowtxt">→</span>
     <span class="node station" id="rn-ApiTest">ApiTest</span><span class="arrowtxt">→</span>
+    <span class="node station" id="rn-WriteApiTest">WriteApiTest</span><span class="arrowtxt">→</span>
     <span class="node station" id="rn-Teardown">Teardown<small>finally</small></span><span class="arrowtxt">→</span>
     <span class="node station" id="rn-Reporting">Reporting</span>
   </div>
@@ -460,12 +461,13 @@
   if (reduceMotion) { document.querySelectorAll("svg .motion").forEach(group => group.remove()); }
 
   // ---- 2. The run ----
-  const PHASES = ["Setup", "Warmup", "EventTest", "ApiTest", "Teardown", "Reporting"];
+  const PHASES = ["Setup", "Warmup", "EventTest", "ApiTest", "WriteApiTest", "Teardown", "Reporting"];
   const STARTS = {
     Setup: "Starting service discovery and infrastructure setup",
     Warmup: "Starting warmup with 50 events",
     EventTest: "Starting event test with 10000 events",
     ApiTest: "Starting API test for 30s",
+    WriteApiTest: "Starting write API test for 30s",
     Teardown: "Disconnecting publisher and stopping monitors",
     Reporting: "Starting metrics collection and report generation",
   };
@@ -474,6 +476,7 @@
     Warmup: "Warmup complete",
     EventTest: "Event test complete: 812.40 events/s",
     ApiTest: "API test complete: 1203.55 req/s",
+    WriteApiTest: "Write API test complete: 541.20 req/s",
     Teardown: "Teardown complete",
     Reporting: "Report generation complete",
   };
@@ -509,7 +512,7 @@
     let measured = true;
     let thrown = false;
     let failure = null;
-    for (const phase of ["Setup", "Warmup", "EventTest", "ApiTest"]) {
+    for (const phase of ["Setup", "Warmup", "EventTest", "ApiTest", "WriteApiTest"]) {
       node(phase, "active");
       log("ev", `PhaseStarted(${phase}, "${STARTS[phase]}")`);
       await sleep(step);
@@ -518,7 +521,7 @@
         await sleep(step / 2);
         log("ev", 'PhaseCompleted(EventTest, "Complete")');
       }
-      if (phase === "ApiTest" && !scenario.fail) {
+      if ((phase === "ApiTest" || phase === "WriteApiTest") && !scenario.fail) {
         log("muted", "ApiRequestsCounted(12.5s, 30s, 15044) … every 500 ms");
         await sleep(step / 2);
       }
@@ -545,7 +548,7 @@
       log("ev", `PhaseCompleted(${phase}, "${DONE[phase]}")`);
       node(phase, "ok");
     }
-    const skipped = ["Setup", "Warmup", "EventTest", "ApiTest"].filter(p => !$(`rn-${p}`).className.match(/ok|bad|warn/));
+    const skipped = ["Setup", "Warmup", "EventTest", "ApiTest", "WriteApiTest"].filter(p => !$(`rn-${p}`).className.match(/ok|bad|warn/));
     skipped.forEach(p => node(p, "off"));
     // Teardown: always, in a finally
     node("Teardown", "active");
@@ -597,7 +600,7 @@
         "<code>EventConsumer.TrackEventsAsync</code> for the warmup events, started first so none is missed.",
         "<code>EventPublisher.PublishEventsAsync</code> for the warmup events.",
         "Wait until they are consumed, or the warmup inactivity timeout expires.",
-        "Call the API the configured number of times with an <code>HttpClient</code>. A failed call is logged, not a failure: the API test measures failures.",
+        "Call each API (<code>GET /kpi</code>, then <code>POST /instrument-status</code>) the configured number of times with an <code>HttpClient</code>. A failed call is logged, not a failure: the API tests measure failures.",
         "Clear the database and the queues again, so the measured test starts empty.",
       ],
       note: "Not measured: it warms the service, the broker and the database up. Its start and end go into the report.",
@@ -617,7 +620,15 @@
         "<code>ApiLoadTester.RunAsync</code>: k6 against <code>/kpi</code>, its script written to the results folder.",
         "An abort after consecutive failures is a result, not a failure: reported as <code>PhaseFailed</code>, and the run goes on.",
       ],
-      note: "The API test's end is the end of the measured run.",
+      note: "The read test: it reads the rows the event test stored.",
+    },
+    WriteApiTest: {
+      steps: [
+        "Clear the database, so every service's write test starts from an empty table.",
+        "<code>ApiLoadTester.RunAsync</code> with a <code>LoadRequest.Write</code>: k6 posts a new <code>instrument.status.changed</code> event to <code>/instrument-status</code> in a loop, for the same duration and workers, and expects <code>201</code> with the new id.",
+        "Its result goes into the report apart from the read test (<code>Phase4WriteApi</code>); an abort is handled as in ApiTest.",
+      ],
+      note: "The write API test's end is the end of the measured run.",
     },
     Teardown: {
       steps: [

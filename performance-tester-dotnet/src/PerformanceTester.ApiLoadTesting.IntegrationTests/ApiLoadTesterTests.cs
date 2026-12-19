@@ -84,4 +84,20 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
         await Asserting.That(System.ApiLoadTesting.Tester).ThrowsOperationCanceledWhenCancelled(loadTest, cancellation.Token);
         await Asserting.That(server).ReceivesNoMoreRequests();
     }
+
+    [Fact]
+    public async Task RunAsync_WhenWritingAndTheServerStoresEvents_ShouldCompleteWithoutFailedRequests()
+    {
+        using var server = new TestHttpServer(port: 9009);
+        var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 2).Writing();
+        await Asserting.That(System.ApiLoadTesting.Tester).CompletesWithoutFailedRequests(loadTest);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenWritingAndTheServerAnswersWithoutAnId_ShouldAbortAfterConsecutiveFailures()
+    {
+        using var server = new TestHttpServer(port: 9010, alwaysFail: false, postsWithoutId: true);
+        var loadTest = LoadTest.Against(server, seconds: 30, virtualUsers: 1, failureLimit: 3).Writing();
+        await Asserting.That(System.ApiLoadTesting.Tester).IsAbortedWithFailedRequests(loadTest, expectedReason: "consecutive failures");
+    }
 }

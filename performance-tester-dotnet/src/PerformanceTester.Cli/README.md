@@ -42,7 +42,7 @@ dotnet run --project src/PerformanceTester.Cli -- test --help
 | `--postgres-container` | `PERFTEST_POSTGRES_CONTAINER` | not empty |
 | `--max-api-failures` | `3` | not negative; `0` never aborts |
 
-It shows the settings, runs Setup → Warmup → EventTest → ApiTest → Teardown → Reporting (see [Orchestration](../PerformanceTester.Orchestration/README.md)) with a progress line during the event and API tests, then prints the results table and where the reports are. The container options choose the containers monitored and reported for this run.
+It shows the settings, runs Setup → Warmup → EventTest → ApiTest → WriteApiTest → Teardown → Reporting (see [Orchestration](../PerformanceTester.Orchestration/README.md)) with a progress line during the event and API tests, then prints the results table and where the reports are. The container options choose the containers monitored and reported for this run.
 
 ### `compare`
 

@@ -52,14 +52,15 @@ internal static class ChartContent
     }
 
     /// <summary>
-    /// The top panel: the events consumed and the API calls per second, each with its average. A series without a
+    /// The top panel: the events consumed, the read API calls and the write API calls per second, each with its average. A series without a
     /// sample is left out.
     /// </summary>
     private static Panel ThroughputPanel(TestReport report, ChartConfig config)
     {
         var events = ThroughputSeries("Consumed Events/sec", report.EventsThroughputSamples, ChartColors.EventsPrimary, ChartColors.EventsAverage, config);
         var api = ThroughputSeries("API calls/sec", report.ApiThroughputSamples, ChartColors.ApiPrimary, ChartColors.ApiAverage, config);
-        IReadOnlyList<Series> series = [.. events, .. api];
+        var writeApi = ThroughputSeries("Write API calls/sec", report.WriteApiThroughputSamples, ChartColors.WriteApiPrimary, ChartColors.WriteApiAverage, config);
+        IReadOnlyList<Series> series = [.. events, .. api, .. writeApi];
         var left = new AxisLabel("Throughput (per second)", Colors.Black);
         return new Panel(left, NoRightAxis, series, config.Dimensions.ThroughputHeight, HasTitle: true);
     }

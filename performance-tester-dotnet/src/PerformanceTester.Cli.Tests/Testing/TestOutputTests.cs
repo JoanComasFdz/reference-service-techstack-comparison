@@ -55,6 +55,10 @@ public sealed class TestOutputTests
             "{DarkGray:  Total Requests      }12,000",
             "{DarkGray:  Success Rate        }100.0%",
             "",
+            "{DarkGray:  Write Throughput    }200.0 req/sec",
+            "{DarkGray:  Write Requests      }6,000",
+            "{DarkGray:  Write Success Rate  }100.0%",
+            "",
             "{DarkGray:  Peak CPU            }20.5%",
             "{DarkGray:  Peak Memory         }41.3 MB",
             "{DarkGray:  Avg Threads         }10",
@@ -66,6 +70,25 @@ public sealed class TestOutputTests
         var shown = Shown.Texts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Success, ending.ExitCode);
+    }
+
+    [Fact]
+    public void Ending_WhenTheWriteApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAre()
+    {
+        var writeApi = Reports.WriteApi with { WasAborted = true };
+        var measuredReport = Reports.Measured();
+        var results = measuredReport.Results with { Phase4WriteApi = writeApi };
+        var report = measuredReport with { Results = results };
+        var measured = new TestOutcome.Measured(report);
+        IReadOnlyList<string> expected =
+        [
+            "{Yellow:[WARN] Write API load test aborted after 3 consecutive failed requests}",
+            "{Green:[OK] Reports saved to: ./test-results}",
+        ];
+
+        var ending = TestOutput.Ending(measured, Config);
+        var shown = Shown.Texts(ending.Lines).TakeLast(2);
+        Assert.Equal(expected, shown);
     }
 
     [Fact]

@@ -48,6 +48,26 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
+    public void Lines_WhenARunHasAWriteTest_ShouldRankOnlyTheRunsThatHaveOne()
+    {
+        var goRun = Runs.Of("go", runtime: 30, cpu: 10);
+        var go = Runs.WithWriteTest(goRun, requests: 600, rate: 300);
+        var rustRun = Runs.Of("rust", runtime: 20, cpu: 10);
+        var rust = Runs.WithWriteTest(rustRun, requests: 900, rate: 450);
+        var old = Runs.Of("python", runtime: 40, cpu: 10);
+        var reports = Runs.ToCompare(go, rust, old);
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var heading = lines.IndexOf("### Write API Throughput (sorted by Avg - higher is better)");
+        Assert.True(heading > lines.IndexOf("### API Throughput (sorted by Avg - higher is better)"));
+        var rows = lines.Skip(heading + 4).TakeWhile(line => line.StartsWith('|')).ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.StartsWith("| 1 | rust | ", rows[0]);
+        Assert.StartsWith("| 2 | go | ", rows[1]);
+        Assert.Contains("- **Fastest Write API Throughput:** rust - 450.00 calls/s", lines);
+    }
+
+    [Fact]
     public void Lines_ShouldBeTheSameInEveryCulture()
     {
         var go = Runs.Of("go", runtime: 30.5, cpu: 10.25);
