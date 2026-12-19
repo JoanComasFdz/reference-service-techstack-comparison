@@ -43,6 +43,18 @@ internal static class Runs
         return report with { Results = results, WriteApiThroughputSamples = samples };
     }
 
+    /// <summary>
+    /// <paramref name="report"/> with one process sample in the event test (6 s) at <paramref name="eventsCpu"/> and
+    /// one in the API test (20 s) at <paramref name="apiCpu"/>.
+    /// </summary>
+    public static TestReport WithPhaseCpu(TestReport report, double eventsCpu, double apiCpu)
+    {
+        var template = report.ProcessResourceSamples[0];
+        var duringEvents = template with { ElapsedSeconds = 6, CpuPercent = eventsCpu };
+        var duringApi = template with { ElapsedSeconds = 20, CpuPercent = apiCpu };
+        return report with { ProcessResourceSamples = [duringEvents, duringApi] };
+    }
+
     /// <summary><paramref name="reports"/> as the reports to compare.</summary>
     public static ReportsToCompare ToCompare(params TestReport[] reports) =>
         // Every test passes at least one report.

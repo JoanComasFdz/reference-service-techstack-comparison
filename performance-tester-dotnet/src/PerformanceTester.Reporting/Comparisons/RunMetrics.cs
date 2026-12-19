@@ -4,7 +4,9 @@ namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
 /// What the comparison ranks for one run: its report, the summaries of its throughput, and the averages and peaks of
-/// the service's and the machine's resources. A series without a sample counts as zero.
+/// the service's and the machine's resources. A series without a sample counts as zero. The service's CPU is also
+/// split by phase, and turned into the CPU time it spent per event and per API call (NaN when there is nothing to
+/// divide by).
 /// </summary>
 internal sealed record RunMetrics(
     TestReport Report,
@@ -17,4 +19,8 @@ internal sealed record RunMetrics(
     double PeakMemory,
     double AverageSystemCpu,
     double PeakSystemCpu,
-    double AverageSystemMemory);
+    double AverageSystemMemory,
+    double EventsCpu,
+    double ApiCpu,
+    double CpuMsPerEvent,
+    double CpuMsPerCall);
