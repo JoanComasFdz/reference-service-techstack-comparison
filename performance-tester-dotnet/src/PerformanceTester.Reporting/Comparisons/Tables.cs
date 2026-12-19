@@ -15,6 +15,7 @@ internal static class Tables
         "*Min (events/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.",
         "**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.",
         "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.",
+        "†Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.",
     ];
 
     private static readonly IReadOnlyList<string> ApiNotes =
@@ -23,6 +24,7 @@ internal static class Tables
         "**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.",
         "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.",
         "****Response times as k6 measured them, per request. N/A for reports written before they were recorded.",
+        "†Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.",
     ];
 
     private static readonly IReadOnlyList<Column> RunsColumns =
@@ -33,6 +35,12 @@ internal static class Tables
         new Column.Plain("Events", run => Formatting.Count(run.Report.Configuration.NumEvents)),
         new Column.Plain("API Duration", run => run.Report.Configuration.ApiDuration),
         new Column.Plain("Workers", run => Formatting.Count(run.Report.Configuration.ApiConcurrentWorkers)),
+        new Column.Plain("Warmup (events / reads / writes)*", run => WarmupText(run.Report.Results.Phase0Warmup)),
+    ];
+
+    private static readonly IReadOnlyList<string> RunsNotes =
+    [
+        "*Warmup: the events, read API calls and write API calls the warmup made before the measured phases. A number marked ! wasn't steady yet: that part of the warmup reached its limit first. N/A for reports written before the warmup was recorded.",
     ];
 
     /// <summary>Every run, fastest first: when it ran, how long it took, and its configuration.</summary>
@@ -40,7 +48,7 @@ internal static class Tables
         "## Test Runs Overview (sorted by Runtime - lower is better)",
         RunsColumns,
         runs => runs.OrderBy(run => run.Report.TotalRuntimeSeconds),
-        NoNotes);
+        RunsNotes);
 
     private static readonly IReadOnlyList<Column> EventsColumns =
     [
@@ -50,6 +58,7 @@ internal static class Tables
         new Column.Ranked("Min (events/s)*", run => run.Events.MinRate, TwoDecimals, Medals.HighestFirst),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.Events.StdDevRate)),
         new Column.Plain("CV%***", run => OneDecimal(run.Events.CvRate)),
+        new Column.Plain("Ramp %†", run => OneDecimal(run.EventsRamp)),
     ];
 
     /// <summary>The events consumed per second, highest average first.</summary>
@@ -71,6 +80,7 @@ internal static class Tables
         new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase3Api.AvgResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
         new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
         new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
+        new Column.Plain("Ramp %†", run => OneDecimal(run.ApiRamp)),
     ];
 
     /// <summary>The read API calls (<c>GET /kpi</c>) per second, highest average first.</summary>
@@ -93,6 +103,7 @@ internal static class Tables
         new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
         new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
         new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
+        new Column.Plain("Ramp %†", run => OneDecimal(run.WriteApiRamp)),
     ];
 
     /// <summary>
@@ -165,6 +176,13 @@ internal static class Tables
         SystemWideColumns,
         runs => runs.OrderBy(run => run.Report.TestDate),
         SystemWideNotes);
+
+    private static string WarmupText(WarmupResults? warmup) =>
+        warmup is null
+            ? "N/A"
+            : $"{Amount(warmup.Events, warmup.EventsSteady)} / {Amount(warmup.ApiCalls, warmup.ApiSteady)} / {Amount(warmup.WriteApiCalls, warmup.WriteApiSteady)}";
+
+    private static string Amount(int count, bool steady) => steady ? Formatting.Count(count) : $"{Formatting.Count(count)}!";
 
     private static string OneDecimal(double value) => Formatting.Number(value, 1);
 

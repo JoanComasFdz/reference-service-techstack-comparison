@@ -34,8 +34,9 @@ dotnet run --project src/PerformanceTester.Cli -- test --help
 | `-p, --port` | `8080` | 1–65535 |
 | `-b, --database` | none: required | not empty; the service's database, as in `scripts/infrastructure/create-databases.sql`. Without it the command is rejected |
 | `-r, --results-folder` | `./test-results` | not empty; created if missing |
-| `--warmup-events` | `200` | 0–10000 |
-| `--warmup-api-calls` | `10` | 0–1000 |
+| `--warmup-events` | `30000` | 0–100000; the most events the warmup publishes. It stops sooner once the event rate is steady |
+| `--warmup-api-calls` | `60000` | 0–200000; the most calls the warmup makes to each API. It stops sooner once the rate is steady |
+| `--warmup-fixed` | off | a flag: always run the whole warmup, to repeat a run exactly |
 | `--inactivity-timeout` | `120s` | a duration, as `--api-duration` |
 | `--warmup-inactivity-timeout` | `30s` | a duration, as `--api-duration` |
 | `--rabbitmq-container` | `PERFTEST_RABBITMQ_CONTAINER` (see [Configuration](#configuration)) | not empty |

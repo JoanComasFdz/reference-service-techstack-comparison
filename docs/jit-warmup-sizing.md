@@ -1,6 +1,6 @@
 # How much warmup a JIT service needs, and how to make it deterministic
 
-Data: the committed run [`results/intel-core-ultra9-285hx-64gb-nvme-windows11-wsl2/test-results-20261218_224103/`](../results/intel-core-ultra9-285hx-64gb-nvme-windows11-wsl2/test-results-20261218_224103/) (20,000 events, 2 min API, 1 VU). Warmup today: 200 events, 10 read calls, 10 write calls. The tester caps it at 10,000 events and 1,000 calls.
+Data: the committed run [`results/intel-core-ultra9-285hx-64gb-nvme-windows11-wsl2/test-results-20261218_224103/`](../results/intel-core-ultra9-285hx-64gb-nvme-windows11-wsl2/test-results-20261218_224103/) (20,000 events, 2 min API, 1 VU). Warmup in that run: 200 events, 10 read calls, 10 write calls (the tester then capped it at 10,000 events and 1,000 calls).
 
 ## 1. What the run shows
 
@@ -40,13 +40,7 @@ Each event or request runs most of its methods about once, so "calls per method"
 
 **A. Fixed, larger warmup, same for every service (simplest).** 15,000 events, 40,000 read calls, 40,000 write calls. Covers Spring Boot JVM with a margin based on the HotSpot thresholds. Cost: about 1.5 min more per service, about 30 min more for the 19 services. Needs the caps raised (10,000 / 1,000 today). Deterministic in input, but it doesn't prove the service is warm.
 
-**B. Warm until stable, with fixed rules (recommended).** Same rule for every service:
-- Events in batches of 1,000; read and write API in batches of 2,000 calls.
-- After each batch, compare the median rate of the last 3 batches with the median of the 3 before. Stop when it improved by less than 3 % (a trend test, so ±5-10 % noise doesn't keep it going).
-- Minimum 3,000 events and 6,000 calls (covers .NET); maximum 30,000 events and 60,000 calls. Hitting the maximum is logged and written to the report as "not steady".
-- The report records how much warmup each service needed. That number is itself a fair comparison point ("time to steady state" is a real cost of a JIT stack).
-- Reproducing a run: `--warmup-events N --warmup-api-calls N` keep working as a fixed override, so a past run can be repeated exactly.
-- Expected cost: natives and .NET stop at the minimum (about 15 s each); the two Spring Boot JVM services take about 1.5-2 min each. Roughly 9 min more for the whole suite.
+**B. Warm until stable, with fixed rules (chosen, see section 5).** The same rule for every service: warm up in timed batches and stop once the rate has stopped improving, with a limit. The report records how much warmup each service needed, which is itself a fair comparison point (time to steady state is a real cost of a JIT stack). A fixed override keeps a run repeatable.
 
 **C. Measure a steady-state window instead of warming longer.** Keep the warmup, and also report the event and API averages over the second half of each phase. Cheap and needs no extra time, but the headline numbers change meaning and "steady" is still decided after the fact.
 
@@ -54,6 +48,23 @@ Each event or request runs most of its methods about once, so "calls per method"
 
 ## 4. Recommendation
 
-Do B, and add a check from C as a guard: after each measured phase compare the first 10 % with the second half, and flag the result in the report when the gap is above 5 %. B makes the stopping rule deterministic and the same for all 19 services; the guard proves afterwards that the measured window was warm.
+Do B, and add a check from C as a guard: after each measured phase compare the first 10 % with the second half, and show it in the comparison. B makes the stopping rule deterministic and the same for all 19 services; the guard shows afterwards whether the measured window was warm.
+
+## 5. What the tester does
+
+- Events in batches of 500, then `GET /kpi` and `POST /instrument-status` in batches of 1,000 calls each, one at a time, every batch timed.
+- After each batch: compare the median rate of the last 6 batches with the median of the 6 before. Stop when the last window is less than 3 % faster. With fewer than 12 batches there is nothing to compare, so the effective minimum is 6,000 events and 12,000 calls to each API.
+- Limits: `--warmup-events` (default 30,000) and `--warmup-api-calls` (default 60,000, for each API). A part that reaches its limit first is recorded as not steady. `--warmup-fixed` always runs to the limits, to repeat a run exactly.
+- The report records the warmup in `results.phase0_warmup`; the comparison shows it in the runs table (a part that wasn't steady marked `!`) and a Ramp % column (first 10 % against the second half) in each throughput table.
+
+Why long windows: a rule that compares 3 batches with the 3 before stopped Spring Boot JVM at about 4,500 events, during a plateau of its stepwise curve (Java 25 sits at ~314 events/s from 2,000 to 5,000 events, then climbs to ~410). Replayed on the 2026-12-18 samples, the chosen rule stops:
+
+| | Events | API calls |
+|---|---|---|
+| Native, AOT, Go, Rust, Bun, Python, .NET JIT | 6,000-7,000 | 12,000-13,000 (Quarkus native 21: 15,000) |
+| java21springboot | 10,000 | 26,000 |
+| java25springboot | 14,000 | 22,000 |
+
+Expected cost: about 40 s more per service that doesn't ramp, about 1.5-2 min per Spring Boot JVM service; roughly 15 min more for the 19 services.
 
 Sources: HotSpot thresholds as printed by `-XX:+PrintFlagsFinal` (https://www.lmax.com/blog/?p=25750); .NET tiered compilation design (https://github.com/dotnet/runtime/blob/main/docs/design/features/tiered-compilation.md) and runtime config (https://learn.microsoft.com/dotnet/core/runtime-config/compilation); JEP 515 (https://openjdk.org/jeps/515). The exact Tier-3 defaults can be checked on each JDK with `java -XX:+PrintFlagsFinal -version | grep Tier`.

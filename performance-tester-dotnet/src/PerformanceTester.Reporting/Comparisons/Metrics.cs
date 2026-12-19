@@ -34,6 +34,12 @@ internal static class Metrics
         var apiCpu = PhaseCpu(report, phases.Phase3Start, phases.Phase3End);
         var cpuMsPerEvent = CpuMsPer(eventsCpu, phases.Phase2End - phases.Phase2Start, report.Configuration.NumEvents);
         var cpuMsPerCall = CpuMsPer(apiCpu, phases.Phase3End - phases.Phase3Start, report.Results.Phase3Api.TotalRequests);
+        var eventRates = report.EventsThroughputSamples.Select(sample => sample.Rate);
+        var apiRates = report.ApiThroughputSamples.Select(sample => sample.Rate);
+        var writeApiRates = report.WriteApiThroughputSamples.Select(sample => sample.Rate);
+        var eventsRamp = Ramp.Percent(eventRates);
+        var apiRamp = Ramp.Percent(apiRates);
+        var writeApiRamp = Ramp.Percent(writeApiRates);
         return new RunMetrics(
             report,
             events,
@@ -49,7 +55,10 @@ internal static class Metrics
             eventsCpu,
             apiCpu,
             cpuMsPerEvent,
-            cpuMsPerCall);
+            cpuMsPerCall,
+            eventsRamp,
+            apiRamp,
+            writeApiRamp);
     }
 
     /// <summary>The service's average CPU over the samples taken from <paramref name="start"/> to <paramref name="end"/> (elapsed seconds); NaN without one.</summary>

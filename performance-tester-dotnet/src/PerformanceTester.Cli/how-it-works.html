@@ -196,7 +196,7 @@
     <button class="cl-example" data-line="test --api-duration 999999999h">too long</button>
     <button class="cl-example" data-line="test --events abc">not a number</button>
     <button class="cl-example" data-line="test --events -1 --port 0">two mistakes</button>
-    <button class="cl-example" data-line="test --warmup-events 20000">too many warmup events</button>
+    <button class="cl-example" data-line="test --warmup-events 200000">too many warmup events</button>
     <button class="cl-example" data-line="test --port 8094">no database</button>
     <button class="cl-example" data-line="test -b go_db --rabbitmq-container my-rabbit -d 2m --inactivity-timeout 90s">containers and timeouts</button>
     <button class="cl-example" data-line="compare --folder ./results">compare</button>
@@ -612,8 +612,9 @@
     { name: "--port", alias: "-p", type: "int", def: 8080 },
     { name: "--database", alias: "-b", type: "string", def: null },
     { name: "--results-folder", alias: "-r", type: "string", def: "./test-results" },
-    { name: "--warmup-events", type: "int", def: 200 },
-    { name: "--warmup-api-calls", type: "int", def: 10 },
+    { name: "--warmup-events", type: "int", def: 30000 },
+    { name: "--warmup-api-calls", type: "int", def: 60000 },
+    { name: "--warmup-fixed", type: "bool", def: false },
     { name: "--inactivity-timeout", type: "string", def: "120s" },
     { name: "--warmup-inactivity-timeout", type: "string", def: "30s" },
     { name: "--rabbitmq-container", type: "string", def: null },
@@ -643,6 +644,8 @@
       if (token.startsWith("-") && eq > 0) { inline = token.slice(eq + 1); token = token.slice(0, eq); }
       const option = options.find(o => o.name === token || o.alias === token);
       if (!option) { return { error: "Unrecognized command or argument '" + tokens[i] + "'." }; }
+      // A flag takes no value: its presence is true, unless written --flag=false.
+      if (option.type === "bool") { values[option.name] = inline === null ? true : inline.trim().toLowerCase() !== "false"; continue; }
       let text = inline;
       if (text === null) {
         const next = tokens[i + 1];
@@ -684,8 +687,9 @@
       ["apiWorkers", () => between(v["--api-workers"], 1, 1000, "API workers")],
       ["apiDuration", () => duration(v["--api-duration"], "API duration")],
       ["port", () => v["--port"] >= 1 && v["--port"] <= 65535 ? { value: v["--port"] } : { error: "Port must be between 1 and 65535 (got: " + v["--port"] + ")" }],
-      ["warmupEvents", () => between(v["--warmup-events"], 0, 10000, "Warmup event count")],
-      ["warmupApiCalls", () => between(v["--warmup-api-calls"], 0, 1000, "Warmup API call count")],
+      ["warmupEvents", () => between(v["--warmup-events"], 0, 100000, "Warmup event count")],
+      ["warmupApiCalls", () => between(v["--warmup-api-calls"], 0, 200000, "Warmup API call count")],
+      ["warmupFixed", () => ({ value: v["--warmup-fixed"] })],
       ["inactivity", () => duration(v["--inactivity-timeout"], "inactivity timeout")],
       ["warmupInactivity", () => duration(v["--warmup-inactivity-timeout"], "inactivity timeout")],
       ["resultsFolder", () => nonEmpty(v["--results-folder"], "Results folder")],
@@ -765,7 +769,8 @@
       L.row("Database", p.database),
       L.row("Results Folder", p.resultsFolder),
       L.row("Warmup Events", thousands(p.warmupEvents)),
-      L.row("Warmup API Calls", String(p.warmupApiCalls)),
+      L.row("Warmup API Calls", thousands(p.warmupApiCalls)),
+      L.row("Warmup Mode", p.warmupFixed ? "Fixed (runs to its limits)" : "Until steady (counts are limits)"),
       L.row("Inactivity Timeout", formatDuration(p.inactivity)),
       L.blank(),
       ...L.heading("Running Performance Test"),

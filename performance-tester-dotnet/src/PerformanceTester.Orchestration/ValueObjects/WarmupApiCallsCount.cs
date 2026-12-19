@@ -6,12 +6,12 @@ using static PerformanceTester.Functional.Result<PerformanceTester.Orchestration
 namespace PerformanceTester.Orchestration.ValueObjects;
 
 /// <summary>
-/// Value object representing the number of API calls during warmup: 0 to 1,000.
+/// Value object representing the number of API calls during warmup, for each API: 0 to 200,000.
 /// </summary>
 public sealed record WarmupApiCallsCount : NonNegativeInt
 {
     /// <summary>The most API calls a warmup makes.</summary>
-    public const int Maximum = 1000;
+    public const int Maximum = 200000;
 
     private WarmupApiCallsCount(int value) : base(value) { }
 

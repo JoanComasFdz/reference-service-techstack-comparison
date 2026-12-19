@@ -13,8 +13,8 @@ namespace PerformanceTester.Orchestration;
 /// <param name="ApiDuration">Duration of each API load test, read and write (parsed from CLI string like "30s")</param>
 /// <param name="ApiWorkers">Number of concurrent API workers, in each API load test</param>
 /// <param name="InactivityTimeout">Timeout for consumer inactivity, parsed from duration string (e.g., 120s, 2m)</param>
-/// <param name="WarmupEventCount">Number of events for warmup phase (0-10,000)</param>
-/// <param name="WarmupApiCallCount">Number of HTTP calls to make to each API during warmup (0-1,000)</param>
+/// <param name="WarmupEventCount">Most events the warmup publishes (0-100,000); all of them with <see cref="WarmupMode.Fixed"/></param>
+/// <param name="WarmupApiCallCount">Most HTTP calls the warmup makes to each API (0-200,000); all of them with <see cref="WarmupMode.Fixed"/></param>
 /// <param name="WarmupInactivityTimeout">Timeout for consumer inactivity during warmup, parsed from duration string (e.g., 30s, 1m)</param>
 /// <param name="ServicePort">Port where service is running (1-65535)</param>
 /// <param name="DatabaseName">PostgreSQL database name for the service (non-empty)</param>
@@ -22,6 +22,7 @@ namespace PerformanceTester.Orchestration;
 /// <param name="RabbitMqContainerName">Name of RabbitMQ Docker container (non-empty)</param>
 /// <param name="PostgresContainerName">Name of PostgreSQL Docker container (non-empty)</param>
 /// <param name="MaxConsecutiveApiFailures">Maximum consecutive API failures before aborting load test (default: 3)</param>
+/// <param name="WarmupMode">Whether the warmup stops once its rate is steady (default) or always runs to its limits</param>
 public record TestConfiguration(
     EventCount EventCount,
     ApiDuration ApiDuration,
@@ -35,7 +36,8 @@ public record TestConfiguration(
     PostgresContainerName PostgresContainerName,
     InactivityTimeout InactivityTimeout,
     InactivityTimeout WarmupInactivityTimeout,
-    MaxConsecutiveFailures MaxConsecutiveApiFailures)
+    MaxConsecutiveFailures MaxConsecutiveApiFailures,
+    WarmupMode WarmupMode = WarmupMode.UntilSteady)
 {
     /// <summary>
     /// The endpoint the API load test calls: <c>/kpi</c> on the service's port.

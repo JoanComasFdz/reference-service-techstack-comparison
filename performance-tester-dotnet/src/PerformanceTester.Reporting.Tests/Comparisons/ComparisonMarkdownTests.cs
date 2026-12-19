@@ -78,7 +78,7 @@ public sealed class ComparisonMarkdownTests
         var german = Cultures.Under(Cultures.German, () => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
         Assert.Equal(invariant, german);
         var germanTexts = german.Select(line => line.Value);
-        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 🥇 | 100 | 30s | 1 |", germanTexts);
+        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 🥇 | 100 | 30s | 1 | N/A |", germanTexts);
     }
 
     [Fact]

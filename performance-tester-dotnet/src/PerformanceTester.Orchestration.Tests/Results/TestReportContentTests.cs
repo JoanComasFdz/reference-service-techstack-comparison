@@ -54,7 +54,10 @@ public sealed class TestReportContentTests
         var processId = ProcessId.Parse(4242).OrThrow();
         var warmupStart = Start.AddSeconds(1);
         var warmupEnd = Start.AddSeconds(4);
-        var warmup = new PhaseWindow(warmupStart, warmupEnd);
+        var warmupEvents = new WarmupAmount(6000, true);
+        var warmupApiCalls = new WarmupAmount(60000, false);
+        var warmupWriteApiCalls = new WarmupAmount(12000, true);
+        var warmup = new WarmupOutput(warmupStart, warmupEnd, warmupEvents, warmupApiCalls, warmupWriteApiCalls);
         var published = EventCount.Parse(1000).OrThrow();
         var publishDuration = TimeSpan.FromSeconds(2);
         var rate = EventsPerSecond.Parse(500).OrThrow();
@@ -128,6 +131,26 @@ public sealed class TestReportContentTests
         Assert.Equal("90s", report.Configuration.ApiDuration);
         Assert.Equal("http://localhost:8094/kpi", report.Configuration.ApiEndpoint);
         Assert.Equal("http://localhost:8094/instrument-status", report.Configuration.WriteApiEndpoint);
+    }
+
+    [Fact]
+    public void Build_ShouldRecordHowMuchTheWarmupDidAndWhetherItWasSteady()
+    {
+        var completed = new ApiLoadTestOutcome.Completed();
+        var run = Run(completed, totalRequests: 9000, failedRequests: 0);
+        var expected = new WarmupResults
+        {
+            Mode = "until-steady",
+            Events = 6000,
+            EventsSteady = true,
+            ApiCalls = 60000,
+            ApiSteady = false,
+            WriteApiCalls = 12000,
+            WriteApiSteady = true,
+        };
+
+        var report = Build(run, [], []);
+        Assert.Equal(expected, report.Results.Phase0Warmup);
     }
 
     [Fact]

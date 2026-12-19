@@ -18,7 +18,8 @@ internal static class ConfigurationTable
         var apiWorkers = config.ApiWorkers.Value.ToString(invariant);
         var port = config.ServicePort.Value.ToString(invariant);
         var warmupEvents = config.WarmupEventCount.Value.ToString("N0", invariant);
-        var warmupApiCalls = config.WarmupApiCallCount.Value.ToString(invariant);
+        var warmupApiCalls = config.WarmupApiCallCount.Value.ToString("N0", invariant);
+        var warmupMode = config.WarmupMode is WarmupMode.Fixed ? "Fixed (runs to its limits)" : "Until steady (counts are limits)";
         var inactivityTimeout = Durations.Format(config.InactivityTimeout.Value);
         return
         [
@@ -30,6 +31,7 @@ internal static class ConfigurationTable
             ConsoleLines.Row("Results Folder", config.ResultsFolder.Value),
             ConsoleLines.Row("Warmup Events", warmupEvents),
             ConsoleLines.Row("Warmup API Calls", warmupApiCalls),
+            ConsoleLines.Row("Warmup Mode", warmupMode),
             ConsoleLines.Row("Inactivity Timeout", inactivityTimeout),
         ];
     }

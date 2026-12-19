@@ -51,14 +51,14 @@ public sealed class MarkdownTableTests
         ];
         string[] expectedRows =
         [
-            "| 1 | 2026-12-17 09:05:07 | rust | 20.00 🥇 | 100 | 30s | 1 |",
-            "| 2 | 2026-12-17 09:05:07 | go | 30.00 🥈 | 100 | 30s | 1 |",
-            "| 3 | 2026-12-17 09:05:07 | python | 40.00 🥉 | 100 | 30s | 1 |",
-            "| 4 | 2026-12-17 09:05:07 | bun | 50.00 | 100 | 30s | 1 |",
+            "| 1 | 2026-12-17 09:05:07 | rust | 20.00 🥇 | 100 | 30s | 1 | N/A |",
+            "| 2 | 2026-12-17 09:05:07 | go | 30.00 🥈 | 100 | 30s | 1 | N/A |",
+            "| 3 | 2026-12-17 09:05:07 | python | 40.00 🥉 | 100 | 30s | 1 | N/A |",
+            "| 4 | 2026-12-17 09:05:07 | bun | 50.00 | 100 | 30s | 1 | N/A |",
         ];
 
         var lines = MarkdownTable.Lines(Tables.Runs, runs);
-        Assert.Equal("|---|-----------------|---------|-------------|--------|--------------|---------|", lines[3]);
+        Assert.Equal("|---|-----------------|---------|-------------|--------|--------------|---------|-----------------------------------|", lines[3]);
         Assert.Equal(expectedRows, lines.Skip(4).Take(4));
     }
 
@@ -69,10 +69,10 @@ public sealed class MarkdownTableTests
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goReport)];
 
         var lines = MarkdownTable.Lines(Tables.Events, runs);
-        Assert.StartsWith("***CV%:", lines[^2]);
+        Assert.StartsWith("†Ramp %:", lines[^2]);
         Assert.Equal("", lines[^1]);
         Assert.Equal("", lines[^3]);
-        Assert.StartsWith("**Std Dev:", lines[^4]);
+        Assert.StartsWith("***CV%:", lines[^4]);
     }
 
     [Fact]
@@ -98,8 +98,8 @@ public sealed class MarkdownTableTests
         ];
 
         var lines = MarkdownTable.Lines(Tables.Api, runs);
-        Assert.EndsWith("| Avg Response Time (ms)**** | P95 (ms) | P99 (ms) |", lines[2]);
-        var times = lines.Skip(4).Take(3).Select(LastThreeCells);
+        Assert.EndsWith("| Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |", lines[2]);
+        var times = lines.Skip(4).Take(3).Select(ResponseTimeCells);
         Assert.Equal(expectedTimes, times);
     }
 
@@ -165,10 +165,35 @@ public sealed class MarkdownTableTests
         return string.Join(" | ", lastTwo);
     }
 
-    private static string LastThreeCells(string row)
+    // The three response time cells, before the last cell (the ramp).
+    private static string ResponseTimeCells(string row)
     {
         var cells = row.Split(" | ");
-        var lastThree = cells.TakeLast(3);
-        return string.Join(" | ", lastThree);
+        var beforeRamp = cells.SkipLast(1).TakeLast(3);
+        var joined = string.Join(" | ", beforeRamp);
+        return $"{joined} |";
+    }
+
+    [Fact]
+    public void Lines_ForTheRuns_ShouldShowTheWarmupAndMarkThePartThatWasNotSteady()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var warmedUp = Runs.WithWarmup(goReport);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(warmedUp)];
+
+        var lines = MarkdownTable.Lines(Tables.Runs, runs);
+        Assert.EndsWith("| Warmup (events / reads / writes)* |", lines[2]);
+        Assert.EndsWith("| 6000 / 60000! / 12000 |", lines[4]);
+    }
+
+    [Fact]
+    public void Lines_ForTheEvents_ShouldShowHowMuchSlowerTheStartWas()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var ramping = Runs.WithEventRates(goReport, 300, 400, 400, 400, 400, 400, 400, 400, 400, 400);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(ramping)];
+
+        var lines = MarkdownTable.Lines(Tables.Events, runs);
+        Assert.EndsWith("| 25.0 |", lines[4]);
     }
 }

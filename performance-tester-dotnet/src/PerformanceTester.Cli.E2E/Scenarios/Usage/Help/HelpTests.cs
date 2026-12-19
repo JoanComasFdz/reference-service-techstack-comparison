@@ -62,8 +62,8 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
         var apiWorkers = new Option.ApiWorkers(1);
         var port = new Option.Port(8080);
         var resultsFolder = new Option.ResultsFolder("./test-results");
-        var warmupEvents = new Option.WarmupEvents(200);
-        var warmupApiCalls = new Option.WarmupApiCalls(10);
+        var warmupEvents = new Option.WarmupEvents(30_000);
+        var warmupApiCalls = new Option.WarmupApiCalls(60_000);
         var inactivityTimeout = new Option.InactivityTimeout(TimeSpan.FromMinutes(2));
         var warmupInactivityTimeout = new Option.WarmupInactivityTimeout(TimeSpan.FromSeconds(30));
         var maxApiFailures = new Option.MaxApiFailures(3);

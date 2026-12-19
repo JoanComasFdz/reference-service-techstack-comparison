@@ -55,6 +55,39 @@ internal static class Runs
         return report with { ProcessResourceSamples = [duringEvents, duringApi] };
     }
 
+    /// <summary><paramref name="report"/> with a recorded warmup, its read API part not steady.</summary>
+    public static TestReport WithWarmup(TestReport report)
+    {
+        var warmup = new WarmupResults
+        {
+            Mode = "until-steady",
+            Events = 6000,
+            EventsSteady = true,
+            ApiCalls = 60000,
+            ApiSteady = false,
+            WriteApiCalls = 12000,
+            WriteApiSteady = true,
+        };
+        var results = report.Results with { Phase0Warmup = warmup };
+        return report with { Results = results };
+    }
+
+    /// <summary><paramref name="report"/> with event rates <paramref name="rates"/>, one sample a second.</summary>
+    public static TestReport WithEventRates(TestReport report, params double[] rates)
+    {
+        IReadOnlyList<ThroughputMetricSample> samples =
+        [
+            .. rates.Select((rate, index) => new ThroughputMetricSample
+            {
+                Timestamp = report.TestDate.AddSeconds(index),
+                ElapsedSeconds = index,
+                Rate = rate,
+                CumulativeCount = (int)rate * (index + 1),
+            }),
+        ];
+        return report with { EventsThroughputSamples = samples };
+    }
+
     /// <summary><paramref name="reports"/> as the reports to compare.</summary>
     public static ReportsToCompare ToCompare(params TestReport[] reports) =>
         // Every test passes at least one report.

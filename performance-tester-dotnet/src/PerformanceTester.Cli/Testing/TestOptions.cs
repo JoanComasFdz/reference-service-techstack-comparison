@@ -58,5 +58,6 @@ internal static class TestOptions
             postgresContainer,
             inactivityTimeout,
             warmupInactivityTimeout,
-            maxConsecutiveApiFailures);
+            maxConsecutiveApiFailures,
+            typed.WarmupFixed ? WarmupMode.Fixed : WarmupMode.UntilSteady);
 }
