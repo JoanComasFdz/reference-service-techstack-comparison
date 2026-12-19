@@ -6,9 +6,9 @@ namespace PerformanceTester.EventConsuming.Throughput;
 /// The events received since the last throughput sample. A sample is due every 500 ms of events: the rate is the
 /// events in the window divided by the window's length.
 /// </summary>
-/// <param name="StartedAt">When the window started: the last sample, or when consuming started.</param>
+/// <param name="StartedAt">When the window started: the last sample, or when consuming or the tracking call started.</param>
 /// <param name="CountAtStart">The total event count when the window started.</param>
-/// <param name="Total">Every event received since consuming started.</param>
+/// <param name="Total">Every event received since consuming or the tracking call started.</param>
 internal sealed record ThroughputWindow(DateTimeOffset StartedAt, int CountAtStart, int Total)
 {
     /// <summary>The shortest window a sample covers.</summary>

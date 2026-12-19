@@ -32,12 +32,14 @@ consumer.ClearSamples();               // e.g. to drop the warmup's before the m
 ## Tracking
 
 - **Inactivity timeout:** the timeout counts from the last event, not from the start, so a slow service that keeps making progress isn't cut off. The consumer checks every second. The failure says how many arrived: `Inactivity timeout expired: No events received for 10s (received 3/10)`.
-- **Only new events count:** events that arrived before the call only feed the throughput samples.
+- **Only new events count:** events that arrived before the call only feed the throughput samples taken before it.
 - **No events expected:** tracking 0 events succeeds at once.
 
 ## Throughput
 
 Every event received counts into the current window. When a window has lasted 500 ms or more, the next event closes it into an `EventThroughputSample`: timestamp, events per second over the window, and the total so far. The last, partial window is sampled when the target is reached and when the host stops, so even a run shorter than 500 ms has a sample.
+
+Each `TrackEventsAsync` call starts a new window and a new total. Without that, the first sample of the measured test would close a window that opened at the end of the warmup, and report one event over the idle seconds between them (about 0.1 events/s).
 
 ## Progress
 

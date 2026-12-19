@@ -329,7 +329,8 @@
 <p>
   Every event received counts into the current window. When the window has lasted 500&nbsp;ms or more, the next event
   closes it: <code>ThroughputWindow.Record</code> yields a sample (events in the window ÷ its length) and a new window
-  starts. The last window is closed by <code>Flush</code> when the target is reached and when the host stops, so the
+  starts. Each tracking call starts a new window and a new total, so the first sample never spans an idle gap before
+  the call. The last window is closed by <code>Flush</code> when the target is reached and when the host stops, so the
   events after the last sample are measured too. Pick a pattern:
 </p>
 <div class="panel">

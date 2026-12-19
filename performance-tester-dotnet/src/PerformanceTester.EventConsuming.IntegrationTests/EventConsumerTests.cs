@@ -110,6 +110,28 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
+    public async Task GetThroughputSamples_WhenTrackingAgainAfterAnIdleGap_ShouldMeasureFromTheNewCallOnly()
+    {
+        // A warmup run, then an idle gap, then the measured run: what the Orchestrator does. The measured run's first
+        // sample must not span the gap (it used to report one event over the gap, about 0.1 events/s).
+        var eventCount = EventCount.Parse(200).OrThrow();
+        await StartConsumingAsync();
+        var warmup = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
+        await System.PublishEvents(eventCount);
+        await Asserting.That(warmup).Succeeds();
+        System.EventConsuming.Consumer.ClearSamples();
+        await Task.Delay(TimeSpan.FromSeconds(3));
+
+        var trackingStartedAt = DateTimeOffset.UtcNow;
+        var measured = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
+        await System.PublishEvents(eventCount);
+        await Asserting.That(measured).Succeeds();
+
+        Asserting.That(System.EventConsuming.Consumer).MeasuredOnlyTheTrackingCall(trackingStartedAt, eventCount);
+        await System.EventConsuming.StopAsync();
+    }
+
+    [Fact]
     public async Task GetThroughputSamples_AfterConsuming_ShouldReturnValidSamples()
     {
         var eventCount = EventCount.Parse(200).OrThrow();

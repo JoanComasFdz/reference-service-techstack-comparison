@@ -66,7 +66,9 @@ public sealed class EventConsumer : BackgroundService
     /// <summary>
     /// Waits until <paramref name="expectedCount"/> events have arrived, or until no event has arrived for
     /// <paramref name="inactivityTimeout"/>. The timeout counts from the last event, so a slow service that keeps making
-    /// progress isn't cut off. Counts only events that arrive after the call starts.
+    /// progress isn't cut off. Counts only events that arrive after the call starts. The throughput window restarts
+    /// with the call too, so its first sample measures from the call and not across an idle gap before it, and the
+    /// samples' cumulative count starts again from zero.
     /// </summary>
     /// <returns>Success when the count is reached; a failure saying how many arrived when the timeout expired.</returns>
     /// <exception cref="ArgumentOutOfRangeException">When <paramref name="inactivityTimeout"/> is negative.</exception>
@@ -88,6 +90,7 @@ public sealed class EventConsumer : BackgroundService
         var active = new ActiveTracking(session, outcome, reportProgress);
         lock (_gate)
         {
+            _window = ThroughputWindow.StartingAt(now);
             _tracking = new Option<ActiveTracking>.Some(active);
         }
 
