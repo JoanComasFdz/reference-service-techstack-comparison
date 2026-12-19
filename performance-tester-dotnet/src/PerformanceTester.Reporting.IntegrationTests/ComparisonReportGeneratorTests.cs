@@ -44,38 +44,14 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputPath = written.OrThrow().Value;
+            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var comparison = await Asserting.That(writing).WritesAComparison();
 
             // Assert
-            Assert.True(File.Exists(outputPath), "Comparison report file should be created");
-
-            var markdown = await File.ReadAllTextAsync(outputPath);
-
-            // Verify major sections exist
-            Assert.Contains("# Test Results Comparison Report", markdown);
-            Assert.Contains("## Test Environment", markdown);
-            Assert.Contains("## Test Runs Overview (sorted by Runtime - lower is better)", markdown);
-            Assert.Contains("## Throughput Comparison", markdown);
-            Assert.Contains("### Event Processing Throughput (sorted by Avg - higher is better)", markdown);
-            Assert.Contains("### API Throughput (sorted by Avg - higher is better)", markdown);
-            Assert.Contains("## Resource Usage Comparison", markdown);
-            Assert.Contains("### Process CPU Usage (sorted by Avg CPU % - lower is better)", markdown);
-            Assert.Contains("### Process Memory Usage (sorted by Avg - lower is better)", markdown);
-            Assert.Contains("### System-Wide Metrics* (in run order - not ranked)", markdown);
-            Assert.Contains("## Performance Highlights", markdown);
-
-            // Verify process names appear in report
-            Assert.Contains("goReferenceService", markdown);
-            Assert.Contains("rustReferenceService", markdown);
-
-            // Verify explanatory notes exist
-            Assert.Contains("*Min (events/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.", markdown);
-            Assert.Contains("**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.", markdown);
-            Assert.Contains("***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.", markdown);
-
-            Output.WriteLine($"Comparison report created: {outputPath}");
-            Output.WriteLine($"Report size: {new FileInfo(outputPath).Length:N0} bytes");
+            Asserting.That(comparison)
+                .HasEverySection()
+                .Lists("goReferenceService", "rustReferenceService")
+                .ExplainsTheThroughputStatistics();
         }
         finally
         {
@@ -123,56 +99,21 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputPath = written.OrThrow().Value;
+            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var comparison = await Asserting.That(writing).WritesAComparison();
 
-            // Assert
-            var markdown = await File.ReadAllTextAsync(outputPath);
-
-            // Runtime (lower is better): rust 🥇, go 🥈, dotnet 🥉
-            var runtimeSection = markdown.ExtractSection("## Test Runs Overview");
-            Assert.Contains("90.00 🥇", runtimeSection); // rustReferenceService
-            Assert.Contains("95.00 🥈", runtimeSection); // goReferenceService
-            Assert.Contains("100.00 🥉", runtimeSection); // dotnet9ReferenceService
-
-            // Event throughput (higher is better): dotnet 🥇, go 🥈, rust 🥉
-            var eventsThroughputSection = markdown.ExtractSection("### Event Processing Throughput");
-            var eventsThroughputLines = eventsThroughputSection.Split('\n');
-            var dotnetEventsLine = eventsThroughputLines.First(l => l.Contains("dotnet9ReferenceService"));
-            var goEventsLine = eventsThroughputLines.First(l => l.Contains("goReferenceService"));
-            var rustEventsLine = eventsThroughputLines.First(l => l.Contains("rustReferenceService"));
-
-            Assert.Contains("2000.00 🥇", dotnetEventsLine);
-            Assert.Contains("1500.00 🥈", goEventsLine);
-            Assert.Contains("1000.00 🥉", rustEventsLine);
-
-            // CPU usage (lower is better): go 🥇, dotnet 🥈, rust 🥉
-            var cpuSection = markdown.ExtractSection("### Process CPU Usage");
-            var cpuLines = cpuSection.Split('\n');
-            var goCpuLine = cpuLines.First(l => l.Contains("goReferenceService"));
-            var dotnetCpuLine = cpuLines.First(l => l.Contains("dotnet9ReferenceService"));
-            var rustCpuLine = cpuLines.First(l => l.Contains("rustReferenceService"));
-
-            Assert.Contains("20.00 🥇", goCpuLine);
-            Assert.Contains("25.00 🥈", dotnetCpuLine);
-            Assert.Contains("30.00 🥉", rustCpuLine);
-
-            // Memory usage (lower is better): dotnet 🥇, rust 🥈, go 🥉
-            var memorySection = markdown.ExtractSection("### Process Memory Usage");
-            var memoryLines = memorySection.Split('\n');
-            var dotnetMemoryLine = memoryLines.First(l => l.Contains("dotnet9ReferenceService"));
-            var rustMemoryLine = memoryLines.First(l => l.Contains("rustReferenceService"));
-            var goMemoryLine = memoryLines.First(l => l.Contains("goReferenceService"));
-
-            Assert.Contains("80.00 🥇", dotnetMemoryLine);
-            Assert.Contains("100.00 🥈", rustMemoryLine);
-            Assert.Contains("200.00 🥉", goMemoryLine);
-
-            Output.WriteLine("All medals correctly awarded:");
-            Output.WriteLine("  Runtime: rust 🥇, go 🥈, dotnet 🥉");
-            Output.WriteLine("  Events Throughput: dotnet 🥇, go 🥈, rust 🥉");
-            Output.WriteLine("  CPU: go 🥇, dotnet 🥈, rust 🥉");
-            Output.WriteLine("  Memory: dotnet 🥇, rust 🥈, go 🥉");
+            // Assert - runtime and resources: lower is better; throughput: higher is better
+            Asserting.That(comparison)
+                .Awards("## Test Runs Overview", "90.00 🥇", "95.00 🥈", "100.00 🥉") // rust, go, dotnet
+                .AwardsTo("### Event Processing Throughput", "dotnet9ReferenceService", "2000.00 🥇")
+                .AwardsTo("### Event Processing Throughput", "goReferenceService", "1500.00 🥈")
+                .AwardsTo("### Event Processing Throughput", "rustReferenceService", "1000.00 🥉")
+                .AwardsTo("### Process CPU Usage", "goReferenceService", "20.00 🥇")
+                .AwardsTo("### Process CPU Usage", "dotnet9ReferenceService", "25.00 🥈")
+                .AwardsTo("### Process CPU Usage", "rustReferenceService", "30.00 🥉")
+                .AwardsTo("### Process Memory Usage", "dotnet9ReferenceService", "80.00 🥇")
+                .AwardsTo("### Process Memory Usage", "rustReferenceService", "100.00 🥈")
+                .AwardsTo("### Process Memory Usage", "goReferenceService", "200.00 🥉");
         }
         finally
         {
@@ -213,31 +154,15 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputPath = written.OrThrow().Value;
+            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var comparison = await Asserting.That(writing).WritesAComparison();
 
-            // Assert
-            var markdown = await File.ReadAllTextAsync(outputPath);
-            var runtimeSection = markdown.ExtractSection("## Test Runs Overview");
-
-            // Count medals in runtime column (all should be 🥇 since values are identical)
-            var goldMedalCount = runtimeSection.CountOccurrences("100.00 🥇");
-            var silverMedalCount = runtimeSection.CountOccurrences("100.00 🥈");
-            var bronzeMedalCount = runtimeSection.CountOccurrences("100.00 🥉");
-
-            Assert.Equal(3, goldMedalCount); // All three get gold
-            Assert.Equal(0, silverMedalCount); // No silver
-            Assert.Equal(0, bronzeMedalCount); // No bronze
-
-            // Verify CPU still gets distinct medals (different values)
-            var cpuSection = markdown.ExtractSection("### Process CPU Usage");
-            Assert.Contains("25.00 🥇", cpuSection); // service1 (lowest)
-            Assert.Contains("30.00 🥈", cpuSection); // service2 (middle)
-            Assert.Contains("35.00 🥉", cpuSection); // service3 (highest)
-
-            Output.WriteLine("Medal assignment with identical values verified:");
-            Output.WriteLine("  Runtime (all 100.00): All get 🥇");
-            Output.WriteLine("  CPU (25, 30, 35): Distinct medals 🥇🥈🥉");
+            // Assert - the identical runtimes all get gold; the CPU usages (25, 30, 35) get distinct medals
+            Asserting.That(comparison)
+                .AwardsTimes("## Test Runs Overview", "100.00 🥇", 3)
+                .AwardsTimes("## Test Runs Overview", "100.00 🥈", 0)
+                .AwardsTimes("## Test Runs Overview", "100.00 🥉", 0)
+                .Awards("### Process CPU Usage", "25.00 🥇", "30.00 🥈", "35.00 🥉");
         }
         finally
         {
@@ -276,37 +201,13 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputPath = written.OrThrow().Value;
+            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var comparison = await Asserting.That(writing).WritesAComparison();
 
-            // Assert
-            var markdown = await File.ReadAllTextAsync(outputPath);
-
-            // Event throughput section should be sorted descending (highest first)
-            var eventsThroughputSection = markdown.ExtractSection("### Event Processing Throughput");
-            var eventsThroughputLines = eventsThroughputSection.Split('\n')
-                .Where(l => l.StartsWith("| ") && l.Contains("Service"))
-                .ToList();
-
-            Assert.Equal(3, eventsThroughputLines.Count);
-            Assert.Contains("fastService", eventsThroughputLines[0]); // Rank 1
-            Assert.Contains("mediumService", eventsThroughputLines[1]); // Rank 2
-            Assert.Contains("slowService", eventsThroughputLines[2]); // Rank 3
-
-            // API throughput section should also be sorted descending
-            var apiThroughputSection = markdown.ExtractSection("### API Throughput");
-            var apiThroughputLines = apiThroughputSection.Split('\n')
-                .Where(l => l.StartsWith("| ") && l.Contains("Service"))
-                .ToList();
-
-            Assert.Equal(3, apiThroughputLines.Count);
-            Assert.Contains("fastService", apiThroughputLines[0]); // Rank 1
-            Assert.Contains("mediumService", apiThroughputLines[1]); // Rank 2
-            Assert.Contains("slowService", apiThroughputLines[2]); // Rank 3
-
-            Output.WriteLine("Throughput sorting verified (higher is better, descending order):");
-            Output.WriteLine("  Events: fastService (2000) > mediumService (1000) > slowService (500)");
-            Output.WriteLine("  API: fastService (200) > mediumService (100) > slowService (50)");
+            // Assert - throughput is sorted highest first
+            Asserting.That(comparison)
+                .RanksInOrder("### Event Processing Throughput", "fastService", "mediumService", "slowService")
+                .RanksInOrder("### API Throughput", "fastService", "mediumService", "slowService");
         }
         finally
         {
@@ -345,37 +246,13 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputPath = written.OrThrow().Value;
+            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var comparison = await Asserting.That(writing).WritesAComparison();
 
-            // Assert
-            var markdown = await File.ReadAllTextAsync(outputPath);
-
-            // Memory section should be sorted ascending (lowest first)
-            var memorySection = markdown.ExtractSection("### Process Memory Usage");
-            var memoryLines = memorySection.Split('\n')
-                .Where(l => l.StartsWith("| ") && l.Contains("Service"))
-                .ToList();
-
-            Assert.Equal(3, memoryLines.Count);
-            Assert.Contains("lowMemoryService", memoryLines[0]); // Rank 1
-            Assert.Contains("mediumMemoryService", memoryLines[1]); // Rank 2
-            Assert.Contains("highMemoryService", memoryLines[2]); // Rank 3
-
-            // CPU section should also be sorted ascending (lowest first)
-            var cpuSection = markdown.ExtractSection("### Process CPU Usage");
-            var cpuLines = cpuSection.Split('\n')
-                .Where(l => l.StartsWith("| ") && l.Contains("Service"))
-                .ToList();
-
-            Assert.Equal(3, cpuLines.Count);
-            Assert.Contains("lowMemoryService", cpuLines[0]); // Rank 1
-            Assert.Contains("mediumMemoryService", cpuLines[1]); // Rank 2
-            Assert.Contains("highMemoryService", cpuLines[2]); // Rank 3
-
-            Output.WriteLine("Resource usage sorting verified (lower is better, ascending order):");
-            Output.WriteLine("  Memory: lowMemoryService (100) < mediumMemoryService (250) < highMemoryService (500)");
-            Output.WriteLine("  CPU: lowMemoryService (10) < mediumMemoryService (25) < highMemoryService (50)");
+            // Assert - resource usage is sorted lowest first
+            Asserting.That(comparison)
+                .RanksInOrder("### Process Memory Usage", "lowMemoryService", "mediumMemoryService", "highMemoryService")
+                .RanksInOrder("### Process CPU Usage", "lowMemoryService", "mediumMemoryService", "highMemoryService");
         }
         finally
         {
@@ -423,25 +300,17 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputPath = written.OrThrow().Value;
+            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var comparison = await Asserting.That(writing).WritesAComparison();
 
             // Assert
-            var markdown = await File.ReadAllTextAsync(outputPath);
-            var highlightsSection = markdown.ExtractSection("## Performance Highlights");
-
-            // Verify each highlight category
-            Assert.Contains("**Fastest Event Processing:** goReferenceService - 2000.00 events/s", highlightsSection);
-            Assert.Contains("**Fastest API Throughput:** dotnet9ReferenceService - 200.00 calls/s", highlightsSection);
-            Assert.DoesNotContain("Most Stable", highlightsSection);
-            Assert.Contains("**Lowest Average CPU Usage:** rustReferenceService - 15.00%", highlightsSection);
-            Assert.Contains("**Lowest Peak Memory Usage:** goReferenceService - 91.00 MB", highlightsSection);
-
-            Output.WriteLine("Performance highlights verified:");
-            Output.WriteLine("  Fastest Events: goReferenceService (2000.00 events/s)");
-            Output.WriteLine("  Fastest API: dotnet9ReferenceService (200.00 calls/s)");
-            Output.WriteLine("  Lowest CPU: rustReferenceService (15.00%)");
-            Output.WriteLine("  Lowest Memory: goReferenceService (91.00 MB)");
+            Asserting.That(comparison)
+                .Highlights(
+                    "**Fastest Event Processing:** goReferenceService - 2000.00 events/s",
+                    "**Fastest API Throughput:** dotnet9ReferenceService - 200.00 calls/s",
+                    "**Lowest Average CPU Usage:** rustReferenceService - 15.00%",
+                    "**Lowest Peak Memory Usage:** goReferenceService - 91.00 MB")
+                .DoesNotHighlight("Most Stable");
         }
         finally
         {
@@ -531,19 +400,11 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var written = await System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
-            var outputPath = written.OrThrow().Value;
+            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var comparison = await Asserting.That(writing).WritesAComparison();
 
             // Assert
-            var markdown = await File.ReadAllTextAsync(outputPath);
-
-            // Should NOT contain "Python Version"
-            Assert.DoesNotContain("Python Version", markdown);
-
-            // Should contain ".NET Version" label (Markdown: **.NET Version:**)
-            Assert.Contains("**.NET Version:**", markdown);
-
-            Output.WriteLine("Verified report shows '.NET Version' instead of 'Python Version'");
+            Asserting.That(comparison).ShowsTheDotNetVersion();
         }
         finally
         {

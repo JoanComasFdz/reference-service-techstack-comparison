@@ -1,4 +1,4 @@
-using PerformanceTester.Functional;
+using JoanComasFdz.AssertingThat;
 using PerformanceTester.Reporting.IntegrationTests.Builders;
 using PerformanceTester.Reporting.IntegrationTests.Infrastructure;
 using Xunit;
@@ -28,27 +28,19 @@ public sealed class TestReportLoaderTests : IntegrationTest
         try
         {
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, original);
+            var writingOriginal = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, original);
+            await Asserting.That(writingOriginal).WritesTheReportFilesTo(outputDirectory);
 
             // Act
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
-            var loaded = (await System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder)).OrThrow();
+            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+
+            var report = await Asserting.That(loading).LoadsOneReport();
 
             // Assert
-            Assert.Single(loaded);
-            var report = loaded[0];
-
-            // Main report fields survived
-            Assert.Equal(original.TestDate, report.TestDate);
-            Assert.Equal(original.MonitoredProcess.Name, report.MonitoredProcess.Name);
-            Assert.Equal(original.Results.Phase1Publish.ThroughputEventsPerSec,
-                report.Results.Phase1Publish.ThroughputEventsPerSec);
-
-            // Supplementary data was loaded
-            Assert.NotEmpty(report.EventsThroughputSamples);
-            Assert.NotEmpty(report.ApiThroughputSamples);
-            Assert.NotEmpty(report.ProcessResourceSamples);
-            Assert.NotEmpty(report.SystemResourceSamples);
+            Asserting.That(report)
+                .KeepsTheMainFieldsOf(original)
+                .HasTheSamplesOfEveryMetricFile();
         }
         finally
         {
@@ -66,10 +58,10 @@ public sealed class TestReportLoaderTests : IntegrationTest
         {
             // Act
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
-            var loaded = (await System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder)).OrThrow();
+            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             // Assert
-            Assert.Empty(loaded);
+            await Asserting.That(loading).LoadsReports(0);
         }
         finally
         {
@@ -98,15 +90,17 @@ public sealed class TestReportLoaderTests : IntegrationTest
         try
         {
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, report1);
-            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, report2);
+            var writingReport1 = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, report1);
+            await Asserting.That(writingReport1).WritesTheReportFilesTo(outputDirectory);
+            var writingReport2 = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, report2);
+            await Asserting.That(writingReport2).WritesTheReportFilesTo(outputDirectory);
 
             // Act
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
-            var loaded = (await System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder)).OrThrow();
+            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             // Assert
-            Assert.Equal(2, loaded.Count);
+            await Asserting.That(loading).LoadsReports(2);
         }
         finally
         {
@@ -131,25 +125,17 @@ public sealed class TestReportLoaderTests : IntegrationTest
         try
         {
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, original);
+            var writingOriginal = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, original);
+            await Asserting.That(writingOriginal).WritesTheReportFilesTo(outputDirectory);
 
             // Act
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
-            var loaded = (await System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder)).OrThrow();
+            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
-            // Assert - Rate mapping (EventsPerSecond -> Rate)
-            var report = loaded[0];
-            Assert.Equal(knownSamples.Count, report.EventsThroughputSamples.Count);
+            var report = await Asserting.That(loading).LoadsOneReport();
 
-            // Values are rounded during serialization (Rate to 2 decimals, ElapsedSeconds to 3)
-            // so compare with tolerance
-            for (int i = 0; i < knownSamples.Count; i++)
-            {
-                var expectedRate = Math.Round(knownSamples[i].Rate, 2);
-                Assert.Equal(expectedRate, report.EventsThroughputSamples[i].Rate, precision: 2);
-                Assert.Equal(knownSamples[i].CumulativeCount,
-                    report.EventsThroughputSamples[i].CumulativeCount);
-            }
+            // Assert - the file keeps rates to 2 decimals
+            Asserting.That(report).HasTheEventsThroughputSamples(knownSamples);
         }
         finally
         {
