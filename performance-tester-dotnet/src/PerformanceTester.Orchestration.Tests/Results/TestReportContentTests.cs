@@ -54,9 +54,9 @@ public sealed class TestReportContentTests
         var processId = ProcessId.Parse(4242).OrThrow();
         var warmupStart = Start.AddSeconds(1);
         var warmupEnd = Start.AddSeconds(4);
-        var warmupEvents = new WarmupAmount(6000, true);
-        var warmupApiCalls = new WarmupAmount(60000, false);
-        var warmupWriteApiCalls = new WarmupAmount(12000, true);
+        var warmupEvents = new WarmupAmount(6000, true, TimeSpan.FromSeconds(13.5));
+        var warmupApiCalls = new WarmupAmount(60000, false, TimeSpan.FromSeconds(45.25));
+        var warmupWriteApiCalls = new WarmupAmount(12000, true, TimeSpan.FromSeconds(20));
         var warmup = new WarmupOutput(warmupStart, warmupEnd, warmupEvents, warmupApiCalls, warmupWriteApiCalls);
         var published = EventCount.Parse(1000).OrThrow();
         var publishDuration = TimeSpan.FromSeconds(2);
@@ -134,7 +134,7 @@ public sealed class TestReportContentTests
     }
 
     [Fact]
-    public void Build_ShouldRecordHowMuchTheWarmupDidAndWhetherItWasSteady()
+    public void Build_ShouldRecordHowMuchTheWarmupDidHowLongItTookAndWhetherItWasSteady()
     {
         var completed = new ApiLoadTestOutcome.Completed();
         var run = Run(completed, totalRequests: 9000, failedRequests: 0);
@@ -143,10 +143,13 @@ public sealed class TestReportContentTests
             Mode = "until-steady",
             Events = 6000,
             EventsSteady = true,
+            EventsSeconds = 13.5,
             ApiCalls = 60000,
             ApiSteady = false,
+            ApiSeconds = 45.25,
             WriteApiCalls = 12000,
             WriteApiSteady = true,
+            WriteApiSeconds = 20,
         };
 
         var report = Build(run, [], []);

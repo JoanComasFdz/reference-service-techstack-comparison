@@ -86,7 +86,7 @@ The rules every implementation follows to keep the comparison fair, and the allo
 
 The [performance tester](performance-tester-dotnet/README.md) runs each service through:
 
-1. **Warmup:** events, then calls to each API, in batches until the rate stops improving (at most 30,000 events and 60,000 calls to each API by default), not measured. Every service gets the same rule; see [how much warmup a JIT service needs](docs/jit-warmup-sizing.md).
+1. **Warmup:** events, then calls to each API, in batches until the rate stops improving (at most 30,000 events and 60,000 calls to each API by default), not measured. Every service gets the same rule, and the comparison ranks how long each took to reach a steady rate; see [how much warmup a JIT service needs](docs/jit-warmup-sizing.md).
 2. **Event test:** publishes N events as fast as RabbitMQ accepts them and waits until the service has published N `instrumentstatus.kpi.updated` events back. Reports publish and consume throughput.
 3. **API test:** k6 calls `GET /kpi` for a set duration. Reports throughput, success rate and response times (average, p95, p99).
 4. **Write API test:** k6 posts events to `POST /instrument-status` for the same duration. Reports the same measures as the API test.

@@ -1,7 +1,7 @@
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
-/// The comparison's seven tables: which columns each one shows, which of them are ranked and which way, and how its
+/// The comparison's eight tables: which columns each one shows, which of them are ranked and which way, and how its
 /// rows are sorted. <see cref="MarkdownTable"/> writes them.
 /// </summary>
 internal static class Tables
@@ -35,12 +35,6 @@ internal static class Tables
         new Column.Plain("Events", run => Formatting.Count(run.Report.Configuration.NumEvents)),
         new Column.Plain("API Duration", run => run.Report.Configuration.ApiDuration),
         new Column.Plain("Workers", run => Formatting.Count(run.Report.Configuration.ApiConcurrentWorkers)),
-        new Column.Plain("Warmup (events / reads / writes)*", run => WarmupText(run.Report.Results.Phase0Warmup)),
-    ];
-
-    private static readonly IReadOnlyList<string> RunsNotes =
-    [
-        "*Warmup: the events, read API calls and write API calls the warmup made before the measured phases. A number marked ! wasn't steady yet: that part of the warmup reached its limit first. N/A for reports written before the warmup was recorded.",
     ];
 
     /// <summary>Every run, fastest first: when it ran, how long it took, and its configuration.</summary>
@@ -48,7 +42,35 @@ internal static class Tables
         "## Test Runs Overview (sorted by Runtime - lower is better)",
         RunsColumns,
         runs => runs.OrderBy(run => run.Report.TotalRuntimeSeconds),
-        RunsNotes);
+        NoNotes);
+
+    private static readonly IReadOnlyList<Column> WarmupColumns =
+    [
+        Process,
+        new Column.Ranked("Total (s)*", run => WarmupSeconds(run.Report.Results.Phase0Warmup), TwoDecimals, Medals.LowestFirst),
+        new Column.Plain("Events**", run => EventsAmount(run.Report.Results.Phase0Warmup)),
+        new Column.Plain("Events (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.EventsSeconds ?? double.NaN)),
+        new Column.Plain("Read Calls**", run => ApiAmount(run.Report.Results.Phase0Warmup)),
+        new Column.Plain("Read (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.ApiSeconds ?? double.NaN)),
+        new Column.Plain("Write Calls**", run => WriteApiAmount(run.Report.Results.Phase0Warmup)),
+        new Column.Plain("Write (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.WriteApiSeconds ?? double.NaN)),
+    ];
+
+    private static readonly IReadOnlyList<string> WarmupNotes =
+    [
+        "*Total (s): how long the warmup took until each part's rate was steady: events, then read API calls, then write API calls. A JIT runtime needs longer than a native one; this is the time it pays before it runs at full speed.",
+        "**A count marked ! wasn't steady yet: that part of the warmup reached its limit first, so its time is a lower bound.",
+    ];
+
+    /// <summary>
+    /// How long each run's warmup took to reach a steady rate, and how much it did, shortest first. Only runs whose
+    /// report recorded the warmup are in it.
+    /// </summary>
+    public static readonly Table Warmup = new(
+        "### Warmup: Time to Steady State (sorted by Total - lower is better)",
+        WarmupColumns,
+        runs => runs.OrderBy(run => WarmupSeconds(run.Report.Results.Phase0Warmup)),
+        WarmupNotes);
 
     private static readonly IReadOnlyList<Column> EventsColumns =
     [
@@ -177,12 +199,16 @@ internal static class Tables
         runs => runs.OrderBy(run => run.Report.TestDate),
         SystemWideNotes);
 
-    private static string WarmupText(WarmupResults? warmup) =>
-        warmup is null
-            ? "N/A"
-            : $"{Amount(warmup.Events, warmup.EventsSteady)} / {Amount(warmup.ApiCalls, warmup.ApiSteady)} / {Amount(warmup.WriteApiCalls, warmup.WriteApiSteady)}";
+    private static double WarmupSeconds(WarmupResults? warmup) =>
+        warmup is null ? double.NaN : warmup.EventsSeconds + warmup.ApiSeconds + warmup.WriteApiSeconds;
 
-    private static string Amount(int count, bool steady) => steady ? Formatting.Count(count) : $"{Formatting.Count(count)}!";
+    private static string EventsAmount(WarmupResults? warmup) => warmup is null ? "N/A" : Marked(warmup.Events, warmup.EventsSteady);
+
+    private static string ApiAmount(WarmupResults? warmup) => warmup is null ? "N/A" : Marked(warmup.ApiCalls, warmup.ApiSteady);
+
+    private static string WriteApiAmount(WarmupResults? warmup) => warmup is null ? "N/A" : Marked(warmup.WriteApiCalls, warmup.WriteApiSteady);
+
+    private static string Marked(int count, bool steady) => steady ? Formatting.Count(count) : $"{Formatting.Count(count)}!";
 
     private static string OneDecimal(double value) => Formatting.Number(value, 1);
 

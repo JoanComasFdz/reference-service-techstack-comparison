@@ -55,7 +55,7 @@ internal static class Runs
         return report with { ProcessResourceSamples = [duringEvents, duringApi] };
     }
 
-    /// <summary><paramref name="report"/> with a recorded warmup, its read API part not steady.</summary>
+    /// <summary><paramref name="report"/> with a recorded warmup of 78.75 s, its read API part not steady.</summary>
     public static TestReport WithWarmup(TestReport report)
     {
         var warmup = new WarmupResults
@@ -63,10 +63,13 @@ internal static class Runs
             Mode = "until-steady",
             Events = 6000,
             EventsSteady = true,
+            EventsSeconds = 13.5,
             ApiCalls = 60000,
             ApiSteady = false,
+            ApiSeconds = 45.25,
             WriteApiCalls = 12000,
             WriteApiSteady = true,
+            WriteApiSeconds = 20,
         };
         var results = report.Results with { Phase0Warmup = warmup };
         return report with { Results = results };

@@ -383,7 +383,7 @@ public sealed class Orchestrator
 
         var outcome = step.Match(run => throw new UnreachableException("The loop only ends on a Stopped step"), stopped => stopped.Outcome);
         outcome.Match(
-            amount => _logger.LogInformation("Warmup: {What} done after {Count}, rate steady: {Steady}", what, amount.Value.Count, amount.Value.Steady),
+            amount => _logger.LogInformation("Warmup: {What} done after {Count} in {Seconds:F1}s, rate steady: {Steady}", what, amount.Value.Count, amount.Value.Duration.TotalSeconds, amount.Value.Steady),
             failure => { });
         return outcome;
     }

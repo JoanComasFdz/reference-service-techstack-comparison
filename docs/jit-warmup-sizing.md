@@ -55,7 +55,7 @@ Do B, and add a check from C as a guard: after each measured phase compare the f
 - Events in batches of 500, then `GET /kpi` and `POST /instrument-status` in batches of 1,000 calls each, one at a time, every batch timed.
 - After each batch: compare the median rate of the last 6 batches with the median of the 6 before. Stop when the last window is less than 3 % faster. With fewer than 12 batches there is nothing to compare, so the effective minimum is 6,000 events and 12,000 calls to each API.
 - Limits: `--warmup-events` (default 30,000) and `--warmup-api-calls` (default 60,000, for each API). A part that reaches its limit first is recorded as not steady. `--warmup-fixed` always runs to the limits, to repeat a run exactly.
-- The report records the warmup in `results.phase0_warmup`; the comparison shows it in the runs table (a part that wasn't steady marked `!`) and a Ramp % column (first 10 % against the second half) in each throughput table.
+- The report records the warmup in `results.phase0_warmup`: for events, read calls and write calls, how many ran, how long they took and whether the rate was steady. The comparison ranks the services by time to steady state (a "Warmup: Time to Steady State" table; a part that wasn't steady is marked `!`) and adds a Ramp % column (first 10 % against the second half) to each throughput table.
 
 Why long windows: a rule that compares 3 batches with the 3 before stopped Spring Boot JVM at about 4,500 events, during a plateau of its stepwise curve (Java 25 sits at ~314 events/s from 2,000 to 5,000 events, then climbs to ~410). Replayed on the 2026-12-18 samples, the chosen rule stops:
 

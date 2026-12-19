@@ -1,7 +1,7 @@
 namespace PerformanceTester.Reporting;
 
 /// <summary>
-/// How much the warmup did before the measured test, and whether each part's rate was steady when it stopped (false
+/// How much the warmup did before the measured test, how long each part took, and whether each part's rate was steady when it stopped (false
 /// when it reached its limit first, or ran too few batches to tell).
 /// </summary>
 public sealed record WarmupResults
@@ -23,6 +23,11 @@ public sealed record WarmupResults
     public required bool EventsSteady { get; init; }
 
     /// <summary>
+    /// How long the event warmup took (its batches), in seconds.
+    /// </summary>
+    public required double EventsSeconds { get; init; }
+
+    /// <summary>
     /// Calls to the read API (<c>GET /kpi</c>).
     /// </summary>
     public required int ApiCalls { get; init; }
@@ -33,6 +38,11 @@ public sealed record WarmupResults
     public required bool ApiSteady { get; init; }
 
     /// <summary>
+    /// How long the read API warmup took, in seconds.
+    /// </summary>
+    public required double ApiSeconds { get; init; }
+
+    /// <summary>
     /// Calls to the write API (<c>POST /instrument-status</c>).
     /// </summary>
     public required int WriteApiCalls { get; init; }
@@ -41,4 +51,9 @@ public sealed record WarmupResults
     /// Whether the write API's rate was steady when its warmup stopped.
     /// </summary>
     public required bool WriteApiSteady { get; init; }
+
+    /// <summary>
+    /// How long the write API warmup took, in seconds.
+    /// </summary>
+    public required double WriteApiSeconds { get; init; }
 }

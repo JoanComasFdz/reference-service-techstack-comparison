@@ -27,7 +27,8 @@ internal static class WarmupBatcher
         var seconds = Math.Max(took.TotalSeconds, double.Epsilon);
         var rate = size / seconds;
         IReadOnlyList<double> rates = [.. state.Rates, rate];
-        var next = new BatchState(state.Done + size, rates);
+        var elapsed = state.Elapsed + took;
+        var next = new BatchState(state.Done + size, rates, elapsed);
         return Next(plan, next);
     }
 
@@ -36,7 +37,7 @@ internal static class WarmupBatcher
         var steady = SteadyRate.IsSteady(state.Rates);
         var limitReached = state.Done >= plan.Limit;
         var steadyEnough = steady && plan.Mode is WarmupMode.UntilSteady;
-        return limitReached || steadyEnough ? Stop(state.Done, steady) : Continue(plan, state);
+        return limitReached || steadyEnough ? Stop(state, steady) : Continue(plan, state);
     }
 
     private static BatchStep Continue(WarmupPlan plan, BatchState state)
@@ -45,9 +46,9 @@ internal static class WarmupBatcher
         return new BatchStep.RunBatch(state, size);
     }
 
-    private static BatchStep Stop(int done, bool steady)
+    private static BatchStep Stop(BatchState state, bool steady)
     {
-        var amount = new WarmupAmount(done, steady);
+        var amount = new WarmupAmount(state.Done, steady, state.Elapsed);
         var outcome = new Result<WarmupAmount, string>.Success(amount);
         return new BatchStep.Stopped(outcome);
     }

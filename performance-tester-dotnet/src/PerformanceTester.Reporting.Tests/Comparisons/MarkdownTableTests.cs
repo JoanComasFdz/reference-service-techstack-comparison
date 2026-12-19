@@ -51,14 +51,14 @@ public sealed class MarkdownTableTests
         ];
         string[] expectedRows =
         [
-            "| 1 | 2026-12-17 09:05:07 | rust | 20.00 🥇 | 100 | 30s | 1 | N/A |",
-            "| 2 | 2026-12-17 09:05:07 | go | 30.00 🥈 | 100 | 30s | 1 | N/A |",
-            "| 3 | 2026-12-17 09:05:07 | python | 40.00 🥉 | 100 | 30s | 1 | N/A |",
-            "| 4 | 2026-12-17 09:05:07 | bun | 50.00 | 100 | 30s | 1 | N/A |",
+            "| 1 | 2026-12-17 09:05:07 | rust | 20.00 🥇 | 100 | 30s | 1 |",
+            "| 2 | 2026-12-17 09:05:07 | go | 30.00 🥈 | 100 | 30s | 1 |",
+            "| 3 | 2026-12-17 09:05:07 | python | 40.00 🥉 | 100 | 30s | 1 |",
+            "| 4 | 2026-12-17 09:05:07 | bun | 50.00 | 100 | 30s | 1 |",
         ];
 
         var lines = MarkdownTable.Lines(Tables.Runs, runs);
-        Assert.Equal("|---|-----------------|---------|-------------|--------|--------------|---------|-----------------------------------|", lines[3]);
+        Assert.Equal("|---|-----------------|---------|-------------|--------|--------------|---------|", lines[3]);
         Assert.Equal(expectedRows, lines.Skip(4).Take(4));
     }
 
@@ -175,15 +175,15 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheRuns_ShouldShowTheWarmupAndMarkThePartThatWasNotSteady()
+    public void Lines_ForTheWarmup_ShouldShowEachPartsTimeAndMarkThePartThatWasNotSteady()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var warmedUp = Runs.WithWarmup(goReport);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(warmedUp)];
 
-        var lines = MarkdownTable.Lines(Tables.Runs, runs);
-        Assert.EndsWith("| Warmup (events / reads / writes)* |", lines[2]);
-        Assert.EndsWith("| 6000 / 60000! / 12000 |", lines[4]);
+        var lines = MarkdownTable.Lines(Tables.Warmup, runs);
+        Assert.Equal("| # | Process | Total (s)* | Events** | Events (s) | Read Calls** | Read (s) | Write Calls** | Write (s) |", lines[2]);
+        Assert.Equal("| 1 | go | 78.75 🥇 | 6000 | 13.50 | 60000! | 45.25 | 12000 | 20.00 |", lines[4]);
     }
 
     [Fact]

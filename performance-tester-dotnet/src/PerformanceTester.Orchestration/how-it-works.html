@@ -602,7 +602,7 @@
         "The same for each API, in batches of 1,000 calls with an <code>HttpClient</code>: <code>GET /kpi</code>, then <code>POST /instrument-status</code>. A failed call is logged, not a failure: the API tests measure failures.",
         "Clear the database and the queues again, so the measured test starts empty.",
       ],
-      note: "Not measured: it warms the service, the broker and the database up. Every service gets the same rule, so a JIT runtime warms up for longer than a native one. How much each part did, and whether it was steady, goes into the report.",
+      note: "Not measured: it warms the service, the broker and the database up. Every service gets the same rule, so a JIT runtime warms up for longer than a native one. How much each part did, how long it took and whether it was steady goes into the report, so the comparison can rank the time each service needs to warm up.",
     },
     EventTest: {
       steps: [

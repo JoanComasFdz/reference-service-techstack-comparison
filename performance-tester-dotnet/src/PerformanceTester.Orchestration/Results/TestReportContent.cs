@@ -158,10 +158,13 @@ internal static class TestReportContent
         Mode = mode is WarmupMode.Fixed ? "fixed" : "until-steady",
         Events = warmup.Events.Count,
         EventsSteady = warmup.Events.Steady,
+        EventsSeconds = warmup.Events.Duration.TotalSeconds,
         ApiCalls = warmup.ApiCalls.Count,
         ApiSteady = warmup.ApiCalls.Steady,
+        ApiSeconds = warmup.ApiCalls.Duration.TotalSeconds,
         WriteApiCalls = warmup.WriteApiCalls.Count,
         WriteApiSteady = warmup.WriteApiCalls.Steady,
+        WriteApiSeconds = warmup.WriteApiCalls.Duration.TotalSeconds,
     };
 
     private static ApiResults ApiResultsOf(ApiLoadTestResult result)
