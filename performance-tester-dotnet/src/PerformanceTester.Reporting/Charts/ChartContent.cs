@@ -37,14 +37,14 @@ internal static class ChartContent
     {
         var title = Title(report);
         var throughput = ThroughputPanel(report, config);
-        var servicePoints = report.ProcessResourceSamples.Select(sample => (sample.Timestamp, sample.CpuPercent, sample.MemoryRssMb));
-        var service = ResourcePanel(servicePoints, ResourceColors.Service, config);
-        var rabbitMqPoints = report.RabbitMqResourceSamples.Select(sample => (sample.Timestamp, sample.CpuPercent, sample.MemoryMb));
-        var rabbitMq = ResourcePanel(rabbitMqPoints, ResourceColors.RabbitMq, config);
-        var postgresPoints = report.PostgresResourceSamples.Select(sample => (sample.Timestamp, sample.CpuPercent, sample.MemoryMb));
-        var postgres = ResourcePanel(postgresPoints, ResourceColors.Postgres, config);
-        var systemPoints = report.SystemResourceSamples.Select(sample => (sample.Timestamp, sample.CpuPercent, sample.MemoryUsedMb));
-        var system = ResourcePanel(systemPoints, ResourceColors.System, config);
+        var servicePoints = report.ProcessResourceSamples.Select(sample => (sample.Timestamp, sample.ElapsedSeconds, sample.CpuPercent, sample.MemoryRssMb));
+        var service = ResourcePanel(report, servicePoints, ResourceColors.Service, config);
+        var rabbitMqPoints = report.RabbitMqResourceSamples.Select(sample => (sample.Timestamp, sample.ElapsedSeconds, sample.CpuPercent, sample.MemoryMb));
+        var rabbitMq = ResourcePanel(report, rabbitMqPoints, ResourceColors.RabbitMq, config);
+        var postgresPoints = report.PostgresResourceSamples.Select(sample => (sample.Timestamp, sample.ElapsedSeconds, sample.CpuPercent, sample.MemoryMb));
+        var postgres = ResourcePanel(report, postgresPoints, ResourceColors.Postgres, config);
+        var systemPoints = report.SystemResourceSamples.Select(sample => (sample.Timestamp, sample.ElapsedSeconds, sample.CpuPercent, sample.MemoryUsedMb));
+        var system = ResourcePanel(report, systemPoints, ResourceColors.System, config);
         IReadOnlyList<Panel> panels = [throughput, service, rabbitMq, postgres, system];
         var lines = PhaseMarks.Lines(report);
         var labels = PhaseMarks.Labels(report);
@@ -85,11 +85,12 @@ internal static class ChartContent
     }
 
     /// <summary>
-    /// A resource panel: CPU on the left axis and memory on the right, each with its average. Without a sample the
-    /// panel keeps both axes and no series.
+    /// A resource panel: CPU on the left axis and memory on the right, each with its average over the measured window
+    /// (<see cref="MeasuredWindow"/>); every sample is drawn. Without a sample the panel keeps both axes and no series.
     /// </summary>
     private static Panel ResourcePanel(
-        IEnumerable<(DateTime Timestamp, double Cpu, double Memory)> samples,
+        TestReport report,
+        IEnumerable<(DateTime Timestamp, double Elapsed, double Cpu, double Memory)> samples,
         ResourceColors colors,
         ChartConfig config)
     {
@@ -97,20 +98,24 @@ internal static class ChartContent
         var left = new AxisLabel($"{colors.Name} CPU (%)", colors.Cpu);
         var rightLabel = new AxisLabel($"{colors.Name} RAM (MB)", colors.Ram);
         var right = new Option<AxisLabel>.Some(rightLabel);
-        IReadOnlyList<Series> series = points.Count == 0 ? [] : ResourceSeries(points, colors, config);
+        IReadOnlyList<Series> series = points.Count == 0 ? [] : ResourceSeries(report, points, colors, config);
         return new Panel(left, right, series, config.Dimensions.Height, HasTitle: false);
     }
 
     private static IReadOnlyList<Series> ResourceSeries(
-        IReadOnlyList<(DateTime Timestamp, double Cpu, double Memory)> points,
+        TestReport report,
+        IReadOnlyList<(DateTime Timestamp, double Elapsed, double Cpu, double Memory)> points,
         ResourceColors colors,
         ChartConfig config)
     {
         var times = points.Select(point => point.Timestamp.ToOADate()).ToArray();
         var cpuValues = points.Select(point => point.Cpu).ToArray();
         var memoryValues = points.Select(point => point.Memory).ToArray();
-        var cpuSummary = SampleStatistics.CalculateResourceSummary(cpuValues, "%");
-        var memorySummary = SampleStatistics.CalculateResourceSummary(memoryValues, "MB");
+        var measured = MeasuredWindow.Samples(report, points, point => point.Elapsed);
+        var measuredCpu = measured.Select(point => point.Cpu).ToArray();
+        var measuredMemory = measured.Select(point => point.Memory).ToArray();
+        var cpuSummary = SampleStatistics.CalculateResourceSummary(measuredCpu, "%");
+        var memorySummary = SampleStatistics.CalculateResourceSummary(measuredMemory, "MB");
         var cpuLegend = Legends.Resource("CPU %", cpuSummary);
         var memoryLegend = Legends.Resource("RAM", memorySummary);
         return

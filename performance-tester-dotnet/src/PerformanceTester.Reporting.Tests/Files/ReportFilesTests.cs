@@ -65,6 +65,23 @@ public sealed class ReportFilesTests
     }
 
     [Fact]
+    public void Write_ShouldSummariseTheResourcesOverTheMeasuredWindowOnly()
+    {
+        // Idle samples before the event test (2 s) and after the API test (45 s) are written but not averaged.
+        var report = Reports.WithSamples();
+        var before = report.ProcessResourceSamples[0] with { ElapsedSeconds = 2, CpuPercent = 0 };
+        var after = report.ProcessResourceSamples[1] with { ElapsedSeconds = 45, CpuPercent = 0 };
+        IReadOnlyList<ProcessResourceSample> withIdle = [before, .. report.ProcessResourceSamples, after];
+        var idleReport = report with { ProcessResourceSamples = withIdle };
+
+        var files = ReportFiles.Write(idleReport);
+        var resources = Parse(files[3]);
+        var summary = resources.GetProperty("summary");
+        Assert.Equal(16.17, summary.GetProperty("avg_cpu_percent").GetDouble());
+        Assert.Equal(4, resources.GetProperty("samples").GetArrayLength());
+    }
+
+    [Fact]
     public void Write_ShouldSummariseTheEventsWithoutZerosInTheMinimum()
     {
         var report = Reports.WithSamples();

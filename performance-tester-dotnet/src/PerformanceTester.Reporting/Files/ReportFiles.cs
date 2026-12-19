@@ -65,9 +65,9 @@ internal static class ReportFiles
         var processResources = ProcessResources(report, testDate);
         var systemMetrics = SystemMetrics(report, testDate);
         var rabbitMqInfo = report.RabbitMqContainerInfo ?? DefaultContainer(DefaultRabbitMqContainer);
-        var rabbitMq = Container(testDate, rabbitMqInfo, report.RabbitMqResourceSamples);
+        var rabbitMq = Container(report, testDate, rabbitMqInfo, report.RabbitMqResourceSamples);
         var postgresInfo = report.PostgresContainerInfo ?? DefaultContainer(DefaultPostgresContainer);
-        var postgres = Container(testDate, postgresInfo, report.PostgresResourceSamples);
+        var postgres = Container(report, testDate, postgresInfo, report.PostgresResourceSamples);
         return
         [
             File($"{baseName}.json", main),
@@ -285,8 +285,9 @@ internal static class ReportFiles
     private static ProcessResourceReportJson ProcessResources(TestReport report, string testDate)
     {
         var samples = report.ProcessResourceSamples;
-        var cpuValues = samples.Select(sample => sample.CpuPercent).ToList();
-        var memoryValues = samples.Select(sample => sample.MemoryRssMb).ToList();
+        var measured = MeasuredWindow.Samples(report, samples, sample => sample.ElapsedSeconds);
+        var cpuValues = measured.Select(sample => sample.CpuPercent).ToList();
+        var memoryValues = measured.Select(sample => sample.MemoryRssMb).ToList();
         var cpu = SampleStatistics.CalculateResourceSummary(cpuValues, "%");
         var memory = SampleStatistics.CalculateResourceSummary(memoryValues, "MB");
         var process = new ProcessInfoJson
@@ -327,9 +328,10 @@ internal static class ReportFiles
     private static SystemMetricsReportJson SystemMetrics(TestReport report, string testDate)
     {
         var samples = report.SystemResourceSamples;
-        var cpuValues = samples.Select(sample => sample.CpuPercent).ToList();
-        var memoryUsedValues = samples.Select(sample => sample.MemoryUsedMb).ToList();
-        var memoryPercentValues = samples.Select(sample => sample.MemoryPercent).ToList();
+        var measured = MeasuredWindow.Samples(report, samples, sample => sample.ElapsedSeconds);
+        var cpuValues = measured.Select(sample => sample.CpuPercent).ToList();
+        var memoryUsedValues = measured.Select(sample => sample.MemoryUsedMb).ToList();
+        var memoryPercentValues = measured.Select(sample => sample.MemoryPercent).ToList();
         var cpu = SampleStatistics.CalculateResourceSummary(cpuValues, "%");
         var memoryUsed = SampleStatistics.CalculateResourceSummary(memoryUsedValues, "MB");
         var memoryPercent = SampleStatistics.CalculateResourceSummary(memoryPercentValues, "%");
@@ -367,10 +369,11 @@ internal static class ReportFiles
         MemoryPercent = Math.Round(sample.MemoryPercent, 2),
     };
 
-    private static ContainerMetricsReportJson Container(string testDate, ContainerInfo container, IReadOnlyList<ContainerResourceSample> samples)
+    private static ContainerMetricsReportJson Container(TestReport report, string testDate, ContainerInfo container, IReadOnlyList<ContainerResourceSample> samples)
     {
-        var cpuValues = samples.Select(sample => sample.CpuPercent).ToList();
-        var memoryValues = samples.Select(sample => sample.MemoryMb).ToList();
+        var measured = MeasuredWindow.Samples(report, samples, sample => sample.ElapsedSeconds);
+        var cpuValues = measured.Select(sample => sample.CpuPercent).ToList();
+        var memoryValues = measured.Select(sample => sample.MemoryMb).ToList();
         var cpu = SampleStatistics.CalculateResourceSummary(cpuValues, "%");
         var memory = SampleStatistics.CalculateResourceSummary(memoryValues, "MB");
         var summary = new ContainerResourceSummaryJson
