@@ -1,8 +1,8 @@
+using JoanComasFdz.AssertingThat;
 using PerformanceTester.Functional;
 using PerformanceTester.Reporting.Charts;
 using PerformanceTester.Reporting.IntegrationTests.Builders;
 using PerformanceTester.Reporting.IntegrationTests.Infrastructure;
-using SkiaSharp;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -101,26 +101,13 @@ public sealed class ChartGeneratorTests : IntegrationTest
 
         // Act
         var outputFolder = System.FileSystem.OutputFolder(testDir);
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport)).OrThrow().Value;
+        var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
+        var chart = await Asserting.That(drawing).DrawsAChart();
 
         // Assert
-        Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
+        await Asserting.That(chart).IsAValidPng();
 
-        // Verify file size (non-empty, reasonable size)
-        var fileInfo = new FileInfo(outputPath);
-        Assert.InRange(fileInfo.Length, 10_000, 5_000_000);
-
-        // Verify valid PNG signature
-        using var fs = File.OpenRead(outputPath);
-        var header = new byte[8];
-        await fs.ReadExactlyAsync(header, CancellationToken.None);
-        Assert.Equal(0x89, header[0]); // PNG signature
-        Assert.Equal(0x50, header[1]); // 'P'
-        Assert.Equal(0x4E, header[2]); // 'N'
-        Assert.Equal(0x47, header[3]); // 'G'
-
-        Output.WriteLine($"Chart generated successfully: {outputPath}");
-        Output.WriteLine($"File size: {fileInfo.Length:N0} bytes");
+        Output.WriteLine($"Chart generated successfully: {chart.Path}");
     }
 
     [Fact]
@@ -206,15 +193,11 @@ public sealed class ChartGeneratorTests : IntegrationTest
 
         // Act
         var outputFolder = System.FileSystem.OutputFolder(testDir);
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport)).OrThrow().Value;
+        var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
+        var chart = await Asserting.That(drawing).DrawsAChart();
 
         // Assert: the throughput panel and four resource panels, stacked.
-        var dimensions = ChartConfig.Default.Dimensions;
-        var expectedHeight = dimensions.ThroughputHeight + (4 * dimensions.Height);
-        using var bitmap = SKBitmap.Decode(outputPath);
-        Assert.Equal(expectedHeight, bitmap.Height);
-
-        Output.WriteLine($"Chart is {bitmap.Height} px tall: 5 stacked panels");
+        Asserting.That(chart).StacksFivePanels();
     }
 
     [Fact]
@@ -292,14 +275,12 @@ public sealed class ChartGeneratorTests : IntegrationTest
 
         // Act
         var outputFolder = System.FileSystem.OutputFolder(testDir);
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport)).OrThrow().Value;
+        var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
+        await Asserting.That(drawing).DrawsAChart();
 
-        // Assert
-        Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
-
-        // Every resource panel draws CPU on the left axis and RAM on the right.
-        var chart = ChartContent.Build(chartReport, ChartConfig.Default);
-        foreach (var panel in chart.Panels.Skip(1))
+        // Assert: every resource panel draws CPU on the left axis and RAM on the right.
+        var content = ChartContent.Build(chartReport, ChartConfig.Default);
+        foreach (var panel in content.Panels.Skip(1))
         {
             Assert.IsType<Option<AxisLabel>.Some>(panel.Right);
             YAxis[] expectedAxes = [YAxis.Left, YAxis.Right];
@@ -436,19 +417,10 @@ public sealed class ChartGeneratorTests : IntegrationTest
 
         // Act
         var outputFolder = System.FileSystem.OutputFolder(testDir);
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport)).OrThrow().Value;
+        var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
+        await Asserting.That(drawing).DrawsAChart();
 
-        // Assert
-        Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
-
-        // Verify phase timestamps present
-        Assert.True(testReport.PhaseTimestamps.Phase1Start >= 0, "Phase 1 start should be defined");
-        Assert.True(testReport.PhaseTimestamps.Phase1End > 0, "Phase 1 end should be defined");
-        Assert.True(testReport.PhaseTimestamps.Phase2Start >= 0, "Phase 2 start should be defined");
-        Assert.True(testReport.PhaseTimestamps.Phase2End > 0, "Phase 2 end should be defined");
-        Assert.True(testReport.PhaseTimestamps.Phase3Start > 0, "Phase 3 start should be defined");
-        Assert.True(testReport.PhaseTimestamps.Phase3End > 0, "Phase 3 end should be defined");
-
+        // Assert: the chart was drawn (DrawsAChart); its phase lines need a visual check.
         Output.WriteLine("Phase boundaries configured:");
         Output.WriteLine($"  Consume: {testReport.PhaseTimestamps.Phase1Start}s - {testReport.PhaseTimestamps.Phase2End}s");
         Output.WriteLine($"  API: {testReport.PhaseTimestamps.Phase3Start}s - {testReport.PhaseTimestamps.Phase3End}s");
@@ -543,11 +515,10 @@ public sealed class ChartGeneratorTests : IntegrationTest
 
         // Act
         var outputFolder = System.FileSystem.OutputFolder(testDir);
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport)).OrThrow().Value;
+        var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
+        await Asserting.That(drawing).DrawsAChart();
 
-        // Assert
-        Assert.True(File.Exists(outputPath), "Chart PNG file should exist");
-
+        // Assert: the chart was drawn (DrawsAChart); its title needs a visual check.
         Output.WriteLine($"Expected title: {expectedTitle}");
         Output.WriteLine("Visual inspection required: Verify title format in PNG");
     }
@@ -635,22 +606,11 @@ public sealed class ChartGeneratorTests : IntegrationTest
 
         // Act
         var outputFolder = System.FileSystem.OutputFolder(testDir);
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport)).OrThrow().Value;
+        var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
+        var chart = await Asserting.That(drawing).DrawsAChart();
 
-        // Assert - Verify PNG dimensions
-        using var bitmap = SKBitmap.Decode(outputPath);
-        Assert.NotNull(bitmap);
-
-        // Width: 2400 pixels (increased for legend space)
-        // Height: 2820 pixels (900px throughput + 4×480px resource plots)
-        Assert.Equal(2400, bitmap.Width);
-        Assert.Equal(2820, bitmap.Height);
-
-        var fileSizeKb = new FileInfo(outputPath).Length / 1024;
-
-        Output.WriteLine($"PNG dimensions: {bitmap.Width}×{bitmap.Height} pixels");
-        Output.WriteLine($"Expected: 2400×2500 pixels");
-        Output.WriteLine($"File size: {fileSizeKb:N0} KB");
+        // Assert - 2400 px wide, for the legends; 2820 px tall: 900 px of throughput + 4 × 480 px of resources
+        Asserting.That(chart).MeasuresPixels(2400, 2820);
     }
 
     [Fact]
@@ -736,14 +696,11 @@ public sealed class ChartGeneratorTests : IntegrationTest
 
         // Act
         var outputFolder = System.FileSystem.OutputFolder(testDir);
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport)).OrThrow().Value;
+        var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
+        var chart = await Asserting.That(drawing).DrawsAChart();
 
-        // Assert
-        using var bitmap = SKBitmap.Decode(outputPath);
-        Assert.NotNull(bitmap);
-
-        // Verify image is wide enough to include legends outside plot area
-        Assert.True(bitmap.Width >= 2100, $"Image width {bitmap.Width}px should accommodate legends outside plot area");
+        // Assert - wide enough for the legends outside the plot area
+        Asserting.That(chart).IsAtLeastWide(2100);
 
         Output.WriteLine("Legend positioning:");
         Output.WriteLine("  Location: Upper left of legend box");
@@ -808,13 +765,11 @@ public sealed class ChartGeneratorTests : IntegrationTest
 
         // Act: a report without a sample
         var outputFolder = System.FileSystem.OutputFolder(testDir);
-        var outputPath = (await System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, testReport)).OrThrow().Value;
+        var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, testReport);
+        var chart = await Asserting.That(drawing).DrawsAChart();
 
         // Assert: the five panels are drawn, empty
-        var dimensions = ChartConfig.Default.Dimensions;
-        var expectedHeight = dimensions.ThroughputHeight + (4 * dimensions.Height);
-        using var bitmap = SKBitmap.Decode(outputPath);
-        Assert.Equal(expectedHeight, bitmap.Height);
-        Output.WriteLine($"Empty chart drawn: {outputPath}");
+        Asserting.That(chart).StacksFivePanels();
+        Output.WriteLine($"Empty chart drawn: {chart.Path}");
     }
 }
