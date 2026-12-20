@@ -34,9 +34,9 @@ A second call to `StartMonitoringAsync` is ignored and succeeds; a call after th
 
 Docker pushes stats about once a second over a long-lived stream. When the stream fails or ends, the monitor:
 
-1. forgets the cached container ID (the container may have been restarted with a new one);
-2. waits a backoff: 1 s after a stream that was working, then doubling up to 30 s, plus a random jitter of up to 500 ms;
-3. resolves the container again (falling back to the last known ID) and reconnects.
+1. waits a backoff: 1 s after a stream that was working, then doubling up to 30 s;
+2. resolves the container again by name, so a container restarted under a new ID is found;
+3. reconnects to it. If the container isn't found, that counts as one more failed attempt, and the monitor waits again.
 
 After 10 failed attempts in a row it gives up and reports `Failed`. The count starts again at 1 when a stream that was delivering stats drops.
 
@@ -59,8 +59,8 @@ After 10 failed attempts in a row it gives up and reports `Failed`. The count st
 | `DockerMonitor.cs` | Shell: the hosted service. Waits for the request, then runs one `ContainerMonitor` per container. |
 | `DockerMetrics.cs`, `DockerMonitorProgress.cs` | Public data: one sample, and the progress events. |
 | `ServiceCollectionExtensions.cs` | `AddDockerMonitoring(rabbitMq, postgres)`. |
-| `Monitoring/` | The connection state machine. `ContainerMonitor.cs` is the shell for one container: observe what the state calls for, call `ConnectionDecider.Decide`, carry out the actions it returns. `ConnectionDecider` and `ReconnectPolicy` are pure (`Decide` holds the loop's whole decision table). `ConnectionState`, `MonitorStep` and `MonitorAction` are its unions; `Resolution`, `ConnectAttempt`, `StreamRead` and `ReconnectWait` are the observations, one per state. |
-| `Stats/` | Docker access. `DockerStatsClient` wraps the Docker client and the container-ID cache; `DockerStats` (pure) turns a Docker push into `DockerMetrics`. |
+| `Monitoring/` | The connection state machine. `ContainerMonitor.cs` is the shell for one container: observe what the state calls for, call `ConnectionDecider.Decide`, carry out the actions it returns. `ConnectionDecider` and `ReconnectPolicy` are pure (`Decide` holds the loop's whole decision table). `ConnectionState`, `MonitorStep` and `MonitorAction` are its unions; `Resolution` (Starting, Reconnecting) and `StreamRead` (Connecting, Streaming) are the observations. |
+| `Stats/` | Docker access. `DockerStatsClient` wraps the Docker client; `DockerStats` (pure) turns a Docker push into `DockerMetrics`. |
 | `ValueObjects/` | `ContainerId`, `RabbitMqContainerName`, `PostgresContainerName`, `AttemptCount`. `SampleCount`, `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`, shared with other slices. |
 
 The pure functions are unit-tested in `PerformanceTester.DockerMonitoring.Tests`. Integration tests (`PerformanceTester.DockerMonitoring.IntegrationTests`) monitor the Testcontainers RabbitMQ and PostgreSQL containers.

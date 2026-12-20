@@ -22,23 +22,12 @@ public sealed class ReconnectPolicyTests
     [InlineData(8, 16)]
     [InlineData(16, 30)]
     [InlineData(30, 30)]
-    public void NextBackoff_WithoutJitter_ShouldDoubleUpToTheMaximum(int currentSeconds, int expectedSeconds)
+    public void NextBackoff_ShouldDoubleUpToTheMaximum(int currentSeconds, int expectedSeconds)
     {
         var current = TimeSpan.FromSeconds(currentSeconds);
         var expected = TimeSpan.FromSeconds(expectedSeconds);
 
-        var next = ReconnectPolicy.NextBackoff(current, TimeSpan.Zero);
-        Assert.Equal(expected, next);
-    }
-
-    [Fact]
-    public void NextBackoff_WithJitter_ShouldAddTheJitterAfterCapping()
-    {
-        var current = TimeSpan.FromSeconds(20);
-        var jitter = TimeSpan.FromMilliseconds(300);
-        var expected = ReconnectPolicy.MaxBackoff + jitter;
-
-        var next = ReconnectPolicy.NextBackoff(current, jitter);
+        var next = ReconnectPolicy.NextBackoff(current);
         Assert.Equal(expected, next);
     }
 }
