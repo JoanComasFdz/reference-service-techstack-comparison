@@ -31,7 +31,8 @@ internal static class DockerStats
         }
 
         var cpuPercent = CalculateCpuPercent(stats);
-        var memoryMegabytes = Math.Round(memoryUsage / BytesPerMegabyte, 2);
+        var memoryBytes = CalculateMemoryBytes(memoryUsage, stats.MemoryStats.Stats);
+        var memoryMegabytes = Math.Round(memoryBytes / BytesPerMegabyte, 2);
         // The CPU formula returns 0 unless both deltas are positive, and memory usage is unsigned:
         // neither can be negative.
         var cpu = CpuPercent.Parse(cpuPercent).OrThrow();
@@ -45,6 +46,35 @@ internal static class DockerStats
             MemoryMB = memory,
         };
         return new Option<DockerMetrics>.Some(metrics);
+    }
+
+    /// <summary>
+    /// Memory the container uses, in bytes: <paramref name="usage"/> minus the inactive page cache, the file pages the
+    /// kernel can drop without the container noticing. That is <c>total_inactive_file</c> on cgroup v1 and
+    /// <c>inactive_file</c> on cgroup v2. The usage as it is when neither is present or neither is below it.
+    /// </summary>
+    /// <remarks>
+    /// Matches <c>docker stats</c>. Docker's raw usage counts the page cache, which grows with what a container reads
+    /// and writes (PostgreSQL's data files, RabbitMQ's message store) rather than with what it holds in memory.
+    /// </remarks>
+    public static double CalculateMemoryBytes(ulong usage, IDictionary<string, ulong>? breakdown)
+    {
+        if (breakdown is null)
+        {
+            return usage;
+        }
+
+        if (breakdown.TryGetValue("total_inactive_file", out var cgroupV1Cache) && cgroupV1Cache < usage)
+        {
+            return usage - cgroupV1Cache;
+        }
+
+        if (breakdown.TryGetValue("inactive_file", out var cgroupV2Cache) && cgroupV2Cache < usage)
+        {
+            return usage - cgroupV2Cache;
+        }
+
+        return usage;
     }
 
     /// <summary>

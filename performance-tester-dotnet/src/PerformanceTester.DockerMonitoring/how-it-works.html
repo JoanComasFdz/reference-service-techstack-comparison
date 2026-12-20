@@ -404,6 +404,12 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
   100% is one full core. It is 0 unless both deltas are positive. Docker's first push has no previous reading, so
   <code>DockerStats.ToMetrics</code> skips it, as it skips any push without memory usage.
 </p>
+<p>
+  Memory matches <code>docker stats</code> too: <code>DockerStats.CalculateMemoryBytes</code> takes Docker's usage
+  and subtracts the inactive page cache (<code>inactive_file</code> on cgroup v2, <code>total_inactive_file</code> on
+  cgroup v1). Those are file pages the kernel can drop at any time, and they grow with the data PostgreSQL and
+  RabbitMQ write, not with what the containers hold in memory.
+</p>
 <div class="panel">
   <div class="slider"><label for="c-cpu">Container CPU time used</label><input type="range" id="c-cpu" min="0" max="8000" step="50" value="1000"><span id="v-cpu"></span></div>
   <div class="slider"><label for="c-sys">System CPU time (all cores)</label><input type="range" id="c-sys" min="0" max="8000" step="50" value="4000"><span id="v-sys"></span></div>
