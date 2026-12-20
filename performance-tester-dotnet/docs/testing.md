@@ -11,7 +11,7 @@ How the performance tester is tested. The rules for test code (arguments, waitin
 
 Test every behaviour of the public API, the expected failures included. There is no coverage target, and a flaky test is fixed, never retried.
 
-`InternalsVisibleTo` is allowed only towards a slice's own unit-test project (and Reporting's integration tests), to test pure code that is `internal`. An integration test uses public types only.
+`InternalsVisibleTo` is allowed only towards a slice's own unit-test project, to test pure code that is `internal`. An integration test uses public types only. Three grants break this today and are to be removed, not copied: Reporting's to its integration tests, and Orchestration's to its integration tests and to the CLI's production assembly (`performance-tester`).
 
 ## Integration test infrastructure
 
@@ -19,7 +19,7 @@ Test every behaviour of the public API, the expected failures included. There is
 
 | Type | Role |
 |---|---|
-| `ContainerManager` | Starts one PostgreSQL and one RabbitMQ container (Testcontainers) on first use and waits until both answer. They are reused by every test of the run and never stopped. |
+| `ContainerManager` | Starts one PostgreSQL and one RabbitMQ container (Testcontainers) on first use and waits until both answer. They are never stopped, and are reused by every test of the run and by later runs: fixed ports (PostgreSQL 20000, RabbitMQ 20001, its management API 20002) and named volumes, so data survives between runs. A port clash with something else on 20000-20002 is the likely failure. |
 | `IntegrationTestBase<TSystem>` | xUnit base class: before each test, makes sure the containers run and creates a fresh `TSystem`; after it, disposes the system. |
 | `System` | The test's entry point: `PostgreSQL`, `RabbitMQ` and `OS` helpers to set up and inspect the outside world. |
 | `VhostIsolatedSystem` | A `System` that gives each test its own RabbitMQ vhost, created before and deleted after the test. |
@@ -59,15 +59,15 @@ not `Asserting.That(rowCount).HasRows()`. The same goes for a slice (`Asserting.
 ## Isolation
 
 - Containers are shared; what a test creates is its own: a queue named with a new GUID, its own vhost (`VhostIsolatedSystem`), or a database or table it sets up first.
-- Tests clean up before they run, not after, so the data of the last test stays for inspection.
+- A test never relies on a clean start: it sets up what it needs first. What only that test uses is deleted after it (its vhost in `VhostIsolatedSystem`, the E2E tests' folder in `BaseE2E.DisposeAsync`, Reporting's temporary folders); data in the shared containers stays for inspection.
 - Each test gets a new `System`, so a new host and DI container.
 - Each project's `xunit.runner.json` sets `maxParallelThreads` to 1, and tests that clear every queue share a collection with parallelisation disabled (`RabbitMqTestCollection`).
 
 ## Contract tests
 
-`PerformanceTester.Reporting.IntegrationTests/ContractTests` checks that the report files match the format of the original Python performance tester, field by field and in order, against a real Python run in `ReferenceTestResults/`. There is one class per file the reporter writes (main report, events and API throughput, resource, system, RabbitMQ and PostgreSQL metrics, comparison report).
+`PerformanceTester.Reporting.IntegrationTests/ContractTests` checks that the report files match the format of the original Python performance tester, field by field and in order. Each test builds a report from known values and checks it against the fields written in the test (`ContractAssertions`); `ReferenceTestResults/` keeps a Python run for reference, but no test reads it. There is one class per file the Python tester also wrote (main report, events and API throughput, resource, system, RabbitMQ and PostgreSQL metrics, comparison report).
 
-Two kinds of difference are expected and not checked: `system.wsl_version` and `system.disks[]` appear only where the machine has them, and the .NET reporter adds `results.phase0_warmup`, `was_aborted` and `abort_reason` (in `phase3_api` and `phase4_write_api`) and the measured response times (`avg_response_time_ms`, `p95_response_time_ms`, `p99_response_time_ms`) to the main report and `elapsed_seconds` to the metrics samples. Readers of the Python format ignore fields they don't know.
+Two kinds of difference are expected and not checked: `system.wsl_version` and `system.disks[]` appear only where the machine has them, and the .NET reporter adds `results.phase0_warmup`, `was_aborted` and `abort_reason` (in `phase3_api` and `phase4_write_api`) and the measured response times (`avg_response_time_ms`, `p95_response_time_ms`, `p99_response_time_ms`) to the main report and `elapsed_seconds` to the metrics samples, and writes `….write-api-throughput.json`, which has no Python counterpart and no contract test. Readers of the Python format ignore fields they don't know.
 
 ## Naming
 

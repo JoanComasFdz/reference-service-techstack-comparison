@@ -23,16 +23,18 @@ namespace PerformanceTester.Functional;
 /// }
 ///
 /// // Return Result instead of throwing:
-/// using static Result<double, DivisionError>;
+/// using static Result&lt;double, DivisionError&gt;;
 /// public static Result&lt;double, DivisionError&gt; Divide(double numerator, double denominator)
 /// {
 ///     if (denominator == 0)
+///     {
 ///         return new Failure(new DivisionError.DivideByZero());
+///     }
 ///
 ///     var result = numerator / denominator;
-///     if (double.IsInfinity(result))
-///         ? return new Failure(new DivisionError.Overflow());
-///         : return new Success(result);
+///     return double.IsInfinity(result)
+///         ? new Failure(new DivisionError.Overflow())
+///         : new Success(result);
 /// }
 /// </code>
 /// </para>

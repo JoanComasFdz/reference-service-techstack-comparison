@@ -455,7 +455,7 @@
       ["e6", "Every option is valid: a <code>TestRequest</code>, with the connection strings and the run's <code>TestConfiguration</code>."],
       ["e7", "Only now is anything built: <code>CommandHost</code> builds a host with Orchestration's services. It doesn't start it: the Orchestrator does, in Setup."],
       ["e8", "The host resolves <code>TestRunner</code>, which prints the settings and starts the progress line."],
-      ["e9", "<code>TestRunner</code> runs the <code>Orchestrator</code>: Setup (find the service, then start the host and its monitors; an unreachable RabbitMQ fails here), Warmup, EventTest, ApiTest, Teardown (stops the host), Reporting."],
+      ["e9", "<code>TestRunner</code> runs the <code>Orchestrator</code>: Setup (find the service, then start the host and its monitors; an unreachable RabbitMQ fails here), Warmup, EventTest, ApiTest, WriteApiTest, Teardown (stops the host), Reporting."],
       ["e10", "While it runs, the orchestrator reports <code>TestRunProgress</code>: <code>ProgressBar.For</code> (pure) decides to show, hide or leave the line."],
       ["e11", "<code>ProgressLine.Transition</code> (pure) decides what that does to the console in the current state: erase, write."],
       ["e12", "<code>ConsoleScreen</code> carries it out, under one lock shared with the log, so the line stays at the bottom."],

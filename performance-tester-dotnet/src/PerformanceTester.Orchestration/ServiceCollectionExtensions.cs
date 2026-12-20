@@ -33,13 +33,13 @@ public static class ServiceCollectionExtensions
     /// </para>
     /// <list type="bullet">
     /// <item><description>Infrastructure (ServiceDiscovery, Database, RabbitMQ)</description></item>
-    /// <item><description>Data collection (EventPublishing, EventConsuming, DockerMonitoring, ApiLoadTesting)</description></item>
+    /// <item><description>Data collection (EventPublishing, EventConsuming, ApiLoadTesting, ProcessMonitoring, DockerMonitoring, SystemMonitoring)</description></item>
     /// <item><description>Reporting (system info, report files, chart)</description></item>
     /// </list>
     /// <para>
-    /// ProcessMonitoring uses deferred start pattern - the process ID is provided after IHost.StartAsync()
-    /// via ProcessMonitor.StartMonitoringAsync. This allows the orchestrator to discover the process
-    /// at runtime before beginning monitoring.
+    /// The process, Docker and system monitors start deferred: they run as hosted services but sample only once the
+    /// Orchestrator calls their StartMonitoringAsync, in EventTest (the process monitor with the process ID that Setup
+    /// found).
     /// </para>
     /// </remarks>
     public static IServiceCollection AddOrchestration(
@@ -58,7 +58,7 @@ public static class ServiceCollectionExtensions
         services.AddEventPublishing(rabbitMqConnectionString);
         services.AddEventConsuming(rabbitMqConnectionString);
 
-        // Docker monitoring: one monitor per container
+        // Docker monitoring: one monitor per container, deferred start like process and system monitoring
         services.AddDockerMonitoring(rabbitMqContainerName, postgresContainerName);
 
         services.AddApiLoadTesting();

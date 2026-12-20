@@ -11,7 +11,7 @@ namespace PerformanceTester.Reporting;
 /// </summary>
 /// <remarks>
 /// The chart is drawn from the report's samples, in memory; it doesn't read the report's files. A report read back with
-/// <see cref="TestReportLoader"/> draws the same chart.
+/// <see cref="TestReportLoader"/> draws the same chart, shifted by up to 1 s: <c>test_date</c> is stored to the second.
 /// </remarks>
 public sealed class ChartGenerator
 {

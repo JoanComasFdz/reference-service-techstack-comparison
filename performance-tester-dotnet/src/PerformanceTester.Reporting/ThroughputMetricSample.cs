@@ -6,7 +6,7 @@ namespace PerformanceTester.Reporting;
 /// </summary>
 /// <remarks>
 /// This is the normalized reporting model that aggregates throughput data from various sources.
-/// The ReportGenerator transforms source-specific samples (EventThroughputSample, ApiThroughputSample)
+/// Orchestration's TestReportContent maps the source-specific samples (EventThroughputSample, ApiThroughputSample)
 /// into this common format for report output and comparison.
 /// </remarks>
 public sealed record ThroughputMetricSample

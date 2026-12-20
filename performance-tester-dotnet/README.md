@@ -11,7 +11,7 @@ Each slice is a project under `src/`, with a README and a `how-it-works.html` pa
 | Project | Role |
 |---|---|
 | [Cli](src/PerformanceTester.Cli/README.md) | The `performance-tester` executable: the `test` and `compare` commands. |
-| [Orchestration](src/PerformanceTester.Orchestration/README.md) | Runs one test: Setup, Warmup, EventTest, ApiTest, Teardown, Reporting. |
+| [Orchestration](src/PerformanceTester.Orchestration/README.md) | Runs one test: Setup, Warmup, EventTest, ApiTest, WriteApiTest, Teardown, Reporting. |
 | [Infrastructure](src/PerformanceTester.Infrastructure/README.md) | Finds the service's process by port, clears its database and RabbitMQ; value objects shared by the slices. |
 | [EventPublishing](src/PerformanceTester.EventPublishing/README.md) | Publishes the test's CloudEvents. |
 | [EventConsuming](src/PerformanceTester.EventConsuming/README.md) | Counts the events the service publishes back, and their throughput. |
