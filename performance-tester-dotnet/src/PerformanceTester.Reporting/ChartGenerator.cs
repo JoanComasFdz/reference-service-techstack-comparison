@@ -32,10 +32,9 @@ public sealed class ChartGenerator
         TestReport testReport,
         CancellationToken cancellationToken = default)
     {
-        var config = ChartConfig.Default;
-        var chart = ChartContent.Build(testReport, config);
-        var plots = PanelDrawing.Draw(chart, config);
-        var png = ChartImage.Encode(plots, chart, config);
+        var chart = ChartContent.Build(testReport);
+        var plots = PanelDrawing.Draw(chart);
+        var png = ChartImage.Encode(plots, chart);
         var fileName = ChartContent.FileName(testReport);
         var path = Path.Combine(outputFolder.Value, fileName);
         try

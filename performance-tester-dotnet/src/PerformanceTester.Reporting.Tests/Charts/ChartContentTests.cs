@@ -6,8 +6,6 @@ namespace PerformanceTester.Reporting.Tests.Charts;
 
 public sealed class ChartContentTests
 {
-    private static readonly ChartConfig Config = ChartConfig.Default;
-
     [Fact]
     public void FileName_ShouldSitNextToTheReportsFiles()
     {
@@ -31,9 +29,9 @@ public sealed class ChartContentTests
     {
         var report = Reports.WithSamples();
         string[] expectedLeft = ["Throughput (per second)", "Service CPU (%)", "RabbitMQ CPU (%)", "PostgreSQL CPU (%)", "Overall System CPU (%)"];
-        int[] expectedHeights = [Config.Dimensions.ThroughputHeight, Config.Dimensions.Height];
+        int[] expectedHeights = [ChartStyle.ThroughputHeight, ChartStyle.Height];
 
-        var chart = ChartContent.Build(report, Config);
+        var chart = ChartContent.Build(report);
         var leftLabels = chart.Panels.Select(panel => panel.Left.Text);
         Assert.Equal(expectedLeft, leftLabels);
         Assert.IsType<Option<AxisLabel>.None>(chart.Panels[0].Right);
@@ -49,7 +47,7 @@ public sealed class ChartContentTests
         var report = Reports.WithSamples();
         double[] expectedEventValues = [0, 50.126];
 
-        var chart = ChartContent.Build(report, Config);
+        var chart = ChartContent.Build(report);
         var events = chart.Panels[0].Series[0];
         var cpu = chart.Panels[1].Series[0];
         var memory = chart.Panels[1].Series[1];
@@ -68,7 +66,7 @@ public sealed class ChartContentTests
         var report = Reports.Rounded();
         YAxis[] expectedAxes = [YAxis.Left, YAxis.Right];
 
-        var chart = ChartContent.Build(report, Config);
+        var chart = ChartContent.Build(report);
         var resourcePanels = chart.Panels.Skip(1).ToList();
         Assert.Equal(4, resourcePanels.Count);
         Assert.All(resourcePanels, panel =>
@@ -84,7 +82,7 @@ public sealed class ChartContentTests
     {
         var report = Reports.WithSamples() with { ApiThroughputSamples = [], RabbitMqResourceSamples = [] };
 
-        var chart = ChartContent.Build(report, Config);
+        var chart = ChartContent.Build(report);
         Assert.Single(chart.Panels[0].Series);
         Assert.Empty(chart.Panels[2].Series);
         Assert.IsType<Option<AxisLabel>.Some>(chart.Panels[2].Right);
@@ -99,7 +97,7 @@ public sealed class ChartContentTests
         var apiMiddle = Reports.TestDate.AddSeconds(26).ToOADate();
         string[] expectedLabels = ["Consume: 100", "API: 30s (1w)"];
 
-        var chart = ChartContent.Build(report, Config);
+        var chart = ChartContent.Build(report);
         Assert.Equal(4, chart.PhaseLines.Count);
         Assert.Equal(consumeStart, chart.PhaseLines[0].Time, 9);
         Assert.Equal(apiEnd, chart.PhaseLines[3].Time, 9);
