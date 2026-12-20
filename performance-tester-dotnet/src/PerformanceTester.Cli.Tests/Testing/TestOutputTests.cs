@@ -74,7 +74,7 @@ public sealed class TestOutputTests
     }
 
     [Fact]
-    public void Ending_WhenTheWriteApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAre()
+    public void Ending_WhenTheWriteApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAreAndExitWith4()
     {
         var writeApi = Reports.WriteApi with { WasAborted = true };
         var measuredReport = Reports.Measured();
@@ -90,10 +90,11 @@ public sealed class TestOutputTests
         var ending = TestOutput.Ending(measured, Config);
         var shown = Shown.Texts(ending.Lines).TakeLast(2);
         Assert.Equal(expected, shown);
+        Assert.Equal(ExitCode.Partial, ending.ExitCode);
     }
 
     [Fact]
-    public void Ending_WhenTheApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAre()
+    public void Ending_WhenTheApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAreAndExitWith4()
     {
         var api = Reports.Api with { WasAborted = true };
         var measuredReport = Reports.Measured();
@@ -109,7 +110,7 @@ public sealed class TestOutputTests
         var ending = TestOutput.Ending(measured, Config);
         var shown = Shown.Texts(ending.Lines).TakeLast(2);
         Assert.Equal(expected, shown);
-        Assert.Equal(ExitCode.Success, ending.ExitCode);
+        Assert.Equal(ExitCode.Partial, ending.ExitCode);
     }
 
     [Fact]

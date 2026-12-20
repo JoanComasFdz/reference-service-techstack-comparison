@@ -2,7 +2,9 @@
 
 # Master Test Automation Script
 # Builds, starts, tests and stops every reference service, one after another, then writes the comparison.
-# A service that fails to build or test is recorded and the run goes on; the script exits non-zero at the end.
+# A service that fails to build or test is recorded and the run goes on; the script exits 1 at the end.
+# A service whose API load test was aborted (the tester exits 4: reports saved, API numbers partial) is listed as
+# partial; with partial services and no failures, the script exits 4.
 
 set -euo pipefail
 
@@ -28,6 +30,8 @@ GRAAL_MODE="jar"  # Default to jar for quick testing; use --native for native ex
 MAX_SERVICE_STARTUP_WAIT=90  # Maximum time (in seconds) to wait for a service to answer HTTP
 RESULTS_FOLDER=""  # Set after argument parsing
 FAILED_SERVICES=()  # Services that failed to build or test; the run goes on and exits non-zero at the end
+PARTIAL_SERVICES=()  # Services whose API load test was aborted (tester exit 4): reports saved, API numbers partial
+TESTER_EXIT_PARTIAL=4  # The tester's exit code for a run that finished with an aborted API test
 
 DOTNET_TESTER_DIR="$ROOT_DIR/performance-tester-dotnet/src/PerformanceTester.Cli"
 DOTNET_TESTER_BIN="$DOTNET_TESTER_DIR/bin/Release/net11.0/performance-tester"
@@ -255,17 +259,24 @@ run_test() {
     log_info "Service started with PID: $app_pid"
 
     local failure=""
+    local partial=false
     if ! wait_for_service "$port"; then
         failure="did not start (log: $log_file)"
         cat "$log_file" || true
-    elif ! "$DOTNET_TESTER_BIN" test \
-        --port "$port" \
-        --events "$NUM_EVENTS" \
-        --api-duration "$API_DURATION" \
-        --api-workers "$API_WORKERS" \
-        --results-folder "$RESULTS_FOLDER" \
-        --database "$db_name"; then
-        failure="test failed (log: $log_file)"
+    else
+        local tester_exit=0
+        "$DOTNET_TESTER_BIN" test \
+            --port "$port" \
+            --events "$NUM_EVENTS" \
+            --api-duration "$API_DURATION" \
+            --api-workers "$API_WORKERS" \
+            --results-folder "$RESULTS_FOLDER" \
+            --database "$db_name" || tester_exit=$?
+        if [ "$tester_exit" -eq "$TESTER_EXIT_PARTIAL" ]; then
+            partial=true
+        elif [ "$tester_exit" -ne 0 ]; then
+            failure="test failed with exit code $tester_exit (log: $log_file)"
+        fi
     fi
 
     log_info "Stopping $service_name..."
@@ -279,6 +290,12 @@ run_test() {
     fi
 
     delete_queue "$queue_name" || true
+    if [ "$partial" = true ]; then
+        log_warn "$service_name: API load test aborted, its API numbers are partial (log: $log_file)"
+        PARTIAL_SERVICES+=("$service_name")
+        echo ""
+        return 0
+    fi
     log_success "Completed testing $service_name"
     echo ""
 }
@@ -432,6 +449,14 @@ main() {
         log_info "You can manually run: \"$DOTNET_TESTER_BIN\" compare --folder \"$RESULTS_FOLDER\""
     fi
 
+    if [ ${#PARTIAL_SERVICES[@]} -gt 0 ]; then
+        log_warn "${#PARTIAL_SERVICES[@]} partial run(s), API load test aborted:"
+        local partial
+        for partial in "${PARTIAL_SERVICES[@]}"; do
+            log_warn "  - $partial"
+        done
+    fi
+
     if [ ${#FAILED_SERVICES[@]} -gt 0 ]; then
         log_error "${#FAILED_SERVICES[@]} failure(s):"
         local failed
@@ -440,6 +465,9 @@ main() {
         done
         log_error "Service logs are in /tmp/performancetest-<service>.log; failed services' queues were kept for debugging"
         exit 1
+    fi
+    if [ ${#PARTIAL_SERVICES[@]} -gt 0 ]; then
+        exit "$TESTER_EXIT_PARTIAL"
     fi
 }
 
