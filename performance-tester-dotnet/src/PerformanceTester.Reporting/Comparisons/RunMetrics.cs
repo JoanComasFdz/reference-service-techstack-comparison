@@ -9,6 +9,10 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// divide by). Each throughput's ramp says whether the service was still warming up during that phase (see
 /// <see cref="Ramp"/>).
 /// </summary>
+/// <remarks>
+/// A run whose read or write API test was aborted (<see cref="WasAborted"/>) is shown but not ranked: its numbers are
+/// partial.
+/// </remarks>
 internal sealed record RunMetrics(
     TestReport Report,
     ThroughputSummary Events,
@@ -27,4 +31,9 @@ internal sealed record RunMetrics(
     double CpuMsPerCall,
     double EventsRamp,
     double ApiRamp,
-    double WriteApiRamp);
+    double WriteApiRamp)
+{
+    /// <summary>Whether the run's read or write API test was aborted, so its numbers are partial.</summary>
+    public bool WasAborted =>
+        Report.Results.Phase3Api.WasAborted || Report.Results.Phase4WriteApi?.WasAborted == true;
+}

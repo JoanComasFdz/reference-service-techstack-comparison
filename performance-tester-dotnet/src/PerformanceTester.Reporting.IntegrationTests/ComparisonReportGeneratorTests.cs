@@ -102,9 +102,9 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
 
-            // Assert - runtime and resources: lower is better; throughput: higher is better
+            // Assert - runtime is not ranked; resources: lower is better; throughput: higher is better
             Asserting.That(comparison)
-                .Awards("## Test Runs Overview", "90.00 🥇", "95.00 🥈", "100.00 🥉") // rust, go, dotnet
+                .AwardsTimes("## Test Runs Overview", "🥇", 0) // runtime is not ranked
                 .AwardsTo("### Event Processing Throughput", "dotnet9ReferenceService", "2000.00 🥇")
                 .AwardsTo("### Event Processing Throughput", "goReferenceService", "1500.00 🥈")
                 .AwardsTo("### Event Processing Throughput", "rustReferenceService", "1000.00 🥉")
@@ -127,25 +127,28 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         // Arrange
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
 
-        // All three services have identical runtime (should all get 🥇, no 🥈 or 🥉)
+        // All three services have identical memory (should all get 🥇, no 🥈 or 🥉)
         var reports = new[]
         {
             new TestReportBuilder()
                 .WithProcessName("service1")
                 .WithRuntime(100.0)
                 .WithCpu(25.0)
+                .WithMemory(80.0)
                 .Build(),
 
             new TestReportBuilder()
                 .WithProcessName("service2")
                 .WithRuntime(100.0)
                 .WithCpu(30.0)
+                .WithMemory(80.0)
                 .Build(),
 
             new TestReportBuilder()
                 .WithProcessName("service3")
                 .WithRuntime(100.0)
                 .WithCpu(35.0)
+                .WithMemory(80.0)
                 .Build()
         };
 
@@ -157,11 +160,11 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
 
-            // Assert - the identical runtimes all get gold; the CPU usages (25, 30, 35) get distinct medals
+            // Assert - the identical memory all gets gold (Avg and Peak); the CPU usages (25, 30, 35) get distinct medals
             Asserting.That(comparison)
-                .AwardsTimes("## Test Runs Overview", "100.00 🥇", 3)
-                .AwardsTimes("## Test Runs Overview", "100.00 🥈", 0)
-                .AwardsTimes("## Test Runs Overview", "100.00 🥉", 0)
+                .AwardsTimes("### Process Memory Usage", "🥇", 6)
+                .AwardsTimes("### Process Memory Usage", "🥈", 0)
+                .AwardsTimes("### Process Memory Usage", "🥉", 0)
                 .Awards("### Process CPU Usage", "25.00 🥇", "30.00 🥈", "35.00 🥉");
         }
         finally

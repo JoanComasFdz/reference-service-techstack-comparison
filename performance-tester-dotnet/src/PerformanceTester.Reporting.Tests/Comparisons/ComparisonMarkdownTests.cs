@@ -30,7 +30,7 @@ public sealed class ComparisonMarkdownTests
         [
             "# Test Results Comparison Report",
             "## Test Environment",
-            "## Test Runs Overview (sorted by Runtime - lower is better)",
+            "## Test Runs Overview (sorted by Runtime - not ranked)",
             "## Throughput Comparison",
             "### Event Processing Throughput (sorted by Avg - higher is better)",
             "### API Throughput (sorted by Avg - higher is better)",
@@ -104,7 +104,33 @@ public sealed class ComparisonMarkdownTests
         var german = Cultures.Under(Cultures.German, () => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
         Assert.Equal(invariant, german);
         var germanTexts = german.Select(line => line.Value);
-        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 🥇 | 100 | 30s | 1 |", germanTexts);
+        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 | 100 | 30s | 1 |", germanTexts);
+    }
+
+    [Fact]
+    public void Lines_WhenARunWasAborted_ShouldNameItAndWhyBelowTheOverview()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var abortedRun = Runs.Of("rust", runtime: 2, cpu: 1);
+        var rust = Runs.Aborted(abortedRun, "Aborting: 5 consecutive\nfailures detected");
+        var reports = Runs.ToCompare(go, rust);
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Aborted runs:**", StringComparison.Ordinal));
+        Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
+        Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
+        Assert.Equal("- rust: read API test aborted (Aborting: 5 consecutive failures detected)", lines[warning + 2]);
+        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust (aborted) | 2.00 | 100 | 30s | 1 |", lines);
+    }
+
+    [Fact]
+    public void Lines_WhenNoRunWasAborted_ShouldHaveNoAbortWarning()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var reports = Runs.ToCompare(go);
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        Assert.DoesNotContain(lines, line => line.Contains("Aborted runs", StringComparison.Ordinal));
     }
 
     [Fact]

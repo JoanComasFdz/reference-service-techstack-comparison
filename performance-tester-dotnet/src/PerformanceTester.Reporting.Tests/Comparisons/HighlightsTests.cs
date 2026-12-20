@@ -45,6 +45,34 @@ public sealed class HighlightsTests
     }
 
     [Fact]
+    public void Lines_WhenARunWasAborted_ShouldGiveItNoHighlight()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 2, cpu: 1);
+        var goRun = Metrics.Measure(goReport);
+        var fasterApi = goRun.Api with { AvgRate = 5000 };
+        var rustAborted = Runs.Aborted(rustReport, "Aborting: 5 consecutive failures detected");
+        var rust = Metrics.Measure(rustAborted) with { Api = fasterApi };
+        IReadOnlyList<RunMetrics> runs = [rust, goRun];
+
+        var lines = Highlights.Lines(runs);
+        Assert.Contains("- **Fastest API Throughput:** go - 110.00 calls/s", lines);
+        Assert.Contains("- **Lowest Average CPU Usage:** go - 10.00%", lines);
+        Assert.DoesNotContain(lines, line => line.Contains("rust", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Lines_WhenEveryRunWasAborted_ShouldSayNotMeasured()
+    {
+        var rustReport = Runs.Of("rust", runtime: 2, cpu: 1);
+        var rustAborted = Runs.Aborted(rustReport, "the service is down");
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rustAborted)];
+
+        var lines = Highlights.Lines(runs);
+        Assert.Contains("- **Fastest API Throughput:** not measured", lines);
+    }
+
+    [Fact]
     public void Lines_WhenNoRunHasProcessSamples_ShouldSayNotMeasured()
     {
         var unmeasuredReport = Runs.Of("unmeasured", runtime: 20, cpu: 1) with { ProcessResourceSamples = [] };

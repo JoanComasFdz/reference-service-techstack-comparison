@@ -36,7 +36,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheRuns_ShouldRankTheRuntimeLowestFirst()
+    public void Lines_ForTheRuns_ShouldSortByRuntimeWithoutMedals()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
@@ -51,14 +51,14 @@ public sealed class MarkdownTableTests
         ];
         string[] expectedRows =
         [
-            "| 1 | 2026-12-17 09:05:07 | rust | 20.00 🥇 | 100 | 30s | 1 |",
-            "| 2 | 2026-12-17 09:05:07 | go | 30.00 🥈 | 100 | 30s | 1 |",
-            "| 3 | 2026-12-17 09:05:07 | python | 40.00 🥉 | 100 | 30s | 1 |",
+            "| 1 | 2026-12-17 09:05:07 | rust | 20.00 | 100 | 30s | 1 |",
+            "| 2 | 2026-12-17 09:05:07 | go | 30.00 | 100 | 30s | 1 |",
+            "| 3 | 2026-12-17 09:05:07 | python | 40.00 | 100 | 30s | 1 |",
             "| 4 | 2026-12-17 09:05:07 | bun | 50.00 | 100 | 30s | 1 |",
         ];
 
         var lines = MarkdownTable.Lines(Tables.Runs, runs);
-        Assert.Equal("|---|-----------------|---------|-------------|--------|--------------|---------|", lines[3]);
+        Assert.Equal("|---|-----------------|---------|--------------|--------|--------------|---------|", lines[3]);
         Assert.Equal(expectedRows, lines.Skip(4).Take(4));
     }
 
@@ -195,6 +195,87 @@ public sealed class MarkdownTableTests
 
         var lines = MarkdownTable.Lines(Tables.Events, runs);
         Assert.EndsWith("| 25.0 |", lines[4]);
+    }
+
+    [Fact]
+    public void Lines_WhenARunsApiTestWasAborted_ShouldMarkItAndListItLastWithoutAMedal()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
+        var goTimed = Runs.WithResponseTimes(goReport, average: 0.5, p95: 0.9, p99: 1.2);
+        var rustTimed = Runs.WithResponseTimes(rustReport, average: 0.1, p95: 0.2, p99: 0.3);
+        var rustAborted = Runs.Aborted(rustTimed, "Aborting: 5 consecutive failures detected");
+        IReadOnlyList<RunMetrics> runs =
+        [
+            Metrics.Measure(rustAborted),
+            Metrics.Measure(goTimed),
+        ];
+        string[] expectedTimes =
+        [
+            "0.500 🥇 | 0.900 🥇 | 1.200 🥇 |",
+            "0.100 | 0.200 | 0.300 |",
+        ];
+
+        var lines = MarkdownTable.Lines(Tables.Api, runs);
+        Assert.StartsWith("| 1 | go | ", lines[4]);
+        Assert.StartsWith("| 2 | rust (aborted) | ", lines[5]);
+        Assert.DoesNotContain("🥇", lines[5]);
+        var times = lines.Skip(4).Take(2).Select(ResponseTimeCells);
+        Assert.Equal(expectedTimes, times);
+    }
+
+    [Fact]
+    public void Lines_WhenARunWasAborted_ShouldGiveItNoMedalInTheOtherTablesEither()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 5);
+        var rustAborted = Runs.Aborted(rustReport, "the service is down");
+        IReadOnlyList<RunMetrics> runs =
+        [
+            Metrics.Measure(rustAborted),
+            Metrics.Measure(goReport),
+        ];
+        string[] expectedRows =
+        [
+            "| 1 | go | 10.00 🥇 | 10.00 🥇 |",
+            "| 2 | rust (aborted) | 5.00 | 5.00 |",
+        ];
+
+        var lines = MarkdownTable.Lines(Tables.Cpu, runs);
+        var rows = lines.Skip(4).Take(2).Select(row => string.Join(" | ", row.Split(" | ").Take(4)) + " |");
+        Assert.Equal(expectedRows, rows);
+    }
+
+    [Fact]
+    public void Lines_WhenARunsWriteTestWasAborted_ShouldGiveItNoMedal()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
+        var go = Runs.WithWriteTest(goReport, requests: 600, rate: 300);
+        var rustWritten = Runs.WithWriteTest(rustReport, requests: 900, rate: 450);
+        var rust = Runs.WriteAborted(rustWritten);
+        IReadOnlyList<RunMetrics> runs =
+        [
+            Metrics.Measure(rust),
+            Metrics.Measure(go),
+        ];
+
+        var lines = MarkdownTable.Lines(Tables.WriteApi, runs);
+        Assert.StartsWith("| 1 | go | 600 🥇 | ", lines[4]);
+        Assert.StartsWith("| 2 | rust (aborted) | 900 | ", lines[5]);
+    }
+
+    [Fact]
+    public void Lines_ForTheMachine_WhenARunWasAborted_ShouldKeepTheRunOrder()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var first = Runs.Aborted(goReport, "the service is down");
+        var second = Runs.Of("rust", runtime: 20, cpu: 10) with { TestDate = first.TestDate.AddMinutes(1) };
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(second), Metrics.Measure(first)];
+
+        var lines = MarkdownTable.Lines(Tables.SystemWide, runs);
+        Assert.StartsWith("| 1 | go (aborted) | ", lines[4]);
+        Assert.StartsWith("| 2 | rust | ", lines[5]);
     }
 
     [Fact]

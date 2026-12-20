@@ -33,6 +33,7 @@ internal static class ComparisonMarkdown
         var generated = Formatting.UtcDate(generatedAt);
         var environment = TestEnvironment.Lines(reports, runtimeVersion);
         var overview = MarkdownTable.Lines(Tables.Runs, runs);
+        var aborted = AbortedLines(runs);
         var warmup = WarmupLines(runs);
         var events = MarkdownTable.Lines(Tables.Events, runs);
         var api = MarkdownTable.Lines(Tables.Api, runs);
@@ -49,6 +50,7 @@ internal static class ComparisonMarkdown
             string.Empty,
             .. environment,
             .. overview,
+            .. aborted,
             "## Throughput Comparison",
             string.Empty,
             .. events,
@@ -63,6 +65,57 @@ internal static class ComparisonMarkdown
             .. highlights,
         ];
         return texts.Select(ToLine).ToList();
+    }
+
+    /// <summary>
+    /// A warning that names each aborted run and why its API test stopped; nothing when every run completed. These
+    /// runs are shown in the tables, but get no medal and no highlight.
+    /// </summary>
+    private static IReadOnlyList<string> AbortedLines(IReadOnlyList<RunMetrics> runs)
+    {
+        var aborted = runs.Where(run => run.WasAborted).ToList();
+        if (aborted.Count == 0)
+        {
+            return [];
+        }
+
+        var reasons = aborted.SelectMany(AbortReasons).Select(reason => $"- {reason}");
+        return
+        [
+            "**⚠️ Aborted runs:** their API test stopped early, so their numbers are partial. They are shown, but get no medal and no highlight.",
+            string.Empty,
+            .. reasons,
+            string.Empty,
+        ];
+    }
+
+    private static IEnumerable<string> AbortReasons(RunMetrics run)
+    {
+        var name = run.Report.MonitoredProcess.Name;
+        var read = run.Report.Results.Phase3Api;
+        var write = run.Report.Results.Phase4WriteApi;
+        if (read.WasAborted)
+        {
+            yield return $"{name}: read API test aborted ({Reason(read)})";
+        }
+
+        if (write?.WasAborted == true)
+        {
+            yield return $"{name}: write API test aborted ({Reason(write)})";
+        }
+    }
+
+    /// <summary>The abort's reason on one line: it comes from k6's error output, which can span several.</summary>
+    private static string Reason(ApiResults api)
+    {
+        if (string.IsNullOrWhiteSpace(api.AbortReason))
+        {
+            return "no reason recorded";
+        }
+
+        char[] lineBreaks = ['\r', '\n'];
+        var lines = api.AbortReason.Split(lineBreaks, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return string.Join(' ', lines);
     }
 
     /// <summary>The write API table, of the runs that have a write test; nothing when none has one.</summary>

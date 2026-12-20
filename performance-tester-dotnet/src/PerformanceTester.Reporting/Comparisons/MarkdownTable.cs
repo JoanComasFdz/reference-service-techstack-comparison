@@ -8,10 +8,14 @@ internal static class MarkdownTable
     /// <summary>
     /// The heading, the header and its separator, one row per run (sorted as the table says, numbered from 1, ranked
     /// values with their medal), then the notes; a blank line after the heading, after the rows and after each note.
+    /// An aborted run (<see cref="RunMetrics.WasAborted"/>) gets no medal, takes no place on a podium, and comes last
+    /// in a table that ranks.
     /// </summary>
     public static IReadOnlyList<string> Lines(Table table, IReadOnlyList<RunMetrics> runs)
     {
-        var sorted = table.Order(runs).ToList();
+        var ranks = table.Columns.Any(column => column is Column.Ranked);
+        var ordered = table.Order(runs);
+        var sorted = ranks ? ordered.OrderBy(run => run.WasAborted).ToList() : ordered.ToList();
         var headers = table.Columns.Select(Header).Prepend("#").ToList();
         var header = Row(headers);
         var separator = Separator(headers);
@@ -39,15 +43,16 @@ internal static class MarkdownTable
 
     private static IReadOnlyList<string> RankedCells(Column.Ranked column, IReadOnlyList<RunMetrics> runs)
     {
-        var values = runs.Select(column.Value).ToList();
-        var podium = column.Rank(values);
-        return values.Select(value => RankedCell(column, value, podium)).ToList();
+        var complete = runs.Where(run => !run.WasAborted).Select(column.Value);
+        var podium = column.Rank(complete);
+        return runs.Select(run => RankedCell(column, run, podium)).ToList();
     }
 
-    private static string RankedCell(Column.Ranked column, double value, Podium podium)
+    private static string RankedCell(Column.Ranked column, RunMetrics run, Podium podium)
     {
+        var value = column.Value(run);
         var text = column.Text(value);
-        return Medals.Award(text, value, podium);
+        return run.WasAborted ? text : Medals.Award(text, value, podium);
     }
 
     private static string NumberedRow(int index, IReadOnlyList<IReadOnlyList<string>> columns)
