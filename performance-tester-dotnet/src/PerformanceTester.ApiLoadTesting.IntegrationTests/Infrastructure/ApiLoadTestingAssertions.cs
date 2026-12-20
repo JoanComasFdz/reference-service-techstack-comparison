@@ -30,6 +30,8 @@ public static class ApiLoadTestingAssertions
         return success.Value;
     }
 
+    private static readonly TimeSpan InFlightRequestAllowance = TimeSpan.FromMilliseconds(100);
+
     /// <summary>
     /// Asserts that the load test runs for its whole duration (its requests, from the first to the last, span nearly all of it, without k6's start-up and shutdown), makes requests and none fails, with plausible metrics.
     /// </summary>
@@ -40,8 +42,10 @@ public static class ApiLoadTestingAssertions
         Assert.True(result.TotalRequests > 0, "Expected requests to be made");
         Assert.Equal(0, result.FailedRequests);
         var nearlyAll = loadTest.Duration.Value * 0.9;
+        // k6 lets the request in flight when the duration ends finish, so the last one can end a few ms past it.
+        var plusTheLastRequest = loadTest.Duration.Value + InFlightRequestAllowance;
         Assert.True(
-            result.TotalDuration >= nearlyAll && result.TotalDuration <= loadTest.Duration.Value,
+            result.TotalDuration >= nearlyAll && result.TotalDuration <= plusTheLastRequest,
             $"Expected the requests to span nearly all of the {loadTest.Duration}, and no more, but they spanned {result.TotalDuration}");
         Assert.True(result.AverageRequestDurationMs > 0, $"Expected a positive average, got {result.AverageRequestDurationMs}");
         Assert.True(result.P95RequestDurationMs >= 0, $"P95 cannot be negative: {result.P95RequestDurationMs}");
