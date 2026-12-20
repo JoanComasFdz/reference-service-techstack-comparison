@@ -4,8 +4,8 @@ using Microsoft.Extensions.Logging;
 using PerformanceTester.Infrastructure.Commands;
 using PerformanceTester.SystemMonitoring.Linux;
 using PerformanceTester.SystemMonitoring.Platform;
-using PerformanceTester.SystemMonitoring.Windows;
 using PerformanceTester.SystemMonitoring.ValueObjects;
+using PerformanceTester.SystemMonitoring.Windows;
 
 namespace PerformanceTester.SystemMonitoring;
 
