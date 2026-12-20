@@ -40,6 +40,36 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task RunTestAsync_WhenTheOrchestratorAlreadyRan_ShouldThrowWithoutRunningAnyPhase()
+    {
+        // Arrange: a first run that ends in Setup, after the host started and stopped.
+        const int testPort = 9996;
+        System.ConfigurableReferenceService.ConfigurePublication(eventCount: 10, warmupEventCount: 5);
+        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
+        await System.WaitForServiceHealthyAsync(port: testPort);
+        var config = new TestConfigurationBuilder()
+            .WithEventCount(10)
+            .WithServicePort(testPort)
+            .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
+            .Build();
+        using var orchestration = System.OrchestrationWithUnreachableRabbitMq();
+
+        try
+        {
+            var first = orchestration.RunTestAsync(config);
+            await Asserting.That(first).FailsIn(TestPhase.Setup);
+
+            // Act & Assert
+            await Asserting.That(orchestration).RunsOnlyOnce(config);
+        }
+        finally
+        {
+            await System.ConfigurableReferenceService.DisconnectAsync();
+            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+        }
+    }
+
+    [Fact]
     public async Task RunTestAsync_WhenServiceNotRunning_ShouldFailGracefully()
     {
         // Arrange
