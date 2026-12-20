@@ -21,18 +21,11 @@ public sealed class OrchestratorCompleteWorkflowTests(ITestOutputHelper output)
         // ARRANGE
         // ====================================================================
 
-        const int testPort = 9990;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 500;
         const int warmupEventCount = 50;  // Match default from TestConfigurationBuilder
 
-        // Configure ConfigurableReferenceService to handle full workflow
-        // It needs to respond to warmup events AND test events
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         // Create unique results folder for this test run
         var resultsFolder = $"./test-results-{Guid.NewGuid():N}";
@@ -104,12 +97,7 @@ public sealed class OrchestratorCompleteWorkflowTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-
-            // CRITICAL: Purge ConfigurableReferenceService queue to prevent stale events
-            // from affecting subsequent tests. Events published to the shared exchange
-            // are routed to ALL bound queues, including this one if it exists.
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 }

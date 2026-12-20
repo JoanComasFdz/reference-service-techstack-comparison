@@ -1,6 +1,5 @@
 using Npgsql;
 using PerformanceTester.Cli.E2E.Infrastructure.Disk;
-using PerformanceTester.Cli.E2E.Infrastructure.Fakes;
 using PerformanceTester.Cli.E2E.Infrastructure.Shell;
 using PerformanceTester.IntegrationTesting;
 using Xunit.Abstractions;
@@ -29,7 +28,7 @@ public abstract class BaseE2E(ITestOutputHelper output) : ContainerIntegrationTe
 
     protected Terminal Terminal { get; private set; } = null!;
 
-    protected ReferenceService ReferenceService { get; private set; } = null!;
+    protected FakeReferenceService ReferenceService { get; private set; } = null!;
 
     protected ResultsFolder ResultsFolder { get; private set; } = null!;
 
@@ -41,7 +40,7 @@ public abstract class BaseE2E(ITestOutputHelper output) : ContainerIntegrationTe
         _currentFolder = Directory.CreateTempSubdirectory("performance-tester-cli-e2e-").FullName;
         var environment = Environment();
         Terminal = new Terminal(_currentFolder, environment, Output);
-        ReferenceService = new ReferenceService(System.RabbitMQ.ConnectionString, Output);
+        ReferenceService = new FakeReferenceService(Output, System.RabbitMQ.ConnectionString, database: ReferenceServiceDatabase);
         var resultsFolder = Path.Combine(_currentFolder, "results", "nested");
         ResultsFolder = new ResultsFolder(resultsFolder);
     }

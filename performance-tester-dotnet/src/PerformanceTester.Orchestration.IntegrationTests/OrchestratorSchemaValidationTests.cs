@@ -8,7 +8,6 @@ namespace PerformanceTester.Orchestration.IntegrationTests;
 /// <summary>
 /// Tests that validate the structure and schema of TestReport data.
 /// These tests verify that reports have all required fields populated with valid values.
-/// Port range: 9940-9949 (using ports 9940, 9941, 9942, 9943, 9944)
 /// </summary>
 public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     : IntegrationTest(output)
@@ -21,16 +20,11 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     public async Task RunTestAsync_MainReport_ShouldHaveRequiredFields()
     {
         // Arrange
-        const int testPort = 9940;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 20;
 
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var resultsFolder = $"./test-results-schema-5.2-{Guid.NewGuid():N}";
 
@@ -64,8 +58,7 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -78,16 +71,11 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     public async Task RunTestAsync_PhaseTimestamps_ShouldBeChronological()
     {
         // Arrange
-        const int testPort = 9941;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 20;
 
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var resultsFolder = $"./test-results-schema-5.3-{Guid.NewGuid():N}";
 
@@ -117,8 +105,7 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -130,16 +117,11 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     public async Task RunTestAsync_ThroughputSamples_ShouldBeChronologicallyOrdered()
     {
         // Arrange
-        const int testPort = 9942;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 20;
 
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var resultsFolder = $"./test-results-schema-5.4-{Guid.NewGuid():N}";
 
@@ -169,8 +151,7 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -196,16 +177,11 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     public async Task RunTestAsync_ThroughputSamples_ShouldHavePositiveIntervals()
     {
         // Arrange
-        const int testPort = 9943;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 20;
 
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var resultsFolder = $"./test-results-schema-5.5-{Guid.NewGuid():N}";
 
@@ -235,8 +211,7 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -248,16 +223,11 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     public async Task RunTestAsync_ResourceMetrics_ShouldHavePositiveValues()
     {
         // Arrange
-        const int testPort = 9944;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 20;
 
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var resultsFolder = $"./test-results-schema-5.6-{Guid.NewGuid():N}";
 
@@ -289,8 +259,7 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 }

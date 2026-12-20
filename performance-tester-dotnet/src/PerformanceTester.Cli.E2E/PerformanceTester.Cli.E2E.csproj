@@ -24,9 +24,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>compile; runtime; build; native; contentfiles; analyzers</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="CloudNative.CloudEvents.SystemTextJson" Version="2.9.0" />
     <PackageReference Include="Npgsql" Version="11.0.0" />
-    <PackageReference Include="RabbitMQ.Client" Version="7.3.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -50,7 +48,7 @@
     <Using Include="PerformanceTester.Cli.E2E.Infrastructure" />
     <Using Include="PerformanceTester.Cli.E2E.Infrastructure.Vocabulary" />
     <Using Include="PerformanceTester.Cli.E2E.Infrastructure.Shell" />
-    <Using Include="PerformanceTester.Cli.E2E.Infrastructure.Fakes" />
+    <Using Include="PerformanceTester.IntegrationTesting.Fakes" />
     <Using Include="PerformanceTester.Cli.E2E.Infrastructure.Disk" />
   </ItemGroup>
 

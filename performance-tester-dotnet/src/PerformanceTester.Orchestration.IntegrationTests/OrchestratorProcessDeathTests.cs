@@ -12,7 +12,7 @@ namespace PerformanceTester.Orchestration.IntegrationTests;
 /// during different phases of the test workflow.
 /// </summary>
 /// <remarks>
-/// These tests must run sequentially because they share ConfigurableReferenceService resources.
+/// These tests must run sequentially because they share the integration test database and the measured test process.
 /// The [Collection] attribute ensures xUnit runs them one at a time.
 /// </remarks>
 [Collection("ProcessDeathTests")]
@@ -24,28 +24,22 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
     /// the orchestrator times out with partial progress information.
     /// </summary>
     /// <remarks>
-    /// The ConfigurableReferenceService is configured to terminate after processing 50 events
+    /// The fake reference service dies after processing 50 events
     /// out of 500 expected, simulating a process crash mid-test.
     /// </remarks>
     [Fact]
     public async Task RunTestAsync_WhenServiceDiesDuringEventPublishing_ShouldTimeoutWithProgress()
     {
         // Arrange
-        const int testPort = 9970;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 200;          // Reduced from 500 to make test faster
         const int warmupEventCount = 10;
         const int terminateAfterEvents = 30; // Terminate after 30 input events
 
-        // Configure service to process events but terminate after 30 input events (simulates process death)
-        // Add a delay between output events so termination can interrupt before all events published
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-        System.ConfigurableReferenceService.ConfigureTerminationAfterEvents(terminateAfterEvents);
-        System.ConfigurableReferenceService.ConfigurePublishDelay(TimeSpan.FromMilliseconds(100)); // Slow down publishing
+        System.ReferenceService.DiesAfterEvents(terminateAfterEvents);
+        System.ReferenceService.TakesToAnswer(TimeSpan.FromMilliseconds(100)); // Slow down publishing
 
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var config = new TestConfigurationBuilder()
             .WithServicePort(testPort)
@@ -76,14 +70,12 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
             // Cleanup - service may already be disconnected due to simulated death
             try
             {
-                await System.ConfigurableReferenceService.DisconnectAsync();
+                await System.ReferenceService.DiesAsync();
             }
             catch (Exception ex)
             {
                 Output.WriteLine($"Disconnect warning (expected if service died): {ex.Message}");
             }
-
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
         }
     }
 
@@ -92,26 +84,21 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
     /// the test aborts with warmup progress information.
     /// </summary>
     /// <remarks>
-    /// The ConfigurableReferenceService is configured to terminate after processing 20 events
+    /// The fake reference service dies after processing 20 events
     /// during a 50-event warmup phase.
     /// </remarks>
     [Fact]
     public async Task RunTestAsync_WhenServiceDiesDuringWarmup_ShouldAbort()
     {
         // Arrange
-        const int testPort = 9971;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 50;
         const int terminateAfterEvents = 20;  // Dies during warmup (before 50 warmup events complete)
 
-        // Configure service to process events but terminate after 20 events (mid-warmup)
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-        System.ConfigurableReferenceService.ConfigureTerminationAfterEvents(terminateAfterEvents);
+        System.ReferenceService.DiesAfterEvents(terminateAfterEvents);
 
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var config = new TestConfigurationBuilder()
             .WithServicePort(testPort)
@@ -139,14 +126,12 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
             // Cleanup - service may already be disconnected due to simulated death
             try
             {
-                await System.ConfigurableReferenceService.DisconnectAsync();
+                await System.ReferenceService.DiesAsync();
             }
             catch (Exception ex)
             {
                 Output.WriteLine($"Disconnect warning (expected if service died): {ex.Message}");
             }
-
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
         }
     }
 
@@ -163,23 +148,14 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenServiceDiesDuringApiPhase_ShouldAbortApiTest()
     {
         // Arrange
-        const int testPort = 9972;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 10;
         const int warmupEventCount = 10;
-
-        // Configure service to complete events successfully
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
 
         // NOTE: Do NOT configure intermittent failures here!
         // The service should work normally until we disconnect it during API phase.
 
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
-
-        // Configure HTTP to succeed (service is healthy until we disconnect it)
-        System.ConfigurableReferenceService.ConfigureHttpResponse(statusCode: 200);
+        await System.ReferenceService.IsRunningAsync();
 
         var config = new TestConfigurationBuilder()
             .WithServicePort(testPort)
@@ -208,7 +184,7 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
 
             // Simulate service death by disconnecting (HTTP listener stops)
             Output.WriteLine("Simulating service death by disconnecting...");
-            await System.ConfigurableReferenceService.DisconnectAsync();
+            await System.ReferenceService.DiesAsync();
 
             // Wait for test to complete (should abort due to HTTP failures)
             var report = await Asserting.That(testTask).Succeeds();
@@ -228,14 +204,12 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
         {
             try
             {
-                await System.ConfigurableReferenceService.DisconnectAsync();
+                await System.ReferenceService.DiesAsync();
             }
             catch (Exception ex)
             {
                 Output.WriteLine($"Disconnect warning (expected if already disconnected): {ex.Message}");
             }
-
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
         }
     }
 
@@ -253,21 +227,15 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenServiceDies_ProcessMetricsShouldStopGracefully()
     {
         // Arrange
-        const int testPort = 9973;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 200;
         const int warmupEventCount = 10;
         const int terminateAfterEvents = 30;  // Service dies mid-test (after 30 input events)
 
-        // Configure service to terminate after 30 input events (well into test phase)
-        // Add delay to slow down output publishing so termination can interrupt it
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-        System.ConfigurableReferenceService.ConfigureTerminationAfterEvents(terminateAfterEvents);
-        System.ConfigurableReferenceService.ConfigurePublishDelay(TimeSpan.FromMilliseconds(100)); // Slow down publishing
+        System.ReferenceService.DiesAfterEvents(terminateAfterEvents);
+        System.ReferenceService.TakesToAnswer(TimeSpan.FromMilliseconds(100)); // Slow down publishing
 
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var config = new TestConfigurationBuilder()
             .WithServicePort(testPort)
@@ -297,14 +265,12 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
             // Cleanup - service may already be disconnected due to simulated death
             try
             {
-                await System.ConfigurableReferenceService.DisconnectAsync();
+                await System.ReferenceService.DiesAsync();
             }
             catch (Exception ex)
             {
                 Output.WriteLine($"Disconnect warning (expected if service died): {ex.Message}");
             }
-
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
         }
     }
 }

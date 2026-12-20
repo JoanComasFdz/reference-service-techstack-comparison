@@ -1,6 +1,7 @@
 using JoanComasFdz.AssertingThat;
 using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.Functional;
+using PerformanceTester.IntegrationTesting.Fakes;
 using PerformanceTester.IntegrationTesting.Progress;
 
 namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
@@ -157,7 +158,7 @@ public static class ApiLoadTestingAssertions
     /// Asserts that <paramref name="server"/> receives no more requests: k6 was stopped, so it closed every
     /// connection it held. A k6 still running keeps its connections alive and the wait times out.
     /// </summary>
-    public static async Task ReceivesNoMoreRequests(this AssertingThat<TestHttpServer> assertingThat)
+    public static async Task ReceivesNoMoreRequests(this AssertingThat<FakeReferenceService> assertingThat)
     {
         Assert.True(assertingThat.InstanceToAssert.RequestsReceived > 0, "Expected k6 to send requests before it was stopped");
         await assertingThat.InstanceToAssert.Connections.WaitUntilAsync(AllClosed, TimeSpan.FromSeconds(10));

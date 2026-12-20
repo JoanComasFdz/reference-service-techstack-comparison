@@ -10,9 +10,8 @@ namespace PerformanceTester.Orchestration.IntegrationTests;
 /// Tests verify that worker count configuration affects API throughput.
 /// </summary>
 /// <remarks>
-/// These tests must run sequentially because they share ConfigurableReferenceService resources.
+/// These tests must run sequentially because they share the integration test database and the measured test process.
 /// The [Collection] attribute ensures xUnit runs them one at a time.
-/// Port range: 9980-9989
 /// </remarks>
 [Collection("MultipleWorkersTests")]
 public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
@@ -26,13 +25,9 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
     public async Task RunTestAsync_WithTwoApiWorkers_ShouldIncreaseRequestCount()
     {
         // Arrange
-        const int testPort = 9980;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 10;
-
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
 
         var config = new TestConfigurationBuilder()
             .WithEventCount(eventCount)
@@ -45,8 +40,7 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
 
         try
         {
-            await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-            await System.WaitForServiceHealthyAsync(port: testPort, timeout: TimeSpan.FromSeconds(10));
+            await System.ReferenceService.IsRunningAsync();
 
             // Act
             var run = System.Orchestration.RunTestAsync(config);
@@ -65,8 +59,7 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -78,13 +71,9 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
     public async Task RunTestAsync_WithFiveApiWorkers_ShouldScaleProportionally()
     {
         // Arrange
-        const int testPort = 9981;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 10;
-
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
 
         var config = new TestConfigurationBuilder()
             .WithEventCount(eventCount)
@@ -97,8 +86,7 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
 
         try
         {
-            await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-            await System.WaitForServiceHealthyAsync(port: testPort, timeout: TimeSpan.FromSeconds(10));
+            await System.ReferenceService.IsRunningAsync();
 
             // Act
             var run = System.Orchestration.RunTestAsync(config);
@@ -116,8 +104,7 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -129,16 +116,12 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
     public async Task RunTestAsync_WithMultipleWorkersAndErrors_ShouldReportErrorsCorrectly()
     {
         // Arrange
-        const int testPort = 9982;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 10;
 
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-
         // Configure intermittent failures (fail every 5th request = ~20% error rate)
-        System.ConfigurableReferenceService.ConfigureIntermittentFailures(failEveryNthRequest: 5);
+        System.ReferenceService.FailsEveryNthApiCall(5);
 
         var config = new TestConfigurationBuilder()
             .WithEventCount(eventCount)
@@ -152,8 +135,7 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
 
         try
         {
-            await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-            await System.WaitForServiceHealthyAsync(port: testPort, timeout: TimeSpan.FromSeconds(10));
+            await System.ReferenceService.IsRunningAsync();
 
             // Act
             var run = System.Orchestration.RunTestAsync(config);
@@ -175,8 +157,7 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -185,34 +166,28 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
     /// Tests worker counts: 1, 3, 10 - each should complete with TotalRequests > 0.
     /// </summary>
     /// <param name="workerCount">Number of concurrent API workers</param>
-    /// <param name="testPort">Port for the ConfigurableReferenceService</param>
     [Theory]
-    [InlineData(1, 9983)]
-    [InlineData(3, 9984)]
-    [InlineData(10, 9985)]
-    public async Task RunTestAsync_WithVariousWorkerCounts_ShouldAllComplete(int workerCount, int testPort)
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(10)]
+    public async Task RunTestAsync_WithVariousWorkerCounts_ShouldAllComplete(int workerCount)
     {
         // Arrange
         const int eventCount = 50;
         const int warmupEventCount = 5;
-
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
 
         var config = new TestConfigurationBuilder()
             .WithEventCount(eventCount)
             .WithWarmupEventCount(warmupEventCount)
             .WithApiWorkers(workerCount)
             .WithApiDuration(TimeSpan.FromSeconds(3)) // Short duration for test efficiency
-            .WithServicePort(testPort)
+            .WithServicePort(System.ReferenceService.Port)
             .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
             .Build();
 
         try
         {
-            await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-            await System.WaitForServiceHealthyAsync(port: testPort, timeout: TimeSpan.FromSeconds(10));
+            await System.ReferenceService.IsRunningAsync();
 
             // Act
             var run = System.Orchestration.RunTestAsync(config);
@@ -229,8 +204,7 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 }
