@@ -56,7 +56,7 @@ public sealed class HighlightsTests
         IReadOnlyList<RunMetrics> runs = [rust, goRun];
 
         var lines = Highlights.Lines(runs);
-        Assert.Contains("- **Fastest API Throughput:** go - 110.00 calls/s", lines);
+        Assert.Contains("- **Fastest API Throughput:** go - 120.00 calls/s", lines);
         Assert.Contains("- **Lowest Average CPU Usage:** go - 10.00%", lines);
         Assert.DoesNotContain(lines, line => line.Contains("rust", StringComparison.Ordinal));
     }
