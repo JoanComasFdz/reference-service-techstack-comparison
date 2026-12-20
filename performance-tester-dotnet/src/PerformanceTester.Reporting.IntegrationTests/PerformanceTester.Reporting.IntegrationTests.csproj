@@ -36,6 +36,7 @@
   <ItemGroup>
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="GoldenFiles\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="LegacyReports\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>

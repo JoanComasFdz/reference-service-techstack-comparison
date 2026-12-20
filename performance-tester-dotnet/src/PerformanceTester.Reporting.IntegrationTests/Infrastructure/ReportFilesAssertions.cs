@@ -4,40 +4,26 @@ using JoanComasFdz.AssertingThat;
 namespace PerformanceTester.Reporting.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Assertions on the JSON files <see cref="ReportGenerator"/> wrote. Each one reads the files it checks.
+/// Assertions on the JSON file <see cref="ReportGenerator"/> wrote. Each one reads the file it checks.
 /// </summary>
 public static class ReportFilesAssertions
 {
-    private const string MainReport = "*testservice.json";
-    private const string EventsThroughput = "*.events-throughput.json";
+    private const string Report = "test-report-*.json";
 
     /// <summary>
-    /// Asserts that the folder holds exactly the eight report files of <paramref name="sanitizedName"/>'s run on
-    /// <paramref name="testDate"/>: the main report and its seven metric files.
+    /// Asserts that the folder holds exactly the report file of <paramref name="sanitizedName"/>'s run on
+    /// <paramref name="testDate"/>.
     /// </summary>
-    public static AssertingThat<ReportFiles> AreTheEightFilesOf(
+    public static AssertingThat<ReportFiles> IsTheFileOf(
         this AssertingThat<ReportFiles> assertingThat,
         string sanitizedName,
         DateTime testDate)
     {
         var directory = assertingThat.InstanceToAssert.Directory;
-        var prefix = $"test-report-{testDate:yyyyMMdd_HHmmss}-{sanitizedName}";
-        string[] expectedFiles =
-        [
-            $"{prefix}.json",
-            $"{prefix}.events-throughput.json",
-            $"{prefix}.api-throughput.json",
-            $"{prefix}.resource-metrics.json",
-            $"{prefix}.system-metrics.json",
-            $"{prefix}.rabbitmq-metrics.json",
-            $"{prefix}.postgres-metrics.json",
-            $"{prefix}.write-api-throughput.json",
-        ];
+        string[] expected = [$"test-report-{testDate:yyyyMMdd_HHmmss}-{sanitizedName}.json"];
 
-        var files = Directory.GetFiles(directory);
-        Assert.Equal(expectedFiles.Length, files.Length); // the PNG chart is ChartGenerator's
-        var names = files.Select(Path.GetFileName);
-        Assert.All(expectedFiles, expected => Assert.Contains(expected, names));
+        var names = Directory.GetFiles(directory).Select(Path.GetFileName); // the PNG chart is ChartGenerator's
+        Assert.Equal(expected, names);
         return assertingThat;
     }
 
@@ -67,42 +53,42 @@ public static class ReportFilesAssertions
     }
 
     /// <summary>
-    /// Asserts that the main report gives the total runtime as <paramref name="expectedSeconds"/>.
+    /// Asserts that the report gives the total runtime as <paramref name="expectedSeconds"/>.
     /// </summary>
     public static async Task RecordTheRuntimeAs(
         this AssertingThat<ReportFiles> assertingThat,
         double expectedSeconds)
     {
-        var root = await ReadAsync(assertingThat, MainReport);
+        var root = await ReadAsync(assertingThat, Report);
         Assert.Equal(expectedSeconds, root.GetProperty("total_runtime_seconds").GetDouble());
     }
 
     /// <summary>
-    /// Asserts that the main report gives the publish throughput as <paramref name="expectedEventsPerSecond"/>.
+    /// Asserts that the report gives the publish throughput as <paramref name="expectedEventsPerSecond"/>.
     /// </summary>
     public static async Task RecordThePublishThroughputAs(
         this AssertingThat<ReportFiles> assertingThat,
         double expectedEventsPerSecond)
     {
-        var root = await ReadAsync(assertingThat, MainReport);
+        var root = await ReadAsync(assertingThat, Report);
         var publish = root.GetProperty("results").GetProperty("phase1_publish");
         Assert.Equal(expectedEventsPerSecond, publish.GetProperty("throughput_events_per_sec").GetDouble());
     }
 
     /// <summary>
-    /// Asserts that the main report gives the API success percentage as <paramref name="expectedPercentage"/>.
+    /// Asserts that the report gives the API success percentage as <paramref name="expectedPercentage"/>.
     /// </summary>
     public static async Task RecordTheApiSuccessPercentageAs(
         this AssertingThat<ReportFiles> assertingThat,
         double expectedPercentage)
     {
-        var root = await ReadAsync(assertingThat, MainReport);
+        var root = await ReadAsync(assertingThat, Report);
         var api = root.GetProperty("results").GetProperty("phase3_api");
         Assert.Equal(expectedPercentage, api.GetProperty("success_percentage").GetDouble());
     }
 
     /// <summary>
-    /// Asserts that the main report names its properties in snake_case, never in camelCase.
+    /// Asserts that the report names its properties in snake_case, never in camelCase.
     /// </summary>
     public static async Task UseSnakeCaseNames(
         this AssertingThat<ReportFiles> assertingThat)
@@ -110,18 +96,18 @@ public static class ReportFilesAssertions
         string[] snakeCase = ["\"test_date\"", "\"total_runtime_seconds\"", "\"phase_timestamps\"", "\"monitored_process\"", "\"throughput_events_per_sec\""];
         string[] camelCase = ["\"testDate\"", "\"totalRuntimeSeconds\""];
 
-        var json = await ReadTextAsync(assertingThat, MainReport);
+        var json = await ReadTextAsync(assertingThat, Report);
         Assert.All(snakeCase, name => Assert.Contains(name, json));
         Assert.All(camelCase, name => Assert.DoesNotContain(name, json));
     }
 
     /// <summary>
-    /// Asserts that the main report indents with two spaces, and never with tabs.
+    /// Asserts that the report indents with two spaces, and never with tabs.
     /// </summary>
     public static async Task IndentWithTwoSpaces(
         this AssertingThat<ReportFiles> assertingThat)
     {
-        var json = await ReadTextAsync(assertingThat, MainReport);
+        var json = await ReadTextAsync(assertingThat, Report);
         var lines = json.Split('\n');
         Assert.Contains(lines, line => line.StartsWith("  \"test_date\""));
         Assert.Contains(lines, line => line.StartsWith("    \"phase1_start\""));
@@ -129,13 +115,13 @@ public static class ReportFilesAssertions
     }
 
     /// <summary>
-    /// Asserts that the main report gives the test date as <paramref name="expected"/>.
+    /// Asserts that the report gives the test date as <paramref name="expected"/>.
     /// </summary>
     public static async Task DateTheTestAs(
         this AssertingThat<ReportFiles> assertingThat,
         string expected)
     {
-        var root = await ReadAsync(assertingThat, MainReport);
+        var root = await ReadAsync(assertingThat, Report);
         Assert.Equal(expected, root.GetProperty("test_date").GetString());
     }
 
@@ -146,55 +132,11 @@ public static class ReportFilesAssertions
     public static async Task StampSamplesInIso8601(
         this AssertingThat<ReportFiles> assertingThat)
     {
-        var root = await ReadAsync(assertingThat, EventsThroughput);
-        var samples = root.GetProperty("samples").EnumerateArray();
+        var root = await ReadAsync(assertingThat, Report);
+        var samples = root.GetProperty("events_throughput_samples").EnumerateArray();
         Assert.All(samples, sample => Assert.Matches(
             @"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}$",
             sample.GetProperty("timestamp").GetString()!));
-    }
-
-    /// <summary>
-    /// Asserts that the events throughput summary gives <paramref name="avg"/> and <paramref name="min"/> events per
-    /// second, and <paramref name="peak"/> when given, to two decimals.
-    /// </summary>
-    public static async Task SummariseEventThroughputAs(
-        this AssertingThat<ReportFiles> assertingThat,
-        double avg,
-        double min,
-        double? peak = null)
-    {
-        var root = await ReadAsync(assertingThat, EventsThroughput);
-        var summary = root.GetProperty("summary");
-        Assert.Equal(avg, summary.GetProperty("avg_events_per_second").GetDouble(), precision: 2);
-        Assert.Equal(min, summary.GetProperty("min_events_per_second").GetDouble(), precision: 2);
-        if (peak is { } expectedPeak)
-        {
-            Assert.Equal(expectedPeak, summary.GetProperty("peak_events_per_second").GetDouble(), precision: 2);
-        }
-    }
-
-    /// <summary>
-    /// Asserts that the <paramref name="metricFile"/> file (for example <c>events-throughput</c>) gives
-    /// <paramref name="expectedMilliseconds"/> as its sampling interval.
-    /// </summary>
-    public static async Task SampleEvery(
-        this AssertingThat<ReportFiles> assertingThat,
-        string metricFile,
-        int expectedMilliseconds)
-    {
-        var root = await ReadAsync(assertingThat, $"*.{metricFile}.json");
-        Assert.Equal(expectedMilliseconds, root.GetProperty("sampling_interval_ms").GetInt32());
-    }
-
-    /// <summary>
-    /// Asserts that the <paramref name="metricFile"/> file has no sampling interval: its samples are event-driven.
-    /// </summary>
-    public static async Task HaveNoSamplingIntervalIn(
-        this AssertingThat<ReportFiles> assertingThat,
-        string metricFile)
-    {
-        var root = await ReadAsync(assertingThat, $"*.{metricFile}.json");
-        Assert.False(root.TryGetProperty("sampling_interval_ms", out _));
     }
 
     /// <summary>
@@ -204,8 +146,8 @@ public static class ReportFilesAssertions
     public static async Task DescribeProcessSamplesWithRssAndThreads(
         this AssertingThat<ReportFiles> assertingThat)
     {
-        var root = await ReadAsync(assertingThat, "*.resource-metrics.json");
-        var samples = root.GetProperty("samples").EnumerateArray();
+        var root = await ReadAsync(assertingThat, Report);
+        var samples = root.GetProperty("process_resource_samples").EnumerateArray();
         Assert.All(samples, sample =>
         {
             Assert.True(sample.TryGetProperty("memory_rss_mb", out _), "Process metrics should have memory_rss_mb");
@@ -221,8 +163,8 @@ public static class ReportFilesAssertions
     public static async Task DescribeContainerSamplesWithMemoryOnly(
         this AssertingThat<ReportFiles> assertingThat)
     {
-        var root = await ReadAsync(assertingThat, "*.rabbitmq-metrics.json");
-        var samples = root.GetProperty("samples").EnumerateArray();
+        var root = await ReadAsync(assertingThat, Report);
+        var samples = root.GetProperty("rabbit_mq_resource_samples").EnumerateArray();
         Assert.All(samples, sample =>
         {
             Assert.True(sample.TryGetProperty("memory_mb", out _), "Container metrics should have memory_mb");

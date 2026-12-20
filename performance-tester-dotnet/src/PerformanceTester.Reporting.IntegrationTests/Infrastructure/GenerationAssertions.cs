@@ -75,4 +75,17 @@ public static class GenerationAssertions
         var loaded = await assertingThat.LoadsReports(1);
         return loaded[0];
     }
+
+    /// <summary>
+    /// Asserts that loading fails, with a reason that contains <paramref name="expectedReason"/>: a failure value, not
+    /// an exception.
+    /// </summary>
+    public static async Task FailsToLoad(
+        this AssertingThat<Task<Result<IReadOnlyList<TestReport>, string>>> assertingThat,
+        string expectedReason)
+    {
+        var loaded = await assertingThat.InstanceToAssert;
+        var failure = Assert.IsType<Result<IReadOnlyList<TestReport>, string>.Failure>(loaded);
+        Assert.Contains(expectedReason, failure.Error);
+    }
 }

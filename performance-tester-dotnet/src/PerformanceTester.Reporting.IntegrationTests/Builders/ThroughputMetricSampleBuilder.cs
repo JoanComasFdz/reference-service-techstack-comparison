@@ -100,21 +100,4 @@ internal static class ThroughputMetricSampleBuilder
             new() { Timestamp = baseTime.AddSeconds(0.4), ElapsedSeconds = 0.5, Rate = 125.0, CumulativeCount = 50 }
         };
     }
-
-    /// <summary>
-    /// Creates throughput samples with zeros interspersed for testing min calculation: six 0.1 s windows.
-    /// Min should exclude zeros and return 50.0
-    /// </summary>
-    public static IReadOnlyList<ThroughputMetricSample> CreateWithZeros(DateTime baseTime)
-    {
-        return new List<ThroughputMetricSample>
-        {
-            new() { Timestamp = baseTime, ElapsedSeconds = 0.1, Rate = 100.0, CumulativeCount = 10 },
-            new() { Timestamp = baseTime.AddSeconds(0.1), ElapsedSeconds = 0.2, Rate = 150.0, CumulativeCount = 25 },
-            new() { Timestamp = baseTime.AddSeconds(0.2), ElapsedSeconds = 0.3, Rate = 0.0, CumulativeCount = 25 },
-            new() { Timestamp = baseTime.AddSeconds(0.3), ElapsedSeconds = 0.4, Rate = 70.0, CumulativeCount = 32 },
-            new() { Timestamp = baseTime.AddSeconds(0.4), ElapsedSeconds = 0.5, Rate = 0.0, CumulativeCount = 32 },
-            new() { Timestamp = baseTime.AddSeconds(0.5), ElapsedSeconds = 0.6, Rate = 50.0, CumulativeCount = 37 }
-        };
-    }
 }

@@ -134,4 +134,86 @@ public sealed class TestReportLoaderTests : IntegrationTest
             System.FileSystem.CleanupTempDirectory(outputDirectory);
         }
     }
+
+    /// <summary>
+    /// A report written before it was one file (as the runs in <c>results/</c>) still loads whole: the checked-in
+    /// legacy files are what the tester wrote for <see cref="GoldenReports.OneRun"/>.
+    /// </summary>
+    [Fact]
+    public async Task LoadFromFolderAsync_WhenTheReportIsLegacy_ShouldReadItWhole()
+    {
+        var directory = System.FileSystem.CreateLegacyReportDirectory("one-run");
+        var original = GoldenReports.OneRun();
+
+        try
+        {
+            var sourceFolder = System.FileSystem.SourceFolder(directory);
+            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+
+            var report = await Asserting.That(loading).LoadsOneReport();
+            Asserting.That(report).HasEveryFieldOf(original);
+        }
+        finally
+        {
+            System.FileSystem.CleanupTempDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public async Task LoadFromFolderAsync_WhenALegacyReportMissesASupplementaryFile_ShouldSaySo()
+    {
+        var directory = System.FileSystem.CreateLegacyReportDirectory("one-run");
+        var systemMetrics = Path.Combine(directory, "test-report-20261217_090507-goreferenceservice.system-metrics.json");
+        File.Delete(systemMetrics);
+
+        try
+        {
+            var sourceFolder = System.FileSystem.SourceFolder(directory);
+            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+
+            await Asserting.That(loading).FailsToLoad("test-report-20261217_090507-goreferenceservice.system-metrics.json is missing");
+        }
+        finally
+        {
+            System.FileSystem.CleanupTempDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Legacy reports from before the write test have no write API file, and the container files are optional.
+    /// </summary>
+    [Fact]
+    public async Task LoadFromFolderAsync_WhenALegacyReportHasNoWriteApiOrContainerFiles_ShouldHaveNoneOfTheirSamples()
+    {
+        var directory = System.FileSystem.CreateLegacyReportDirectory("one-run");
+        string[] optional = ["write-api-throughput", "rabbitmq-metrics", "postgres-metrics"];
+        foreach (var suffix in optional)
+        {
+            var path = Path.Combine(directory, $"test-report-20261217_090507-goreferenceservice.{suffix}.json");
+            File.Delete(path);
+        }
+
+        var original = GoldenReports.OneRun();
+        var expected = original with
+        {
+            WriteApiThroughputSamples = [],
+            RabbitMqResourceSamples = [],
+            RabbitMqContainerInfo = null,
+            PostgresResourceSamples = [],
+            PostgresContainerInfo = null,
+        };
+
+        try
+        {
+            var sourceFolder = System.FileSystem.SourceFolder(directory);
+            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+
+            var report = await Asserting.That(loading).LoadsOneReport();
+            Asserting.That(report).HasEveryFieldOf(expected);
+        }
+        finally
+        {
+            System.FileSystem.CleanupTempDirectory(directory);
+        }
+    }
 }

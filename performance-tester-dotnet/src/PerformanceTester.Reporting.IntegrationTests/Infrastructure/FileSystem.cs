@@ -36,6 +36,24 @@ public sealed class FileSystem
     }
 
     /// <summary>
+    /// Creates a temporary directory holding a copy of the checked-in legacy report <c>LegacyReports/{name}/</c>: the
+    /// main file and the supplementary files the tester wrote before a report was one file.
+    /// </summary>
+    public string CreateLegacyReportDirectory(string name)
+    {
+        var directory = CreateTempDirectory($"legacy-{name}");
+        var legacy = Path.Combine(AppContext.BaseDirectory, "LegacyReports", name);
+        foreach (var file in Directory.GetFiles(legacy))
+        {
+            var fileName = Path.GetFileName(file);
+            var copy = Path.Combine(directory, fileName);
+            File.Copy(file, copy);
+        }
+
+        return directory;
+    }
+
+    /// <summary>
     /// A folder the test has created, to read reports from and write their comparison to.
     /// </summary>
     public ResultsSourceFolder SourceFolder(string directory) =>

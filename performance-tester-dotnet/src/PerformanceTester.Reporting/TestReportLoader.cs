@@ -14,8 +14,8 @@ public sealed class TestReportLoader
     /// Reads every report in <paramref name="sourceFolder"/>, oldest file name first. No report is an empty list.
     /// </summary>
     /// <returns>
-    /// A failure, with the file and the reason, when a report's files can't be read: one is missing, isn't valid JSON,
-    /// or the folder can't be read.
+    /// A failure, with the file and the reason, when a report can't be read: its file (or, for a legacy report, one of
+    /// its supplementary files) is missing or isn't valid JSON, or the folder can't be read.
     /// </returns>
     public async Task<Result<IReadOnlyList<TestReport>, string>> LoadFromFolderAsync(
         ResultsSourceFolder sourceFolder,
@@ -23,14 +23,14 @@ public sealed class TestReportLoader
     {
         try
         {
-            var mainFiles = Directory.GetFiles(sourceFolder.Value, "test-report-*.json")
-                .Where(path => IsMainReport(path))
+            var reportFiles = Directory.GetFiles(sourceFolder.Value, "test-report-*.json")
+                .Where(path => IsReport(path))
                 .Order(StringComparer.Ordinal)
                 .ToList();
             Result<IReadOnlyList<TestReport>, string> loaded = new Result<IReadOnlyList<TestReport>, string>.Success([]);
-            foreach (var mainFile in mainFiles)
+            foreach (var reportFile in reportFiles)
             {
-                loaded = await loaded.BindAsync(reports => AppendAsync(reports, mainFile, cancellationToken));
+                loaded = await loaded.BindAsync(reports => AppendAsync(reports, reportFile, cancellationToken));
             }
 
             return loaded;
@@ -42,41 +42,41 @@ public sealed class TestReportLoader
     }
 
     /// <summary>
-    /// The reports read so far, and the one in <paramref name="mainFile"/>.
+    /// The reports read so far, and the one in <paramref name="reportFile"/>.
     /// </summary>
     private static async Task<Result<IReadOnlyList<TestReport>, string>> AppendAsync(
         IReadOnlyList<TestReport> reports,
-        string mainFile,
+        string reportFile,
         CancellationToken cancellationToken)
     {
-        var read = await ReadReportAsync(mainFile, cancellationToken);
+        var read = await ReadReportAsync(reportFile, cancellationToken);
         return read.Select<TestReport, string, IReadOnlyList<TestReport>>(report => [.. reports, report]);
     }
 
     /// <summary>
-    /// Reads a main file and the supplementary files present next to it; <see cref="ReportFiles.Read"/> says which
-    /// ones it needs.
+    /// Reads a report's file, and the legacy supplementary files present next to it, which only a legacy report needs
+    /// (<see cref="ReportFiles.Read"/>).
     /// </summary>
-    private static async Task<Result<TestReport, string>> ReadReportAsync(string mainFile, CancellationToken cancellationToken)
+    private static async Task<Result<TestReport, string>> ReadReportAsync(string reportFile, CancellationToken cancellationToken)
     {
-        var mainJson = await File.ReadAllTextAsync(mainFile, cancellationToken);
-        var supplementary = new Dictionary<string, string>();
-        foreach (var suffix in ReportFiles.SupplementarySuffixes)
+        var json = await File.ReadAllTextAsync(reportFile, cancellationToken);
+        var legacyFiles = new Dictionary<string, string>();
+        foreach (var suffix in LegacyReportFiles.Suffixes)
         {
-            var path = mainFile.Replace(".json", $".{suffix}.json", StringComparison.Ordinal);
+            var path = reportFile.Replace(".json", $".{suffix}.json", StringComparison.Ordinal);
             if (File.Exists(path))
             {
-                supplementary[suffix] = await File.ReadAllTextAsync(path, cancellationToken);
+                legacyFiles[suffix] = await File.ReadAllTextAsync(path, cancellationToken);
             }
         }
 
-        var mainName = Path.GetFileName(mainFile);
-        return ReportFiles.Read(mainName, mainJson, supplementary);
+        var name = Path.GetFileName(reportFile);
+        return ReportFiles.Read(name, json, legacyFiles);
     }
 
-    private static bool IsMainReport(string path)
+    private static bool IsReport(string path)
     {
         var fileName = Path.GetFileName(path);
-        return ReportFiles.IsMainReport(fileName);
+        return ReportFiles.IsReport(fileName);
     }
 }
