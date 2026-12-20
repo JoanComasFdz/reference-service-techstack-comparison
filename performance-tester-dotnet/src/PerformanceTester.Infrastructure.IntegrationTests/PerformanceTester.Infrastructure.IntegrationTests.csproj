@@ -22,7 +22,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PerformanceTester.Infrastructure\PerformanceTester.Infrastructure.csproj" />
-    <ProjectReference Include="..\PerformanceTester.IntegrationTesting\PerformanceTester.IntegrationTesting.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -30,7 +30,7 @@ Test every behaviour of the public API, the expected failures included. There is
 
 Each integration test project adds, in its `Infrastructure/` folder:
 
-- an `IntegrationTest` base class deriving from `ContainerIntegrationTestBase<XxxSystem>` when the tests use PostgreSQL or RabbitMQ (DockerMonitoring, EventConsuming, EventPublishing, Infrastructure, Orchestration), otherwise from `IntegrationTestBase<XxxSystem>` (ApiLoadTesting, ProcessMonitoring, Reporting, SystemMonitoring), so no containers start;
+- an `IntegrationTest` base class deriving from `ContainerIntegrationTestBase<XxxSystem>` when the tests use PostgreSQL or RabbitMQ (DockerMonitoring, EventConsuming, EventPublishing, Orchestration, Setup), otherwise from `IntegrationTestBase<XxxSystem>` (ApiLoadTesting, ProcessMonitoring, Reporting, SystemMonitoring), so no containers start;
 - an `XxxSystem` deriving from `ContainerSystem` or `VhostIsolatedSystem`, or from `System` when no containers are needed, that builds a host with the slice's `AddXxx()` and exposes the slice's public class, for example `System.EventConsuming.Consumer`;
 - `XxxAssertions`: `JoanComasFdz.AssertingThat` extensions;
 - static query classes (`XxxProgressQueries`) with the pure conditions tests wait on.

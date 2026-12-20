@@ -100,7 +100,7 @@ The goal is to compare each stack's latency, CPU, memory and total runtime under
 Each part of the tester has an animated, interactive page: [all of them](https://joancomasfdz.github.io/reference-service-techstack-comparison/), or
 [Cli](https://joancomasfdz.github.io/reference-service-techstack-comparison/Cli/),
 [Orchestration](https://joancomasfdz.github.io/reference-service-techstack-comparison/Orchestration/),
-[Infrastructure](https://joancomasfdz.github.io/reference-service-techstack-comparison/Infrastructure/),
+[Setup](https://joancomasfdz.github.io/reference-service-techstack-comparison/Setup/),
 [EventPublishing](https://joancomasfdz.github.io/reference-service-techstack-comparison/EventPublishing/),
 [EventConsuming](https://joancomasfdz.github.io/reference-service-techstack-comparison/EventConsuming/),
 [ApiLoadTesting](https://joancomasfdz.github.io/reference-service-techstack-comparison/ApiLoadTesting/),

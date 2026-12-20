@@ -2,6 +2,7 @@ using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Text;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.Setup.ValueObjects;
 
 namespace PerformanceTester.Cli.Configuration;
 

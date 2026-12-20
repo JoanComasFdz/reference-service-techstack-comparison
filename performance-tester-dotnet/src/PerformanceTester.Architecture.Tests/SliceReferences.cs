@@ -4,14 +4,16 @@ namespace PerformanceTester.Architecture.Tests;
 
 /// <summary>
 /// Which production project may reference which, from the Slices rule in <c>docs/coding-guidelines/project-rules.md</c>:
-/// the data-collection slices never reference each other and use only <c>Functional</c> and <c>Infrastructure</c>;
-/// Reporting references none of them; Orchestration composes every slice; the CLI hosts Orchestration.
+/// the data-collection slices never reference each other and use only <c>Functional</c> and <c>Infrastructure</c> (the
+/// shared kernel); Setup and Reporting reference none of them; Orchestration composes every slice; the CLI hosts
+/// Orchestration.
 /// Test projects are checked by <see cref="TestProjectReferences"/>.
 /// </summary>
 public static class SliceReferences
 {
     private const string Functional = "PerformanceTester.Functional";
     private const string Infrastructure = "PerformanceTester.Infrastructure";
+    private const string Setup = "PerformanceTester.Setup";
     private const string Reporting = "PerformanceTester.Reporting";
     private const string Orchestration = "PerformanceTester.Orchestration";
 
@@ -41,10 +43,11 @@ public static class SliceReferences
 
     private static Dictionary<string, IReadOnlySet<string>> BuildAllowed()
     {
-        string[] composedByOrchestration = [Functional, Infrastructure, Reporting, .. DataCollectionSlices];
+        string[] composedByOrchestration = [Functional, Infrastructure, Setup, Reporting, .. DataCollectionSlices];
         var allowed = new Dictionary<string, IReadOnlySet<string>>
         {
             [Infrastructure] = new HashSet<string> { Functional },
+            [Setup] = new HashSet<string> { Functional, Infrastructure },
             [Reporting] = new HashSet<string> { Functional, Infrastructure },
             [Orchestration] = new HashSet<string>(composedByOrchestration),
             ["PerformanceTester.Cli"] = new HashSet<string> { Functional, Orchestration, Reporting },

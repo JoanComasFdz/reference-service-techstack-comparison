@@ -6,10 +6,11 @@ using PerformanceTester.DockerMonitoring;
 using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
-using PerformanceTester.Infrastructure;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
+using PerformanceTester.Setup;
+using PerformanceTester.Setup.ValueObjects;
 using PerformanceTester.SystemMonitoring;
 
 namespace PerformanceTester.Orchestration;
@@ -33,7 +34,7 @@ public static class ServiceCollectionExtensions
     /// This method orchestrates registration of all performance testing infrastructure:
     /// </para>
     /// <list type="bullet">
-    /// <item><description>Infrastructure (ServiceDiscovery, Database, RabbitMQ)</description></item>
+    /// <item><description>Setup (ServiceDiscovery, DatabaseCleaner, QueueCleaner)</description></item>
     /// <item><description>Data collection (EventPublishing, EventConsuming, ApiLoadTesting, ProcessMonitoring, DockerMonitoring, SystemMonitoring)</description></item>
     /// <item><description>Reporting (system info, report files, chart)</description></item>
     /// </list>
@@ -50,8 +51,8 @@ public static class ServiceCollectionExtensions
         RabbitMqContainerName rabbitMqContainerName,
         PostgresContainerName postgresContainerName)
     {
-        // Infrastructure
-        services.AddInfrastructure(
+        // Setup
+        services.AddSetup(
             postgresConnectionString: postgresConnectionString,
             rabbitMqConnectionString: rabbitMqConnectionString);
 

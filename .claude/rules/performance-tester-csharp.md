@@ -6,7 +6,7 @@ paths:
 Rules from `performance-tester-dotnet/docs/coding-guidelines/project-rules.md` that no analyzer checks:
 
 - A slice exposes public concrete classes, one per job (most have one), registered by its `AddXxx()` method; add an interface only when there are several implementations, never to mock.
-- Public members of the data-collection slices and Infrastructure need XML doc comments (CS1591 fails their build).
+- Public members of the data-collection slices, Setup and Infrastructure need XML doc comments (CS1591 fails their build).
 - Put a blank line after every `}` except before another `}`, `else`, `catch` or `finally`.
 - Wrap parameters all or nothing: all on one line, or one per line.
 - Keep an expression body on the same line as `=>`.

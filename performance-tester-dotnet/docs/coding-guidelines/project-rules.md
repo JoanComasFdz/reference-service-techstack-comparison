@@ -4,8 +4,8 @@ Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md
 
 ## Slices
 
-- **A slice is a project.** It owns its data types and its public API. Data-collection slices (EventPublishing, EventConsuming, ProcessMonitoring, DockerMonitoring, SystemMonitoring, ApiLoadTesting) never reference each other; they may use `Functional` and the shared value objects in `Infrastructure`. Reporting references none of them (it has its own types for the report files and uses only `Functional` and `Infrastructure`), Orchestration composes all of them and maps what they measured into Reporting's types (`Results/TestReportContent.cs`), and the CLI hosts Orchestration.
-- **A slice exposes public concrete classes, one per job,** registered in DI by its `AddXxx()` extension method. Consumers inject them. Most slices have one; Reporting has four (`ReportGenerator`, `ComparisonReportGenerator`, `TestReportLoader`, `ChartGenerator`) and Infrastructure four (`ServiceDiscovery`, `DatabaseCleaner`, `QueueCleaner`, and `CommandRunner`, which the slices share to run short commands). No named delegates and no interface at the slice boundary.
+- **A slice is a project.** It owns its data types and its public API. Data-collection slices (EventPublishing, EventConsuming, ProcessMonitoring, DockerMonitoring, SystemMonitoring, ApiLoadTesting) never reference each other; they may use `Functional` and `Infrastructure`, the shared kernel (value objects, `CommandRunner`, `ControlCharacters`), which references no package. Setup (finding the service, clearing its database and queues) and Reporting reference none of them (Reporting has its own types for the report files); both use only `Functional` and `Infrastructure`. Orchestration composes all of them and maps what they measured into Reporting's types (`Results/TestReportContent.cs`), and the CLI hosts Orchestration.
+- **A slice exposes public concrete classes, one per job,** registered in DI by its `AddXxx()` extension method. Consumers inject them. Most slices have one; Reporting has four (`ReportGenerator`, `ComparisonReportGenerator`, `TestReportLoader`, `ChartGenerator`) and Setup three (`ServiceDiscovery`, `DatabaseCleaner`, `QueueCleaner`). Infrastructure has no `AddXxx()`: its one class, `CommandRunner`, which the slices share to run short commands, is registered with `TryAddSingleton` by each slice that uses it. No named delegates and no interface at the slice boundary.
 - **An interface exists only when there are several implementations** (for example `IMachineDetector`, with Linux and Windows implementations). Never to mock: tests run against real dependencies.
 - **Inside a slice, every type is one of three things:**
   - **Shell:** the framework's entry points (`BackgroundService`, CLI command) and the public slice class. Ordinary classes with constructor injection and private state. Each unit of work gathers, calls pure code, and acts.
@@ -172,7 +172,7 @@ Code reads top to bottom. An argument that builds or computes something has to b
 
 ## Documentation
 
-- **Public members of the data-collection slices and Infrastructure have XML doc comments.** Their projects set `GenerateDocumentationFile`, so a missing one (CS1591) fails the build there; the other projects don't require them.
+- **Public members of the data-collection slices, Setup and Infrastructure have XML doc comments.** Their projects set `GenerateDocumentationFile`, so a missing one (CS1591) fails the build there; the other projects don't require them.
 - **Each slice has a `how-it-works.html`** in its project folder, linked from the slice's README. [ProcessMonitoring's](../../src/PerformanceTester.ProcessMonitoring/how-it-works.html) is the reference example.
 - **It explains the slice to someone who hasn't read the code,** with these parts where the slice has them:
   - **The big picture:** the slice's types and what flows between them, coloured by role (shell, pure function, data, outside system).

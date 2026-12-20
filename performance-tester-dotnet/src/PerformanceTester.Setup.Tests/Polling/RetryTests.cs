@@ -1,0 +1,159 @@
+using PerformanceTester.Functional;
+using PerformanceTester.Setup.Polling;
+
+namespace PerformanceTester.Setup.Tests.Polling;
+
+public sealed class RetryTests
+{
+    private static readonly TimeSpan OneMillisecond = TimeSpan.FromMilliseconds(1);
+
+    private static Task<Result<int, string>> Succeed(int value)
+    {
+        var success = new Result<int, string>.Success(value);
+        return Task.FromResult<Result<int, string>>(success);
+    }
+
+    private static Task<Result<int, string>> Fail(string error)
+    {
+        var failure = new Result<int, string>.Failure(error);
+        return Task.FromResult<Result<int, string>>(failure);
+    }
+
+    [Theory]
+    [InlineData(5000, 1000, 5)]
+    [InlineData(5500, 1000, 6)]
+    [InlineData(1000, 1000, 1)]
+    [InlineData(0, 1000, 1)]
+    [InlineData(30000, 1000, 30)]
+    public void AttemptsWithin_ShouldBeTheCeilingOfTimeoutOverIntervalAndAtLeastOne(int timeoutMs, int intervalMs, int expected)
+    {
+        var timeout = TimeSpan.FromMilliseconds(timeoutMs);
+        var interval = TimeSpan.FromMilliseconds(intervalMs);
+        var attempts = Retry.AttemptsWithin(timeout, interval);
+        Assert.Equal(expected, attempts);
+    }
+
+    [Fact]
+    public async Task UntilSuccessAsync_WhenTheFirstAttemptSucceeds_ShouldNotTryAgain()
+    {
+        int[] onlyTheFirst = [1];
+
+        var attempts = new List<int>();
+        var result = await Retry.UntilSuccessAsync(
+            (attempt, _) =>
+            {
+                attempts.Add(attempt);
+                return Succeed(10);
+            },
+            maxAttempts: 5,
+            OneMillisecond,
+            CancellationToken.None);
+        var value = result.OrThrow();
+        Assert.Equal(10, value);
+        Assert.Equal(onlyTheFirst, attempts);
+    }
+
+    [Fact]
+    public async Task UntilSuccessAsync_WhenTheThirdAttemptSucceeds_ShouldStopThere()
+    {
+        int[] threeAttempts = [1, 2, 3];
+
+        var attempts = new List<int>();
+        var result = await Retry.UntilSuccessAsync(
+            (attempt, _) =>
+            {
+                attempts.Add(attempt);
+                return attempt >= 3 ? Succeed(attempt) : Fail($"fail {attempt}");
+            },
+            maxAttempts: 5,
+            OneMillisecond,
+            CancellationToken.None);
+        var value = result.OrThrow();
+        Assert.Equal(3, value);
+        Assert.Equal(threeAttempts, attempts);
+    }
+
+    [Fact]
+    public async Task UntilSuccessAsync_WhenEveryAttemptFails_ShouldRunMaxAttemptsAndReturnTheLastFailure()
+    {
+        int[] fiveAttempts = [1, 2, 3, 4, 5];
+
+        var attempts = new List<int>();
+        var result = await Retry.UntilSuccessAsync(
+            (attempt, _) =>
+            {
+                attempts.Add(attempt);
+                return Fail($"fail {attempt}");
+            },
+            maxAttempts: 5,
+            OneMillisecond,
+            CancellationToken.None);
+        var failure = Assert.IsType<Result<int, string>.Failure>(result);
+        Assert.Equal("fail 5", failure.Error);
+        Assert.Equal(fiveAttempts, attempts);
+    }
+
+    [Fact]
+    public async Task UntilSuccessAsync_ShouldRunMaxAttemptsHoweverLongEachAttemptTakes()
+    {
+        var attempts = 0;
+        var result = await Retry.UntilSuccessAsync(
+            async (attempt, ct) =>
+            {
+                attempts++;
+                // Each attempt is slower than the interval; the count doesn't depend on the clock.
+                await Task.Delay(TimeSpan.FromMilliseconds(20), ct);
+                return await Fail($"fail {attempt}");
+            },
+            maxAttempts: 5,
+            OneMillisecond,
+            CancellationToken.None);
+        var failure = Assert.IsType<Result<int, string>.Failure>(result);
+        Assert.Equal("fail 5", failure.Error);
+        Assert.Equal(5, attempts);
+    }
+
+    [Fact]
+    public async Task UntilSuccessAsync_ShouldNotWaitAfterTheLastAttempt()
+    {
+        var interval = TimeSpan.FromSeconds(5);
+        var started = DateTime.UtcNow;
+        await Retry.UntilSuccessAsync((_, _) => Fail("nope"), maxAttempts: 1, interval, CancellationToken.None);
+        var elapsed = DateTime.UtcNow - started;
+        Assert.True(elapsed < interval, $"Expected no wait after the only attempt, but it took {elapsed}");
+    }
+
+    [Fact]
+    public async Task UntilSuccessAsync_WhenTheTokenIsAlreadyCancelled_ShouldThrowWithoutAttempting()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var attempts = 0;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Retry.UntilSuccessAsync(
+            (_, _) =>
+            {
+                attempts++;
+                return Fail("x");
+            },
+            maxAttempts: 5,
+            OneMillisecond,
+            cts.Token));
+        Assert.Equal(0, attempts);
+    }
+
+    [Fact]
+    public async Task UntilSuccessAsync_WhenMaxAttemptsIsZero_ShouldThrowWithoutAttempting()
+    {
+        var attempts = 0;
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Retry.UntilSuccessAsync(
+            (_, _) =>
+            {
+                attempts++;
+                return Fail("x");
+            },
+            maxAttempts: 0,
+            OneMillisecond,
+            CancellationToken.None));
+        Assert.Equal(0, attempts);
+    }
+}

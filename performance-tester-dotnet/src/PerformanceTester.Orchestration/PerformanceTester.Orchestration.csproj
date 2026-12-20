@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PerformanceTester.Infrastructure\PerformanceTester.Infrastructure.csproj" />
+    <ProjectReference Include="..\PerformanceTester.Setup\PerformanceTester.Setup.csproj" />
     <ProjectReference Include="..\PerformanceTester.EventPublishing\PerformanceTester.EventPublishing.csproj" />
     <ProjectReference Include="..\PerformanceTester.EventConsuming\PerformanceTester.EventConsuming.csproj" />
     <ProjectReference Include="..\PerformanceTester.ProcessMonitoring\PerformanceTester.ProcessMonitoring.csproj" />
