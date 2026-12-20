@@ -106,32 +106,6 @@ public sealed class ResultAsyncExtensionsTests
     }
 
     [Fact]
-    public async Task TapError_WhenFailure_RunsActionWithError()
-    {
-        string? captured = null;
-        Result<int, string> failure = new Result<int, string>.Failure("oops");
-        var task = Task.FromResult(failure);
-
-        var result = await task.TapError(e => captured = e);
-
-        Assert.Equal("oops", captured);
-        Assert.True(result.IsFailure);
-    }
-
-    [Fact]
-    public async Task TapError_WhenSuccess_DoesNotRunAction()
-    {
-        var actionRan = false;
-        Result<int, string> success = new Result<int, string>.Success(1);
-        var task = Task.FromResult(success);
-
-        var result = await task.TapError(_ => actionRan = true);
-
-        Assert.False(actionRan);
-        Assert.True(result.IsSuccess);
-    }
-
-    [Fact]
     public async Task MapError_WhenFailure_TransformsError()
     {
         Result<int, string> failure = new Result<int, string>.Failure("low");

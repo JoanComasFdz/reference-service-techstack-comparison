@@ -60,17 +60,19 @@ public sealed class TestReportLoader
     private static async Task<Result<TestReport, string>> ReadReportAsync(string reportFile, CancellationToken cancellationToken)
     {
         var json = await File.ReadAllTextAsync(reportFile, cancellationToken);
+        var folder = Path.GetDirectoryName(reportFile) ?? string.Empty;
+        var name = Path.GetFileName(reportFile);
         var legacyFiles = new Dictionary<string, string>();
         foreach (var suffix in LegacyReportFiles.Suffixes)
         {
-            var path = reportFile.Replace(".json", $".{suffix}.json", StringComparison.Ordinal);
+            var supplementaryName = LegacyReportFiles.SupplementaryName(name, suffix);
+            var path = Path.Combine(folder, supplementaryName);
             if (File.Exists(path))
             {
                 legacyFiles[suffix] = await File.ReadAllTextAsync(path, cancellationToken);
             }
         }
 
-        var name = Path.GetFileName(reportFile);
         return ReportFiles.Read(name, json, legacyFiles);
     }
 

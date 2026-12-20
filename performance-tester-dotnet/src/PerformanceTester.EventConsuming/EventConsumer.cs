@@ -185,9 +185,8 @@ public sealed class EventConsumer : BackgroundService
         var arrivedAt = DateTime.UtcNow.Ticks;
         Interlocked.Exchange(ref _lastEventTicks, arrivedAt);
         var received = Interlocked.Increment(ref _received);
-        Volatile.Read(ref _target).Match(
-            target => target.Value.SignalWhenReached(received),
-            none => Unit.Value);
+        var target = Volatile.Read(ref _target);
+        target.Tap(signal => signal.SignalWhenReached(received));
         // Acknowledge after counting: the event is processed.
         var consumer = (AsyncEventingBasicConsumer)sender;
         await AcknowledgeAsync(consumer.Channel, delivery.DeliveryTag);

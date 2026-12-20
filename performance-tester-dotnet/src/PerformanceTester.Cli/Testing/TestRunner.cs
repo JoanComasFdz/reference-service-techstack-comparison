@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using PerformanceTester.Cli.Ending;
 using PerformanceTester.Cli.Progress;
 using PerformanceTester.Cli.Screen;
+using PerformanceTester.Functional;
 using PerformanceTester.Orchestration;
 
 namespace PerformanceTester.Cli.Testing;
@@ -73,8 +74,6 @@ internal sealed class TestRunner
     private void ShowProgress(TestRunProgress progress)
     {
         var command = ProgressBar.For(progress);
-        command.Match(
-            some => _screen.Apply(some.Value),
-            none => { });
+        command.Tap(_screen.Apply);
     }
 }

@@ -1,6 +1,3 @@
-using PerformanceTester.EventPublishing.ValueObjects;
-using PerformanceTester.Functional;
-
 namespace PerformanceTester.EventPublishing.CloudEvents;
 
 /// <summary>
@@ -9,24 +6,20 @@ namespace PerformanceTester.EventPublishing.CloudEvents;
 /// </summary>
 internal static class StatusChanges
 {
-    private static readonly InstrumentStatus Idle = new InstrumentStatus.Idle();
-    private static readonly InstrumentStatus Running = new InstrumentStatus.Running();
-    private static readonly InstrumentStatus Error = new InstrumentStatus.Error();
+    /// <summary>The number of devices, <c>DEVICE-001</c> to <c>DEVICE-999</c>.</summary>
+    public const int DeviceCount = 999;
 
-    /// <summary>The 999 devices, <c>DEVICE-001</c> to <c>DEVICE-999</c>.</summary>
-    public static IReadOnlyList<DeviceId> DeviceIds { get; } = Enumerable.Range(1, 999).Select(ToDeviceId).ToArray();
-
-    /// <summary>Every change between two different statuses: six transitions.</summary>
-    public static IReadOnlyList<StatusTransition> Transitions { get; } =
+    /// <summary>Every change between two different statuses (<c>IDLE</c>, <c>RUNNING</c>, <c>ERROR</c>): six transitions.</summary>
+    public static IReadOnlyList<(string Previous, string Current)> Transitions { get; } =
     [
-        new(Idle, Running),
-        new(Running, Idle),
-        new(Idle, Error),
-        new(Error, Idle),
-        new(Running, Error),
-        new(Error, Running),
+        ("IDLE", "RUNNING"),
+        ("RUNNING", "IDLE"),
+        ("IDLE", "ERROR"),
+        ("ERROR", "IDLE"),
+        ("RUNNING", "ERROR"),
+        ("ERROR", "RUNNING"),
     ];
 
-    // DEVICE- followed by a zero-padded index always matches DEVICE-NNN.
-    private static DeviceId ToDeviceId(int index) => DeviceId.Parse($"DEVICE-{index:D3}").OrThrow();
+    /// <summary>The ID of the device at <paramref name="index"/>, 0 to <see cref="DeviceCount"/> - 1: <c>DEVICE-001</c> for 0.</summary>
+    public static string DeviceId(int index) => $"DEVICE-{index + 1:D3}";
 }

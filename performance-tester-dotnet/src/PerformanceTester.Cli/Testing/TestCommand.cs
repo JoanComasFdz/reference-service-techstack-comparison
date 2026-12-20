@@ -5,6 +5,10 @@ using PerformanceTester.Cli.Hosting;
 using PerformanceTester.Cli.Screen;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Text;
+using FlagOption = System.CommandLine.Option<bool>;
+using NumberOption = System.CommandLine.Option<int>;
+using OptionalText = PerformanceTester.Functional.Option<string>;
+using TextOption = System.CommandLine.Option<string>;
 
 namespace PerformanceTester.Cli.Testing;
 
@@ -18,25 +22,25 @@ namespace PerformanceTester.Cli.Testing;
 /// </remarks>
 internal sealed class TestCommand : Command
 {
-    private readonly System.CommandLine.Option<int> _events = new("--events", "-e")
+    private readonly NumberOption _events = new("--events", "-e")
     {
         DefaultValueFactory = _ => 10000,
         Description = "Number of events to publish and consume (non-negative)"
     };
 
-    private readonly System.CommandLine.Option<string> _apiDuration = new("--api-duration", "-d")
+    private readonly TextOption _apiDuration = new("--api-duration", "-d")
     {
         DefaultValueFactory = _ => "30s",
         Description = "API load test duration (e.g., 30s, 5m, 2h)"
     };
 
-    private readonly System.CommandLine.Option<int> _apiWorkers = new("--api-workers", "-w")
+    private readonly NumberOption _apiWorkers = new("--api-workers", "-w")
     {
         DefaultValueFactory = _ => 1,
         Description = "Concurrent virtual users for k6 (1-1000)"
     };
 
-    private readonly System.CommandLine.Option<int> _port = new("--port", "-p")
+    private readonly NumberOption _port = new("--port", "-p")
     {
         DefaultValueFactory = _ => 8080,
         Description = "Service port to test (1-65535)"
@@ -44,58 +48,58 @@ internal sealed class TestCommand : Command
 
     // Required, with no default: no database name fits every service. Checked with the other options, so a missing
     // one is rejected like an invalid one.
-    private readonly System.CommandLine.Option<string> _database = new("--database", "-b")
+    private readonly TextOption _database = new("--database", "-b")
     {
         Description = "PostgreSQL database name for the service (required, e.g. go_db)"
     };
 
-    private readonly System.CommandLine.Option<string> _resultsFolder = new("--results-folder", "-r")
+    private readonly TextOption _resultsFolder = new("--results-folder", "-r")
     {
         DefaultValueFactory = _ => "./test-results",
         Description = "Directory for test results"
     };
 
-    private readonly System.CommandLine.Option<int> _warmupEvents = new("--warmup-events")
+    private readonly NumberOption _warmupEvents = new("--warmup-events")
     {
         DefaultValueFactory = _ => 30000,
         Description = "Most events the warmup publishes; it stops sooner once the event rate is steady (0-100000)"
     };
 
-    private readonly System.CommandLine.Option<int> _warmupApiCalls = new("--warmup-api-calls")
+    private readonly NumberOption _warmupApiCalls = new("--warmup-api-calls")
     {
         DefaultValueFactory = _ => 60000,
         Description = "Most calls the warmup makes to each API; it stops sooner once the rate is steady (0-200000)"
     };
 
-    private readonly System.CommandLine.Option<bool> _warmupFixed = new("--warmup-fixed")
+    private readonly FlagOption _warmupFixed = new("--warmup-fixed")
     {
         Description = "Always run the whole warmup (--warmup-events, --warmup-api-calls), without stopping once the rate is steady"
     };
 
-    private readonly System.CommandLine.Option<string> _inactivityTimeout = new("--inactivity-timeout")
+    private readonly TextOption _inactivityTimeout = new("--inactivity-timeout")
     {
         DefaultValueFactory = _ => "120s",
         Description = "Consumer inactivity timeout (e.g., 120s, 2m)"
     };
 
-    private readonly System.CommandLine.Option<string> _warmupInactivityTimeout = new("--warmup-inactivity-timeout")
+    private readonly TextOption _warmupInactivityTimeout = new("--warmup-inactivity-timeout")
     {
         DefaultValueFactory = _ => "30s",
         Description = "Warmup consumer inactivity timeout (e.g., 30s, 1m)"
     };
 
     // No default of their own: without them, the configuration's containers (PERFTEST_RABBITMQ_CONTAINER, ...).
-    private readonly System.CommandLine.Option<string> _rabbitMqContainer = new("--rabbitmq-container")
+    private readonly TextOption _rabbitMqContainer = new("--rabbitmq-container")
     {
         Description = "RabbitMQ Docker container name [default: $PERFTEST_RABBITMQ_CONTAINER, else performancetest-rabbitmq]"
     };
 
-    private readonly System.CommandLine.Option<string> _postgresContainer = new("--postgres-container")
+    private readonly TextOption _postgresContainer = new("--postgres-container")
     {
         Description = "PostgreSQL Docker container name [default: $PERFTEST_POSTGRES_CONTAINER, else performancetest-postgres]"
     };
 
-    private readonly System.CommandLine.Option<int> _maxApiFailures = new("--max-api-failures")
+    private readonly NumberOption _maxApiFailures = new("--max-api-failures")
     {
         DefaultValueFactory = _ => 3,
         Description = "Maximum consecutive API failures before aborting (0 = disabled)"
@@ -146,15 +150,15 @@ internal sealed class TestCommand : Command
         var apiDuration = Text(parseResult, _apiDuration);
         var apiWorkers = parseResult.GetValue(_apiWorkers);
         var port = parseResult.GetValue(_port);
-        var database = OptionalText(parseResult, _database);
+        var database = OptionalTextOf(parseResult, _database);
         var resultsFolder = Text(parseResult, _resultsFolder);
         var warmupEvents = parseResult.GetValue(_warmupEvents);
         var warmupApiCalls = parseResult.GetValue(_warmupApiCalls);
         var warmupFixed = parseResult.GetValue(_warmupFixed);
         var inactivityTimeout = Text(parseResult, _inactivityTimeout);
         var warmupInactivityTimeout = Text(parseResult, _warmupInactivityTimeout);
-        var rabbitMqContainer = OptionalText(parseResult, _rabbitMqContainer);
-        var postgresContainer = OptionalText(parseResult, _postgresContainer);
+        var rabbitMqContainer = OptionalTextOf(parseResult, _rabbitMqContainer);
+        var postgresContainer = OptionalTextOf(parseResult, _postgresContainer);
         var maxApiFailures = parseResult.GetValue(_maxApiFailures);
         return new TestOptionValues(
             events,
@@ -174,23 +178,23 @@ internal sealed class TestCommand : Command
     }
 
     // An option with a default always has a value.
-    private static string Text(ParseResult parseResult, System.CommandLine.Option<string> option)
+    private static string Text(ParseResult parseResult, TextOption option)
     {
         var value = parseResult.GetValue(option)!;
         return ControlCharacters.Clean(value);
     }
 
     // System.CommandLine gives null for an option without a default that wasn't typed.
-    private static Functional.Option<string> OptionalText(ParseResult parseResult, System.CommandLine.Option<string> option)
+    private static OptionalText OptionalTextOf(ParseResult parseResult, TextOption option)
     {
         var value = parseResult.GetValue(option);
         if (value is null)
         {
-            return new Functional.Option<string>.None();
+            return new OptionalText.None();
         }
 
         var cleaned = ControlCharacters.Clean(value);
-        return new Functional.Option<string>.Some(cleaned);
+        return new OptionalText.Some(cleaned);
     }
 
     private Task<ExitCode> RunTestAsync(TestRequest request, CancellationToken cancellationToken) =>

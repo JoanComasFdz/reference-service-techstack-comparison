@@ -69,8 +69,8 @@ public sealed class QueueCleaner : IDisposable
         var purges = await Task.WhenAll(purging);
         var summary = PurgeSummary.Of(purges);
         summary.Match(
-            success => LogPurged(purges.Length),
-            failure => LogNotPurged(failure.Error));
+            success => _logger.LogInformation("Purged all {QueueCount} queues", purges.Length),
+            failure => _logger.LogWarning("{Error}", failure.Error));
         return summary;
     }
 
@@ -109,17 +109,5 @@ public sealed class QueueCleaner : IDisposable
         _logger.LogError("Failed to clear RabbitMQ queues: {Error}", error);
         var failure = new Result<Unit, string>.Failure(error);
         return Task.FromResult<Result<Unit, string>>(failure);
-    }
-
-    private Unit LogPurged(int count)
-    {
-        _logger.LogInformation("Purged all {QueueCount} queues", count);
-        return Unit.Value;
-    }
-
-    private Unit LogNotPurged(string error)
-    {
-        _logger.LogWarning("{Error}", error);
-        return Unit.Value;
     }
 }

@@ -96,7 +96,7 @@ internal static class ChartContent
     {
         var points = samples.ToList();
         var left = new AxisLabel($"{colors.Name} CPU (%)", colors.Cpu);
-        var rightLabel = new AxisLabel($"{colors.Name} RAM (MB)", colors.Ram);
+        var rightLabel = new AxisLabel($"{colors.Name} RAM (MiB)", colors.Ram);
         var right = new Option<AxisLabel>.Some(rightLabel);
         IReadOnlyList<Series> series = points.Count == 0 ? [] : ResourceSeries(report, points, colors, config);
         return new Panel(left, right, series, config.Dimensions.Height, HasTitle: false);
@@ -115,7 +115,7 @@ internal static class ChartContent
         var measuredCpu = measured.Select(point => point.Cpu).ToArray();
         var measuredMemory = measured.Select(point => point.Memory).ToArray();
         var cpuSummary = SampleStatistics.CalculateResourceSummary(measuredCpu, "%");
-        var memorySummary = SampleStatistics.CalculateResourceSummary(measuredMemory, "MB");
+        var memorySummary = SampleStatistics.CalculateResourceSummary(measuredMemory, "MiB");
         var cpuLegend = Legends.Resource("CPU %", cpuSummary);
         var memoryLegend = Legends.Resource("RAM", memorySummary);
         return

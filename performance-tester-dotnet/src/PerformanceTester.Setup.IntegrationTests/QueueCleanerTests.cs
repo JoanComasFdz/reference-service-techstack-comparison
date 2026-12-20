@@ -6,7 +6,6 @@ using Xunit.Abstractions;
 
 namespace PerformanceTester.Setup.IntegrationTests;
 
-[Collection("RabbitMQ Tests")]
 public sealed class QueueCleanerTests(ITestOutputHelper output) : IntegrationTest(output)
 {
     private readonly string _testPrefix = $"test_{Guid.NewGuid():N}_";

@@ -5,7 +5,7 @@ namespace PerformanceTester.Reporting;
 /// <summary>
 /// Test configuration parameters.
 /// </summary>
-public sealed record TestConfiguration
+public sealed record ReportConfiguration
 {
     /// <summary>
     /// Number of events published and consumed.

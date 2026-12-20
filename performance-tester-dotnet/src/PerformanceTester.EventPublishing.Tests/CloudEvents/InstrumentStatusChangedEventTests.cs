@@ -1,16 +1,12 @@
 using System.Text.Json;
 using PerformanceTester.EventPublishing.CloudEvents;
-using PerformanceTester.EventPublishing.ValueObjects;
-using PerformanceTester.Functional;
 
 namespace PerformanceTester.EventPublishing.Tests.CloudEvents;
 
 public sealed class InstrumentStatusChangedEventTests
 {
-    private static readonly DeviceId Device042 = DeviceId.Parse("DEVICE-042").OrThrow();
-    private static readonly InstrumentStatus Idle = new InstrumentStatus.Idle();
-    private static readonly InstrumentStatus Running = new InstrumentStatus.Running();
-    private static readonly StatusTransition IdleToRunning = new(Idle, Running);
+    private const string Device042 = "DEVICE-042";
+    private static readonly (string Previous, string Current) IdleToRunning = ("IDLE", "RUNNING");
     private static readonly Guid Id = new("6f1c2b0e-8a4d-4c3e-9b7a-1d2e3f405162");
     private static readonly DateTimeOffset Time = new(2026, 12, 17, 10, 30, 0, TimeSpan.Zero);
 

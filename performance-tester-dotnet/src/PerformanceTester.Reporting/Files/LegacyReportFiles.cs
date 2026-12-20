@@ -82,8 +82,9 @@ internal static class LegacyReportFiles
         return ReportFiles.Parse(name, json).Select<JsonObject, string, LegacyFile?>(node => new LegacyFile(name, node));
     }
 
-    private static string SupplementaryName(string mainName, string suffix) =>
-        mainName.Replace(".json", $".{suffix}.json", StringComparison.Ordinal);
+    /// <summary>The name of a legacy supplementary file: the main file's name with the suffix before its extension.</summary>
+    public static string SupplementaryName(string mainName, string suffix) =>
+        $"{Path.GetFileNameWithoutExtension(mainName)}.{suffix}.json";
 
     // A file's samples; none when the file isn't there.
     private static Result<IReadOnlyList<T>, string> Samples<T>(LegacyFile? file) =>

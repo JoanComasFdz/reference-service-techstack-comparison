@@ -57,7 +57,8 @@ public sealed class Orchestrator
     private readonly ILogger<Orchestrator> _logger;
     private int _runs;
 
-    internal Orchestrator(
+    /// <summary>Creates the orchestrator; <see cref="ServiceCollectionExtensions.AddOrchestration"/> registers it.</summary>
+    public Orchestrator(
         ServiceDiscovery serviceDiscovery,
         DatabaseCleaner databaseCleaner,
         QueueCleaner queueCleaner,
@@ -247,7 +248,7 @@ public sealed class Orchestrator
     {
         var message = string.Create(
             CultureInfo.InvariantCulture,
-            $"Event test complete: {output.PublishMetrics.EventsPerSecond.Value:F2} events/s");
+            $"Event test complete: published at {output.PublishMetrics.EventsPerSecond.Value:F2} events/s");
         return Completed(TestPhase.EventTest, message);
     }
 
@@ -278,9 +279,7 @@ public sealed class Orchestrator
     {
         _logger.LogInformation("Discovering service process...");
         var found = await _serviceDiscovery.FindProcessIdAsync(config.ServicePort, ServiceDiscoveryTimeout, cancellationToken);
-        found.Match(
-            processId => _logger.LogInformation("Service discovered: PID {ProcessId}", processId.Value),
-            failure => { });
+        found.Tap(processId => _logger.LogInformation("Service discovered: PID {ProcessId}", processId.Value));
         return found;
     }
 
@@ -384,9 +383,7 @@ public sealed class Orchestrator
         }
 
         var outcome = step.Match(run => throw new UnreachableException("The loop only ends on a Stopped step"), stopped => stopped.Outcome);
-        outcome.Match(
-            amount => _logger.LogInformation("Warmup: {What} done after {Count} in {Seconds:F1}s, rate steady: {Steady}", what, amount.Value.Count, amount.Value.Duration.TotalSeconds, amount.Value.Steady),
-            failure => { });
+        outcome.Tap(amount => _logger.LogInformation("Warmup: {What} done after {Count} in {Seconds:F1}s, rate steady: {Steady}", what, amount.Count, amount.Duration.TotalSeconds, amount.Steady));
         return outcome;
     }
 
@@ -478,7 +475,7 @@ public sealed class Orchestrator
                 var now = DateTimeOffset.UtcNow;
                 var step = RunProgress.FromEvents(lastReport, now, progress);
                 lastReport = step.LastReport;
-                step.Report.Match(report => reportProgress(report.Value), none => { });
+                step.Report.Tap(reportProgress);
             }
         }
 
@@ -490,9 +487,7 @@ public sealed class Orchestrator
             cancellationToken);
         var end = DateTime.UtcNow;
         var measured = published.Select(metrics => new EventTestOutput(metrics, start, end));
-        measured.Match(
-            output => LogEventTest(output.Value, config),
-            failure => { });
+        measured.Tap(output => LogEventTest(output, config));
         return measured;
     }
 
@@ -562,7 +557,7 @@ public sealed class Orchestrator
             config.ApiWorkers,
             config.MaxConsecutiveApiFailures,
             scriptDirectory,
-            progress => RunProgress.FromApi(progress).Match(report => reportProgress(report.Value), none => { }),
+            progress => RunProgress.FromApi(progress).Tap(reportProgress),
             cancellationToken);
         var end = DateTime.UtcNow;
         return run.Match(
@@ -598,14 +593,14 @@ public sealed class Orchestrator
     {
         using var phaseContext = LogContext.PushProperty("Phase", TestPhase.Teardown);
         var started = new TestRunProgress.PhaseStarted(TestPhase.Teardown, "Disconnecting publisher and stopping monitors");
-        measured.Match(success => reportProgress(started), failure => { });
+        measured.Tap(_ => reportProgress(started));
         _logger.LogInformation("Disconnecting from RabbitMQ event publisher...");
         await _eventPublisher.DisconnectAsync(CancellationToken.None);
         _logger.LogInformation("Stopping monitoring services...");
         await _host.StopAsync(CancellationToken.None);
         _logger.LogInformation("Teardown complete");
         var completed = Completed(TestPhase.Teardown, "Teardown complete");
-        measured.Match(success => reportProgress(completed), failure => { });
+        measured.Tap(_ => reportProgress(completed));
     }
 
     // ---- Reporting ----

@@ -17,7 +17,8 @@ public sealed class ChartGenerator
 {
     private readonly ILogger<ChartGenerator> _logger;
 
-    internal ChartGenerator(ILogger<ChartGenerator> logger)
+    /// <summary>Creates the generator; <see cref="ServiceCollectionExtensions.AddReporting"/> registers it.</summary>
+    public ChartGenerator(ILogger<ChartGenerator> logger)
     {
         _logger = logger;
     }

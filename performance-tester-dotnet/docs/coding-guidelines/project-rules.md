@@ -53,7 +53,7 @@ The baseline says absence is `T?`. This project keeps `Option<T>` from `Performa
 
 ## Results
 
-- **`Result<TSuccess, TFailure>` comes from `PerformanceTester.Functional`,** a Dunet union. Consume it with `Match` or the combinators (`ValueOr`, `OrThrow`, `MapError`, `Ensure`, the LINQ railway); `IsSuccess`, `SuccessValue` and the like are internal to `Functional`. Add a missing combinator to `PerformanceTester.Functional` rather than checking `IsSuccess` or `IsFailure`.
+- **`Result<TSuccess, TFailure>` comes from `PerformanceTester.Functional`,** a Dunet union. Consume it with `Match` or the combinators (`ValueOr`, `OrThrow`, `MapError`, `Ensure`, `Tap`, the LINQ railway); for a side effect on one case, `Tap` (on `Result` and `Option`), not a `Match` with an empty arm; `IsSuccess`, `SuccessValue` and the like are internal to `Functional`. Add a missing combinator to `PerformanceTester.Functional` rather than checking `IsSuccess` or `IsFailure`.
 - **Use `using static` to shorten construction** in a file that produces `Result`s:
 
   ```csharp
@@ -86,6 +86,7 @@ The baseline says absence is `T?`. This project keeps `Option<T>` from `Performa
 - **Don't null-check constructor parameters that DI provides.** The container throws before the constructor runs if a service is missing. This doesn't apply to methods called with values from outside.
 - **Return early.** Guard clauses instead of nested `if`s.
 - **Cancellation is a value.** Wrap each framework wait once, where it is called, so that cancellation comes back as a value (`false`, `None`, a `Cancelled` case) instead of an `OperationCanceledException` the rest of the code has to catch. `await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing)` does this without a try/catch; for a `Task<T>` whose cancellation or failure means "no value", `await task.AwaitAsOptionAsync()` (Functional) returns the `Option<T>`.
+  - **The split: a wait inside a monitor or a loop returns a value; the run's cancellation throws.** A monitor's sampling loop, a deferred start and a tracking loop end on cancellation and return what they have. A pipeline step the user cancels (publishing, cleaning, discovery, a retry, a PowerShell read) throws `OperationCanceledException`, documented with `<exception>`, and only the CLI catches it (`TestRunner`, `ComparisonRunner`), to report the command as cancelled.
 - **Catch only what the wrapped API throws for an expected outcome,** once, where the API is called, and turn it into a value: for example `InvalidOperationException` (the process exited) and `Win32Exception` (access denied) when reading a process. Never catch `Exception` to carry on: anything unexpected is a bug and propagates. The one allowed catch-all fails whoever is waiting on the work (a `TaskCompletionSource`) and rethrows.
 
 ## Arguments

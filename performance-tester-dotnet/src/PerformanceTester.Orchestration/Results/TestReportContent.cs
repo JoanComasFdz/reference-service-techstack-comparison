@@ -99,10 +99,10 @@ internal static class TestReportContent
         };
     }
 
-    private static Reporting.TestConfiguration ConfigurationOf(TestConfiguration config)
+    private static ReportConfiguration ConfigurationOf(TestConfiguration config)
     {
         var apiDuration = DurationText.Format(config.ApiDuration.Value);
-        return new Reporting.TestConfiguration
+        return new ReportConfiguration
         {
             NumEvents = config.EventCount.Value,
             ApiDuration = apiDuration,

@@ -41,17 +41,7 @@ public sealed class Reporting : IDisposable
 
     public Reporting(ITestOutputHelper? output = null)
     {
-        var builder = Host.CreateApplicationBuilder();
-
-        // Clear default logging providers
-        builder.Logging.ClearProviders();
-
-        // Add logging with xUnit output if available
-        if (output != null)
-        {
-            builder.Logging.AddXunitOutput(output);
-            builder.Logging.SetMinimumLevel(LogLevel.Debug);
-        }
+        var builder = TestHosts.CreateBuilder(output);
 
         // Register Reporting services
         builder.Services.AddReporting();

@@ -20,7 +20,7 @@ public class TestReportBuilder
     // Optional overrides for advanced customization
     private PhaseTimestamps? _phaseTimestamps;
     private TestResults? _results;
-    private TestConfiguration? _configuration;
+    private ReportConfiguration? _configuration;
     private SystemInfo? _systemInfo;
     private IReadOnlyList<ThroughputMetricSample>? _eventsThroughputSamples;
     private IReadOnlyList<ThroughputMetricSample>? _apiThroughputSamples;
@@ -91,7 +91,7 @@ public class TestReportBuilder
         return this;
     }
 
-    public TestReportBuilder WithConfiguration(TestConfiguration configuration)
+    public TestReportBuilder WithConfiguration(ReportConfiguration configuration)
     {
         _configuration = configuration;
         return this;
@@ -181,7 +181,7 @@ public class TestReportBuilder
 
             System = _systemInfo ?? SystemInfoBuilder.CreateDefault(),
 
-            Configuration = _configuration ?? new TestConfiguration
+            Configuration = _configuration ?? new ReportConfiguration
             {
                 NumEvents = 10000,
                 ApiDuration = "30s",

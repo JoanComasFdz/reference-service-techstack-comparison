@@ -75,7 +75,7 @@ internal static class PhaseMarks
         return [new PhaseLabel("Write API", middle, ChartColors.WriteApiPhase)];
     }
 
-    private static string ApiLabel(TestConfiguration configuration) =>
+    private static string ApiLabel(ReportConfiguration configuration) =>
         string.IsNullOrEmpty(configuration.ApiDuration) ? "API"
         : configuration.ApiConcurrentWorkers > 0 ? $"API: {configuration.ApiDuration} ({configuration.ApiConcurrentWorkers}w)"
         : $"API: {configuration.ApiDuration}";

@@ -7,7 +7,8 @@ public sealed class StatusChangesTests
     [Fact]
     public void DeviceIds_ShouldBeDevice001ToDevice999()
     {
-        var values = StatusChanges.DeviceIds.Select(id => id.Value).ToList();
+        var indexes = Enumerable.Range(0, StatusChanges.DeviceCount);
+        var values = indexes.Select(StatusChanges.DeviceId).ToList();
         Assert.Equal(999, values.Count);
         Assert.Equal("DEVICE-001", values[0]);
         Assert.Equal("DEVICE-999", values[^1]);
@@ -18,7 +19,7 @@ public sealed class StatusChangesTests
     public void Transitions_ShouldBeEveryChangeBetweenTwoDifferentStatuses()
     {
         var pairs = StatusChanges.Transitions
-            .Select(transition => $"{transition.Previous.ToValue()}->{transition.Current.ToValue()}")
+            .Select(transition => $"{transition.Previous}->{transition.Current}")
             .Order()
             .ToList();
         string[] expected =

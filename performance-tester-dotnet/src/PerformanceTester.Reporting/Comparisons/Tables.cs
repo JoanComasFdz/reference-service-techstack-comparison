@@ -171,8 +171,8 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> MemoryColumns =
     [
         Process,
-        new Column.Ranked("Avg Memory (MB)", run => run.AverageMemory, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Peak Memory (MB)", run => run.PeakMemory, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Avg Memory (MiB)", run => run.AverageMemory, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Peak Memory (MiB)", run => run.PeakMemory, TwoDecimals, Medals.LowestFirst),
     ];
 
     /// <summary>The service's memory, lowest average first.</summary>
@@ -192,7 +192,7 @@ internal static class Tables
         Process,
         new Column.Plain("Avg System CPU %", run => TwoDecimals(run.AverageSystemCpu)),
         new Column.Plain("Peak System CPU %", run => TwoDecimals(run.PeakSystemCpu)),
-        new Column.Plain("Avg System Memory (MB)", run => TwoDecimals(run.AverageSystemMemory)),
+        new Column.Plain("Avg System Memory (MiB)", run => TwoDecimals(run.AverageSystemMemory)),
     ];
 
     /// <summary>

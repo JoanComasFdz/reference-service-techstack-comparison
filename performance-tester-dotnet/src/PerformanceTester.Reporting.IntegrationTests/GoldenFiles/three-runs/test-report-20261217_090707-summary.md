@@ -120,16 +120,16 @@
 
 ### Process Memory Usage (sorted by Avg - lower is better)
 
-| # | Process | Avg Memory (MB) | Peak Memory (MB) |
-|---|---------|-----------------|------------------|
+| # | Process | Avg Memory (MiB) | Peak Memory (MiB) |
+|---|---------|------------------|-------------------|
 | 1 | goReferenceService | 49.29 🥇 | 55.00 🥇 |
 | 2 | rustReferenceService | 61.61 🥈 | 68.75 🥈 |
 | 3 | java21ReferenceService (aborted) | 82.15 | 91.67 |
 
 ### System-Wide Metrics* (in run order - not ranked)
 
-| # | Process | Avg System CPU % | Peak System CPU % | Avg System Memory (MB) |
-|---|---------|------------------|-------------------|------------------------|
+| # | Process | Avg System CPU % | Peak System CPU % | Avg System Memory (MiB) |
+|---|---------|------------------|-------------------|-------------------------|
 | 1 | goReferenceService | 35.71 | 42.13 | 8050.04 |
 | 2 | rustReferenceService | 35.71 | 42.13 | 8050.04 |
 | 3 | java21ReferenceService (aborted) | 35.71 | 42.13 | 8050.04 |
@@ -142,5 +142,5 @@
 - **Fastest API Throughput:** goReferenceService - 1002.50 calls/s
 - **Fastest Write API Throughput:** goReferenceService - 305.00 calls/s
 - **Lowest Average CPU Usage:** goReferenceService - 72.62%
-- **Lowest Peak Memory Usage:** goReferenceService - 55.00 MB
+- **Lowest Peak Memory Usage:** goReferenceService - 55.00 MiB
 

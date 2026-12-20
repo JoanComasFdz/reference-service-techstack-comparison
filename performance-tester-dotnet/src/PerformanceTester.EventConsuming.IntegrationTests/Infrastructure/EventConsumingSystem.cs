@@ -57,17 +57,7 @@ public sealed class EventConsumingSystem : IntegrationTesting.VhostIsolatedSyste
         await base.InitializeSystemAsync();
 
         // Create production EventPublisher via DI for test setup
-        var builder = Host.CreateApplicationBuilder();
-
-        // Clear default logging providers
-        builder.Logging.ClearProviders();
-
-        // Wire up xUnit test output logging if provided
-        if (base.Output != null)
-        {
-            builder.Logging.AddXunitOutput(base.Output);
-            builder.Logging.SetMinimumLevel(LogLevel.Debug);
-        }
+        var builder = TestHosts.CreateBuilder(base.Output);
 
         // Register EventPublishing production services
         var connectionString = RabbitMqConnectionString.Parse(base.RabbitMQ.ConnectionString).OrThrow();

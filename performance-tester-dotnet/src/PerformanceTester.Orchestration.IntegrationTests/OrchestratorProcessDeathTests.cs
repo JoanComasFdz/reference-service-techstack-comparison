@@ -15,7 +15,6 @@ namespace PerformanceTester.Orchestration.IntegrationTests;
 /// These tests must run sequentially because they share the integration test database and the measured test process.
 /// The [Collection] attribute ensures xUnit runs them one at a time.
 /// </remarks>
-[Collection("ProcessDeathTests")]
 public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
     : IntegrationTest(output)
 {

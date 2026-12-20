@@ -44,9 +44,9 @@ await publisher.DisconnectAsync(ct);
 | `EventPublisher.cs` | Shell: holds the connection, opens and closes it, and publishes. Draws the random device, status change, event ID and time, then hands them to the pure event builder. Its constant `EventType` (`instrument.status.changed`) is what the test report records. |
 | `PublishMetrics.cs` | Public data: how a publish run went. |
 | `ServiceCollectionExtensions.cs` | `AddEventPublishing(connectionString)`. |
-| `CloudEvents/` | `InstrumentStatusChangedEvent` (pure: builds and serializes the event), `StatusChanges` (the devices and status changes to pick from), `InstrumentStatus` (union) and `StatusTransition` (record). |
+| `CloudEvents/` | `InstrumentStatusChangedEvent` (pure: builds and serializes the event), `StatusChanges` (the device count, `DEVICE-NNN` IDs, and the six status changes as string pairs to pick from). |
 | `Metrics/` | `Throughput` (pure): the metrics for a count and an elapsed time. |
 | `RabbitMq/` | `Exchange` (exchange name and routing key), `BrokerErrors` (pure: which exceptions mean the broker is unreachable or the connection closed), The connection-and-channel owner (`ChannelConnection`) and the exchange name (`ReferenceServiceExchange`, which `Exchange.Name` uses) come from `PerformanceTester.Infrastructure`, shared with EventConsuming. |
-| `ValueObjects/` | `DeviceId` (`DEVICE-NNN`). `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, masked when shown), `EventCount` and `EventsPerSecond` come from `PerformanceTester.Infrastructure`, shared with other slices. |
+| (value objects) | None of its own: `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, masked when shown), `EventCount` and `EventsPerSecond` come from `PerformanceTester.Infrastructure`, shared with other slices. |
 
 The pure functions and the value objects are unit-tested in `PerformanceTester.EventPublishing.Tests`. Integration tests (`PerformanceTester.EventPublishing.IntegrationTests`) publish to a Testcontainers RabbitMQ.

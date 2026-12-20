@@ -59,7 +59,7 @@ internal static class ReportText
         Model = Optional(disk.Model),
     };
 
-    private static TestConfiguration Configuration(TestConfiguration configuration) => configuration with
+    private static ReportConfiguration Configuration(ReportConfiguration configuration) => configuration with
     {
         ApiDuration = ControlCharacters.Clean(configuration.ApiDuration),
         RabbitmqExchange = ControlCharacters.Clean(configuration.RabbitmqExchange),

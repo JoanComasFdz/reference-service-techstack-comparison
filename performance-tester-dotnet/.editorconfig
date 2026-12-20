@@ -58,15 +58,6 @@ dotnet_diagnostic.IDE0130.severity = warning
 # Using directives
 dotnet_sort_system_directives_first = true
 
-# --- .NET diagnostics ---
-
-# Nullable reference types
-dotnet_diagnostic.CS8600.severity = warning
-dotnet_diagnostic.CS8601.severity = warning
-dotnet_diagnostic.CS8602.severity = warning
-dotnet_diagnostic.CS8603.severity = warning
-dotnet_diagnostic.CS8604.severity = warning
-
 # --- Project rules (src/PerformanceTester.Analyzers) ---
 
 # PT0001: an argument that builds or computes something (docs/coding-guidelines/project-rules.md#arguments).

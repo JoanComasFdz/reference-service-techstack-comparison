@@ -159,6 +159,33 @@ public sealed class TestReportLoaderTests : IntegrationTest
         }
     }
 
+    /// <summary>
+    /// The supplementary files are found by the report's file name, not by its path: a folder whose name contains
+    /// <c>.json</c> doesn't change where they are looked for.
+    /// </summary>
+    [Fact]
+    public async Task LoadFromFolderAsync_WhenTheFolderNameContainsDotJson_ShouldStillReadALegacyReportWhole()
+    {
+        var directory = System.FileSystem.CreateLegacyReportDirectory("one-run");
+        var parent = System.FileSystem.CreateTempDirectory("loader-dot-json");
+        var renamed = Path.Combine(parent, "runs.json");
+        Directory.Move(directory, renamed);
+        var original = GoldenReports.OneRun();
+
+        try
+        {
+            var sourceFolder = System.FileSystem.SourceFolder(renamed);
+            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+
+            var report = await Asserting.That(loading).LoadsOneReport();
+            Asserting.That(report).HasEveryFieldOf(original);
+        }
+        finally
+        {
+            System.FileSystem.CleanupTempDirectory(parent);
+        }
+    }
+
     [Fact]
     public async Task LoadFromFolderAsync_WhenALegacyReportMissesASupplementaryFile_ShouldSaySo()
     {

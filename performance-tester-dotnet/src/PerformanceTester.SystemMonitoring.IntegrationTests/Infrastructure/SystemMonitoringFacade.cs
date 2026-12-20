@@ -30,14 +30,7 @@ public sealed class SystemMonitoringFacade : IAsyncDisposable, IDisposable
         TimeSpan? samplingInterval = null,
         ITestOutputHelper? output = null)
     {
-        var builder = Host.CreateApplicationBuilder();
-
-        builder.Logging.ClearProviders();
-        if (output != null)
-        {
-            builder.Logging.AddXunitOutput(output);
-            builder.Logging.SetMinimumLevel(LogLevel.Debug);
-        }
+        var builder = TestHosts.CreateBuilder(output);
 
         var interval = samplingInterval is { } value
             ? SamplingInterval.Parse(value).OrThrow()

@@ -213,8 +213,8 @@ public sealed class EventPublisher
     /// </summary>
     private static ReadOnlyMemory<byte> NextEventBody()
     {
-        var deviceIndex = Random.Shared.Next(StatusChanges.DeviceIds.Count);
-        var deviceId = StatusChanges.DeviceIds[deviceIndex];
+        var deviceIndex = Random.Shared.Next(StatusChanges.DeviceCount);
+        var deviceId = StatusChanges.DeviceId(deviceIndex);
         var transitionIndex = Random.Shared.Next(StatusChanges.Transitions.Count);
         var transition = StatusChanges.Transitions[transitionIndex];
         var id = Guid.NewGuid();
