@@ -210,11 +210,12 @@
 <!-- ============================================================ -->
 <h2>1. The big picture</h2>
 <p>
-  Events arrive on RabbitMQ's callback; the caller waits in <code>TrackEventsAsync</code> on its own thread. Both
-  touch the same two pieces of state, the throughput window and the tracking session, so <code>EventConsumer</code>
-  moves them on under a lock. What it does inside the lock is a pure call: <code>ThroughputWindow.Record</code>,
-  <code>TrackingSession.OnEvent</code> or <code>OnCheck</code>. It acts on the outcome (stores a sample, reports
-  progress, completes the caller) after leaving the lock.
+  Events arrive on RabbitMQ's callback, which only counts them (<code>Interlocked.Increment</code>) and records when
+  the last one arrived: no lock. The caller waits in <code>TrackEventsAsync</code>, a loop on a 500&nbsp;ms
+  <code>PeriodicTimer</code>. At each tick it reads the count and the last event's time and calls the pure
+  <code>EventTracking.Decide</code>, which says Waiting (and samples the throughput when one is due), Reached or
+  TimedOut. The loop reports progress and returns the outcome. The callback also wakes the loop when the count reaches
+  the target, so the call returns with the last event and not at the next tick.
 </p>
 <div class="panel">
 <svg viewBox="0 0 1000 330" role="img" aria-label="Components of the EventConsuming slice">
@@ -233,23 +234,23 @@
 
   <rect class="box-shell" x="270" y="10" width="440" height="310" rx="10"></rect>
   <text x="490" y="34" text-anchor="middle" style="font-weight:700">EventConsumer (BackgroundService)</text>
-  <text x="490" y="52" text-anchor="middle" class="small">connects on start; a lock guards the window and the session</text>
+  <text x="490" y="52" text-anchor="middle" class="small">connects on start; the callback only counts, the loop decides</text>
 
   <rect class="box-shell" x="290" y="70" width="180" height="50" rx="6"></rect>
   <text x="380" y="92" text-anchor="middle">OnMessageReceivedAsync</text>
-  <text x="380" y="108" text-anchor="middle" class="small">RabbitMQ's callback</text>
+  <text x="380" y="108" text-anchor="middle" class="small">count++, last event time</text>
   <rect class="box-shell" x="510" y="70" width="180" height="50" rx="6"></rect>
   <text x="600" y="92" text-anchor="middle">TrackEventsAsync</text>
-  <text x="600" y="108" text-anchor="middle" class="small">checks every second</text>
+  <text x="600" y="108" text-anchor="middle" class="small">ticks every 500 ms</text>
 
-  <rect class="box-pure" x="290" y="150" width="180" height="48" rx="6"></rect>
-  <text x="380" y="172" text-anchor="middle">ThroughputWindow</text>
-  <text x="380" y="188" text-anchor="middle" class="small">Record, Flush</text>
+  <rect class="box-data" x="290" y="150" width="180" height="48" rx="6"></rect>
+  <text x="380" y="172" text-anchor="middle">Tick</text>
+  <text x="380" y="188" text-anchor="middle" class="small">count, last event time</text>
   <rect class="box-pure" x="510" y="150" width="180" height="48" rx="6"></rect>
-  <text x="600" y="172" text-anchor="middle">TrackingSession</text>
-  <text x="600" y="188" text-anchor="middle" class="small">OnStart, OnEvent, OnCheck</text>
+  <text x="600" y="172" text-anchor="middle">EventTracking</text>
+  <text x="600" y="188" text-anchor="middle" class="small">Decide</text>
   <path class="edge" d="M380,120 L380,148" marker-end="url(#arrow)"></path>
-  <path class="edge" d="M410,120 L560,148" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M470,174 L508,174" marker-end="url(#arrow)"></path>
   <path class="edge" d="M600,120 L600,148" marker-end="url(#arrow)"></path>
 
   <rect class="box-data" x="290" y="228" width="180" height="56" rx="6"></rect>
@@ -258,7 +259,7 @@
   <rect class="box-data" x="510" y="228" width="180" height="56" rx="6"></rect>
   <text x="600" y="251" text-anchor="middle">Result + progress</text>
   <text x="600" y="269" text-anchor="middle" class="small">EventConsumerProgress</text>
-  <path class="edge" d="M380,198 L380,226" marker-end="url(#arrow)"></path>
+  <path class="edge" d="M560,198 L420,226" marker-end="url(#arrow)"></path>
   <path class="edge" d="M600,198 L600,226" marker-end="url(#arrow)"></path>
 
   <rect class="box-shell" x="790" y="40" width="200" height="110" rx="8"></rect>
@@ -285,18 +286,19 @@
 <h2>2. Lifecycle</h2>
 <ol>
   <li><strong>Host starts.</strong> <code>StartAsync</code> connects, declares the exchange and the queue, binds them, and starts consuming, <em>before</em> it returns. So the queue is bound before anyone publishes, and no event is dropped for want of a queue.</li>
-  <li><strong>Consuming.</strong> Every event is counted into the throughput window and acknowledged. The service may publish before anyone tracks: those events feed the samples only.</li>
-  <li><strong>Tracking.</strong> Orchestration calls <code>TrackEventsAsync</code> twice: for the warmup, then for the measured test (after <code>ClearSamples</code> drops the warmup's samples). Each call counts only the events that arrive while it runs.</li>
-  <li><strong>Host stops.</strong> The last, partial window is sampled, and the channel and connection close. Reporting then reads <code>GetThroughputSamples</code>.</li>
+  <li><strong>Consuming.</strong> Every event is counted and acknowledged. The service may publish before anyone tracks: those events count towards nothing.</li>
+  <li><strong>Tracking.</strong> Orchestration calls <code>TrackEventsAsync</code> twice: for the warmup, then for the measured test (after <code>ClearSamples</code> drops the warmup's samples). Each call counts and samples only the events that arrive while it runs, and adds its samples when it ends.</li>
+  <li><strong>Host stops.</strong> The channel and connection close. Reporting then reads <code>GetThroughputSamples</code>.</li>
 </ol>
 
 <!-- ============================================================ -->
 <h2>3. Tracking, with an inactivity timeout</h2>
 <p>
-  <code>TrackEventsAsync(expected, inactivityTimeout)</code> starts a <code>TrackingSession</code>. Each event moves it
-  on (<code>OnEvent</code>); every second the caller checks it (<code>OnCheck</code>). The timeout counts from the
-  <em>last event</em>, not from the start: a slow service that keeps making progress isn't cut off, while one that
-  stopped is found within a second of the timeout. Publish events by hand, or start a slow publisher, and watch the
+  <code>TrackEventsAsync(expected, inactivityTimeout)</code> starts an <code>EventTracking</code> and decides at once
+  (no events expected: Reached). Then every 500&nbsp;ms it reads a <code>Tick</code> (the events counted since the
+  call started, and when the last one arrived) and calls <code>Decide</code>. The callback wakes it early when the
+  target is reached. The timeout counts from the <em>last event</em>, not from the start: a slow service that keeps
+  making progress isn't cut off, while one that stopped is found within half a second of the timeout. Publish events by hand, or start a slow publisher, and watch the
   meter of time since the last event:
 </p>
 <div class="panel">
@@ -315,23 +317,23 @@
   <div class="meter" id="tr-meter"><div style="width:0%"></div><span class="limit"></span></div>
   <div class="log" id="tr-log" style="height:170px"></div>
   <div id="tr-out"></div>
-  <p class="hint">Real seconds. The meter's right edge is the timeout: the session times out at the first check past it.</p>
+  <p class="hint">Real seconds. The meter's right edge is the timeout: tracking times out at the first tick past it.</p>
 </div>
 
-<p>Click a cell to see what the session decides:</p>
+<p>Click a cell to see what <code>Decide</code> says (timeout 10&nbsp;s):</p>
 <div class="panel">
-  <table class="dt2" id="dt"><tr><th>Session</th><th colspan="3">What happens</th></tr></table>
+  <table class="dt2" id="dt"><tr><th>Tracking</th><th colspan="3">Tick</th></tr></table>
   <div id="dt-out" class="dt-out"></div>
 </div>
 
 <!-- ============================================================ -->
 <h2>4. The throughput window</h2>
 <p>
-  Every event received counts into the current window. When the window has lasted 500&nbsp;ms or more, the next event
-  closes it: <code>ThroughputWindow.Record</code> yields a sample (events in the window ÷ its length) and a new window
-  starts. Each tracking call starts a new window and a new total, so the first sample never spans an idle gap before
-  the call. The last window is closed by <code>Flush</code> when the target is reached and when the host stops, so the
-  events after the last sample are measured too. A last window shorter than 500&nbsp;ms joins the last sample's window:
+  A window starts at the last sample, or at the start of the call. At the first tick at least 500&nbsp;ms after it
+  started that has new events, <code>Decide</code> closes it into a sample (events in the window ÷ its length) and a
+  new window starts. A window with no events keeps growing. Each tracking call starts a new window and a new total, so
+  the first sample never spans an idle gap before the call. The last window is sampled when the target is reached,
+  with the last event, so the events after the last sample are measured too. A last window shorter than 500&nbsp;ms joins the last sample's window:
   one sample over both replaces it, so a few events delivered within a millisecond can't read as a peak of thousands
   per second. Only a run shorter than 500&nbsp;ms is sampled from a shorter window. Pick a pattern:
 </p>
@@ -356,7 +358,7 @@
 <table>
   <tr><th>Case of <code>EventConsumerProgress</code></th><th>Data</th><th>When</th></tr>
   <tr><td><code>TrackingStarted</code></td><td>Expected, InactivityTimeout</td><td>When <code>TrackEventsAsync</code> starts.</td></tr>
-  <tr><td><code>EventReceived</code></td><td>Received, Expected</td><td>For every event while tracking, the last one included. Orchestration passes it on at most every 200&nbsp;ms, and the CLI shows it as the progress line.</td></tr>
+  <tr><td><code>EventReceived</code></td><td>Received, Expected</td><td>At each tick where the count grew, and once more with the final count. Orchestration passes it on at most every 200&nbsp;ms, and the CLI shows it as the progress line.</td></tr>
   <tr><td><code>TargetReached</code></td><td>Received</td><td>Once, after the last <code>EventReceived</code>; the call returns <code>Success</code>.</td></tr>
   <tr><td><code>TimedOut</code></td><td>Received, Expected</td><td>No event for longer than the timeout; the call returns <code>Failure("Inactivity timeout expired: …")</code>.</td></tr>
 </table>
@@ -374,12 +376,10 @@
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>EventConsumer.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: connects on start, receives events, moves the window and the session on under a lock, keeps the samples, checks for inactivity every second. Its constants <code>DefaultQueueName</code> and <code>EventType</code> are what the test report records.</td></tr>
-  <tr><td><code>Tracking/TrackingSession.cs</code></td><td><span class="pill pure">pure</span></td><td>The session (expected, received, last event, timeout) and what <code>OnStart</code>, <code>OnEvent</code> and <code>OnCheck</code> decide.</td></tr>
-  <tr><td><code>Tracking/TrackingStep.cs</code></td><td><span class="pill data">data</span></td><td>Union: Waiting, Reached, TimedOut.</td></tr>
-  <tr><td><code>Tracking/ActiveTracking.cs</code>, <code>TrackingDecision.cs</code></td><td><span class="pill data">data</span></td><td>The call in progress (session, the caller's outcome, its progress callback); a call with what its session decided.</td></tr>
-  <tr><td><code>Throughput/ThroughputWindow.cs</code></td><td><span class="pill pure">pure</span></td><td>The window since the last sample; <code>Record</code> and <code>Flush</code> decide when a sample is due and its rate.</td></tr>
-  <tr><td><code>Throughput/ThroughputStep.cs</code></td><td><span class="pill data">data</span></td><td>The next window, and the sample if one is due.</td></tr>
+  <tr><td><code>EventConsumer.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: connects on start, counts events on the callback (<code>Interlocked</code>, no lock), runs the tracking loop on a 500&nbsp;ms <code>PeriodicTimer</code>, keeps the samples. Its constants <code>DefaultQueueName</code> and <code>EventType</code> are what the test report records.</td></tr>
+  <tr><td><code>Tracking/EventTracking.cs</code></td><td><span class="pill pure">pure</span></td><td>The call (expected, timeout, start, samples so far) and what <code>Decide</code> says at a tick: Waiting (sampling the window when due), Reached (sampling the last window) or TimedOut.</td></tr>
+  <tr><td><code>Tracking/Tick.cs</code>, <code>TrackingDecision.cs</code></td><td><span class="pill data">data</span></td><td>What the loop read at a tick (now, events received, last event time); the union Waiting, Reached, TimedOut.</td></tr>
+  <tr><td><code>Tracking/TargetSignal.cs</code></td><td><span class="pill shell">shell</span></td><td>Completes when the callback's count reaches the call's target, to wake the loop before the next tick.</td></tr>
   <tr><td><code>RabbitMq/Subscription.cs</code>, <code>ConsumerConnection.cs</code></td><td><span class="pill data">data</span></td><td>Exchange, routing key and prefetch (50); the connection and its channel.</td></tr>
   <tr><td><code>ValueObjects/QueueName.cs</code></td><td><span class="pill data">data</span></td><td>The queue's name. The connection string and the event count come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
   <tr><td><code>EventConsumerProgress.cs</code>, <code>EventThroughputSample.cs</code></td><td><span class="pill data">data</span></td><td>The progress union; one throughput sample.</td></tr>
@@ -403,90 +403,90 @@
     log.scrollTop = log.scrollHeight;
   };
 
-  // ---- Pure functions, mirrored from the C# ----
-  const start = (expected, timeoutS, now) => ({ expected, timeoutS, received: 0, lastEventAt: now });
-  const reached = s => s.received >= s.expected;
-  const onStart = s => reached(s) ? { kind: "reached", s } : { kind: "waiting", s };
-  const onEvent = (s, now) => { const n = { ...s, received: s.received + 1, lastEventAt: now }; return reached(n) ? { kind: "reached", s: n } : { kind: "waiting", s: n }; };
-  const reason = s => `Inactivity timeout expired: No events received for ${s.timeoutS}s (received ${s.received}/${s.expected})`;
-  const onCheck = (s, now) => (now - s.lastEventAt) / 1000 > s.timeoutS ? { kind: "timedOut", s, reason: reason(s) } : { kind: "waiting", s };
+  // ---- Pure function, mirrored from EventTracking.Decide (sampling is in section 4) ----
+  const start = (expected, timeoutS, now) => ({ expected, timeoutS, startedAt: now });
+  const reason = (s, received) => `Inactivity timeout expired: No events received for ${s.timeoutS}s (received ${received}/${s.expected})`;
+  const decide = (s, tick) =>
+    tick.received >= s.expected ? { kind: "reached", tick }
+      : (tick.now - tick.lastEventAt) / 1000 > s.timeoutS ? { kind: "timedOut", tick, reason: reason(s, tick.received) }
+        : { kind: "waiting", tick };
 
   // ---- Section 3: live tracking ----
   const show = () => { $("tr-expected-v").textContent = $("tr-expected").value; $("tr-timeout-v").textContent = `${$("tr-timeout").value} s`; };
   $("tr-expected").addEventListener("input", show);
   $("tr-timeout").addEventListener("input", show);
   show();
-  let session = null, checker = null, meter = null, slow = null;
+  // The shell's state: the tracking call, and what the callback counted.
+  let tracking = null, received = 0, lastEventAt = 0, reported = 0, timer = null, meter = null, slow = null;
   const log = $("tr-log");
   const buttons = on => { $("tr-one").disabled = !on; $("tr-slow").disabled = !on; $("tr-stop").disabled = !on; $("tr-start").disabled = on; };
+  const readTick = () => ({ now: Date.now(), received, lastEventAt: Math.max(lastEventAt, tracking.startedAt) });
   function finish(kind, html) {
-    clearInterval(checker); clearInterval(meter); clearInterval(slow);
-    session = null;
+    clearInterval(timer); clearInterval(meter); clearInterval(slow);
+    tracking = null;
     buttons(false);
     $("tr-out").innerHTML = result(kind, html);
   }
-  function carryOut(step, onEventPath) {
-    session = step.s;
-    $("tr-received").textContent = `${session.received} / ${session.expected}`;
-    if (step.kind === "waiting") {
-      if (onEventPath) {
-        write(log, "ev", `report EventReceived(${session.received}, ${session.expected})`);
-      }
+  function carryOut(decision, why) {
+    const t = decision.tick;
+    $("tr-received").textContent = `${t.received} / ${tracking.expected}`;
+    write(log, "pure", `${why}  Decide(${t.received} received, ${((t.now - t.lastEventAt) / 1000).toFixed(1)} s since the last event) → ${decision.kind === "waiting" ? "Waiting" : decision.kind === "reached" ? "Reached" : "TimedOut"}`);
+    if (decision.kind !== "timedOut" && t.received > reported) {
+      reported = t.received;
+      write(log, "ev", `report EventReceived(${t.received}, ${tracking.expected})`);
+    }
+    if (decision.kind === "waiting") {
       return;
     }
-    if (step.kind === "reached") {
-      if (onEventPath) {
-        write(log, "ev", `report EventReceived(${session.received}, ${session.expected})`);
-      }
-      write(log, "pure", `decide  Reached → report TargetReached(${session.received}), Flush the window`);
-      finish("ok", `Success(Unit) <span class="hint">— ${session.received} of ${session.expected} events</span>`);
+    if (decision.kind === "reached") {
+      write(log, "ev", `report TargetReached(${t.received}), sample the last window`);
+      finish("ok", `Success(Unit) <span class="hint">— ${t.received} of ${tracking.expected} events</span>`);
       return;
     }
-    write(log, "bad", `decide  TimedOut → report TimedOut(${session.received}, ${session.expected})`);
-    finish("fail", `Failure("${step.reason}")`);
+    write(log, "bad", `report TimedOut(${t.received}, ${tracking.expected})`);
+    finish("fail", `Failure("${decision.reason}")`);
   }
   $("tr-start").addEventListener("click", () => {
     log.innerHTML = "";
     $("tr-out").innerHTML = "";
-    const now = Date.now();
-    const s = start(+$("tr-expected").value, +$("tr-timeout").value, now);
-    write(log, "ev", `report TrackingStarted(${s.expected}, ${s.timeoutS}s)`);
+    received = 0; reported = 0;
+    tracking = start(+$("tr-expected").value, +$("tr-timeout").value, Date.now());
+    write(log, "ev", `report TrackingStarted(${tracking.expected}, ${tracking.timeoutS}s)`);
     buttons(true);
-    const first = onStart(s);
-    write(log, "pure", `decide  OnStart → ${first.kind === "reached" ? "Reached (no events expected)" : "Waiting"}`);
-    carryOut(first, false);
-    if (!session) {
+    carryOut(decide(tracking, readTick()), "start");
+    if (!tracking) {
       return;
     }
-    let second = 0;
-    checker = setInterval(() => {
-      if (!session) {
+    let ticks = 0;
+    timer = setInterval(() => {
+      if (!tracking) {
         return;
       }
-      second++;
-      const step = onCheck(session, Date.now());
-      write(log, "muted", `t=${second}s   check: ${((Date.now() - session.lastEventAt) / 1000).toFixed(1)} s since the last event → ${step.kind === "waiting" ? "Waiting" : "TimedOut"}`);
-      carryOut(step, false);
-    }, 1000);
+      ticks++;
+      carryOut(decide(tracking, readTick()), `t=${(ticks / 2).toFixed(1)}s`);
+    }, 500);
     meter = setInterval(() => {
-      if (!session) {
+      if (!tracking) {
         return;
       }
-      const quiet = (Date.now() - session.lastEventAt) / 1000;
-      $("tr-quiet").textContent = `${quiet.toFixed(1)} s of ${session.timeoutS} s`;
+      const quiet = (Date.now() - Math.max(lastEventAt, tracking.startedAt)) / 1000;
+      $("tr-quiet").textContent = `${quiet.toFixed(1)} s of ${tracking.timeoutS} s`;
       const m = $("tr-meter");
-      m.firstElementChild.style.width = `${Math.min(quiet / session.timeoutS, 1) * 100}%`;
-      m.classList.toggle("hot", quiet / session.timeoutS > 0.7);
-      m.classList.toggle("over", quiet > session.timeoutS);
+      m.firstElementChild.style.width = `${Math.min(quiet / tracking.timeoutS, 1) * 100}%`;
+      m.classList.toggle("hot", quiet / tracking.timeoutS > 0.7);
+      m.classList.toggle("over", quiet > tracking.timeoutS);
     }, 100);
   });
   function publishOne() {
-    if (!session) {
+    if (!tracking) {
       return;
     }
-    const step = onEvent(session, Date.now());
-    write(log, "pure", `event   OnEvent → ${step.kind === "reached" ? "Reached" : "Waiting"}  (ack)`);
-    carryOut(step, true);
+    lastEventAt = Date.now();
+    received++;
+    write(log, "muted", `callback count = ${received}, last event now  (ack)`);
+    if (received >= tracking.expected) {
+      carryOut(decide(tracking, readTick()), "signal");
+    }
   }
   $("tr-one").addEventListener("click", publishOne);
   $("tr-slow").addEventListener("click", () => { clearInterval(slow); publishOne(); slow = setInterval(publishOne, 3000); write(log, "muted", "world   the service publishes one event every 3 s"); });
@@ -494,21 +494,22 @@
 
   // ---- Section 3: decision table ----
   const T0 = 0;
+  const at = (nowS, receivedCount, lastS) => ({ now: nowS * 1000, received: receivedCount, lastEventAt: lastS * 1000 });
   const rows = [
-    { label: "expects 0, just started", s: start(0, 10, T0), cells: [["OnStart", s => onStart(s)]] },
-    { label: "expects 5, just started", s: start(5, 10, T0), cells: [["OnStart", s => onStart(s)], ["OnEvent at 2 s", s => onEvent(s, 2000)], ["OnCheck at 8 s", s => onCheck(s, 8000)]] },
-    { label: "expects 5, received 4 at 20 s", s: { ...start(5, 10, T0), received: 4, lastEventAt: 20000 }, cells: [["OnEvent at 21 s", s => onEvent(s, 21000)], ["OnCheck at 25 s", s => onCheck(s, 25000)], ["OnCheck at 31 s", s => onCheck(s, 31000)]] },
+    { label: "expects 0, just started", s: start(0, 10, T0), cells: [["at 0 s: 0 received", at(0, 0, 0)]] },
+    { label: "expects 5, started at 0 s", s: start(5, 10, T0), cells: [["at 2 s: 1 received, last at 2 s", at(2, 1, 2)], ["at 8 s: 0 received", at(8, 0, 0)], ["at 10.5 s: 0 received", at(10.5, 0, 0)]] },
+    { label: "expects 5, 4 received by 20 s", s: start(5, 10, T0), cells: [["signal at 21 s: 5 received", at(21, 5, 21)], ["at 25 s: 4 received, last at 20 s", at(25, 4, 20)], ["at 30.5 s: 4 received, last at 20 s", at(30.5, 4, 20)]] },
   ];
-  const describe = s => `{ Expected = ${s.expected}, Received = ${s.received}, LastEventAt = ${s.lastEventAt / 1000} s, Timeout = ${s.timeoutS} s }`;
+  const describe = t => `Tick { Now = ${t.now / 1000} s, Received = ${t.received}, LastEventAt = ${t.lastEventAt / 1000} s }`;
   const dt = $("dt");
   function showCell(td, row, cell) {
     dt.querySelectorAll("td.obs").forEach(c => c.classList.remove("sel"));
     td.classList.add("sel");
-    const step = cell[1](row.s);
-    const kind = step.kind === "waiting" ? '<span class="pill pure">Waiting</span>' : step.kind === "reached" ? '<span class="pill pure">Reached</span>' : '<span class="pill bad">TimedOut</span>';
-    $("dt-out").innerHTML = `<p><strong>${row.label}</strong> + <strong>${cell[0]}</strong> → ${kind}</p><p><code>${describe(step.s)}</code></p>` +
-      (step.reason ? `<p><code>${step.reason}</code></p>` : "") +
-      (step.kind === "waiting" && cell[0].startsWith("OnCheck") ? '<p class="hint">The timeout counts from the last event, not from the start.</p>' : "");
+    const decision = decide(row.s, cell[1]);
+    const kind = decision.kind === "waiting" ? '<span class="pill pure">Waiting</span>' : decision.kind === "reached" ? '<span class="pill pure">Reached</span>' : '<span class="pill bad">TimedOut</span>';
+    $("dt-out").innerHTML = `<p><strong>${row.label}</strong> + <strong>${cell[0]}</strong> → ${kind}</p><p><code>${describe(cell[1])}</code></p>` +
+      (decision.reason ? `<p><code>${decision.reason}</code></p>` : "") +
+      (decision.kind === "waiting" && cell[1].now - cell[1].lastEventAt > 0 && cell[1].lastEventAt > 0 ? '<p class="hint">The timeout counts from the last event, not from the start.</p>' : "");
   }
   for (const row of rows) {
     const tr = document.createElement("tr");
@@ -534,36 +535,41 @@
     short: Array.from({ length: 25 }, (_, i) => 20 + i * 12),
     lastburst: [...Array.from({ length: 41 }, (_, i) => i * 25), ...Array.from({ length: 20 }, () => 1001)],
   };
-  function simulate(times, end) {
-    let win = { startedAt: 0, countAtStart: 0, total: 0 };
+  // Mirrors EventTracking.Decide's sampling: ticks every 500 ms, and the last window at the target, which the
+  // callback signals with the last event.
+  function simulate(times) {
+    const end = times[times.length - 1];
+    const countAt = t => times.filter(e => e <= t).length;
     const samples = [];
-    for (const t of times) {
-      win = { ...win, total: win.total + 1 };
-      if (t - win.startedAt >= 500) {
-        samples.push({ at: t, rate: (win.total - win.countAtStart) / ((t - win.startedAt) / 1000), total: win.total, how: "Record" });
-        win = { startedAt: t, countAtStart: win.total, total: win.total };
+    let startedAt = 0, countAtStart = 0;
+    for (let tick = 500; tick < end; tick += 500) {
+      const count = countAt(tick);
+      if (count > countAtStart && tick - startedAt >= 500) {
+        samples.push({ at: tick, rate: (count - countAtStart) / ((tick - startedAt) / 1000), total: count, how: "tick" });
+        startedAt = tick; countAtStart = count;
       }
     }
-    if (win.total > win.countAtStart) {
-      const len = end - win.startedAt;
+    const total = times.length;
+    if (total > countAtStart) {
+      const len = end - startedAt;
       if (len >= 500 || samples.length === 0) {
-        samples.push({ at: end, rate: (win.total - win.countAtStart) / (Math.max(len, 1) / 1000), total: win.total, how: "Flush" });
+        samples.push({ at: end, rate: (total - countAtStart) / (Math.max(len, 1) / 1000), total, how: "target" });
       } else {
         // A short last window joins the last sample's: one sample over both replaces it.
-        const last = samples.pop();
-        const start = samples.length ? samples[samples.length - 1].at : 0;
-        const countAtStart = samples.length ? samples[samples.length - 1].total : 0;
-        samples.push({ at: end, rate: (win.total - countAtStart) / ((end - start) / 1000), total: win.total, how: "Flush, joins " + last.how });
+        samples.pop();
+        const joinedStart = samples.length ? samples[samples.length - 1].at : 0;
+        const joinedCount = samples.length ? samples[samples.length - 1].total : 0;
+        samples.push({ at: end, rate: (total - joinedCount) / ((end - joinedStart) / 1000), total, how: "target, joins the last sample" });
       }
     }
     return samples;
   }
   function renderWindow() {
     const times = PATTERNS[$("tw-pattern").value];
-    const end = times[times.length - 1] + 40;
+    const end = times[times.length - 1];
     const span = Math.max(2200, end + 100);
     const x = t => `${(t / span) * 100}%`;
-    const samples = simulate(times, end);
+    const samples = simulate(times);
     const axis = $("tw-axis");
     axis.innerHTML = "";
     for (let s = 0; s <= span; s += 500) {
