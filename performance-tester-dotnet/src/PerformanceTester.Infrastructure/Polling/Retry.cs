@@ -3,9 +3,8 @@ using PerformanceTester.Functional;
 namespace PerformanceTester.Infrastructure.Polling;
 
 /// <summary>
-/// Runs an attempt until it succeeds, at most a given number of times, waiting between attempts. A lazy pipeline:
-/// the next attempt (and the wait before it) only happens when the previous one failed, and there is no wait after
-/// the last one. No clock is read: the number of attempts is fixed up front, so it doesn't depend on how long any
+/// Runs an attempt until it succeeds, at most a given number of times, waiting between attempts. The next attempt
+/// (and the wait before it) only happens when the previous one failed, and there is no wait after the last one. No clock is read: the number of attempts is fixed up front, so it doesn't depend on how long any
 /// attempt takes.
 /// </summary>
 internal static class Retry
@@ -25,14 +24,26 @@ internal static class Retry
     /// <paramref name="interval"/> after each failure, and returns the first success or, if none succeeds, the last
     /// failure. The attempt receives its number, from 1.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">When <paramref name="maxAttempts"/> is less than 1.</exception>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
-    public static Task<Result<T, TError>> UntilSuccessAsync<T, TError>(
+    public static async Task<Result<T, TError>> UntilSuccessAsync<T, TError>(
         Func<int, CancellationToken, Task<Result<T, TError>>> attempt,
         int maxAttempts,
         TimeSpan interval,
-        CancellationToken cancellationToken) =>
-        interval.Tick(cancellationToken)
-            .Take(maxAttempts)
-            .SelectAwait(tick => attempt(tick + 1, cancellationToken))
-            .FirstSuccessOrLastAsync(cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxAttempts, 1);
+
+        for (var number = 1; ; number++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = await attempt(number, cancellationToken);
+            if (result is Result<T, TError>.Success || number >= maxAttempts)
+            {
+                return result;
+            }
+
+            await Task.Delay(interval, cancellationToken);
+        }
+    }
 }

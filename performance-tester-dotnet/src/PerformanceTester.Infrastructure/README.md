@@ -54,7 +54,7 @@ They follow the [value object rules](../../docs/coding-guidelines/project-rules.
 | `Database/` | `TruncateStatement` (pure: the table query, and the `TRUNCATE` with each name safely quoted). |
 | `Queues/` | `ManagementApi` (pure: the API's address, credentials and vhost from the connection string, and its URLs), `PurgeSummary` (pure: the result of purging every queue), `QueuePurge` and `QueueInfo` (records). |
 | `Text/` | `ControlCharacters.Clean` (pure): text from outside the tester (a process's name, a file someone edited) on one line, each run of control characters a space. Used by ProcessMonitoring's `ServiceName` and Reporting's loader. |
-| `Polling/` | `Retry` (runs an attempt until it succeeds, a fixed number of times, waiting between attempts) and the lazy async operators it is built from. |
+| `Polling/` | `Retry` (runs an attempt until it succeeds, a fixed number of times, waiting between attempts). |
 | `ValueObjects/` | See above. |
 
 The pure code is unit-tested in `PerformanceTester.Infrastructure.Tests`. Integration tests (`PerformanceTester.Infrastructure.IntegrationTests`) run against Testcontainers PostgreSQL and RabbitMQ, and a TCP listener the test opens; `CommandRunnerTests` run real commands (output, not installed, failing, timing out) without containers.
