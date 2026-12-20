@@ -122,29 +122,41 @@ public sealed class ReportFilesTests
     [Fact]
     public void Read_ShouldReadBackWhatWriteWrote()
     {
-        var report = Reports.WithSamples();
+        // Already rounded as the files keep it, so every field must come back as it was.
+        var report = Reports.Rounded();
         var files = ReportFiles.Write(report);
         var supplementary = Supplementary(files);
-        int[] expectedCumulativeCounts = [0, 50];
-        double[] expectedApiRates = [100.0, 120.0];
-        double[] expectedCpuPercents = [12.35, 20.0];
-        // Rounded half to even, as Python rounds: 50.625 becomes 50.62.
-        double[] expectedMemoryPercents = [50.0, 50.62];
 
         var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
-        Assert.Equal(report.TestDate, loaded.TestDate);
-        Assert.Equal(report.MonitoredProcess, loaded.MonitoredProcess);
-        Assert.Equal(report.Configuration, loaded.Configuration);
-        Assert.Equal(2.14, loaded.Results.Phase3Api.P99ResponseTimeMs);
-        var cumulativeCounts = loaded.EventsThroughputSamples.Select(sample => sample.CumulativeCount);
-        Assert.Equal(expectedCumulativeCounts, cumulativeCounts);
-        var apiRates = loaded.ApiThroughputSamples.Select(sample => sample.Rate);
-        Assert.Equal(expectedApiRates, apiRates);
-        var cpuPercents = loaded.ProcessResourceSamples.Select(sample => sample.CpuPercent);
-        Assert.Equal(expectedCpuPercents, cpuPercents);
-        var memoryPercents = loaded.SystemResourceSamples.Select(sample => sample.MemoryPercent);
-        Assert.Equal(expectedMemoryPercents, memoryPercents);
+        Assert.Equivalent(report, loaded, strict: true);
+    }
+
+    [Fact]
+    public void Read_ShouldReadBackTheValuesRoundedAsTheFilesKeepThem()
+    {
+        var report = Reports.WithSamples();
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+        // Rounded half to even, as Python rounds: a memory percent of 50.625 becomes 50.62. The report has no warmup,
+        // write API test or container samples, and its containers are named by default.
+        var rounded = Reports.Rounded();
+        var phases = rounded.PhaseTimestamps with { Phase4Start = null, Phase4End = null };
+        var results = rounded.Results with { Phase0Warmup = null, Phase4WriteApi = null };
+        var expected = rounded with
+        {
+            PhaseTimestamps = phases,
+            Results = results,
+            WriteApiThroughputSamples = [],
+            RabbitMqResourceSamples = [],
+            RabbitMqContainerInfo = new ContainerInfo { Name = "performancetest-rabbitmq", Id = "unknown" },
+            PostgresResourceSamples = [],
+            PostgresContainerInfo = new ContainerInfo { Name = "performancetest-postgres", Id = "unknown" },
+        };
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
+        Assert.Equivalent(expected, loaded, strict: true);
     }
 
     [Fact]
@@ -194,48 +206,6 @@ public sealed class ReportFilesTests
     }
 
     [Fact]
-    public void Read_ShouldReadTheContainersWhenTheirFilesArePresent()
-    {
-        var at = Reports.TestDate.AddSeconds(6);
-        var sample = new ContainerResourceSample { Timestamp = at, ElapsedSeconds = 6, CpuPercent = 8.5, MemoryMb = 141.25 };
-        var container = new ContainerInfo { Name = "rabbit", Id = "3f2a9c1d8e7b" };
-        var report = Reports.WithSamples() with { RabbitMqResourceSamples = [sample], RabbitMqContainerInfo = container };
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
-        double[] expectedMemory = [141.25];
-
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
-        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
-        Assert.Equal(container, loaded.RabbitMqContainerInfo);
-        var memory = loaded.RabbitMqResourceSamples.Select(container => container.MemoryMb);
-        Assert.Equal(expectedMemory, memory);
-    }
-
-    [Fact]
-    public void Read_ShouldReadBackTheWriteApiTest()
-    {
-        var withSamples = Reports.WithSamples();
-        var writeApi = withSamples.Results.Phase3Api with { TotalRequests = 600, ThroughputCallsPerSec = 300.004 };
-        var results = withSamples.Results with { Phase4WriteApi = writeApi };
-        var phases = withSamples.PhaseTimestamps with { Phase4Start = 42.00049, Phase4End = 72.5 };
-        var at = withSamples.TestDate.AddSeconds(43);
-        IReadOnlyList<ThroughputMetricSample> samples = [new ThroughputMetricSample { Timestamp = at, ElapsedSeconds = 43, Rate = 300, CumulativeCount = 300 }];
-        var report = withSamples with { Results = results, PhaseTimestamps = phases, WriteApiThroughputSamples = samples };
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
-        double[] expectedRates = [300.0];
-
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
-        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
-        var loadedWriteApi = Assert.IsType<ApiResults>(loaded.Results.Phase4WriteApi);
-        Assert.Equal(600, loadedWriteApi.TotalRequests);
-        Assert.Equal(300, loadedWriteApi.ThroughputCallsPerSec);
-        Assert.Equal(42, loaded.PhaseTimestamps.Phase4Start);
-        var rates = loaded.WriteApiThroughputSamples.Select(sample => sample.Rate);
-        Assert.Equal(expectedRates, rates);
-    }
-
-    [Fact]
     public void Read_ShouldReadBackTheWarmup()
     {
         var withSamples = Reports.WithSamples();
@@ -278,35 +248,31 @@ public sealed class ReportFilesTests
     [Fact]
     public void Read_WhenTheApiTestWasAborted_ShouldReadBackTheAbortAndItsReason()
     {
-        var withSamples = Reports.WithSamples();
-        var api = withSamples.Results.Phase3Api with { WasAborted = true, AbortReason = "Aborting: 5 consecutive failures detected" };
-        var results = withSamples.Results with { Phase3Api = api };
-        var report = withSamples with { Results = results };
+        var rounded = Reports.Rounded();
+        var api = rounded.Results.Phase3Api with { WasAborted = true, AbortReason = "Aborting: 5 consecutive failures detected" };
+        var results = rounded.Results with { Phase3Api = api };
+        var report = rounded with { Results = results };
         var files = ReportFiles.Write(report);
         var supplementary = Supplementary(files);
 
         var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
-        Assert.True(loaded.Results.Phase3Api.WasAborted);
-        Assert.Equal("Aborting: 5 consecutive failures detected", loaded.Results.Phase3Api.AbortReason);
+        Assert.Equal(results, loaded.Results);
     }
 
     [Fact]
     public void Read_WhenTheWriteApiTestWasAborted_ShouldReadBackTheAbortAndItsReason()
     {
-        var withSamples = Reports.WithSamples();
-        var writeApi = withSamples.Results.Phase3Api with { WasAborted = true, AbortReason = "the service is down" };
-        var results = withSamples.Results with { Phase4WriteApi = writeApi };
-        var report = withSamples with { Results = results };
+        var rounded = Reports.Rounded();
+        var writeApi = rounded.Results.Phase3Api with { WasAborted = true, AbortReason = "the service is down", TotalRequests = 600 };
+        var results = rounded.Results with { Phase4WriteApi = writeApi };
+        var report = rounded with { Results = results };
         var files = ReportFiles.Write(report);
         var supplementary = Supplementary(files);
 
         var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
-        var loadedWriteApi = Assert.IsType<ApiResults>(loaded.Results.Phase4WriteApi);
-        Assert.True(loadedWriteApi.WasAborted);
-        Assert.Equal("the service is down", loadedWriteApi.AbortReason);
-        Assert.False(loaded.Results.Phase3Api.WasAborted);
+        Assert.Equal(results, loaded.Results);
     }
 
     [Fact]

@@ -1,0 +1,28 @@
+{
+  "test_date": "2026-12-17 09:05:07",
+  "container_info": {
+    "name": "performancetest-postgres",
+    "id": "9b8a7c6d5e4f"
+  },
+  "samples": [
+    {
+      "timestamp": "2026-12-17T09:05:13.000000",
+      "elapsed_seconds": 6,
+      "cpu_percent": 2.5,
+      "memory_mb": 60.13
+    },
+    {
+      "timestamp": "2026-12-17T09:05:16.000000",
+      "elapsed_seconds": 9,
+      "cpu_percent": 4.75,
+      "memory_mb": 61
+    }
+  ],
+  "summary": {
+    "avg_cpu_percent": 3.62,
+    "peak_cpu_percent": 4.75,
+    "avg_memory_mb": 60.56,
+    "peak_memory_mb": 61,
+    "total_samples": 2
+  }
+}

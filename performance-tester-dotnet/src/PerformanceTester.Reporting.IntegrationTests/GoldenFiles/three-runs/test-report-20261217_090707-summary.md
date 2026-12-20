@@ -1,0 +1,146 @@
+# Test Results Comparison Report
+
+**Generated:** {generated}
+
+## Test Environment
+
+**Hardware & System:**
+- **CPU Model:** Intel(R) Core(TM) Ultra 7 255H
+- **CPU Cores:** 16 cores
+- **Total Memory:** 15.31 GB
+- **Platform:** Linux 6.6.87.2-microsoft-standard-WSL2
+- **.NET Version:** {dotnet version}
+
+**Storage (1 physical drive(s) on Windows host):**
+
+**Drive 1:** sdd
+- **Type:** SSD
+- **Model:** Virtual Disk
+- **Capacity:** 1.0T
+
+**Test Run Information:**
+- **Start Time:** 2026-12-17 09:05:07 UTC
+- **End Time:** 2026-12-17 09:08:19 UTC
+- **Total Duration:** 3m 12s
+- **Number of Services Tested:** 3
+
+## Test Runs Overview (sorted by Runtime - not ranked)
+
+| # | Test Date (UTC) | Process | Runtime (s)* | Events | API Duration | Workers |
+|---|-----------------|---------|--------------|--------|--------------|---------|
+| 1 | 2026-12-17 09:05:07 | goReferenceService | 72.35 | 1000 | 30s | 1 |
+| 2 | 2026-12-17 09:06:07 | rustReferenceService | 72.35 | 1000 | 30s | 1 |
+| 3 | 2026-12-17 09:07:07 | java21ReferenceService (aborted) | 72.35 | 1000 | 30s | 1 |
+
+*Runtime: not ranked. It includes the warmup, which a JIT runtime needs longer for and which the warmup table already ranks.
+
+**⚠️ Aborted runs:** their API test stopped early, so their numbers are partial. They are shown, but get no medal and no highlight.
+
+- java21ReferenceService: read API test aborted (Aborting: 5 consecutive failures detected)
+
+## Throughput Comparison
+
+### Event Processing Throughput (sorted by Avg - higher is better)
+
+| # | Process | Avg (events/s) | Peak (events/s) | Min (events/s)* | Std Dev** | CV%*** | Ramp %† |
+|---|---------|----------------|-----------------|-----------------|-----------|--------|---------|
+| 1 | goReferenceService | 250.00 🥇 | 260.50 🥇 | 240.13 🥇 | 125.38 | 66.8 | N/A |
+| 2 | rustReferenceService | 200.00 🥈 | 208.40 🥈 | 192.10 🥈 | 100.30 | 66.8 | N/A |
+| 3 | java21ReferenceService (aborted) | 150.00 | 156.30 | 144.08 | 75.23 | 66.8 | N/A |
+
+*Min (events/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.
+
+**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.
+
+***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.
+
+†Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.
+
+### API Throughput (sorted by Avg - higher is better)
+
+| # | Process | Total Requests | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
+|---|---------|----------------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
+| 1 | goReferenceService | 30000 🥇 | 1002.50 🥇 | 1010.25 🥇 | 980.40 🥇 | 14.93 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
+| 2 | rustReferenceService | 24000 🥈 | 802.00 🥈 | 808.20 🥈 | 784.32 🥈 | 11.94 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
+| 3 | java21ReferenceService (aborted) | 18000 | 601.50 | 606.15 | 588.24 | 8.96 | 1.5 | 0.816 | 1.345 | 2.140 | N/A |
+
+*Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.
+
+**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.
+
+***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.
+
+****Response times as k6 measured them, per request. N/A for reports written before they were recorded.
+
+†Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.
+
+### Write API Throughput (sorted by Avg - higher is better)
+
+| # | Process | Total Requests | Errors | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
+|---|---------|----------------|--------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
+| 1 | goReferenceService | 9000 🥇 | 0 🥇 | 305.00 🥇 | 305.12 🥇 | 295.50 🥇 | 6.80 | 2.3 | 3.250 🥇 | 6.500 🥇 | 9.750 🥇 | N/A |
+| 2 | rustReferenceService | 9000 🥇 | 0 🥇 | 305.00 🥇 | 305.12 🥇 | 295.50 🥇 | 6.80 | 2.3 | 3.250 🥇 | 6.500 🥇 | 9.750 🥇 | N/A |
+| 3 | java21ReferenceService (aborted) | 9000 | 0 | 305.00 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 | 9.750 | N/A |
+
+*Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.
+
+**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.
+
+***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.
+
+****Response times as k6 measured them, per request. N/A for reports written before they were recorded.
+
+†Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.
+
+### Warmup: Time to Steady State (sorted by Total - lower is better)
+
+| # | Process | Total (s)* | Events** | Events (s) | Read Calls** | Read (s) | Write Calls** | Write (s) |
+|---|---------|------------|----------|------------|--------------|----------|---------------|-----------|
+| 1 | goReferenceService | 24.85 🥇 | 3500 | 12.35 | 6000! | 8.50 | 2000 | 4.00 |
+| 2 | rustReferenceService | 24.85 🥇 | 3500 | 12.35 | 6000! | 8.50 | 2000 | 4.00 |
+| 3 | java21ReferenceService (aborted) | 24.85 | 3500 | 12.35 | 6000! | 8.50 | 2000 | 4.00 |
+
+*Total (s): how long the warmup took until each part's rate was steady: events, then read API calls, then write API calls. A JIT runtime needs longer than a native one; this is the time it pays before it runs at full speed.
+
+**A count marked ! wasn't steady yet: that part of the warmup reached its limit first, so its time is a lower bound.
+
+## Resource Usage Comparison
+
+### Process CPU Usage (sorted by Avg CPU % - lower is better)
+
+| # | Process | Avg CPU % | Peak CPU % | Events CPU %* | API CPU %* | CPU ms/event** | CPU ms/call** |
+|---|---------|-----------|------------|---------------|------------|----------------|---------------|
+| 1 | goReferenceService | 72.62 🥇 | 112.35 🥇 | 112.35 🥇 | 45.50 🥇 | 4.494 🥇 | 0.457 🥇 |
+| 2 | rustReferenceService | 90.77 🥈 | 140.44 🥈 | 140.44 🥈 | 56.88 🥈 | 5.617 🥈 | 0.714 🥈 |
+| 3 | java21ReferenceService (aborted) | 121.03 | 187.25 | 187.25 | 75.83 | 7.490 | 1.269 |
+
+*Events CPU % and API CPU %: the average during the event test and during the API test. 100 % is one core. Avg CPU % covers both, so a service that finishes the events sooner has more of the API test in it.
+
+**CPU ms/event and CPU ms/call: the CPU time the service spent per event consumed and per API call. They compare the cost of the work, whatever its rate.
+
+### Process Memory Usage (sorted by Avg - lower is better)
+
+| # | Process | Avg Memory (MB) | Peak Memory (MB) |
+|---|---------|-----------------|------------------|
+| 1 | goReferenceService | 49.29 🥇 | 55.00 🥇 |
+| 2 | rustReferenceService | 61.61 🥈 | 68.75 🥈 |
+| 3 | java21ReferenceService (aborted) | 82.15 | 91.67 |
+
+### System-Wide Metrics* (in run order - not ranked)
+
+| # | Process | Avg System CPU % | Peak System CPU % | Avg System Memory (MB) |
+|---|---------|------------------|-------------------|------------------------|
+| 1 | goReferenceService | 35.71 | 42.13 | 8050.04 |
+| 2 | rustReferenceService | 35.71 | 42.13 | 8050.04 |
+| 3 | java21ReferenceService (aborted) | 35.71 | 42.13 | 8050.04 |
+
+*The whole machine during each run, as context: the service is only part of it (the host's other processes, and under WSL2 the memory the VM holds), so these are not ranked.
+
+## Performance Highlights
+
+- **Fastest Event Processing:** goReferenceService - 250.00 events/s
+- **Fastest API Throughput:** goReferenceService - 1002.50 calls/s
+- **Fastest Write API Throughput:** goReferenceService - 305.00 calls/s
+- **Lowest Average CPU Usage:** goReferenceService - 72.62%
+- **Lowest Peak Memory Usage:** goReferenceService - 55.00 MB
+

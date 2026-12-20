@@ -16,6 +16,26 @@ public sealed class ReportGeneratorTests : IntegrationTest
     {
     }
 
+    /// <summary>
+    /// Every file, whole: each field's name, order, rounding and format. To accept a change to the format, run with
+    /// <c>UPDATE_GOLDEN_FILES=1</c> and review the diff of <c>GoldenFiles/one-run/</c>.
+    /// </summary>
+    [Fact]
+    public async Task GenerateReportAsync_ShouldWriteTheGoldenFiles()
+    {
+        var outputDirectory = System.FileSystem.CreateTempDirectory("golden-one-run");
+        var report = GoldenReports.OneRun();
+
+        try
+        {
+            await Asserting.That(System.Reporting.ReportGenerator).WritesTheGoldenFiles(outputDirectory, report, "one-run");
+        }
+        finally
+        {
+            System.FileSystem.CleanupTempDirectory(outputDirectory);
+        }
+    }
+
     [Fact]
     public async Task GenerateReportAsync_ShouldCreateAllEightFiles()
     {

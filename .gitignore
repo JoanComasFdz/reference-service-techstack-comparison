@@ -1,5 +1,6 @@
 # Test reports
 test-report-*.md
+!performance-tester-dotnet/src/PerformanceTester.Reporting.IntegrationTests/GoldenFiles/**
 
 # But allow test reports in results/ directory (official benchmarks)
 !results/**/test-report-*.md

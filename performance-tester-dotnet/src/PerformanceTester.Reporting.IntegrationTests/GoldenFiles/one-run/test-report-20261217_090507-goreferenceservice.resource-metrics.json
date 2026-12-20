@@ -1,0 +1,46 @@
+{
+  "test_date": "2026-12-17 09:05:07",
+  "process_info": {
+    "pid": 4242,
+    "name": "goReferenceService",
+    "port": 8094
+  },
+  "sampling_interval_ms": 6000,
+  "samples": [
+    {
+      "timestamp": "2026-12-17T09:05:09.000000",
+      "elapsed_seconds": 2,
+      "cpu_percent": 0,
+      "memory_rss_mb": 38.5,
+      "threads": 9
+    },
+    {
+      "timestamp": "2026-12-17T09:05:13.000000",
+      "elapsed_seconds": 6,
+      "cpu_percent": 112.35,
+      "memory_rss_mb": 40.12,
+      "threads": 12
+    },
+    {
+      "timestamp": "2026-12-17T09:05:19.000000",
+      "elapsed_seconds": 12,
+      "cpu_percent": 45.5,
+      "memory_rss_mb": 52.75,
+      "threads": 14
+    },
+    {
+      "timestamp": "2026-12-17T09:05:49.000000",
+      "elapsed_seconds": 42,
+      "cpu_percent": 60,
+      "memory_rss_mb": 55,
+      "threads": 14
+    }
+  ],
+  "summary": {
+    "avg_cpu_percent": 72.62,
+    "peak_cpu_percent": 112.35,
+    "avg_memory_rss_mb": 49.29,
+    "peak_memory_rss_mb": 55,
+    "total_samples": 4
+  }
+}

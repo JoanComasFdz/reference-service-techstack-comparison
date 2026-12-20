@@ -1,0 +1,42 @@
+{
+  "test_date": "2026-12-17 09:05:07",
+  "cpu_count": 16,
+  "sampling_interval_ms": 2500,
+  "samples": [
+    {
+      "timestamp": "2026-12-17T09:05:13.000000",
+      "elapsed_seconds": 6,
+      "cpu_percent": 30,
+      "memory_used_mb": 8000.12,
+      "memory_total_mb": 15677.44,
+      "memory_percent": 51.03
+    },
+    {
+      "timestamp": "2026-12-17T09:05:15.500000",
+      "elapsed_seconds": 8.5,
+      "cpu_percent": 42.13,
+      "memory_used_mb": 8100,
+      "memory_total_mb": 15677.44,
+      "memory_percent": 51.67
+    },
+    {
+      "timestamp": "2026-12-17T09:05:18.000000",
+      "elapsed_seconds": 11,
+      "cpu_percent": 35,
+      "memory_used_mb": 8050,
+      "memory_total_mb": 15677.44,
+      "memory_percent": 51.35
+    }
+  ],
+  "summary": {
+    "avg_cpu_percent": 35.71,
+    "peak_cpu_percent": 42.13,
+    "min_cpu_percent": 30,
+    "avg_memory_used_mb": 8050.04,
+    "peak_memory_used_mb": 8100,
+    "avg_memory_percent": 51.35,
+    "peak_memory_percent": 51.67,
+    "total_samples": 3
+  },
+  "is_wsl2": true
+}

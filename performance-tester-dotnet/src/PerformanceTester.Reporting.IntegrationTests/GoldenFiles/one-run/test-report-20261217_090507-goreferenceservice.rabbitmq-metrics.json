@@ -1,0 +1,28 @@
+{
+  "test_date": "2026-12-17 09:05:07",
+  "container_info": {
+    "name": "performancetest-rabbitmq",
+    "id": "3f2a9c1d8e7b"
+  },
+  "samples": [
+    {
+      "timestamp": "2026-12-17T09:05:13.000000",
+      "elapsed_seconds": 6,
+      "cpu_percent": 8.5,
+      "memory_mb": 141.25
+    },
+    {
+      "timestamp": "2026-12-17T09:05:16.000000",
+      "elapsed_seconds": 9,
+      "cpu_percent": 12.35,
+      "memory_mb": 142.5
+    }
+  ],
+  "summary": {
+    "avg_cpu_percent": 10.43,
+    "peak_cpu_percent": 12.35,
+    "avg_memory_mb": 141.88,
+    "peak_memory_mb": 142.5,
+    "total_samples": 2
+  }
+}
