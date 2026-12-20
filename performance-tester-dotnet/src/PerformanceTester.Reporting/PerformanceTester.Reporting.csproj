@@ -21,13 +21,8 @@
     <!-- Result Type (for Value Object Create methods) -->
     <ProjectReference Include="..\PerformanceTester.Functional\PerformanceTester.Functional.csproj" />
 
-
-    <!-- Phase 2 Slice Dependencies (Models) -->
-    <ProjectReference Include="..\PerformanceTester.EventPublishing\PerformanceTester.EventPublishing.csproj" />
-    <ProjectReference Include="..\PerformanceTester.EventConsuming\PerformanceTester.EventConsuming.csproj" />
-    <ProjectReference Include="..\PerformanceTester.ProcessMonitoring\PerformanceTester.ProcessMonitoring.csproj" />
-    <ProjectReference Include="..\PerformanceTester.DockerMonitoring\PerformanceTester.DockerMonitoring.csproj" />
-    <ProjectReference Include="..\PerformanceTester.ApiLoadTesting\PerformanceTester.ApiLoadTesting.csproj" />
+    <!-- Shared value objects and text helpers -->
+    <ProjectReference Include="..\PerformanceTester.Infrastructure\PerformanceTester.Infrastructure.csproj" />
 
     <!-- Discriminated unions -->
     <PackageReference Include="Dunet" Version="1.16.2">

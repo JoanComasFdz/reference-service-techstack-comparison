@@ -12,11 +12,6 @@ global using System.Threading;
 global using System.Threading.Tasks;
 // MathNet.Numerics
 global using MathNet.Numerics.Statistics;
-global using PerformanceTester.ApiLoadTesting;
-global using PerformanceTester.DockerMonitoring;
-global using PerformanceTester.EventConsuming;
-global using PerformanceTester.EventPublishing;
 global using PerformanceTester.Infrastructure;
-global using PerformanceTester.ProcessMonitoring;
 // ScottPlot
 global using ScottPlot;

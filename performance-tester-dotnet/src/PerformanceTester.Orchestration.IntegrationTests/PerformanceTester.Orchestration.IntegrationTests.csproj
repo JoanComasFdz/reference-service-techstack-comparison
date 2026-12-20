@@ -23,7 +23,6 @@
   <ItemGroup>
     <ProjectReference Include="..\PerformanceTester.Orchestration\PerformanceTester.Orchestration.csproj" />
     <ProjectReference Include="..\PerformanceTester.IntegrationTesting\PerformanceTester.IntegrationTesting.csproj" />
-    <ProjectReference Include="..\..\..\implementations\dotnet9.events\Dotnet9.Events.csproj" />
   </ItemGroup>
 
   <ItemGroup>

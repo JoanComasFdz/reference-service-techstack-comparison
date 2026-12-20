@@ -4,7 +4,7 @@ Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md
 
 ## Slices
 
-- **A slice is a project.** It owns its data types and its public API. Data-collection slices (EventPublishing, EventConsuming, ProcessMonitoring, DockerMonitoring, SystemMonitoring, ApiLoadTesting) never reference each other; they may use `Functional` and the shared value objects in `Infrastructure`. Reporting reads their data types, Orchestration composes all of them, and the CLI hosts Orchestration.
+- **A slice is a project.** It owns its data types and its public API. Data-collection slices (EventPublishing, EventConsuming, ProcessMonitoring, DockerMonitoring, SystemMonitoring, ApiLoadTesting) never reference each other; they may use `Functional` and the shared value objects in `Infrastructure`. Reporting references none of them (it has its own types for the report files and uses only `Functional` and `Infrastructure`), Orchestration composes all of them, and the CLI hosts Orchestration.
 - **A slice exposes a public concrete class,** registered in DI by its `AddXxx()` extension method. Consumers inject that class. No named delegates and no interface at the slice boundary.
 - **An interface exists only when there are several implementations** (for example `ISystemInfoDetector`, with Linux and Windows implementations). Never to mock: tests run against real dependencies.
 - **Inside a slice, every type is one of three things:**
