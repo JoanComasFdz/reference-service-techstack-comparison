@@ -4,7 +4,6 @@ namespace PerformanceTester.Reporting;
 
 /// <summary>
 /// Complete test report aggregating all metrics and configuration.
-/// Matches Python report_generator.py output format.
 /// </summary>
 public sealed record TestReport
 {

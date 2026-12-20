@@ -41,7 +41,7 @@ public sealed class ReportFilesTests
     }
 
     [Fact]
-    public void Write_ShouldRoundAsThePythonTesterDid()
+    public void Write_ShouldRoundTheValues()
     {
         var report = Reports.WithSamples();
 
@@ -114,7 +114,7 @@ public sealed class ReportFilesTests
     {
         var report = Reports.WithSamples();
         var file = ReportFiles.Write(report);
-        // Rounded half to even, as Python rounds: a memory percent of 50.625 becomes 50.62. The report has no warmup,
+        // Rounded half to even: a memory percent of 50.625 becomes 50.62. The report has no warmup,
         // write API test or containers.
         var rounded = Reports.Rounded();
         var phases = rounded.PhaseTimestamps with { Phase4Start = null, Phase4End = null };

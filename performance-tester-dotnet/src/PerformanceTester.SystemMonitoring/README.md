@@ -41,7 +41,7 @@ Decided once, when the slice is registered. WSL1 or WSL2 comes from `/proc/versi
 | In WSL2, with PowerShell reachable (WSL1 reads `/proc`, which shows the Windows host there) | PowerShell queries of the Windows host: WSL's `/proc` only sees its own virtual machine |
 | On Linux (or WSL2 without PowerShell) | `/proc` |
 
-- **`/proc`:** CPU is the share of non-idle time between two readings of `/proc/stat` (idle and iowait count as idle; 100 % is every core busy). Memory is `MemTotal − MemAvailable` from `/proc/meminfo`, as Python's psutil computes it.
+- **`/proc`:** CPU is the share of non-idle time between two readings of `/proc/stat` (idle and iowait count as idle; 100 % is every core busy). Memory is `MemTotal − MemAvailable` from `/proc/meminfo`.
 - **Windows host:** CPU is `Win32_Processor.LoadPercentage` averaged over the processors. Memory is `TotalVisibleMemorySize − FreePhysicalMemory`. One PowerShell process runs for as long as the monitoring (`PowerShellSession`, started on the first read): each read writes a line to it and it prints one sample, `loads|total,free`, within 15 s. Starting `powershell.exe` for every sample would cost the host CPU the run measures. When it fails or doesn't answer in time, it is stopped, and monitoring stops as for any failed read.
 
 ## The machine

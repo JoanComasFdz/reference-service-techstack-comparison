@@ -9,8 +9,8 @@ namespace PerformanceTester.ProcessMonitoring.Sampling;
 /// <remarks>
 /// <para>
 /// The percentage compares the CPU time the process used with the wall-clock time that passed:
-/// (CPU time delta / elapsed time delta) * 100. It is not normalized by core count, matching
-/// Python psutil: 100% is one full core, 400% is all four cores of a four-core machine.
+/// (CPU time delta / elapsed time delta) * 100. It is not normalized by core count:
+/// 100% is one full core, 400% is all four cores of a four-core machine.
 /// </para>
 /// <para>
 /// Docker container CPU is calculated differently, against system CPU time, to match Docker's
