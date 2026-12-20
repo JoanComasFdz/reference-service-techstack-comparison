@@ -28,6 +28,22 @@ public static class SetupAssertions
     }
 
     /// <summary>
+    /// Asserts that the process <paramref name="expectedProcessId"/> is found listening on <paramref name="port"/>.
+    /// </summary>
+    public static async Task FindsProcessOnPort(
+        this AssertingThat<ServiceDiscovery> assertingThat,
+        Port port,
+        int expectedProcessId,
+        TimeSpan timeout)
+    {
+        var found = await assertingThat.InstanceToAssert.FindProcessIdAsync(port, timeout);
+        var processId = found.Match(
+            success => success.Value,
+            failure => throw new Xunit.Sdk.XunitException($"Expected to find the process, but: {failure.Error}"));
+        Assert.Equal(expectedProcessId, processId.Value);
+    }
+
+    /// <summary>
     /// Asserts that no process is found on <paramref name="port"/> within <paramref name="timeout"/>.
     /// </summary>
     public static async Task FindsNoProcessOnPort(

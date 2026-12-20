@@ -765,6 +765,27 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_RunClockReadInsideAnArgument_Reports()
+    {
+        const string code = """
+            public static class RunClock
+            {
+                public static DateTimeOffset UtcNow => DateTimeOffset.UnixEpoch;
+            }
+
+            public static class Phases
+            {
+                public static void End()
+                {
+                    Calls.Stamp({|#0:RunClock.UtcNow.AddSeconds(1)|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, ImpureValue);
+    }
+
+    [Fact]
     public async Task Analyze_NewGuidAsArgument_Reports()
     {
         const string code = """

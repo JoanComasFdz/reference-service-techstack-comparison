@@ -431,7 +431,7 @@
 <h2>5. The CPU percentage</h2>
 <p>
   <code>CpuUsage.CalculatePercent(previous, current, cpuCount)</code> compares how much CPU time the process
-  used with how much wall-clock time passed. It is not divided by the number of cores, like Python psutil:
+  used with how much time passed, read from <code>RunClock</code> so a system clock step can't distort it. It is not divided by the number of cores, like Python psutil:
   100% is one full core. The result is clamped between 0 and cores&nbsp;×&nbsp;100, and is 0 when no time passed.
 </p>
 <div class="panel">

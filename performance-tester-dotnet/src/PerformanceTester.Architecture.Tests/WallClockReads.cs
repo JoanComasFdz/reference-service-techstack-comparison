@@ -1,0 +1,44 @@
+using System.Text.RegularExpressions;
+
+namespace PerformanceTester.Architecture.Tests;
+
+/// <summary>
+/// The production files that read the system clock (<c>DateTime.Now</c>/<c>UtcNow</c>,
+/// <c>DateTimeOffset.Now</c>/<c>UtcNow</c>) without being allowed to. Measurements read
+/// <c>Infrastructure/Time/RunClock</c>, which a system clock step can't move, so a duration or a rate is always the
+/// time that passed. Only labels may read the system clock.
+/// </summary>
+internal static partial class WallClockReads
+{
+    /// <summary>The files that read the system clock for a label, never for a duration, and the clock itself.</summary>
+    public static readonly IReadOnlyList<string> Allowed =
+    [
+        // The clock: reads the wall time once, then moves it with Stopwatch.
+        "PerformanceTester.Infrastructure/Time/RunClock.cs",
+        // The CloudEvent's `time`: content, never measured.
+        "PerformanceTester.EventPublishing/EventPublisher.cs",
+        // When the comparison was generated: a label.
+        "PerformanceTester.Reporting/ComparisonReportGenerator.cs",
+    ];
+
+    private static readonly string[] SkippedProjectSuffixes = [".Tests", ".IntegrationTests", ".E2E", ".Analyzers", ".IntegrationTesting", ".Testing"];
+
+    /// <summary>The production files in <paramref name="files"/> that read the system clock and aren't <see cref="Allowed"/>.</summary>
+    /// <param name="files">Each file's path relative to <c>src/</c>, with '/', and its text.</param>
+    public static IReadOnlyList<string> Unexpected(IReadOnlyList<(string Path, string Text)> files) =>
+        files
+            .Where(file => IsProduction(file.Path))
+            .Where(file => !Allowed.Contains(file.Path))
+            .Where(file => SystemClock().IsMatch(file.Text))
+            .Select(file => file.Path)
+            .ToList();
+
+    private static bool IsProduction(string path)
+    {
+        var project = path[..path.IndexOf('/')];
+        return !SkippedProjectSuffixes.Any(suffix => project.EndsWith(suffix, StringComparison.Ordinal));
+    }
+
+    [GeneratedRegex(@"\bDateTime(Offset)?\.(Utc)?Now\b")]
+    private static partial Regex SystemClock();
+}

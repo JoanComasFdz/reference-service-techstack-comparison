@@ -25,6 +25,12 @@ public sealed class EventPublisher
     private const int BatchSize = 100;
     private const int ProgressLogInterval = 1000;
 
+    /// <summary>
+    /// The seed of the devices and status changes: every call publishes the same sequence, so every service is
+    /// measured with the same events (only their IDs and times differ).
+    /// </summary>
+    private const int EventContentSeed = 20_261_220;
+
     private readonly RabbitMqConnectionString _connectionString;
     private readonly ILogger<EventPublisher> _logger;
     private readonly SemaphoreSlim _connectionLock = new(1, 1);
@@ -57,8 +63,8 @@ public sealed class EventPublisher
     }
 
     /// <summary>
-    /// Publishes <paramref name="count"/> events, each for a random device and status change, as persistent
-    /// messages. Publishes are pipelined: up to 100 are in flight before the publisher waits for them.
+    /// Publishes <paramref name="count"/> events, each for a device and status change picked at random from a fixed
+    /// seed, as persistent messages: every call publishes the same devices and status changes, in the same order. Publishes are pipelined: up to 100 are in flight before the publisher waits for them.
     /// </summary>
     /// <returns>The metrics, or a failure when the connection closes while publishing.</returns>
     /// <exception cref="InvalidOperationException">When <see cref="ConnectAsync"/> hasn't succeeded first.</exception>
@@ -181,10 +187,11 @@ public sealed class EventPublisher
             ContentType = "application/json",
         };
         var inFlight = new List<ValueTask>(BatchSize);
+        var random = new Random(EventContentSeed);
         for (var published = 1; published <= count.Value; published++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var body = NextEventBody();
+            var body = NextEventBody(random);
             var publishing = channel.BasicPublishAsync(
                 exchange: Exchange.CachedName,
                 routingKey: Exchange.CachedRoutingKey,
@@ -208,14 +215,14 @@ public sealed class EventPublisher
     }
 
     /// <summary>
-    /// A new event for a random device and status change, serialized. The randomness, the event ID and the clock
-    /// are read here; <see cref="InstrumentStatusChangedEvent.Create"/> builds the event from them.
+    /// A new event for the next device and status change <paramref name="random"/> picks, serialized. The event ID
+    /// and the clock are read here; <see cref="InstrumentStatusChangedEvent.Create"/> builds the event from them.
     /// </summary>
-    private static ReadOnlyMemory<byte> NextEventBody()
+    private static ReadOnlyMemory<byte> NextEventBody(Random random)
     {
-        var deviceIndex = Random.Shared.Next(StatusChanges.DeviceCount);
+        var deviceIndex = random.Next(StatusChanges.DeviceCount);
         var deviceId = StatusChanges.DeviceId(deviceIndex);
-        var transitionIndex = Random.Shared.Next(StatusChanges.Transitions.Count);
+        var transitionIndex = random.Next(StatusChanges.Transitions.Count);
         var transition = StatusChanges.Transitions[transitionIndex];
         var id = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;

@@ -59,6 +59,27 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     }
 
     [Fact]
+    public async Task PublishEventsAsync_WhenCalledTwice_ShouldPublishTheSameDevicesAndStatusChanges()
+    {
+        // Arrange: a queue bound to the exchange, empty
+        var eventCount = EventCount.Parse(50).OrThrow();
+        const string queueName = "instrument.status.changed.same-content";
+        const string exchangeName = "referenceservice.comparison";
+        const string routingKey = "instrument.status.changed";
+        var brokerUri = new Uri(System.RabbitMQ.ConnectionString);
+        var factory = new ConnectionFactory { Uri = brokerUri };
+        await using var connection = await factory.CreateConnectionAsync();
+        await using var channel = await connection.CreateChannelAsync();
+        await channel.ExchangeDeclareAsync(exchangeName, "topic", durable: true, autoDelete: false);
+        await channel.QueueDeclareAsync(queueName, durable: true, exclusive: false, autoDelete: false);
+        await channel.QueueBindAsync(queueName, exchangeName, routingKey);
+        await channel.QueuePurgeAsync(queueName);
+
+        // Act & Assert: every service is measured with the same events
+        await Asserting.That(System.Publisher).PublishesTheSameContentEveryCall(channel, queueName, eventCount);
+    }
+
+    [Fact]
     public async Task PublishEventsAsync_WhenCancelled_ShouldThrowOperationCanceledException()
     {
         // A large count, so the cancellation happens while publishing.

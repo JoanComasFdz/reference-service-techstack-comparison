@@ -174,7 +174,7 @@
 <h2>1. The big picture</h2>
 <p>
   <code>EventPublisher</code> is the class consumers inject. It is the shell: it holds the connection and its channel
-  in a private field, reads what is random (a device, a status change, an event ID, the clock) and talks to RabbitMQ.
+  in a private field, reads what isn’t pure (a device and a status change from a fixed-seed <code>Random</code>, an event ID, the clock) and talks to RabbitMQ.
   Everything it decides is pure: how an event looks (<code>InstrumentStatusChangedEvent</code>), how fast it went
   (<code>Throughput</code>), and which exceptions mean "the broker is gone" rather than a bug (<code>BrokerErrors</code>).
 </p>
@@ -195,7 +195,7 @@
 
   <rect class="box-shell" x="230" y="10" width="490" height="330" rx="10"></rect>
   <text x="475" y="34" text-anchor="middle" style="font-weight:700">EventPublisher</text>
-  <text x="475" y="51" text-anchor="middle" class="small">shell: draws the random picks, the GUID and the clock,</text>
+  <text x="475" y="51" text-anchor="middle" class="small">shell: draws the seeded picks, the GUID and the clock,</text>
   <text x="475" y="65" text-anchor="middle" class="small">and holds the connection, opened from a RabbitMqConnectionString</text>
 
   <!-- Row 1: the publish path -->
@@ -316,15 +316,16 @@
 <!-- ============================================================ -->
 <h2>3. One publish run: gather, decide, act</h2>
 <p>
-  For every event, the shell <strong>gathers</strong> what isn't pure (a random device and status change, a new
-  GUID, the clock), the pure <code>InstrumentStatusChangedEvent.Create</code> and <code>Serialize</code>
+  For every event, the shell <strong>gathers</strong> what isn't pure (the next device and status change from a
+  <code>Random</code> with a fixed seed, new for every call, so every service gets the same events; a new GUID; the
+  clock), the pure <code>InstrumentStatusChangedEvent.Create</code> and <code>Serialize</code>
   <strong>decide</strong> the bytes, and the shell <strong>acts</strong>: <code>BasicPublishAsync</code>. Publishes
   are pipelined: the publisher starts up to 100 before waiting for them, instead of waiting for each one. At the end,
   the pure <code>Throughput.Measure</code> turns the count and the elapsed time into <code>PublishMetrics</code>.
 </p>
 <pre class="code">for (var published = 1; published &lt;= count.Value; published++)
 {
-    var body = NextEventBody();                        // gather (random, GUID, clock) + pure Create, Serialize
+    var body = NextEventBody(random);                  // gather (seeded picks, GUID, clock) + pure Create, Serialize
     inFlight.Add(channel.BasicPublishAsync(…, body));  // act: started, not awaited yet
     if (inFlight.Count == BatchSize)                   // 100 in flight: wait for all of them
     {
@@ -439,7 +440,7 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>EventPublisher.cs</code></td><td><span class="pill shell">shell</span></td><td>The connection (a private field), connect, publish with pipelined batches, disconnect. Reads the random picks, the GUID and the clock. Its constant <code>EventType</code> is what the test report records.</td></tr>
+  <tr><td><code>EventPublisher.cs</code></td><td><span class="pill shell">shell</span></td><td>The connection (a private field), connect, publish with pipelined batches, disconnect. Reads the seeded picks (same sequence every call), the GUID and the clock. Its constant <code>EventType</code> is what the test report records.</td></tr>
   <tr><td><code>CloudEvents/InstrumentStatusChangedEvent.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Create</code>: the CloudEvent from a device, a status change, an ID and a time. <code>Serialize</code>: its JSON body.</td></tr>
   <tr><td><code>CloudEvents/StatusChanges.cs</code></td><td><span class="pill data">data</span></td><td>The 999 devices (<code>DeviceId(index)</code> gives <code>DEVICE-NNN</code>) and the six status changes the publisher picks from, as pairs of <code>IDLE</code>, <code>RUNNING</code> and <code>ERROR</code>.</td></tr>
   <tr><td><code>Metrics/Throughput.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Measure</code>: the metrics for a count and an elapsed time.</td></tr>

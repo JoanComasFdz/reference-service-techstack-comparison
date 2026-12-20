@@ -13,6 +13,28 @@ internal static class SourceFiles
             .ToList();
     }
 
+    /// <summary>Every <c>.cs</c> file under <c>src/</c>, as <see cref="UnderSrc"/> lists them, with its text.</summary>
+    public static IReadOnlyList<(string Path, string Text)> UnderSrcWithText()
+    {
+        var src = SrcFolder();
+        var files = UnderSrc();
+        return files.Select(path => (path, ReadText(src, path))).ToList();
+    }
+
+    private static string ReadText(string src, string path)
+    {
+        var file = Path.Combine(src, path);
+        return File.ReadAllText(file);
+    }
+
+    /// <summary>Whether <paramref name="path"/>, relative to <c>src/</c>, is a file.</summary>
+    public static bool Exists(string path)
+    {
+        var src = SrcFolder();
+        var file = Path.Combine(src, path);
+        return File.Exists(file);
+    }
+
     /// <summary>The folder that holds <c>PerformanceTester.sln</c>: <c>src/</c>.</summary>
     // The tests run from src/PerformanceTester.Architecture.Tests/bin/<configuration>/<framework>/: walk up to the
     // solution. Not [CallerFilePath], which a deterministic CI build may rewrite.

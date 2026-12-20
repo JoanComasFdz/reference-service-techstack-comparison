@@ -13,13 +13,16 @@ namespace PerformanceTester.Setup.ProcessFinding;
 [Union]
 internal partial record ListeningProcessQuery
 {
-    /// <summary><c>lsof -ti :PORT</c>: prints the process IDs, one per line.</summary>
+    /// <summary>
+    /// <c>lsof -tiTCP:PORT -sTCP:LISTEN</c>: prints the IDs of the processes listening on the port, one per line.
+    /// Without the state filter lsof lists the clients connected to the port too, and the first ID could be one.
+    /// </summary>
     partial record Lsof(Port Port);
 
     /// <summary><c>ss -tlnp sport = :PORT</c>: prints the listening socket, with <c>pid=NNN</c> in its users column.</summary>
     partial record Ss(Port Port);
 
-    /// <summary>PowerShell's <c>Get-NetTCPConnection</c>: prints the owning process ID.</summary>
+    /// <summary>PowerShell's <c>Get-NetTCPConnection -State Listen</c>: prints the owning process ID of the listening socket.</summary>
     partial record GetNetTcpConnection(Port Port);
 
     /// <summary>
@@ -41,9 +44,9 @@ internal partial record ListeningProcessQuery
     /// <summary>Its arguments.</summary>
     public string Arguments =>
         Match(
-            lsof => $"-ti :{lsof.Port}",
+            lsof => $"-tiTCP:{lsof.Port} -sTCP:LISTEN",
             ss => $"-tlnp sport = :{ss.Port}",
-            getNetTcpConnection => $"-NoProfile -Command \"Get-NetTCPConnection -LocalPort {getNetTcpConnection.Port} -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty OwningProcess\"");
+            getNetTcpConnection => $"-NoProfile -Command \"Get-NetTCPConnection -LocalPort {getNetTcpConnection.Port} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty OwningProcess\"");
 
     /// <summary>
     /// The process ID in what the command printed when it succeeded, or <c>None</c> when it printed nothing, or

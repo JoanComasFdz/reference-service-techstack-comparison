@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Hosting;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.SystemMonitoring.Platform;
 using PerformanceTester.SystemMonitoring.Reading;
@@ -176,7 +177,7 @@ public sealed class SystemMonitor : BackgroundService
 
     private static async Task<Observation> ReadProcAsync(CancellationToken cancellationToken)
     {
-        var at = DateTimeOffset.UtcNow;
+        var at = RunClock.UtcNow;
         var stat = await ReadFileAsync(ProcStat.Path, cancellationToken);
         var meminfo = await ReadFileAsync(ProcMeminfo.Path, cancellationToken);
         var read = from statText in stat
@@ -211,7 +212,7 @@ public sealed class SystemMonitor : BackgroundService
         string powerShellPath,
         CancellationToken cancellationToken)
     {
-        var at = DateTimeOffset.UtcNow;
+        var at = RunClock.UtcNow;
         var answer = await powerShell.AskAsync(powerShellPath, WindowsQueries.Timeout, cancellationToken);
         var read = from line in answer
                    from sample in WindowsQueries.ParseSample(line)

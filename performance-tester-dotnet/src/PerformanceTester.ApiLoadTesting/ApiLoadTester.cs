@@ -7,6 +7,7 @@ using PerformanceTester.ApiLoadTesting.Reading;
 using PerformanceTester.ApiLoadTesting.Summary;
 using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Time;
 
 namespace PerformanceTester.ApiLoadTesting;
 
@@ -209,7 +210,7 @@ public sealed class ApiLoadTester
         using var process = new Process { StartInfo = startInfo };
         _logger.LogInformation("Starting k6: k6 run --out json=- {ScriptPath}", scriptFile.FullName);
         process.Start();
-        var startedAt = DateTimeOffset.UtcNow;
+        var startedAt = RunClock.UtcNow;
         try
         {
             using var killOnCancel = cancellationToken.Register(() => Kill(process));
@@ -220,14 +221,14 @@ public sealed class ApiLoadTester
             var state = ReadingState.StartingAt(startedAt, duration);
             while (await process.StandardOutput.ReadLineAsync() is { } line)
             {
-                var now = DateTimeOffset.UtcNow;
+                var now = RunClock.UtcNow;
                 var step = OutputReader.Decide(state, line, now);
                 state = step.Next;
                 CarryOut(step.Actions, points, reportProgress);
             }
 
             await process.WaitForExitAsync(CancellationToken.None);
-            var endedAt = DateTimeOffset.UtcNow;
+            var endedAt = RunClock.UtcNow;
             var errorText = await errorOutput;
             cancellationToken.ThrowIfCancellationRequested();
             _logger.LogInformation("k6 exited with code {ExitCode}", process.ExitCode);

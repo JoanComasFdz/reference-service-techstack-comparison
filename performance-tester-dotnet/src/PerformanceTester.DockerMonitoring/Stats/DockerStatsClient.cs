@@ -7,6 +7,7 @@ using Docker.DotNet;
 using Docker.DotNet.Models;
 using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.DockerMonitoring.Stats;
@@ -108,7 +109,7 @@ internal sealed class DockerStatsClient : IDisposable
     {
         await foreach (var stats in StreamStatsAsync(containerId, ct))
         {
-            var receivedAt = DateTime.UtcNow;
+            var receivedAt = RunClock.UtcNow.UtcDateTime;
             var metrics = DockerStats.ToMetrics(stats, containerId, containerName, receivedAt);
             // A type test instead of Match: C# doesn't allow yield return inside a lambda.
             if (metrics is Option<DockerMetrics>.Some some)

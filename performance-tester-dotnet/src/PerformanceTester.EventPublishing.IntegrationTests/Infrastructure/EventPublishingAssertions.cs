@@ -1,6 +1,8 @@
+using System.Text.Json;
 using JoanComasFdz.AssertingThat;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
+using RabbitMQ.Client;
 using Xunit;
 
 namespace PerformanceTester.EventPublishing.IntegrationTests.Infrastructure;
@@ -111,6 +113,69 @@ public static class EventPublishingAssertions
             messageCount >= count.Value,
             $"Expected at least {count} messages in queue within 10 s, but found {messageCount}");
     }
+
+    /// <summary>
+    /// Asserts that publishing <paramref name="count"/> events twice sends the same devices and status changes, in
+    /// the same order, with a new ID for every event. Reads the <c>2 × count</c> messages from
+    /// <paramref name="queueName"/>, which must be bound to the exchange and empty.
+    /// </summary>
+    public static async Task PublishesTheSameContentEveryCall(
+        this AssertingThat<EventPublisher> assertingThat,
+        IChannel channel,
+        string queueName,
+        EventCount count)
+    {
+        await PublishSuccessfullyAsync(assertingThat.InstanceToAssert, count);
+        await PublishSuccessfullyAsync(assertingThat.InstanceToAssert, count);
+        var events = await ReadEventsAsync(channel, queueName, count.Value * 2);
+        var first = events.Take(count.Value).ToList();
+        var second = events.Skip(count.Value).ToList();
+        var firstContent = first.Select(published => published.Content).ToList();
+        var secondContent = second.Select(published => published.Content).ToList();
+        var ids = events.Select(published => published.Id).Distinct().Count();
+        var devices = firstContent.Select(content => content.DeviceId).Distinct().Count();
+        Assert.Equal(firstContent, secondContent);
+        Assert.Equal(events.Count, ids);
+        Assert.True(devices > 1, "Expected the events to be for several devices");
+    }
+
+    private static async Task<IReadOnlyList<PublishedEvent>> ReadEventsAsync(IChannel channel, string queueName, int count)
+    {
+        using var expiry = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var events = new List<PublishedEvent>();
+        while (events.Count < count && !expiry.IsCancellationRequested)
+        {
+            var message = await channel.BasicGetAsync(queueName, autoAck: true);
+            if (message is null)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50), CancellationToken.None);
+                continue;
+            }
+
+            var published = ToPublishedEvent(message.Body);
+            events.Add(published);
+        }
+
+        Assert.Equal(count, events.Count);
+        return events;
+    }
+
+    private static PublishedEvent ToPublishedEvent(ReadOnlyMemory<byte> body)
+    {
+        using var json = JsonDocument.Parse(body);
+        var root = json.RootElement;
+        var data = root.GetProperty("data");
+        var deviceId = data.GetProperty("deviceId").GetString()!;
+        var previousStatus = data.GetProperty("previousStatus").GetString()!;
+        var currentStatus = data.GetProperty("currentStatus").GetString()!;
+        var content = new EventContent(deviceId, previousStatus, currentStatus);
+        var id = root.GetProperty("id").GetString()!;
+        return new PublishedEvent(id, content);
+    }
+
+    private sealed record EventContent(string DeviceId, string PreviousStatus, string CurrentStatus);
+
+    private sealed record PublishedEvent(string Id, EventContent Content);
 
     private static async Task<PublishMetrics> PublishSuccessfullyAsync(EventPublisher publisher, EventCount count)
     {
