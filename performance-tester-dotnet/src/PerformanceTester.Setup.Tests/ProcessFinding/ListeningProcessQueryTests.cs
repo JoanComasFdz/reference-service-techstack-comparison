@@ -43,11 +43,11 @@ public sealed class ListeningProcessQueryTests
     public void Commands_ShouldNameThePort()
     {
         Assert.Equal("lsof", Lsof.FileName);
-        Assert.Equal("-ti :8094", Lsof.Arguments);
+        Assert.Equal("-tiTCP:8094 -sTCP:LISTEN", Lsof.Arguments);
         Assert.Equal("ss", Ss.FileName);
         Assert.Equal("-tlnp sport = :8094", Ss.Arguments);
         Assert.Equal("powershell.exe", GetNetTcpConnection.FileName);
-        Assert.Contains("Get-NetTCPConnection -LocalPort 8094", GetNetTcpConnection.Arguments);
+        Assert.Contains("Get-NetTCPConnection -LocalPort 8094 -State Listen", GetNetTcpConnection.Arguments);
     }
 
     [Theory]

@@ -2,7 +2,7 @@ namespace PerformanceTester.EventPublishing.CloudEvents;
 
 /// <summary>
 /// What the published events are made of: the devices, and the status changes between which a device moves.
-/// The publisher picks one of each at random for every event.
+/// The publisher picks one of each for every event, at random from a fixed seed.
 /// </summary>
 internal static class StatusChanges
 {

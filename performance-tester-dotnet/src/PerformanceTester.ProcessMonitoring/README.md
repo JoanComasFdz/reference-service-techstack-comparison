@@ -35,7 +35,7 @@ A second call to `StartMonitoringAsync` is ignored and succeeds; a call after th
 
 `ProcessMetrics`: timestamp (UTC), process ID, service name, CPU %, memory (working set, MB), thread count.
 
-- **CPU %** is the CPU time the process used divided by the wall-clock time between two samples, times 100. It is not divided by the core count: 100% is one full core, 400% all of a four-core machine (as in Python psutil). It is clamped to 0 … cores × 100.
+- **CPU %** is the CPU time the process used divided by the time that passed between two samples (read from `RunClock`, so a system clock step mid-run can't distort it), times 100. It is not divided by the core count: 100% is one full core, 400% all of a four-core machine (as in Python psutil). It is clamped to 0 … cores × 100.
 - **Service name** comes from the command line (`/proc/<pid>/cmdline`): the JAR or main class for `java`, the DLL for `dotnet`, the script for `python`, `node` and `bun`, and the executable name otherwise. Without a match it is the name the operating system reports.
 
 ## Structure

@@ -98,7 +98,7 @@ Code reads top to bottom. An argument that builds or computes something has to b
 - **No call's result as an argument.** `CpuPercent.Parse(Math.Round(cpu, 2))` becomes `var rounded = Math.Round(cpu, 2);` and then `CpuPercent.Parse(rounded)`. A fluent chain is a call's result too: `DurationPattern().Match(duration.Trim().ToLowerInvariant())` becomes `var normalized = duration.Trim().ToLowerInvariant();` and then `DurationPattern().Match(normalized)`.
 - **No call under an operator in an argument.** An operator, a cast, `??`, `?:`, a `switch` or `with` expression, or `checked(…)` over a call (or a query expression) is computed inside the argument, and one over a construction or a collection builds it inside the argument: `Math.Max(1, (int)Math.Ceiling(timeout / interval))` becomes `var attempts = Math.Ceiling(timeout / interval);` and then `Math.Max(1, (int)attempts)`.
 - **No collection built inside an argument.** Name the collection first: `IReadOnlyList<SamplerAction> actions = [new LogReadFailed(pid, error)];` and then `new StopSampling(actions)`. Constructions are fine as the elements of a named collection.
-- **No value that changes on every read hidden in an argument,** not even in text: `Guid.NewGuid()`, `DateTime.Now`/`UtcNow`, `DateTimeOffset.Now`/`UtcNow` (and calls on them), `Random` and `Stopwatch.GetTimestamp()`. `$"k6-script-{Guid.NewGuid():N}.js"` becomes `var scriptId = Guid.NewGuid();` and then `$"k6-script-{scriptId:N}.js"`. Passing a clock property as it is (`new CpuSample(time, DateTimeOffset.UtcNow)`) is fine.
+- **No value that changes on every read hidden in an argument,** not even in text: `Guid.NewGuid()`, `DateTime.Now`/`UtcNow`, `DateTimeOffset.Now`/`UtcNow`, `RunClock.UtcNow` (and calls on them), `Random` and `Stopwatch.GetTimestamp()`. `$"k6-script-{Guid.NewGuid():N}.js"` becomes `var scriptId = Guid.NewGuid();` and then `$"k6-script-{scriptId:N}.js"`. Passing a clock property as it is (`new CpuSample(time, RunClock.UtcNow)`) is fine.
 - **Allowed:**
   - fluent chains as statements, which read left to right (`var name = ServiceName.Parse(value).OrThrow();`, `var doubled = items.Where(…).Select(…);`);
   - lambdas, which pass behaviour (`observation.Match(running => …, exited => …)`); a lambda's body follows these rules, except that a short lambda may call a simple member: one call on the lambda's own parameter, or on a member or element of it, whose own arguments are simple, and not a chain (`candidate => new ServiceName(candidate.Trim())`, `parts => KeyValuePair.Create(parts[0].Trim(), parts[1])`; not `path => IsMain(Path.GetFileName(path))` or `line => Read(line.Trim().Split(' '))`);
@@ -112,7 +112,7 @@ Code reads top to bottom. An argument that builds or computes something has to b
 - **A value named to avoid inlining sits right above the line that uses it,** with no blank line in between. With several arguments, their declarations form one block directly above the call:
 
   ```csharp
-  var cpu = new CpuSample(process.TotalProcessorTime, DateTimeOffset.UtcNow);
+  var cpu = new CpuSample(process.TotalProcessorTime, RunClock.UtcNow);
   var memory = MemoryMB.Parse(process.WorkingSet64 / BytesPerMegabyte).OrThrow();
   var threadCount = ThreadCount.Parse(process.Threads.Count).OrThrow();
   return new Observation.Running(cpu, memory, threadCount);
@@ -160,6 +160,7 @@ Code reads top to bottom. An argument that builds or computes something has to b
 
 ## Culture and time
 
+- **Measurements read one clock, `RunClock.UtcNow`** (Infrastructure/Time): the wall time read once, moved forward by `Stopwatch`, so a duration or a rate between two readings is the time that passed even when the system clock is stepped mid-run (an NTP sync). Only labels read the system clock (`DateTime.UtcNow`, `DateTimeOffset.UtcNow`): the CloudEvent's `time`, when a comparison was generated. `Architecture.Tests` (`WallClockReads`) fails on any other production file that reads it.
 - **Report timestamps are UTC:** report file names and the reports' `test_date`. Log lines use the machine's local time (`Cli/appsettings.json` and `ProgressAwareConsoleSink`); the log file adds the UTC offset.
 - **Text for people and for files is in the invariant culture:** format numbers and dates with `CultureInfo.InvariantCulture`, in log messages, console output and reports alike, so a run under another culture writes the same text.
 - **Text that enters from outside is cleaned once, where it enters:** `ControlCharacters.Clean` (Infrastructure) turns each run of control characters into a space, so a name read from a command line, a report or the machine is always one line.

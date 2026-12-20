@@ -7,6 +7,7 @@ using PerformanceTester.EventConsuming.Tracking;
 using PerformanceTester.EventConsuming.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Messaging;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Infrastructure.ValueObjects;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -87,7 +88,7 @@ public sealed class EventConsumer : BackgroundService
             "=== Starting event tracking: expecting {Count} events, inactivity timeout: {Timeout}s ===",
             expectedCount,
             inactivityTimeout.TotalSeconds);
-        var startedAt = DateTimeOffset.UtcNow;
+        var startedAt = RunClock.UtcNow;
         var countAtStart = Volatile.Read(ref _received);
         // The callback wakes the loop at the target, so the call returns when the last event arrives, not at the next
         // tick: the event test's duration and the warmup's batch times are measured around this call.
@@ -176,13 +177,13 @@ public sealed class EventConsumer : BackgroundService
         var lastEventTicks = Interlocked.Read(ref _lastEventTicks);
         var lastEventAt = new DateTimeOffset(lastEventTicks, TimeSpan.Zero);
         var lastActivity = lastEventAt > startedAt ? lastEventAt : startedAt;
-        var now = DateTimeOffset.UtcNow;
+        var now = RunClock.UtcNow;
         return new Tick(now, received, lastActivity);
     }
 
     private async Task OnMessageReceivedAsync(object sender, BasicDeliverEventArgs delivery)
     {
-        var arrivedAt = DateTime.UtcNow.Ticks;
+        var arrivedAt = RunClock.UtcNow.UtcTicks;
         Interlocked.Exchange(ref _lastEventTicks, arrivedAt);
         var received = Interlocked.Increment(ref _received);
         var target = Volatile.Read(ref _target);

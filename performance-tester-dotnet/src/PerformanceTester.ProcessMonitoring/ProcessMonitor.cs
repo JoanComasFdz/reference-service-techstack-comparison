@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Hosting;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.ProcessMonitoring.Sampling;
 using PerformanceTester.ProcessMonitoring.ValueObjects;
@@ -242,7 +243,7 @@ public sealed class ProcessMonitor : BackgroundService
             }
 
             process.Refresh();
-            var cpu = new CpuSample(process.TotalProcessorTime, DateTimeOffset.UtcNow);
+            var cpu = new CpuSample(process.TotalProcessorTime, RunClock.UtcNow);
             // The operating system never reports negative memory or a negative thread count.
             var memory = MemoryMB.Parse(process.WorkingSet64 / BytesPerMegabyte).OrThrow();
             var threadCount = ThreadCount.Parse(process.Threads.Count).OrThrow();

@@ -29,7 +29,8 @@ await publisher.DisconnectAsync(ct);
 ## The events
 
 - CloudEvents v1.0, structured mode, JSON: `type` `instrument.status.changed`, `source` `urn:uuid:dotnet-performance-tester`, a new GUID `id`, `time` now.
-- `data`: `deviceId` (a random one of `DEVICE-001` to `DEVICE-999`), `previousStatus` and `currentStatus` (a random one of the six changes between `IDLE`, `RUNNING` and `ERROR`), and `timestamp` (ISO 8601, the same instant as `time`).
+- `data`: `deviceId` (one of `DEVICE-001` to `DEVICE-999`), `previousStatus` and `currentStatus` (one of the six changes between `IDLE`, `RUNNING` and `ERROR`), and `timestamp` (ISO 8601, the same instant as `time`).
+- The device and the status change are picked at random from a fixed seed, so every `PublishEventsAsync` call publishes the same sequence: every service gets the same events, in the same order (only `id` and `time` differ).
 - Sent to the topic exchange `referenceservice.comparison` (durable, declared on connect) with routing key `instrument.status.changed`, as persistent messages.
 - Publishes are pipelined: up to 100 are in flight before the publisher waits for them.
 
@@ -41,7 +42,7 @@ await publisher.DisconnectAsync(ct);
 
 | Path | Role |
 |---|---|
-| `EventPublisher.cs` | Shell: holds the connection, opens and closes it, and publishes. Draws the random device, status change, event ID and time, then hands them to the pure event builder. Its constant `EventType` (`instrument.status.changed`) is what the test report records. |
+| `EventPublisher.cs` | Shell: holds the connection, opens and closes it, and publishes. Draws the device and status change (from a `Random` with a fixed seed, new for every call), the event ID and time, then hands them to the pure event builder. Its constant `EventType` (`instrument.status.changed`) is what the test report records. |
 | `PublishMetrics.cs` | Public data: how a publish run went. |
 | `ServiceCollectionExtensions.cs` | `AddEventPublishing(connectionString)`. |
 | `CloudEvents/` | `InstrumentStatusChangedEvent` (pure: builds and serializes the event), `StatusChanges` (the device count, `DEVICE-NNN` IDs, and the six status changes as string pairs to pick from). |

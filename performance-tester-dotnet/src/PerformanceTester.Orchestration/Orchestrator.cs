@@ -8,6 +8,7 @@ using PerformanceTester.DockerMonitoring;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.Events;
 using PerformanceTester.Orchestration.Progress;
@@ -151,7 +152,7 @@ public sealed class Orchestrator
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        var testStartTime = DateTime.UtcNow;
+        var testStartTime = RunClock.UtcNow.UtcDateTime;
         var apiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting API test for {config.ApiDuration.Value.TotalSeconds}s");
         var warmupStarting = WarmupStarting(config);
         var writeApiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting write API test for {config.ApiDuration.Value.TotalSeconds}s");
@@ -350,7 +351,7 @@ public sealed class Orchestrator
     /// </summary>
     private async Task<Result<WarmupOutput, string>> WarmupAsync(TestConfiguration config, CancellationToken cancellationToken)
     {
-        var start = DateTime.UtcNow;
+        var start = RunClock.UtcNow.UtcDateTime;
         var eventsPlan = new WarmupPlan(config.WarmupEventCount.Value, SteadyRate.EventBatch, config.WarmupMode);
         var apiPlan = new WarmupPlan(config.WarmupApiCallCount.Value, SteadyRate.ApiCallBatch, config.WarmupMode);
         var warmedUp = from events in InBatchesAsync("events", eventsPlan, size => WarmupEventsAsync(config, size, cancellationToken))
@@ -358,7 +359,8 @@ public sealed class Orchestrator
                        from writeApiCalls in InBatchesAsync("write API calls", apiPlan, size => CallWriteApiAsync(config, size, cancellationToken))
                        from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database during warmup", cancellationToken)
                        from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues during warmup", cancellationToken)
-                       select new WarmupOutput(start, DateTime.UtcNow, events, apiCalls, writeApiCalls);
+                       let end = RunClock.UtcNow.UtcDateTime
+                       select new WarmupOutput(start, end, events, apiCalls, writeApiCalls);
         return await warmedUp;
     }
 
@@ -472,7 +474,7 @@ public sealed class Orchestrator
         {
             lock (gate)
             {
-                var now = DateTimeOffset.UtcNow;
+                var now = RunClock.UtcNow;
                 var step = RunProgress.FromEvents(lastReport, now, progress);
                 lastReport = step.LastReport;
                 step.Report.Tap(reportProgress);
@@ -480,12 +482,12 @@ public sealed class Orchestrator
         }
 
         // Publishing and consuming run at the same time: the service consumes while the events arrive.
-        var start = DateTime.UtcNow;
+        var start = RunClock.UtcNow.UtcDateTime;
         var published = await PublishWhileTracking.RunAsync(
             trackingToken => _eventConsumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout.Value, RelayEventProgress, trackingToken),
             () => _eventPublisher.PublishEventsAsync(config.EventCount, cancellationToken),
             cancellationToken);
-        var end = DateTime.UtcNow;
+        var end = RunClock.UtcNow.UtcDateTime;
         var measured = published.Select(metrics => new EventTestOutput(metrics, start, end));
         measured.Tap(output => LogEventTest(output, config));
         return measured;
@@ -550,7 +552,7 @@ public sealed class Orchestrator
             config.ApiWorkers);
         var request = toRequest(url);
         var scriptDirectory = new DirectoryInfo(config.ResultsFolder.Value);
-        var start = DateTime.UtcNow;
+        var start = RunClock.UtcNow.UtcDateTime;
         var run = await _apiLoadTester.RunAsync(
             request,
             config.ApiDuration,
@@ -559,7 +561,7 @@ public sealed class Orchestrator
             scriptDirectory,
             progress => RunProgress.FromApi(progress).Tap(reportProgress),
             cancellationToken);
-        var end = DateTime.UtcNow;
+        var end = RunClock.UtcNow.UtcDateTime;
         return run.Match(
             success => ApiTestSucceeded(name, success.Value, start, end),
             failure => new Result<ApiTestOutput, string>.Failure($"{name} failed: {failure.Error}"));

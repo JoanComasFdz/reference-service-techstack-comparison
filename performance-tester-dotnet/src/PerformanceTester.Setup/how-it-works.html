@@ -300,7 +300,7 @@
   </div>
   <div class="flow" id="sd-flow">
     <span class="node shell" id="sd-n-port">port listening?</span><span class="arrowtxt">→</span>
-    <span class="node os" id="sd-n-q1">lsof -ti :8094</span><span class="arrowtxt">→</span>
+    <span class="node os" id="sd-n-q1">lsof -tiTCP:8094 -sTCP:LISTEN</span><span class="arrowtxt">→</span>
     <span class="node os" id="sd-n-q2">ss -tlnp sport = :8094</span><span class="arrowtxt">→</span>
     <span class="node" id="sd-n-pid">PID</span>
   </div>
@@ -509,7 +509,7 @@ odd"name</textarea>
   $("sd-timeout-v").textContent = `${$("sd-timeout").value} s`;
   function renderFlow() {
     const windows = $("sd-platform").value === "windows";
-    $("sd-n-q1").textContent = windows ? "Get-NetTCPConnection -LocalPort 8094" : "lsof -ti :8094";
+    $("sd-n-q1").textContent = windows ? "Get-NetTCPConnection -LocalPort 8094 -State Listen" : "lsof -tiTCP:8094 -sTCP:LISTEN";
     $("sd-n-q2").style.display = windows ? "none" : "";
     $("sd-n-q2").previousElementSibling.style.display = windows ? "none" : "";
     $("sd-lsof").parentElement.style.display = windows ? "none" : "";
