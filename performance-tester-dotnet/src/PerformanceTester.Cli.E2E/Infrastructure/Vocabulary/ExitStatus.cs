@@ -16,6 +16,9 @@ public partial record ExitStatus
     /// <summary>3: a phase of the performance test failed.</summary>
     public partial record TestFailed;
 
+    /// <summary>4: the run finished and saved its reports, but an API load test was aborted.</summary>
+    public partial record Partial;
+
     /// <summary>130: the user pressed Ctrl+C.</summary>
     public partial record Cancelled;
 
@@ -26,12 +29,13 @@ public partial record ExitStatus
         success => 0,
         rejected => 1,
         testFailed => 3,
+        partial => 4,
         cancelled => 130,
         unlisted => unlisted.Code);
 
     public string ToShownText() => ToCode().ToString(CultureInfo.InvariantCulture);
 
-    private static readonly ExitStatus[] s_known = [new Success(), new Rejected(), new TestFailed(), new Cancelled()];
+    private static readonly ExitStatus[] s_known = [new Success(), new Rejected(), new TestFailed(), new Partial(), new Cancelled()];
 
     public static ExitStatus Read(int code) =>
         s_known.FirstOrDefault(status => status.ToCode() == code) ?? new Unlisted(code);

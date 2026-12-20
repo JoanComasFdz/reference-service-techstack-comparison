@@ -16,6 +16,12 @@ internal enum ExitCode
     /// <summary>A phase of the performance test failed.</summary>
     TestFailed = 3,
 
+    /// <summary>
+    /// Every phase ran and the reports were saved, but an API load test (read or write) was aborted after too many
+    /// consecutive failed requests: its numbers are partial.
+    /// </summary>
+    Partial = 4,
+
     /// <summary>The user pressed Ctrl+C (the shell's code for SIGINT).</summary>
     Cancelled = 130,
 }

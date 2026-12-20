@@ -28,8 +28,8 @@ internal static class TestOutput
     }
 
     /// <summary>
-    /// After the run: what it measured and where the reports are (exit 0, with a warning when the API test was cut
-    /// short), the phase that failed (exit 3), or that the user cancelled it (exit 130).
+    /// After the run: what it measured and where the reports are (exit 0, or exit 4 with a warning when an API test
+    /// was cut short), the phase that failed (exit 3), or that the user cancelled it (exit 130).
     /// </summary>
     public static CommandEnding Ending(TestOutcome outcome, TestConfiguration config) =>
         outcome.Match(
@@ -42,7 +42,7 @@ internal static class TestOutput
         var rows = ResultsTable.Rows(measured.Report);
         var heading = ConsoleLines.Heading("Test Results");
         // The run still completes when an API test is aborted (its reports record the abort), but its API numbers
-        // are partial.
+        // are partial, so it exits with its own code.
         var limit = config.MaxConsecutiveApiFailures.Value;
         IReadOnlyList<ConsoleLine> readAborted = measured.Report.Results.Phase3Api.WasAborted
             ? [ConsoleLines.Warning($"API load test aborted after {limit} consecutive failed requests")]
@@ -53,7 +53,8 @@ internal static class TestOutput
         IReadOnlyList<ConsoleLine> aborted = [.. readAborted, .. writeAborted];
         var saved = ConsoleLines.Success($"Reports saved to: {config.ResultsFolder.Value}");
         IReadOnlyList<ConsoleLine> lines = [ConsoleLines.Blank, .. heading, .. rows, ConsoleLines.Blank, .. aborted, saved];
-        return new CommandEnding(lines, ExitCode.Success);
+        var exitCode = aborted.Count == 0 ? ExitCode.Success : ExitCode.Partial;
+        return new CommandEnding(lines, exitCode);
     }
 
     private static CommandEnding Failed(TestRunError error)

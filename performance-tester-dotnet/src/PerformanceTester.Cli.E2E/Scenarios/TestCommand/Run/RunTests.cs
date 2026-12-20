@@ -115,7 +115,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task AnApiThatKeepsFailingCutsTheApiLoadTestShortWithAWarning()
+    public async Task AnApiThatKeepsFailingCutsTheApiLoadTestShortWithAWarningAndExitsAsPartial()
     {
         // Given
         ReferenceService.FailsEveryApiCall();
@@ -136,7 +136,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        // The run still completes: its reports record the abort, and its API numbers are partial.
+        // The run still completes: its reports record the abort, and its API numbers are partial, so it exits 4.
         var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
         var folder = await ResultsFolder.ReadAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
@@ -144,7 +144,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
             .ShowsTheWarning("API load test aborted after 3 consecutive failed requests")
             .ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}");
         Asserting.That(folder).HasTheReportsOfOneTestRun();
-        var success = new ExitStatus.Success();
-        Asserting.That(exit).ExitedWith(success);
+        var partial = new ExitStatus.Partial();
+        Asserting.That(exit).ExitedWith(partial);
     }
 }

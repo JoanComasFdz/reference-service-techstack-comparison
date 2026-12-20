@@ -10,7 +10,7 @@ namespace PerformanceTester.Cli.Testing;
 [Union]
 internal partial record TestOutcome
 {
-    /// <summary>Every phase ran, and the report was written (an aborted API test included).</summary>
+    /// <summary>Every phase ran, and the report was written (an aborted API test included, which exits 4).</summary>
     partial record Measured(TestReport Report);
 
     /// <summary>A phase failed, and the run stopped there.</summary>
