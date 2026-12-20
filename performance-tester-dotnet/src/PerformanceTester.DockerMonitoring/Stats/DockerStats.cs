@@ -15,7 +15,9 @@ internal static class DockerStats
     /// <summary>
     /// Builds the metrics for <paramref name="stats"/>, or returns <c>None</c> when the push is incomplete. Docker's
     /// first push has no previous CPU reading (<c>PreCPUStats</c> is zeroed), and Docker.DotNet models every field as
-    /// nullable, so an incomplete push is skipped rather than measured.
+    /// nullable, so an incomplete push is skipped rather than measured. A push that does not say how many CPUs the
+    /// container can use is skipped too: without that count the CPU share cannot be scaled, and reporting 0 % would
+    /// let an unmeasured container win the CPU ranking.
     /// </summary>
     public static Option<DockerMetrics> ToMetrics(
         ContainerStatsResponse stats,
@@ -25,7 +27,8 @@ internal static class DockerStats
     {
         if (stats.ID is null
             || stats.MemoryStats?.Usage is not { } memoryUsage
-            || stats.PreCPUStats?.SystemUsage is not > 0)
+            || stats.PreCPUStats?.SystemUsage is not > 0
+            || CountOnlineCpus(stats.CPUStats) == 0)
         {
             return new Option<DockerMetrics>.None();
         }
@@ -80,6 +83,7 @@ internal static class DockerStats
     /// <summary>
     /// CPU percentage between the previous and the current reading in <paramref name="stats"/>:
     /// (CPU delta / system delta) × online CPUs × 100, rounded to two decimals. 0 unless both deltas are positive.
+    /// Callers check <see cref="CountOnlineCpus"/> first: with no CPU count the result is 0, not a measurement.
     /// </summary>
     /// <remarks>
     /// Matches <c>docker stats</c>. Docker sends the previous reading with each push, so no state is needed.
@@ -94,8 +98,26 @@ internal static class DockerStats
             return 0.0;
         }
 
-        var onlineCpus = stats.CPUStats?.OnlineCPUs ?? 0;
+        var onlineCpus = CountOnlineCpus(stats.CPUStats);
         var percent = cpuDelta / systemDelta * onlineCpus * 100.0;
         return Math.Round(percent, 2);
+    }
+
+    /// <summary>
+    /// How many CPUs the container can use: <c>online_cpus</c>, or the length of <c>percpu_usage</c> when Docker
+    /// leaves <c>online_cpus</c> out (older daemons on cgroup v1). 0 when Docker reports neither.
+    /// </summary>
+    /// <remarks>
+    /// The same fallback as <c>docker stats</c>. The host's CPU count is not used: a container limited with
+    /// <c>--cpuset-cpus</c> sees fewer CPUs, and scaling by the host count would overstate its usage.
+    /// </remarks>
+    public static uint CountOnlineCpus(CPUStats? cpuStats)
+    {
+        if (cpuStats?.OnlineCPUs is > 0 and var online)
+        {
+            return online;
+        }
+
+        return (uint)(cpuStats?.CPUUsage?.PercpuUsage?.Count ?? 0);
     }
 }

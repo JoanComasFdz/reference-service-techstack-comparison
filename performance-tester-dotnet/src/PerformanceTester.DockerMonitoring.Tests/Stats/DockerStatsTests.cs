@@ -12,9 +12,9 @@ public sealed class DockerStatsTests
     private static readonly NonEmptyString RabbitMq = RabbitMqContainerName.Parse("performance-tester-rabbitmq").OrThrow();
     private static readonly DateTime ReadAt = new(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc);
 
-    private static CPUStats Cpu(ulong totalUsage, ulong systemUsage, uint onlineCpus)
+    private static CPUStats Cpu(ulong totalUsage, ulong systemUsage, uint onlineCpus, IList<ulong>? perCpuUsage = null)
     {
-        var usage = new CPUUsage { TotalUsage = totalUsage };
+        var usage = new CPUUsage { TotalUsage = totalUsage, PercpuUsage = perCpuUsage };
         return new CPUStats { CPUUsage = usage, SystemUsage = systemUsage, OnlineCPUs = onlineCpus };
     }
 
@@ -59,6 +59,51 @@ public sealed class DockerStatsTests
         var stats = Stats(systemDelta: 0);
         var percent = DockerStats.CalculateCpuPercent(stats);
         Assert.Equal(0.0, percent);
+    }
+
+    [Fact]
+    public void CountOnlineCpus_ShouldUseTheOnlineCpus()
+    {
+        IList<ulong> perCpuUsage = [1, 2];
+        var cpu = Cpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 4, perCpuUsage: perCpuUsage);
+        var count = DockerStats.CountOnlineCpus(cpu);
+        Assert.Equal(4u, count);
+    }
+
+    [Fact]
+    public void CountOnlineCpus_WhenTheOnlineCpusAreMissing_ShouldCountThePerCpuUsage()
+    {
+        IList<ulong> perCpuUsage = [1, 2, 3];
+        var cpu = Cpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0, perCpuUsage: perCpuUsage);
+        var count = DockerStats.CountOnlineCpus(cpu);
+        Assert.Equal(3u, count);
+    }
+
+    [Fact]
+    public void CountOnlineCpus_WhenDockerReportsNoCpus_ShouldBeZero()
+    {
+        var cpu = Cpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0);
+        var count = DockerStats.CountOnlineCpus(cpu);
+        Assert.Equal(0u, count);
+    }
+
+    [Fact]
+    public void CalculateCpuPercent_WhenTheOnlineCpusAreMissing_ShouldScaleByThePerCpuUsage()
+    {
+        var stats = Stats();
+        IList<ulong> perCpuUsage = [150, 150];
+        stats.CPUStats = Cpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0, perCpuUsage: perCpuUsage);
+        var percent = DockerStats.CalculateCpuPercent(stats);
+        Assert.Equal(40.0, percent);
+    }
+
+    [Fact]
+    public void ToMetrics_WhenDockerReportsNoCpus_ShouldSkipThePush()
+    {
+        var stats = Stats();
+        stats.CPUStats = Cpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0);
+        var converted = DockerStats.ToMetrics(stats, Id, RabbitMq, ReadAt);
+        Assert.IsType<Option<DockerMetrics>.None>(converted);
     }
 
     [Fact]
