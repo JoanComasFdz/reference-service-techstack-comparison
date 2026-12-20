@@ -18,17 +18,13 @@ internal sealed record ManagementApi(Uri BaseUrl, string User, string Password, 
     private const int StandardManagementPort = 15672;
 
     /// <summary>
-    /// Parses <paramref name="amqpConnectionString"/> (<c>amqp://user:password@host:port/vhost</c>). The management
-    /// port is <paramref name="managementPort"/> when given, otherwise inferred from the AMQP port (see
-    /// <see cref="InferManagementPort"/>). Fails when the string isn't an absolute URI with a user and a password.
+    /// Works out the API from <paramref name="connectionString"/> (<c>amqp://user:password@host:port/vhost</c>). The
+    /// management port is <paramref name="managementPort"/> when given, otherwise inferred from the AMQP port (see
+    /// <see cref="InferManagementPort"/>). Fails when the connection string has no user and password.
     /// </summary>
-    public static Result<ManagementApi, string> Parse(string amqpConnectionString, Option<Port> managementPort)
+    public static Result<ManagementApi, string> Parse(RabbitMqConnectionString connectionString, Option<Port> managementPort)
     {
-        if (!Uri.TryCreate(amqpConnectionString, UriKind.Absolute, out var amqp))
-        {
-            return new Result<ManagementApi, string>.Failure("RabbitMQ connection string must be an absolute URI");
-        }
-
+        var amqp = connectionString.ToUri();
         var credentials = amqp.UserInfo.Split(':', 2);
         if (credentials.Length != 2)
         {

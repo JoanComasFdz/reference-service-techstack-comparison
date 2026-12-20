@@ -7,6 +7,7 @@ using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Infrastructure;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.SystemMonitoring;
@@ -44,8 +45,8 @@ public static class ServiceCollectionExtensions
     /// </remarks>
     public static IServiceCollection AddOrchestration(
         this IServiceCollection services,
-        string postgresConnectionString,
-        string rabbitMqConnectionString,
+        PostgresConnectionString postgresConnectionString,
+        RabbitMqConnectionString rabbitMqConnectionString,
         RabbitMqContainerName rabbitMqContainerName,
         PostgresContainerName postgresContainerName)
     {

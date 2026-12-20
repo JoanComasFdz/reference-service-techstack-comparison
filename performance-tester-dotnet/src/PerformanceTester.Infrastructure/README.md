@@ -12,9 +12,9 @@ What the test run needs around the service under test: find its process, empty i
 ## Usage
 
 ```csharp
-builder.Services.AddInfrastructure(
-    postgresConnectionString: "Host=localhost;Username=admin;Password=admin",
-    rabbitMqConnectionString: "amqp://admin:admin@localhost:5672");   // optional 3rd: the Management API port
+var postgres = PostgresConnectionString.From(host, port, database, username, password);      // or .Parse(text)
+var rabbitMq = RabbitMqConnectionString.Parse("amqp://admin:admin@localhost:5672").OrThrow(); // or .From(...)
+builder.Services.AddInfrastructure(postgres, rabbitMq);   // optional 3rd: the Management API port
 var host = builder.Build();
 
 var discovery = host.Services.GetRequiredService<ServiceDiscovery>();
@@ -37,7 +37,7 @@ var purged = await queueCleaner.ClearAllAsync(ct);                   // Result<U
 
 ## Shared value objects
 
-`ValueObjects/` holds the value objects used by several slices: `ProcessId`, `Port`, `DatabaseName`, `EventCount`, `EventsPerSecond`, `CpuCount`, `CpuPercent`, `MemoryMB`, `Url`, `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, shown with its credentials masked), and the bases `NonEmptyString`, `NonNegativeInt` and `NonNegativeDouble`. `PostgresConnectionString` is this slice's own: an Npgsql connection string, shown with its password masked.
+`ValueObjects/` holds the value objects used by several slices: `ProcessId`, `Port`, `DatabaseName`, `EventCount`, `EventsPerSecond`, `CpuCount`, `CpuPercent`, `MemoryMB`, `Url`, `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, shown with its credentials masked), `PostgresConnectionString` (an Npgsql connection string, shown with its password masked), `HostName`, `Username` and `Password` (the parts both connection strings are built `From`, with every value escaped or quoted, so a `;` or `@` in a password stays in the password), and the bases `NonEmptyString`, `NonNegativeInt` and `NonNegativeDouble`.
 
 They follow the [value object rules](../../docs/coding-guidelines/project-rules.md#value-objects); `ToString()` writes numbers in the invariant culture. `NonNegativeInt` and `NonNegativeDouble` compare but do no arithmetic, because a difference of two counts can be negative: compute on `.Value` and parse the result again.
 
@@ -47,7 +47,7 @@ They follow the [value object rules](../../docs/coding-guidelines/project-rules.
 |---|---|
 | `ServiceDiscovery.cs`, `DatabaseCleaner.cs`, `QueueCleaner.cs` | Shells: the three public classes. Each reads from the outside world (the OS, PostgreSQL, the Management API), calls pure code, and returns a `Result`. |
 | `ClearDatabaseError.cs` | Public data: why clearing a database failed. |
-| `ServiceCollectionExtensions.cs` | `AddInfrastructure(…)`: detects the platform and parses the connection strings once, then registers the three classes. |
+| `ServiceCollectionExtensions.cs` | `AddInfrastructure(…)`: takes both connection strings already parsed, detects the platform, works out the Management API, then registers the three classes. |
 | `ProcessFinding/` | `ListeningProcessQuery` (pure union: the command for each platform and how to read its output), `SupportedPlatform` (union: Linux or Windows, detected once by `AddInfrastructure`), `CommandOutput` (record). |
 | `Database/` | `TruncateStatement` (pure: the table query, and the `TRUNCATE` with each name safely quoted). |
 | `Queues/` | `ManagementApi` (pure: the API's address, credentials and vhost from the connection string, and its URLs), `PurgeSummary` (pure: the result of purging every queue), `QueuePurge` and `QueueInfo` (records). |

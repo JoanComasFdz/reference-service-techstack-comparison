@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Logging;
 using Xunit.Abstractions;
 
@@ -37,7 +39,8 @@ public sealed class EventConsuming : IDisposable
         }
 
         // Register EventConsuming production services (includes BackgroundServices)
-        builder.Services.AddEventConsuming(rabbitMQConnectionString, queueName);
+        var connectionString = RabbitMqConnectionString.Parse(rabbitMQConnectionString).OrThrow();
+        builder.Services.AddEventConsuming(connectionString, queueName);
 
         // Configure HostOptions for graceful shutdown
         builder.Services.Configure<HostOptions>(options =>

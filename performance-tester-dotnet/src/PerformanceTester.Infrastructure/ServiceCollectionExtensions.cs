@@ -19,25 +19,22 @@ public static class ServiceCollectionExtensions
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <param name="postgresConnectionString">PostgreSQL connection string to the server.</param>
-    /// <param name="rabbitMqConnectionString">RabbitMQ connection string, <c>amqp://user:password@host:port/vhost</c>.</param>
+    /// <param name="rabbitMqConnectionString">RabbitMQ connection string, <c>amqp://user:password@host:port/vhost</c>, with a user and a password.</param>
     /// <param name="rabbitMqManagementPort">The RabbitMQ Management API port; inferred from the AMQP port when not given.</param>
     /// <returns>The service collection, for chaining.</returns>
     /// <exception cref="PlatformNotSupportedException">When not running on Linux or Windows.</exception>
-    /// <exception cref="ArgumentException">When a connection string is invalid.</exception>
+    /// <exception cref="ArgumentException">When the RabbitMQ connection string has no user and password, which the Management API needs.</exception>
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
-        string postgresConnectionString,
-        string rabbitMqConnectionString,
+        PostgresConnectionString postgresConnectionString,
+        RabbitMqConnectionString rabbitMqConnectionString,
         Port? rabbitMqManagementPort = null)
     {
-        // The host can't run on another platform or with an invalid connection string, so they fail the registration.
+        // The host can't run on another platform or without the Management API's credentials, so they fail the registration.
         SupportedPlatform platform = OperatingSystem.IsLinux() ? new SupportedPlatform.Linux()
             : OperatingSystem.IsWindows() ? new SupportedPlatform.Windows()
             : throw new PlatformNotSupportedException(
                 $"Platform {RuntimeInformation.OSDescription} is not supported. Only Linux and Windows are supported.");
-        var postgres = PostgresConnectionString.Parse(postgresConnectionString).Match(
-            success => success.Value,
-            failure => throw new ArgumentException(failure.Error, nameof(postgresConnectionString)));
         Option<Port> managementPort = rabbitMqManagementPort is { } port
             ? new Option<Port>.Some(port)
             : new Option<Port>.None();
@@ -53,7 +50,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(sp =>
         {
             var logger = sp.GetRequiredService<ILogger<DatabaseCleaner>>();
-            return new DatabaseCleaner(postgres, logger);
+            return new DatabaseCleaner(postgresConnectionString, logger);
         });
         services.AddSingleton(sp =>
         {

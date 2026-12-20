@@ -383,7 +383,7 @@
   <tr><td><code>RabbitMq/Subscription.cs</code>, <code>ConsumerConnection.cs</code></td><td><span class="pill data">data</span></td><td>Exchange, routing key and prefetch (50); the connection and its channel.</td></tr>
   <tr><td><code>ValueObjects/QueueName.cs</code></td><td><span class="pill data">data</span></td><td>The queue's name. The connection string and the event count come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
   <tr><td><code>EventConsumerProgress.cs</code>, <code>EventThroughputSample.cs</code></td><td><span class="pill data">data</span></td><td>The progress union; one throughput sample.</td></tr>
-  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddEventConsuming(connectionString, queueName)</code>: parses both, registers the consumer as a singleton and hosted service.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddEventConsuming(connectionString, queueName)</code>: takes the parsed connection string, parses the queue name, registers the consumer as a singleton and hosted service.</td></tr>
 </table>
 </div>
 <p class="hint">The pure code has unit tests in <code>PerformanceTester.EventConsuming.Tests</code>; the shell is covered by the integration tests, which consume from a Testcontainers RabbitMQ.</p>

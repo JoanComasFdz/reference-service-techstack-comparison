@@ -438,7 +438,7 @@ odd"name</textarea>
   <tr><td><code>Text/ControlCharacters.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Clean</code>: text from outside the tester on one line, each run of control characters a space. Used by ProcessMonitoring's <code>ServiceName</code> and Reporting.</td></tr>
   <tr><td><code>Polling/Retry.cs</code>, <code>AsyncEnumerableExtensions.cs</code>, <code>TimeSpanExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td>The retry pipeline and the lazy operators it is built from (<code>Tick</code>, <code>Take</code>, <code>SelectAwait</code>, <code>FirstSuccessOrLastAsync</code>).</td></tr>
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td>The value objects several slices share (<code>ProcessId</code>, <code>Port</code>, <code>DatabaseName</code>, counts, rates, CPU, memory, URLs, <code>RabbitMqConnectionString</code>) and <code>PostgresConnectionString</code>.</td></tr>
-  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddInfrastructure(…)</code>: detects the platform, parses both connection strings, registers the three classes.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddInfrastructure(…)</code>: takes both connection strings already parsed, detects the platform, registers the three classes.</td></tr>
 </table>
 </div>
 <p class="hint">The pure code has unit tests in <code>PerformanceTester.Infrastructure.Tests</code>; the shells are covered by the integration tests, which run against Testcontainers PostgreSQL and RabbitMQ and a TCP listener the test opens.</p>

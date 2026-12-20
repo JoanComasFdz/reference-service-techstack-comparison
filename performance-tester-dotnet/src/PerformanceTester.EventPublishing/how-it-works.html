@@ -449,7 +449,7 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
   <tr><td><code>RabbitMq/PublisherConnection.cs</code></td><td><span class="pill data">data</span></td><td>Record: the connection and its channel, opened and closed together.</td></tr>
   <tr><td><code>ValueObjects/DeviceId.cs</code></td><td><span class="pill data">data</span></td><td><code>DEVICE-NNN</code>. The connection string (an <code>amqp://</code> or <code>amqps://</code> URI shown with its credentials masked), event count and events per second come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
   <tr><td><code>PublishMetrics.cs</code></td><td><span class="pill data">data</span></td><td>Record: count, duration, events per second.</td></tr>
-  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddEventPublishing(connectionString)</code>: parses the connection string and registers the publisher as a singleton.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddEventPublishing(connectionString)</code>: takes the parsed connection string and registers the publisher as a singleton.</td></tr>
 </table>
 </div>
 <p class="hint">The pure functions and the value objects have unit tests in <code>PerformanceTester.EventPublishing.Tests</code>; the shell is covered by the integration tests, which publish to a Testcontainers RabbitMQ.</p>

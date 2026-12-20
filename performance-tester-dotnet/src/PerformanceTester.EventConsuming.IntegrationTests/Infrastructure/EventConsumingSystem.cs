@@ -70,7 +70,8 @@ public sealed class EventConsumingSystem : IntegrationTesting.VhostIsolatedSyste
         }
 
         // Register EventPublishing production services
-        builder.Services.AddEventPublishing(base.RabbitMQ.ConnectionString);
+        var connectionString = RabbitMqConnectionString.Parse(base.RabbitMQ.ConnectionString).OrThrow();
+        builder.Services.AddEventPublishing(connectionString);
 
         _eventPublisherHost = builder.Build();
 

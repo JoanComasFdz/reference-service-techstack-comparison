@@ -12,7 +12,7 @@ Publishes `instrument.status.changed` CloudEvents to RabbitMQ as fast as the bro
 ## Usage
 
 ```csharp
-builder.Services.AddEventPublishing("amqp://admin:admin@localhost:5672");
+builder.Services.AddEventPublishing(rabbitMqConnectionString); // a RabbitMqConnectionString, parsed by the caller
 var host = builder.Build();
 
 var publisher = host.Services.GetRequiredService<EventPublisher>();
