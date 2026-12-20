@@ -7,7 +7,8 @@ namespace PerformanceTester.Infrastructure.ProcessFinding;
 
 /// <summary>
 /// A command that asks the operating system which process listens on a port, and how to read its answer.
-/// Describes the command; <see cref="ServiceDiscovery"/> runs it.
+/// Describes the command; <see cref="ServiceDiscovery"/> runs it with
+/// <see cref="Commands.CommandRunner"/>.
 /// </summary>
 [Union]
 internal partial record ListeningProcessQuery
@@ -45,22 +46,14 @@ internal partial record ListeningProcessQuery
             getNetTcpConnection => $"-NoProfile -Command \"Get-NetTCPConnection -LocalPort {getNetTcpConnection.Port} -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty OwningProcess\"");
 
     /// <summary>
-    /// The process ID in what the command printed, or <c>None</c> when it failed (a non-zero exit code), printed
-    /// nothing, or printed something that isn't a valid process ID.
+    /// The process ID in what the command printed when it succeeded, or <c>None</c> when it printed nothing, or
+    /// something that isn't a valid process ID.
     /// </summary>
-    public Option<ProcessId> ParseOutput(CommandOutput output)
-    {
-        if (output.ExitCode != 0)
-        {
-            return new Option<ProcessId>.None();
-        }
-
-        var text = output.StandardOutput;
-        return Match(
+    public Option<ProcessId> ParseOutput(string text) =>
+        Match(
             lsof => FirstLine(text),
             ss => PidField(text),
             getNetTcpConnection => FirstLine(text));
-    }
 
     private static Option<ProcessId> FirstLine(string text)
     {

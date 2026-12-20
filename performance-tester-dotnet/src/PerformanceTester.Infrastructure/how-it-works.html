@@ -308,7 +308,7 @@
   <p class="hint">One simulated second takes 0.6 s here.</p>
 </div>
 
-<p>What a command prints, and what <code>ParseOutput</code> makes of it. Pick an example or edit the output:</p>
+<p>What a command prints, and what <code>ParseOutput</code> makes of it. Each command runs through <code>CommandRunner</code>, with a 5-second limit: one that isn't installed, exits with an error or times out is a failure, and <code>ParseOutput</code> only sees the output of one that succeeded. Pick an example or edit the output:</p>
 <div class="panel">
   <div class="controls">
     <label for="po-pick">Example:</label>
@@ -431,7 +431,8 @@ odd"name</textarea>
   <tr><td><code>QueueCleaner.cs</code></td><td><span class="pill shell">shell</span></td><td>Lists the queues and purges them in parallel, over HTTP.</td></tr>
   <tr><td><code>ClearDatabaseError.cs</code></td><td><span class="pill data">data</span></td><td>Union: why clearing failed, with <code>Describe()</code>.</td></tr>
   <tr><td><code>ProcessFinding/ListeningProcessQuery.cs</code></td><td><span class="pill pure">pure</span></td><td>Union of the commands (<code>lsof</code>, <code>ss</code>, <code>Get-NetTCPConnection</code>): which to run per platform, their arguments, and <code>ParseOutput</code>.</td></tr>
-  <tr><td><code>ProcessFinding/SupportedPlatform.cs</code>, <code>CommandOutput.cs</code></td><td><span class="pill data">data</span></td><td>Linux or Windows (detected once by <code>AddInfrastructure</code>); a command's exit code and output.</td></tr>
+  <tr><td><code>ProcessFinding/SupportedPlatform.cs</code></td><td><span class="pill data">data</span></td><td>Linux or Windows (detected once by <code>AddInfrastructure</code>).</td></tr>
+  <tr><td><code>Commands/CommandRunner.cs</code></td><td><span class="pill shell">shell</span></td><td>Runs a short command with a time limit (and stops it, with its children, then); not installed, timed out or failed is a <code>Result</code> failure. Used by <code>ServiceDiscovery</code> and by SystemMonitoring's platform and machine detection.</td></tr>
   <tr><td><code>Database/TruncateStatement.cs</code></td><td><span class="pill pure">pure</span></td><td>The table query; the <code>TRUNCATE … CASCADE</code> with quoted names.</td></tr>
   <tr><td><code>Queues/ManagementApi.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>The API's address, credentials and vhost from the connection string; its URLs and auth header.</td></tr>
   <tr><td><code>Queues/PurgeSummary.cs</code>, <code>QueuePurge.cs</code>, <code>QueueInfo.cs</code></td><td><span class="pill pure">pure</span> <span class="pill data">data</span></td><td>The result of purging every queue; one queue's outcome; a queue as the API lists it.</td></tr>
@@ -467,7 +468,7 @@ odd"name</textarea>
   const toPid = text => /^\d+$/.test(text) && +text > 0 ? +text : null;
   function parseOutput(kind, exitCode, text) {
     if (exitCode !== 0) {
-      return { pid: null, why: `exit code ${exitCode}: the command found nothing` };
+      return { pid: null, why: `exit code ${exitCode}: CommandRunner returns a failure, so the command found nothing` };
     }
     if (kind === "ss") {
       const m = /pid=(\d+)/.exec(text);
@@ -553,7 +554,7 @@ odd"name</textarea>
           await sleep(250);
           if (!installed) {
             $(node).classList.add("off");
-            write(log, "muted", `           ${name}: not installed (Win32Exception) → None, try the next`);
+            write(log, "muted", `           ${name}: not installed (CommandRunner's failure) → None, try the next`);
             continue;
           }
           $(node).classList.add("ok");

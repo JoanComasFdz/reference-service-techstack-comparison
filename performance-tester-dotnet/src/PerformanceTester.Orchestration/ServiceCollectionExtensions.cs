@@ -92,7 +92,7 @@ public static class ServiceCollectionExtensions
             var systemMonitor = sp.GetRequiredService<SystemMonitor>();
             var dockerMonitor = sp.GetRequiredService<DockerMonitor>();
             var apiLoadTester = sp.GetRequiredService<ApiLoadTester>();
-            var systemInfoDetector = sp.GetRequiredService<ISystemInfoDetector>();
+            var machineDetector = sp.GetRequiredService<IMachineDetector>();
             var reportGenerator = sp.GetRequiredService<ReportGenerator>();
             var chartGenerator = sp.GetRequiredService<ChartGenerator>();
             var host = sp.GetRequiredService<IHost>();
@@ -108,7 +108,7 @@ public static class ServiceCollectionExtensions
                 systemMonitor,
                 dockerMonitor,
                 apiLoadTester,
-                systemInfoDetector,
+                machineDetector,
                 reportGenerator,
                 chartGenerator,
                 host,

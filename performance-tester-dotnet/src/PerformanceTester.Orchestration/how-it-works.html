@@ -640,7 +640,7 @@
     Reporting: {
       steps: [
         "Collect the samples: throughput, process, system, RabbitMQ and PostgreSQL containers.",
-        "<code>ISystemInfoDetector.GetSystemInfoAsync</code>: the machine. It always returns a description; a part it can't detect is unknown.",
+        "<code>IMachineDetector.GetMachineAsync</code> (SystemMonitoring): the machine, which <code>TestReportContent.Build</code> copies into the report's <code>SystemInfo</code>. It always returns a description; a part it can't detect is unknown.",
         "<code>TestReportContent.Build</code> (pure): the report.",
         "<code>ReportGenerator.GenerateReportAsync</code> (the JSON files) and <code>ChartGenerator.GenerateChartAsync</code> (the PNG). A file that can't be written fails the phase.",
       ],

@@ -41,4 +41,25 @@ public sealed class ProcMeminfoTests
         var failure = Assert.IsType<Result<MemoryUsage, string>.Failure>(parsed);
         Assert.Equal("/proc/meminfo has no positive MemTotal", failure.Error);
     }
+
+    [Fact]
+    public void Ram_ShouldGiveMemTotalInGbRoundedToTwoDecimals()
+    {
+        // 16054000 kB is 15.31 GiB.
+        const string text = "MemTotal:       16054000 kB\nMemFree:        12000000 kB\nMemAvailable:   14000000 kB\n";
+        var expected = new MachineRam { TotalGb = 15.31 };
+
+        var ram = ProcMeminfo.Ram(text).OrThrow();
+        Assert.Equal(expected, ram);
+    }
+
+    [Theory]
+    [InlineData("MemFree: 1024 kB\n")]
+    [InlineData("MemTotal: abc kB\n")]
+    public void Ram_WithoutAPositiveMemTotal_ShouldFail(string text)
+    {
+        var parsed = ProcMeminfo.Ram(text);
+        var failure = Assert.IsType<Result<MachineRam, string>.Failure>(parsed);
+        Assert.Equal("/proc/meminfo has no positive MemTotal", failure.Error);
+    }
 }

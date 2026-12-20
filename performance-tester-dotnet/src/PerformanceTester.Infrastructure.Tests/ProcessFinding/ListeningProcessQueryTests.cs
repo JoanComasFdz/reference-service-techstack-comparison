@@ -58,8 +58,7 @@ public sealed class ListeningProcessQueryTests
     {
         var expectedPid = Pid(expected);
 
-        var output = new CommandOutput(0, printed);
-        var parsed = Lsof.ParseOutput(output);
+        var parsed = Lsof.ParseOutput(printed);
         Assert.Equal(expectedPid, parsed);
     }
 
@@ -72,8 +71,7 @@ public sealed class ListeningProcessQueryTests
             """;
         var expected = Pid(31337);
 
-        var output = new CommandOutput(0, printed);
-        var parsed = Ss.ParseOutput(output);
+        var parsed = Ss.ParseOutput(printed);
         Assert.Equal(expected, parsed);
     }
 
@@ -82,22 +80,19 @@ public sealed class ListeningProcessQueryTests
     {
         var expected = Pid(5120);
 
-        var output = new CommandOutput(0, "5120\r\n");
-        var parsed = GetNetTcpConnection.ParseOutput(output);
+        var parsed = GetNetTcpConnection.ParseOutput("5120\r\n");
         Assert.Equal(expected, parsed);
     }
 
     [Theory]
-    [InlineData(1, "4242\n")]      // lsof exits with 1 when nothing listens
-    [InlineData(0, "")]            // nothing printed
-    [InlineData(0, "  \n")]
-    [InlineData(0, "not a pid\n")]
-    [InlineData(0, "0\n")]         // not a valid process ID
-    [InlineData(0, "-5\n")]
-    public void ParseOutput_ForLsof_WhenThereIsNoValidPid_ShouldBeNone(int exitCode, string printed)
+    [InlineData("")]            // nothing printed
+    [InlineData("  \n")]
+    [InlineData("not a pid\n")]
+    [InlineData("0\n")]         // not a valid process ID
+    [InlineData("-5\n")]
+    public void ParseOutput_ForLsof_WhenThereIsNoValidPid_ShouldBeNone(string printed)
     {
-        var output = new CommandOutput(exitCode, printed);
-        var parsed = Lsof.ParseOutput(output);
+        var parsed = Lsof.ParseOutput(printed);
         Assert.Equal(NoPid, parsed);
     }
 
@@ -106,8 +101,7 @@ public sealed class ListeningProcessQueryTests
     {
         // ss prints the header only when nothing listens, and no users column without root.
         const string headerOnly = "State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\n";
-        var output = new CommandOutput(0, headerOnly);
-        var parsed = Ss.ParseOutput(output);
+        var parsed = Ss.ParseOutput(headerOnly);
         Assert.Equal(NoPid, parsed);
     }
 }

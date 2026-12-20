@@ -1,8 +1,7 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Net.NetworkInformation;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Commands;
 using PerformanceTester.Infrastructure.Polling;
 using PerformanceTester.Infrastructure.ProcessFinding;
 using PerformanceTester.Infrastructure.ValueObjects;
@@ -15,13 +14,16 @@ namespace PerformanceTester.Infrastructure;
 public sealed class ServiceDiscovery
 {
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(5);
 
     private readonly SupportedPlatform _platform;
+    private readonly CommandRunner _commands;
     private readonly ILogger<ServiceDiscovery> _logger;
 
-    internal ServiceDiscovery(SupportedPlatform platform, ILogger<ServiceDiscovery> logger)
+    internal ServiceDiscovery(SupportedPlatform platform, CommandRunner commands, ILogger<ServiceDiscovery> logger)
     {
         _platform = platform;
+        _commands = commands;
         _logger = logger;
     }
 
@@ -61,10 +63,7 @@ public sealed class ServiceDiscovery
         var queries = ListeningProcessQuery.For(_platform, port);
         foreach (var query in queries)
         {
-            var output = await RunAsync(query, cancellationToken);
-            var processId = from printed in output
-                            from id in query.ParseOutput(printed)
-                            select id;
+            var processId = await RunAsync(query, cancellationToken);
             // The next query is a fallback: run it only when this one found nothing.
             if (processId is Option<ProcessId>.Some some)
             {
@@ -82,38 +81,22 @@ public sealed class ServiceDiscovery
     }
 
     /// <summary>
-    /// Runs <paramref name="query"/>'s command. <c>None</c> when the command isn't installed.
+    /// Runs <paramref name="query"/>'s command and reads the process ID it printed. <c>None</c> when it found none,
+    /// or failed: it isn't installed (lsof is missing on some minimal images, and ss is the fallback), exited with an
+    /// error (lsof exits with 1 when nothing listens), or timed out.
     /// </summary>
-    private async Task<Option<CommandOutput>> RunAsync(ListeningProcessQuery query, CancellationToken cancellationToken)
+    private async Task<Option<ProcessId>> RunAsync(ListeningProcessQuery query, CancellationToken cancellationToken)
     {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = query.FileName,
-            Arguments = query.Arguments,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        using var process = new Process { StartInfo = startInfo };
-        try
-        {
-            process.Start();
-        }
-        catch (Win32Exception ex)
-        {
-            // The program isn't installed: lsof is missing on some minimal images, and ss is the fallback.
-            _logger.LogDebug(ex, "{Command} is not available", query.FileName);
-            return new Option<CommandOutput>.None();
-        }
+        var run = await _commands.RunAsync(query.FileName, query.Arguments, QueryTimeout, cancellationToken);
+        return run.Match(
+            printed => query.ParseOutput(printed.Value),
+            failed => NoneFrom(failed.Error));
+    }
 
-        // Read both streams, so a command that writes a lot to standard error can't block on a full pipe.
-        var readingOutput = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var readingError = process.StandardError.ReadToEndAsync(cancellationToken);
-        await Task.WhenAll(readingOutput, readingError);
-        await process.WaitForExitAsync(cancellationToken);
-        var printed = new CommandOutput(process.ExitCode, readingOutput.Result);
-        return new Option<CommandOutput>.Some(printed);
+    private Option<ProcessId> NoneFrom(string failure)
+    {
+        _logger.LogDebug("The query found no process: {Reason}", failure);
+        return new Option<ProcessId>.None();
     }
 
     private Result<ProcessId, string> Found(Port port, ProcessId processId)

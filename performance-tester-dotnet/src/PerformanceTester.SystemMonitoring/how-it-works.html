@@ -186,6 +186,29 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
+  .filebtn.sel { box-shadow: 0 0 0 2px var(--shell); }
+  .node.pure { border-color: var(--pure); background: var(--pure-bg); }
+  .node.data { border-color: var(--data); background: var(--data-bg); }
+  .node.warn { box-shadow: 0 0 0 3px var(--data); }
+  .node small { color: var(--muted); }
+  .si-head, .si-row { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) 22px minmax(0, 1.2fr); gap: 6px; align-items: center; }
+  .si-head { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+  .si-head span:nth-child(2) { grid-column: 3; }
+  .si-head span:nth-child(3) { grid-column: 5; }
+  .si-row { margin: 8px 0; }
+  .si-row .node { min-width: 0; overflow-wrap: anywhere; }
+  .si-row .node b { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+  .si-row .arrowtxt { text-align: center; }
+  .si-row .val { font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  .si-end { justify-content: center; }
+  #si-json { min-height: 12em; white-space: pre-wrap; word-break: break-word; }
+  #mp-out { white-space: pre-wrap; word-break: break-word; min-height: 4em; }
+  @media (max-width: 600px) {
+    .si-head { display: none; }
+    .si-row { grid-template-columns: 1fr; gap: 2px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+    .si-row .arrowtxt { font-size: 0; line-height: 1; }
+    .si-row .arrowtxt::after { content: "↓"; font-size: 1rem; }
+  }
 </style>
 </head>
 <body>
@@ -195,13 +218,14 @@
 <p class="lede">
   While the event test runs, <code>SystemMonitor</code> samples the whole machine's CPU and memory every 500&nbsp;ms:
   the background load, next to what the service itself uses (ProcessMonitoring) and what the RabbitMQ and PostgreSQL
-  containers use (DockerMonitoring). This page shows where the metrics come from, the sampling loop, the CPU
-  formula and the parsers. The animations are simulations written in this page; they do not run the
+  containers use (DockerMonitoring). It also describes the machine itself for the report: its operating system, CPU,
+  RAM and disks. This page shows where the metrics come from, the sampling loop, the CPU formula, the parsers and the
+  machine's detection. The animations are simulations written in this page; they do not run the
   real code.
 </p>
 
 <div class="legend">
-  <span><i class="sw shell"></i> Shell: does I/O, holds state (<code>SystemMonitor</code>, <code>AddSystemMonitoring</code>)</span>
+  <span><i class="sw shell"></i> Shell: does I/O, holds state (<code>SystemMonitor</code>, <code>AddSystemMonitoring</code>, the machine detectors)</span>
   <span><i class="sw pure"></i> Pure function: values in, value out</span>
   <span><i class="sw data"></i> Data: record, union or value object</span>
   <span><i class="sw os"></i> Operating system: <code>/proc</code>, or the Windows host through PowerShell</span>
@@ -283,14 +307,15 @@
 <p>
   The right source depends on where the tester runs. In a container, <code>/proc</code> measures the container, which
   is what runs the services. In WSL2, <code>/proc</code> only sees WSL's virtual machine, so the Windows host is asked
-  through PowerShell when it can be run. <code>AddSystemMonitoring</code> reads these signals once, at startup. Pick an
-  environment:
+  through PowerShell when it can be run. <code>WslKernel</code> tells WSL2 from WSL1 (where <code>/proc</code> already
+  shows the Windows host); the machine's detection (section 7) uses the same answer. <code>AddSystemMonitoring</code>
+  reads these signals once, at startup. Pick an environment:
 </p>
 <div class="panel">
   <div class="controls">
     <label class="hint"><input type="checkbox" id="pf-container"> in a container</label>
     <label class="hint"><input type="checkbox" id="pf-windows"> Windows</label>
-    <label class="hint"><input type="checkbox" id="pf-wsl"> WSL2 kernel in <code>/proc/version</code></label>
+    <label class="hint"><input type="checkbox" id="pf-wsl"> WSL2 (<code>/proc/version</code> says so, or <code>/run/WSL</code> exists)</label>
     <label class="hint"><input type="checkbox" id="pf-ps" checked> PowerShell runs</label>
   </div>
   <div id="pf-out"></div>
@@ -393,26 +418,156 @@
 </div>
 
 <!-- ============================================================ -->
-<h2>7. Files</h2>
+<h2>7. The machine</h2>
+<p>
+  Every report says which machine the run was measured on: the operating system, the CPU, the RAM and the large disks.
+  The comparison prints it as its "Test Environment", so runs from different machines aren't compared by mistake.
+  Orchestration asks for it in the Reporting phase, through <code>IMachineDetector</code>, and copies the
+  <code>Machine</code> into the report's <code>SystemInfo</code> (Reporting only formats it). This is the slice's one
+  interface, because there are two implementations: <code>AddSystemMonitoring</code> picks the Linux or the Windows
+  one, once, when the app starts, next to the platform detection of section 2.
+</p>
+<div class="panel">
+  <div class="flow" aria-label="Who uses the detector">
+    <span class="node station">AddSystemMonitoring<small> picks the platform's detector, once</small></span><span class="arrowtxt">→</span>
+    <span class="node station shell">LinuxMachineDetector<small> or WindowsMachineDetector</small></span><span class="arrowtxt">→</span>
+    <span class="node station shell">Orchestrator<small> Reporting phase: GetMachineAsync()</small></span><span class="arrowtxt">→</span>
+    <span class="node station">Machine<small> data: Os, Cpu, Ram, Disks, WslVersion</small></span><span class="arrowtxt">→</span>
+    <span class="node station">TestReportContent.Build<small> copies it into SystemInfo</small></span><span class="arrowtxt">→</span>
+    <span class="node station">TestReport<small> the main file's "system"</small></span>
+  </div>
+</div>
+<p>
+  A detector is a shell: it reads files and runs commands (<code>lsblk</code>, PowerShell, WMI queries; the commands
+  through Infrastructure's <code>CommandRunner</code>, with a time limit), and gives their text to
+  <strong>pure parsers</strong> that decide what the text says. Whether it runs in WSL1 or WSL2 isn't detected again:
+  the Linux detector is given the version <code>PlatformDetection</code> found. Under WSL2 the RAM and the disks come
+  from the Windows host, through PowerShell, because WSL only sees its own virtual machine. The machine is detected
+  once, at the first call. Every later call gets the same answer, because the machine doesn't change during a run and
+  the commands take seconds.
+</p>
+<p>
+  <strong>A part that can't be detected is a value, not an exception or a <code>null</code>.</strong> Reading a file or
+  running a command returns a <code>Result</code>: the text, or why it couldn't be had (the file isn't there, the
+  command isn't installed, it timed out or failed). When a part fails, the detector logs the reason as a warning and
+  uses a fallback. Under WSL2 that's the Linux source (<code>/proc/meminfo</code>, <code>lsblk</code>); on Windows,
+  the disks come from WMI. With no fallback left, the part is <em>unknown</em> ("Unknown CPU", 0 GB, no disks), and the
+  report is still written. So <code>GetMachineAsync</code> always returns a <code>Machine</code>, and a run is never failed for it.
+  Watch a detection:
+</p>
+<div class="panel">
+  <div class="controls">
+    <button id="si-go" class="primary">▶ GetMachineAsync</button>
+    <label for="si-platform">Machine:</label>
+    <select id="si-platform">
+      <option value="linux" selected>Linux (Ubuntu desktop)</option>
+      <option value="wsl2">WSL2 on a Windows laptop</option>
+      <option value="windows">Windows</option>
+    </select>
+    <label for="si-speed">Speed:</label>
+    <select id="si-speed">
+      <option value="1800" selected>slow</option>
+      <option value="900">normal</option>
+      <option value="300">fast</option>
+    </select>
+  </div>
+  <div class="controls" id="si-faults"></div>
+  <div class="si-head" aria-hidden="true"><span>gather: read or run</span><span>decide: pure</span><span>the part</span></div>
+  <div id="si-rows"></div>
+  <div class="flow si-end">
+    <span class="arrowtxt">↓ every part</span>
+    <span class="node station" id="si-info">Machine<small> always a description</small></span><span class="arrowtxt">→</span>
+    <span class="node station shell" id="si-orch">Orchestrator<small> TestReportContent.Build</small></span>
+  </div>
+  <div class="grid2">
+    <div>
+      <div class="hint">The report's <code>"system"</code>:</div>
+      <pre class="code" id="si-json" aria-live="polite"></pre>
+    </div>
+    <div>
+      <div class="hint">What happens (warnings as the log has them):</div>
+      <div id="si-log" class="log"></div>
+    </div>
+  </div>
+</div>
+
+<h3>The parsers</h3>
+<p>
+  Each parser takes the text a file or command gave and returns a value: the machine's part, or why the text doesn't
+  say. Numbers are read and written the same way in every culture: a German machine reads
+  <code>cpu MHz : 3686.400</code> as 3686.4 MHz and writes a disk size as <code>1.9T</code>. Text the machine reports
+  (the CPU's model, the distribution, a disk's name, the RAM's manufacturer) is cleaned where it enters, as the
+  service's name is (<code>ControlCharacters.Clean</code>): each run of control characters becomes a space and the
+  text is trimmed. So no value holds a line break: the comparison writes them into Markdown lines, one
+  <code>Line</code> each. Pick an output or paste your own; the result updates as you type:
+</p>
+<div class="panel">
+  <div class="controls">
+    <label for="mp-kind">Output of:</label>
+    <select id="mp-kind">
+      <option value="cpuinfo" selected>/proc/cpuinfo → ProcCpuinfo.Parse</option>
+      <option value="meminfo">/proc/meminfo → ProcMeminfo.Ram</option>
+      <option value="osrelease">/etc/os-release → OsRelease.DistroName</option>
+      <option value="version">/proc/version → WslKernel.Version</option>
+      <option value="lsblk">lsblk -dno NAME,SIZE,TYPE --bytes → Lsblk.Disks</option>
+      <option value="disks">Get-PhysicalDisk | ConvertTo-Json → PhysicalDisks.Parse</option>
+      <option value="memory">Win32_PhysicalMemory | ConvertTo-Json → PhysicalMemory.Parse</option>
+    </select>
+    <span id="mp-samples" class="controls" style="margin:0"></span>
+    <label class="hint" id="mp-runwsl-label"><input type="checkbox" id="mp-runwsl"> /run/WSL exists</label>
+  </div>
+  <div class="grid2">
+    <div>
+      <textarea id="mp-in" rows="12" spellcheck="false" aria-label="The output to parse"></textarea>
+    </div>
+    <div>
+      <div class="hint" id="mp-what"></div>
+      <div id="mp-out" class="result ok json"></div>
+    </div>
+  </div>
+</div>
+<p class="hint">
+  Which disks are listed: whole disks of at least 500 GB (GiB), so boot, recovery and USB drives are left out; on
+  Windows, not the virtual ones (a name with "Virtual"). The size is in "G" below 1000 GiB and in "T" from there, where
+  T is 1000 GiB, as the Python tester wrote it: a 2 TB disk is "1.9T".
+</p>
+<div class="note warn">
+  <strong>Edge cases the parsers handle.</strong> PowerShell prints a single object rather than an array when the
+  host has <em>one</em> disk or <em>one</em> memory module; both shapes are read. A module without a speed (as in a
+  virtual machine) and media and bus types printed as numbers are read too. A command that times out is stopped. In
+  <code>/etc/os-release</code>, the last value of a key counts, as in a shell. A disk's name from PowerShell loses its
+  trailing spaces, as WMI's does.
+</div>
+
+<!-- ============================================================ -->
+<h2>8. Files</h2>
 <p>The project root holds what consumers use: <code>SystemMonitor</code>, the data it returns and the events it reports.</p>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>SystemMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, runs the loop (read, <code>Sampler.Decide</code>, carry out), reads files and asks PowerShell, keeps the samples.</td></tr>
   <tr><td><code>Reading/PowerShellSession.cs</code></td><td><span class="pill shell">shell</span></td><td>One PowerShell process for the whole monitoring: started on the first read, asked one line per sample, stopped with the loop; restarted after a failure.</td></tr>
-  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSystemMonitoring()</code> and <code>AddSystemMonitoring(SamplingInterval)</code>: asks <code>PlatformDetection</code> where to read, registers <code>SystemMonitor</code>.</td></tr>
-  <tr><td><code>Platform/PlatformDetection.cs</code>, <code>DetectedPlatform.cs</code></td><td><span class="pill shell">shell</span> <span class="pill data">data</span></td><td>Runs once at registration: detects the container and WSL2, finds PowerShell, chooses the source.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSystemMonitoring()</code> and <code>AddSystemMonitoring(SamplingInterval)</code>: asks <code>PlatformDetection</code> where to read, registers <code>SystemMonitor</code> and the platform's <code>IMachineDetector</code>.</td></tr>
+  <tr><td><code>Platform/PlatformDetection.cs</code>, <code>DetectedPlatform.cs</code></td><td><span class="pill shell">shell</span> <span class="pill data">data</span></td><td>Runs once at registration: detects the container and the WSL version, finds PowerShell (through Infrastructure's <code>CommandRunner</code>), chooses the source.</td></tr>
   <tr><td><code>Sampling/Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table. <code>ToMetrics</code>: a sample from a reading.</td></tr>
   <tr><td><code>Sampling/CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings of the counters.</td></tr>
   <tr><td><code>Sampling/SamplerState.cs</code>, <code>Observation.cs</code>, <code>SamplerStep.cs</code>, <code>SamplerAction.cs</code></td><td><span class="pill data">data</span></td><td>The state machine's unions.</td></tr>
-  <tr><td><code>Reading/ProcStat.cs</code>, <code>ProcMeminfo.cs</code>, <code>WindowsQueries.cs</code></td><td><span class="pill pure">pure</span></td><td>The parsers (and the PowerShell script, with its timeout).</td></tr>
+  <tr><td><code>Reading/ProcStat.cs</code>, <code>ProcMeminfo.cs</code>, <code>WindowsQueries.cs</code></td><td><span class="pill pure">pure</span></td><td>The parsers (and the PowerShell script, with its timeout). <code>ProcMeminfo</code> also gives the machine's RAM.</td></tr>
   <tr><td><code>Reading/CpuCounters.cs</code>, <code>CpuReading.cs</code>, <code>MemoryUsage.cs</code></td><td><span class="pill data">data</span></td><td>The counters; counters or a load; memory in MB and percent.</td></tr>
-  <tr><td><code>Platform/SystemSource.cs</code>, <code>PlatformSignals.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>Where to read; what <code>/proc/version</code> and <code>/proc/1/cgroup</code> say.</td></tr>
+  <tr><td><code>Platform/SystemSource.cs</code>, <code>PlatformSignals.cs</code>, <code>WslKernel.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>Where to read; what <code>/proc/1/cgroup</code> says; WSL1 or WSL2 from <code>/proc/version</code> and <code>/run/WSL</code>.</td></tr>
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>SampleCount</code>, <code>SamplingInterval</code>. <code>CpuCount</code> comes from <code>PerformanceTester.Infrastructure</code>.</td></tr>
   <tr><td><code>SystemMetrics.cs</code>, <code>SystemMonitorProgress.cs</code></td><td><span class="pill data">data</span></td><td>One sample; the progress union.</td></tr>
+  <tr><td><code>IMachineDetector.cs</code></td><td><span class="pill shell">shell</span></td><td>The one interface: Linux and Windows each implement it. <code>GetMachineAsync</code> always returns a description.</td></tr>
+  <tr><td><code>Machine.cs</code>, <code>MachineCpu.cs</code>, <code>MachineRam.cs</code>, <code>MachineDisk.cs</code></td><td><span class="pill data">data</span></td><td>The machine: its operating system, CPU, RAM and disks.</td></tr>
+  <tr><td><code>Linux/LinuxMachineDetector.cs</code></td><td><span class="pill shell">shell</span></td><td>Reads <code>/etc/os-release</code>, <code>/proc/cpuinfo</code>, <code>/proc/meminfo</code>; runs <code>lsblk</code>, or PowerShell under WSL2; logs what falls back. Given the WSL version <code>PlatformDetection</code> found.</td></tr>
+  <tr><td><code>Linux/ProcCpuinfo.cs</code>, <code>OsRelease.cs</code>, <code>Lsblk.cs</code>, <code>TextLines.cs</code></td><td><span class="pill pure">pure</span></td><td>What each file or command's text says; splitting text into lines and <code>key: value</code> pairs.</td></tr>
+  <tr><td><code>Windows/WindowsMachineDetector.cs</code></td><td><span class="pill shell">shell</span></td><td>Asks WMI for the CPU and RAM, and PowerShell (or WMI) for the disks.</td></tr>
+  <tr><td><code>Windows/PhysicalDisks.cs</code>, <code>PhysicalMemory.cs</code>, <code>PowerShellJson.cs</code>, <code>PowerShell.cs</code>, <code>WmiHardware.cs</code></td><td><span class="pill pure">pure</span></td><td>The PowerShell queries and what their JSON says (one object or an array); what WMI's answers say.</td></tr>
+  <tr><td><code>Windows/PhysicalDisk.cs</code>, <code>MemoryModule.cs</code>, <code>WmiProcessor.cs</code>, <code>WmiMemoryModule.cs</code>, <code>WmiDiskDrive.cs</code></td><td><span class="pill data">data</span></td><td>A disk, a memory module or a processor as Windows describes it.</td></tr>
+  <tr><td><code>Hardware/DiskSize.cs</code>, <code>DiskType.cs</code>, <code>MemoryType.cs</code>, <code>Undetected.cs</code></td><td><span class="pill pure">pure</span></td><td>Which disks are listed and how their size is written; the disk and memory types; what an undetected part looks like.</td></tr>
 </table>
 </div>
-<p class="hint">The pure code has unit tests in <code>PerformanceTester.SystemMonitoring.Tests</code>; the shell is covered by the integration tests, which read the real system.</p>
+<p class="hint">The pure code has unit tests in <code>PerformanceTester.SystemMonitoring.Tests</code>, the machine's parsers with outputs copied from real machines; the shell is covered by the integration tests, which read the real system and detect the machine they run on.</p>
 
 </main>
 
@@ -608,6 +763,388 @@
   pick.addEventListener("change", () => { $("ps-text").value = EXAMPLES[+pick.value].text; renderParse(); });
   $("ps-text").addEventListener("input", renderParse);
   pick.dispatchEvent(new Event("change"));
+})();
+</script>
+<script>
+// Section 7: the machine detection and its parsers.
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Mirrors Math.Round(x, decimals) (banker's rounding), as the C# rounds.
+  function roundHalfEven(x, decimals) {
+    const m = 10 ** decimals;
+    const v = x * m;
+    const f = Math.floor(v);
+    const diff = v - f;
+    if (Math.abs(diff - 0.5) < 1e-9) { return (f % 2 === 0 ? f : f + 1) / m; }
+    return Math.round(v) / m;
+  }
+
+  // ---- 7. The machine: a detection, simulated ----
+  const SI_FAULTS = {
+    linux: [["osrelease", "/etc/os-release is missing"], ["cpuinfo", "/proc/cpuinfo can't be read"], ["lsblk", "lsblk isn't installed"]],
+    wsl2: [["powershell", "PowerShell can't be run from WSL"], ["lsblk", "lsblk isn't installed"]],
+    windows: [["powershell", "PowerShell can't be run"], ["wmi", "WMI doesn't answer"]],
+  };
+  const SI_REASONS = {
+    osrelease: "Couldn't read /etc/os-release: Could not find file '/etc/os-release'.",
+    cpuinfo: "Couldn't read /proc/cpuinfo: Access to the path '/proc/cpuinfo' is denied.",
+    lsblk: "lsblk couldn't be started: No such file or directory",
+    powershell: "powershell.exe couldn't be started: No such file or directory",
+    wmi: "WMI couldn't answer the query: Access denied",
+  };
+  const UNKNOWN_CPU = logical => ({ model: "Unknown CPU", logical_processors: logical, physical_processors: 1 });
+  const SI_SCENARIOS = {
+    linux: {
+      os: "Linux", os_version: "Unix 6.8.0.49",
+      rows: [
+        { key: "os_release", part: "distribution", attempts: [
+          { src: "read /etc/os-release", parser: "OsRelease.DistroName", fault: "osrelease", value: "Ubuntu 24.04.5 LTS" }],
+          otherwise: { value: "6.8.0.49", note: "no distribution name: the release is the kernel's version (not a warning)" } },
+        { key: "wsl_version", part: "WSL version", attempts: [
+          { src: "PlatformDetection: /proc/version, /run/WSL", parser: "WslKernel.Version", value: undefined }] },
+        { key: "cpu", part: "CPU", attempts: [
+          { src: "read /proc/cpuinfo", parser: "ProcCpuinfo.Parse", fault: "cpuinfo",
+            value: { model: "AMD Ryzen 9 7950X 16-Core Processor", logical_processors: 32, physical_processors: 1, speed_mhz: 4500 } }],
+          otherwise: { value: UNKNOWN_CPU(32) } },
+        { key: "ram", part: "RAM", attempts: [
+          { src: "read /proc/meminfo", parser: "ProcMeminfo.Ram", value: { total_gb: 62.45 } }],
+          otherwise: { value: { total_gb: 0 } } },
+        { key: "disks", part: "disks", attempts: [
+          { src: "run lsblk", parser: "Lsblk.Disks", fault: "lsblk",
+            value: [{ name: "sda", size: "3.7T", type: "SSD/HDD" }, { name: "nvme0n1", size: "1.9T", type: "NVMe SSD" }] }],
+          otherwise: { value: [] } },
+      ],
+    },
+    wsl2: {
+      os: "Linux", os_version: "Unix 6.6.87.2",
+      rows: [
+        { key: "os_release", part: "distribution", attempts: [
+          { src: "read /etc/os-release", parser: "OsRelease.DistroName", value: "Ubuntu 24.04.5 LTS" }] },
+        { key: "wsl_version", part: "WSL version", attempts: [
+          { src: "PlatformDetection: /proc/version, /run/WSL", parser: "WslKernel.Version", value: "WSL2" }] },
+        { key: "cpu", part: "CPU", attempts: [
+          { src: "read /proc/cpuinfo", parser: "ProcCpuinfo.Parse",
+            value: { model: "Intel(R) Core(TM) Ultra 7 255H", logical_processors: 16, physical_processors: 1, speed_mhz: 3686.4 } }] },
+        { key: "ram", part: "RAM", attempts: [
+          { src: "PowerShell: Win32_PhysicalMemory (the host's)", parser: "PhysicalMemory.Parse", fault: "powershell",
+            value: { total_gb: 32, speed: "6400 MHz", type: "DDR5", manufacturer: "Samsung" },
+            switching: "Couldn't read the Windows host's RAM, reading WSL's instead" },
+          { src: "read /proc/meminfo (WSL's)", parser: "ProcMeminfo.Ram", value: { total_gb: 15.31 } }],
+          otherwise: { value: { total_gb: 0 } } },
+        { key: "disks", part: "disks", attempts: [
+          { src: "PowerShell: Get-PhysicalDisk (the host's)", parser: "PhysicalDisks.Parse", fault: "powershell",
+            value: [{ name: "KINGSTON SNV2S1000G", size: "931.5G", type: "SSD (NVMe)", model: "KINGSTON SNV2S1000G" }],
+            switching: "Couldn't read the Windows host's disks, listing WSL's instead" },
+          { src: "run lsblk (WSL's disks)", parser: "Lsblk.Disks", fault: "lsblk",
+            value: [{ name: "sdc", size: "1.0T", type: "SSD/HDD" }, { name: "sdd", size: "1.0T", type: "SSD/HDD" }] }],
+          otherwise: { value: [] } },
+      ],
+    },
+    windows: {
+      os: "Windows", os_version: "Microsoft Windows NT 10.0.26100.0",
+      rows: [
+        { key: "os_release", part: "version", attempts: [
+          { src: "Environment.OSVersion", parser: "as it is", value: "10.0.26100.0" }] },
+        { key: "cpu", part: "CPU", attempts: [
+          { src: "WMI: Win32_Processor", parser: "WmiHardware.Cpu", fault: "wmi",
+            value: { model: "AMD Ryzen 9 7950X 16-Core Processor", logical_processors: 32, physical_processors: 16, speed_mhz: 4501 } }],
+          otherwise: { value: UNKNOWN_CPU(32) } },
+        { key: "ram", part: "RAM", attempts: [
+          { src: "WMI: Win32_PhysicalMemory", parser: "WmiHardware.Ram", fault: "wmi",
+            value: { total_gb: 64, speed: "6000 MHz", type: "DDR5", manufacturer: "G Skill Intl" } }],
+          otherwise: { value: { total_gb: 0 } } },
+        { key: "disks", part: "disks", attempts: [
+          { src: "PowerShell: Get-PhysicalDisk", parser: "PhysicalDisks.Parse", fault: "powershell",
+            value: [{ name: "Samsung SSD 990 PRO 2TB", size: "1.9T", type: "SSD (NVMe)", model: "Samsung SSD 990 PRO 2TB" },
+              { name: "WDC WD40EZAZ-00SF3B0", size: "3.7T", type: "HDD (SATA)", model: "WDC WD40EZAZ-00SF3B0" }],
+            switching: "Couldn't list the disks with PowerShell, asking WMI instead" },
+          { src: "WMI: Win32_DiskDrive", parser: "WmiHardware.Disks", fault: "wmi",
+            value: [{ name: "Samsung SSD 990 PRO 2TB", size: "1.9T", type: "HDD", model: "Samsung SSD 990 PRO 2TB" },
+              { name: "WDC WD40EZAZ-00SF3B0", size: "3.7T", type: "HDD", model: "WDC WD40EZAZ-00SF3B0" }] }],
+          otherwise: { value: [] } },
+      ],
+    },
+  };
+  function siShort(value) {
+    if (value === undefined) { return "none"; }
+    if (typeof value === "string") { return JSON.stringify(value); }
+    if (Array.isArray(value)) { return value.length === 0 ? "[] (no disk)" : value.map(d => `${d.name} ${d.size} ${d.type}`).join(", "); }
+    if ("model" in value) { return `${value.model}, ${value.logical_processors} logical`; }
+    return `${value.total_gb} GB${value.type ? " " + value.type : ""}`;
+  }
+  function siFaults() {
+    const checked = new Set();
+    document.querySelectorAll("#si-faults input:checked").forEach(input => checked.add(input.value));
+    return checked;
+  }
+  function siDrawFaults() {
+    const platform = $("si-platform").value;
+    $("si-faults").innerHTML = '<span class="hint">What goes wrong:</span>' + SI_FAULTS[platform].map(([key, label]) =>
+      `<label class="hint"><input type="checkbox" value="${key}"> ${esc(label)}</label>`).join("");
+  }
+  function siDrawRows() {
+    const scenario = SI_SCENARIOS[$("si-platform").value];
+    $("si-rows").innerHTML = scenario.rows.map((row, i) => {
+      const first = row.attempts[0];
+      return `<div class="si-row" id="si-row-${i}">` +
+        `<span class="node os" id="si-src-${i}"><b>${esc(row.part)}</b>${esc(first.src)}</span><span class="arrowtxt">→</span>` +
+        `<span class="node pure" id="si-par-${i}">${esc(first.parser)}<small> pure</small></span><span class="arrowtxt">→</span>` +
+        `<span class="node data val" id="si-val-${i}">…</span></div>`;
+    }).join("");
+    ["si-info", "si-orch"].forEach(id => $(id).classList.remove("ok", "active"));
+    $("si-json").textContent = "";
+    $("si-log").innerHTML = "";
+  }
+  function siLog(text, cls) {
+    const line = document.createElement("div");
+    line.className = cls || "";
+    line.textContent = text;
+    $("si-log").appendChild(line);
+    $("si-log").scrollTop = $("si-log").scrollHeight;
+  }
+  function siJson(scenario, parts) {
+    const system = { os: scenario.os };
+    if ("os_release" in parts) { system.os_release = parts.os_release; }
+    system.os_version = scenario.os_version;
+    if (parts.wsl_version !== undefined) { system.wsl_version = parts.wsl_version; }
+    ["cpu", "ram", "disks"].forEach(key => { if (key in parts) { system[key] = parts[key]; } });
+    return JSON.stringify(system, null, 2);
+  }
+  let detecting = false;
+  $("si-go").addEventListener("click", async () => {
+    if (detecting) { return; }
+    detecting = true;
+    $("si-go").disabled = true;
+    $("si-platform").disabled = true;
+    const step = reduceMotion ? 0 : Number($("si-speed").value);
+    const scenario = SI_SCENARIOS[$("si-platform").value];
+    const faults = siFaults();
+    const parts = {};
+    siDrawRows();
+    siLog("First call: the detection starts; later calls get the same Task.", "ev");
+    for (const [i, row] of scenario.rows.entries()) {
+      const src = $(`si-src-${i}`), par = $(`si-par-${i}`), val = $(`si-val-${i}`);
+      let value;
+      let found = false;
+      for (const [a, attempt] of row.attempts.entries()) {
+        src.innerHTML = `<b>${esc(row.part)}</b>${esc(attempt.src)}`;
+        par.innerHTML = `${esc(attempt.parser)}<small> pure</small>`;
+        src.classList.remove("bad", "ok", "off");
+        par.classList.remove("off", "ok");
+        src.classList.add("active");
+        await sleep(step / 2);
+        src.classList.remove("active");
+        if (attempt.fault && faults.has(attempt.fault)) {
+          src.classList.add("bad");
+          par.classList.add("off");
+          const reason = SI_REASONS[attempt.fault];
+          siLog(`Failure("${reason}")`, "bad");
+          if (a < row.attempts.length - 1) { siLog(`warn: ${attempt.switching}: ${reason}`, "bad"); }
+          await sleep(step / 2);
+          continue;
+        }
+        src.classList.add("ok");
+        par.classList.add("active");
+        siLog(`${attempt.src}: Success(text) → ${attempt.parser}`, "pure");
+        await sleep(step / 2);
+        par.classList.remove("active");
+        par.classList.add("ok");
+        value = attempt.value;
+        found = true;
+        break;
+      }
+      if (!found) {
+        value = row.otherwise.value;
+        val.classList.add("warn");
+        if (row.otherwise.note) {
+          siLog(row.otherwise.note, "muted");
+        } else {
+          const lastFault = row.attempts[row.attempts.length - 1].fault;
+          siLog(`warn: Couldn't detect the machine's ${row.part}, the report leaves it unknown: ${SI_REASONS[lastFault]}`, "bad");
+        }
+      }
+      parts[row.key] = value;
+      val.textContent = siShort(value);
+      $("si-json").textContent = siJson(scenario, parts);
+      await sleep(step / 2);
+    }
+    $("si-info").classList.add("ok");
+    await sleep(step / 2);
+    $("si-orch").classList.add("ok");
+    siLog("Machine returned: the report is written whatever was unknown.", "ev");
+    detecting = false;
+    $("si-go").disabled = false;
+    $("si-platform").disabled = false;
+  });
+  $("si-platform").addEventListener("change", () => { siDrawFaults(); siDrawRows(); });
+  siDrawFaults();
+  siDrawRows();
+
+  // ---- 7. The parsers, mirrored from Linux/, Windows/ and Reading/ProcMeminfo ----
+  const linesOf = text => text.split(/\r\n|\r|\n/);
+  const clean = text => text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").trim();
+  const pairsOf = (text, sep) => linesOf(text).map(line => {
+    const at = line.indexOf(sep);
+    return at < 0 ? null : [line.slice(0, at).trim(), line.slice(at + 1)];
+  }).filter(Boolean);
+  const isInteger = text => /^\s*[+-]?\d+\s*$/.test(text);
+  const GIB = 1024 * 1024 * 1024;
+  const isListed = bytes => bytes / GIB >= 500;
+  function formatSize(bytes) {
+    const gb = bytes / GIB;
+    return gb >= 1000 ? `${(gb / 1000).toFixed(1)}T` : `${gb.toFixed(1)}G`;
+  }
+  function typeFromName(name) {
+    if (name.startsWith("nvme")) { return "NVMe SSD"; }
+    if (name.startsWith("sd")) { return "SSD/HDD"; }
+    return name.startsWith("hd") ? "HDD" : "Unknown";
+  }
+  function typeFromMediaAndBus(media, bus) {
+    const base = { SSD: "SSD", HDD: "HDD", SCM: "SCM" }[media.toUpperCase()] || "Unknown";
+    if (base === "Unknown") { return base; }
+    const upper = bus.toUpperCase();
+    if (upper.includes("NVME")) { return `${base} (NVMe)`; }
+    return upper.includes("SATA") ? `${base} (SATA)` : base;
+  }
+  const MEMORY_TYPES = { 20: "DDR", 21: "DDR2", 24: "DDR3", 26: "DDR4", 34: "DDR5" };
+  const fail = reason => ({ fail: reason });
+  const parsers = {
+    cpuinfo(text, logical) {
+      const pairs = pairsOf(text, ":");
+      const model = clean((pairs.find(([k]) => k === "model name") || [null, "Unknown CPU"])[1]);
+      const speeds = pairs.filter(([k]) => k === "cpu MHz").map(([, v]) => v.trim()).filter(v => v !== "" && Number.isFinite(Number(v)));
+      const packages = new Set(pairs.filter(([k]) => k === "physical id").map(([, v]) => v.trim())).size;
+      const cpu = { model, logical_processors: logical, physical_processors: Math.max(packages, 1) };
+      if (speeds.length) { cpu.speed_mhz = Number(speeds[0]); }
+      return cpu;
+    },
+    meminfo(text) {
+      const line = linesOf(text).find(l => l.startsWith("MemTotal:"));
+      if (line === undefined) { return fail("/proc/meminfo has no MemTotal line"); }
+      const total = line.slice("MemTotal:".length).trim().replaceAll(" kB", "").trim();
+      if (!isInteger(total)) { return fail(`/proc/meminfo's MemTotal is '${total}', not a number of kB`); }
+      return { total_gb: roundHalfEven(Number(total) / 1024 / 1024, 2) };
+    },
+    osrelease(text) {
+      const values = {};
+      pairsOf(text, "=").forEach(([k, v]) => { values[k] = clean(v.replace(/^"+|"+$/g, "")); });
+      const pretty = values.PRETTY_NAME || "", name = values.NAME || "", version = values.VERSION_ID || "";
+      if (pretty) { return pretty; }
+      if (name && version) { return `${name} ${version}`; }
+      return "NAME" in values ? values.NAME : fail("none: the release falls back to the kernel's version");
+    },
+    version(text, runWsl) {
+      const kernel = text.toLowerCase();
+      if (!kernel.includes("microsoft") && !kernel.includes("wsl")) { return fail("none: not WSL"); }
+      return kernel.includes("wsl2") || runWsl ? "WSL2" : "WSL1";
+    },
+    lsblk(text) {
+      return linesOf(text).map(line => line.split(" ").filter(Boolean))
+        .filter(f => f.length >= 3 && f[2] === "disk")
+        .map(f => ({ name: f[0], bytes: isInteger(f[1]) ? Number(f[1]) : 0 }))
+        .filter(d => isListed(d.bytes))
+        .map(d => ({ name: d.name, size: formatSize(d.bytes), type: typeFromName(d.name) }));
+    },
+    disks(text) {
+      const objects = powerShellObjects(text, "disk");
+      if (objects.fail) { return objects; }
+      const MEDIA = { 3: "HDD", 4: "SSD", 5: "SCM" }, BUS = { 11: "SATA", 17: "NVMe" };
+      return objects.map(o => {
+        const media = jsonText(o.MediaType), bus = jsonText(o.BusType);
+        return { name: clean(jsonText(o.FriendlyName)), bytes: jsonNumber(o.Size), media: MEDIA[media] || media, bus: BUS[bus] || bus };
+      }).filter(d => isListed(d.bytes) && !/virtual/i.test(d.name)).map(d => {
+        const disk = { name: d.name || "Unknown Disk", size: formatSize(d.bytes), type: typeFromMediaAndBus(d.media, d.bus) };
+        if (d.name) { disk.model = d.name; }
+        return disk;
+      });
+    },
+    memory(text) {
+      const objects = powerShellObjects(text, "memory module");
+      if (objects.fail) { return objects; }
+      const first = objects[0];
+      const ram = { total_gb: roundHalfEven(objects.reduce((sum, o) => sum + jsonNumber(o.Capacity), 0) / GIB, 2) };
+      if (jsonNumber(first.Speed) > 0) { ram.speed = `${jsonNumber(first.Speed)} MHz`; }
+      const type = MEMORY_TYPES[jsonNumber(first.SMBIOSMemoryType)];
+      if (type) { ram.type = type; }
+      if (typeof first.Manufacturer === "string" || typeof first.Manufacturer === "number") { ram.manufacturer = clean(String(first.Manufacturer)); }
+      return ram;
+    },
+  };
+  function powerShellObjects(text, what) {
+    let root;
+    try { root = JSON.parse(text); } catch (e) { return fail(`The query didn't print JSON: '${text.trim()}'`); }
+    const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
+    const objects = Array.isArray(root) ? root.filter(isObject) : isObject(root) ? [root] : [];
+    return objects.length ? objects : fail(`The query printed no ${what}: '${text.trim()}'`);
+  }
+  const jsonText = v => typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
+  const jsonNumber = v => typeof v === "number" && Number.isInteger(v) ? v : 0;
+  const PS_SAMPLES = {
+    cpuinfo: { "WSL2 laptop": "processor\t: 0\nvendor_id\t: GenuineIntel\nmodel name\t: Intel(R) Core(TM) Ultra 7 255H\ncpu MHz\t\t: 3686.400\nphysical id\t: 0\ncore id\t\t: 0\n\nprocessor\t: 1\nmodel name\t: Intel(R) Core(TM) Ultra 7 255H\ncpu MHz\t\t: 3686.400\nphysical id\t: 0\n",
+      "two sockets": "processor\t: 0\nmodel name\t: Intel(R) Xeon(R) Gold 6248 CPU @ 2.50GHz\ncpu MHz\t\t: 1000.112\nphysical id\t: 0\n\nprocessor\t: 1\nmodel name\t: Intel(R) Xeon(R) Gold 6248 CPU @ 2.50GHz\ncpu MHz\t\t: 2501.000\nphysical id\t: 1\n",
+      "Raspberry Pi": "processor\t: 0\nBogoMIPS\t: 108.00\nFeatures\t: fp asimd evtstrm crc32 cpuid\nCPU implementer\t: 0x41\nCPU part\t: 0xd08\n" },
+    meminfo: { "16 GB": "MemTotal:       16054000 kB\nMemFree:        12000000 kB\nMemAvailable:   14000000 kB\n",
+      "no MemTotal": "MemFree:        12000000 kB\n" },
+    osrelease: { Ubuntu: 'PRETTY_NAME="Ubuntu 24.04.5 LTS"\nNAME="Ubuntu"\nVERSION_ID="24.04"\nID=ubuntu\n',
+      Fedora: 'NAME="Fedora Linux"\nVERSION_ID=41\nID=fedora\n',
+      "key twice": 'NAME="Rocky Linux"\nPRETTY_NAME="Rocky Linux 9.4 (Blue Onyx)"\nPRETTY_NAME="Rocky Linux 9.4"\n' },
+    version: { WSL2: "Linux version 6.6.87.2-microsoft-standard-WSL2 (root@439a258ad544) (gcc (GCC) 11.2.0) #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025",
+      WSL1: "Linux version 4.4.0-19041-Microsoft (Microsoft@Microsoft.com) (gcc version 5.4.0 (GCC) ) #3996-Microsoft",
+      Ubuntu: "Linux version 6.8.0-49-generic (buildd@lcy02-amd64-103) #49-Ubuntu SMP PREEMPT_DYNAMIC Mon Nov  4 02:06:24 UTC 2024" },
+    lsblk: { desktop: "loop0            4096 loop\nsda     4000787030016 disk\nsr0        1073741312 rom\nnvme0n1 2000398934016 disk\nnvme1n1  512110190592 disk\nhdb      640135028736 disk\n",
+      WSL2: "sda    406835200 disk\nsdb   2147483648 disk\nsdc 1099511627776 disk\nsdd 1099511627776 disk\n" },
+    disks: { desktop: '[\n  { "FriendlyName": "Samsung SSD 990 PRO 2TB", "Size": 2000398934016, "MediaType": "SSD", "BusType": "NVMe" },\n  { "FriendlyName": "WDC WD40EZAZ-00SF3B0", "Size": 4000787030016, "MediaType": "HDD", "BusType": "SATA" },\n  { "FriendlyName": "Msft Virtual Disk", "Size": 1099511627776, "MediaType": "Unspecified", "BusType": "File Backed Virtual" },\n  { "FriendlyName": "SanDisk Ultra", "Size": 128043712512, "MediaType": "Unspecified", "BusType": "USB" }\n]',
+      "one disk": '{\n  "FriendlyName": "KINGSTON SNV2S1000G",\n  "Size": 1000204886016,\n  "MediaType": "SSD",\n  "BusType": "NVMe"\n}',
+      "types as numbers": '[ { "FriendlyName": "Samsung SSD 870 EVO 1TB", "Size": 1000204886016, "MediaType": 4, "BusType": 11 } ]' },
+    memory: { "two modules": '[\n  { "Capacity": 17179869184, "Speed": 5200, "SMBIOSMemoryType": 34, "Manufacturer": "G Skill Intl " },\n  { "Capacity": 17179869184, "Speed": 5200, "SMBIOSMemoryType": 34, "Manufacturer": "G Skill Intl " }\n]',
+      "one module": '{ "Capacity": 17179869184, "Speed": 6400, "SMBIOSMemoryType": 26, "Manufacturer": "Samsung" }',
+      "virtual machine": '[ { "Capacity": 8589934592, "Speed": null, "SMBIOSMemoryType": 0, "Manufacturer": null } ]' },
+  };
+  const PS_WHAT = {
+    cpuinfo: "ProcCpuinfo.Parse(text, 16): the logical processors are the runtime's, 16 here.",
+    meminfo: "ProcMeminfo.Ram(text): a Result.",
+    osrelease: "OsRelease.DistroName(text): an Option.",
+    version: "WslKernel.Version(text, runWslExists): an Option.",
+    lsblk: "Lsblk.Disks(output): the disks, possibly none.",
+    disks: "PhysicalDisks.Parse(output): a Result.",
+    memory: "PhysicalMemory.Parse(output): a Result.",
+  };
+  function psParse() {
+    const kind = $("mp-kind").value;
+    const result = parsers[kind]($("mp-in").value, kind === "cpuinfo" ? 16 : $("mp-runwsl").checked);
+    const out = $("mp-out");
+    const none = result && result.fail && result.fail.startsWith("none");
+    if (result && result.fail) {
+      out.className = "result fail json";
+      out.textContent = none ? `None (${result.fail.slice(6)})` : `Failure("${result.fail}")`;
+      return;
+    }
+    out.className = "result ok json";
+    const json = JSON.stringify(result, null, 2);
+    out.textContent = ["osrelease", "version"].includes(kind) ? `Some(${json})` : ["meminfo", "disks", "memory"].includes(kind) ? `Success(${json})` : json;
+  }
+  function psPick(kind, sample) {
+    $("mp-in").value = PS_SAMPLES[kind][sample];
+    $("mp-samples").querySelectorAll("button").forEach(b => b.classList.toggle("filebtn", true));
+    $("mp-samples").querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.textContent === sample));
+    psParse();
+  }
+  function psKind() {
+    const kind = $("mp-kind").value;
+    $("mp-what").textContent = PS_WHAT[kind];
+    $("mp-runwsl-label").style.display = kind === "version" ? "" : "none";
+    $("mp-samples").innerHTML = Object.keys(PS_SAMPLES[kind]).map(name => `<button type="button">${esc(name)}</button>`).join("");
+    $("mp-samples").querySelectorAll("button").forEach(button => button.addEventListener("click", () => psPick(kind, button.textContent)));
+    psPick(kind, Object.keys(PS_SAMPLES[kind])[0]);
+  }
+  $("mp-kind").addEventListener("change", psKind);
+  $("mp-in").addEventListener("input", psParse);
+  $("mp-runwsl").addEventListener("change", psParse);
+  psKind();
 })();
 </script>
 <script>

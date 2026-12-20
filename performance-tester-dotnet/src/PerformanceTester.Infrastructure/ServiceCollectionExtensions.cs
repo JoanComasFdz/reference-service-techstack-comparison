@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Commands;
 using PerformanceTester.Infrastructure.ProcessFinding;
 using PerformanceTester.Infrastructure.Queues;
 using PerformanceTester.Infrastructure.ValueObjects;
@@ -14,8 +16,8 @@ namespace PerformanceTester.Infrastructure;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers <see cref="ServiceDiscovery"/>, <see cref="DatabaseCleaner"/> and <see cref="QueueCleaner"/> as
-    /// singletons.
+    /// Registers <see cref="ServiceDiscovery"/>, <see cref="DatabaseCleaner"/>, <see cref="QueueCleaner"/> and the
+    /// <see cref="CommandRunner"/> they share with the slices as singletons.
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <param name="postgresConnectionString">PostgreSQL connection string to the server.</param>
@@ -42,10 +44,12 @@ public static class ServiceCollectionExtensions
             success => success.Value,
             failure => throw new ArgumentException(failure.Error, nameof(rabbitMqConnectionString)));
 
+        services.TryAddSingleton<CommandRunner>();
         services.AddSingleton(sp =>
         {
+            var commands = sp.GetRequiredService<CommandRunner>();
             var logger = sp.GetRequiredService<ILogger<ServiceDiscovery>>();
-            return new ServiceDiscovery(platform, logger);
+            return new ServiceDiscovery(platform, commands, logger);
         });
         services.AddSingleton(sp =>
         {

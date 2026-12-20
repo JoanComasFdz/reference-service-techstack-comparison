@@ -20,16 +20,18 @@ public sealed class TestReportContentTests
 {
     private static readonly DateTime Start = new(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
 
-    private static readonly CpuInfo Cpu = new() { Model = "Test CPU", LogicalProcessors = 8, PhysicalProcessors = 4 };
-    private static readonly RamInfo Ram = new() { TotalGb = 16 };
-    private static readonly SystemInfo Machine = new()
+    private static readonly MachineCpu Cpu = new() { Model = "Test CPU", LogicalProcessors = 8, PhysicalProcessors = 4, SpeedMhz = 3686.4 };
+    private static readonly MachineRam Ram = new() { TotalGb = 16, Speed = "5200 MHz", Type = "DDR5", Manufacturer = "Samsung" };
+    private static readonly MachineDisk Disk = new() { Name = "Samsung SSD 990 PRO 2TB", Size = "1.9T", Type = "SSD (NVMe)", Model = "Samsung SSD 990 PRO 2TB" };
+    private static readonly Machine Machine = new()
     {
         Os = "Linux",
-        OsRelease = "6.18",
-        OsVersion = "#1",
+        OsRelease = "Ubuntu 24.04.5 LTS",
+        OsVersion = "Unix 6.6.87.2",
+        WslVersion = "WSL2",
         Cpu = Cpu,
         Ram = Ram,
-        Disks = [],
+        Disks = [Disk],
     };
 
     private static TestConfiguration Config()
@@ -106,6 +108,29 @@ public sealed class TestReportContentTests
     {
         var percentage = TestReportContent.Percentage(part, total);
         Assert.Equal(expected, percentage);
+    }
+
+    [Fact]
+    public void Build_ShouldDescribeTheMachineItWasGiven()
+    {
+        var completed = new ApiLoadTestOutcome.Completed();
+        var run = Run(completed, totalRequests: 9000, failedRequests: 0);
+        var cpu = new CpuInfo { Model = "Test CPU", LogicalProcessors = 8, PhysicalProcessors = 4, SpeedMhz = 3686.4 };
+        var ram = new RamInfo { TotalGb = 16, Speed = "5200 MHz", Type = "DDR5", Manufacturer = "Samsung" };
+        var disk = new DiskInfo { Name = "Samsung SSD 990 PRO 2TB", Size = "1.9T", Type = "SSD (NVMe)", Model = "Samsung SSD 990 PRO 2TB" };
+        var expected = new SystemInfo
+        {
+            Os = "Linux",
+            OsRelease = "Ubuntu 24.04.5 LTS",
+            OsVersion = "Unix 6.6.87.2",
+            WslVersion = "WSL2",
+            Cpu = cpu,
+            Ram = ram,
+            Disks = [disk],
+        };
+
+        var report = Build(run, [], []);
+        Assert.Equivalent(expected, report.System, strict: true);
     }
 
     [Fact]
