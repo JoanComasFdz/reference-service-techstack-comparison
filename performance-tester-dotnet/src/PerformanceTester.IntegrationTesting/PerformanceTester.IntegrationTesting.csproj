@@ -23,7 +23,6 @@
     Integration tests of the slices use public APIs only (docs/testing.md).
   -->
   <ItemGroup>
-    <InternalsVisibleTo Include="PerformanceTester.IntegrationTesting.Tests" />
   </ItemGroup>
 
 </Project>

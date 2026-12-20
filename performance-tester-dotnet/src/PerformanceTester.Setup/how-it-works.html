@@ -365,13 +365,16 @@ odd"name</textarea>
 <h2>4. Purging the queues</h2>
 <p>
   <code>ClearAllAsync()</code> uses the RabbitMQ Management HTTP API: list the vhost's queues, then purge them all in
-  parallel. <code>AddSetup</code> works out where the API is, once, from the AMQP connection string, with the
+  parallel. <code>AddSetup</code> works out where the API is, once, from the AMQP connection string and the
+  management port it is given (the CLI's <code>PERFTEST_RABBITMQ_MANAGEMENT_PORT</code>, 15672 by default), with the
   pure <code>ManagementApi.Parse</code>:
 </p>
 <div class="panel">
   <div class="controls">
     <label for="mq-pick">Example:</label>
     <select id="mq-pick"></select>
+    <label for="mq-port">Management port:</label>
+    <input type="number" id="mq-port" min="1" max="65535" value="15672">
   </div>
   <input type="text" id="mq-input" aria-label="AMQP connection string" spellcheck="false">
   <div id="mq-out"></div>
@@ -437,7 +440,7 @@ odd"name</textarea>
   <tr><td><code>Queues/PurgeSummary.cs</code>, <code>QueuePurge.cs</code>, <code>QueueInfo.cs</code></td><td><span class="pill pure">pure</span> <span class="pill data">data</span></td><td>The result of purging every queue; one queue's outcome; a queue as the API lists it.</td></tr>
   <tr><td><code>Polling/Retry.cs</code></td><td><span class="pill shell">shell</span></td><td>The retry loop: <code>UntilSuccessAsync</code> and <code>AttemptsWithin</code>.</td></tr>
   <tr><td><code>ValueObjects/PostgresConnectionString.cs</code></td><td><span class="pill data">data</span></td><td>An Npgsql connection string, shown with its password masked. Here, not in Infrastructure, because only Setup connects to PostgreSQL.</td></tr>
-  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSetup(…)</code>: takes both connection strings already parsed, detects the platform, registers the three classes and <code>CommandRunner</code>.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSetup(…)</code>: takes both connection strings and the Management API port already parsed, detects the platform, registers the three classes and <code>CommandRunner</code>.</td></tr>
 </table>
 </div>
 <p>From Infrastructure, the shared kernel: <code>CommandRunner</code> (runs a short command with a time limit; <code>ServiceDiscovery</code> runs its queries through it) and the value objects (<code>Port</code>, <code>ProcessId</code>, <code>DatabaseName</code>, <code>RabbitMqConnectionString</code> and the rest).</p>
@@ -482,21 +485,18 @@ odd"name</textarea>
   }
   const quoteIdentifier = name => `"${name.replace(/"/g, '""')}"`;
   const truncateFor = tables => tables.length === 0 ? null : `TRUNCATE TABLE ${tables.map(quoteIdentifier).join(", ")} CASCADE`;
-  const inferManagementPort = amqpPort => amqpPort === 5672 ? 15672 : (amqpPort >= 20000 && amqpPort < 30000 ? amqpPort + 1 : 15672);
-  function parseManagementApi(value) {
+  function parseManagementApi(value, port) {
     let uri;
     try { uri = new URL(value.trim()); } catch { return { ok: false, error: "RabbitMQ connection string must be an absolute URI" }; }
     if (!uri.username || !uri.password) {
       return { ok: false, error: "RabbitMQ connection string must include a user and a password (amqp://user:password@host)" };
     }
-    const amqpPort = uri.port ? +uri.port : -1;
-    const port = inferManagementPort(amqpPort);
     const path = decodeURIComponent(uri.pathname);
     const vhost = path === "" || path === "/" ? "/" : path.replace(/^\/+/, "");
     const base = `http://${uri.hostname}:${port}/api`;
     const enc = encodeURIComponent(vhost);
     return {
-      ok: true, base, user: decodeURIComponent(uri.username), vhost, amqpPort, port,
+      ok: true, base, user: decodeURIComponent(uri.username), vhost, port,
       queues: `${base}/queues/${enc}`, purge: `${base}/queues/${enc}/{queue}/contents`,
       shown: `${base} (vhost '${vhost}', user '${decodeURIComponent(uri.username)}')`,
     };
@@ -660,14 +660,13 @@ odd"name</textarea>
   const mqPick = $("mq-pick");
   CONNECTIONS.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; mqPick.appendChild(o); });
   function renderManagementApi() {
-    const api = parseManagementApi($("mq-input").value);
+    const api = parseManagementApi($("mq-input").value, +$("mq-port").value);
     if (!api.ok) {
       $("mq-out").innerHTML = result("throw", `Failure("${esc(api.error)}") <span class="hint">— AddSetup throws ArgumentException</span>`);
       return;
     }
-    const rule = api.amqpPort === 5672 ? "standard: 5672 → 15672" : api.amqpPort >= 20000 && api.amqpPort < 30000 ? `test containers: ${api.amqpPort} + 1` : "unknown layout: try 15672";
     $("mq-out").innerHTML = `<div class="kv">
-      <b>Management port</b><span><code>${api.port}</code> <span class="hint">(${rule})</span></span>
+      <b>Management port</b><span><code>${api.port}</code> <span class="hint">(as given, whatever the AMQP port)</span></span>
       <b>Vhost</b><span><code>${esc(api.vhost)}</code></span>
       <b>User</b><span><code>${esc(api.user)}</code> <span class="hint">(unescaped)</span></span>
       <b>List queues</b><span><code>GET ${esc(api.queues)}</code></span>
@@ -677,6 +676,7 @@ odd"name</textarea>
   }
   mqPick.addEventListener("change", () => { $("mq-input").value = mqPick.value; renderManagementApi(); });
   $("mq-input").addEventListener("input", renderManagementApi);
+  $("mq-port").addEventListener("input", renderManagementApi);
   $("mq-input").value = CONNECTIONS[0];
   renderManagementApi();
 

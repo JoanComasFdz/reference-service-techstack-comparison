@@ -14,6 +14,7 @@ public sealed class AppConfigurationTests
         var configuration = AppConfiguration.Parse(values).OrThrow();
         Assert.Equal("Host=localhost;Port=5432;Database=postgres;Username=admin;Password=admin", configuration.PostgresConnectionString.Value);
         Assert.Equal("amqp://admin:admin@localhost:5672", configuration.RabbitMqConnectionString.Value);
+        Assert.Equal(15672, configuration.RabbitMqManagementPort.Value);
         Assert.Equal("performancetest-rabbitmq", configuration.RabbitMqContainerName.Value);
         Assert.Equal("performancetest-postgres", configuration.PostgresContainerName.Value);
     }
@@ -30,12 +31,14 @@ public sealed class AppConfigurationTests
             ["RABBITMQ_USER"] = "user@site",
             ["RABBITMQ_PASSWORD"] = "p:ss/word",
             ["RABBITMQ_VHOST"] = "test vhost",
+            ["RABBITMQ_MANAGEMENT_PORT"] = "25672",
             ["RABBITMQ_CONTAINER"] = "my-rabbit",
         };
 
         var configuration = AppConfiguration.Parse(values).OrThrow();
         Assert.Equal("Host=db;Port=6543;Database=metrics;Username=admin;Password=admin", configuration.PostgresConnectionString.Value);
         Assert.Equal("amqp://user%40site:p%3Ass%2Fword@broker:5672/test%20vhost", configuration.RabbitMqConnectionString.Value);
+        Assert.Equal(25672, configuration.RabbitMqManagementPort.Value);
         Assert.Equal("my-rabbit", configuration.RabbitMqContainerName.Value);
     }
 

@@ -12,7 +12,7 @@ Runs a performance test against one service: it composes every other slice into 
 ## Usage
 
 ```csharp
-builder.Services.AddOrchestration(postgresConnectionString, rabbitMqConnectionString, rabbitMqContainerName, postgresContainerName); // all value objects
+builder.Services.AddOrchestration(postgresConnectionString, rabbitMqConnectionString, rabbitMqManagementPort, rabbitMqContainerName, postgresContainerName); // all value objects
 var host = builder.Build();                       // not started: the run starts it, and stops it in Teardown, so one host runs one test
 
 var orchestrator = host.Services.GetRequiredService<Orchestrator>();

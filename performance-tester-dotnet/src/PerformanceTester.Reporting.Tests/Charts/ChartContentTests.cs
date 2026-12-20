@@ -63,6 +63,23 @@ public sealed class ChartContentTests
     }
 
     [Fact]
+    public void Build_ShouldDrawCpuOnTheLeftAndRamOnTheRightOfEveryResourcePanel()
+    {
+        var report = Reports.Rounded();
+        YAxis[] expectedAxes = [YAxis.Left, YAxis.Right];
+
+        var chart = ChartContent.Build(report, Config);
+        var resourcePanels = chart.Panels.Skip(1).ToList();
+        Assert.Equal(4, resourcePanels.Count);
+        Assert.All(resourcePanels, panel =>
+        {
+            Assert.IsType<Option<AxisLabel>.Some>(panel.Right);
+            var axes = panel.Series.Select(series => series.Axis);
+            Assert.Equal(expectedAxes, axes);
+        });
+    }
+
+    [Fact]
     public void Build_WhenASeriesHasNoSample_ShouldLeaveItOutButKeepThePanel()
     {
         var report = Reports.WithSamples() with { ApiThroughputSamples = [], RabbitMqResourceSamples = [] };

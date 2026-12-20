@@ -23,9 +23,9 @@ public class ContainerSystem : System
     /// </summary>
     /// <param name="postgresConnectionString">PostgreSQL connection string</param>
     /// <param name="rabbitMqConnectionString">RabbitMQ AMQP connection string</param>
-    /// <param name="rabbitMqManagementPort">Optional RabbitMQ Management API port</param>
+    /// <param name="rabbitMqManagementPort">RabbitMQ Management API port</param>
     /// <param name="output">Optional test output helper for logging</param>
-    internal Task InitializeAsync(string postgresConnectionString, string rabbitMqConnectionString, int? rabbitMqManagementPort = null, ITestOutputHelper? output = null)
+    internal Task InitializeAsync(string postgresConnectionString, string rabbitMqConnectionString, int rabbitMqManagementPort, ITestOutputHelper? output = null)
     {
         PostgreSQL = new PostgreSQL(postgresConnectionString);
         RabbitMQ = new RabbitMQ(rabbitMqConnectionString, rabbitMqManagementPort);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -6,8 +7,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace PerformanceTester.Analyzers.Arguments;
 
 /// <summary>
-/// Pure: operators, casts, <c>??</c>, <c>?:</c> and <c>is</c> over calls. Text for people is allowed whatever it
-/// calls: an interpolated string, and <c>+</c> joining strings or interpolations.
+/// Pure: operators, casts, <c>??</c>, <c>?:</c>, <c>is</c>, <c>switch</c> expressions, <c>with</c> and
+/// <c>checked</c>/<c>unchecked</c>, and what they compute from. Text for people is allowed whatever it calls: an
+/// interpolated string, and <c>+</c> joining strings or interpolations.
 /// </summary>
 internal static class Operators
 {
@@ -17,7 +19,10 @@ internal static class Operators
             or PostfixUnaryExpressionSyntax
             or CastExpressionSyntax
             or ConditionalExpressionSyntax
-            or IsPatternExpressionSyntax;
+            or IsPatternExpressionSyntax
+            or SwitchExpressionSyntax
+            or WithExpressionSyntax
+            or CheckedExpressionSyntax;
 
     /// <summary>
     /// True when a call (other than <c>nameof</c> or a <c>TimeSpan</c> literal) sits under the operator, looking through
@@ -25,23 +30,27 @@ internal static class Operators
     /// </summary>
     public static bool HaveCallBeneath(ExpressionSyntax expression)
     {
+        var operands = Operands(expression);
+        return operands.Any(operand => IsCallOrReadFromCall(operand));
+    }
+
+    /// <summary>
+    /// What the operator computes from: its operands, and theirs while they are operators or parentheses, down to the
+    /// first that is neither (<c>a ?? new P(1)</c> gives <c>a</c> and <c>new P(1)</c>). Text for people gives none:
+    /// it is allowed whatever it holds. A <c>switch</c> expression gives its value, its arms and their <c>when</c>
+    /// conditions; a <c>with</c> its source and the values it assigns.
+    /// </summary>
+    public static IEnumerable<ExpressionSyntax> Operands(ExpressionSyntax expression)
+    {
         if (IsText(expression))
         {
-            return false;
+            return [];
         }
 
-        return expression switch
-        {
-            ParenthesizedExpressionSyntax parenthesized => HaveCallBeneath(parenthesized.Expression),
-            BinaryExpressionSyntax binary => HaveCallBeneath(binary.Left) || HaveCallBeneath(binary.Right),
-            PrefixUnaryExpressionSyntax prefix => HaveCallBeneath(prefix.Operand),
-            PostfixUnaryExpressionSyntax postfix => HaveCallBeneath(postfix.Operand),
-            CastExpressionSyntax cast => HaveCallBeneath(cast.Expression),
-            ConditionalExpressionSyntax conditional => HaveCallBeneath(conditional.Condition) || HaveCallBeneath(conditional.WhenTrue) || HaveCallBeneath(conditional.WhenFalse),
-            IsPatternExpressionSyntax isPattern => HaveCallBeneath(isPattern.Expression),
-            AwaitExpressionSyntax awaited => HaveCallBeneath(awaited.Expression),
-            _ => IsCallOrReadFromCall(expression),
-        };
+        var children = Children(expression);
+        return children is null
+            ? [expression]
+            : children.SelectMany(child => Operands(child));
     }
 
     /// <summary>
@@ -75,6 +84,30 @@ internal static class Operators
             || operand.IsKind(SyntaxKind.StringLiteralExpression)
             || operand.IsKind(SyntaxKind.Utf8StringLiteralExpression));
     }
+
+    /// <summary>The operands of an operator or of parentheses; null for anything else, which is an operand itself.</summary>
+    private static IEnumerable<ExpressionSyntax>? Children(ExpressionSyntax expression) =>
+        expression switch
+        {
+            ParenthesizedExpressionSyntax parenthesized => [parenthesized.Expression],
+            BinaryExpressionSyntax binary => [binary.Left, binary.Right],
+            PrefixUnaryExpressionSyntax prefix => [prefix.Operand],
+            PostfixUnaryExpressionSyntax postfix => [postfix.Operand],
+            CastExpressionSyntax cast => [cast.Expression],
+            ConditionalExpressionSyntax conditional => [conditional.Condition, conditional.WhenTrue, conditional.WhenFalse],
+            IsPatternExpressionSyntax isPattern => [isPattern.Expression],
+            AwaitExpressionSyntax awaited => [awaited.Expression],
+            CheckedExpressionSyntax checkedExpression => [checkedExpression.Expression],
+            SwitchExpressionSyntax switchExpression => [switchExpression.GoverningExpression, .. switchExpression.Arms.SelectMany(arm => ArmParts(arm))],
+            WithExpressionSyntax with => [with.Expression, .. with.Initializer.Expressions.Select(assignment => AssignedValue(assignment))],
+            _ => null,
+        };
+
+    private static IEnumerable<ExpressionSyntax> ArmParts(SwitchExpressionArmSyntax arm) =>
+        arm.WhenClause is { } when ? [when.Condition, arm.Expression] : [arm.Expression];
+
+    private static ExpressionSyntax AssignedValue(ExpressionSyntax initializer) =>
+        initializer is AssignmentExpressionSyntax assignment ? assignment.Right : initializer;
 
     private static bool IsCallOrReadFromCall(ExpressionSyntax expression)
     {

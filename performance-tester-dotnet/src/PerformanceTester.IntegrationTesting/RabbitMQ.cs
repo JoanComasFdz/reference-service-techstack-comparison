@@ -8,8 +8,8 @@ namespace PerformanceTester.IntegrationTesting;
 /// Represents the RabbitMQ message broker part of the system.
 /// </summary>
 /// <param name="ConnectionString">AMQP connection string (e.g., amqp://user:pass@host:port)</param>
-/// <param name="ManagementPort">Management API port (default: 15672 for standard, 20002 for testcontainers)</param>
-public class RabbitMQ(string ConnectionString, int? ManagementPort = null) : IDisposable
+/// <param name="ManagementPort">Management API port, on the connection string's host (20002 for the test containers).</param>
+public class RabbitMQ(string ConnectionString, int ManagementPort) : IDisposable
 {
     private HttpClient? _httpClient;
 
@@ -23,12 +23,9 @@ public class RabbitMQ(string ConnectionString, int? ManagementPort = null) : IDi
     public string ConnectionString { get; } = ConnectionString;
 
     /// <summary>
-    /// The HTTP Management API port.
-    /// If not specified, it will be inferred from the AMQP port:
-    /// - Standard RabbitMQ (port 5672) -> Management API on 15672
-    /// - Testcontainers (port 20001) -> Management API on 20002
+    /// The HTTP Management API port, on the connection string's host.
     /// </summary>
-    public int? ManagementPort { get; } = ManagementPort;
+    public int ManagementPort { get; } = ManagementPort;
 
     /// <summary>
     /// Creates a queue and publishes the specified number of test messages to it.
@@ -337,17 +334,7 @@ public class RabbitMQ(string ConnectionString, int? ManagementPort = null) : IDi
         var uri = new Uri(ConnectionString);
         var host = uri.Host;
 
-        var managementPort = ManagementPort;
-        if (!managementPort.HasValue)
-        {
-            managementPort = uri.Port switch
-            {
-                5672 => 15672,   // Standard RabbitMQ
-                20001 => 20002,  // Testcontainers
-                _ => 15672       // Default
-            };
-        }
-        return $"http://{host}:{managementPort}";
+        return $"http://{host}:{ManagementPort}";
     }
 
     #endregion

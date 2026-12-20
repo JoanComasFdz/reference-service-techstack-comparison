@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -74,8 +75,9 @@ internal static class ArgumentShapes
         };
 
     /// <summary>
-    /// Looks through parentheses, <c>!</c> and <c>await</c>, so <c>(Foo())</c> and <c>await FooAsync()</c> are a call's
-    /// result like <c>Foo()</c>.
+    /// Looks through parentheses, <c>!</c>, <c>await</c> and <c>checked</c>/<c>unchecked</c>, so <c>(Foo())</c>,
+    /// <c>await FooAsync()</c> and <c>checked(Foo())</c> are a call's result like <c>Foo()</c>. A query expression is
+    /// a chain of calls written another way.
     /// </summary>
     private static ArgumentShape ClassifyExpression(ExpressionSyntax expression) =>
         expression switch
@@ -83,6 +85,7 @@ internal static class ArgumentShapes
             ParenthesizedExpressionSyntax parenthesized => ClassifyExpression(parenthesized.Expression),
             PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression } suppressed => ClassifyExpression(suppressed.Operand),
             AwaitExpressionSyntax awaited => ClassifyExpression(awaited.Expression),
+            CheckedExpressionSyntax checkedExpression => ClassifyExpression(checkedExpression.Expression),
             InvocationExpressionSyntax invocation => ClassifyCall(invocation),
             MemberAccessExpressionSyntax or ElementAccessExpressionSyntax or ConditionalAccessExpressionSyntax => ClassifyRead(expression),
             BaseObjectCreationExpressionSyntax or AnonymousObjectCreationExpressionSyntax => ArgumentShape.ObjectCreation,
@@ -90,10 +93,34 @@ internal static class ArgumentShapes
             ArrayCreationExpressionSyntax { Initializer: null } => ArgumentShape.Collection,
             ArrayCreationExpressionSyntax array when array.Initializer.Expressions.Count > 0 => ArgumentShape.Collection,
             ImplicitArrayCreationExpressionSyntax => ArgumentShape.Collection,
+            QueryExpressionSyntax => ArgumentShape.Chain,
             _ when Operators.IsText(expression) => ArgumentShape.Allowed,
-            _ when Operators.IsOperator(expression) && Operators.HaveCallBeneath(expression) => ArgumentShape.CallUnderOperator,
+            _ when Operators.IsOperator(expression) => ClassifyOperator(expression),
             _ => ArgumentShape.Allowed,
         };
+
+    /// <summary>
+    /// An operator over a call (or a query) is <see cref="ArgumentShape.CallUnderOperator"/>; otherwise one over a
+    /// construction or a collection (<c>x &gt; 0 ? new P(1) : new P(2)</c>, <c>o ?? []</c> with elements) is that construction's shape.
+    /// </summary>
+    private static ArgumentShape ClassifyOperator(ExpressionSyntax expression)
+    {
+        if (Operators.HaveCallBeneath(expression))
+        {
+            return ArgumentShape.CallUnderOperator;
+        }
+
+        var operands = Operators.Operands(expression);
+        var shapes = operands.Select(operand => ClassifyExpression(operand)).ToList();
+        if (shapes.Contains(ArgumentShape.Chain))
+        {
+            // A query expression under the operator: calls, written as a query.
+            return ArgumentShape.CallUnderOperator;
+        }
+
+        var built = shapes.Where(shape => shape is ArgumentShape.ObjectCreation or ArgumentShape.Collection);
+        return built.DefaultIfEmpty(ArgumentShape.Allowed).First();
+    }
 
     private static ArgumentShape ClassifyCall(InvocationExpressionSyntax invocation)
     {

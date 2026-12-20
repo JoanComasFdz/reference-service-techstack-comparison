@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using PerformanceTester.Reporting.Files;
 
-namespace PerformanceTester.Reporting.IntegrationTests.Files;
+namespace PerformanceTester.Reporting.Tests.Files;
 
 public class Iso8601DateTimeConverterTests
 {

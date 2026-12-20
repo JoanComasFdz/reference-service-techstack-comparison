@@ -74,6 +74,7 @@ public abstract class BaseE2E(ITestOutputHelper output) : ContainerIntegrationTe
             [new EnvironmentVariable.RabbitMqUser().ToShownText()] = Uri.UnescapeDataString(rabbitMqUser[0]),
             [new EnvironmentVariable.RabbitMqPassword().ToShownText()] = Uri.UnescapeDataString(rabbitMqUser[1]),
             [new EnvironmentVariable.RabbitMqVhost().ToShownText()] = Uri.UnescapeDataString(rabbitMqVhost),
+            [new EnvironmentVariable.RabbitMqManagementPort().ToShownText()] = System.RabbitMQ.ManagementPort.ToString(),
             [new EnvironmentVariable.RabbitMqContainer().ToShownText()] = new Container.TheTestRabbitMq().ToShownText(),
             [new EnvironmentVariable.PostgresContainer().ToShownText()] = new Container.TheTestPostgres().ToShownText()
         };

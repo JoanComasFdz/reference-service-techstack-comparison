@@ -435,6 +435,227 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_ConstructionsUnderConditionalOperator_Reports()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(int value)
+                {
+                    Calls.Use({|#0:value > 0 ? new ProcessId(1) : new ProcessId(2)|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, ObjectCreation);
+    }
+
+    [Fact]
+    public async Task Analyze_ConstructionUnderCoalesce_Reports()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(ProcessId? id)
+                {
+                    Calls.Use({|#0:id ?? new ProcessId(1)|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, ObjectCreation);
+    }
+
+    [Fact]
+    public async Task Analyze_CollectionUnderCoalesce_Reports()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(IReadOnlyList<int>? items)
+                {
+                    Calls.UseList({|#0:items ?? [1, 2]|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, Collection);
+    }
+
+    [Fact]
+    public async Task Analyze_OperatorOverSimpleValues_Allows()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(ProcessId? id, ProcessId fallback, IReadOnlyList<int>? items)
+                {
+                    Calls.Use(id ?? fallback);
+                    Calls.UseList(items ?? []);
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_SwitchExpressionWhoseArmCalls_Reports()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(int value)
+                {
+                    Calls.Use({|#0:value switch
+                    {
+                        0 => Calls.Next(),
+                        _ => value,
+                    }|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallUnderOperator);
+    }
+
+    [Fact]
+    public async Task Analyze_SwitchExpressionWhoseWhenClauseCalls_Reports()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(int value)
+                {
+                    Calls.Use({|#0:value switch
+                    {
+                        _ when value > Calls.Next() => 1,
+                        _ => 0,
+                    }|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallUnderOperator);
+    }
+
+    [Fact]
+    public async Task Analyze_SwitchExpressionOverSimpleValues_Allows()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(int value, int other)
+                {
+                    Calls.Use(value switch
+                    {
+                        0 => other,
+                        _ => value,
+                    });
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_WithExpressionThatCalls_Reports()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(ServiceName name)
+                {
+                    Calls.Use({|#0:name with { Value = name.Value.Trim() }|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallUnderOperator);
+    }
+
+    [Fact]
+    public async Task Analyze_WithExpressionOverSimpleValues_Allows()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(ServiceName name, string value)
+                {
+                    Calls.Use(name with { Value = value });
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.AllowsAsync(code);
+    }
+
+    [Fact]
+    public async Task Analyze_CheckedCallUnderOperator_Reports()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(int value)
+                {
+                    Calls.Use({|#0:checked(Calls.Next() + 1)|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallUnderOperator);
+    }
+
+    [Fact]
+    public async Task Analyze_CheckedCall_ReportsTheCall()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(int value)
+                {
+                    Calls.Use({|#0:checked(Calls.Next())|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallResult);
+    }
+
+    [Fact]
+    public async Task Analyze_QueryExpression_Reports()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(IReadOnlyList<int> items)
+                {
+                    Calls.Use({|#0:from item in items where item > 0 select item|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, Chain);
+    }
+
+    [Fact]
+    public async Task Analyze_QueryExpressionUnderOperator_Reports()
+    {
+        const string code = """
+            public static class Simple
+            {
+                public static void Run(IReadOnlyList<int>? items)
+                {
+                    Calls.Use({|#0:items ?? from item in new[] { 1 } select item|});
+                }
+            }
+            """;
+
+        await ArgumentsVerifier.ReportsAsync(code, CallUnderOperator);
+    }
+
+    [Fact]
     public async Task Analyze_ConditionWithCallsOutsideAssert_Reports()
     {
         const string code = """

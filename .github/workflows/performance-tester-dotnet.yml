@@ -3,7 +3,8 @@
 # and the CLI's end-to-end scenarios (the real CLI, k6 included).
 #
 # Only what a change can affect is built: .github/scripts/select-dotnet-projects.py reads the changed files and
-#   - skips everything when no build input changed (docs only, or folders this workflow doesn't build),
+#   - skips everything when nothing under the tester changed (folders this workflow doesn't build),
+#   - runs only Architecture.Tests when only the tester's documents changed (every source file they name must exist),
 #   - builds and tests only the changed projects and the projects that depend on them,
 #   - builds everything when a shared input changed (this workflow, global.json, .editorconfig, the solution).
 # The job itself always runs, so the required build-and-test check always reports.
@@ -100,13 +101,23 @@ jobs:
         env:
           SOLUTION: ${{ steps.select.outputs.solution }}
 
+      # Test assemblies run in parallel, so the end-to-end scenarios, which measure CPU and throughput, run alone in
+      # the next step. With no matching test, the E2E assembly starts nothing here.
       - name: Test
         if: steps.select.outputs.mode != 'skip'
         env:
           SOLUTION: ${{ steps.select.outputs.solution }}
         run: >-
           dotnet test "$SOLUTION" --no-build --configuration Release
+          --filter "FullyQualifiedName!~PerformanceTester.Cli.E2E."
           --logger "trx;LogFilePrefix=results"
+          --results-directory ${{ github.workspace }}/test-results
+
+      - name: Test end to end
+        if: ${{ !cancelled() && steps.select.outputs.e2e == 'true' }}
+        run: >-
+          dotnet test PerformanceTester.Cli.E2E/PerformanceTester.Cli.E2E.csproj --no-build --configuration Release
+          --logger "trx;LogFilePrefix=e2e"
           --results-directory ${{ github.workspace }}/test-results
 
       - name: Upload test results
