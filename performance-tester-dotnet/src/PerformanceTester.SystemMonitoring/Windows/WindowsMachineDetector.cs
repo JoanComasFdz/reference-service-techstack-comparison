@@ -81,9 +81,7 @@ internal sealed class WindowsMachineDetector : IMachineDetector
     }
 
     private T OrUndetected<T>(Result<T, string> detected, string part, T undetected) =>
-        detected.Match(
-            success => success.Value,
-            failure => LogUndetected(part, failure.Error, undetected));
+        detected.ValueOr(error => LogUndetected(part, error, undetected));
 
     private T LogUndetected<T>(string part, string reason, T undetected)
     {

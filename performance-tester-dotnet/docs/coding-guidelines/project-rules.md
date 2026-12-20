@@ -53,7 +53,7 @@ The baseline says absence is `T?`. This project keeps `Option<T>` from `Performa
 
 ## Results
 
-- **`Result<TSuccess, TFailure>` comes from `PerformanceTester.Functional`,** a Dunet union. Consume it with `Match` or the combinators; add a missing combinator to `PerformanceTester.Functional` rather than checking `IsSuccess` or `IsFailure`.
+- **`Result<TSuccess, TFailure>` comes from `PerformanceTester.Functional`,** a Dunet union. Consume it with `Match` or the combinators (`ValueOr`, `OrThrow`, `MapError`, `Ensure`, the LINQ railway); `IsSuccess`, `SuccessValue` and the like are internal to `Functional`. Add a missing combinator to `PerformanceTester.Functional` rather than checking `IsSuccess` or `IsFailure`.
 - **Use `using static` to shorten construction** in a file that produces `Result`s:
 
   ```csharp
@@ -168,7 +168,7 @@ Code reads top to bottom. An argument that builds or computes something has to b
 - **Pure code gets unit tests:** values in, values out, no fakes.
 - **Shell code gets integration tests** against real PostgreSQL and RabbitMQ (Testcontainers). How they are built: [testing.md](../testing.md).
 - **Tests observe a slice's progress through `ProgressRecorder<T>`** (in `PerformanceTester.IntegrationTesting`, folder `Progress/`). Pass `recorder.Report` as the progress callback, then `await recorder.WaitUntilAsync(condition)`. No hand-written locks or `TaskCompletionSource` waiters in tests: the recorder's channel hands reports from the slice's threads to the test.
-- **A test that checks the output doesn't depend on the machine's culture runs the code with `Cultures.Under`** (`PerformanceTester.Testing`, shared by the unit-test projects), for example `Cultures.Under(Cultures.German, () => Durations.Format(duration))`. No copy per test project, and no hand-written `try`/`finally` around `CultureInfo.CurrentCulture`.
+- **A test that checks the output doesn't depend on the machine's culture runs the code with `Cultures.Under`** (`PerformanceTester.Testing`, shared by the unit-test projects), for example `Cultures.Under(Cultures.German, () => DurationText.Format(duration))`. No copy per test project, and no hand-written `try`/`finally` around `CultureInfo.CurrentCulture`.
 - **Wait conditions are pure functions over what was received,** kept in a static class of queries in the test project (for example `ProcessMonitorProgressQueries.CountSamples(received) >= 5`). Assertions on progress use the same queries.
 
 ## Documentation

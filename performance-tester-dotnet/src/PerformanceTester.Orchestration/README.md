@@ -53,7 +53,7 @@ Each phase hands its output to the next, and the first failure ends the run with
 | `Events/` | `PublishWhileTracking`: publishes while tracking waits for the events, stops the tracking when publishing fails, and never returns with the tracking still running. Used by the warmup and the event test. |
 | `Progress/` | `RunProgress` (pure: the slices' progress into the run's, throttled) and `EventProgressStep`. |
 | `Results/` | `TestReportContent` (pure: the run and the samples into the report). |
-| `ValueObjects/` | `DurationText` (`<number><unit>`, unit `s`, `m` or `h`), `InactivityTimeout` (on the base `DurationValue`), `WarmupEventsCount` and `WarmupApiCallsCount`. The API test's settings are ApiLoadTesting's own `LoadDuration`, `VirtualUsers`, `ConsecutiveFailureLimit` and `TargetUrl`, so the CLI checks them with the load tester's rules before anything runs. |
+| `ValueObjects/` | `DurationText` (`<number><unit>`, unit `s`, `m` or `h`: `Parse` reads it, `Format` writes it for the console and the report), `InactivityTimeout` (on the base `DurationValue`), `WarmupEventsCount` and `WarmupApiCallsCount`. The API test's settings are ApiLoadTesting's own `LoadDuration`, `VirtualUsers`, `ConsecutiveFailureLimit` and `TargetUrl`, so the CLI checks them with the load tester's rules before anything runs. |
 
 The pure code is unit-tested in `PerformanceTester.Orchestration.Tests`. Integration tests (`PerformanceTester.Orchestration.IntegrationTests`) run whole tests against a configurable fake service, with RabbitMQ and PostgreSQL in Testcontainers.
 

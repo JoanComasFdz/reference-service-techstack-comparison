@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.EventConsuming.ValueObjects;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.EventConsuming;
@@ -25,9 +26,8 @@ public static class ServiceCollectionExtensions
         string queueName = EventConsumer.DefaultQueueName)
     {
         // The host can't run without a valid queue name, so an invalid one fails the registration.
-        var queue = QueueName.Parse(queueName).Match(
-            success => success.Value,
-            failure => throw new ArgumentException(failure.Error, nameof(queueName)));
+        var queue = QueueName.Parse(queueName)
+            .ValueOr(error => throw new ArgumentException(error, nameof(queueName)));
         services.AddSingleton(sp =>
         {
             var logger = sp.GetRequiredService<ILogger<EventConsumer>>();

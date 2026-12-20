@@ -61,6 +61,6 @@ After 10 failed attempts in a row it gives up and reports `Failed`. The count st
 | `ServiceCollectionExtensions.cs` | `AddDockerMonitoring(rabbitMq, postgres)`. |
 | `Monitoring/` | The connection state machine. `ContainerMonitor.cs` is the shell for one container: observe what the state calls for, call `ConnectionDecider.Decide`, carry out the actions it returns. `ConnectionDecider` and `ReconnectPolicy` are pure (`Decide` holds the loop's whole decision table). `ConnectionState`, `MonitorStep` and `MonitorAction` are its unions; `Resolution`, `ConnectAttempt`, `StreamRead` and `ReconnectWait` are the observations, one per state. |
 | `Stats/` | Docker access. `DockerStatsClient` wraps the Docker client and the container-ID cache; `DockerStats` (pure) turns a Docker push into `DockerMetrics`. |
-| `ValueObjects/` | `ContainerId`, `RabbitMqContainerName`, `PostgresContainerName`, `SampleCount`, `AttemptCount`. `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`, shared with other slices. |
+| `ValueObjects/` | `ContainerId`, `RabbitMqContainerName`, `PostgresContainerName`, `AttemptCount`. `SampleCount`, `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`, shared with other slices. |
 
 The pure functions are unit-tested in `PerformanceTester.DockerMonitoring.Tests`. Integration tests (`PerformanceTester.DockerMonitoring.IntegrationTests`) monitor the Testcontainers RabbitMQ and PostgreSQL containers.

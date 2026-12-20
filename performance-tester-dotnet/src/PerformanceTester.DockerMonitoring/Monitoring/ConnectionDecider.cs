@@ -166,7 +166,7 @@ internal static class ConnectionDecider
         ReconnectWait.Elapsed elapsed,
         NonEmptyString containerName)
     {
-        var containerId = elapsed.ContainerId.Match(found => found.Value, notFound => state.ContainerId);
+        var containerId = elapsed.ContainerId.ValueOr(state.ContainerId);
         var backoff = ReconnectPolicy.NextBackoff(state.Backoff, elapsed.Jitter);
         var connecting = new ConnectionState.Connecting(containerId, state.Failures, backoff, state.Samples);
         var progress = new DockerMonitorProgress.Connecting(containerName, state.Failures);

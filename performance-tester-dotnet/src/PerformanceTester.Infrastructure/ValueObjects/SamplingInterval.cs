@@ -1,9 +1,9 @@
 using PerformanceTester.Functional;
 
-namespace PerformanceTester.ProcessMonitoring.ValueObjects;
+namespace PerformanceTester.Infrastructure.ValueObjects;
 
 /// <summary>
-/// The time between two samples. Always positive.
+/// The time between two samples of a monitor (process or system). Always positive.
 /// </summary>
 public sealed record SamplingInterval
 {

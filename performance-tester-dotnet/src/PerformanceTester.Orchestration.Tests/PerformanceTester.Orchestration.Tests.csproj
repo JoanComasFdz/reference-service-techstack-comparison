@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PerformanceTester.Orchestration\PerformanceTester.Orchestration.csproj" />
+    <ProjectReference Include="..\PerformanceTester.Testing\PerformanceTester.Testing.csproj" />
   </ItemGroup>
 
 </Project>

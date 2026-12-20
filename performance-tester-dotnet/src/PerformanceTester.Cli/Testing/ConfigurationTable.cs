@@ -1,6 +1,7 @@
 using System.Globalization;
 using PerformanceTester.Cli.Screen;
 using PerformanceTester.Orchestration;
+using PerformanceTester.Orchestration.ValueObjects;
 
 namespace PerformanceTester.Cli.Testing;
 
@@ -14,13 +15,13 @@ internal static class ConfigurationTable
     {
         var invariant = CultureInfo.InvariantCulture;
         var events = config.EventCount.Value.ToString("N0", invariant);
-        var apiDuration = Durations.Format(config.ApiDuration.Value);
+        var apiDuration = DurationText.Format(config.ApiDuration.Value);
         var apiWorkers = config.ApiWorkers.Value.ToString(invariant);
         var port = config.ServicePort.Value.ToString(invariant);
         var warmupEvents = config.WarmupEventCount.Value.ToString("N0", invariant);
         var warmupApiCalls = config.WarmupApiCallCount.Value.ToString("N0", invariant);
         var warmupMode = config.WarmupMode is WarmupMode.Fixed ? "Fixed (runs to its limits)" : "Until steady (counts are limits)";
-        var inactivityTimeout = Durations.Format(config.InactivityTimeout.Value);
+        var inactivityTimeout = DurationText.Format(config.InactivityTimeout.Value);
         return
         [
             ConsoleLines.Row("Events", events),

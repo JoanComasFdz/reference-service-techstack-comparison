@@ -2,6 +2,7 @@ using JoanComasFdz.AssertingThat;
 using PerformanceTester.Functional;
 using PerformanceTester.Reporting;
 using Xunit;
+using Xunit.Sdk;
 
 namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 
@@ -17,9 +18,7 @@ public static class TestRunAssertions
         this AssertingThat<Task<Result<TestReport, TestRunError>>> assertingThat)
     {
         var result = await assertingThat.InstanceToAssert;
-        var failureMessage = result.IsFailure ? result.FailureError.Message : string.Empty;
-        Assert.True(result.IsSuccess, $"Expected the run to succeed, but it failed: {failureMessage}");
-        return result.SuccessValue;
+        return result.ValueOr(error => throw new XunitException($"Expected the run to succeed, but it failed: {error.Message}"));
     }
 
     /// <summary>
@@ -30,9 +29,11 @@ public static class TestRunAssertions
         TestPhase expectedPhase)
     {
         var result = await assertingThat.InstanceToAssert;
-        Assert.True(result.IsFailure, $"Expected the run to fail in {expectedPhase}, but it succeeded");
-        Assert.Equal(expectedPhase, result.FailureError.Phase);
-        return result.FailureError;
+        var error = result.Match(
+            success => throw new XunitException($"Expected the run to fail in {expectedPhase}, but it succeeded"),
+            failure => failure.Error);
+        Assert.Equal(expectedPhase, error.Phase);
+        return error;
     }
 
     /// <summary>
@@ -42,8 +43,9 @@ public static class TestRunAssertions
         this AssertingThat<Task<Result<TestReport, TestRunError>>> assertingThat)
     {
         var result = await assertingThat.InstanceToAssert;
-        Assert.True(result.IsFailure, "Expected the run to fail, but it succeeded");
-        return result.FailureError;
+        return result.Match(
+            success => throw new XunitException("Expected the run to fail, but it succeeded"),
+            failure => failure.Error);
     }
 
     /// <summary>

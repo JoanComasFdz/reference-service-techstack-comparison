@@ -107,8 +107,8 @@ internal static class TestOptions
         WarmupOptions warmup,
         ContainerOptions containers)
     {
-        var rabbitMqContainer = containers.RabbitMq.Match(some => some.Value, none => app.RabbitMqContainerName);
-        var postgresContainer = containers.Postgres.Match(some => some.Value, none => app.PostgresContainerName);
+        var rabbitMqContainer = containers.RabbitMq.ValueOr(app.RabbitMqContainerName);
+        var postgresContainer = containers.Postgres.ValueOr(app.PostgresContainerName);
         var warmupMode = warmup.Fixed ? WarmupMode.Fixed : WarmupMode.UntilSteady;
         var test = new TestConfiguration(
             service.Events,

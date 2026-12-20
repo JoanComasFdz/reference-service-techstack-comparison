@@ -142,7 +142,7 @@ public sealed class ProcessMonitor : BackgroundService
 
         var commandLine = ReadCommandLine(request.ProcessId);
         // A process name made only of control characters is cleaned to nothing: the service is then "unknown".
-        var operatingSystemName = ServiceName.Parse(process.ProcessName).Match(parsed => parsed.Value, _ => ServiceName.Unknown);
+        var operatingSystemName = ServiceName.Parse(process.ProcessName).ValueOr(_ => ServiceName.Unknown);
         // The operating system never reports fewer than one processor.
         var cpuCount = CpuCount.Parse(Environment.ProcessorCount).OrThrow();
         var processName = ServiceName.FromCommandLine(operatingSystemName, commandLine);
@@ -225,7 +225,7 @@ public sealed class ProcessMonitor : BackgroundService
     private static async Task<bool> WaitForTickAsync(PeriodicTimer timer, CancellationToken stoppingToken)
     {
         var tick = await timer.WaitForNextTickAsync(stoppingToken).AsTask().AwaitAsOptionAsync();
-        return tick.Match(some => some.Value, none => false);
+        return tick.ValueOr(false);
     }
 
     /// <summary>

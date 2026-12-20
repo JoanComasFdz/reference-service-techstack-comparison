@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Infrastructure.Commands;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.SystemMonitoring.Linux;
 using PerformanceTester.SystemMonitoring.Platform;
 using PerformanceTester.SystemMonitoring.ValueObjects;

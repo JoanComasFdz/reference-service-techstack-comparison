@@ -41,9 +41,8 @@ public static class ServiceCollectionExtensions
         Option<Port> managementPort = rabbitMqManagementPort is { } port
             ? new Option<Port>.Some(port)
             : new Option<Port>.None();
-        var managementApi = ManagementApi.Parse(rabbitMqConnectionString, managementPort).Match(
-            success => success.Value,
-            failure => throw new ArgumentException(failure.Error, nameof(rabbitMqConnectionString)));
+        var managementApi = ManagementApi.Parse(rabbitMqConnectionString, managementPort)
+            .ValueOr(error => throw new ArgumentException(error, nameof(rabbitMqConnectionString)));
 
         services.TryAddSingleton<CommandRunner>();
         services.AddSingleton(sp =>

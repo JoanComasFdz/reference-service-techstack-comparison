@@ -65,15 +65,18 @@ public partial record Result<TSuccess, TFailure>
     /// <summary>Represents a failed outcome containing an <see cref="Failure.Error"/>.</summary>
     partial record Failure(TFailure Error);
 
+    // Unsafe casts, so not public: callers use Match, the LINQ railway or a combinator (ValueOr, OrThrow, MapError, ...).
+    // Validation reads SuccessValue after checking every input; Functional.Tests asserts with them.
+
     /// <summary>Returns true if this is a successful outcome.</summary>
-    public bool IsSuccess => this is Success;
+    internal bool IsSuccess => this is Success;
 
     /// <summary>Returns true if this is a failed outcome.</summary>
-    public bool IsFailure => this is Failure;
+    internal bool IsFailure => this is Failure;
 
     /// <summary>Gets the success value. Throws <see cref="InvalidCastException"/> if this is a Failure.</summary>
-    public TSuccess SuccessValue => ((Success)this).Value;
+    internal TSuccess SuccessValue => ((Success)this).Value;
 
     /// <summary>Gets the failure error. Throws <see cref="InvalidCastException"/> if this is a Success.</summary>
-    public TFailure FailureError => ((Failure)this).Error;
+    internal TFailure FailureError => ((Failure)this).Error;
 }

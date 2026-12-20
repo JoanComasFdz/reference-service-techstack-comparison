@@ -61,7 +61,7 @@ internal static class WmiHardware
 
     private static MachineCpu Cpu(WmiProcessor processor, int logicalProcessors)
     {
-        var model = processor.Name.Match(some => some.Value, none => Undetected.CpuModel);
+        var model = processor.Name.ValueOr(Undetected.CpuModel);
         var cores = processor.NumberOfCores.Match(some => Whole(some.Value, 1), none => 1);
         var speed = processor.MaxClockSpeed.Match(some => Whole(some.Value, 0), none => 0);
         return new MachineCpu
@@ -79,7 +79,7 @@ internal static class WmiHardware
     private static MachineDisk ToDiskInfo(WmiDiskDrive drive)
     {
         var model = drive.Model.Match<string?>(some => ControlCharacters.Clean(some.Value), none => null);
-        var mediaType = drive.MediaType.Match(some => some.Value, none => string.Empty);
+        var mediaType = drive.MediaType.ValueOr(string.Empty);
         return new MachineDisk
         {
             Name = model ?? "Unknown Disk",
