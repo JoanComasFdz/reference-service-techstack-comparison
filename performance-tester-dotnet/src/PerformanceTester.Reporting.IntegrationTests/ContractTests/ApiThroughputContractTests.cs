@@ -126,9 +126,9 @@ public sealed class ApiThroughputContractTests : IntegrationTest
             AssertFieldNotExists(summary, "total_count");
 
             // --- SUMMARY CALCULATIONS ---
-            // Avg: (794 + 774 + 892 + 822 + 856) / 5 = 827.6
+            // Avg: the calls over the time after the first sample, (4138 - 794) / 4 s = 836.0
             var avg = summary.GetProperty("avg_calls_per_second").GetDouble();
-            Assert.True(Math.Abs(avg - 827.6) < 0.1, $"Avg should be ~827.6 but was {avg}");
+            Assert.True(Math.Abs(avg - 836.0) < 0.1, $"Avg should be ~836.0 but was {avg}");
 
             // Peak: max(794, 774, 892, 822, 856) = 892.0
             AssertNumericValue(summary, "peak_calls_per_second", 892.0, 2);

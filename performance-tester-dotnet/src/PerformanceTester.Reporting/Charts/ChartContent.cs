@@ -77,7 +77,7 @@ internal static class ChartContent
             return [];
         }
 
-        var summary = SampleStatistics.CalculateThroughputSummary(samples, sample => sample.Rate, sample => sample.CumulativeCount);
+        var summary = SampleStatistics.CalculateThroughputSummary(samples);
         var legend = Legends.Throughput(title, summary);
         var times = samples.Select(sample => sample.Timestamp.ToOADate()).ToArray();
         var rates = samples.Select(sample => sample.Rate).ToArray();

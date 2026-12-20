@@ -18,7 +18,7 @@ public sealed class HighlightsTests
             "## Performance Highlights",
             "",
             "- **Fastest Event Processing:** rust - 900.00 events/s",
-            "- **Fastest API Throughput:** go - 110.00 calls/s",
+            "- **Fastest API Throughput:** go - 120.00 calls/s",
             "- **Lowest Average CPU Usage:** rust - 4.50%",
             "- **Lowest Peak Memory Usage:** rust - 12.50 MB",
             "",

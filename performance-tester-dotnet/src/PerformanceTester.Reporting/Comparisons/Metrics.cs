@@ -13,9 +13,9 @@ internal static class Metrics
     /// </summary>
     public static RunMetrics Measure(TestReport report)
     {
-        var events = SampleStatistics.CalculateThroughputSummary(report.EventsThroughputSamples, sample => sample.Rate, sample => sample.CumulativeCount);
-        var api = SampleStatistics.CalculateThroughputSummary(report.ApiThroughputSamples, sample => sample.Rate, sample => sample.CumulativeCount);
-        var writeApi = SampleStatistics.CalculateThroughputSummary(report.WriteApiThroughputSamples, sample => sample.Rate, sample => sample.CumulativeCount);
+        var events = SampleStatistics.CalculateThroughputSummary(report.EventsThroughputSamples);
+        var api = SampleStatistics.CalculateThroughputSummary(report.ApiThroughputSamples);
+        var writeApi = SampleStatistics.CalculateThroughputSummary(report.WriteApiThroughputSamples);
         var process = MeasuredWindow.Samples(report, report.ProcessResourceSamples, sample => sample.ElapsedSeconds);
         var system = MeasuredWindow.Samples(report, report.SystemResourceSamples, sample => sample.ElapsedSeconds);
         var cpu = process.Select(sample => sample.CpuPercent).ToList();

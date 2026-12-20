@@ -37,7 +37,7 @@ consumer.ClearSamples();               // e.g. to drop the warmup's before the m
 
 ## Throughput
 
-Every event received counts into the current window. When a window has lasted 500 ms or more, the next event closes it into an `EventThroughputSample`: timestamp, events per second over the window, and the total so far. The last, partial window is sampled when the target is reached and when the host stops, so even a run shorter than 500 ms has a sample.
+Every event received counts into the current window. When a window has lasted 500 ms or more, the next event closes it into an `EventThroughputSample`: timestamp, events per second over the window, and the total so far. The last, partial window is sampled when the target is reached and when the host stops, so even a run shorter than 500 ms has a sample. When that window is shorter than 500 ms and an earlier sample exists, it joins that sample's window: one sample over both replaces it, so a burst delivered within a millisecond can't set the peak. Each window starts at the previous sample, so the samples cover the run without gaps.
 
 Each `TrackEventsAsync` call starts a new window and a new total. Without that, the first sample of the measured test would close a window that opened at the end of the warmup, and report one event over the idle seconds between them (about 0.1 events/s).
 

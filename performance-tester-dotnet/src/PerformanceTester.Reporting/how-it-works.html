@@ -402,12 +402,17 @@
 <!-- ============================================================ -->
 <h2>6. The series' summaries</h2>
 <p>
-  <code>SampleStatistics</code> summarises each series of throughput samples. The minimum leaves zeros out (the first
-  samples, before anything arrived, would always win); the average keeps them. The coefficient of variation is the
-  standard deviation as a share of the average; the response time is 1000 / average. Edit the rates:
+  <code>SampleStatistics</code> summarises each series of throughput samples. The average is the count over the time
+  from the first sample to the last, so each window weighs by its length: a short window counts for less, where a plain
+  mean of the rates would give it as much say as a long one. Each window starts at the previous sample, so that time is
+  exactly the windows after the first; the first is left out, because its start isn't stored (one sample alone gives
+  its own rate). The minimum leaves zeros out (the first samples, before anything arrived, would always win); the
+  average keeps their time. Peak, minimum, standard deviation and the coefficient of variation (the
+  standard deviation as a share of the mean rate) describe the windows' rates; the response time is 1000 / average.
+  Edit the rates, each <code>rate@seconds</code> (a window of 0.5&nbsp;s without <code>@</code>):
 </p>
 <div class="panel">
-  <textarea id="st-in" rows="2" aria-label="Rates">0, 0, 120, 340, 410, 395, 402, 388, 120</textarea>
+  <textarea id="st-in" rows="2" aria-label="Rates">0, 0, 120, 340, 410, 395, 402, 388, 120@0.1</textarea>
   <div class="kv" id="st-out"></div>
 </div>
 
@@ -735,13 +740,18 @@
   const SUFFIXES = ["events-throughput", "api-throughput", "resource-metrics", "system-metrics", "rabbitmq-metrics", "postgres-metrics", "write-api-throughput"];
   const NEEDED = ["events-throughput", "api-throughput", "resource-metrics", "system-metrics"];
   const isMainReport = name => name.startsWith("test-report-") && name.endsWith(".json") && !SUFFIXES.some(s => name.endsWith(`.${s}.json`));
-  function summary(rates) {
-    if (rates.length === 0) { return { avg: 0, peak: 0, min: 0, std: 0, cv: 0, rt: 0, n: 0 }; }
-    const avg = rates.reduce((a, b) => a + b, 0) / rates.length;
+  function summary(windows) {
+    if (windows.length === 0) { return { avg: 0, peak: 0, min: 0, std: 0, cv: 0, rt: 0, n: 0 }; }
+    const rates = windows.map(w => w.rate);
+    // The first window's start isn't stored: the average covers the windows after it.
+    const after = windows.length > 1 ? windows.slice(1) : windows;
+    const seconds = after.reduce((a, w) => a + w.seconds, 0);
+    const avg = seconds > 0 ? after.reduce((a, w) => a + w.rate * w.seconds, 0) / seconds : 0;
+    const mean = rates.reduce((a, b) => a + b, 0) / rates.length;
     const nonZero = rates.filter(r => r > 0);
     const min = nonZero.length ? Math.min(...nonZero) : 0;
-    const std = rates.length > 1 ? Math.sqrt(rates.reduce((a, r) => a + (r - avg) ** 2, 0) / (rates.length - 1)) : 0;
-    const cv = avg > 0 ? (std / avg) * 100 : 0;
+    const std = rates.length > 1 ? Math.sqrt(rates.reduce((a, r) => a + (r - mean) ** 2, 0) / (rates.length - 1)) : 0;
+    const cv = mean > 0 ? (std / mean) * 100 : 0;
     const rt = avg > 0 ? 1000 / avg : 0;
     return { avg: roundHalfEven(avg, 2), peak: roundHalfEven(Math.max(...rates), 2), min: roundHalfEven(min, 2), std: roundHalfEven(std, 2), cv: roundHalfEven(cv, 1), rt: roundHalfEven(rt, 3), n: rates.length };
   }
@@ -796,8 +806,8 @@
     { "timestamp": "2026-12-17T09:05:13.000000", "elapsed_seconds": 6, "total_events": 0, "events_per_second": 0 },
     { "timestamp": "2026-12-17T09:05:14.000000", "elapsed_seconds": 7, "total_events": 2050, "events_per_second": 2050.13 }
   ],
-  "summary": { "avg_events_per_second": 1025.07, "peak_events_per_second": 2050.13, "min_events_per_second": 2050.13,
-               "std_dev_events_per_second": 1449.68, "cv_events_per_second": 141.4, "avg_response_time_ms": 0.976,
+  "summary": { "avg_events_per_second": 2050, "peak_events_per_second": 2050.13, "min_events_per_second": 2050.13,
+               "std_dev_events_per_second": 1449.68, "cv_events_per_second": 141.4, "avg_response_time_ms": 0.488,
                "total_samples": 2, "total_events": 2050 }
 }`,
     "api-throughput": `{
@@ -906,8 +916,11 @@
 
   // ---- 6. Summaries ----
   function showStats() {
-    const rates = $("st-in").value.split(/[\s,;]+/).map(Number).filter(Number.isFinite);
-    const s = summary(rates);
+    const windows = $("st-in").value.split(/[\s,;]+/).filter(Boolean).map(entry => {
+      const [rate, seconds = "0.5"] = entry.split("@");
+      return { rate: Number(rate), seconds: Number(seconds) };
+    }).filter(w => Number.isFinite(w.rate) && Number.isFinite(w.seconds) && w.seconds > 0);
+    const s = summary(windows);
     $("st-out").innerHTML =
       `<b>avg</b><code>${s.avg}</code><b>peak</b><code>${s.peak}</code><b>min (no zeros)</b><code>${s.min}</code>` +
       `<b>std dev</b><code>${s.std}</code><b>cv %</b><code>${s.cv}</code><b>avg response ms</b><code>${s.rt}</code><b>samples</b><code>${s.n}</code>`;

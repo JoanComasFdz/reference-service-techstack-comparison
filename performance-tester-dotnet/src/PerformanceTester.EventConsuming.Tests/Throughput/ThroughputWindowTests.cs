@@ -27,7 +27,7 @@ public sealed class ThroughputWindowTests
         var window = ThroughputWindow.StartingAt(Start);
         var now = At(100);
         var step = window.Record(now);
-        var expected = new ThroughputWindow(Start, 0, 1);
+        var expected = ThroughputWindow.StartingAt(Start) with { Total = 1 };
         Assert.Equal(expected, step.Window);
         Assert.IsType<Option<EventThroughputSample>.None>(step.Sample);
     }
@@ -39,7 +39,9 @@ public sealed class ThroughputWindowTests
         var window = After(events: 99, lastEventAtMs: 400);
         var now = At(500);
         var sample = new EventThroughputSample(now, 200.0, 100);
-        var nextWindow = new ThroughputWindow(now, 100, 100);
+        var sampledWindow = new SampledWindow(Start, 0);
+        var lastSampled = new Option<SampledWindow>.Some(sampledWindow);
+        var nextWindow = new ThroughputWindow(now, 100, 100, lastSampled);
         var sampled = new Option<EventThroughputSample>.Some(sample);
         var expected = new ThroughputStep(nextWindow, sampled);
 
@@ -67,24 +69,67 @@ public sealed class ThroughputWindowTests
     }
 
     [Fact]
-    public void Flush_WithEventsNotSampledYet_ShouldSampleThemWhateverTheWindowLength()
+    public void Flush_WithoutAnEarlierSample_ShouldSampleTheShortWindowOnItsOwn()
     {
-        // 10 events in 100 ms: shorter than the sampling interval, so no sample until the flush.
+        // 10 events in 100 ms: shorter than the sampling interval, and the run's only sample.
         var window = After(events: 10, lastEventAtMs: 50);
         var now = At(100);
         var step = window.Flush(now);
         var sample = Assert.IsType<Option<EventThroughputSample>.Some>(step.Sample).Value;
         Assert.Equal(100.0, sample.ThroughputEventsPerSecond);
         Assert.Equal(10, sample.CumulativeEventCount);
+        Assert.False(step.ReplacesLastSample);
     }
 
     [Fact]
-    public void Flush_WithinTheSameTick_ShouldStayFinite()
+    public void Flush_WithinTheSameTickAndWithoutAnEarlierSample_ShouldStayFinite()
     {
         var window = After(events: 5, lastEventAtMs: 0);
         var step = window.Flush(Start);
         var sample = Assert.IsType<Option<EventThroughputSample>.Some>(step.Sample).Value;
         Assert.Equal(5000.0, sample.ThroughputEventsPerSecond); // 5 events over the 1 ms minimum
+    }
+
+    [Fact]
+    public void Flush_AShortWindowAfterASample_ShouldReplaceTheLastSampleWithOneCoveringBoth()
+    {
+        // 100 events sampled at 500 ms, then a burst of 50 within 1 ms: alone, 50,000 events/s.
+        var firstSampleAt = At(500);
+        var window = After(events: 99, lastEventAtMs: 400).Record(firstSampleAt).Window;
+        var burstAt = At(501);
+        for (var received = 1; received <= 50; received++)
+        {
+            window = window.Record(burstAt).Window;
+        }
+
+        var step = window.Flush(burstAt);
+
+        // 150 events from 0 to 501 ms.
+        var sample = Assert.IsType<Option<EventThroughputSample>.Some>(step.Sample).Value;
+        Assert.Equal(150 / 0.501, sample.ThroughputEventsPerSecond, precision: 6);
+        Assert.Equal(150, sample.CumulativeEventCount);
+        Assert.Equal(burstAt, sample.Timestamp);
+        Assert.True(step.ReplacesLastSample);
+    }
+
+    [Fact]
+    public void Flush_AWindowOfAtLeastTheSamplingInterval_ShouldAddASample()
+    {
+        // 100 events sampled at 500 ms, then 10 more by 600 ms and the flush at 1000 ms.
+        var firstSampleAt = At(500);
+        var window = After(events: 99, lastEventAtMs: 400).Record(firstSampleAt).Window;
+        var eventsAt = At(600);
+        for (var received = 1; received <= 10; received++)
+        {
+            window = window.Record(eventsAt).Window;
+        }
+
+        var flushAt = At(1000);
+        var step = window.Flush(flushAt);
+        var sample = Assert.IsType<Option<EventThroughputSample>.Some>(step.Sample).Value;
+        Assert.Equal(20.0, sample.ThroughputEventsPerSecond);
+        Assert.Equal(110, sample.CumulativeEventCount);
+        Assert.False(step.ReplacesLastSample);
     }
 
     [Fact]

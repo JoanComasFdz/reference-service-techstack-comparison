@@ -53,8 +53,8 @@ public sealed class ChartContentTests
         var events = chart.Panels[0].Series[0];
         var cpu = chart.Panels[1].Series[0];
         var memory = chart.Panels[1].Series[1];
-        Assert.Equal(25.06, events.Average);
-        Assert.StartsWith("Consumed Events/sec\nAvg: 25.1 (39.90", events.Legend);
+        Assert.Equal(50, events.Average);
+        Assert.StartsWith("Consumed Events/sec\nAvg: 50.0 (20.00", events.Legend);
         Assert.Equal(expectedEventValues, events.Values);
         Assert.Equal(16.17, cpu.Average);
         Assert.Equal(YAxis.Left, cpu.Axis);
