@@ -1,0 +1,312 @@
+using System.Net;
+using System.Net.Sockets;
+using CloudNative.CloudEvents;
+using CloudNative.CloudEvents.SystemTextJson;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using PerformanceTester.IntegrationTesting.Progress;
+using RabbitMQ.Client;
+using RabbitMQ.Client.Events;
+using Xunit.Abstractions;
+
+namespace PerformanceTester.IntegrationTesting.Fakes;
+
+/// <summary>
+/// A fake reference service, the system the tester measures, run inside the test process. It answers each
+/// "instrument.status.changed" event with one "instrumentstatus.kpi.updated" event, as the real services do (when it
+/// is given a RabbitMQ connection string), and serves HTTP on <see cref="Port"/>: <c>GET /health</c> answers 200
+/// while it runs, any other <c>GET</c> is a read (<c>/kpi</c>), any <c>POST</c> a write that answers 201 with the next
+/// <c>{"id": n}</c>. Its Given methods say how it misbehaves; call them before or while it runs.
+/// </summary>
+public sealed class FakeReferenceService : IAsyncDisposable
+{
+    /// <summary>The queue it consumes its input events from, in the vhost of its connection string.</summary>
+    public const string InputQueue = "fake-reference-service-input";
+
+    private const string Exchange = "referenceservice.comparison";
+    private const string InputRoutingKey = "instrument.status.changed";
+    private const string OutputRoutingKey = "instrumentstatus.kpi.updated";
+    private const string ReadBody = """{"deviceId":"FAKE-DEVICE","currentStatus":"RUNNING"}""";
+
+    private readonly string? _rabbitMqConnectionString;
+    private readonly ITestOutputHelper? _output;
+    private readonly CloudEventFormatter _formatter = new JsonEventFormatter();
+    private readonly CancellationTokenSource _stopping = new();
+    private readonly SemaphoreSlim _dying = new(1, 1);
+
+    private WebApplication? _http;
+    private IConnection? _connection;
+    private IChannel? _channel;
+    private Task _death = Task.CompletedTask;
+    private bool _dead;
+
+    private int _eventsToAnswer = int.MaxValue;
+    private int _eventsToLive = int.MaxValue;
+    private TimeSpan _answerDelay = TimeSpan.Zero;
+    private bool _failsEveryRead;
+    private int _failsEveryNthRead;
+    private bool _failsEveryWrite;
+    private bool _writesWithoutId;
+
+    private int _eventsReceived;
+    private int _readsReceived;
+    private int _writesStored;
+    private int _requestsReceived;
+
+    /// <param name="output">Where it logs what it does, if anywhere.</param>
+    /// <param name="rabbitMqConnectionString">Its broker, with the vhost; none: it serves HTTP only.</param>
+    /// <param name="port">The port it listens on; none: a free one.</param>
+    /// <param name="database">Its PostgreSQL database, which the tester clears before it measures.</param>
+    public FakeReferenceService(
+        ITestOutputHelper? output = null,
+        string? rabbitMqConnectionString = null,
+        int? port = null,
+        string database = "fake_reference_service_db")
+    {
+        _output = output;
+        _rabbitMqConnectionString = rabbitMqConnectionString;
+        Port = port ?? FreePort();
+        Database = database;
+    }
+
+    /// <summary>The port it listens on (or, when it isn't running, a port nothing listens on).</summary>
+    public int Port { get; }
+
+    /// <summary>Its root URL, <c>http://localhost:{Port}/</c>.</summary>
+    public string BaseUrl => $"http://localhost:{Port}/";
+
+    /// <summary>Its PostgreSQL database, which the tester clears before it measures.</summary>
+    public string Database { get; }
+
+    /// <summary>How many HTTP requests it has received, health checks left out.</summary>
+    public int RequestsReceived => Volatile.Read(ref _requestsReceived);
+
+    /// <summary>Every HTTP connection a client opened or closed, in order.</summary>
+    public ProgressRecorder<ConnectionEvent> Connections { get; } = new();
+
+    /// <summary>Every read answers 500.</summary>
+    public void FailsEveryApiCall() => _failsEveryRead = true;
+
+    /// <summary>Every <paramref name="n"/>th read answers 500; the others 200.</summary>
+    public void FailsEveryNthApiCall(int n)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(n, 1);
+        _failsEveryNthRead = n;
+    }
+
+    /// <summary>Every write answers 500.</summary>
+    public void FailsEveryWrite() => _failsEveryWrite = true;
+
+    /// <summary>A write answers 200 without an id, like a read.</summary>
+    public void AnswersWritesWithoutAnId() => _writesWithoutId = true;
+
+    /// <summary>It answers the first <paramref name="count"/> events, then no more: it hangs (0: it never answers).</summary>
+    public void AnswersOnlyTheFirstEvents(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        _eventsToAnswer = count;
+    }
+
+    /// <summary>It waits <paramref name="delay"/> before it answers each event, one event at a time.</summary>
+    public void TakesToAnswer(TimeSpan delay)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(delay, TimeSpan.Zero);
+        _answerDelay = delay;
+    }
+
+    /// <summary>On its <paramref name="count"/>th event it dies: it stops consuming and listening, as a crashed process.</summary>
+    public void DiesAfterEvents(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        _eventsToLive = count;
+    }
+
+    /// <summary>Nothing listens on <see cref="Port"/>: the tester is pointed at a service that isn't there.</summary>
+    public void IsNotRunning()
+    {
+    }
+
+    /// <summary>Starts it: it listens on <see cref="Port"/> and, with a broker, consumes its events. Ready when this completes.</summary>
+    public async Task IsRunningAsync()
+    {
+        if (_rabbitMqConnectionString is not null)
+        {
+            await ConsumeAsync(_rabbitMqConnectionString);
+        }
+
+        _http = BuildHttp();
+        await _http.StartAsync();
+        _output?.WriteLine($"[fake reference service] running on port {Port}");
+    }
+
+    /// <summary>Stops it, as a crashed process: no more events consumed, nothing listens. Does nothing when it isn't running.</summary>
+    public async Task DiesAsync()
+    {
+        await _dying.WaitAsync();
+        try
+        {
+            if (_dead)
+            {
+                return;
+            }
+
+            _dead = true;
+            await _stopping.CancelAsync();
+            if (_http is not null)
+            {
+                await _http.StopAsync(TimeSpan.FromSeconds(2));
+                await _http.DisposeAsync();
+            }
+
+            if (_channel is not null)
+            {
+                await _channel.CloseAsync();
+                _channel.Dispose();
+            }
+
+            if (_connection is not null)
+            {
+                await _connection.CloseAsync();
+                _connection.Dispose();
+            }
+
+            _output?.WriteLine("[fake reference service] stopped");
+        }
+        finally
+        {
+            _dying.Release();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _death;
+        await DiesAsync();
+        _stopping.Dispose();
+        _dying.Dispose();
+    }
+
+    private async Task ConsumeAsync(string connectionString)
+    {
+        var uri = new Uri(connectionString);
+        var factory = new ConnectionFactory { Uri = uri };
+        _connection = await factory.CreateConnectionAsync();
+        _channel = await _connection.CreateChannelAsync();
+        await _channel.ExchangeDeclareAsync(Exchange, ExchangeType.Topic, durable: true);
+        await _channel.QueueDeclareAsync(InputQueue, durable: true, exclusive: false, autoDelete: false);
+        await _channel.QueueBindAsync(InputQueue, Exchange, InputRoutingKey);
+        var consumer = new AsyncEventingBasicConsumer(_channel);
+        consumer.ReceivedAsync += AnswerAsync;
+        await _channel.BasicConsumeAsync(InputQueue, autoAck: false, consumer);
+    }
+
+    private async Task AnswerAsync(object sender, BasicDeliverEventArgs delivery)
+    {
+        var channel = ((AsyncEventingBasicConsumer)sender).Channel;
+        var received = Interlocked.Increment(ref _eventsReceived);
+        if (received >= _eventsToLive)
+        {
+            await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false);
+            _output?.WriteLine($"[fake reference service] dies after {received} events");
+            // Not awaited here: closing the channel waits for this callback to return.
+            _death = Task.Run(DiesAsync);
+            return;
+        }
+
+        if (received <= _eventsToAnswer)
+        {
+            try
+            {
+                await Task.Delay(_answerDelay, _stopping.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            var kpi = KpiEvent();
+            var body = _formatter.EncodeStructuredModeMessage(kpi, out var contentType);
+            var properties = new BasicProperties { ContentType = contentType.ToString(), DeliveryMode = DeliveryModes.Persistent };
+            await channel.BasicPublishAsync(Exchange, OutputRoutingKey, mandatory: false, properties, body);
+        }
+
+        await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false);
+    }
+
+    private static CloudEvent KpiEvent()
+    {
+        var id = Guid.NewGuid();
+        var time = DateTimeOffset.UtcNow;
+        var data = new Dictionary<string, object> { ["deviceId"] = "FAKE-DEVICE", ["currentStatus"] = "RUNNING" };
+        return new CloudEvent
+        {
+            Id = id.ToString(),
+            Source = new Uri("urn:fake-reference-service"),
+            Type = OutputRoutingKey,
+            Time = time,
+            DataContentType = "application/json",
+            Data = data,
+        };
+    }
+
+    private WebApplication BuildHttp()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenLocalhost(Port, listen => listen.Use(next => async connection =>
+        {
+            Connections.Report(ConnectionEvent.Opened);
+            try
+            {
+                await next(connection);
+            }
+            finally
+            {
+                Connections.Report(ConnectionEvent.Closed);
+            }
+        })));
+        var app = builder.Build();
+        app.MapGet("/health", () => Results.Text("""{"status":"ready"}""", "application/json"));
+        app.MapGet("/{**path}", Read);
+        app.MapPost("/{**path}", Write);
+        return app;
+    }
+
+    private IResult Read()
+    {
+        Interlocked.Increment(ref _requestsReceived);
+        var read = Interlocked.Increment(ref _readsReceived);
+        var fails = _failsEveryRead || (_failsEveryNthRead > 0 && read % _failsEveryNthRead == 0);
+        return fails ? Failure() : Results.Text(ReadBody, "application/json");
+    }
+
+    private IResult Write()
+    {
+        Interlocked.Increment(ref _requestsReceived);
+        if (_failsEveryWrite)
+        {
+            return Failure();
+        }
+
+        if (_writesWithoutId)
+        {
+            return Results.Text(ReadBody, "application/json");
+        }
+
+        var id = Interlocked.Increment(ref _writesStored);
+        return Results.Text($$"""{"id":{{id}}}""", "application/json", statusCode: StatusCodes.Status201Created);
+    }
+
+    private static IResult Failure() =>
+        Results.Text("""{"error":"fake failure"}""", "application/json", statusCode: StatusCodes.Status500InternalServerError);
+
+    private static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+}

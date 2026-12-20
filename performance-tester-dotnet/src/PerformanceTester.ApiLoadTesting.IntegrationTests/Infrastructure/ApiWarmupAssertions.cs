@@ -1,4 +1,5 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.IntegrationTesting.Fakes;
 
 namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
 
@@ -11,7 +12,7 @@ public static class ApiWarmupAssertions
     /// Asserts that <paramref name="count"/> calls of <paramref name="request"/> all succeed and all reach
     /// <paramref name="server"/>.
     /// </summary>
-    public static async Task CallsWithoutFailures(this AssertingThat<ApiWarmup> assertingThat, LoadRequest request, int count, TestHttpServer server)
+    public static async Task CallsWithoutFailures(this AssertingThat<ApiWarmup> assertingThat, LoadRequest request, int count, FakeReferenceService server)
     {
         var failed = await assertingThat.InstanceToAssert.CallAsync(request, count, CancellationToken.None);
         Assert.Equal(0, failed);

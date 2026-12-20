@@ -2,6 +2,7 @@ using JoanComasFdz.AssertingThat;
 using PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
 using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.Functional;
+using PerformanceTester.IntegrationTesting.Fakes;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.ApiLoadTesting.IntegrationTests;
@@ -14,7 +15,8 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     [Fact]
     public async Task CallAsync_WhenTheServerAnswersReads_ShouldCallItEveryTimeWithoutFailures()
     {
-        await using var server = await TestHttpServer.StartAsync(port: 9011);
+        await using var server = new FakeReferenceService();
+        await server.IsRunningAsync();
         var url = Url(server.BaseUrl);
         var request = new LoadRequest.Read(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CallsWithoutFailures(request, count: 5, server);
@@ -23,7 +25,8 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     [Fact]
     public async Task CallAsync_WhenTheServerStoresWrites_ShouldCallItEveryTimeWithoutFailures()
     {
-        await using var server = await TestHttpServer.StartAsync(port: 9012);
+        await using var server = new FakeReferenceService();
+        await server.IsRunningAsync();
         var url = Url(server.BaseUrl);
         var request = new LoadRequest.Write(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CallsWithoutFailures(request, count: 5, server);
@@ -32,7 +35,10 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     [Fact]
     public async Task CallAsync_WhenTheServerFails_ShouldCountEveryCallAsFailed()
     {
-        await using var server = await TestHttpServer.StartAsync(port: 9013, alwaysFail: true);
+        await using var server = new FakeReferenceService();
+        server.FailsEveryApiCall();
+        server.FailsEveryWrite();
+        await server.IsRunningAsync();
         var url = Url(server.BaseUrl);
         var request = new LoadRequest.Write(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CountsEveryCallAsFailed(request, count: 3);
@@ -49,7 +55,8 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     [Fact]
     public async Task CallAsync_WhenCancelled_ShouldThrow()
     {
-        await using var server = await TestHttpServer.StartAsync(port: 9015);
+        await using var server = new FakeReferenceService();
+        await server.IsRunningAsync();
         var url = Url(server.BaseUrl);
         var request = new LoadRequest.Read(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).ThrowsWhenCancelled(request);

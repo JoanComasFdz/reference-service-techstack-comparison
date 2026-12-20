@@ -2,6 +2,7 @@ using Npgsql;
 using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.IntegrationTesting;
+using PerformanceTester.IntegrationTesting.Fakes;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
@@ -10,7 +11,7 @@ namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 /// System under test for Orchestration integration tests.
 /// Provides access to:
 /// - Orchestration facade (runs the Orchestrator)
-/// - ConfigurableReferenceService (bi-directional mock service for testing)
+/// - FakeReferenceService (answers events and HTTP calls like a reference service)
 /// - IEventConsumer (direct access for testing consumer timeout behavior)
 /// - Infrastructure helpers (PostgreSQL, RabbitMQ)
 /// </summary>
@@ -23,7 +24,7 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
     public const string IntegrationTestDatabaseName = "dotnet9aot_perftest_integrationtest_db";
 
     public OrchestrationFacade Orchestration { get; private set; } = null!;
-    public ConfigurableReferenceService ConfigurableReferenceService { get; private set; } = null!;
+    public FakeReferenceService ReferenceService { get; private set; } = null!;
 
     protected override async Task InitializeSystemAsync()
     {
@@ -61,24 +62,16 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
             output: base.Output);
         base.Output?.WriteLine("[INIT] ✓ Orchestration (IHost) created");
 
-        // Initialize configurable event publisher (bi-directional mock service)
-        // IMPORTANT: Always create a FRESH instance per test to avoid state contamination
-        // The service maintains internal state (_receivedInputEventCount, trigger flags, etc.)
-        // that cannot be fully reset due to readonly CancellationTokenSource
-        base.Output?.WriteLine("[INIT] Creating ConfigurableReferenceService...");
-
-        // Dispose old instance if it exists (from previous test)
-        if (this.ConfigurableReferenceService != null)
+        // A fresh fake per test: its behaviour (failures, answered events, death) is set per test.
+        if (this.ReferenceService != null)
         {
-            base.Output?.WriteLine("[INIT] Disposing old ConfigurableReferenceService instance...");
-            await this.ConfigurableReferenceService.DisposeAsync();
+            await this.ReferenceService.DisposeAsync();
         }
 
-        // Create fresh instance with clean state
-        this.ConfigurableReferenceService = new ConfigurableReferenceService(
-            connectionString: base.RabbitMQ.ConnectionString,
-            output: base.Output);
-        base.Output?.WriteLine("[INIT] ✓ ConfigurableReferenceService created (fresh instance)");
+        this.ReferenceService = new FakeReferenceService(
+            base.Output,
+            base.RabbitMQ.ConnectionString,
+            database: IntegrationTestDatabaseName);
 
         base.Output?.WriteLine("[INIT] ✅ OrchestrationSystem initialization complete");
     }
@@ -100,65 +93,9 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
             output: base.Output);
     }
 
-    /// <summary>
-    /// Waits for the ConfigurableReferenceService to be fully ready by polling its health check endpoint.
-    /// More deterministic than arbitrary delays - ensures RabbitMQ connection and queue bindings are complete.
-    /// </summary>
-    /// <param name="port">Port where the service is listening</param>
-    /// <param name="timeout">Maximum time to wait (default: 10 seconds)</param>
-    /// <param name="retryInterval">Time between health check attempts (default: 200ms)</param>
-    /// <returns>Task that completes when service is ready</returns>
-    /// <exception cref="TimeoutException">Thrown if service doesn't become ready within timeout</exception>
-    public async Task WaitForServiceHealthyAsync(
-        int port,
-        TimeSpan? timeout = null,
-        TimeSpan? retryInterval = null)
-    {
-        var actualTimeout = timeout ?? TimeSpan.FromSeconds(10);
-        var actualRetryInterval = retryInterval ?? TimeSpan.FromMilliseconds(200);
-        var healthUrl = $"http://localhost:{port}/health";
-        var startTime = DateTime.UtcNow;
-
-        Output?.WriteLine($"[HEALTH] Waiting for service health check at {healthUrl} (timeout: {actualTimeout.TotalSeconds}s)...");
-
-        using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
-
-        while (DateTime.UtcNow - startTime < actualTimeout)
-        {
-            try
-            {
-                using var response = await httpClient.GetAsync(healthUrl);
-
-                if (response.IsSuccessStatusCode)
-                {
-                    var content = await response.Content.ReadAsStringAsync();
-                    Output?.WriteLine($"[HEALTH] ✓ Service ready: {response.StatusCode} - {content}");
-                    return;
-                }
-
-                Output?.WriteLine($"[HEALTH] Service not ready yet: {response.StatusCode}, retrying in {actualRetryInterval.TotalMilliseconds}ms...");
-            }
-            catch (HttpRequestException ex)
-            {
-                Output?.WriteLine($"[HEALTH] Connection failed: {ex.Message}, retrying in {actualRetryInterval.TotalMilliseconds}ms...");
-            }
-            catch (TaskCanceledException)
-            {
-                Output?.WriteLine($"[HEALTH] Request timeout, retrying in {actualRetryInterval.TotalMilliseconds}ms...");
-            }
-
-            await Task.Delay(actualRetryInterval);
-        }
-
-        throw new TimeoutException(
-            $"Service health check at {healthUrl} did not return ready status within {actualTimeout.TotalSeconds}s. " +
-            "Ensure the service is connected to RabbitMQ and all queue bindings are complete.");
-    }
-
     public override void Dispose()
     {
-        // Dispose configurable event publisher (DisposeAsync already calls DisconnectAsync)
-        ConfigurableReferenceService?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        ReferenceService?.DisposeAsync().AsTask().GetAwaiter().GetResult();
 
         // Dispose orchestration (stops monitoring, cleans up IHost)
         Orchestration?.Dispose();

@@ -67,7 +67,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 - **The infrastructure:** the RabbitMQ and PostgreSQL test containers of `PerformanceTester.IntegrationTesting` (started once per run, shared with every test project), a RabbitMQ vhost of the scenario's own (the CLI purges every queue of its vhost), and the reference service's database.
 - **The terminal:** its environment exports the `PERFTEST_` variables that point the CLI at those containers, that vhost and those containers' names. Its current folder is a fresh temporary folder, where the CLI writes its logs.
 - **The CLI:** the one this solution builds (a `ProjectReference` builds it first), run with the `dotnet` that runs the tests.
-- **The reference service** (`Fakes/ReferenceService`): a fake, created per scenario on a free port, started or set up by the scenario's Given.
+- **The reference service** (`FakeReferenceService`, shared with the integration tests in `PerformanceTester.IntegrationTesting/Fakes/`): a fake, created per scenario on a free port, started or set up by the scenario's Given.
 - **The results folder** (`Disk/ResultsFolder`): inside the current folder, nested in folders that don't exist yet.
 - **After the scenario:** the CLI killed if it still runs, the reference service stopped, the vhost and the folder deleted.
 

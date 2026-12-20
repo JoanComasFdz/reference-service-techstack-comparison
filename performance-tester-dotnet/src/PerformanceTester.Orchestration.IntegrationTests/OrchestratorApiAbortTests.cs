@@ -11,7 +11,7 @@ namespace PerformanceTester.Orchestration.IntegrationTests;
 /// Tests the abort behavior when consecutive API failures exceed threshold.
 /// </summary>
 /// <remarks>
-/// These tests must run sequentially because they share ConfigurableReferenceService resources.
+/// These tests must run sequentially because they share the integration test database and the measured test process.
 /// The [Collection] attribute ensures xUnit runs them one at a time.
 /// </remarks>
 [Collection("ApiAbortTests")]
@@ -26,25 +26,20 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenApiServerReturnsErrors_ShouldAbortAndReportReason()
     {
         // Arrange
-        System.ConfigurableReferenceService.ConfigureHttpResponse(statusCode: 500);
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: 1,
-            warmupEventCount: 1);
-
+        System.ReferenceService.FailsEveryApiCall();
         var config = new TestConfigurationBuilder()
             .WithEventCount(1)
             .WithWarmupEventCount(1)
             .WithWarmupApiCallCount(3)
             .WithApiDuration(TimeSpan.FromSeconds(10))
             .WithMaxConsecutiveApiFailures(3)
-            .WithServicePort(9991)
+            .WithServicePort(System.ReferenceService.Port)
             .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
             .Build();
 
         try
         {
-            await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: config.ServicePort.Value);
-            await System.WaitForServiceHealthyAsync(port: config.ServicePort.Value, timeout: TimeSpan.FromSeconds(10));
+            await System.ReferenceService.IsRunningAsync();
 
             // Act
             var progress = new ProgressRecorder<TestRunProgress>();
@@ -64,8 +59,7 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -77,11 +71,7 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenAbortDisabled_ShouldCompleteFullDuration()
     {
         // Arrange
-        System.ConfigurableReferenceService.ConfigureHttpResponse(statusCode: 500);
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: 1,
-            warmupEventCount: 1);
-
+        System.ReferenceService.FailsEveryApiCall();
         var apiDuration = TimeSpan.FromSeconds(5);
         var config = new TestConfigurationBuilder()
             .WithEventCount(1)
@@ -89,14 +79,13 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
             .WithWarmupApiCallCount(3)
             .WithApiDuration(apiDuration)
             .WithMaxConsecutiveApiFailures(0) // Disabled
-            .WithServicePort(9992)
+            .WithServicePort(System.ReferenceService.Port)
             .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
             .Build();
 
         try
         {
-            await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: config.ServicePort.Value);
-            await System.WaitForServiceHealthyAsync(port: config.ServicePort.Value, timeout: TimeSpan.FromSeconds(10));
+            await System.ReferenceService.IsRunningAsync();
 
             // Act
             var progress = new ProgressRecorder<TestRunProgress>();
@@ -116,8 +105,7 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -129,11 +117,7 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
     public async Task RunTestAsync_WithHigherAbortThreshold_ShouldTolerateIntermittentFailures()
     {
         // Arrange
-        System.ConfigurableReferenceService.ConfigureIntermittentFailures(failEveryNthRequest: 3);
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: 1,
-            warmupEventCount: 1);
-
+        System.ReferenceService.FailsEveryNthApiCall(3);
         var apiDuration = TimeSpan.FromSeconds(10);
         var config = new TestConfigurationBuilder()
             .WithEventCount(1)
@@ -141,15 +125,13 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
             .WithWarmupApiCallCount(3)
             .WithApiDuration(apiDuration)
             .WithMaxConsecutiveApiFailures(10) // High tolerance
-            .WithServicePort(9993)
+            .WithServicePort(System.ReferenceService.Port)
             .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
             .Build();
 
         try
         {
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
-            await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: config.ServicePort.Value);
-            await System.WaitForServiceHealthyAsync(port: config.ServicePort.Value, timeout: TimeSpan.FromSeconds(10));
+            await System.ReferenceService.IsRunningAsync();
 
             // Act
             var run = System.Orchestration.RunTestAsync(config);
@@ -166,8 +148,7 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -178,26 +159,19 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
     [Fact]
     public async Task RunTestAsync_WhenTheServiceStoresEvents_ShouldReportTheWriteApiTestApart()
     {
-        // Arrange
-        System.ConfigurableReferenceService.ConfigureHttpResponse(statusCode: 200);
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: 1,
-            warmupEventCount: 1);
-
         var apiDuration = TimeSpan.FromSeconds(3);
         var config = new TestConfigurationBuilder()
             .WithEventCount(1)
             .WithWarmupEventCount(1)
             .WithWarmupApiCallCount(3)
             .WithApiDuration(apiDuration)
-            .WithServicePort(9994)
+            .WithServicePort(System.ReferenceService.Port)
             .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
             .Build();
 
         try
         {
-            await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: config.ServicePort.Value);
-            await System.WaitForServiceHealthyAsync(port: config.ServicePort.Value, timeout: TimeSpan.FromSeconds(10));
+            await System.ReferenceService.IsRunningAsync();
 
             // Act
             var progress = new ProgressRecorder<TestRunProgress>();
@@ -215,8 +189,7 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 }

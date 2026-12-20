@@ -14,9 +14,8 @@ namespace PerformanceTester.Orchestration.IntegrationTests;
 /// - Database clear failures during warmup (fatal, should abort)
 /// </summary>
 /// <remarks>
-/// These tests must run sequentially because they share ConfigurableReferenceService resources.
+/// These tests must run sequentially because they share the integration test database and the measured test process.
 /// The [Collection] attribute ensures xUnit runs them one at a time.
-/// Port range: 9960-9969
 /// </remarks>
 [Collection("WarmupFailureTests")]
 public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
@@ -30,13 +29,12 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenWarmupConsumerTimesOut_ShouldAbortWithClearMessage()
     {
         // Arrange
-        const int testPort = 9960;
+        var testPort = System.ReferenceService.Port;
 
         // Configure service to NOT publish any response events (complete silence)
-        System.ConfigurableReferenceService.ConfigureNoResponse();
+        System.ReferenceService.AnswersOnlyTheFirstEvents(0);
 
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var config = new TestConfigurationBuilder()
             .WithServicePort(testPort)
@@ -61,8 +59,7 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -75,15 +72,14 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenServiceOnlyPublishesWarmupEvents_ShouldTimeoutOnTestPhase()
     {
         // Arrange
-        const int testPort = 9961;
+        var testPort = System.ReferenceService.Port;
         const int warmupEventCount = 5;
         const int testEventCount = 10;
 
         // Configure service to ONLY publish warmup events, then stop
-        System.ConfigurableReferenceService.ConfigureWarmupOnly(warmupEventCount: warmupEventCount);
+        System.ReferenceService.AnswersOnlyTheFirstEvents(warmupEventCount);
 
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var config = new TestConfigurationBuilder()
             .WithServicePort(testPort)
@@ -111,8 +107,7 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -124,18 +119,13 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenWarmupApiCallsFail_ShouldContinueToTestPhase()
     {
         // Arrange
-        const int testPort = 9962;
+        var testPort = System.ReferenceService.Port;
         const int warmupEventCount = 5;
         const int testEventCount = 10;
 
-        // Configure service to respond to events but return 500 for HTTP
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: testEventCount,
-            warmupEventCount: warmupEventCount);
-        System.ConfigurableReferenceService.ConfigureHttpResponse(statusCode: 500);
+        System.ReferenceService.FailsEveryApiCall();
 
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var resultsFolder = $"./test-results-warmup-api-fail-{Guid.NewGuid():N}";
 
@@ -169,8 +159,7 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
 
             // Clean up results folder
             if (Directory.Exists(resultsFolder))
@@ -188,16 +177,10 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenWarmupDatabaseClearFails_ShouldAbort()
     {
         // Arrange
-        const int testPort = 9963;
+        var testPort = System.ReferenceService.Port;
         const int warmupEventCount = 5;
 
-        // Configure service normally (it won't matter - test will fail during DB setup)
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: 10,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         // Use a non-existent database name to trigger failure during database clear
         var missingDatabase = "nonexistent_database_xyz_" + Guid.NewGuid().ToString("N");
@@ -222,8 +205,7 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 }

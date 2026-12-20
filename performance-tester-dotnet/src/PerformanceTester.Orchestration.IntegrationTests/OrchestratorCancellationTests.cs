@@ -12,20 +12,14 @@ public sealed class OrchestratorCancellationTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenCancelledDuringEventPhase_ShouldStopGracefully()
     {
         // Arrange
-        const int testPort = 9994;
+        var testPort = System.ReferenceService.Port;
         const int warmupEventCount = 10;  // Small warmup to quickly get to event phase
 
-        // Configure to publish many events (more than will be consumed before cancellation)
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: 10000,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var config = new TestConfigurationBuilder()
             .WithEventCount(10000)                       // Large count to ensure we're in event phase
-            .WithWarmupEventCount(warmupEventCount)      // Must match ConfigurableReferenceService
+            .WithWarmupEventCount(warmupEventCount)
             .WithApiDuration(TimeSpan.FromSeconds(1))    // Short (won't reach this phase)
             .WithServicePort(testPort)
             .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
@@ -46,8 +40,7 @@ public sealed class OrchestratorCancellationTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -55,15 +48,9 @@ public sealed class OrchestratorCancellationTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenCancelledDuringApiPhase_ShouldStopGracefully()
     {
         // Arrange
-        const int testPort = 9995;
+        var testPort = System.ReferenceService.Port;
 
-        // Configure minimal events to quickly reach API phase
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: 1,
-            warmupEventCount: 50);  // Match default warmup count
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         var config = new TestConfigurationBuilder()
             .WithEventCount(1)                           // Minimal events to quickly reach API phase
@@ -84,8 +71,7 @@ public sealed class OrchestratorCancellationTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 }

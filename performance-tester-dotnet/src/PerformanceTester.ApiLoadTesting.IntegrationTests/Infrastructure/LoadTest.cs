@@ -1,5 +1,6 @@
 using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.Functional;
+using PerformanceTester.IntegrationTesting.Fakes;
 
 namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
 
@@ -16,7 +17,7 @@ public sealed record LoadTest(
     /// <summary>
     /// A load test reading from <paramref name="server"/> (<c>GET</c>), writing its script to the default directory.
     /// </summary>
-    public static LoadTest Against(TestHttpServer server, int seconds, int virtualUsers, int failureLimit = 3)
+    public static LoadTest Against(FakeReferenceService server, int seconds, int virtualUsers, int failureLimit = 3)
     {
         var time = TimeSpan.FromSeconds(seconds);
         var targetUrl = TargetUrl.Parse(server.BaseUrl).OrThrow();

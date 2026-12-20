@@ -25,6 +25,7 @@ Test every behaviour of the public API, the expected failures included. There is
 | `System` | The test's entry point: the `OS` helper to set up and inspect the outside world. |
 | `ContainerSystem` | A `System` that adds the `PostgreSQL` and `RabbitMQ` helpers. |
 | `VhostIsolatedSystem` | A `ContainerSystem` that gives each test its own RabbitMQ vhost, created before and deleted after the test. |
+| `FakeReferenceService` (`Fakes/`) | The one fake reference service, run inside the test process, used by the ApiLoadTesting and Orchestration integration tests and the E2E tests. It serves `/health`, reads and writes on a free port and, given a RabbitMQ connection string, answers each event with one KPI event. Its methods say how it misbehaves (`FailsEveryApiCall`, `AnswersOnlyTheFirstEvents`, `DiesAfterEvents`, ...); `IsRunningAsync` starts it, `DiesAsync` stops it like a crashed process. |
 | `ProgressRecorder<T>` (`Progress/`) | Records a slice's progress reports, so a test can wait for a condition over them. |
 | `Logging/` | `AddXunitOutput(output)` sends the logs of the code under test to the test's output. |
 

@@ -20,16 +20,11 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
     public async Task RunTestAsync_ShouldCreateAllExpectedReportFiles()
     {
         // Arrange
-        const int testPort = 9950;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 50;
 
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         // Create unique temporary results folder
         var tempPath = Path.GetTempPath();
@@ -58,8 +53,7 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
 
             // Clean up temp folder
             if (Directory.Exists(resultsFolder))
@@ -79,16 +73,11 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenResultsFolderInvalid_ShouldThrowClearError()
     {
         // Arrange
-        const int testPort = 9951;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 50;
 
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         // A directory can never be created underneath a regular file, regardless of OS or
         // privileges (an absolute "/nonexistent/..." path is happily created when running as root).
@@ -118,8 +107,7 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         finally
         {
             File.Delete(blockingFile);
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
         }
     }
 
@@ -131,16 +119,11 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
     public async Task RunTestAsync_WhenResultsFolderNotExists_ShouldCreateIt()
     {
         // Arrange
-        const int testPort = 9952;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 50;
 
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         // Create path with nested non-existent directories
         var tempPath = Path.GetTempPath();
@@ -179,8 +162,7 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
 
             // Clean up nested directories - delete from root
             if (Directory.Exists(rootNestedFolder))
@@ -199,16 +181,11 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
     public async Task RunTestAsync_GeneratedReports_ShouldBeValidJson()
     {
         // Arrange
-        const int testPort = 9953;
+        var testPort = System.ReferenceService.Port;
         const int eventCount = 100;
         const int warmupEventCount = 50;
 
-        System.ConfigurableReferenceService.ConfigurePublication(
-            eventCount: eventCount,
-            warmupEventCount: warmupEventCount);
-
-        await System.ConfigurableReferenceService.ConnectAndSubscribeAsync(listenPort: testPort);
-        await System.WaitForServiceHealthyAsync(port: testPort);
+        await System.ReferenceService.IsRunningAsync();
 
         // Create unique temporary results folder
         var tempPath = Path.GetTempPath();
@@ -237,8 +214,7 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         }
         finally
         {
-            await System.ConfigurableReferenceService.DisconnectAsync();
-            await System.RabbitMQ.PurgeQueueAsync(ConfigurableReferenceService.DefaultInputQueueName);
+            await System.ReferenceService.DiesAsync();
 
             // Clean up temp folder
             if (Directory.Exists(resultsFolder))
