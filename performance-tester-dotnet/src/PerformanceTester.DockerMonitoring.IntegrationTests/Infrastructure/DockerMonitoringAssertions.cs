@@ -1,4 +1,5 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using Xunit;
 
@@ -15,6 +16,31 @@ public static class DockerMonitoringAssertions
     {
         var metrics = assertingThat.InstanceToAssert.GetMetrics(containerName);
         Assert.NotEmpty(metrics);
+
+        return assertingThat;
+    }
+
+    /// <summary>Asserts that <paramref name="started"/>, what <see cref="DockerMonitor.StartMonitoringAsync"/> returned, is a success.</summary>
+    public static AssertingThat<DockerMonitor> HasStarted(
+        this AssertingThat<DockerMonitor> assertingThat,
+        Result<Unit, string> started)
+    {
+        Assert.IsType<Result<Unit, string>.Success>(started);
+
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that <paramref name="started"/>, what <see cref="DockerMonitor.StartMonitoringAsync"/> returned, is a
+    /// failure that names <paramref name="containerName"/>.
+    /// </summary>
+    public static AssertingThat<DockerMonitor> HasFailedToStartFor(
+        this AssertingThat<DockerMonitor> assertingThat,
+        Result<Unit, string> started,
+        NonEmptyString containerName)
+    {
+        var failure = Assert.IsType<Result<Unit, string>.Failure>(started);
+        Assert.Contains(containerName.Value, failure.Error, StringComparison.Ordinal);
 
         return assertingThat;
     }

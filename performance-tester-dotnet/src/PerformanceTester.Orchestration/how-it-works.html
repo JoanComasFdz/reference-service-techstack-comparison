@@ -607,7 +607,7 @@
     EventTest: {
       steps: [
         "<code>EventConsumer.ClearSamples</code>: drop the warmup's throughput samples.",
-        "<code>ProcessMonitor.StartMonitoringAsync</code> for the service's process, then <code>SystemMonitor</code> (a failure to read the machine fails the phase), then <code>DockerMonitor</code>. Each returns once it has its first sample.",
+        "<code>ProcessMonitor.StartMonitoringAsync</code> for the service's process, then <code>SystemMonitor</code>, then <code>DockerMonitor</code>. Each returns once it has its first sample, or a failure that fails the phase when it stopped without one.",
         "Start tracking and publishing at the same time: the service consumes while the events arrive.",
         "Wait for both. The consumer's failure (an inactivity timeout, with how many arrived) comes first, then the publisher's.",
       ],

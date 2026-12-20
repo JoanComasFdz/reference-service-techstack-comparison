@@ -260,8 +260,9 @@
 
 <p>
   <code>StartMonitoringAsync</code> does not return straight away: it waits on a signal that the first sample
-  releases. If monitoring ends without any sample (process not found, or it exited first), the same signal is
-  released when monitoring stops, so the caller never waits forever. A second call is ignored with a warning.
+  releases, and returns a success. If monitoring ends without any sample (process not found, or it exited first), the
+  signal is released with a failure when monitoring stops, so the caller never waits forever and learns that nothing
+  was measured. A second call is ignored with a warning.
 </p>
 
 <div class="note">
@@ -550,7 +551,7 @@ the integration tests, which monitor the test process itself.</p>
     await sleep(1100);
     if (!found) {
       lcShow("s-stopped", ["t-notfound"], "Process not found: ProcessNotFound, then MonitoringStopped (0 samples).",
-        "The first-sample signal is released when monitoring ends, so StartMonitoringAsync returns.");
+        "The first-sample signal is released with a failure when monitoring ends, so StartMonitoringAsync returns a Failure.");
       return;
     }
     let n = 0;

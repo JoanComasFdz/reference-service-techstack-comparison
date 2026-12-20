@@ -16,7 +16,8 @@ internal sealed class ContainerMonitor
     private readonly NonEmptyString _containerName;
     private readonly DockerStatsClient _client;
     private readonly ILogger _logger;
-    private readonly TaskCompletionSource _firstSample = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static readonly Result<Unit, string> Sampled = new Result<Unit, string>.Success(Unit.Value);
+    private readonly TaskCompletionSource<Result<Unit, string>> _firstSample = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentQueue<DockerMetrics> _metrics = new();
 
     public ContainerMonitor(NonEmptyString containerName, DockerStatsClient client, ILogger logger)
@@ -29,8 +30,11 @@ internal sealed class ContainerMonitor
     /// <summary>The container this monitor watches.</summary>
     public NonEmptyString ContainerName => _containerName;
 
-    /// <summary>Completes with the first sample, or when monitoring ends without one.</summary>
-    public Task FirstSample => _firstSample.Task;
+    /// <summary>
+    /// Succeeds with the first sample; fails when monitoring ends without one (the container wasn't found, or the
+    /// stream gave up).
+    /// </summary>
+    public Task<Result<Unit, string>> FirstSample => _firstSample.Task;
 
     /// <summary>The samples collected so far, oldest first.</summary>
     public IReadOnlyCollection<DockerMetrics> GetMetrics() => _metrics.ToArray();
@@ -75,7 +79,9 @@ internal sealed class ContainerMonitor
         }
         finally
         {
-            _firstSample.TrySetResult();
+            var stoppedEarly = new Result<Unit, string>.Failure(
+                $"Docker monitoring of container {_containerName.Value} stopped before collecting a sample");
+            _firstSample.TrySetResult(stoppedEarly);
             _logger.LogInformation(
                 "Docker monitor completed for container {ContainerName}: {Count} samples",
                 _containerName,
@@ -124,7 +130,7 @@ internal sealed class ContainerMonitor
             action.Match(
                 recordSample => _metrics.Enqueue(recordSample.Metrics),
                 report => reportProgress(report.Progress),
-                signalFirstSample => _firstSample.TrySetResult(),
+                signalFirstSample => _firstSample.TrySetResult(Sampled),
                 invalidateContainerId => _client.InvalidateContainerId(_containerName),
                 logResolveFailed => _logger.LogWarning(
                     "Failed to resolve container {ContainerName}: {Error}",

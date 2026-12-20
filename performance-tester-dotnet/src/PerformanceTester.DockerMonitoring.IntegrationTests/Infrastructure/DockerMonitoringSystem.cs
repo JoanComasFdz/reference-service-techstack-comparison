@@ -49,7 +49,7 @@ public sealed class DockerMonitoringSystem : SystemBase
     /// <summary>
     /// Starts the host and monitoring, reporting to <paramref name="reportProgress"/>.
     /// </summary>
-    public async Task StartMonitoringAsync(Action<DockerMonitorProgress> reportProgress)
+    public async Task<Result<Unit, string>> StartMonitoringAsync(Action<DockerMonitorProgress> reportProgress)
     {
         if (_host == null)
         {
@@ -57,7 +57,7 @@ public sealed class DockerMonitoringSystem : SystemBase
         }
 
         await _host.StartAsync();
-        await Monitor.StartMonitoringAsync(reportProgress);
+        return await Monitor.StartMonitoringAsync(reportProgress);
     }
 
     /// <summary>

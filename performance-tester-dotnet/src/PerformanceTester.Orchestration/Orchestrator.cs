@@ -496,14 +496,34 @@ public sealed class Orchestrator
         _logger.LogInformation("Starting event throughput test with {Count} events", config.EventCount);
         _eventConsumer.ClearSamples();
         _logger.LogInformation("Starting process monitoring for PID {ProcessId}...", processId.Value);
-        await _processMonitor.StartMonitoringAsync(processId, _ => { }, cancellationToken);
+        var processMonitoring = await _processMonitor.StartMonitoringAsync(processId, _ => { }, cancellationToken)
+            .MapError(error => $"Process monitoring failed: {error}");
+        return await processMonitoring.BindAsync(_ => StartSystemMonitoringAsync(config, reportProgress, cancellationToken));
+    }
+
+    private async Task<Result<EventTestOutput, string>> StartSystemMonitoringAsync(
+        TestConfiguration config,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
         _logger.LogInformation(
             "Starting system-wide monitoring (CPU: {CpuCount} cores, WSL2: {IsWsl2})...",
             _systemMonitor.CpuCount,
             _systemMonitor.IsWsl2);
         var systemMonitoring = await _systemMonitor.StartMonitoringAsync(_ => { }, cancellationToken)
             .MapError(error => $"System monitoring failed: {error}");
-        return await systemMonitoring.BindAsync(_ => MeasureEventsAsync(config, reportProgress, cancellationToken));
+        return await systemMonitoring.BindAsync(_ => StartDockerMonitoringAsync(config, reportProgress, cancellationToken));
+    }
+
+    private async Task<Result<EventTestOutput, string>> StartDockerMonitoringAsync(
+        TestConfiguration config,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Starting Docker container monitors...");
+        var dockerMonitoring = await _dockerMonitor.StartMonitoringAsync(_ => { }, cancellationToken)
+            .MapError(error => $"Docker monitoring failed: {error}");
+        return await dockerMonitoring.BindAsync(_ => MeasureEventsAsync(config, reportProgress, cancellationToken));
     }
 
     private async Task<Result<EventTestOutput, string>> MeasureEventsAsync(
@@ -511,10 +531,6 @@ public sealed class Orchestrator
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Starting Docker container monitors...");
-        await _dockerMonitor.StartMonitoringAsync(_ => { }, cancellationToken);
-        _logger.LogInformation("Docker container monitors started (first samples collected)");
-
         // Events arrive on RabbitMQ's dispatch thread: the gate makes each read-decide-write of the last report atomic.
         var gate = new Lock();
         var lastReport = DateTimeOffset.MinValue;

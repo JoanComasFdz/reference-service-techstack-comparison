@@ -17,14 +17,15 @@ internal static class SampleStatistics
 {
     /// <summary>
     /// Calculates average (mean) of values.
-    /// Returns 0.0 if collection is empty.
+    /// Returns NaN if collection is empty: nothing was measured, which is not the same as 0, and must not win a
+    /// "lower is better" medal (<see cref="Comparisons.Medals"/> skips NaN).
     /// </summary>
     public static double CalculateAverage(IEnumerable<double> values)
     {
         var valuesList = values.ToList();
         if (valuesList.Count == 0)
         {
-            return 0.0;
+            return double.NaN;
         }
 
         return valuesList.Average();
@@ -134,14 +135,14 @@ internal static class SampleStatistics
 
     /// <summary>
     /// Calculates maximum value.
-    /// Returns 0.0 if collection is empty.
+    /// Returns NaN if collection is empty (nothing was measured; see <see cref="CalculateAverage"/>).
     /// </summary>
     public static double CalculateMax(IEnumerable<double> values)
     {
         var valuesList = values.ToList();
         if (valuesList.Count == 0)
         {
-            return 0.0;
+            return double.NaN;
         }
 
         return valuesList.Max();
