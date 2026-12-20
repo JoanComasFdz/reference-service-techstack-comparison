@@ -20,6 +20,11 @@ public sealed class SystemMonitoringFacade : IAsyncDisposable, IDisposable
     /// </summary>
     public SystemMonitor Monitor { get; private set; } = null!;
 
+    /// <summary>
+    /// Detects the machine the tests run on, as Orchestration does for a run's report.
+    /// </summary>
+    public IMachineDetector MachineDetector { get; private set; } = null!;
+
     public SystemMonitoringFacade(
         TimeSpan? samplingInterval = null,
         ITestOutputHelper? output = null)
@@ -45,6 +50,7 @@ public sealed class SystemMonitoringFacade : IAsyncDisposable, IDisposable
 
         _host = builder.Build();
         Monitor = _host.Services.GetRequiredService<SystemMonitor>();
+        MachineDetector = _host.Services.GetRequiredService<IMachineDetector>();
     }
 
     /// <summary>

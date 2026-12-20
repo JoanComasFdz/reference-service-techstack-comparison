@@ -7,6 +7,11 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <!-- Define WINDOWS symbol for conditional compilation (WMI in Windows/WindowsMachineDetector.cs) -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <DefineConstants>$(DefineConstants);WINDOWS</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Dunet" Version="1.16.2">
       <PrivateAssets>all</PrivateAssets>
@@ -16,6 +21,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PerformanceTester.Infrastructure\PerformanceTester.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <!-- Platform-Specific Dependencies -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <!-- Hardware Detection (Windows WMI) -->
+    <PackageReference Include="System.Management" Version="11.0.1" />
   </ItemGroup>
 
   <!-- Allow unit tests to access internal types for testing implementation details -->

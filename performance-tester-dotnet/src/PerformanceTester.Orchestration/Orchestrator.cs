@@ -55,7 +55,7 @@ public sealed class Orchestrator
     private readonly SystemMonitor _systemMonitor;
     private readonly DockerMonitor _dockerMonitor;
     private readonly ApiLoadTester _apiLoadTester;
-    private readonly ISystemInfoDetector _systemInfoDetector;
+    private readonly IMachineDetector _machineDetector;
     private readonly ReportGenerator _reportGenerator;
     private readonly ChartGenerator _chartGenerator;
     private readonly IHost _host;
@@ -72,7 +72,7 @@ public sealed class Orchestrator
         SystemMonitor systemMonitor,
         DockerMonitor dockerMonitor,
         ApiLoadTester apiLoadTester,
-        ISystemInfoDetector systemInfoDetector,
+        IMachineDetector machineDetector,
         ReportGenerator reportGenerator,
         ChartGenerator chartGenerator,
         IHost host,
@@ -88,7 +88,7 @@ public sealed class Orchestrator
         _systemMonitor = systemMonitor;
         _dockerMonitor = dockerMonitor;
         _apiLoadTester = apiLoadTester;
-        _systemInfoDetector = systemInfoDetector;
+        _machineDetector = machineDetector;
         _reportGenerator = reportGenerator;
         _chartGenerator = chartGenerator;
         _host = host;
@@ -693,8 +693,8 @@ public sealed class Orchestrator
             systemMetrics.Count,
             rabbitMqMetrics.Count,
             postgresMetrics.Count);
-        var systemInfo = await _systemInfoDetector.GetSystemInfoAsync();
-        var report = TestReportContent.Build(run, config, throughputSamples, processMetrics, systemMetrics, rabbitMqMetrics, postgresMetrics, systemInfo);
+        var machine = await _machineDetector.GetMachineAsync();
+        var report = TestReportContent.Build(run, config, throughputSamples, processMetrics, systemMetrics, rabbitMqMetrics, postgresMetrics, machine);
         return await WriteReportAsync(report, config, cancellationToken);
     }
 

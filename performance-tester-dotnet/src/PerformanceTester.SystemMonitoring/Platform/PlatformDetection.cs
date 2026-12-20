@@ -1,6 +1,5 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Commands;
 
 namespace PerformanceTester.SystemMonitoring.Platform;
 
@@ -21,15 +20,18 @@ internal static class PlatformDetection
         "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", // Windows
     ];
 
-    /// <summary>Detects the platform and chooses the source.</summary>
-    public static DetectedPlatform Detect()
+    private static readonly TimeSpan PowerShellTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>Detects the platform and chooses the source, running PowerShell with <paramref name="commands"/>.</summary>
+    public static DetectedPlatform Detect(CommandRunner commands)
     {
-        var isWsl2 = IsWsl2();
-        var source = DetectSource(isWsl2);
-        return new DetectedPlatform(source, isWsl2);
+        var wslVersion = DetectWslVersion();
+        var isWsl2 = WslKernel.IsWsl2(wslVersion);
+        var source = DetectSource(isWsl2, commands);
+        return new DetectedPlatform(source, wslVersion);
     }
 
-    private static SystemSource DetectSource(bool isWsl2)
+    private static SystemSource DetectSource(bool isWsl2, CommandRunner commands)
     {
         if (IsContainer())
         {
@@ -39,23 +41,25 @@ internal static class PlatformDetection
         if (OperatingSystem.IsWindows())
         {
             // Without a working PowerShell, the queries fail at the first sample, with the reason.
-            var powerShell = FindPowerShell().Match(found => found.Value, none => "powershell.exe");
+            var powerShell = FindPowerShell(commands).Match(found => found.Value, none => "powershell.exe");
             return new SystemSource.WindowsHost(powerShell);
         }
 
         return isWsl2
-            ? FindPowerShell().Match<SystemSource>(
+            ? FindPowerShell(commands).Match<SystemSource>(
                 found => new SystemSource.WindowsHost(found.Value),
                 none => new SystemSource.Proc())
             : new SystemSource.Proc();
     }
 
-    private static bool IsWsl2()
+    /// <summary>"WSL1" or "WSL2" from <c>/proc/version</c> and <c>/run/WSL</c>; none outside WSL.</summary>
+    private static Option<string> DetectWslVersion()
     {
-        var procVersion = ReadIfPresent("/proc/version");
+        var procVersion = ReadIfPresent(WslKernel.Path);
+        var runWslExists = Directory.Exists(WslKernel.RunWslPath);
         return procVersion.Match(
-            found => PlatformSignals.IsWsl2Kernel(found.Value),
-            none => false);
+            found => WslKernel.Version(found.Value, runWslExists),
+            none => new Option<string>.None());
     }
 
     /// <summary>
@@ -101,45 +105,21 @@ internal static class PlatformDetection
     /// <summary>
     /// The first PowerShell that runs: on the PATH, then at the usual Windows paths (seen from WSL2 or Windows).
     /// </summary>
-    private static Option<string> FindPowerShell()
+    private static Option<string> FindPowerShell(CommandRunner commands)
     {
         var installed = PowerShellPaths.Where(File.Exists);
         var candidates = PowerShellOnPath.Concat(installed);
-        var working = candidates.FirstOrDefault(Runs);
+        var working = candidates.FirstOrDefault(candidate => Runs(candidate, commands));
         return working is null ? new Option<string>.None() : new Option<string>.Some(working);
     }
 
-    private static bool Runs(string powerShell)
+    /// <summary>
+    /// Whether <paramref name="powerShell"/> starts and exits cleanly within 5 s. Waits for it: the platform is
+    /// detected once, while the services are registered, before anything else runs.
+    /// </summary>
+    private static bool Runs(string powerShell, CommandRunner commands)
     {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = powerShell,
-            Arguments = "-NoProfile -Command \"exit 0\"",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        try
-        {
-            using var process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return false;
-            }
-
-            if (process.WaitForExit(TimeSpan.FromSeconds(5)))
-            {
-                return process.ExitCode == 0;
-            }
-
-            process.Kill(entireProcessTree: true);
-            return false;
-        }
-        catch (Win32Exception)
-        {
-            // Not installed, or not executable here.
-            return false;
-        }
+        var run = commands.RunAsync(powerShell, "-NoProfile -Command \"exit 0\"", PowerShellTimeout).GetAwaiter().GetResult();
+        return run is Result<string, string>.Success;
     }
 }

@@ -30,7 +30,7 @@ internal static class TestReportContent
         IReadOnlyCollection<SystemMetrics> systemMetrics,
         IReadOnlyCollection<DockerMetrics> rabbitMqMetrics,
         IReadOnlyCollection<DockerMetrics> postgresMetrics,
-        SystemInfo systemInfo)
+        Machine machine)
     {
         var start = run.TestStartTime;
         var totalDuration = run.TestEndTime - start;
@@ -38,6 +38,7 @@ internal static class TestReportContent
         var monitoredProcess = MonitoredProcessOf(run, config, processMetrics);
         var configuration = ConfigurationOf(config);
         var results = ResultsOf(run, config);
+        var systemInfo = SystemInfoOf(machine);
         return new TestReport
         {
             TestDate = start,
@@ -247,4 +248,40 @@ internal static class TestReportContent
             Id = shortId,
         };
     }
+
+    /// <summary>The machine, as the report's main file writes it.</summary>
+    private static SystemInfo SystemInfoOf(Machine machine) => new()
+    {
+        Os = machine.Os,
+        OsRelease = machine.OsRelease,
+        OsVersion = machine.OsVersion,
+        WslVersion = machine.WslVersion,
+        Cpu = CpuInfoOf(machine.Cpu),
+        Ram = RamInfoOf(machine.Ram),
+        Disks = machine.Disks.Select(DiskInfoOf).ToList(),
+    };
+
+    private static CpuInfo CpuInfoOf(MachineCpu cpu) => new()
+    {
+        Model = cpu.Model,
+        LogicalProcessors = cpu.LogicalProcessors,
+        PhysicalProcessors = cpu.PhysicalProcessors,
+        SpeedMhz = cpu.SpeedMhz,
+    };
+
+    private static RamInfo RamInfoOf(MachineRam ram) => new()
+    {
+        TotalGb = ram.TotalGb,
+        Speed = ram.Speed,
+        Type = ram.Type,
+        Manufacturer = ram.Manufacturer,
+    };
+
+    private static DiskInfo DiskInfoOf(MachineDisk disk) => new()
+    {
+        Name = disk.Name,
+        Size = disk.Size,
+        Type = disk.Type,
+        Model = disk.Model,
+    };
 }

@@ -1,28 +1,27 @@
 # PerformanceTester.Reporting
 
-Turns a test run into files: the JSON report (a main file and seven series of samples), the PNG chart, and a Markdown comparison of several runs. It also detects the machine the test ran on.
+Turns a test run into files: the JSON report (a main file and seven series of samples), the PNG chart, and a Markdown comparison of several runs. It formats what the other slices collected: the machine the test ran on is detected by SystemMonitoring (`IMachineDetector`), and Orchestration copies it into the report's `SystemInfo`.
 
 <a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/Reporting/"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
   <img alt="The big picture of Reporting, from its how-it-works page" src="how-it-works-preview-light.webp">
 </picture></a>
 
-[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/Reporting/) of the report files, the chart, the comparison and the system information. Its source is [how-it-works.html](how-it-works.html).
+[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/Reporting/) of the report files, the chart and the comparison. Its source is [how-it-works.html](how-it-works.html).
 
 ## Usage
 
 ```csharp
-builder.Services.AddReporting();   // the system info detector for this platform, ReportGenerator, TestReportLoader, ChartGenerator, ComparisonReportGenerator
+builder.Services.AddReporting();   // ReportGenerator, TestReportLoader, ChartGenerator, ComparisonReportGenerator
 
 var written = await reportGenerator.GenerateReportAsync(resultsFolder, testReport, ct);   // Result<Unit, string>
 var chart = await chartGenerator.GenerateChartAsync(resultsFolder, testReport, ct);      // Result<FilePath, string>: the PNG's path
 var loaded = await reportLoader.LoadFromFolderAsync(sourceFolder, ct);                    // Result<IReadOnlyList<TestReport>, string>
 var toCompare = ReportsToCompare.Parse(reports);                                          // Result<ReportsToCompare, string>: fails when there is none; reportsToCompare is its success value
 var compared = await comparisonGenerator.GenerateComparisonReportAsync(sourceFolder, reportsToCompare, ct); // Result<FilePath, string>: the .md's path
-var machine = await systemInfoDetector.GetSystemInfoAsync();                              // SystemInfo: always a description, detected once
 ```
 
-Orchestration builds the `TestReport` (`TestReportContent.Build`) from what the run measured. Writing fails, with the reason, when the folder or a file can't be written. Loading fails when a report's file is missing or isn't valid, or the folder can't be read; a folder without reports gives an empty list. `ReportsToCompare.Parse` fails on an empty list, so the comparison is never given none: the CLI reports "nothing to compare" where it reads the reports. Comparing fails when the file can't be written. `ResultsSourceFolder.Parse` checks that the folder exists. `AddReporting` throws `PlatformNotSupportedException` on anything but Linux or Windows.
+Orchestration builds the `TestReport` (`TestReportContent.Build`) from what the run measured. Writing fails, with the reason, when the folder or a file can't be written. Loading fails when a report's file is missing or isn't valid, or the folder can't be read; a folder without reports gives an empty list. `ReportsToCompare.Parse` fails on an empty list, so the comparison is never given none: the CLI reports "nothing to compare" where it reads the reports. Comparing fails when the file can't be written. `ResultsSourceFolder.Parse` checks that the folder exists.
 
 ## The report files
 
@@ -56,15 +55,6 @@ The format matches the original Python tester's: snake_case names, two-space ind
 
 It is pure apart from the write: `Metrics.Measure` turns each report into a `RunMetrics`; `Tables` holds the eight tables as data (`Table`, `Column`: plain or ranked) and `MarkdownTable.Lines` writes any of them, with `Medals` deciding each podium; `TestEnvironment` and `Highlights` write their sections; `ComparisonMarkdown.Lines` puts them together, given the time and the .NET version the shell reads. It returns `Line`s: a `Line` holds no line break. The text in a report is cleaned where it enters (`ServiceName` when the service is measured, the loader when a file is read back), so a break there is a bug and throws. Numbers and dates are written the same way in every culture. The lines end with the platform's line break.
 
-## The system information
-
-`ISystemInfoDetector` describes the machine a run was measured on (`SystemInfo`: the operating system, `CpuInfo`, `RamInfo`, the `DiskInfo`s); Orchestration puts it in the report. It is the slice's one interface, because there are two implementations, and `AddReporting` picks one, once:
-
-- **`LinuxSystemInfoDetector`** reads `/etc/os-release` (the distribution's name), `/proc/version` and `/run/WSL` (WSL1 or WSL2), `/proc/cpuinfo` and `/proc/meminfo`, and runs `lsblk`. Under WSL2 the RAM and the disks are the Windows host's, asked of PowerShell (`Win32_PhysicalMemory`, `Get-PhysicalDisk`), because WSL only sees its virtual machine; when PowerShell can't tell, they come from `/proc/meminfo` and `lsblk`.
-- **`WindowsSystemInfoDetector`** asks WMI for the CPU and RAM (`Win32_Processor`, `Win32_PhysicalMemory`) and PowerShell's `Get-PhysicalDisk` for the disks, or WMI's `Win32_DiskDrive` when PowerShell can't tell. WMI is only compiled in when the project is built on Windows.
-
-The detectors are shells: they read files and run commands (through `CommandRunner`, with a time limit), and pure parsers (`ProcCpuinfo`, `ProcMeminfo`, `OsRelease`, `WslKernel`, `Lsblk`, `PhysicalDisks`, `PhysicalMemory`, `WmiHardware`) decide what the text says. A read or a command that fails is a `Result` failure with the reason (not there, not readable, not installed, timed out, exited with an error): the detector logs it as a warning and falls back, and with nothing left the part is unknown (`Undetected`: "Unknown CPU", 0 GB, no disks). So `GetSystemInfoAsync` always returns a description; it is detected at the first call and shared by every later one. Numbers are read and written in the invariant culture, and the text the machine reports (the CPU's model, the distribution, a disk's name, the manufacturer) is cleaned where it enters with `ControlCharacters.Clean`, so it stays on one line; listed disks are whole disks of at least 500 GiB (not virtual ones on Windows), their size written as "931.5G" or "1.9T".
-
 ## Structure
 
 | Path | Role |
@@ -72,17 +62,12 @@ The detectors are shells: they read files and run commands (through `CommandRunn
 | `ReportGenerator.cs`, `TestReportLoader.cs` | Shell: write the files a report gives, and read reports back from a folder. |
 | `ChartGenerator.cs` | Shell: writes the chart's PNG. |
 | `ComparisonReportGenerator.cs` | Shell: writes the Markdown comparison. |
-| `TestReport.cs` and its parts (`PhaseTimestamps`, `MonitoredProcess`, `TestConfiguration`, `TestResults`, `WarmupResults`, `PublishResults`, `ConsumeResults`, `ApiResults`, `ContainerInfo`), the samples (`ThroughputMetricSample`, `ProcessResourceSample`, `SystemResourceSample`, `ContainerResourceSample`) | Public data: the report. |
+| `TestReport.cs` and its parts (`PhaseTimestamps`, `MonitoredProcess`, `SystemInfo`, `CpuInfo`, `RamInfo`, `DiskInfo`, `TestConfiguration`, `TestResults`, `WarmupResults`, `PublishResults`, `ConsumeResults`, `ApiResults`, `ContainerInfo`), the samples (`ThroughputMetricSample`, `ProcessResourceSample`, `SystemResourceSample`, `ContainerResourceSample`) | Public data: the report. |
 | `ServiceCollectionExtensions.cs` | `AddReporting()`. |
 | `Files/` | `ReportFiles` (pure: the files' names and content, and reading them back), `ReportText` (pure: cleans a report read back), `ReportFileName`, `ReportJson` (the serializer options), `Iso8601DateTimeConverter`, `ReportFile` (a file's name and JSON), and the files' JSON shapes (`*Json`). |
 | `Summaries/` | `SampleStatistics` (pure: averages, deviations, the series' summaries), `MeasuredWindow` (the resource samples the summaries cover), and the summaries `ThroughputSummary`, `ResourceSummary`. |
 | `Charts/` | `ChartContent`, `PhaseMarks`, `Legends` (pure: what the chart shows); `PanelDrawing`, `ChartImage` (draw it on new plots and encode the PNG); the content's data (`Chart`, `Panel`, `Series`, `AxisLabel`, `PhaseLine`, `PhaseLabel`, `ResourceColors`, `YAxis`) and the configuration (`ChartConfig`, `ChartColors`, …). |
 | `Comparisons/` | `ComparisonMarkdown`, `Metrics`, `Tables`, `MarkdownTable`, `Medals`, `TestEnvironment`, `Highlights`, `Formatting` (pure: the comparison's lines and file name); `RunMetrics`, `Table`, `Column` (a union), `Podium` (data). |
-| `ISystemInfoDetector.cs`, `SystemInfo.cs`, `CpuInfo.cs`, `RamInfo.cs`, `DiskInfo.cs` | The detector's interface and the machine it describes (public data). |
-| `Linux/` | `LinuxSystemInfoDetector` (shell); `ProcCpuinfo`, `ProcMeminfo`, `OsRelease`, `WslKernel`, `Lsblk`, `TextLines` (pure: what the files and `lsblk` say). |
-| `Windows/` | `WindowsSystemInfoDetector` (shell); `PhysicalDisks`, `PhysicalMemory`, `PowerShellJson`, `PowerShell`, `WmiHardware` (pure: the PowerShell queries and what their JSON says; what WMI says); `PhysicalDisk`, `MemoryModule`, `WmiProcessor`, `WmiMemoryModule`, `WmiDiskDrive` (data). |
-| `Hardware/` | `DiskSize`, `DiskType`, `MemoryType`, `Undetected` (pure: which disks are listed and how, the disk and memory types, an undetected part). |
-| `Commands/` | `CommandRunner` (shell): runs a command with a time limit; every way it can fail is a `Result` failure. |
 | `ValueObjects/` | `ResultsOutputFolder` (on the base `FolderPath`), `ResultsSourceFolder` (on the base `ExistingFolderPath`: the folder must exist), `ReportsToCompare`, `FilePath` (a file the slice wrote: the chart, the comparison), `Line` (one line, no line break). |
 
-The pure code is unit-tested in `PerformanceTester.Reporting.Tests`. Integration tests (`PerformanceTester.Reporting.IntegrationTests`) write and read real files, check each file whole against checked-in golden files (`GoldenFiles/`, see `docs/testing.md`), read reports back and compare them whole with the ones written, draw charts (also from reports read back), generate comparisons (also from reports read back, and when the file can't be written), detect the machine they run on, and run real commands with `CommandRunner` (output, not installed, failing, timing out).
+The pure code is unit-tested in `PerformanceTester.Reporting.Tests`. Integration tests (`PerformanceTester.Reporting.IntegrationTests`) write and read real files, check each file whole against checked-in golden files (`GoldenFiles/`, see `docs/testing.md`), read reports back and compare them whole with the ones written, draw charts (also from reports read back), and generate comparisons (also from reports read back, and when the file can't be written).
