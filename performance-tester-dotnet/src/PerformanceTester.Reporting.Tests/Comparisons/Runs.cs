@@ -91,6 +91,22 @@ internal static class Runs
         return report with { EventsThroughputSamples = samples };
     }
 
+    /// <summary><paramref name="report"/> with its read API test aborted for <paramref name="reason"/>.</summary>
+    public static TestReport Aborted(TestReport report, string reason)
+    {
+        var api = report.Results.Phase3Api with { WasAborted = true, AbortReason = reason };
+        var results = report.Results with { Phase3Api = api };
+        return report with { Results = results };
+    }
+
+    /// <summary><paramref name="report"/> with its write API test aborted.</summary>
+    public static TestReport WriteAborted(TestReport report)
+    {
+        var writeApi = report.Results.Phase4WriteApi! with { WasAborted = true, AbortReason = "the service is down" };
+        var results = report.Results with { Phase4WriteApi = writeApi };
+        return report with { Results = results };
+    }
+
     /// <summary><paramref name="reports"/> as the reports to compare.</summary>
     public static ReportsToCompare ToCompare(params TestReport[] reports) =>
         // Every test passes at least one report.

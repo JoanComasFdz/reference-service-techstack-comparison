@@ -464,8 +464,8 @@
   and parses them into a <code>ReportsToCompare</code>, which can't be empty: a folder without reports is told apart
   there, once, and the CLI warns that there is nothing to compare. Then it asks <code>ComparisonReportGenerator</code> to write their Markdown comparison next to them, as
   <code>test-report-{latest run's date}-summary.md</code>. It has the format of the original Python tester's
-  <code>compare_test_results.py</code>: the machine and the runs, six tables that rank the runs with medals (seven when a run has a write API test), and
-  the highlights.
+  <code>compare_test_results.py</code>: the machine and the runs (not ranked), the tables that rank the runs with medals, and the highlights. A run whose
+  API test was aborted is flagged, and gets no medal and no highlight.
 </p>
 <p>
   Everything in the file is decided by pure code. <code>Metrics.Measure</code> turns each report into a
@@ -511,14 +511,14 @@
 <h3>Medals</h3>
 <p>
   Each ranked column gets its own podium: its three best <em>distinct</em> values, the highest first for throughput,
-  the lowest first for runtime, resources, variability and response time (<code>Medals.HighestFirst</code>,
+  the lowest first for resources and response time (<code>Medals.HighestFirst</code>,
   <code>Medals.LowestFirst</code>). A value within 0.001 of a place gets that place's medal, so runs with the same value
-  share it, and the next distinct value still gets the next medal. Change the values:
+  share it, and the next distinct value still gets the next medal. A run whose API test was aborted is marked “(aborted)”, gets no medal and no highlight, and comes last. Change the values:
 </p>
 <div class="panel">
   <div class="controls">
     <label class="hint">Column: <select id="md-dir">
-      <option value="low" selected>Runtime (s): lower is better</option>
+      <option value="low" selected>Avg CPU %: lower is better</option>
       <option value="high">Avg (events/s): higher is better</option>
     </select></label>
     <button id="md-tie">Make a tie</button>
@@ -841,7 +841,7 @@
 }`,
   };
   const NOTES = {
-    "main": "The run itself. The API test's abort isn't written here; its counts show it.",
+    "main": "The run itself, with each API test's abort (was_aborted, abort_reason).",
     "postgres-metrics": "A container that gave no sample keeps its default name and an unknown ID.",
     "write-api-throughput": "The POST /instrument-status test, after the read API test. Optional when read back: older reports have no such file.",
   };
@@ -1037,10 +1037,9 @@
     }
     if (upTo >= 3) {
       const sorted = [...CM_RUNS].sort((a, b) => a.runtime - b.runtime);
-      const podium = podiumOf(CM_RUNS.map(r => r.runtime), "low");
-      lines.push("## Test Runs Overview (sorted by Runtime - lower is better)", "",
-        "| # | Test Date (UTC) | Process | Runtime (s) | …", "|---|-----------------|---------|-------------|");
-      sorted.forEach((r, i) => lines.push(`| ${i + 1} | 2026-12-17 09:05:07 | ${r.name} | ${award(r.runtime.toFixed(2), r.runtime, podium)} | …`));
+      lines.push("## Test Runs Overview (sorted by Runtime - not ranked)", "",
+        "| # | Test Date (UTC) | Process | Runtime (s)* | …", "|---|-----------------|---------|--------------|");
+      sorted.forEach((r, i) => lines.push(`| ${i + 1} | 2026-12-17 09:05:07 | ${r.name} | ${r.runtime.toFixed(2)} | …`));
       lines.push("", "…", "## Performance Highlights", "", "- **Lowest Average CPU Usage:** go - 20.00%", "…");
     }
     return lines.join("\n");
@@ -1099,7 +1098,7 @@
   let mdRuns = MD_DEFAULT.map(([name, value]) => ({ name, value }));
   function drawMedals() {
     const direction = $("md-dir").value;
-    const header = direction === "high" ? "Avg (events/s)" : "Runtime (s)";
+    const header = direction === "high" ? "Avg (events/s)" : "Avg CPU %";
     const values = mdRuns.map(r => r.value);
     const podium = podiumOf(values, direction);
     const sorted = mdRuns.slice().sort((a, b) => direction === "high" ? b.value - a.value : a.value - b.value);

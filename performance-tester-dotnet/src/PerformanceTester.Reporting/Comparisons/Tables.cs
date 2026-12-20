@@ -6,9 +6,15 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// </summary>
 internal static class Tables
 {
-    private static readonly Column Process = new Column.Plain("Process", run => run.Report.MonitoredProcess.Name);
+    /// <summary>The service, marked "(aborted)" when its read or write API test was cut short.</summary>
+    private static readonly Column Process = new Column.Plain("Process", ProcessName);
 
     private static readonly IReadOnlyList<string> NoNotes = [];
+
+    private static readonly IReadOnlyList<string> RunsNotes =
+    [
+        "*Runtime: not ranked. It includes the warmup, which a JIT runtime needs longer for and which the warmup table already ranks.",
+    ];
 
     private static readonly IReadOnlyList<string> EventsNotes =
     [
@@ -31,18 +37,18 @@ internal static class Tables
     [
         new Column.Plain("Test Date (UTC)", run => Formatting.Date(run.Report.TestDate)),
         Process,
-        new Column.Ranked("Runtime (s)", run => run.Report.TotalRuntimeSeconds, TwoDecimals, Medals.LowestFirst),
+        new Column.Plain("Runtime (s)*", run => TwoDecimals(run.Report.TotalRuntimeSeconds)),
         new Column.Plain("Events", run => Formatting.Count(run.Report.Configuration.NumEvents)),
         new Column.Plain("API Duration", run => run.Report.Configuration.ApiDuration),
         new Column.Plain("Workers", run => Formatting.Count(run.Report.Configuration.ApiConcurrentWorkers)),
     ];
 
-    /// <summary>Every run, fastest first: when it ran, how long it took, and its configuration.</summary>
+    /// <summary>Every run, shortest first: when it ran, how long it took, and its configuration. Not ranked.</summary>
     public static readonly Table Runs = new(
-        "## Test Runs Overview (sorted by Runtime - lower is better)",
+        "## Test Runs Overview (sorted by Runtime - not ranked)",
         RunsColumns,
         runs => LowestFirst(runs, run => run.Report.TotalRuntimeSeconds),
-        NoNotes);
+        RunsNotes);
 
     private static readonly IReadOnlyList<Column> WarmupColumns =
     [
@@ -210,6 +216,12 @@ internal static class Tables
     {
         var value = measure(run);
         return double.IsNaN(value);
+    }
+
+    private static string ProcessName(RunMetrics run)
+    {
+        var name = run.Report.MonitoredProcess.Name;
+        return run.WasAborted ? $"{name} (aborted)" : name;
     }
 
     private static double WarmupSeconds(WarmupResults? warmup) =>

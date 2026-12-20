@@ -17,7 +17,7 @@ public static class ComparisonMarkdownAssertions
         [
             "# Test Results Comparison Report",
             "## Test Environment",
-            "## Test Runs Overview (sorted by Runtime - lower is better)",
+            "## Test Runs Overview (sorted by Runtime - not ranked)",
             "## Throughput Comparison",
             "### Event Processing Throughput (sorted by Avg - higher is better)",
             "### API Throughput (sorted by Avg - higher is better)",
