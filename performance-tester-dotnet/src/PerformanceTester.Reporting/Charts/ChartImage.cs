@@ -11,9 +11,9 @@ internal static class ChartImage
     private const int PngQuality = 100;
 
     /// <summary>The PNG bytes of <paramref name="plots"/> stacked; each panel as tall as <paramref name="chart"/> says.</summary>
-    public static byte[] Encode(IReadOnlyList<Plot> plots, Chart chart, ChartConfig config)
+    public static byte[] Encode(IReadOnlyList<Plot> plots, Chart chart)
     {
-        var width = config.Dimensions.Width;
+        var width = ChartStyle.Width;
         var bitmaps = plots.Select((plot, index) => Render(plot, width, chart.Panels[index].Height)).ToList();
         try
         {

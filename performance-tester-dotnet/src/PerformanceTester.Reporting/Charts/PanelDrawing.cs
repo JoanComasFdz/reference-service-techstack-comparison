@@ -15,20 +15,20 @@ internal static class PanelDrawing
     private const double PhaseLineAlpha = 0.6;
 
     /// <summary>One plot per panel, top to bottom.</summary>
-    public static IReadOnlyList<Plot> Draw(Chart chart, ChartConfig config)
+    public static IReadOnlyList<Plot> Draw(Chart chart)
     {
-        var plots = chart.Panels.Select(panel => DrawPanel(panel, chart.PhaseLines, config)).ToList();
-        AddTitleAndPhaseLabels(plots[0], chart, config);
-        ConfigureBottomPlot(plots[^1], config);
+        var plots = chart.Panels.Select(panel => DrawPanel(panel, chart.PhaseLines)).ToList();
+        AddTitleAndPhaseLabels(plots[0], chart);
+        ConfigureBottomPlot(plots[^1]);
         SyncTimeRange(plots);
         return plots;
     }
 
-    private static Plot DrawPanel(Panel panel, IReadOnlyList<PhaseLine> phaseLines, ChartConfig config)
+    private static Plot DrawPanel(Panel panel, IReadOnlyList<PhaseLine> phaseLines)
     {
         var plot = new Plot();
-        ConfigureAxisLabel(plot.Axes.Left, panel.Left, config.Font);
-        panel.Right.Tap(right => ConfigureAxisLabel(plot.Axes.Right, right, config.Font));
+        ConfigureAxisLabel(plot.Axes.Left, panel.Left);
+        panel.Right.Tap(right => ConfigureAxisLabel(plot.Axes.Right, right));
         if (panel.Series.Count == 0 && panel.Right is Functional.Option<AxisLabel>.Some)
         {
             // An empty resource panel keeps both axes, with a default range, so the panels line up.
@@ -41,31 +41,31 @@ internal static class PanelDrawing
 
         foreach (var series in panel.Series)
         {
-            AddSeries(plot, series, config);
+            AddSeries(plot, series);
         }
 
         foreach (var phaseLine in phaseLines)
         {
-            AddPhaseLine(plot, phaseLine, config);
+            AddPhaseLine(plot, phaseLine);
         }
 
-        ApplyStandardConfiguration(plot, panel, config);
+        ApplyStandardConfiguration(plot, panel);
         return plot;
     }
 
-    private static void AddSeries(Plot plot, Series series, ChartConfig config)
+    private static void AddSeries(Plot plot, Series series)
     {
         var times = series.Times.ToArray();
         var values = series.Values.ToArray();
         var scatter = plot.Add.Scatter(times, values);
         scatter.Color = series.Line;
-        scatter.LineWidth = config.Line.PrimaryLineWidth;
+        scatter.LineWidth = ChartStyle.PrimaryLineWidth;
         scatter.FillY = true;
         scatter.FillYColor = series.Line.WithAlpha(series.FillAlpha);
         scatter.LegendText = series.Legend;
         var average = plot.Add.HorizontalLine(series.Average);
         average.Color = series.AverageLine;
-        average.LineWidth = config.Line.AverageLineWidth;
+        average.LineWidth = ChartStyle.AverageLineWidth;
         average.LinePattern = LinePattern.Dashed;
         if (series.Axis == YAxis.Right)
         {
@@ -74,44 +74,42 @@ internal static class PanelDrawing
         }
     }
 
-    private static void AddPhaseLine(Plot plot, PhaseLine phaseLine, ChartConfig config)
+    private static void AddPhaseLine(Plot plot, PhaseLine phaseLine)
     {
         var line = plot.Add.VerticalLine(phaseLine.Time);
         line.Color = phaseLine.Color.WithAlpha(PhaseLineAlpha);
         line.LinePattern = LinePattern.Dotted;
-        line.LineWidth = config.Line.BoundaryLineWidth;
+        line.LineWidth = ChartStyle.BoundaryLineWidth;
     }
 
-    private static void ConfigureAxisLabel(ScottPlot.IAxis axis, AxisLabel label, FontConfig font)
+    private static void ConfigureAxisLabel(ScottPlot.IAxis axis, AxisLabel label)
     {
         axis.Label.Text = label.Text;
         axis.Label.ForeColor = label.Color;
         axis.Label.Bold = true;
-        axis.Label.FontSize = font.AxisLabelFontSize;
-        axis.Label.FontName = font.FontName;
+        axis.Label.FontSize = ChartStyle.AxisLabelFontSize;
+        axis.Label.FontName = ChartStyle.FontName;
     }
 
-    private static void ApplyStandardConfiguration(Plot plot, Panel panel, ChartConfig config)
+    private static void ApplyStandardConfiguration(Plot plot, Panel panel)
     {
-        var gridColor = Color.FromHex(config.Grid.LineColorHex);
-        plot.Grid.MajorLineColor = gridColor.WithAlpha(config.Grid.LineAlpha);
+        plot.Grid.MajorLineColor = ChartStyle.GridLine.WithAlpha(ChartStyle.GridLineAlpha);
         plot.ShowLegend(Edge.Right);
         plot.Legend.OutlineColor = Colors.Transparent;
         plot.Legend.ShadowColor = Colors.Transparent;
-        plot.Legend.FontSize = config.Font.LegendFontSize;
-        plot.Legend.FontName = config.Font.FontName;
+        plot.Legend.FontSize = ChartStyle.LegendFontSize;
+        plot.Legend.FontName = ChartStyle.FontName;
         plot.Legend.Orientation = Orientation.Vertical;
         plot.Legend.InterItemPadding = new PixelPadding(0, 0, 15, 0);
-        var dimensions = config.Dimensions;
-        var top = panel.HasTitle ? dimensions.PaddingTopWithTitle : dimensions.PaddingTop;
-        var padding = new PixelPadding(dimensions.PaddingLeft, dimensions.PaddingRight, dimensions.PaddingBottom, top);
+        var top = panel.HasTitle ? ChartStyle.PaddingTopWithTitle : ChartStyle.PaddingTop;
+        var padding = new PixelPadding(ChartStyle.PaddingLeft, ChartStyle.PaddingRight, ChartStyle.PaddingBottom, top);
         plot.Layout.Fixed(padding);
         var ticks = new ScottPlot.TickGenerators.DateTimeAutomatic { LabelFormatter = time => time.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) };
         plot.Axes.Bottom.TickGenerator = ticks;
     }
 
     /// <summary>The top panel: 10% headroom above its highest value, the phase labels near the top, and the title.</summary>
-    private static void AddTitleAndPhaseLabels(Plot plot, Chart chart, ChartConfig config)
+    private static void AddTitleAndPhaseLabels(Plot plot, Chart chart)
     {
         plot.Axes.AutoScale();
         var limits = plot.Axes.GetLimits();
@@ -121,25 +119,25 @@ internal static class PanelDrawing
         {
             var text = plot.Add.Text(phaseLabel.Text, phaseLabel.Time, top * PhaseLabelHeight);
             text.LabelFontColor = phaseLabel.Color;
-            text.LabelFontSize = config.Font.PhaseLabelFontSize;
-            text.LabelFontName = config.Font.FontName;
+            text.LabelFontSize = ChartStyle.PhaseLabelFontSize;
+            text.LabelFontName = ChartStyle.FontName;
             text.LabelBold = true;
             text.LabelAlignment = Alignment.UpperCenter;
         }
 
         plot.Axes.Title.Label.Text = chart.Title;
-        plot.Axes.Title.Label.FontSize = config.Font.TitleFontSize;
-        plot.Axes.Title.Label.FontName = config.Font.FontName;
+        plot.Axes.Title.Label.FontSize = ChartStyle.TitleFontSize;
+        plot.Axes.Title.Label.FontName = ChartStyle.FontName;
         plot.Axes.Title.Label.Bold = true;
     }
 
     /// <summary>The bottom panel: the "Time" label, and its tick labels turned 45° to stay readable.</summary>
-    private static void ConfigureBottomPlot(Plot plot, ChartConfig config)
+    private static void ConfigureBottomPlot(Plot plot)
     {
         plot.Axes.Bottom.Label.Text = "Time";
         plot.Axes.Bottom.Label.Bold = true;
-        plot.Axes.Bottom.Label.FontSize = config.Font.AxisLabelFontSize;
-        plot.Axes.Bottom.Label.FontName = config.Font.FontName;
+        plot.Axes.Bottom.Label.FontSize = ChartStyle.AxisLabelFontSize;
+        plot.Axes.Bottom.Label.FontName = ChartStyle.FontName;
         plot.Axes.Bottom.TickLabelStyle.Rotation = 45;
         plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.MiddleLeft;
     }

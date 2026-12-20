@@ -18,10 +18,10 @@ internal static class PhaseMarks
         var apiEnd = Time(report, phases.Phase3End);
         return
         [
-            new PhaseLine(consumeStart, ChartColors.ConsumePhase),
-            new PhaseLine(consumeEnd, ChartColors.ConsumeBoundary),
-            new PhaseLine(apiStart, ChartColors.ApiPhase),
-            new PhaseLine(apiEnd, ChartColors.ApiPhase),
+            new PhaseLine(consumeStart, ChartStyle.ConsumePhase),
+            new PhaseLine(consumeEnd, ChartStyle.ConsumeBoundary),
+            new PhaseLine(apiStart, ChartStyle.ApiPhase),
+            new PhaseLine(apiEnd, ChartStyle.ApiPhase),
             .. WriteApiLines(report),
         ];
     }
@@ -38,8 +38,8 @@ internal static class PhaseMarks
         var writeEnd = Time(report, end);
         return
         [
-            new PhaseLine(writeStart, ChartColors.WriteApiPhase),
-            new PhaseLine(writeEnd, ChartColors.WriteApiPhase),
+            new PhaseLine(writeStart, ChartStyle.WriteApiPhase),
+            new PhaseLine(writeEnd, ChartStyle.WriteApiPhase),
         ];
     }
 
@@ -57,8 +57,8 @@ internal static class PhaseMarks
         var api = ApiLabel(configuration);
         return
         [
-            new PhaseLabel(consume, consumeMiddle, ChartColors.ConsumePhase),
-            new PhaseLabel(api, apiMiddle, ChartColors.ApiPhase),
+            new PhaseLabel(consume, consumeMiddle, ChartStyle.ConsumePhase),
+            new PhaseLabel(api, apiMiddle, ChartStyle.ApiPhase),
             .. WriteApiLabel(report),
         ];
     }
@@ -72,7 +72,7 @@ internal static class PhaseMarks
         }
 
         var middle = Time(report, (start + end) / 2);
-        return [new PhaseLabel("Write API", middle, ChartColors.WriteApiPhase)];
+        return [new PhaseLabel("Write API", middle, ChartStyle.WriteApiPhase)];
     }
 
     private static string ApiLabel(ReportConfiguration configuration) =>
