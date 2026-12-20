@@ -67,7 +67,7 @@ not `Asserting.That(rowCount).HasRows()`. The same goes for a slice (`Asserting.
 
 ## Golden files
 
-`PerformanceTester.Reporting.IntegrationTests/GoldenFiles/` holds the exact files a fixed run (`one-run/`, its eight JSON files) and a fixed comparison of three runs (`three-runs/`, the Markdown summary) must produce, built from `Builders/GoldenReports.cs`. `ReportGeneratorTests` and `ComparisonReportGeneratorTests` write them again and compare the text whole: every field, its name, order, rounding and format. Line endings, and the comparison's generation time and .NET version, are normalised first (`Infrastructure/GoldenFiles.cs`).
+`PerformanceTester.Reporting.IntegrationTests/GoldenFiles/` holds the exact files a fixed run (`one-run/`, its JSON report) and a fixed comparison of three runs (`three-runs/`, the Markdown summary) must produce, built from `Builders/GoldenReports.cs`. `ReportGeneratorTests` and `ComparisonReportGeneratorTests` write them again and compare the text whole: every field, its name, order, rounding and format. Line endings, and the comparison's generation time and .NET version, are normalised first (`Infrastructure/GoldenFiles.cs`). Next to them, `LegacyReports/one-run/` keeps the same run as the eight files the tester wrote before a report was one file (as the runs in `results/`); `TestReportLoaderTests` reads it back whole, so old results stay comparable. Never update it: it is the old format.
 
 A change to a report's format fails these tests with a diff. To accept it, run them with `UPDATE_GOLDEN_FILES=1`, which writes the new output over `GoldenFiles/`, and review that diff in the PR:
 
@@ -75,7 +75,7 @@ A change to a report's format fails these tests with a diff. To accept it, run t
 UPDATE_GOLDEN_FILES=1 dotnet test src/PerformanceTester.Reporting.IntegrationTests --filter "FullyQualifiedName~Golden"
 ```
 
-The format started as the original Python performance tester's; readers of it ignore fields they don't know. The .NET tester adds `results.phase0_warmup`, `was_aborted` and `abort_reason`, the measured response times, `elapsed_seconds` in the metrics samples and `….write-api-throughput.json`.
+The format started as the original Python performance tester's (eight files); readers of it ignore fields they don't know. The .NET tester added `results.phase0_warmup`, `was_aborted` and `abort_reason`, the measured response times, `elapsed_seconds` in the metrics samples and `….write-api-throughput.json`, then (Dec 2026) wrote the whole `TestReport` as one file, samples included and without the summaries the comparison computes anyway. After deleting or renaming a golden file, rebuild the test project from clean (or delete its `bin/…/GoldenFiles/`): the build copies the folder but doesn't remove files from the copy.
 
 The fixture's values are already rounded as the files keep them, so the report `TestReportLoader` reads back equals the one written, field by field (`TestReportLoaderTests`, and `ReportFilesTests` in `PerformanceTester.Reporting.Tests`): round-trip tests compare whole records with `Assert.Equivalent(..., strict: true)`, not a few chosen fields.
 

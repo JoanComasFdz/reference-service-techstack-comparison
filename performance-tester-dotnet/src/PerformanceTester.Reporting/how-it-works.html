@@ -207,9 +207,9 @@
 
 <h1>How Reporting works</h1>
 <p class="lede">
-  Reporting turns a test run into files: a JSON report (a main file and seven series of samples), a PNG chart, and a
+  Reporting turns a test run into files: a JSON report (the whole run, samples included), a PNG chart, and a
   Markdown comparison of several runs. It formats what the other slices measured: the machine's description comes
-  from SystemMonitoring. This page covers the three parts: the <strong>report files</strong>, the
+  from SystemMonitoring. This page covers the three parts: the <strong>report file</strong>, the
   <strong>chart</strong> and the <strong>comparison</strong>. The animations are simulations written in this page; they do not run the real
   code.
 </p>
@@ -225,7 +225,7 @@
 <h2>1. The big picture</h2>
 <p>
   Orchestration builds the <code>TestReport</code> and asks <code>ReportGenerator</code> to write it. The pure
-  <code>ReportFiles.Write</code> decides the eight files' names and JSON; the shell only writes text to the folder.
+  <code>ReportFiles.Write</code> decides the file's name and JSON; the shell only writes text to the folder.
   To compare runs, the CLI asks <code>TestReportLoader</code> to read them back: the shell reads the files' text, and
   the pure <code>ReportFiles.Read</code> turns it into reports, and <code>ComparisonReportGenerator</code> writes their
   Markdown comparison back to the same folder (section 8). The report's description of the machine
@@ -252,13 +252,13 @@
   <text x="565" y="56" text-anchor="middle">ReportFiles.Write</text>
   <text x="565" y="74" text-anchor="middle" class="small">names + JSON, rounded</text>
   <rect class="box-data" x="470" y="130" width="190" height="56" rx="8"></rect>
-  <text x="565" y="154" text-anchor="middle">7 × ReportFile</text>
+  <text x="565" y="154" text-anchor="middle">ReportFile</text>
   <text x="565" y="172" text-anchor="middle" class="small">(Name, Json)</text>
 
   <rect class="box-os" x="740" y="110" width="250" height="100" rx="8"></rect>
   <text x="865" y="136" text-anchor="middle">results folder</text>
   <text x="865" y="158" text-anchor="middle" class="small mono">test-report-…json</text>
-  <text x="865" y="174" text-anchor="middle" class="small mono">+ 6 supplementary files</text>
+  <text x="865" y="174" text-anchor="middle" class="small">one file per run</text>
   <text x="865" y="196" text-anchor="middle" class="small">and the chart (section 7)</text>
 
   <rect class="box-shell" x="10" y="270" width="170" height="60" rx="8"></rect>
@@ -300,8 +300,8 @@
 <!-- ============================================================ -->
 <h2>2. Writing a report</h2>
 <p>
-  <code>ReportFiles.Write</code> builds all eight files before anything touches the disk; then the shell creates the
-  folder and writes them. A folder or file that can't be written (no permission, a full disk) is a
+  <code>ReportFiles.Write</code> builds the file before anything touches the disk; then the shell creates the
+  folder and writes it. A folder or file that can't be written (no permission, a full disk) is a
   <code>Result</code> failure with the reason, which fails the run's Reporting phase. Write one:
 </p>
 <div class="panel">
@@ -321,10 +321,13 @@
 </div>
 
 <!-- ============================================================ -->
-<h2>3. What each file holds</h2>
+<h2>3. What the file holds</h2>
 <p>
-  The format is the original Python tester's, so reports from both can be compared: snake_case names, two-space
-  indentation, values rounded half to even. Pick a file to see what <code>Write</code> puts in it for an example run:
+  The whole <code>TestReport</code>, as snake_case JSON with two-space indentation and values rounded half to even
+  (<code>Rounding</code>): the run, then every series of samples. Nothing in it is computed: the comparison and the chart
+  summarise the samples themselves, so the file can't disagree with them. Reports written before Dec 2026, like the
+  runs in <code>results/</code>, are eight files: a main file without samples, and seven supplementary files with a
+  series each and its summary. They still read back (section 5). Pick a file to see what it holds for an example run:
 </p>
 <div class="panel">
   <div class="controls" id="fl-buttons"></div>
@@ -345,9 +348,9 @@
 </div>
 <h3>Rounding and dates</h3>
 <p>
-  Rates are rounded to 2 decimals, times to 3, percentages in the main file to 1, half to even, as Python's
+  Rates, CPU and memory are rounded to 2 decimals, times to 3, request percentages to 1, half to even, as Python's
   <code>round</code>: 50.625 becomes 50.62. Dates are written with the invariant culture, not the machine's: in a culture whose time separator is a dot,
-  such as Finnish, the machine would write <code>09.05.07</code>; the report writes <code>09:05:07</code>.
+  such as Finnish, the machine would write <code>09.05.07</code>; the report writes <code>09:05:07</code>. Dates are UTC, without a time zone.
 </p>
 <div class="panel">
   <div class="slider"><label for="rd-in">Value</label><input type="range" id="rd-in" min="50" max="51" step="0.001" value="50.625"><span id="rd-in-v"></span></div>
@@ -365,11 +368,12 @@
 <!-- ============================================================ -->
 <h2>5. Reading reports back</h2>
 <p>
-  <code>TestReportLoader</code> lists the folder's <code>test-report-*.json</code> files and keeps the main ones
-  (<code>ReportFiles.IsMainReport</code>: not one of the seven supplementary suffixes). For each, it reads the main file
-  and the supplementary files next to it (a report from before the write API test has no
-  <code>write-api-throughput</code> file, and reads back without a write test), and <code>ReportFiles.Read</code> builds the report, with the samples the
-  comparison uses, and <code>ReportText.Clean</code> turns each run of control characters in its text into a space: a
+  <code>TestReportLoader</code> lists the folder's <code>test-report-*.json</code> files and keeps the reports
+  (<code>ReportFiles.IsReport</code>: not a legacy report's supplementary file). <code>ReportFiles.Read</code> turns each
+  into a report. A file without <code>events_throughput_samples</code> is a legacy main file:
+  <code>LegacyReportFiles</code> takes its samples from the supplementary files next to it (the events and API
+  throughput, process and system files are needed; a report from before the write API test has no
+  <code>write-api-throughput</code> file, and reads back without a write test), and leaves their summaries out. Then <code>ReportText.Clean</code> turns each run of control characters in its text into a space: a
   file someone edited can't put a line break in a name. The first report that can't be read stops the load with its reason. Only the file's name is matched, never the
   folder's. Pick what the folder holds:
 </p>
@@ -543,13 +547,15 @@
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>ReportGenerator.cs</code></td><td><span class="pill shell">shell</span></td><td>Writes the files <code>ReportFiles.Write</code> gives; I/O failures are a <code>Result</code>.</td></tr>
-  <tr><td><code>TestReportLoader.cs</code></td><td><span class="pill shell">shell</span></td><td>Reads every report in a folder.</td></tr>
+  <tr><td><code>ReportGenerator.cs</code></td><td><span class="pill shell">shell</span></td><td>Writes the file <code>ReportFiles.Write</code> gives; I/O failures are a <code>Result</code>.</td></tr>
+  <tr><td><code>TestReportLoader.cs</code></td><td><span class="pill shell">shell</span></td><td>Reads every report in a folder, and a legacy report's supplementary files.</td></tr>
   <tr><td><code>TestReport.cs</code>, its parts and the samples</td><td><span class="pill data">data</span></td><td>The report: its parts and its samples.</td></tr>
-  <tr><td><code>Files/ReportFiles.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Write</code>, <code>Read</code>, <code>BaseName</code>, <code>IsMainReport</code>.</td></tr>
+  <tr><td><code>Files/ReportFiles.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Write</code>, <code>Read</code>, <code>Name</code>, <code>BaseName</code>, <code>IsReport</code>.</td></tr>
+  <tr><td><code>Files/Rounding.cs</code></td><td><span class="pill pure">pure</span></td><td>The report rounded as the file keeps it, built with <code>with</code>.</td></tr>
+  <tr><td><code>Files/LegacyReportFiles.cs</code></td><td><span class="pill pure">pure</span></td><td>Reads the samples of a report written as eight files.</td></tr>
   <tr><td><code>Files/ReportFileName.cs</code></td><td><span class="pill pure">pure</span></td><td>The service's name, safe for a file name.</td></tr>
-  <tr><td><code>Files/ReportJson.cs</code>, <code>Iso8601DateTimeConverter.cs</code></td><td><span class="pill data">data</span></td><td>The serializer options; sample times without a time zone.</td></tr>
-  <tr><td><code>Files/*Json.cs</code>, <code>ReportFile.cs</code></td><td><span class="pill data">data</span></td><td>The files' JSON shapes, used both to write and to read; one file's name and JSON.</td></tr>
+  <tr><td><code>Files/ReportJson.cs</code>, <code>Iso8601DateTimeConverter.cs</code></td><td><span class="pill data">data</span></td><td>The serializer options; dates without a time zone.</td></tr>
+  <tr><td><code>Files/ReportFile.cs</code></td><td><span class="pill data">data</span></td><td>A file's name and JSON.</td></tr>
   <tr><td><code>ChartGenerator.cs</code></td><td><span class="pill shell">shell</span></td><td>Builds the chart's content, draws it, and writes the PNG; a file that can't be written is a <code>Result</code> failure.</td></tr>
   <tr><td><code>Charts/ChartContent.cs</code>, <code>PhaseMarks.cs</code>, <code>Legends.cs</code></td><td><span class="pill pure">pure</span></td><td>What the chart shows: panels, series, legends, averages, phases, title, file name.</td></tr>
   <tr><td><code>Charts/PanelDrawing.cs</code>, <code>ChartImage.cs</code></td><td><span class="pill pure">pure</span></td><td>Draw the content on new ScottPlot plots; stack them into PNG bytes. They only create new objects.</td></tr>
@@ -594,7 +600,7 @@
   }
   const SUFFIXES = ["events-throughput", "api-throughput", "resource-metrics", "system-metrics", "rabbitmq-metrics", "postgres-metrics", "write-api-throughput"];
   const NEEDED = ["events-throughput", "api-throughput", "resource-metrics", "system-metrics"];
-  const isMainReport = name => name.startsWith("test-report-") && name.endsWith(".json") && !SUFFIXES.some(s => name.endsWith(`.${s}.json`));
+  const isReport = name => name.startsWith("test-report-") && name.endsWith(".json") && !SUFFIXES.some(s => name.endsWith(`.${s}.json`));
   function summary(windows) {
     if (windows.length === 0) { return { avg: 0, peak: 0, min: 0, std: 0, cv: 0, rt: 0, n: 0 }; }
     const rates = windows.map(w => w.rate);
@@ -613,7 +619,7 @@
 
   // ---- 2. Writing ----
   const BASE = "test-report-20261217_090507-dotnet9aotreferenceservice";
-  const NAMES = [`${BASE}.json`, ...SUFFIXES.map(s => `${BASE}.${s}.json`)];
+  const NAMES = [`${BASE}.json`];
   let writing = false;
   $("wr-go").addEventListener("click", async () => {
     if (writing) { return; }
@@ -621,7 +627,7 @@
     $("wr-go").disabled = true;
     const step = Number($("wr-speed").value);
     $("wr-disk").innerHTML = "";
-    $("wr-out").innerHTML = '<div class="result ok">ReportFiles.Write(report): 8 files built in memory</div>';
+    $("wr-out").innerHTML = '<div class="result ok">ReportFiles.Write(report): the file built in memory</div>';
     await sleep(step);
     if ($("wr-deny").checked) {
       $("wr-out").insertAdjacentHTML("beforeend", '<div class="result fail">Failure("Couldn\'t write the report to ./test-results: Access to the path \'./test-results\' is denied.")</div>');
@@ -638,86 +644,62 @@
 
   // ---- 3. Files ----
   const EXAMPLES = {
-    "main": `{
-  "test_date": "2026-12-17 09:05:07",
-  "total_runtime_seconds": 41.235,
-  "system": { "os": "Linux", "cpu": { "model": "…", "logical_processors": 8, … }, … },
+    "report": `{
+  "test_date": "2026-12-17T09:05:07.000000",
+  "total_runtime_seconds": 72.346,
   "phase_timestamps": { "phase1_start": 5.123, "phase1_end": 7.5, "phase2_start": 5.123, "phase2_end": 10, "phase3_start": 11, "phase3_end": 41, "phase4_start": 41.5, "phase4_end": 71.5 },
   "monitored_process": { "name": "dotnet9AotReferenceService", "pid": 4242, "port": 8093 },
+  "system": { "os": "Linux", "cpu": { "model": "…", "logical_processors": 8, … }, … },
   "configuration": { "num_events": 10000, "api_duration": "30s", "api_concurrent_workers": 1, … },
   "results": {
+    "phase0_warmup": { "mode": "until-steady", "events": 3500, "events_steady": true, "events_seconds": 12.346, … },
     "phase1_publish": { "duration_seconds": 2.346, "throughput_events_per_sec": 4262.68 },
     "phase2_consume": { "duration_seconds": 4.9, "throughput_events_per_sec": 2040.82 },
     "phase3_api": { "duration_seconds": 30, "total_requests": 3000, "throughput_calls_per_sec": 100, "success_count": 2999, "success_percentage": 100, "error_count": 1, "error_percentage": 0,
-                    "avg_response_time_ms": 0.816, "p95_response_time_ms": 1.34, "p99_response_time_ms": 2.14 },
-    "phase4_write_api": { "duration_seconds": 30, "total_requests": 2400, "throughput_calls_per_sec": 80, "success_count": 2400, "success_percentage": 100, "error_count": 0, "error_percentage": 0,
-                          "avg_response_time_ms": 1.21, "p95_response_time_ms": 2.05, "p99_response_time_ms": 3.4 }
-  }
+                    "avg_response_time_ms": 0.816, "p95_response_time_ms": 1.34, "p99_response_time_ms": 2.14, "was_aborted": false },
+    "phase4_write_api": { "duration_seconds": 30, "total_requests": 2400, "throughput_calls_per_sec": 80, …, "was_aborted": false }
+  },
+  "events_throughput_samples": [
+    { "timestamp": "2026-12-17T09:05:13.000000", "elapsed_seconds": 6, "rate": 0, "cumulative_count": 0 },
+    { "timestamp": "2026-12-17T09:05:14.000000", "elapsed_seconds": 7, "rate": 2050.13, "cumulative_count": 2050 }
+  ],
+  "api_throughput_samples": [ { "timestamp": "…", "elapsed_seconds": 12, "rate": 100, "cumulative_count": 100 }, … ],
+  "write_api_throughput_samples": [ { "timestamp": "…", "elapsed_seconds": 42, "rate": 80, "cumulative_count": 80 }, … ],
+  "process_resource_samples": [ { "timestamp": "…", "elapsed_seconds": 6, "cpu_percent": 12.35, "memory_rss_mb": 40.12, "threads": 9 }, … ],
+  "system_resource_samples": [ { "timestamp": "…", "elapsed_seconds": 6, "cpu_percent": 30, "memory_used_mb": 8000, "memory_total_mb": 16000, "memory_percent": 50 }, … ],
+  "rabbit_mq_resource_samples": [ { "timestamp": "…", "elapsed_seconds": 6, "cpu_percent": 8.5, "memory_mb": 141.25 }, … ],
+  "rabbit_mq_container_info": { "name": "performancetest-rabbitmq", "id": "3f2a9c1d8e7b" },
+  "postgres_resource_samples": [ … ],
+  "postgres_container_info": { "name": "performancetest-postgres", "id": "9b8a7c6d5e4f" }
 }`,
-    "events-throughput": `{
+    "legacy main": `{
+  "test_date": "2026-12-17 09:05:07",
+  "total_runtime_seconds": 72.346,
+  "system": { … }, "phase_timestamps": { … }, "monitored_process": { … }, "configuration": { … }, "results": { … }
+}`,
+    "legacy events-throughput": `{
   "test_date": "2026-12-17 09:05:07",
   "sampling_interval_ms": 500,
   "samples": [
     { "timestamp": "2026-12-17T09:05:13.000000", "elapsed_seconds": 6, "total_events": 0, "events_per_second": 0 },
     { "timestamp": "2026-12-17T09:05:14.000000", "elapsed_seconds": 7, "total_events": 2050, "events_per_second": 2050.13 }
   ],
-  "summary": { "avg_events_per_second": 2050, "peak_events_per_second": 2050.13, "min_events_per_second": 2050.13,
-               "std_dev_events_per_second": 1449.68, "cv_events_per_second": 141.4, "avg_response_time_ms": 0.488,
-               "total_samples": 2, "total_events": 2050 }
-}`,
-    "api-throughput": `{
-  "test_date": "2026-12-17 09:05:07",
-  "sampling_interval_ms": 1000,
-  "samples": [ { "timestamp": "…", "elapsed_seconds": 12, "total_calls": 100, "calls_per_second": 100 }, … ],
-  "summary": { "avg_calls_per_second": 110, "peak_calls_per_second": 120, "min_calls_per_second": 100, …, "total_calls": 220 }
-}`,
-    "resource-metrics": `{
-  "test_date": "2026-12-17 09:05:07",
-  "process_info": { "pid": 4242, "name": "dotnet9AotReferenceService", "port": 8093 },
-  "sampling_interval_ms": 500,
-  "samples": [ { "timestamp": "…", "elapsed_seconds": 6, "cpu_percent": 12.35, "memory_rss_mb": 40.12, "threads": 9 }, … ],
-  "summary": { "avg_cpu_percent": 16.17, "peak_cpu_percent": 20, "avg_memory_rss_mb": 40.56, "peak_memory_rss_mb": 41, "total_samples": 2 }
-}`,
-    "system-metrics": `{
-  "test_date": "2026-12-17 09:05:07",
-  "cpu_count": 8,
-  "sampling_interval_ms": 2500,
-  "samples": [ { "timestamp": "…", "cpu_percent": 30, "memory_used_mb": 8000, "memory_total_mb": 16000, "memory_percent": 50 }, … ],
-  "summary": { "avg_cpu_percent": 35, "peak_cpu_percent": 40, "min_cpu_percent": 30, …, "total_samples": 2 },
-  "is_wsl2": false
-}`,
-    "rabbitmq-metrics": `{
-  "test_date": "2026-12-17 09:05:07",
-  "container_info": { "name": "performancetest-rabbitmq", "id": "3f2a9c1d8e7b" },
-  "samples": [ { "timestamp": "…", "elapsed_seconds": 6, "cpu_percent": 8.5, "memory_mb": 141.2 }, … ],
-  "summary": { "avg_cpu_percent": 9.1, "peak_cpu_percent": 12.4, "avg_memory_mb": 141.6, "peak_memory_mb": 142, "total_samples": 30 }
-}`,
-    "postgres-metrics": `{
-  "test_date": "2026-12-17 09:05:07",
-  "container_info": { "name": "performancetest-postgres", "id": "unknown" },
-  "samples": [],
-  "summary": { "avg_cpu_percent": 0, "peak_cpu_percent": 0, "avg_memory_mb": 0, "peak_memory_mb": 0, "total_samples": 0 }
-}`,
-    "write-api-throughput": `{
-  "test_date": "2026-12-17 09:05:07",
-  "sampling_interval_ms": 100,
-  "samples": [ { "timestamp": "…", "elapsed_seconds": 42, "total_calls": 80, "calls_per_second": 80 }, … ],
-  "summary": { "avg_calls_per_second": 80, "peak_calls_per_second": 85, "min_calls_per_second": 75, …, "total_calls": 2400 }
+  "summary": { "avg_events_per_second": 2050, "peak_events_per_second": 2050.13, …, "total_samples": 2, "total_events": 2050 }
 }`,
   };
   const NOTES = {
-    "main": "The run itself, with each API test's abort (was_aborted, abort_reason).",
-    "postgres-metrics": "A container that gave no sample keeps its default name and an unknown ID.",
-    "write-api-throughput": "The POST /instrument-status test, after the read API test. Optional when read back: older reports have no such file.",
+    "report": "One file per run. A container the tester didn't name is left out.",
+    "legacy main": "Before Dec 2026: the run, without samples, next to seven supplementary files.",
+    "legacy events-throughput": "Only the samples are read back (and a container file's container_info); the summary and the interval are left out.",
   };
   function showFile(key) {
     document.querySelectorAll(".filebtn").forEach(b => b.classList.toggle("sel", b.dataset.key === key));
-    const name = key === "main" ? `${BASE}.json` : `${BASE}.${key}.json`;
+    const name = key === "report" || key === "legacy main" ? `${BASE}.json` : `${BASE}.${key.replace("legacy ", "")}.json`;
     $("fl-json").innerHTML = `<span class="hint">${esc(name)}</span>\n\n${esc(EXAMPLES[key])}` + (NOTES[key] ? `\n\n<span class="hint">${esc(NOTES[key])}</span>` : "");
   }
-  $("fl-buttons").innerHTML = ["main", ...SUFFIXES].map(k => `<button class="filebtn" data-key="${k}">${k === "main" ? ".json" : k}</button>`).join("");
+  $("fl-buttons").innerHTML = Object.keys(EXAMPLES).map(k => `<button class="filebtn" data-key="${k}">${k === "report" ? ".json" : k}</button>`).join("");
   document.querySelectorAll(".filebtn").forEach(b => b.addEventListener("click", () => showFile(b.dataset.key)));
-  showFile("main");
+  showFile("report");
 
   // ---- 4. Names, rounding, dates ----
   const showName = () => { $("nm-out").textContent = `test-report-20261217_090507-${sanitize($("nm-in").value)}.json`; };
@@ -728,37 +710,40 @@
     $("rd-in-v").textContent = x.toFixed(3);
     $("rd-out").innerHTML =
       `<b>2 decimals (rates, %)</b><code>${roundHalfEven(x, 2)}</code>` +
-      `<b>1 decimal (main %)</b><code>${roundHalfEven(x, 1)}</code>` +
+      `<b>1 decimal (request %)</b><code>${roundHalfEven(x, 1)}</code>` +
       `<b>away from zero</b><code>${Math.round(x * 100) / 100} (not used)</code>`;
   }
   $("rd-in").addEventListener("input", showRounding);
   showRounding();
   function showCulture() {
     const finnish = $("cu-pick").value === "fi";
-    const machine = finnish ? "2026-12-17 09.05.07" : "2026-12-17 09:05:07";
+    const machine = finnish ? "2026-12-17T09.05.07.000000" : "2026-12-17T09:05:07.000000";
     $("cu-out").innerHTML =
       `<b>machine's format</b><code>"test_date": "${machine}"</code>` +
-      `<b>the report</b><code>"test_date": "2026-12-17 09:05:07"</code>`;
+      `<b>the report</b><code>"test_date": "2026-12-17T09:05:07.000000"</code>`;
   }
   $("cu-pick").addEventListener("change", showCulture);
   showCulture();
 
   // ---- 5. Reading back ----
   const RUNS = ["test-report-20261217_090507-go", "test-report-20261217_093011-rust"];
-  const FOLDER = [...RUNS.flatMap(run => [`${run}.json`, ...SUFFIXES.map(s => `${run}.${s}.json`)]), "comparison-report-20261217.md"];
+  // The go run is one file; the rust run is a legacy report, as in results/.
+  const LEGACY = RUNS[1];
+  const FOLDER = [`${RUNS[0]}.json`, `${LEGACY}.json`, ...SUFFIXES.map(s => `${LEGACY}.${s}.json`), "test-report-20261217_093011-summary.md"];
   $("ld-names").innerHTML = FOLDER.map((name, i) =>
-    `<label class="${isMainReport(name) ? "main" : "supp"}"><input type="checkbox" data-i="${i}" checked> ${esc(name)}</label>`).join("") +
-    '<label><input type="checkbox" id="ld-corrupt"> the rust run\'s main file is truncated</label>';
+    `<label class="${isReport(name) ? "main" : "supp"}"><input type="checkbox" data-i="${i}" checked> ${esc(name)}</label>`).join("") +
+    '<label><input type="checkbox" id="ld-corrupt"> the go run\'s file is truncated</label>';
   $("ld-go").addEventListener("click", () => {
     const present = new Set([...document.querySelectorAll("#ld-names input[data-i]")].filter(c => c.checked).map(c => FOLDER[Number(c.dataset.i)]));
-    const mains = [...present].filter(isMainReport).sort();
+    const mains = [...present].filter(isReport).sort();
     const lines = [];
     for (const main of mains) {
-      if (main.includes("rust") && $("ld-corrupt").checked) {
+      if (main.includes("-go") && $("ld-corrupt").checked) {
         $("ld-out").innerHTML = `<div class="result fail">${esc(`Failure("${main} isn't a valid report file: Expected depth to be zero at the end of the JSON payload…")`)}</div>`;
         return;
       }
-      const missing = NEEDED.map(s => main.replace(".json", `.${s}.json`)).find(name => !present.has(name));
+      const legacy = main.startsWith(LEGACY);
+      const missing = legacy ? NEEDED.map(s => main.replace(".json", `.${s}.json`)).find(name => !present.has(name)) : undefined;
       if (missing) {
         $("ld-out").innerHTML = `<div class="result fail">${esc(`Failure("${missing} is missing")`)}</div>`;
         return;
@@ -766,7 +751,7 @@
       lines.push(main.replace("test-report-", "").replace(".json", ""));
     }
     $("ld-out").innerHTML = `<div class="result ok">${esc(`Success([${lines.map(l => `TestReport(${l})`).join(", ")}])`)}</div>` +
-      `<p class="hint">${mains.length === 0 ? "No main file: an empty list, and the CLI says there is nothing to compare." : "The RabbitMQ and PostgreSQL files aren't needed to compare."}</p>`;
+      `<p class="hint">${mains.length === 0 ? "No report: an empty list, and the CLI says there is nothing to compare." : "The go run needs nothing but its file. The legacy rust run doesn't need its RabbitMQ, PostgreSQL or write API files."}</p>`;
   });
 
   // ---- 6. Summaries ----
@@ -790,7 +775,7 @@
     "ch-chart": "Data: nothing drawn yet. This is what the unit tests check.",
     "ch-draw": "Five new ScottPlot plots; the same time range on all, 10% headroom on the top one.",
     "ch-png": "Rendered and stacked, top to bottom: 2400 × 2550 px.",
-    "ch-file": "test-report-20261217_090507-dotnet9aotreferenceservice.chart.png, next to the JSON files.",
+    "ch-file": "test-report-20261217_090507-dotnet9aotreferenceservice.chart.png, next to the report.",
   };
   let charting = false;
   $("ch-go").addEventListener("click", async () => {

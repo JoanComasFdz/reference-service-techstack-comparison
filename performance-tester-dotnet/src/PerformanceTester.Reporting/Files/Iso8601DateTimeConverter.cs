@@ -5,18 +5,11 @@ using System.Text.Json.Serialization;
 namespace PerformanceTester.Reporting.Files;
 
 /// <summary>
-/// Custom JSON converter for DateTime that formats timestamps in ISO 8601 format without timezone.
-/// Used for sample timestamps in throughput and resource metrics reports.
+/// Writes a report's dates (the test date and the samples' times) in ISO 8601 without a time zone, as the Python
+/// tester wrote sample times: <c>yyyy-MM-ddTHH:mm:ss.ffffff</c>, for example <c>2025-11-13T14:25:30.100000</c>. Every
+/// date in a report is UTC. Reads any date <see cref="DateTime.TryParse(string?, IFormatProvider?, DateTimeStyles, out DateTime)"/>
+/// accepts, so a legacy main file's <c>yyyy-MM-dd HH:mm:ss</c> test date reads too.
 /// </summary>
-/// <remarks>
-/// Format: yyyy-MM-ddTHH:mm:ss.ffffff
-/// Example: 2025-11-13T14:25:30.100000
-///
-/// This differs from the main report timestamp format (yyyy-MM-dd HH:mm:ss)
-/// which is handled separately in the ReportGenerator.
-/// 
-/// Note: No timezone offset to match Python output format.
-/// </remarks>
 internal sealed class Iso8601DateTimeConverter : JsonConverter<DateTime>
 {
     public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)

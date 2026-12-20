@@ -1,6 +1,21 @@
 {
-  "test_date": "2026-12-17 09:05:07",
+  "test_date": "2026-12-17T09:05:07.000000",
   "total_runtime_seconds": 72.346,
+  "phase_timestamps": {
+    "phase1_start": 5,
+    "phase1_end": 5.5,
+    "phase2_start": 5.5,
+    "phase2_end": 9.5,
+    "phase3_start": 10,
+    "phase3_end": 40.123,
+    "phase4_start": 41,
+    "phase4_end": 71
+  },
+  "monitored_process": {
+    "name": "goReferenceService",
+    "pid": 4242,
+    "port": 8094
+  },
   "system": {
     "os": "Linux",
     "os_release": "6.6.87.2-microsoft-standard-WSL2",
@@ -23,21 +38,6 @@
         "model": "Virtual Disk"
       }
     ]
-  },
-  "phase_timestamps": {
-    "phase1_start": 5,
-    "phase1_end": 5.5,
-    "phase2_start": 5.5,
-    "phase2_end": 9.5,
-    "phase3_start": 10,
-    "phase3_end": 40.123,
-    "phase4_start": 41,
-    "phase4_end": 71
-  },
-  "monitored_process": {
-    "name": "goReferenceService",
-    "pid": 4242,
-    "port": 8094
   },
   "configuration": {
     "num_events": 1000,
@@ -96,5 +96,157 @@
       "p99_response_time_ms": 9.75,
       "was_aborted": false
     }
+  },
+  "events_throughput_samples": [
+    {
+      "timestamp": "2026-12-17T09:05:13.000000",
+      "elapsed_seconds": 6,
+      "rate": 0,
+      "cumulative_count": 0
+    },
+    {
+      "timestamp": "2026-12-17T09:05:13.500000",
+      "elapsed_seconds": 6.5,
+      "rate": 240.13,
+      "cumulative_count": 120
+    },
+    {
+      "timestamp": "2026-12-17T09:05:14.000000",
+      "elapsed_seconds": 7,
+      "rate": 260.5,
+      "cumulative_count": 250
+    },
+    {
+      "timestamp": "2026-12-17T09:05:14.500000",
+      "elapsed_seconds": 7.5,
+      "rate": 250,
+      "cumulative_count": 375
+    }
+  ],
+  "api_throughput_samples": [
+    {
+      "timestamp": "2026-12-17T09:05:18.000000",
+      "elapsed_seconds": 11,
+      "rate": 980.4,
+      "cumulative_count": 980
+    },
+    {
+      "timestamp": "2026-12-17T09:05:19.000000",
+      "elapsed_seconds": 12,
+      "rate": 1010.25,
+      "cumulative_count": 1990
+    },
+    {
+      "timestamp": "2026-12-17T09:05:20.000000",
+      "elapsed_seconds": 13,
+      "rate": 995,
+      "cumulative_count": 2985
+    }
+  ],
+  "write_api_throughput_samples": [
+    {
+      "timestamp": "2026-12-17T09:05:49.000000",
+      "elapsed_seconds": 42,
+      "rate": 295.5,
+      "cumulative_count": 295
+    },
+    {
+      "timestamp": "2026-12-17T09:05:50.000000",
+      "elapsed_seconds": 43,
+      "rate": 305.12,
+      "cumulative_count": 600
+    }
+  ],
+  "process_resource_samples": [
+    {
+      "timestamp": "2026-12-17T09:05:09.000000",
+      "elapsed_seconds": 2,
+      "cpu_percent": 0,
+      "memory_rss_mb": 38.5,
+      "threads": 9
+    },
+    {
+      "timestamp": "2026-12-17T09:05:13.000000",
+      "elapsed_seconds": 6,
+      "cpu_percent": 112.35,
+      "memory_rss_mb": 40.12,
+      "threads": 12
+    },
+    {
+      "timestamp": "2026-12-17T09:05:19.000000",
+      "elapsed_seconds": 12,
+      "cpu_percent": 45.5,
+      "memory_rss_mb": 52.75,
+      "threads": 14
+    },
+    {
+      "timestamp": "2026-12-17T09:05:49.000000",
+      "elapsed_seconds": 42,
+      "cpu_percent": 60,
+      "memory_rss_mb": 55,
+      "threads": 14
+    }
+  ],
+  "system_resource_samples": [
+    {
+      "timestamp": "2026-12-17T09:05:13.000000",
+      "elapsed_seconds": 6,
+      "cpu_percent": 30,
+      "memory_used_mb": 8000.12,
+      "memory_total_mb": 15677.44,
+      "memory_percent": 51.03
+    },
+    {
+      "timestamp": "2026-12-17T09:05:15.500000",
+      "elapsed_seconds": 8.5,
+      "cpu_percent": 42.13,
+      "memory_used_mb": 8100,
+      "memory_total_mb": 15677.44,
+      "memory_percent": 51.67
+    },
+    {
+      "timestamp": "2026-12-17T09:05:18.000000",
+      "elapsed_seconds": 11,
+      "cpu_percent": 35,
+      "memory_used_mb": 8050,
+      "memory_total_mb": 15677.44,
+      "memory_percent": 51.35
+    }
+  ],
+  "rabbit_mq_resource_samples": [
+    {
+      "timestamp": "2026-12-17T09:05:13.000000",
+      "elapsed_seconds": 6,
+      "cpu_percent": 8.5,
+      "memory_mb": 141.25
+    },
+    {
+      "timestamp": "2026-12-17T09:05:16.000000",
+      "elapsed_seconds": 9,
+      "cpu_percent": 12.35,
+      "memory_mb": 142.5
+    }
+  ],
+  "rabbit_mq_container_info": {
+    "name": "performancetest-rabbitmq",
+    "id": "3f2a9c1d8e7b"
+  },
+  "postgres_resource_samples": [
+    {
+      "timestamp": "2026-12-17T09:05:13.000000",
+      "elapsed_seconds": 6,
+      "cpu_percent": 2.5,
+      "memory_mb": 60.13
+    },
+    {
+      "timestamp": "2026-12-17T09:05:16.000000",
+      "elapsed_seconds": 9,
+      "cpu_percent": 4.75,
+      "memory_mb": 61
+    }
+  ],
+  "postgres_container_info": {
+    "name": "performancetest-postgres",
+    "id": "9b8a7c6d5e4f"
   }
 }

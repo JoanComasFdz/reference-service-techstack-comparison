@@ -47,33 +47,32 @@ public sealed class ResultsFolder
         return Task.FromResult(snapshot);
     }
 
-    private IEnumerable<string> MetricsReports()
-    {
-        if (!Directory.Exists(Path))
-        {
-            return [];
-        }
+    private IEnumerable<string> Reports() =>
+        Directory.Exists(Path) ? Directory.GetFiles(Path, "test-report-*.json") : [];
 
-        var rabbitMqReports = Directory.GetFiles(Path, "*.rabbitmq-metrics.json");
-        var postgresReports = Directory.GetFiles(Path, "*.postgres-metrics.json");
-        return rabbitMqReports.Concat(postgresReports);
-    }
-
-    /// <summary>The containers the RabbitMQ and PostgreSQL metrics reports say were monitored.</summary>
+    /// <summary>The containers the reports say were monitored: RabbitMQ's and PostgreSQL's.</summary>
     public async Task<ContainerMetricsSnapshot> ReadContainerMetricsAsync()
     {
+        string[] containers = ["rabbit_mq", "postgres"];
         var monitored = new List<MonitoredContainer>();
-        foreach (var report in MetricsReports())
+        foreach (var report in Reports())
         {
             var text = await File.ReadAllTextAsync(report);
             using var json = JsonDocument.Parse(text);
-            var container = json.RootElement.GetProperty("container_info");
-            var name = container.GetProperty("name").GetString() ?? string.Empty;
-            var shownContainer = Container.Read(name);
-            var id = container.GetProperty("id").GetString() ?? string.Empty;
-            var samples = json.RootElement.GetProperty("summary").GetProperty("total_samples").GetInt32();
-            var monitoredContainer = new MonitoredContainer(shownContainer, id, samples);
-            monitored.Add(monitoredContainer);
+            foreach (var prefix in containers)
+            {
+                if (!json.RootElement.TryGetProperty($"{prefix}_container_info", out var container))
+                {
+                    continue;
+                }
+
+                var name = container.GetProperty("name").GetString() ?? string.Empty;
+                var shownContainer = Container.Read(name);
+                var id = container.GetProperty("id").GetString() ?? string.Empty;
+                var samples = json.RootElement.GetProperty($"{prefix}_resource_samples").GetArrayLength();
+                var monitoredContainer = new MonitoredContainer(shownContainer, id, samples);
+                monitored.Add(monitoredContainer);
+            }
         }
 
         return new ContainerMetricsSnapshot(monitored);

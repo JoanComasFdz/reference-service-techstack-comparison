@@ -1,0 +1,100 @@
+{
+  "test_date": "2026-12-17 09:05:07",
+  "total_runtime_seconds": 72.346,
+  "system": {
+    "os": "Linux",
+    "os_release": "6.6.87.2-microsoft-standard-WSL2",
+    "os_version": "#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025",
+    "wsl_version": "WSL2",
+    "cpu": {
+      "model": "Intel(R) Core(TM) Ultra 7 255H",
+      "logical_processors": 16,
+      "physical_processors": 1,
+      "speed_mhz": 3686.4
+    },
+    "ram": {
+      "total_gb": 15.31
+    },
+    "disks": [
+      {
+        "name": "sdd",
+        "size": "1.0T",
+        "type": "SSD",
+        "model": "Virtual Disk"
+      }
+    ]
+  },
+  "phase_timestamps": {
+    "phase1_start": 5,
+    "phase1_end": 5.5,
+    "phase2_start": 5.5,
+    "phase2_end": 9.5,
+    "phase3_start": 10,
+    "phase3_end": 40.123,
+    "phase4_start": 41,
+    "phase4_end": 71
+  },
+  "monitored_process": {
+    "name": "goReferenceService",
+    "pid": 4242,
+    "port": 8094
+  },
+  "configuration": {
+    "num_events": 1000,
+    "api_duration": "30s",
+    "api_concurrent_workers": 1,
+    "rabbitmq_exchange": "referenceservice.comparison",
+    "consumer_queue": "service-tester",
+    "api_endpoint": "http://localhost:8094/kpi",
+    "publish_event_type": "instrument.status.changed",
+    "consume_event_type": "instrumentstatus.kpi.updated"
+  },
+  "results": {
+    "phase0_warmup": {
+      "mode": "until-steady",
+      "events": 3500,
+      "events_steady": true,
+      "events_seconds": 12.346,
+      "api_calls": 6000,
+      "api_steady": false,
+      "api_seconds": 8.5,
+      "write_api_calls": 2000,
+      "write_api_steady": true,
+      "write_api_seconds": 4
+    },
+    "phase1_publish": {
+      "duration_seconds": 0.5,
+      "throughput_events_per_sec": 2001.96
+    },
+    "phase2_consume": {
+      "duration_seconds": 4,
+      "throughput_events_per_sec": 250
+    },
+    "phase3_api": {
+      "duration_seconds": 30.123,
+      "total_requests": 30000,
+      "throughput_calls_per_sec": 995.92,
+      "success_count": 29970,
+      "success_percentage": 99.9,
+      "error_count": 30,
+      "error_percentage": 0.1,
+      "avg_response_time_ms": 0.816,
+      "p95_response_time_ms": 1.345,
+      "p99_response_time_ms": 2.14,
+      "was_aborted": false
+    },
+    "phase4_write_api": {
+      "duration_seconds": 30,
+      "total_requests": 9000,
+      "throughput_calls_per_sec": 299.99,
+      "success_count": 9000,
+      "success_percentage": 100,
+      "error_count": 0,
+      "error_percentage": 0,
+      "avg_response_time_ms": 3.25,
+      "p95_response_time_ms": 6.5,
+      "p99_response_time_ms": 9.75,
+      "was_aborted": false
+    }
+  }
+}

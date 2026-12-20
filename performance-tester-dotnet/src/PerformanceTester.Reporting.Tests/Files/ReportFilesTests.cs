@@ -8,47 +8,57 @@ public sealed class ReportFilesTests
 {
     private static JsonElement Parse(ReportFile file) => JsonDocument.Parse(file.Json).RootElement;
 
-    private static Dictionary<string, string> Supplementary(IReadOnlyList<ReportFile> files) =>
-        ReportFiles.SupplementarySuffixes.ToDictionary(
-            suffix => suffix,
-            suffix => files.Single(file => file.Name.EndsWith($".{suffix}.json", StringComparison.Ordinal)).Json);
+    private static readonly Dictionary<string, string> NoLegacyFiles = [];
+
+    private static Result<TestReport, string> Read(ReportFile file) => ReportFiles.Read(file.Name, file.Json, NoLegacyFiles);
 
     [Fact]
-    public void Write_ShouldNameTheEightFilesAfterTheDateAndTheService()
+    public void Write_ShouldNameTheFileAfterTheDateAndTheService()
     {
         var report = Reports.WithSamples();
-        string[] expected =
-        [
-            "test-report-20261217_090507-go-referenceservice.json",
-            "test-report-20261217_090507-go-referenceservice.events-throughput.json",
-            "test-report-20261217_090507-go-referenceservice.api-throughput.json",
-            "test-report-20261217_090507-go-referenceservice.resource-metrics.json",
-            "test-report-20261217_090507-go-referenceservice.system-metrics.json",
-            "test-report-20261217_090507-go-referenceservice.rabbitmq-metrics.json",
-            "test-report-20261217_090507-go-referenceservice.postgres-metrics.json",
-            "test-report-20261217_090507-go-referenceservice.write-api-throughput.json",
-        ];
 
-        var files = ReportFiles.Write(report);
-        var names = files.Select(file => file.Name);
-        Assert.Equal(expected, names);
+        var file = ReportFiles.Write(report);
+        Assert.Equal("test-report-20261217_090507-go-referenceservice.json", file.Name);
     }
 
     [Fact]
-    public void Write_ShouldRoundTheMainFileAsThePythonTesterDid()
+    public void Write_ShouldWriteTheWholeReportAndNothingComputed()
+    {
+        // The samples are in the file; no summary or sampling interval: the comparison and the chart compute them.
+        string[] expected =
+        [
+            "test_date", "total_runtime_seconds", "phase_timestamps", "monitored_process", "system", "configuration",
+            "results", "events_throughput_samples", "api_throughput_samples", "write_api_throughput_samples",
+            "process_resource_samples", "system_resource_samples", "rabbit_mq_resource_samples",
+            "rabbit_mq_container_info", "postgres_resource_samples", "postgres_container_info",
+        ];
+        var report = Reports.Rounded();
+
+        var file = ReportFiles.Write(report);
+        var names = Parse(file).EnumerateObject().Select(property => property.Name).Order();
+        var expectedNames = expected.Order();
+        Assert.Equal(expectedNames, names);
+    }
+
+    [Fact]
+    public void Write_ShouldRoundAsThePythonTesterDid()
     {
         var report = Reports.WithSamples();
 
-        var files = ReportFiles.Write(report);
-        var main = Parse(files[0]);
-        Assert.Equal("2026-12-17 09:05:07", main.GetProperty("test_date").GetString());
-        Assert.Equal(41.235, main.GetProperty("total_runtime_seconds").GetDouble());
-        Assert.Equal(5.123, main.GetProperty("phase_timestamps").GetProperty("phase1_start").GetDouble());
-        Assert.Equal(42.68, main.GetProperty("results").GetProperty("phase1_publish").GetProperty("throughput_events_per_sec").GetDouble());
-        Assert.Equal(100, main.GetProperty("results").GetProperty("phase3_api").GetProperty("throughput_calls_per_sec").GetDouble());
-        Assert.Equal(100, main.GetProperty("results").GetProperty("phase3_api").GetProperty("success_percentage").GetDouble());
-        Assert.Equal(0.816, main.GetProperty("results").GetProperty("phase3_api").GetProperty("avg_response_time_ms").GetDouble());
-        Assert.Equal(1.34, main.GetProperty("results").GetProperty("phase3_api").GetProperty("p95_response_time_ms").GetDouble());
+        var file = ReportFiles.Write(report);
+        var root = Parse(file);
+        var api = root.GetProperty("results").GetProperty("phase3_api");
+        var eventSample = root.GetProperty("events_throughput_samples")[1];
+        var processSample = root.GetProperty("process_resource_samples")[0];
+        Assert.Equal(41.235, root.GetProperty("total_runtime_seconds").GetDouble());
+        Assert.Equal(5.123, root.GetProperty("phase_timestamps").GetProperty("phase1_start").GetDouble());
+        Assert.Equal(42.68, root.GetProperty("results").GetProperty("phase1_publish").GetProperty("throughput_events_per_sec").GetDouble());
+        Assert.Equal(100, api.GetProperty("throughput_calls_per_sec").GetDouble());
+        Assert.Equal(100, api.GetProperty("success_percentage").GetDouble());
+        Assert.Equal(0.816, api.GetProperty("avg_response_time_ms").GetDouble());
+        Assert.Equal(7, eventSample.GetProperty("elapsed_seconds").GetDouble());
+        Assert.Equal(50.13, eventSample.GetProperty("rate").GetDouble());
+        Assert.Equal(12.35, processSample.GetProperty("cpu_percent").GetDouble());
     }
 
     [Fact]
@@ -57,54 +67,22 @@ public sealed class ReportFilesTests
         var report = Reports.WithSamples();
 
         // Finnish uses '.' as the time separator, so a culture-sensitive format would write 09.05.07.
-        var files = Cultures.Under(Cultures.Finnish, () => ReportFiles.Write(report));
-        var main = Parse(files[0]);
-        var events = Parse(files[1]);
-        Assert.Equal("2026-12-17 09:05:07", main.GetProperty("test_date").GetString());
-        Assert.Equal("2026-12-17T09:05:13.000000", events.GetProperty("samples")[0].GetProperty("timestamp").GetString());
+        var file = Cultures.Under(Cultures.Finnish, () => ReportFiles.Write(report));
+        var root = Parse(file);
+        var sample = root.GetProperty("events_throughput_samples")[0];
+        Assert.Equal("2026-12-17T09:05:07.000000", root.GetProperty("test_date").GetString());
+        Assert.Equal("2026-12-17T09:05:13.000000", sample.GetProperty("timestamp").GetString());
     }
 
     [Fact]
-    public void Write_ShouldSummariseTheResourcesOverTheMeasuredWindowOnly()
-    {
-        // Idle samples before the event test (2 s) and after the API test (45 s) are written but not averaged.
-        var report = Reports.WithSamples();
-        var before = report.ProcessResourceSamples[0] with { ElapsedSeconds = 2, CpuPercent = 0 };
-        var after = report.ProcessResourceSamples[1] with { ElapsedSeconds = 45, CpuPercent = 0 };
-        IReadOnlyList<ProcessResourceSample> withIdle = [before, .. report.ProcessResourceSamples, after];
-        var idleReport = report with { ProcessResourceSamples = withIdle };
-
-        var files = ReportFiles.Write(idleReport);
-        var resources = Parse(files[3]);
-        var summary = resources.GetProperty("summary");
-        Assert.Equal(16.17, summary.GetProperty("avg_cpu_percent").GetDouble());
-        Assert.Equal(4, resources.GetProperty("samples").GetArrayLength());
-    }
-
-    [Fact]
-    public void Write_ShouldSummariseTheEventsWithoutZerosInTheMinimum()
+    public void Write_WhenTheContainersAreUnknown_ShouldLeaveThemOut()
     {
         var report = Reports.WithSamples();
 
-        var files = ReportFiles.Write(report);
-        var summary = Parse(files[1]).GetProperty("summary");
-        Assert.Equal(50, summary.GetProperty("avg_events_per_second").GetDouble());
-        Assert.Equal(50.13, summary.GetProperty("min_events_per_second").GetDouble());
-        Assert.Equal(50, summary.GetProperty("total_events").GetInt32());
-        Assert.Equal(2, summary.GetProperty("total_samples").GetInt32());
-    }
-
-    [Fact]
-    public void Write_WhenTheContainersAreUnknown_ShouldNameThemByDefault()
-    {
-        var report = Reports.WithSamples();
-
-        var files = ReportFiles.Write(report);
-        var rabbitMq = Parse(files[5]).GetProperty("container_info");
-        var postgres = Parse(files[6]).GetProperty("container_info");
-        Assert.Equal("performancetest-rabbitmq", rabbitMq.GetProperty("name").GetString());
-        Assert.Equal("unknown", rabbitMq.GetProperty("id").GetString());
-        Assert.Equal("performancetest-postgres", postgres.GetProperty("name").GetString());
+        var file = ReportFiles.Write(report);
+        var root = Parse(file);
+        Assert.False(root.TryGetProperty("rabbit_mq_container_info", out _));
+        Assert.False(root.TryGetProperty("postgres_container_info", out _));
     }
 
     [Theory]
@@ -113,10 +91,10 @@ public sealed class ReportFilesTests
     [InlineData("test-report-20261217_090507-go.system-metrics.json", false)]
     [InlineData("test-report-20261217_090507-api-throughput-service.json", true)]
     [InlineData("comparison-report.md", false)]
-    public void IsMainReport_ShouldTellTheMainFileFromTheSupplementaryOnes(string fileName, bool expected)
+    public void IsReport_ShouldTellTheReportFromALegacyReportsSupplementaryFiles(string fileName, bool expected)
     {
-        var isMain = ReportFiles.IsMainReport(fileName);
-        Assert.Equal(expected, isMain);
+        var isReport = ReportFiles.IsReport(fileName);
+        Assert.Equal(expected, isReport);
     }
 
     [Fact]
@@ -124,10 +102,9 @@ public sealed class ReportFilesTests
     {
         // Already rounded as the files keep it, so every field must come back as it was.
         var report = Reports.Rounded();
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
+        var file = ReportFiles.Write(report);
 
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var read = Read(file);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
         Assert.Equivalent(report, loaded, strict: true);
     }
@@ -136,10 +113,9 @@ public sealed class ReportFilesTests
     public void Read_ShouldReadBackTheValuesRoundedAsTheFilesKeepThem()
     {
         var report = Reports.WithSamples();
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
+        var file = ReportFiles.Write(report);
         // Rounded half to even, as Python rounds: a memory percent of 50.625 becomes 50.62. The report has no warmup,
-        // write API test or container samples, and its containers are named by default.
+        // write API test or containers.
         var rounded = Reports.Rounded();
         var phases = rounded.PhaseTimestamps with { Phase4Start = null, Phase4End = null };
         var results = rounded.Results with { Phase0Warmup = null, Phase4WriteApi = null };
@@ -149,12 +125,12 @@ public sealed class ReportFilesTests
             Results = results,
             WriteApiThroughputSamples = [],
             RabbitMqResourceSamples = [],
-            RabbitMqContainerInfo = new ContainerInfo { Name = "performancetest-rabbitmq", Id = "unknown" },
+            RabbitMqContainerInfo = null,
             PostgresResourceSamples = [],
-            PostgresContainerInfo = new ContainerInfo { Name = "performancetest-postgres", Id = "unknown" },
+            PostgresContainerInfo = null,
         };
 
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var read = Read(file);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
         Assert.Equivalent(expected, loaded, strict: true);
     }
@@ -168,39 +144,22 @@ public sealed class ReportFilesTests
         var system = edited.System with { Cpu = cpu };
         var configuration = edited.Configuration with { ApiDuration = "30s\n" };
         var report = edited with { MonitoredProcess = process, System = system, Configuration = configuration };
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
+        var file = ReportFiles.Write(report);
 
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var read = Read(file);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
         Assert.Equal("go service", loaded.MonitoredProcess.Name);
         Assert.Equal("Test CPU", loaded.System.Cpu.Model);
         Assert.Equal("30s", loaded.Configuration.ApiDuration);
     }
 
-    [Fact]
-    public void Read_WhenASupplementaryFileIsMissing_ShouldSaySo()
-    {
-        var report = Reports.WithSamples();
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
-        supplementary.Remove("system-metrics");
-
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
-        var failure = Assert.IsType<Result<TestReport, string>.Failure>(read);
-        Assert.Equal("test-report-20261217_090507-go-referenceservice.system-metrics.json is missing", failure.Error);
-    }
-
     [Theory]
     [InlineData("{ not json")]
     [InlineData("""{"test_date":"yesterday"}""")]
-    public void Read_WhenTheMainFileIsInvalid_ShouldSaySo(string mainJson)
+    [InlineData("[]")]
+    public void Read_WhenTheFileIsInvalid_ShouldSaySo(string json)
     {
-        var report = Reports.WithSamples();
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
-
-        var read = ReportFiles.Read("test-report-x.json", mainJson, supplementary);
+        var read = ReportFiles.Read("test-report-x.json", json, NoLegacyFiles);
         var failure = Assert.IsType<Result<TestReport, string>.Failure>(read);
         Assert.StartsWith("test-report-x.json isn't a valid report file", failure.Error);
     }
@@ -224,11 +183,10 @@ public sealed class ReportFilesTests
         };
         var results = withSamples.Results with { Phase0Warmup = warmup };
         var report = withSamples with { Results = results };
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
+        var file = ReportFiles.Write(report);
         var expected = warmup with { EventsSeconds = 12.346, WriteApiSeconds = 4 };
 
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var read = Read(file);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
         Assert.Equal(expected, loaded.Results.Phase0Warmup);
     }
@@ -237,10 +195,9 @@ public sealed class ReportFilesTests
     public void Read_WhenTheReportHasNoWarmup_ShouldHaveNone()
     {
         var report = Reports.WithSamples();
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
+        var file = ReportFiles.Write(report);
 
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var read = Read(file);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
         Assert.Null(loaded.Results.Phase0Warmup);
     }
@@ -252,10 +209,9 @@ public sealed class ReportFilesTests
         var api = rounded.Results.Phase3Api with { WasAborted = true, AbortReason = "Aborting: 5 consecutive failures detected" };
         var results = rounded.Results with { Phase3Api = api };
         var report = rounded with { Results = results };
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
+        var file = ReportFiles.Write(report);
 
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var read = Read(file);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
         Assert.Equal(results, loaded.Results);
     }
@@ -267,55 +223,24 @@ public sealed class ReportFilesTests
         var writeApi = rounded.Results.Phase3Api with { WasAborted = true, AbortReason = "the service is down", TotalRequests = 600 };
         var results = rounded.Results with { Phase4WriteApi = writeApi };
         var report = rounded with { Results = results };
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
+        var file = ReportFiles.Write(report);
 
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var read = Read(file);
         var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
         Assert.Equal(results, loaded.Results);
     }
 
     [Fact]
-    public void Write_WhenTheApiTestWasAborted_ShouldWriteTheAbortInTheMainFile()
+    public void Write_WhenTheApiTestWasAborted_ShouldWriteTheAbortInTheFile()
     {
         var withSamples = Reports.WithSamples();
         var api = withSamples.Results.Phase3Api with { WasAborted = true, AbortReason = "Aborting: 5 consecutive failures detected" };
         var results = withSamples.Results with { Phase3Api = api };
         var report = withSamples with { Results = results };
 
-        var files = ReportFiles.Write(report);
-        var phase3 = Parse(files[0]).GetProperty("results").GetProperty("phase3_api");
+        var file = ReportFiles.Write(report);
+        var phase3 = Parse(file).GetProperty("results").GetProperty("phase3_api");
         Assert.True(phase3.GetProperty("was_aborted").GetBoolean());
         Assert.Equal("Aborting: 5 consecutive failures detected", phase3.GetProperty("abort_reason").GetString());
-    }
-
-    [Fact]
-    public void Read_WhenTheReportIsFromBeforeTheWriteTest_ShouldHaveNoWriteApiTest()
-    {
-        var report = Reports.WithSamples();
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
-        supplementary.Remove("write-api-throughput");
-
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
-        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
-        Assert.Null(loaded.Results.Phase4WriteApi);
-        Assert.Null(loaded.PhaseTimestamps.Phase4Start);
-        Assert.Empty(loaded.WriteApiThroughputSamples);
-    }
-
-    [Fact]
-    public void Read_WhenTheContainerFilesAreMissing_ShouldHaveNoContainerSamples()
-    {
-        var report = Reports.WithSamples();
-        var files = ReportFiles.Write(report);
-        var supplementary = Supplementary(files);
-        supplementary.Remove("rabbitmq-metrics");
-        supplementary.Remove("postgres-metrics");
-
-        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
-        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
-        Assert.Empty(loaded.RabbitMqResourceSamples);
-        Assert.Null(loaded.PostgresContainerInfo);
     }
 }

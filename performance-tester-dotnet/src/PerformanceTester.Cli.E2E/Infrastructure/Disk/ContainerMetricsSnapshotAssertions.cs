@@ -12,7 +12,7 @@ public static class ContainerMetricsSnapshotAssertions
             var report = monitored.FirstOrDefault(m => m.Container == container);
             Assert.True(
                 report is { Samples: > 0 } && IsDockerId(report.Id),
-                $"The metrics reports name {Listed(monitored)}, but \"{container.ToShownText()}\" with its " +
+                $"The reports name {Listed(monitored)}, but \"{container.ToShownText()}\" with its " +
                 "container id and its samples was expected.");
         }
 

@@ -9,8 +9,6 @@ namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 /// </summary>
 public static class ResultsFolderAssertions
 {
-    private const int ExpectedMinimumJsonFiles = 7;
-
     /// <summary>
     /// Asserts that the folder doesn't exist yet.
     /// </summary>
@@ -36,8 +34,7 @@ public static class ResultsFolderAssertions
     }
 
     /// <summary>
-    /// Asserts that the folder holds every report file: exactly one chart PNG and at least seven JSON files (main,
-    /// events throughput, API throughput, resource, system, RabbitMQ and PostgreSQL metrics).
+    /// Asserts that the folder holds every report file: exactly one JSON report and one chart PNG.
     /// </summary>
     public static AssertingThat<ResultsFolder> HoldsEveryReportFile(
         this AssertingThat<ResultsFolder> assertingThat)
@@ -47,11 +44,11 @@ public static class ResultsFolderAssertions
         var files = Directory.GetFiles(path);
         var names = files.Select(Path.GetFileName);
         var fileNames = string.Join(", ", names);
-        Assert.Single(files, file => file.EndsWith(".chart.png"));
-        var jsonFileCount = files.Count(file => file.EndsWith(".json"));
+        var charts = files.Count(file => file.EndsWith(".chart.png"));
+        var reports = files.Count(file => file.EndsWith(".json"));
         Assert.True(
-            jsonFileCount >= ExpectedMinimumJsonFiles,
-            $"Expected at least {ExpectedMinimumJsonFiles} JSON files, found {jsonFileCount}: {fileNames}");
+            charts == 1 && reports == 1 && files.Length == 2,
+            $"Expected one JSON report and one chart, found: {fileNames}");
         return assertingThat;
     }
 

@@ -4,8 +4,8 @@ using System.Text.Json.Serialization;
 namespace PerformanceTester.Reporting.Files;
 
 /// <summary>
-/// How the report files are written and read: snake_case names, two-space indentation, nulls left out, and sample
-/// timestamps without a time zone (<see cref="Iso8601DateTimeConverter"/>).
+/// How the report files are written and read: snake_case names, two-space indentation, nulls left out, and dates
+/// without a time zone (<see cref="Iso8601DateTimeConverter"/>).
 /// </summary>
 internal static class ReportJson
 {
