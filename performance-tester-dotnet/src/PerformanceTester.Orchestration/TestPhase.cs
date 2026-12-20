@@ -8,7 +8,10 @@ public enum TestPhase
     /// <summary>Finds the service's process, starts the monitors, clears the database and the queues, connects the publisher.</summary>
     Setup,
 
-    /// <summary>Publishes and consumes a few events and calls both APIs, unmeasured, then clears the database and the queues again.</summary>
+    /// <summary>
+    /// Publishes and consumes events, then calls both APIs, in batches until each rate is steady or reaches its limit (by
+    /// default 30,000 events and 60,000 calls to each API), unmeasured; then clears the database and the queues again.
+    /// </summary>
     Warmup,
 
     /// <summary>Publishes the events while the service consumes them, with every monitor running: the measured event test.</summary>

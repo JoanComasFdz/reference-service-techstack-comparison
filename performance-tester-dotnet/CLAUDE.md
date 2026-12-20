@@ -21,7 +21,7 @@ Run from `performance-tester-dotnet/`. There is no solution file here: a bare `d
 
 ## Gotchas
 
-- `*.IntegrationTests`, `PerformanceTester.IntegrationTesting.Tests` (despite its name) and `PerformanceTester.Cli.E2E` start PostgreSQL and RabbitMQ with Testcontainers and need Docker running; they don't use the docker-compose infrastructure.
+- `*.IntegrationTests`, `PerformanceTester.IntegrationTesting.Tests` (despite its name) and `PerformanceTester.Cli.E2E` start PostgreSQL and RabbitMQ with Testcontainers and need Docker running; they don't use the docker-compose infrastructure. Some integration tests need no container, but their shared base class starts them anyway.
 - The other `*.Tests` projects and `PerformanceTester.Architecture.Tests` need no Docker.
 - The ApiLoadTesting and Orchestration integration tests and `Cli.E2E` need `k6` on PATH; service discovery needs `lsof` (or `ss`) on Linux.
-- Integration test containers start once per test run and are never stopped (`docs/testing.md`).
+- Integration test containers are never stopped and are reused across runs, on fixed ports 20000-20002 with named volumes (`docs/testing.md`): a port clash there is the likely failure, and data survives between runs.

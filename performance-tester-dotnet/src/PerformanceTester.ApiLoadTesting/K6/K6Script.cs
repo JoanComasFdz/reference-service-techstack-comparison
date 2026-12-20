@@ -52,7 +52,8 @@ internal static class K6Script
         """;
 
     // The event has the shape the tester publishes to RabbitMQ: the services parse both with the same code. Its id is
-    // unique in the test (virtual user and iteration); device and transition cycle like the publisher's.
+    // unique in the test (virtual user and iteration). Device and transition cycle with the iteration, from the same
+    // lists the publisher picks from at random.
     private const string WriteRequest = """
 
         // Only 201 counts as a success in http_req_failed.

@@ -4,8 +4,8 @@ Rules specific to performance-tester-dotnet. They add to [coding-rules-csharp.md
 
 ## Slices
 
-- **A slice is a project.** It owns its data types and its public API. Data-collection slices (EventPublishing, EventConsuming, ProcessMonitoring, DockerMonitoring, SystemMonitoring, ApiLoadTesting) never reference each other; they may use `Functional` and the shared value objects in `Infrastructure`. Reporting references none of them (it has its own types for the report files and uses only `Functional` and `Infrastructure`), Orchestration composes all of them, and the CLI hosts Orchestration.
-- **A slice exposes a public concrete class,** registered in DI by its `AddXxx()` extension method. Consumers inject that class. No named delegates and no interface at the slice boundary.
+- **A slice is a project.** It owns its data types and its public API. Data-collection slices (EventPublishing, EventConsuming, ProcessMonitoring, DockerMonitoring, SystemMonitoring, ApiLoadTesting) never reference each other; they may use `Functional` and the shared value objects in `Infrastructure`. Reporting references none of them (it has its own types for the report files and uses only `Functional` and `Infrastructure`), Orchestration composes all of them and maps what they measured into Reporting's types (`Results/TestReportContent.cs`), and the CLI hosts Orchestration.
+- **A slice exposes public concrete classes, one per job,** registered in DI by its `AddXxx()` extension method. Consumers inject them. Most slices have one; Reporting has four (`ReportGenerator`, `ComparisonReportGenerator`, `TestReportLoader`, `ChartGenerator`) and Infrastructure three (`ServiceDiscovery`, `DatabaseCleaner`, `QueueCleaner`). No named delegates and no interface at the slice boundary.
 - **An interface exists only when there are several implementations** (for example `ISystemInfoDetector`, with Linux and Windows implementations). Never to mock: tests run against real dependencies.
 - **Inside a slice, every type is one of three things:**
   - **Shell:** the framework's entry points (`BackgroundService`, CLI command) and the public slice class. Ordinary classes with constructor injection and private state. Each unit of work gathers, calls pure code, and acts.
@@ -42,7 +42,7 @@ The baseline asks for a finite state machine when a lifecycle has more than two 
 - **A process that can go back, repeat or wait for outside events is a state machine.** For example, the Docker stats connection moves from Connected to Disconnected and back to Connecting, and the ProcessMonitoring sampler repeats on every tick.
 - **A loop is a Stateful Shell** ([Axiom 27](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-27-stateful-shell.md)). Each turn: gather the observation the current state implies, call a pure `Decide(state, observation)`, then carry out what it returned. `Decide` returns the next step (keep going in a new state, or stop) and a list of actions: a union describing the effects ([Axiom 24](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-24-pure-functions-returning-actions.md)). The shell makes no decisions about the domain: no `if` on what it observed, no flags threaded through the loop. ProcessMonitoring's `Sampler` is the reference example.
 
-The test run in Orchestration is forward-only: Setup → Warmup → EventTest → ApiTest → Teardown → Reporting.
+The test run in Orchestration is forward-only: Setup → Warmup → EventTest → ApiTest → WriteApiTest → Teardown → Reporting.
 
 ## Absence
 
@@ -158,7 +158,7 @@ Code reads top to bottom. An argument that builds or computes something has to b
 
 ## Culture and time
 
-- **Timestamps are UTC:** report file names, the reports' `test_date`, log lines.
+- **Report timestamps are UTC:** report file names and the reports' `test_date`. Log lines use the machine's local time (`Cli/appsettings.json` and `ProgressAwareConsoleSink`); the log file adds the UTC offset.
 - **Text for people and for files is in the invariant culture:** format numbers and dates with `CultureInfo.InvariantCulture`, in log messages, console output and reports alike, so a run under another culture writes the same text.
 - **Text that enters from outside is cleaned once, where it enters:** `ControlCharacters.Clean` (Infrastructure) turns each run of control characters into a space, so a name read from a command line, a report or the machine is always one line.
 
@@ -172,6 +172,7 @@ Code reads top to bottom. An argument that builds or computes something has to b
 
 ## Documentation
 
+- **Public members of the data-collection slices and Infrastructure have XML doc comments.** Their projects set `GenerateDocumentationFile`, so a missing one (CS1591) fails the build there; the other projects don't require them.
 - **Each slice has a `how-it-works.html`** in its project folder, linked from the slice's README. [ProcessMonitoring's](../../src/PerformanceTester.ProcessMonitoring/how-it-works.html) is the reference example.
 - **It explains the slice to someone who hasn't read the code,** with these parts where the slice has them:
   - **The big picture:** the slice's types and what flows between them, coloured by role (shell, pure function, data, outside system).
