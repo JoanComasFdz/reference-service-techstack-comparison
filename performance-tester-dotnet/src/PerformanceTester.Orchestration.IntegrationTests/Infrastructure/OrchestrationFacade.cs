@@ -7,6 +7,7 @@ using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Logging;
 using PerformanceTester.Reporting;
+using PerformanceTester.Setup.ValueObjects;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
