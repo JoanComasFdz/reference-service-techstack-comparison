@@ -37,7 +37,7 @@ internal static class Settings
     // An empty configuration takes every default, which is valid.
     public static readonly AppConfiguration App = AppConfiguration.Parse(NoValues).OrThrow();
 
-    private static readonly Result<AppConfiguration, string> AppResult = new Result<AppConfiguration, string>.Success(App);
+    private static readonly Result<AppConfiguration, IReadOnlyList<string>> AppResult = new Result<AppConfiguration, IReadOnlyList<string>>.Success(App);
 
     /// <summary>The test configuration of <paramref name="typed"/>; every test passes valid options.</summary>
     public static TestConfiguration Test(TestOptionValues typed) => TestOptions.Parse(AppResult, typed).OrThrow().Test;

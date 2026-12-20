@@ -603,13 +603,10 @@ public sealed class Orchestrator
             cancellationToken));
     }
 
-    /// <summary>
-    /// Converts the configuration to the load tester's value objects, then runs k6. A value it rejects (an API duration
-    /// of 0s) fails the phase. The script goes to the results folder.
-    /// </summary>
+    /// <summary>Runs k6 against <paramref name="url"/>. The script goes to the results folder.</summary>
     private async Task<Result<ApiTestOutput, string>> LoadApiAsync(
         TestConfiguration config,
-        ServiceUrl url,
+        TargetUrl url,
         Func<TargetUrl, LoadRequest> toRequest,
         string name,
         Action<TestRunProgress> reportProgress,
@@ -620,22 +617,17 @@ public sealed class Orchestrator
             name,
             config.ApiDuration.Value.TotalSeconds,
             config.ApiWorkers);
-        var settings = from targetUrl in TargetUrl.Parse(url.Value)
-                       let request = toRequest(targetUrl)
-                       from duration in LoadDuration.Parse(config.ApiDuration.Value)
-                       from virtualUsers in VirtualUsers.Parse(config.ApiWorkers.Value)
-                       from failureLimit in ConsecutiveFailureLimit.Parse(config.MaxConsecutiveApiFailures.Value)
-                       select (request, duration, virtualUsers, failureLimit);
+        var request = toRequest(url);
         var scriptDirectory = new DirectoryInfo(config.ResultsFolder.Value);
         var start = DateTime.UtcNow;
-        var run = await settings.BindAsync(s => _apiLoadTester.RunAsync(
-            s.request,
-            s.duration,
-            s.virtualUsers,
-            s.failureLimit,
+        var run = await _apiLoadTester.RunAsync(
+            request,
+            config.ApiDuration,
+            config.ApiWorkers,
+            config.MaxConsecutiveApiFailures,
             scriptDirectory,
             progress => RunProgress.FromApi(progress).Match(report => reportProgress(report.Value), none => { }),
-            cancellationToken));
+            cancellationToken);
         var end = DateTime.UtcNow;
         return run.Match(
             success => ApiTestSucceeded(name, success.Value, start, end),

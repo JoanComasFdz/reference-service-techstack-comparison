@@ -150,8 +150,8 @@ Code reads top to bottom. An argument that builds or computes something has to b
   ```csharp
   public override string ToString() => Value.ToString();
 
-  public static Result<ApiDuration, string> Parse(string duration) =>
-      Parse(duration, "API duration", v => new ApiDuration(v));
+  public static Result<InactivityTimeout, string> Parse(string duration) =>
+      Parse(duration, "inactivity timeout", v => new InactivityTimeout(v));
   ```
 
 - **`dotnet format --verify-no-changes`** must pass (CI runs it). The blank-line, wrapping and `=>` rules have no analyzer; they are checked in review.

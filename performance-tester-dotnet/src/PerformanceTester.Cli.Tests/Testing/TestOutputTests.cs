@@ -138,11 +138,16 @@ public sealed class TestOutputTests
     }
 
     [Fact]
-    public void Rejected_ShouldShowTheReasonAndExitWith1()
+    public void Rejected_ShouldShowEveryReasonOnItsOwnLineAndExitWith1()
     {
-        IReadOnlyList<string> expected = ["{Red:[ERROR] Event count cannot be negative (got: -5)}"];
+        IReadOnlyList<string> reasons = ["Event count cannot be negative (got: -5)", "Port must be between 1 and 65535 (got: 0)"];
+        IReadOnlyList<string> expected =
+        [
+            "{Red:[ERROR] Event count cannot be negative (got: -5)}",
+            "{Red:[ERROR] Port must be between 1 and 65535 (got: 0)}",
+        ];
 
-        var ending = TestOutput.Rejected("Event count cannot be negative (got: -5)");
+        var ending = TestOutput.Rejected(reasons);
         var shown = Shown.Texts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Error, ending.ExitCode);

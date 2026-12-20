@@ -1,4 +1,5 @@
 using PerformanceTester.ApiLoadTesting;
+using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.EventConsuming;
@@ -34,8 +35,8 @@ public sealed class TestReportContentTests
     private static TestConfiguration Config()
     {
         var eventCount = EventCount.Parse(1000).OrThrow();
-        var apiDuration = ApiDuration.Parse("90s").OrThrow();
-        var workers = WorkerCount.Parse(2).OrThrow();
+        var apiDuration = LoadDuration.Parse(TimeSpan.FromSeconds(90)).OrThrow();
+        var workers = VirtualUsers.Parse(2).OrThrow();
         var port = Port.Parse(8094).OrThrow();
         var warmupEvents = WarmupEventsCount.Parse(50).OrThrow();
         var warmupCalls = WarmupApiCallsCount.Parse(10).OrThrow();
@@ -45,7 +46,7 @@ public sealed class TestReportContentTests
         var postgres = PostgresContainerName.Parse("performancetest-postgres").OrThrow();
         var timeout = InactivityTimeout.Parse("120s").OrThrow();
         var warmupTimeout = InactivityTimeout.Parse("30s").OrThrow();
-        var limit = MaxConsecutiveFailures.Parse(3).OrThrow();
+        var limit = ConsecutiveFailureLimit.Parse(3).OrThrow();
         return new TestConfiguration(eventCount, apiDuration, workers, port, warmupEvents, warmupCalls, database, folder, rabbitMq, postgres, timeout, warmupTimeout, limit);
     }
 

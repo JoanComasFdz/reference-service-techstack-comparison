@@ -617,7 +617,6 @@
     },
     ApiTest: {
       steps: [
-        "Convert the configuration to the load tester's value objects (<code>TargetUrl</code>, <code>LoadDuration</code>, …). A value it rejects, such as an API duration of <code>0s</code>, fails the phase.",
         "<code>ApiLoadTester.RunAsync</code>: k6 against <code>/kpi</code>, its script written to the results folder.",
         "An abort after consecutive failures is a result, not a failure: reported as <code>PhaseFailed</code>, and the run goes on.",
       ],

@@ -20,11 +20,10 @@ internal static class TestOutput
         return [.. configurationHeading, .. rows, ConsoleLines.Blank, .. runningHeading];
     }
 
-    /// <summary>An option or the configuration was rejected: why, and exit 1. Nothing ran.</summary>
-    public static CommandEnding Rejected(string reason)
+    /// <summary>Options or the configuration were rejected: every reason, one per line, and exit 1. Nothing ran.</summary>
+    public static CommandEnding Rejected(IReadOnlyList<string> reasons)
     {
-        var error = ConsoleLines.Error(reason);
-        IReadOnlyList<ConsoleLine> lines = [error];
+        IReadOnlyList<ConsoleLine> lines = reasons.Select(ConsoleLines.Error).ToList();
         return new CommandEnding(lines, ExitCode.Error);
     }
 

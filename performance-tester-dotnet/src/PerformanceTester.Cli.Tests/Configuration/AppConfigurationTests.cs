@@ -42,29 +42,51 @@ public sealed class AppConfigurationTests
     public void Parse_WhenAPortIsNotANumber_ShouldFailWithTheReason()
     {
         var values = new Dictionary<string, string> { ["POSTGRES_PORT"] = "abc" };
-        Result<AppConfiguration, string> expected = new Result<AppConfiguration, string>.Failure("Port must be a number (got: 'abc')");
+        IReadOnlyList<string> expected = ["Port must be a number (got: 'abc')"];
 
         var configuration = AppConfiguration.Parse(values);
-        Assert.Equal(expected, configuration);
+        Assert.Equal(expected, configuration.FailureError);
     }
 
     [Fact]
     public void Parse_WhenAValueHasControlCharacters_ShouldShowItOnOneLine()
     {
         var values = new Dictionary<string, string> { ["RABBITMQ_PORT"] = "56\n72x" };
-        Result<AppConfiguration, string> expected = new Result<AppConfiguration, string>.Failure("Port must be a number (got: '56 72x')");
+        IReadOnlyList<string> expected = ["Port must be a number (got: '56 72x')"];
 
         var configuration = AppConfiguration.Parse(values);
-        Assert.Equal(expected, configuration);
+        Assert.Equal(expected, configuration.FailureError);
     }
 
     [Fact]
     public void Parse_WhenAContainerNameIsEmpty_ShouldFail()
     {
         var values = new Dictionary<string, string> { ["RABBITMQ_CONTAINER"] = " " };
-        Result<AppConfiguration, string> expected = new Result<AppConfiguration, string>.Failure("RabbitMQ container name cannot be empty");
+        IReadOnlyList<string> expected = ["RabbitMQ container name cannot be empty"];
 
         var configuration = AppConfiguration.Parse(values);
-        Assert.Equal(expected, configuration);
+        Assert.Equal(expected, configuration.FailureError);
+    }
+
+    [Fact]
+    public void Parse_WhenSeveralValuesAreInvalid_ShouldFailWithEveryOne()
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["POSTGRES_PORT"] = "abc",
+            ["POSTGRES_HOST"] = " ",
+            ["RABBITMQ_PORT"] = "0",
+            ["POSTGRES_CONTAINER"] = "",
+        };
+        IReadOnlyList<string> expected =
+        [
+            "Host cannot be empty",
+            "Port must be a number (got: 'abc')",
+            "Port must be between 1 and 65535 (got: 0)",
+            "PostgreSQL container name cannot be empty",
+        ];
+
+        var configuration = AppConfiguration.Parse(values);
+        Assert.Equal(expected, configuration.FailureError);
     }
 }
