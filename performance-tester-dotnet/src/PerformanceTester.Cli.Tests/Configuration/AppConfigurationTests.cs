@@ -1,5 +1,5 @@
-using PerformanceTester.Cli.Configuration;
 using Npgsql;
+using PerformanceTester.Cli.Configuration;
 using PerformanceTester.Functional;
 
 namespace PerformanceTester.Cli.Tests.Configuration;
