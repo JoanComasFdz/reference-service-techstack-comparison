@@ -13,14 +13,14 @@ Runs a performance test against one service: it composes every other slice into 
 
 ```csharp
 builder.Services.AddOrchestration(postgresConnectionString, rabbitMqConnectionString, rabbitMqContainerName, postgresContainerName); // all value objects
-var host = builder.Build();                       // not started: the run starts it, and stops it in Teardown
+var host = builder.Build();                       // not started: the run starts it, and stops it in Teardown, so one host runs one test
 
 var orchestrator = host.Services.GetRequiredService<Orchestrator>();
 var run = await orchestrator.RunAsync(config, progress => { /* TestRunProgress */ }, ct);
 // Result<TestReport, TestRunError>: the report (also written to config.ResultsFolder), or the phase that failed and why
 ```
 
-`TestConfiguration` holds the run's settings, each a value object: event count, API duration and workers, the service's port and database, warmup limits, mode and timeout, the results folder, the container names, and how many failed API requests in a row abort the API test. Cancelling `ct` stops the run and throws `OperationCanceledException`, after Teardown.
+`TestConfiguration` holds the run's settings, each a value object: event count, API duration and workers, the service's port and database, warmup limits, mode and timeout, the results folder, the container names, and how many failed API requests in a row abort the API test. Cancelling `ct` stops the run and throws `OperationCanceledException`, after Teardown. An Orchestrator runs once: a second `RunAsync` throws `InvalidOperationException`, because the host stopped in the first run's Teardown and its monitors never sample again. Build a new host for each run.
 
 ## The run
 
@@ -29,8 +29,8 @@ Each phase hands its output to the next, and the first failure ends the run with
 | Phase | What it does | Fails when |
 |---|---|---|
 | **Setup** | Finds the process listening on the service's port; starts the host (and with it the monitors, which wait to be asked); warms up the Docker API; clears the database and the queues; connects the publisher. | The service isn't found in 30 s; the database or the queues can't be cleared; RabbitMQ can't be reached. |
-| **Warmup** | Warms up events, then `GET /kpi`, then `POST /instrument-status`, each in batches (500 events, 1,000 calls) that it times. Each part stops once its rate is steady (`Warmup/SteadyRate`: the median of the last 6 batches is less than 3 % above the median of the 6 before) or at its limit (`--warmup-events`, `--warmup-api-calls`); with `WarmupMode.Fixed` it always runs to the limit. A failed API call is only logged. Then it clears the database and the queues again. Not measured; how much each part did, how long it took and whether it was steady goes in the report (`Phase0Warmup`). Why: `docs/jit-warmup-sizing.md`. | Publishing fails; the events aren't consumed before the warmup inactivity timeout; clearing fails. |
-| **EventTest** | Clears the warmup's throughput samples; starts the process, system and Docker monitors; then publishes the events while the service consumes them. | A monitor (process, system or Docker) stops before its first sample, so the run would have no CPU or memory to report; the events aren't consumed before the inactivity timeout; publishing fails. |
+| **Warmup** | Warms up events, then `GET /kpi`, then `POST /instrument-status`, each in batches (500 events, 1,000 calls, the calls through ApiLoadTesting's `ApiWarmup`) that it times. Each part stops once its rate is steady (`Warmup/SteadyRate`: the median of the last 6 batches is less than 3 % above the median of the 6 before) or at its limit (`--warmup-events`, `--warmup-api-calls`); with `WarmupMode.Fixed` it always runs to the limit. A failed or timed-out API call is only logged. A failed publish stops waiting for the batch at once. Then it clears the database and the queues again. Not measured; how much each part did, how long it took and whether it was steady goes in the report (`Phase0Warmup`). Why: `docs/jit-warmup-sizing.md`. | Publishing fails; the events aren't consumed before the warmup inactivity timeout; clearing fails. |
+| **EventTest** | Clears the warmup's throughput samples; starts the process, system and Docker monitors; then publishes the events while the service consumes them; a failed publish stops the wait at once (`Events/PublishWhileTracking`), instead of waiting out the inactivity timeout. | A monitor (process, system or Docker) stops before its first sample, so the run would have no CPU or memory to report; the events aren't consumed before the inactivity timeout; publishing fails. |
 | **ApiTest** | Runs k6 against `/kpi` (the script goes to the results folder). An abort after consecutive failures is reported as failed, but the run goes on with what it measured. | k6 isn't found or fails. |
 | **WriteApiTest** | Clears the database, so every service's write test starts from an empty table, then runs k6 against `POST /instrument-status` for the same duration and workers: each request posts a new `instrument.status.changed` event and expects `201` with the new id. Reported apart from the read test (`Phase4WriteApi`); an abort is handled the same way. | The database can't be cleared; k6 isn't found or fails. |
 | **Teardown** | Disconnects the publisher and stops the host, which stops the monitors (each takes its final samples). Runs once the measured phases end, whatever ended them, and can't be cancelled. Reported as a phase only after a measured run. | — |
@@ -50,6 +50,7 @@ Each phase hands its output to the next, and the first failure ends the run with
 | `WarmupMode.cs` | Public data: whether the warmup stops once steady or runs to its limits. |
 | `Run/` | What the measured phases produce: `RunResult`, `WarmupOutput` and `WarmupAmount`, `EventTestOutput`, `ApiTestOutput`. |
 | `Warmup/` | Pure: `WarmupBatcher` decides batch by batch when a part of the warmup stops (`WarmupPlan`, `BatchState`, `BatchStep`); `SteadyRate` is the stop rule. The Orchestrator's `InBatchesAsync` is the shell that runs and times the batches. |
+| `Events/` | `PublishWhileTracking`: publishes while tracking waits for the events, stops the tracking when publishing fails, and never returns with the tracking still running. Used by the warmup and the event test. |
 | `Progress/` | `RunProgress` (pure: the slices' progress into the run's, throttled) and `EventProgressStep`. |
 | `Results/` | `TestReportContent` (pure: the run and the samples into the report). |
 | `ValueObjects/` | `DurationText` (`<number><unit>`, unit `s`, `m` or `h`), `InactivityTimeout` (on the base `DurationValue`), `WarmupEventsCount` and `WarmupApiCallsCount`. The API test's settings are ApiLoadTesting's own `LoadDuration`, `VirtualUsers`, `ConsecutiveFailureLimit` and `TargetUrl`, so the CLI checks them with the load tester's rules before anything runs. |

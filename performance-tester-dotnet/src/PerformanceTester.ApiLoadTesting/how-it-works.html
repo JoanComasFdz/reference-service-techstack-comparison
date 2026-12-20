@@ -504,7 +504,8 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>ApiLoadTester.cs</code></td><td><span class="pill shell">shell</span></td><td>The run: finds k6, writes the script, runs k6 and reads its output through <code>OutputReader.Decide</code>, carries out the actions, kills k6 when the run ends early.</td></tr>
-  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddApiLoadTesting</code>: registers <code>ApiLoadTester</code> as a singleton.</td></tr>
+  <tr><td><code>ApiWarmup.cs</code></td><td><span class="pill shell">shell</span></td><td>The unmeasured warmup before the tests: sends a <code>LoadRequest</code> a number of times, one call at a time, with one <code>HttpClient</code> (no k6). A failed or timed-out call is logged and counted, never thrown.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddApiLoadTesting</code>: registers <code>ApiLoadTester</code> and <code>ApiWarmup</code> as singletons.</td></tr>
   <tr><td><code>LoadRequest.cs</code></td><td><span class="pill data">data</span></td><td>What to send (union): <code>Read</code> or <code>Write</code>, each with its URL.</td></tr>
   <tr><td><code>K6/K6Script.cs</code></td><td><span class="pill pure">pure</span></td><td>The script's text, and the duration as k6 reads it.</td></tr>
   <tr><td><code>K6/K6Output.cs</code></td><td><span class="pill pure">pure</span></td><td><code>ParseLine</code>: a JSON line into a <code>K6Point</code>, or why it was skipped.</td></tr>

@@ -53,10 +53,11 @@ k6's usage report to Grafana is turned off (`K6_NO_USAGE_REPORT`). Its error out
 | `ApiLoadTester.cs` | Shell: finds k6, writes the script, runs k6 and reads its output line by line through `OutputReader.Decide`, carries out the actions, kills k6 when the run ends early. |
 | `LoadRequest.cs` | Public data: what to send (union: `Read` or `Write`, each with its URL). |
 | `ApiLoadTestResult.cs`, `ApiThroughputSample.cs`, `ApiLoadTestOutcome.cs`, `ApiLoadTesterProgress.cs` | Public data: the result, its samples, how the run ended (union), and the progress events (union). |
-| `ServiceCollectionExtensions.cs` | `AddApiLoadTesting()`: registers `ApiLoadTester` as a singleton. |
+| `ApiWarmup.cs` | Shell: the unmeasured warmup before the tests. `CallAsync(request, count, ct)` sends a `LoadRequest` `count` times, one call at a time, with one `HttpClient` (no k6): `GET` for a read, `POST` of one fixed `instrument.status.changed` event for a write. A failed or timed-out call is logged and counted (it returns how many failed), never thrown; cancelling `ct` throws. |
+| `ServiceCollectionExtensions.cs` | `AddApiLoadTesting()`: registers `ApiLoadTester` and `ApiWarmup` as singletons. |
 | `K6/` | Pure: `K6Script` (the script), `K6Output` (a JSON line into a `K6Point` or a `ParseLineError`), `K6Exit` (the exit code and the abort reason). `K6Point` and `ParseLineError` are unions. |
 | `Reading/` | The output reader: `OutputReader` (pure: `Decide` for one line), `ReadingState`, `ReadingStep`, `ReadingAction` (union: keep a point, report progress). |
 | `Summary/` | `LoadTestSummary` (pure: the points into the result). |
 | `ValueObjects/` | `TargetUrl`, `LoadDuration`, `VirtualUsers`, `ConsecutiveFailureLimit`, `RequestCount`, and the measured `RequestsPerSecond`, `ResponseTimeMs`, `ActiveVirtualUsers`. |
 
-The pure code is unit-tested in `PerformanceTester.ApiLoadTesting.Tests`. Integration tests (`PerformanceTester.ApiLoadTesting.IntegrationTests`) run the real k6 against a local Kestrel server.
+The pure code is unit-tested in `PerformanceTester.ApiLoadTesting.Tests`. Integration tests (`PerformanceTester.ApiLoadTesting.IntegrationTests`) run the real k6, and `ApiWarmup`, against a local Kestrel server.

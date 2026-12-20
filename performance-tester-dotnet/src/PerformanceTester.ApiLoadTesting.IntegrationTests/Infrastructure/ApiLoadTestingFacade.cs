@@ -27,10 +27,14 @@ public sealed class ApiLoadTestingFacade : IDisposable
         });
         _serviceProvider = services.BuildServiceProvider();
         Tester = _serviceProvider.GetRequiredService<ApiLoadTester>();
+        Warmup = _serviceProvider.GetRequiredService<ApiWarmup>();
     }
 
-    /// <summary>The slice's public class.</summary>
+    /// <summary>The slice's load tester.</summary>
     public ApiLoadTester Tester { get; }
+
+    /// <summary>The slice's warmup caller.</summary>
+    public ApiWarmup Warmup { get; }
 
     public void Dispose() => _serviceProvider.Dispose();
 }

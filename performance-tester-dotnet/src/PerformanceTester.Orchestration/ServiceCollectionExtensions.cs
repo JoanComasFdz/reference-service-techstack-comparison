@@ -93,11 +93,11 @@ public static class ServiceCollectionExtensions
             var systemMonitor = sp.GetRequiredService<SystemMonitor>();
             var dockerMonitor = sp.GetRequiredService<DockerMonitor>();
             var apiLoadTester = sp.GetRequiredService<ApiLoadTester>();
+            var apiWarmup = sp.GetRequiredService<ApiWarmup>();
             var machineDetector = sp.GetRequiredService<IMachineDetector>();
             var reportGenerator = sp.GetRequiredService<ReportGenerator>();
             var chartGenerator = sp.GetRequiredService<ChartGenerator>();
             var host = sp.GetRequiredService<IHost>();
-            var lifetime = sp.GetRequiredService<IHostApplicationLifetime>();
             var logger = sp.GetRequiredService<ILogger<Orchestrator>>();
             return new Orchestrator(
                 serviceDiscovery,
@@ -109,11 +109,11 @@ public static class ServiceCollectionExtensions
                 systemMonitor,
                 dockerMonitor,
                 apiLoadTester,
+                apiWarmup,
                 machineDetector,
                 reportGenerator,
                 chartGenerator,
                 host,
-                lifetime,
                 logger);
         });
 

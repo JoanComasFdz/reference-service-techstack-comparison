@@ -37,4 +37,16 @@ public static class OrchestrationAssertions
         Assert.Contains((phase, PhaseEvent.Failed), phaseEvents);
         return assertingThat;
     }
+
+    /// <summary>
+    /// Asserts that, after a first run, a second run with <paramref name="config"/> throws, because the host stopped
+    /// in the first run's Teardown, and reports no phase.
+    /// </summary>
+    public static async Task RunsOnlyOnce(this AssertingThat<OrchestrationFacade> assertingThat, TestConfiguration config)
+    {
+        var reported = new List<TestRunProgress>();
+        var second = await Assert.ThrowsAsync<InvalidOperationException>(() => assertingThat.InstanceToAssert.RunTestAsync(config, reported.Add));
+        Assert.Contains("already ran", second.Message, StringComparison.Ordinal);
+        Assert.Empty(reported);
+    }
 }

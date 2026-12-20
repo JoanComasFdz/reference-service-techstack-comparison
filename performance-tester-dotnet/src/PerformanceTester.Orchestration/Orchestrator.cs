@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.ApiLoadTesting;
@@ -10,6 +9,7 @@ using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.Orchestration.Events;
 using PerformanceTester.Orchestration.Progress;
 using PerformanceTester.Orchestration.Results;
 using PerformanceTester.Orchestration.Run;
@@ -33,18 +33,12 @@ namespace PerformanceTester.Orchestration;
 /// to the next, and the first failure ends the run with its phase and reason. Teardown (disconnect the publisher, stop
 /// the monitors) always runs once the measured phases end, whatever ended them; Reporting only runs after a measured
 /// run. The slices are constructor dependencies; the configuration, the progress callback and the token are
-/// parameters of each run.
+/// parameters of each run. It starts the host it is resolved from in Setup and stops it in Teardown, so it runs once.
 /// </remarks>
 public sealed class Orchestrator
 {
     private static readonly TimeSpan ServiceDiscoveryTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan QueueRecoveryDelay = TimeSpan.FromMilliseconds(500);
-    private static readonly HttpClient WarmupClient = new();
-
-    // One instrument.status.changed event, in the shape the tester publishes, for the write API's warmup calls.
-    private const string WarmupEvent = """
-        {"specversion":"1.0","id":"warmup","source":"urn:uuid:dotnet-performance-tester","type":"instrument.status.changed","time":"2025-01-01T00:00:00.000Z","datacontenttype":"application/json","dataschema":"https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json","data":{"deviceId":"DEVICE-001","previousStatus":"IDLE","currentStatus":"RUNNING","timestamp":"2025-01-01T00:00:00.000Z"}}
-        """;
 
     private readonly ServiceDiscovery _serviceDiscovery;
     private readonly DatabaseCleaner _databaseCleaner;
@@ -55,12 +49,13 @@ public sealed class Orchestrator
     private readonly SystemMonitor _systemMonitor;
     private readonly DockerMonitor _dockerMonitor;
     private readonly ApiLoadTester _apiLoadTester;
+    private readonly ApiWarmup _apiWarmup;
     private readonly IMachineDetector _machineDetector;
     private readonly ReportGenerator _reportGenerator;
     private readonly ChartGenerator _chartGenerator;
     private readonly IHost _host;
-    private readonly IHostApplicationLifetime _lifetime;
     private readonly ILogger<Orchestrator> _logger;
+    private int _runs;
 
     internal Orchestrator(
         ServiceDiscovery serviceDiscovery,
@@ -72,11 +67,11 @@ public sealed class Orchestrator
         SystemMonitor systemMonitor,
         DockerMonitor dockerMonitor,
         ApiLoadTester apiLoadTester,
+        ApiWarmup apiWarmup,
         IMachineDetector machineDetector,
         ReportGenerator reportGenerator,
         ChartGenerator chartGenerator,
         IHost host,
-        IHostApplicationLifetime lifetime,
         ILogger<Orchestrator> logger)
     {
         _serviceDiscovery = serviceDiscovery;
@@ -88,11 +83,11 @@ public sealed class Orchestrator
         _systemMonitor = systemMonitor;
         _dockerMonitor = dockerMonitor;
         _apiLoadTester = apiLoadTester;
+        _apiWarmup = apiWarmup;
         _machineDetector = machineDetector;
         _reportGenerator = reportGenerator;
         _chartGenerator = chartGenerator;
         _host = host;
-        _lifetime = lifetime;
         _logger = logger;
     }
 
@@ -101,11 +96,13 @@ public sealed class Orchestrator
     /// </summary>
     /// <returns>The report; or the phase that failed, and why.</returns>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    /// <exception cref="InvalidOperationException">When this Orchestrator already ran: its host stopped in Teardown.</exception>
     public async Task<Result<TestReport, TestRunError>> RunAsync(
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
+        ThrowIfRanBefore();
         var testRunId = Guid.NewGuid();
         using var runContext = LogContext.PushProperty("TestRunId", testRunId);
         _logger.LogInformation("Starting performance test run {TestRunId} for service on port {Port}", testRunId, config.ServicePort);
@@ -130,6 +127,18 @@ public sealed class Orchestrator
             report => LogSucceeded(testRunId, report.Value),
             failure => LogFailed(testRunId, failure.Error));
         return reported;
+    }
+
+    /// <summary>
+    /// One run per Orchestrator: Teardown stops the host, and a stopped host's monitors never sample again, so a second
+    /// run would measure nothing. Build a new host for each run.
+    /// </summary>
+    private void ThrowIfRanBefore()
+    {
+        if (Interlocked.Increment(ref _runs) > 1)
+        {
+            throw new InvalidOperationException("This Orchestrator already ran a test, and its host has stopped: build a new host for each run");
+        }
     }
 
     private static readonly TestRunError Stopped = new(TestPhase.Setup, "The run stopped before it was measured");
@@ -277,8 +286,7 @@ public sealed class Orchestrator
 
     /// <summary>
     /// Starts the host, and with it the monitors' hosted services, which wait until each is asked to start, and the
-    /// event consumer, which connects to RabbitMQ; then warms up the Docker API, whose first call is slow. A host that
-    /// already runs is left as it is.
+    /// event consumer, which connects to RabbitMQ; then warms up the Docker API, whose first call is slow.
     /// </summary>
     /// <returns>A failure when RabbitMQ can't be reached.</returns>
     private async Task<Result<Unit, string>> StartMonitorsAsync(CancellationToken cancellationToken)
@@ -289,12 +297,6 @@ public sealed class Orchestrator
 
     private async Task<Result<Unit, string>> StartHostAsync(CancellationToken cancellationToken)
     {
-        if (_lifetime.ApplicationStarted.IsCancellationRequested)
-        {
-            _logger.LogInformation("Host already started, monitoring services are running");
-            return new Result<Unit, string>.Success(Unit.Value);
-        }
-
         _logger.LogInformation("Starting monitoring services...");
         try
         {
@@ -393,92 +395,27 @@ public sealed class Orchestrator
     {
         // A batch is never negative: InBatchesAsync only runs one while events remain.
         var count = EventCount.Parse(size).OrThrow();
-        var consuming = _eventConsumer.TrackEventsAsync(count, config.WarmupInactivityTimeout.Value, _ => { }, cancellationToken);
-        var warmedUp = from published in _eventPublisher.PublishEventsAsync(count, cancellationToken).MapError(error => $"Warmup: {error}")
-                       from consumed in consuming
-                       select Unit.Value;
-        return await warmedUp;
+        var warmedUp = await PublishWhileTracking.RunAsync(
+            trackingToken => _eventConsumer.TrackEventsAsync(count, config.WarmupInactivityTimeout.Value, _ => { }, trackingToken),
+            () => _eventPublisher.PublishEventsAsync(count, cancellationToken).MapError(error => $"Warmup: {error}"),
+            cancellationToken);
+        return warmedUp.Select(_ => Unit.Value);
     }
 
-    /// <summary>
-    /// Calls the API <paramref name="size"/> times, one call at a time. A call that fails is logged and doesn't fail
-    /// the warmup: the API test measures failures.
-    /// </summary>
+    /// <summary>Calls the read API <paramref name="size"/> times. A failed call doesn't fail the warmup.</summary>
     private async Task<Result<Unit, string>> CallApiAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
     {
-        var succeeded = 0;
-        for (var call = 1; call <= size; call++)
-        {
-            var answered = await CallApiOnceAsync(config.ApiUrl.Value, call, cancellationToken);
-            succeeded += answered ? 1 : 0;
-        }
-
-        LogFailedCalls("API", size - succeeded);
+        var request = new LoadRequest.Read(config.ApiUrl);
+        await _apiWarmup.CallAsync(request, size, cancellationToken);
         return new Result<Unit, string>.Success(Unit.Value);
     }
 
-    private async Task<bool> CallApiOnceAsync(string url, int call, CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var response = await WarmupClient.GetAsync(url, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                _logger.LogWarning("Warmup API call {Index} failed with status {StatusCode}", call, response.StatusCode);
-            }
-
-            return response.IsSuccessStatusCode;
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogWarning(ex, "Warmup API call {Index} failed", call);
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Posts <paramref name="size"/> events to the write API, one call at a time. A call that fails is logged and
-    /// doesn't fail the warmup: the write API test measures failures.
-    /// </summary>
+    /// <summary>Posts <paramref name="size"/> events to the write API. A failed call doesn't fail the warmup.</summary>
     private async Task<Result<Unit, string>> CallWriteApiAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
     {
-        var succeeded = 0;
-        for (var call = 1; call <= size; call++)
-        {
-            var answered = await CallWriteApiOnceAsync(config.WriteApiUrl.Value, call, cancellationToken);
-            succeeded += answered ? 1 : 0;
-        }
-
-        LogFailedCalls("write API", size - succeeded);
+        var request = new LoadRequest.Write(config.WriteApiUrl);
+        await _apiWarmup.CallAsync(request, size, cancellationToken);
         return new Result<Unit, string>.Success(Unit.Value);
-    }
-
-    private async Task<bool> CallWriteApiOnceAsync(string url, int call, CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var content = new StringContent(WarmupEvent, Encoding.UTF8, "application/json");
-            using var response = await WarmupClient.PostAsync(url, content, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                _logger.LogWarning("Warmup write API call {Index} failed with status {StatusCode}", call, response.StatusCode);
-            }
-
-            return response.IsSuccessStatusCode;
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogWarning(ex, "Warmup write API call {Index} failed", call);
-            return false;
-        }
-    }
-
-    private void LogFailedCalls(string api, int failed)
-    {
-        if (failed > 0)
-        {
-            _logger.LogWarning("Warmup: {Failed} {Api} calls of the batch failed", failed, api);
-        }
     }
 
     // ---- Event test ----
@@ -547,13 +484,12 @@ public sealed class Orchestrator
 
         // Publishing and consuming run at the same time: the service consumes while the events arrive.
         var start = DateTime.UtcNow;
-        var consuming = _eventConsumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout.Value, RelayEventProgress, cancellationToken);
-        var publishing = _eventPublisher.PublishEventsAsync(config.EventCount, cancellationToken);
-        await Task.WhenAll(consuming, publishing);
+        var published = await PublishWhileTracking.RunAsync(
+            trackingToken => _eventConsumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout.Value, RelayEventProgress, trackingToken),
+            () => _eventPublisher.PublishEventsAsync(config.EventCount, cancellationToken),
+            cancellationToken);
         var end = DateTime.UtcNow;
-        var measured = from consumed in consuming.Result
-                       from published in publishing.Result
-                       select new EventTestOutput(published, start, end);
+        var measured = published.Select(metrics => new EventTestOutput(metrics, start, end));
         measured.Match(
             output => LogEventTest(output.Value, config),
             failure => { });
