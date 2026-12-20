@@ -14,15 +14,11 @@ namespace PerformanceTester.Setup.Queues;
 /// <param name="Vhost">The vhost from the connection string's path, <c>/</c> when it has none.</param>
 internal sealed record ManagementApi(Uri BaseUrl, string User, string Password, string Vhost)
 {
-    private const int StandardAmqpPort = 5672;
-    private const int StandardManagementPort = 15672;
-
     /// <summary>
-    /// Works out the API from <paramref name="connectionString"/> (<c>amqp://user:password@host:port/vhost</c>). The
-    /// management port is <paramref name="managementPort"/> when given, otherwise inferred from the AMQP port (see
-    /// <see cref="InferManagementPort"/>). Fails when the connection string has no user and password.
+    /// Works out the API from <paramref name="connectionString"/> (<c>amqp://user:password@host:port/vhost</c>), on
+    /// the same host at <paramref name="managementPort"/>. Fails when the connection string has no user and password.
     /// </summary>
-    public static Result<ManagementApi, string> Parse(RabbitMqConnectionString connectionString, Option<Port> managementPort)
+    public static Result<ManagementApi, string> Parse(RabbitMqConnectionString connectionString, Port managementPort)
     {
         var amqp = connectionString.ToUri();
         var credentials = amqp.UserInfo.Split(':', 2);
@@ -32,10 +28,7 @@ internal sealed record ManagementApi(Uri BaseUrl, string User, string Password, 
                 "RabbitMQ connection string must include a user and a password (amqp://user:password@host)");
         }
 
-        var port = managementPort.Match(
-            given => given.Value.Value,
-            inferred => InferManagementPort(amqp.Port));
-        var baseUrl = new Uri($"http://{amqp.Host}:{port}/api");
+        var baseUrl = new Uri($"http://{amqp.Host}:{managementPort.Value}/api");
         // The connection string escapes them (Uri.EscapeDataString); the API wants them as they are.
         var user = Uri.UnescapeDataString(credentials[0]);
         var password = Uri.UnescapeDataString(credentials[1]);
@@ -44,18 +37,6 @@ internal sealed record ManagementApi(Uri BaseUrl, string User, string Password, 
         var api = new ManagementApi(baseUrl, user, password, vhost);
         return new Result<ManagementApi, string>.Success(api);
     }
-
-    /// <summary>
-    /// The management port for an AMQP port: 15672 for the standard 5672 and for anything unknown; the AMQP port + 1
-    /// for 20000–29999, where the test containers map AMQP to 20001 and the API to 20002.
-    /// </summary>
-    public static int InferManagementPort(int amqpPort) =>
-        amqpPort switch
-        {
-            StandardAmqpPort => StandardManagementPort,
-            >= 20000 and < 30000 => amqpPort + 1,
-            _ => StandardManagementPort,
-        };
 
     /// <summary>The URL listing the vhost's queues.</summary>
     public Uri QueuesUrl()

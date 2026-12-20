@@ -55,6 +55,7 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
         this.Orchestration = new OrchestrationFacade(
             postgresConnectionString: base.PostgreSQL.ConnectionString,
             rabbitMqConnectionString: base.RabbitMQ.ConnectionString,
+            rabbitMqManagementPort: base.RabbitMQ.ManagementPort,
             rabbitMqContainerName: rabbitMqContainerName,
             postgresContainerName: postgresContainerName,
             output: base.Output);
@@ -93,6 +94,7 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
         return new OrchestrationFacade(
             postgresConnectionString: base.PostgreSQL.ConnectionString,
             rabbitMqConnectionString: "amqp://admin:admin@localhost:1",
+            rabbitMqManagementPort: base.RabbitMQ.ManagementPort,
             rabbitMqContainerName: rabbitMqContainerName,
             postgresContainerName: postgresContainerName,
             output: base.Output);

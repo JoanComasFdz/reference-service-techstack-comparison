@@ -34,7 +34,7 @@ public class VhostIsolatedSystem : ContainerSystem
     /// <summary>
     /// The Management API port used for vhost operations.
     /// </summary>
-    internal int? VhostManagementPort { get; private set; }
+    internal int VhostManagementPort { get; private set; }
 
     /// <summary>
     /// Called by ContainerIntegrationTestBase to set up vhost before InitializeAsync.
@@ -45,7 +45,7 @@ public class VhostIsolatedSystem : ContainerSystem
     internal async Task SetupVhostAsync(
         string testClassName,
         string baseConnectionString,
-        int? managementPort)
+        int managementPort)
     {
         BaseConnectionString = baseConnectionString;
         VhostManagementPort = managementPort;

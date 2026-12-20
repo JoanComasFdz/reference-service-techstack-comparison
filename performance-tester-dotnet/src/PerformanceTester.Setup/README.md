@@ -14,7 +14,7 @@ What the test run needs around the service under test: find its process, empty i
 ```csharp
 var postgres = PostgresConnectionString.From(host, port, database, username, password);      // or .Parse(text)
 var rabbitMq = RabbitMqConnectionString.Parse("amqp://admin:admin@localhost:5672").OrThrow(); // or .From(...)
-builder.Services.AddSetup(postgres, rabbitMq);   // optional 3rd: the Management API port
+builder.Services.AddSetup(postgres, rabbitMq, managementPort);   // managementPort: the Management API's Port
 var host = builder.Build();
 
 var discovery = host.Services.GetRequiredService<ServiceDiscovery>();
@@ -33,7 +33,7 @@ var purged = await queueCleaner.ClearAllAsync(ct);                   // Result<U
 
 - **`ServiceDiscovery.FindProcessIdAsync(port, timeout)`** checks every second, for up to `timeout`, whether the port is listening, and if so which process owns it: `lsof -ti :PORT`, then `ss -tlnp` as a fallback on Linux; `Get-NetTCPConnection` on Windows. Each query runs through `CommandRunner` with a 5-second limit; one that isn't installed, fails or times out finds nothing, and the next is tried. Fails when no process listened in time.
 - **`DatabaseCleaner.ClearAsync(databaseName)`** checks that the database exists, then truncates every table in its `public` schema in one `TRUNCATE … CASCADE`, discovering the tables at run time. If PostgreSQL reports an error, it tries once more 2 seconds later. `ClearDatabaseError` says why it failed: `ServerUnreachable`, `DatabaseNotFound` or `RetriesExhausted`; `Describe()` gives a sentence.
-- **`QueueCleaner.ClearAllAsync()`** lists the vhost's queues through the RabbitMQ Management HTTP API and purges them all in parallel. The API's address comes from the AMQP connection string: same host, credentials and vhost; unless given, port the AMQP port + 1 for AMQP ports 20000–29999 (the test containers) and 15672 for any other. Fails when the queues can't be listed or any queue can't be purged, naming each one.
+- **`QueueCleaner.ClearAllAsync()`** lists the vhost's queues through the RabbitMQ Management HTTP API and purges them all in parallel. The API's address comes from the AMQP connection string: same host, credentials and vhost, on the management port `AddSetup` is given (the CLI's `PERFTEST_RABBITMQ_MANAGEMENT_PORT`, 15672 by default). Fails when the queues can't be listed or any queue can't be purged, naming each one.
 
 ## Value objects
 
@@ -45,7 +45,7 @@ var purged = await queueCleaner.ClearAllAsync(ct);                   // Result<U
 |---|---|
 | `ServiceDiscovery.cs`, `DatabaseCleaner.cs`, `QueueCleaner.cs` | Shells: the three public classes of the run. Each reads from the outside world (the OS, PostgreSQL, the Management API), calls pure code, and returns a `Result`. |
 | `ClearDatabaseError.cs` | Public data: why clearing a database failed. |
-| `ServiceCollectionExtensions.cs` | `AddSetup(…)`: takes both connection strings already parsed, detects the platform, works out the Management API, then registers the three classes and Infrastructure's `CommandRunner` (if no slice has yet). |
+| `ServiceCollectionExtensions.cs` | `AddSetup(…)`: takes both connection strings and the Management API port already parsed, detects the platform, works out the Management API, then registers the three classes and Infrastructure's `CommandRunner` (if no slice has yet). |
 | `ProcessFinding/` | `ListeningProcessQuery` (pure union: the command for each platform and how to read its output), `SupportedPlatform` (union: Linux or Windows, detected once by `AddSetup`). |
 | `Database/` | `TruncateStatement` (pure: the table query, and the `TRUNCATE` with each name safely quoted). |
 | `Queues/` | `ManagementApi` (pure: the API's address, credentials and vhost from the connection string, and its URLs), `PurgeSummary` (pure: the result of purging every queue), `QueuePurge` and `QueueInfo` (records). |

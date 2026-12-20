@@ -31,13 +31,13 @@ public static class ChartPngAssertions
     }
 
     /// <summary>
-    /// Asserts that the image is the height of the throughput panel and the four resource panels, stacked.
+    /// Asserts that the image is the height of the throughput panel (900 px) and the four resource panels (480 px each),
+    /// stacked.
     /// </summary>
     public static AssertingThat<ChartPng> StacksFivePanels(
         this AssertingThat<ChartPng> assertingThat)
     {
-        var dimensions = ChartConfig.Default.Dimensions;
-        var expectedHeight = dimensions.ThroughputHeight + (4 * dimensions.Height);
+        const int expectedHeight = 900 + (4 * 480);
         using var bitmap = SKBitmap.Decode(assertingThat.InstanceToAssert.Path);
         Assert.Equal(expectedHeight, bitmap.Height);
         return assertingThat;

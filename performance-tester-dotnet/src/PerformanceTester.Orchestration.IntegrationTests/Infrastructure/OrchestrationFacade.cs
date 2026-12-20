@@ -22,6 +22,7 @@ public sealed class OrchestrationFacade : IDisposable
     public OrchestrationFacade(
         string postgresConnectionString,
         string rabbitMqConnectionString,
+        int rabbitMqManagementPort,
         RabbitMqContainerName rabbitMqContainerName,
         PostgresContainerName postgresContainerName,
         ITestOutputHelper? output)
@@ -46,9 +47,11 @@ public sealed class OrchestrationFacade : IDisposable
         output?.WriteLine("[ORCH] Registering services (AddOrchestration)...");
         var postgres = PostgresConnectionString.Parse(postgresConnectionString).OrThrow();
         var rabbitMq = RabbitMqConnectionString.Parse(rabbitMqConnectionString).OrThrow();
+        var managementPort = Port.Parse(rabbitMqManagementPort).OrThrow();
         builder.Services.AddOrchestration(
             postgresConnectionString: postgres,
             rabbitMqConnectionString: rabbitMq,
+            rabbitMqManagementPort: managementPort,
             rabbitMqContainerName: rabbitMqContainerName,
             postgresContainerName: postgresContainerName);
         output?.WriteLine("[ORCH] ✓ Services registered");

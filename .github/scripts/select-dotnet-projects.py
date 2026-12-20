@@ -3,12 +3,14 @@
 
 Reads changed paths (relative to the repository root, one per line) on stdin and prints:
 
-    mode=skip      nothing that the .NET build reads changed (docs only, or folders this workflow doesn't build)
+    mode=skip      nothing the .NET build or the tester's documents read changed (folders this workflow doesn't build)
     mode=full      a shared input changed (workflow, global.json, .editorconfig, the solution, the analyzers) or a file it can't place
     mode=partial   only some projects changed; writes a solution filter with them, every project that depends on them,
-                   and the checks that read the whole source tree (ALWAYS_BUILT)
+                   and the checks that read the whole source tree (ALWAYS_BUILT). Only the tester's documents changed:
+                   the filter holds ALWAYS_BUILT alone, whose tests check that every source file a document names exists.
 
-When GITHUB_OUTPUT is set, writes `mode` and `solution` there, and a summary to GITHUB_STEP_SUMMARY.
+When GITHUB_OUTPUT is set, writes `mode`, `solution` and `e2e` (whether PerformanceTester.Cli.E2E is built, so the
+workflow runs its scenarios in a step of their own) there, and a summary to GITHUB_STEP_SUMMARY.
 Exit code is 0 in all three modes; any doubt resolves to `full`.
 
 Usage: git diff --name-only BASE...HEAD | select-dotnet-projects.py
@@ -45,6 +47,9 @@ SHARED_PROJECT_FOLDERS = (f"{SRC}/PerformanceTester.Analyzers/",)
 # projects they check: no change reaches them through the dependency graph, so a partial build always includes them.
 # They reference no project, so they add seconds.
 ALWAYS_BUILT = {f"{SRC}/PerformanceTester.Architecture.Tests/PerformanceTester.Architecture.Tests.csproj"}
+
+# The end-to-end scenarios measure CPU and throughput, so the workflow runs them alone, after the other tests.
+E2E = f"{SRC}/PerformanceTester.Cli.E2E/PerformanceTester.Cli.E2E.csproj"
 
 DOC_SUFFIXES = {".md", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 DOC_FILE_NAMES = {"how-it-works.html", "LICENSE"}
@@ -123,10 +128,15 @@ def decide(changed_paths: list[str]) -> tuple[str, list[str], list[str]]:
     every_project = list(graph)
 
     changed_projects: set[str] = set()
+    tester_documents: list[str] = []
     for path in changed_paths:
         if path in SHARED_INPUTS or path.startswith(SHARED_PROJECT_FOLDERS):
             return "full", in_solution, [f"shared input changed: {path}"]
-        if is_documentation(path) or path in IGNORED_UNDER_TESTER or path.startswith(IGNORED_TESTER_FOLDERS):
+        if is_documentation(path):
+            if path.startswith(f"{TESTER}/"):
+                tester_documents.append(path)
+            continue
+        if path in IGNORED_UNDER_TESTER or path.startswith(IGNORED_TESTER_FOLDERS):
             continue
         project = owning_project(path, every_project)
         if project is not None:
@@ -136,6 +146,8 @@ def decide(changed_paths: list[str]) -> tuple[str, list[str], list[str]]:
             return "full", in_solution, [f"file outside any project: {path}"]
         # Anything else (other implementations, scripts, devcontainer) isn't built by this workflow.
 
+    if not changed_projects and tester_documents:
+        return "partial", sorted(ALWAYS_BUILT), [f"only documents changed, checked by Architecture.Tests: {tester_documents[0]}"]
     if not changed_projects:
         return "skip", [], ["no build inputs changed"]
 
@@ -180,7 +192,7 @@ def main() -> None:
 
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as file:
-            file.write(f"mode={mode}\nsolution={solution}\n")
+            file.write(f"mode={mode}\nsolution={solution}\ne2e={str(E2E in projects).lower()}\n")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as file:
             file.write(f"### What this run builds: `{mode}`\n\n")

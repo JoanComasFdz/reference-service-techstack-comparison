@@ -58,6 +58,7 @@ Where RabbitMQ and PostgreSQL are, by increasing precedence: environment variabl
 | `PERFTEST_POSTGRES_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_DB` | `localhost`, `5432`, `admin`, `admin`, `postgres` |
 | `PERFTEST_RABBITMQ_HOST`, `_PORT`, `_USER`, `_PASSWORD` | `localhost`, `5672`, `admin`, `admin` |
 | `PERFTEST_RABBITMQ_VHOST` | `/`. `test` purges every queue of this vhost before it measures. |
+| `PERFTEST_RABBITMQ_MANAGEMENT_PORT` | `15672`: the Management HTTP API on the RabbitMQ host, which `test` purges the queues through. |
 | `PERFTEST_RABBITMQ_CONTAINER`, `PERFTEST_POSTGRES_CONTAINER` | `performancetest-rabbitmq`, `performancetest-postgres` |
 
 Only `test` checks these values; `compare` ignores them. An `appsettings.json` that isn't valid JSON stops every command with `Configuration error`.

@@ -100,7 +100,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 
 ## f. Isolation
 
-A scenario never depends on another scenario or on what ran before it: everything it needs comes from BaseE2E (its own vhost, current folder, results folder, and reference service on its own port) and from its own steps. Scenarios run one at a time (`xunit.runner.json`): a test run measures CPU and throughput, which scenarios running alongside would skew.
+A scenario never depends on another scenario or on what ran before it: everything it needs comes from BaseE2E (its own vhost, current folder, results folder, and reference service on its own port) and from its own steps. Scenarios run one at a time (`xunit.runner.json`), and CI runs them in a step of their own after every other test assembly: a test run measures CPU and throughput, which tests running alongside would skew. `dotnet test` on the whole solution runs assemblies in parallel, so run `dotnet test src/PerformanceTester.Cli.E2E` by itself when the numbers matter.
 
 ## g. Adding a test
 

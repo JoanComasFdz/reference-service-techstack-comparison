@@ -20,6 +20,7 @@ internal static class ServiceCollectionExtensions
         services.AddOrchestration(
             postgresConnectionString: request.Configuration.PostgresConnectionString,
             rabbitMqConnectionString: request.Configuration.RabbitMqConnectionString,
+            rabbitMqManagementPort: request.Configuration.RabbitMqManagementPort,
             rabbitMqContainerName: request.Test.RabbitMqContainerName,
             postgresContainerName: request.Test.PostgresContainerName);
         services.AddSingleton<TestRunner>();

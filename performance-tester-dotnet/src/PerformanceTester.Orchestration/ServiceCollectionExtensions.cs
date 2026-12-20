@@ -26,6 +26,7 @@ public static class ServiceCollectionExtensions
     /// <param name="services">Service collection</param>
     /// <param name="postgresConnectionString">PostgreSQL connection string</param>
     /// <param name="rabbitMqConnectionString">RabbitMQ connection string</param>
+    /// <param name="rabbitMqManagementPort">RabbitMQ Management API port, on the connection string's host (Setup purges the queues through it).</param>
     /// <param name="rabbitMqContainerName">RabbitMQ container name for monitoring.</param>
     /// <param name="postgresContainerName">PostgreSQL container name for monitoring.</param>
     /// <returns>The service collection for chaining.</returns>
@@ -48,13 +49,15 @@ public static class ServiceCollectionExtensions
         this IServiceCollection services,
         PostgresConnectionString postgresConnectionString,
         RabbitMqConnectionString rabbitMqConnectionString,
+        Port rabbitMqManagementPort,
         RabbitMqContainerName rabbitMqContainerName,
         PostgresContainerName postgresContainerName)
     {
         // Setup
         services.AddSetup(
             postgresConnectionString: postgresConnectionString,
-            rabbitMqConnectionString: rabbitMqConnectionString);
+            rabbitMqConnectionString: rabbitMqConnectionString,
+            rabbitMqManagementPort: rabbitMqManagementPort);
 
         // Data-collection slices
         services.AddEventPublishing(rabbitMqConnectionString);

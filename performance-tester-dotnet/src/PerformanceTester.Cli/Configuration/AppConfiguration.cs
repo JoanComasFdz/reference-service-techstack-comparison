@@ -11,11 +11,13 @@ namespace PerformanceTester.Cli.Configuration;
 /// </summary>
 /// <param name="PostgresConnectionString">PostgreSQL connection string.</param>
 /// <param name="RabbitMqConnectionString">RabbitMQ connection string (AMQP URI).</param>
+/// <param name="RabbitMqManagementPort">RabbitMQ Management API port, on the same host (Setup purges the queues through it).</param>
 /// <param name="RabbitMqContainerName">RabbitMQ Docker container to monitor, unless <c>--rabbitmq-container</c> names one.</param>
 /// <param name="PostgresContainerName">PostgreSQL Docker container to monitor, unless <c>--postgres-container</c> names one.</param>
 internal sealed record AppConfiguration(
     PostgresConnectionString PostgresConnectionString,
     RabbitMqConnectionString RabbitMqConnectionString,
+    Port RabbitMqManagementPort,
     RabbitMqContainerName RabbitMqContainerName,
     PostgresContainerName PostgresContainerName)
 {
@@ -33,6 +35,8 @@ internal sealed record AppConfiguration(
     {
         var postgres = Postgres(values);
         var rabbitMq = RabbitMq(values);
+        var managementPortText = Text(values, "RABBITMQ_MANAGEMENT_PORT", "15672");
+        var managementPort = Port.Parse(managementPortText).MapError(One);
         var rabbitMqContainerText = Text(values, "RABBITMQ_CONTAINER", "performancetest-rabbitmq");
         var postgresContainerText = Text(values, "POSTGRES_CONTAINER", "performancetest-postgres");
         var rabbitMqContainer = RabbitMqContainerName.Parse(rabbitMqContainerText).MapError(One);
@@ -40,9 +44,10 @@ internal sealed record AppConfiguration(
         var configuration = Validation.Combine(
             postgres,
             rabbitMq,
+            managementPort,
             rabbitMqContainer,
             postgresContainer,
-            (pg, rmq, rmqContainer, pgContainer) => new AppConfiguration(pg, rmq, rmqContainer, pgContainer));
+            (pg, rmq, management, rmqContainer, pgContainer) => new AppConfiguration(pg, rmq, management, rmqContainer, pgContainer));
         return configuration.MapError(Validation.Flatten);
     }
 

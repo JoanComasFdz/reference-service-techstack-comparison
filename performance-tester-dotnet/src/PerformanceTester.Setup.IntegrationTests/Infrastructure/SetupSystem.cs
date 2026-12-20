@@ -40,7 +40,7 @@ public sealed class SetupSystem : IntegrationTesting.VhostIsolatedSystem
     protected override async Task InitializeSystemAsync()
     {
         await base.InitializeSystemAsync();
-        Port? managementPort = base.RabbitMQ.ManagementPort is { } p ? Port.Parse(p).OrThrow() : null;
+        var managementPort = Port.Parse(base.RabbitMQ.ManagementPort).OrThrow();
         var host = BuildHost(base.PostgreSQL.ConnectionString, managementPort);
         ServiceDiscovery = host.Services.GetRequiredService<ServiceDiscovery>();
         DatabaseCleaner = host.Services.GetRequiredService<DatabaseCleaner>();
@@ -57,7 +57,7 @@ public sealed class SetupSystem : IntegrationTesting.VhostIsolatedSystem
         base.Dispose();
     }
 
-    private IHost BuildHost(string postgresConnectionString, Port? managementPort)
+    private IHost BuildHost(string postgresConnectionString, Port managementPort)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();

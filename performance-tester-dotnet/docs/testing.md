@@ -11,7 +11,7 @@ How the performance tester is tested. The rules for test code (arguments, waitin
 
 Test every behaviour of the public API, the expected failures included. There is no coverage target, and a flaky test is fixed, never retried.
 
-`InternalsVisibleTo` is allowed only towards a slice's own unit-test project, to test pure code that is `internal`. An integration test uses public types only. Three grants break this today and are to be removed, not copied: Reporting's to its integration tests, and Orchestration's to its integration tests and to the CLI's production assembly (`performance-tester`).
+`InternalsVisibleTo` is allowed only towards a slice's own unit-test project, to test pure code that is `internal`. An integration test uses public types only. Two grants break this today. SystemMonitoring's to its integration tests lets them drive the internal `PowerShellSession` against a real PowerShell; Orchestration's to the CLI's production assembly (`performance-tester`) is to be removed, not copied.
 
 ## Integration test infrastructure
 
