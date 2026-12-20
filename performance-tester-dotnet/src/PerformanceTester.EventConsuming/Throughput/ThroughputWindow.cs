@@ -1,4 +1,5 @@
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.EventConsuming.Throughput;
 
@@ -82,7 +83,10 @@ internal sealed record ThroughputWindow(
     {
         var eventsInWindow = Total - window.CountAtStart;
         var eventsPerSecond = eventsInWindow / length.TotalSeconds;
-        var sample = new EventThroughputSample(now, eventsPerSecond, Total);
+        // Counts only grow, and the window's length is positive: neither can be negative.
+        var rate = EventsPerSecond.Parse(eventsPerSecond).OrThrow();
+        var cumulative = EventCount.Parse(Total).OrThrow();
+        var sample = new EventThroughputSample(now, rate, cumulative);
         var sampled = new Option<SampledWindow>.Some(window);
         var next = new ThroughputWindow(now, Total, Total, sampled);
         var stored = new Option<EventThroughputSample>.Some(sample);

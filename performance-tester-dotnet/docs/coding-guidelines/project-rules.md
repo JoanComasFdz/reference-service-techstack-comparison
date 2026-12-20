@@ -68,7 +68,8 @@ The baseline says absence is `T?`. This project keeps `Option<T>` from `Performa
 ## Value objects
 
 - **Follow the baseline:** a `sealed record`, a private constructor, a `Parse` that returns a `Result`.
-- **Every primitive with a rule is a value object,** including the numbers a slice measures (CPU percentage, memory, thread count), configuration (a sampling interval) and names (a service name). A primitive with no rule (a timestamp, a raw CPU time read from the operating system) stays a primitive.
+- **Every primitive with a rule is a value object,** including the numbers a slice measures (CPU percentage, memory, thread count, a rate, a response time), configuration (a sampling interval) and names (a service name). A primitive with no rule (a timestamp, a raw CPU time read from the operating system) stays a primitive.
+  - **The boundary is a slice's public API.** The records a data-collection slice returns (`ProcessMetrics`, `SystemMetrics`, `ApiLoadTestResult`, ...) hold value objects. Orchestration unwraps them into Reporting's types, which are plain numbers: they are the report files' shape, and Reporting only formats, ranks and writes them. Inside a slice, a step's internal record may stay primitive until the public record is built.
 - **No back doors.** No `FromInt` / `FromString` that skips the check. Instead:
   - **A value derived from another valid value** comes from an operation on the value object that can't fail: `SampleCount.Zero`, `count.Next()`.
   - **A value whose source or arithmetic guarantees the rule** (a count the operating system reports, `Environment.ProcessorCount`, the result of a clamp or of rounding a non-negative number) is built with `Parse(...).OrThrow()`. `OrThrow` (in `PerformanceTester.Functional`) turns an impossible failure into an exception, because a failure there is a bug. Leave a comment that says why it can't fail. Tests build values the same way.

@@ -4,7 +4,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 
 /// <summary>
 /// Value object for memory usage in megabytes (>= 0).
-/// Shared by the monitoring slices (ProcessMonitoring, DockerMonitoring).
+/// Shared by the monitoring slices (ProcessMonitoring, DockerMonitoring, SystemMonitoring).
 /// </summary>
 public sealed record MemoryMB : NonNegativeDouble
 {

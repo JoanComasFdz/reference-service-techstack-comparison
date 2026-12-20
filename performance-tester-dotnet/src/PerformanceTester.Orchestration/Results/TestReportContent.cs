@@ -170,22 +170,24 @@ internal static class TestReportContent
 
     private static ApiResults ApiResultsOf(ApiLoadTestResult result)
     {
-        var successes = result.TotalRequests - result.FailedRequests;
-        var successPercentage = Percentage(successes, result.TotalRequests);
-        var errorPercentage = Percentage(result.FailedRequests, result.TotalRequests);
+        var total = result.TotalRequests.Value;
+        var failed = result.FailedRequests.Value;
+        var successes = total - failed;
+        var successPercentage = Percentage(successes, total);
+        var errorPercentage = Percentage(failed, total);
         var abortReason = result.Outcome.Match<string?>(completed => null, aborted => aborted.Reason);
         return new ApiResults
         {
             DurationSeconds = result.TotalDuration.TotalSeconds,
-            TotalRequests = result.TotalRequests,
-            ThroughputCallsPerSec = result.RequestsPerSecond,
+            TotalRequests = total,
+            ThroughputCallsPerSec = result.RequestsPerSecond.Value,
             SuccessCount = successes,
             SuccessPercentage = successPercentage,
-            ErrorCount = result.FailedRequests,
+            ErrorCount = failed,
             ErrorPercentage = errorPercentage,
-            AvgResponseTimeMs = result.AverageRequestDurationMs,
-            P95ResponseTimeMs = result.P95RequestDurationMs,
-            P99ResponseTimeMs = result.P99RequestDurationMs,
+            AvgResponseTimeMs = result.AverageRequestDurationMs.Value,
+            P95ResponseTimeMs = result.P95RequestDurationMs.Value,
+            P99ResponseTimeMs = result.P99RequestDurationMs.Value,
             WasAborted = result.Outcome is ApiLoadTestOutcome.Aborted,
             AbortReason = abortReason,
         };
@@ -195,16 +197,16 @@ internal static class TestReportContent
     {
         Timestamp = sample.Timestamp.UtcDateTime,
         ElapsedSeconds = (sample.Timestamp - start).TotalSeconds,
-        Rate = sample.ThroughputEventsPerSecond,
-        CumulativeCount = sample.CumulativeEventCount,
+        Rate = sample.ThroughputEventsPerSecond.Value,
+        CumulativeCount = sample.CumulativeEventCount.Value,
     };
 
     private static ThroughputMetricSample ApiSample(ApiThroughputSample sample, DateTime start) => new()
     {
         Timestamp = sample.Timestamp.UtcDateTime,
         ElapsedSeconds = (sample.Timestamp - start).TotalSeconds,
-        Rate = sample.RequestsPerSecond,
-        CumulativeCount = sample.CumulativeRequestCount,
+        Rate = sample.RequestsPerSecond.Value,
+        CumulativeCount = sample.CumulativeRequestCount.Value,
     };
 
     private static ProcessResourceSample ProcessSample(ProcessMetrics metrics, DateTime start) => new()
@@ -220,15 +222,15 @@ internal static class TestReportContent
     {
         Timestamp = metrics.Timestamp.UtcDateTime,
         ElapsedSeconds = (metrics.Timestamp - start).TotalSeconds,
-        CpuPercent = metrics.CpuPercent,
-        MemoryUsedMb = metrics.MemoryUsedMb,
-        MemoryTotalMb = metrics.MemoryTotalMb,
-        MemoryPercent = metrics.MemoryPercent,
+        CpuPercent = metrics.CpuPercent.Value,
+        MemoryUsedMb = metrics.MemoryUsed.Value,
+        MemoryTotalMb = metrics.MemoryTotal.Value,
+        MemoryPercent = metrics.MemoryPercent.Value,
     };
 
     private static ContainerResourceSample ContainerSample(DockerMetrics metrics, DateTime start) => new()
     {
-        Timestamp = metrics.Timestamp,
+        Timestamp = metrics.Timestamp.UtcDateTime,
         ElapsedSeconds = (metrics.Timestamp - start).TotalSeconds,
         CpuPercent = metrics.CpuPercent.Value,
         MemoryMb = metrics.MemoryMB.Value,

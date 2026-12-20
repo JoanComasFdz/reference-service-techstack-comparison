@@ -513,7 +513,7 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
   <tr><td><code>Reading/OutputReader.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: one line into the next state and the actions.</td></tr>
   <tr><td><code>Reading/ReadingState.cs</code>, <code>ReadingStep.cs</code>, <code>ReadingAction.cs</code></td><td><span class="pill data">data</span></td><td>The counts and the last report; what <code>Decide</code> returns; keep a point or report progress.</td></tr>
   <tr><td><code>Summary/LoadTestSummary.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Summarize</code>: counts, response times, throughput samples.</td></tr>
-  <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>TargetUrl</code>, <code>LoadDuration</code>, <code>VirtualUsers</code>, <code>ConsecutiveFailureLimit</code>, <code>RequestCount</code>.</td></tr>
+  <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>TargetUrl</code>, <code>LoadDuration</code>, <code>VirtualUsers</code>, <code>ConsecutiveFailureLimit</code>, <code>RequestCount</code>, and the measured <code>RequestsPerSecond</code>, <code>ResponseTimeMs</code>, <code>ActiveVirtualUsers</code>.</td></tr>
   <tr><td><code>ApiLoadTestResult.cs</code>, <code>ApiThroughputSample.cs</code>, <code>ApiLoadTestOutcome.cs</code>, <code>ApiLoadTesterProgress.cs</code></td><td><span class="pill data">data</span></td><td>The result, its samples, how the run ended, the progress union.</td></tr>
 </table>
 </div>

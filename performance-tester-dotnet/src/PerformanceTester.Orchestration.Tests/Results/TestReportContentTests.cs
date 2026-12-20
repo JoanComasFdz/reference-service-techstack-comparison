@@ -52,6 +52,23 @@ public sealed class TestReportContentTests
         return new TestConfiguration(eventCount, apiDuration, workers, port, warmupEvents, warmupCalls, database, folder, rabbitMq, postgres, timeout, warmupTimeout, limit);
     }
 
+    private static ApiLoadTestResult ApiResult(
+        int totalRequests,
+        TimeSpan duration,
+        int failedRequests,
+        (double Average, double P95, double P99) responseTimesMs,
+        double requestsPerSecond,
+        ApiLoadTestOutcome outcome)
+    {
+        var requests = RequestCount.Parse(totalRequests).OrThrow();
+        var failed = RequestCount.Parse(failedRequests).OrThrow();
+        var average = ResponseTimeMs.Parse(responseTimesMs.Average).OrThrow();
+        var p95 = ResponseTimeMs.Parse(responseTimesMs.P95).OrThrow();
+        var p99 = ResponseTimeMs.Parse(responseTimesMs.P99).OrThrow();
+        var rate = RequestsPerSecond.Parse(requestsPerSecond).OrThrow();
+        return new ApiLoadTestResult(requests, duration, failed, average, p95, p99, rate, [], outcome);
+    }
+
     private static RunResult Run(ApiLoadTestOutcome outcome, int totalRequests, int failedRequests)
     {
         var processId = ProcessId.Parse(4242).OrThrow();
@@ -69,12 +86,12 @@ public sealed class TestReportContentTests
         var eventTestEnd = Start.AddSeconds(10);
         var eventTest = new EventTestOutput(publishMetrics, eventTestStart, eventTestEnd);
         var apiDuration = TimeSpan.FromSeconds(90);
-        var apiResult = new ApiLoadTestResult(totalRequests, apiDuration, failedRequests, 3, 5, 9, 100, [], outcome);
+        var apiResult = ApiResult(totalRequests, apiDuration, failedRequests, (3, 5, 9), 100, outcome);
         var apiTestStart = Start.AddSeconds(11);
         var apiTestEnd = Start.AddSeconds(101);
         var apiTest = new ApiTestOutput(apiResult, apiTestStart, apiTestEnd);
         var completed = new ApiLoadTestOutcome.Completed();
-        var writeApiResult = new ApiLoadTestResult(4500, apiDuration, 2, 6, 10, 18, 50, [], completed);
+        var writeApiResult = ApiResult(4500, apiDuration, 2, (6, 10, 18), 50, completed);
         var writeApiTestStart = Start.AddSeconds(102);
         var writeApiTestEnd = Start.AddSeconds(192);
         var writeApiTest = new ApiTestOutput(writeApiResult, writeApiTestStart, writeApiTestEnd);

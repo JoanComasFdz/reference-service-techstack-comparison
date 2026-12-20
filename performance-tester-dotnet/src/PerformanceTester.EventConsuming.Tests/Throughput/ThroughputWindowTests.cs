@@ -1,5 +1,6 @@
 using PerformanceTester.EventConsuming.Throughput;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.EventConsuming.Tests.Throughput;
 
@@ -38,7 +39,9 @@ public sealed class ThroughputWindowTests
         // 99 events in the first 400 ms, the 100th at 500 ms: 100 events in 0.5 s.
         var window = After(events: 99, lastEventAtMs: 400);
         var now = At(500);
-        var sample = new EventThroughputSample(now, 200.0, 100);
+        var rate = EventsPerSecond.Parse(200.0).OrThrow();
+        var count = EventCount.Parse(100).OrThrow();
+        var sample = new EventThroughputSample(now, rate, count);
         var sampledWindow = new SampledWindow(Start, 0);
         var lastSampled = new Option<SampledWindow>.Some(sampledWindow);
         var nextWindow = new ThroughputWindow(now, 100, 100, lastSampled);
@@ -64,8 +67,8 @@ public sealed class ThroughputWindowTests
         var now = At(1000);
         var step = window.Record(now);
         var sample = Assert.IsType<Option<EventThroughputSample>.Some>(step.Sample).Value;
-        Assert.Equal(100.0, sample.ThroughputEventsPerSecond);
-        Assert.Equal(150, sample.CumulativeEventCount);
+        Assert.Equal(100.0, sample.ThroughputEventsPerSecond.Value);
+        Assert.Equal(150, sample.CumulativeEventCount.Value);
     }
 
     [Fact]
@@ -76,8 +79,8 @@ public sealed class ThroughputWindowTests
         var now = At(100);
         var step = window.Flush(now);
         var sample = Assert.IsType<Option<EventThroughputSample>.Some>(step.Sample).Value;
-        Assert.Equal(100.0, sample.ThroughputEventsPerSecond);
-        Assert.Equal(10, sample.CumulativeEventCount);
+        Assert.Equal(100.0, sample.ThroughputEventsPerSecond.Value);
+        Assert.Equal(10, sample.CumulativeEventCount.Value);
         Assert.False(step.ReplacesLastSample);
     }
 
@@ -87,7 +90,7 @@ public sealed class ThroughputWindowTests
         var window = After(events: 5, lastEventAtMs: 0);
         var step = window.Flush(Start);
         var sample = Assert.IsType<Option<EventThroughputSample>.Some>(step.Sample).Value;
-        Assert.Equal(5000.0, sample.ThroughputEventsPerSecond); // 5 events over the 1 ms minimum
+        Assert.Equal(5000.0, sample.ThroughputEventsPerSecond.Value); // 5 events over the 1 ms minimum
     }
 
     [Fact]
@@ -106,8 +109,8 @@ public sealed class ThroughputWindowTests
 
         // 150 events from 0 to 501 ms.
         var sample = Assert.IsType<Option<EventThroughputSample>.Some>(step.Sample).Value;
-        Assert.Equal(150 / 0.501, sample.ThroughputEventsPerSecond, precision: 6);
-        Assert.Equal(150, sample.CumulativeEventCount);
+        Assert.Equal(150 / 0.501, sample.ThroughputEventsPerSecond.Value, precision: 6);
+        Assert.Equal(150, sample.CumulativeEventCount.Value);
         Assert.Equal(burstAt, sample.Timestamp);
         Assert.True(step.ReplacesLastSample);
     }
@@ -127,8 +130,8 @@ public sealed class ThroughputWindowTests
         var flushAt = At(1000);
         var step = window.Flush(flushAt);
         var sample = Assert.IsType<Option<EventThroughputSample>.Some>(step.Sample).Value;
-        Assert.Equal(20.0, sample.ThroughputEventsPerSecond);
-        Assert.Equal(110, sample.CumulativeEventCount);
+        Assert.Equal(20.0, sample.ThroughputEventsPerSecond.Value);
+        Assert.Equal(110, sample.CumulativeEventCount.Value);
         Assert.False(step.ReplacesLastSample);
     }
 

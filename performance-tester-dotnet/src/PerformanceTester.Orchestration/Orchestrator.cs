@@ -251,7 +251,7 @@ public sealed class Orchestrator
     private static TestRunProgress ApiTestCompleted(TestPhase phase, ApiTestOutput output)
     {
         var name = phase is TestPhase.WriteApiTest ? "Write API test" : "API test";
-        var message = string.Create(CultureInfo.InvariantCulture, $"{name} complete: {output.Result.RequestsPerSecond:F2} req/s");
+        var message = string.Create(CultureInfo.InvariantCulture, $"{name} complete: {output.Result.RequestsPerSecond.Value:F2} req/s");
         return Completed(phase, message);
     }
 
@@ -641,13 +641,13 @@ public sealed class Orchestrator
             name,
             result.TotalRequests,
             result.TotalDuration.TotalSeconds,
-            result.RequestsPerSecond,
+            result.RequestsPerSecond.Value,
             result.FailedRequests);
         _logger.LogInformation(
             "{Name} response times: P95={P95:F2}ms, P99={P99:F2}ms",
             name,
-            result.P95RequestDurationMs,
-            result.P99RequestDurationMs);
+            result.P95RequestDurationMs.Value,
+            result.P99RequestDurationMs.Value);
         var output = new ApiTestOutput(result, start, end);
         return new Result<ApiTestOutput, string>.Success(output);
     }

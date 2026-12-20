@@ -40,14 +40,9 @@ internal static class DockerStats
         // neither can be negative.
         var cpu = CpuPercent.Parse(cpuPercent).OrThrow();
         var memory = MemoryMB.Parse(memoryMegabytes).OrThrow();
-        var metrics = new DockerMetrics
-        {
-            Timestamp = SampledAt(stats, receivedAt),
-            ContainerId = containerId,
-            ContainerName = containerName,
-            CpuPercent = cpu,
-            MemoryMB = memory,
-        };
+        var readAt = SampledAt(stats, receivedAt);
+        var sampledAt = new DateTimeOffset(readAt);
+        var metrics = new DockerMetrics(sampledAt, containerId, containerName, cpu, memory);
         return new Option<DockerMetrics>.Some(metrics);
     }
 

@@ -1,3 +1,5 @@
+using PerformanceTester.ApiLoadTesting.ValueObjects;
+
 namespace PerformanceTester.ApiLoadTesting;
 
 /// <summary>
@@ -8,8 +10,8 @@ namespace PerformanceTester.ApiLoadTesting;
 /// <param name="RequestsPerSecond">API requests per second at this sample time.</param>
 /// <param name="CumulativeRequestCount">Total requests processed since test started.</param>
 /// <param name="ActiveVirtualUsers">Number of active virtual users (VUs) at this sample time.</param>
-public record ApiThroughputSample(
+public sealed record ApiThroughputSample(
     DateTimeOffset Timestamp,
-    double RequestsPerSecond,
-    int CumulativeRequestCount,
-    int ActiveVirtualUsers);
+    RequestsPerSecond RequestsPerSecond,
+    RequestCount CumulativeRequestCount,
+    ActiveVirtualUsers ActiveVirtualUsers);

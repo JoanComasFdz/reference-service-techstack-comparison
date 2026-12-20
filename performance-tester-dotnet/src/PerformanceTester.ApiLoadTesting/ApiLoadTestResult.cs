@@ -1,3 +1,5 @@
+using PerformanceTester.ApiLoadTesting.ValueObjects;
+
 namespace PerformanceTester.ApiLoadTesting;
 
 /// <summary>
@@ -13,13 +15,13 @@ namespace PerformanceTester.ApiLoadTesting;
 /// <param name="RequestsPerSecond">Average requests per second (throughput) over <paramref name="TotalDuration"/>: the requests after the first over that time; zero with fewer than two requests.</param>
 /// <param name="ThroughputSamples">Collection of throughput samples captured during test.</param>
 /// <param name="Outcome">Whether k6 ran for the whole duration, or was aborted after consecutive failures.</param>
-public record ApiLoadTestResult(
-    int TotalRequests,
+public sealed record ApiLoadTestResult(
+    RequestCount TotalRequests,
     TimeSpan TotalDuration,
-    int FailedRequests,
-    double AverageRequestDurationMs,
-    double P95RequestDurationMs,
-    double P99RequestDurationMs,
-    double RequestsPerSecond,
+    RequestCount FailedRequests,
+    ResponseTimeMs AverageRequestDurationMs,
+    ResponseTimeMs P95RequestDurationMs,
+    ResponseTimeMs P99RequestDurationMs,
+    RequestsPerSecond RequestsPerSecond,
     IReadOnlyCollection<ApiThroughputSample> ThroughputSamples,
     ApiLoadTestOutcome Outcome);
