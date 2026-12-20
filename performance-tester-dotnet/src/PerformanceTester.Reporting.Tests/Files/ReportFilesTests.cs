@@ -236,6 +236,94 @@ public sealed class ReportFilesTests
     }
 
     [Fact]
+    public void Read_ShouldReadBackTheWarmup()
+    {
+        var withSamples = Reports.WithSamples();
+        var warmup = new WarmupResults
+        {
+            Mode = "until-steady",
+            Events = 3500,
+            EventsSteady = true,
+            EventsSeconds = 12.34567,
+            ApiCalls = 6000,
+            ApiSteady = false,
+            ApiSeconds = 8.5,
+            WriteApiCalls = 2000,
+            WriteApiSteady = true,
+            WriteApiSeconds = 4.00049,
+        };
+        var results = withSamples.Results with { Phase0Warmup = warmup };
+        var report = withSamples with { Results = results };
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+        var expected = warmup with { EventsSeconds = 12.346, WriteApiSeconds = 4 };
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
+        Assert.Equal(expected, loaded.Results.Phase0Warmup);
+    }
+
+    [Fact]
+    public void Read_WhenTheReportHasNoWarmup_ShouldHaveNone()
+    {
+        var report = Reports.WithSamples();
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
+        Assert.Null(loaded.Results.Phase0Warmup);
+    }
+
+    [Fact]
+    public void Read_WhenTheApiTestWasAborted_ShouldReadBackTheAbortAndItsReason()
+    {
+        var withSamples = Reports.WithSamples();
+        var api = withSamples.Results.Phase3Api with { WasAborted = true, AbortReason = "Aborting: 5 consecutive failures detected" };
+        var results = withSamples.Results with { Phase3Api = api };
+        var report = withSamples with { Results = results };
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
+        Assert.True(loaded.Results.Phase3Api.WasAborted);
+        Assert.Equal("Aborting: 5 consecutive failures detected", loaded.Results.Phase3Api.AbortReason);
+    }
+
+    [Fact]
+    public void Read_WhenTheWriteApiTestWasAborted_ShouldReadBackTheAbortAndItsReason()
+    {
+        var withSamples = Reports.WithSamples();
+        var writeApi = withSamples.Results.Phase3Api with { WasAborted = true, AbortReason = "the service is down" };
+        var results = withSamples.Results with { Phase4WriteApi = writeApi };
+        var report = withSamples with { Results = results };
+        var files = ReportFiles.Write(report);
+        var supplementary = Supplementary(files);
+
+        var read = ReportFiles.Read(files[0].Name, files[0].Json, supplementary);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value;
+        var loadedWriteApi = Assert.IsType<ApiResults>(loaded.Results.Phase4WriteApi);
+        Assert.True(loadedWriteApi.WasAborted);
+        Assert.Equal("the service is down", loadedWriteApi.AbortReason);
+        Assert.False(loaded.Results.Phase3Api.WasAborted);
+    }
+
+    [Fact]
+    public void Write_WhenTheApiTestWasAborted_ShouldWriteTheAbortInTheMainFile()
+    {
+        var withSamples = Reports.WithSamples();
+        var api = withSamples.Results.Phase3Api with { WasAborted = true, AbortReason = "Aborting: 5 consecutive failures detected" };
+        var results = withSamples.Results with { Phase3Api = api };
+        var report = withSamples with { Results = results };
+
+        var files = ReportFiles.Write(report);
+        var phase3 = Parse(files[0]).GetProperty("results").GetProperty("phase3_api");
+        Assert.True(phase3.GetProperty("was_aborted").GetBoolean());
+        Assert.Equal("Aborting: 5 consecutive failures detected", phase3.GetProperty("abort_reason").GetString());
+    }
+
+    [Fact]
     public void Read_WhenTheReportIsFromBeforeTheWriteTest_ShouldHaveNoWriteApiTest()
     {
         var report = Reports.WithSamples();

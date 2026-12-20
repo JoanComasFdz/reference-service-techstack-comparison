@@ -30,7 +30,7 @@ Orchestration builds the `TestReport` (`TestReportContent.Build`) from what the 
 
 | File | Holds |
 |---|---|
-| `….json` | The run: date, runtime, machine, phase timestamps, service, configuration, results (with `phase0_warmup`: the events and API calls the warmup made, how long each part took and whether it was steady; null in older reports). |
+| `….json` | The run: date, runtime, machine, phase timestamps, service, configuration, results (with `phase0_warmup`: the events and API calls the warmup made, how long each part took and whether it was steady; null in older reports; and, for each API test, `was_aborted` and `abort_reason`). Every result is written and read back as measured, only rounded, so the comparison of reports read back sees the warmup and an aborted API test. |
 | `….events-throughput.json`, `….api-throughput.json`, `….write-api-throughput.json` | Throughput samples (events consumed, `GET /kpi` calls, `POST /instrument-status` calls), with average, peak, minimum (zeros left out), standard deviation, coefficient of variation and average response time. |
 | `….resource-metrics.json` | The service's CPU, memory and threads. |
 | `….system-metrics.json` | The machine's CPU and memory, its processor count, and whether it is WSL2. |

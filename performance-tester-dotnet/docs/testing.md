@@ -67,7 +67,7 @@ not `Asserting.That(rowCount).HasRows()`. The same goes for a slice (`Asserting.
 
 `PerformanceTester.Reporting.IntegrationTests/ContractTests` checks that the report files match the format of the original Python performance tester, field by field and in order, against a real Python run in `ReferenceTestResults/`. There is one class per file the reporter writes (main report, events and API throughput, resource, system, RabbitMQ and PostgreSQL metrics, comparison report).
 
-Two kinds of difference are expected and not checked: `system.wsl_version` and `system.disks[]` appear only where the machine has them, and the .NET reporter adds `results.phase3_api.was_aborted` and the measured response times (`avg_response_time_ms`, `p95_response_time_ms`, `p99_response_time_ms`) to the main report and `elapsed_seconds` to the metrics samples. Readers of the Python format ignore fields they don't know.
+Two kinds of difference are expected and not checked: `system.wsl_version` and `system.disks[]` appear only where the machine has them, and the .NET reporter adds `results.phase0_warmup`, `was_aborted` and `abort_reason` (in `phase3_api` and `phase4_write_api`) and the measured response times (`avg_response_time_ms`, `p95_response_time_ms`, `p99_response_time_ms`) to the main report and `elapsed_seconds` to the metrics samples. Readers of the Python format ignore fields they don't know.
 
 ## Naming
 
