@@ -23,6 +23,8 @@ internal static class K6Script
         export let options = {
           duration: '{{DURATION}}',
           vus: {{VUS}},
+          // No tags on the points k6 streams to the tester: the load test reads none, and they made up half the bytes.
+          systemTags: [],
         };
         {{REQUEST}}
         export default function() {

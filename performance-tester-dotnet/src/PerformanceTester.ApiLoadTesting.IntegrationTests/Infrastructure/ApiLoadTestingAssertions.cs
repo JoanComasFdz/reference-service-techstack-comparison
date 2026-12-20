@@ -31,7 +31,7 @@ public static class ApiLoadTestingAssertions
     }
 
     /// <summary>
-    /// Asserts that the load test runs for its whole duration, makes requests and none fails, with plausible metrics.
+    /// Asserts that the load test runs for its whole duration (its requests, from the first to the last, span nearly all of it, without k6's start-up and shutdown), makes requests and none fails, with plausible metrics.
     /// </summary>
     public static async Task CompletesWithoutFailedRequests(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest)
     {
@@ -39,7 +39,10 @@ public static class ApiLoadTestingAssertions
         Assert.IsType<ApiLoadTestOutcome.Completed>(result.Outcome);
         Assert.True(result.TotalRequests > 0, "Expected requests to be made");
         Assert.Equal(0, result.FailedRequests);
-        Assert.True(result.TotalDuration >= loadTest.Duration.Value, $"Expected k6 to run at least {loadTest.Duration}, but it ran {result.TotalDuration}");
+        var nearlyAll = loadTest.Duration.Value * 0.9;
+        Assert.True(
+            result.TotalDuration >= nearlyAll && result.TotalDuration <= loadTest.Duration.Value,
+            $"Expected the requests to span nearly all of the {loadTest.Duration}, and no more, but they spanned {result.TotalDuration}");
         Assert.True(result.AverageRequestDurationMs > 0, $"Expected a positive average, got {result.AverageRequestDurationMs}");
         Assert.True(result.P95RequestDurationMs >= 0, $"P95 cannot be negative: {result.P95RequestDurationMs}");
         Assert.True(result.P99RequestDurationMs >= result.P95RequestDurationMs, "P99 cannot be lower than P95");
