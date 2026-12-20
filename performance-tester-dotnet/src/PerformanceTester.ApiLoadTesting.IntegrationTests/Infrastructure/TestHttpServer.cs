@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.IntegrationTesting.Progress;
 
 namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
 
@@ -13,9 +15,9 @@ namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
 /// Each test should use a different port to enable parallel execution.
 /// Uses Kestrel (ASP.NET Core) for reliable cross-platform HTTP serving.
 /// </summary>
-public sealed class TestHttpServer : IDisposable
+public sealed class TestHttpServer : IAsyncDisposable
 {
-    private readonly IHost _host;
+    private readonly WebApplication _host;
     private int _requestsReceived;
 
     public string BaseUrl { get; }
@@ -23,26 +25,39 @@ public sealed class TestHttpServer : IDisposable
     /// <summary>How many requests the server has received.</summary>
     public int RequestsReceived => Volatile.Read(ref _requestsReceived);
 
-    /// <summary>
-    /// Creates a test HTTP server that returns 200 OK for all requests.
-    /// </summary>
-    /// <param name="port">Port to listen on.</param>
-    public TestHttpServer(int port) : this(port, alwaysFail: false, postsWithoutId: false)
-    {
-    }
+    /// <summary>Every connection a client opened or closed, in order.</summary>
+    public ProgressRecorder<ConnectionEvent> Connections { get; } = new();
 
     /// <summary>
-    /// Creates a test HTTP server with configurable behavior.
+    /// Starts a test HTTP server with configurable behavior. It accepts connections once this completes.
     /// </summary>
     /// <param name="port">Port to listen on.</param>
     /// <param name="alwaysFail">If true, returns 500 Internal Server Error for all requests.</param>
     /// <param name="postsWithoutId">If true, answers a POST like a GET: 200 "Hello World", without an id.</param>
-    public TestHttpServer(int port, bool alwaysFail, bool postsWithoutId = false)
+    public static async Task<TestHttpServer> StartAsync(int port, bool alwaysFail = false, bool postsWithoutId = false)
+    {
+        var server = new TestHttpServer(port, alwaysFail, postsWithoutId);
+        await server._host.StartAsync();
+        return server;
+    }
+
+    private TestHttpServer(int port, bool alwaysFail, bool postsWithoutId)
     {
         BaseUrl = $"http://localhost:{port}/";
 
         var builder = WebApplication.CreateBuilder();
-        builder.WebHost.UseUrls(BaseUrl);
+        builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenLocalhost(port, listen => listen.Use(next => async connection =>
+        {
+            Connections.Report(ConnectionEvent.Opened);
+            try
+            {
+                await next(connection);
+            }
+            finally
+            {
+                Connections.Report(ConnectionEvent.Closed);
+            }
+        })));
 
         // Disable all logging to keep test output clean
         builder.Logging.ClearProviders();
@@ -73,12 +88,6 @@ public sealed class TestHttpServer : IDisposable
         }
 
         _host = app;
-
-        // Start server and wait for it to be fully ready
-        _host.StartAsync().Wait();
-
-        // Give Kestrel an extra moment to fully bind and be ready for connections
-        Thread.Sleep(500);
     }
 
     /// <summary>201 with the next id, as a reference service answers a stored event.</summary>
@@ -89,16 +98,9 @@ public sealed class TestHttpServer : IDisposable
         return Results.Json(body, statusCode: StatusCodes.Status201Created);
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
-        try
-        {
-            _host?.StopAsync(TimeSpan.FromSeconds(2)).Wait();
-            _host?.Dispose();
-        }
-        catch
-        {
-            // Ignore cleanup errors
-        }
+        await _host.StopAsync(TimeSpan.FromSeconds(2));
+        await _host.DisposeAsync();
     }
 }

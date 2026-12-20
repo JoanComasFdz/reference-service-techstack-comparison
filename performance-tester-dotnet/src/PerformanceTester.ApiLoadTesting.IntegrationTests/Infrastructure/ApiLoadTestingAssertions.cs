@@ -150,14 +150,19 @@ public static class ApiLoadTestingAssertions
     }
 
     /// <summary>
-    /// Asserts that <paramref name="server"/> receives no more requests: k6 was stopped.
+    /// Asserts that <paramref name="server"/> receives no more requests: k6 was stopped, so it closed every
+    /// connection it held. A k6 still running keeps its connections alive and the wait times out.
     /// </summary>
     public static async Task ReceivesNoMoreRequests(this AssertingThat<TestHttpServer> assertingThat)
     {
-        // Requests already sent may still arrive: wait for them first.
-        await Task.Delay(TimeSpan.FromSeconds(1));
-        var before = assertingThat.InstanceToAssert.RequestsReceived;
-        await Task.Delay(TimeSpan.FromSeconds(2));
-        Assert.Equal(before, assertingThat.InstanceToAssert.RequestsReceived);
+        Assert.True(assertingThat.InstanceToAssert.RequestsReceived > 0, "Expected k6 to send requests before it was stopped");
+        await assertingThat.InstanceToAssert.Connections.WaitUntilAsync(AllClosed, TimeSpan.FromSeconds(10));
+    }
+
+    private static bool AllClosed(IReadOnlyList<ConnectionEvent> received)
+    {
+        var opened = received.Count(connection => connection == ConnectionEvent.Opened);
+        var closed = received.Count(connection => connection == ConnectionEvent.Closed);
+        return opened > 0 && opened == closed;
     }
 }

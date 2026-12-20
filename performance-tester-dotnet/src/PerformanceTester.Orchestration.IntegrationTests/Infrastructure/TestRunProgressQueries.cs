@@ -21,6 +21,15 @@ public static class TestRunProgressQueries
     public static bool HasStarted(IReadOnlyList<TestRunProgress> received, TestPhase phase) =>
         PhaseEvents(received).Contains((phase, PhaseEvent.Started));
 
+    /// <summary>Whether the API test reported at least one request made.</summary>
+    public static bool HasCountedApiRequests(IReadOnlyList<TestRunProgress> received) =>
+        received.Any(progress => progress.Match(
+            started => false,
+            consumed => false,
+            counted => counted.Requests.Value > 0,
+            completed => false,
+            failed => false));
+
     /// <summary>
     /// Whether <paramref name="expected"/> appears in the phase reports in this order, other reports allowed in
     /// between.

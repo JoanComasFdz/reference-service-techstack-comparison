@@ -11,47 +11,49 @@ namespace PerformanceTester.SystemMonitoring.IntegrationTests;
 /// </summary>
 public sealed class SystemMonitorTests(ITestOutputHelper output) : IntegrationTest(output)
 {
-    private async Task MonitorForAsync(TimeSpan samplingInterval, TimeSpan duration, Action<SystemMonitorProgress> reportProgress)
+    /// <summary>Monitors until <paramref name="samples"/> samples are collected, however long that takes.</summary>
+    private async Task MonitorUntilAsync(TimeSpan samplingInterval, int samples, ProgressRecorder<SystemMonitorProgress>? progress = null)
     {
+        var recorder = progress ?? new ProgressRecorder<SystemMonitorProgress>();
         System.CreateSystemMonitoring(samplingInterval);
         await System.SystemMonitoring.StartAsync();
-        await Asserting.That(System.SystemMonitoring.Monitor).StartsMonitoring(reportProgress);
-        await Task.Delay(duration);
+        await Asserting.That(System.SystemMonitoring.Monitor).StartsMonitoring(recorder.Report);
+        await recorder.WaitUntilAsync(received => SystemMonitorProgressQueries.HasCollected(received, samples));
         await System.SystemMonitoring.StopAsync();
     }
 
     [Fact]
     public async Task GetMetrics_WhenMonitoring_ShouldCollectMetrics()
     {
-        await MonitorForAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1), _ => { });
+        await MonitorUntilAsync(TimeSpan.FromMilliseconds(100), samples: 3);
         Asserting.That(System.SystemMonitoring.Monitor).HasCollectedMetrics();
     }
 
     [Fact]
     public async Task GetMetrics_WithFastSampling_ShouldCollectMultipleSamples()
     {
-        await MonitorForAsync(TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(500), _ => { });
+        await MonitorUntilAsync(TimeSpan.FromMilliseconds(50), samples: 5);
         Asserting.That(System.SystemMonitoring.Monitor).HasAtLeastMetrics(5);
     }
 
     [Fact]
     public async Task GetMetrics_WhenMonitoring_ShouldHaveValidMetrics()
     {
-        await MonitorForAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(500), _ => { });
+        await MonitorUntilAsync(TimeSpan.FromMilliseconds(100), samples: 3);
         Asserting.That(System.SystemMonitoring.Monitor).HasValidMetrics();
     }
 
     [Fact]
     public async Task GetMetrics_WhenMonitoring_ShouldHaveChronologicalTimestamps()
     {
-        await MonitorForAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1), _ => { });
+        await MonitorUntilAsync(TimeSpan.FromMilliseconds(100), samples: 3);
         Asserting.That(System.SystemMonitoring.Monitor).HasChronologicalTimestamps();
     }
 
     [Fact]
     public async Task GetMetrics_WhenMonitoring_ShouldHavePlausibleMemory()
     {
-        await MonitorForAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(300), _ => { });
+        await MonitorUntilAsync(TimeSpan.FromMilliseconds(100), samples: 2);
         Asserting.That(System.SystemMonitoring.Monitor).HasPlausibleMemory();
     }
 
@@ -59,7 +61,7 @@ public sealed class SystemMonitorTests(ITestOutputHelper output) : IntegrationTe
     public async Task StartMonitoringAsync_ShouldReportTheLifecycleInOrder()
     {
         var progress = new ProgressRecorder<SystemMonitorProgress>();
-        await MonitorForAsync(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(500), progress.Report);
+        await MonitorUntilAsync(TimeSpan.FromMilliseconds(100), samples: 3, progress);
         await progress.WaitUntilAsync(SystemMonitorProgressQueries.HasStopped, TimeSpan.FromSeconds(10));
         Asserting.That(progress).ReportedTheLifecycleInOrder();
     }

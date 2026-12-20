@@ -1,11 +1,13 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using Docker.DotNet;
 using Docker.DotNet.Models;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Npgsql;
 using RabbitMQ.Client;
+using RabbitMQ.Client.Exceptions;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 using Xunit.Abstractions;
@@ -291,9 +293,9 @@ internal sealed class ContainerManager
                 output?.WriteLine($"✓ PostgreSQL ready (attempts: {attempts}, elapsed: {stopwatch.ElapsedMilliseconds}ms)");
                 return; // Success!
             }
-            catch
+            catch (Exception ex) when (ex is NpgsqlException or SocketException or IOException)
             {
-                await Task.Delay(100, ct); // Wait and retry
+                await Task.Delay(100, ct); // Not accepting connections yet
             }
         }
 
@@ -324,9 +326,9 @@ internal sealed class ContainerManager
                 output?.WriteLine($"✓ RabbitMQ ready (attempts: {attempts}, elapsed: {stopwatch.ElapsedMilliseconds}ms)");
                 return; // Success!
             }
-            catch
+            catch (Exception ex) when (ex is BrokerUnreachableException or SocketException or IOException)
             {
-                await Task.Delay(100, ct); // Wait and retry
+                await Task.Delay(100, ct); // Not accepting connections yet
             }
         }
 

@@ -90,18 +90,26 @@ public static class EventPublishingAssertions
     }
 
     /// <summary>
-    /// Asserts that <paramref name="queueName"/> holds at least <paramref name="count"/> messages: the published events
-    /// were routed to it.
+    /// Asserts that <paramref name="queueName"/> comes to hold at least <paramref name="count"/> messages within
+    /// 10 seconds: the published events were routed to it. Publishing has no confirms, so the broker may still be
+    /// routing them when publishing returns; the queue's count is read until it is reached.
     /// </summary>
     public static async Task QueueHoldsAtLeast(
         this AssertingThat<IntegrationTesting.RabbitMQ> assertingThat,
         string queueName,
         EventCount count)
     {
+        using var expiry = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var messageCount = await assertingThat.InstanceToAssert.GetQueueMessageCountAsync(queueName);
+        while (messageCount < count.Value && !expiry.IsCancellationRequested)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(50), CancellationToken.None);
+            messageCount = await assertingThat.InstanceToAssert.GetQueueMessageCountAsync(queueName);
+        }
+
         Assert.True(
             messageCount >= count.Value,
-            $"Expected at least {count} messages in queue, but found {messageCount}");
+            $"Expected at least {count} messages in queue within 10 s, but found {messageCount}");
     }
 
     private static async Task<PublishMetrics> PublishSuccessfullyAsync(EventPublisher publisher, EventCount count)

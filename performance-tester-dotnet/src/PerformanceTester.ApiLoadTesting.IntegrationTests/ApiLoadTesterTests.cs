@@ -14,7 +14,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task RunAsync_WhenTheServerAnswers_ShouldCompleteWithoutFailedRequests()
     {
-        using var server = new TestHttpServer(port: 9001);
+        await using var server = await TestHttpServer.StartAsync(port: 9001);
         var loadTest = LoadTest.Against(server, seconds: 5, virtualUsers: 1);
         await Asserting.That(System.ApiLoadTesting.Tester).CompletesWithoutFailedRequests(loadTest);
     }
@@ -22,7 +22,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task RunAsync_WithTenVirtualUsers_ShouldMakeRequests()
     {
-        using var server = new TestHttpServer(port: 9002);
+        await using var server = await TestHttpServer.StartAsync(port: 9002);
         var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 10);
         await Asserting.That(System.ApiLoadTesting.Tester).CompletesWithAtLeastRequests(loadTest, minimumRequests: 5);
     }
@@ -30,7 +30,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task RunAsync_WhenTheServerAnswers_ShouldRecordThroughputSamples()
     {
-        using var server = new TestHttpServer(port: 9003);
+        await using var server = await TestHttpServer.StartAsync(port: 9003);
         var loadTest = LoadTest.Against(server, seconds: 5, virtualUsers: 2);
         await Asserting.That(System.ApiLoadTesting.Tester).RecordsThroughputSamples(loadTest);
     }
@@ -38,7 +38,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task RunAsync_WhenTheServerFails_ShouldAbortAfterConsecutiveFailures()
     {
-        using var server = new TestHttpServer(port: 9004, alwaysFail: true);
+        await using var server = await TestHttpServer.StartAsync(port: 9004, alwaysFail: true);
         var loadTest = LoadTest.Against(server, seconds: 30, virtualUsers: 1, failureLimit: 3);
         await Asserting.That(System.ApiLoadTesting.Tester).IsAbortedWithFailedRequests(loadTest, expectedReason: "consecutive failures");
     }
@@ -46,7 +46,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task RunAsync_WhenAbortIsDisabled_ShouldCompleteWithFailedRequests()
     {
-        using var server = new TestHttpServer(port: 9005, alwaysFail: true);
+        await using var server = await TestHttpServer.StartAsync(port: 9005, alwaysFail: true);
         var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 1, failureLimit: 0);
         await Asserting.That(System.ApiLoadTesting.Tester).CompletesWithFailedRequests(loadTest);
     }
@@ -55,7 +55,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     public async Task RunAsync_WhenTheScriptCannotBeWritten_ShouldFail()
     {
         // A directory can't be created under a file.
-        using var server = new TestHttpServer(port: 9006);
+        await using var server = await TestHttpServer.StartAsync(port: 9006);
         var file = Path.GetTempFileName();
         var underAFile = Path.Combine(file, "k6");
         var directory = new DirectoryInfo(underAFile);
@@ -67,7 +67,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task RunAsync_ShouldReportTheRunInOrder()
     {
-        using var server = new TestHttpServer(port: 9007);
+        await using var server = await TestHttpServer.StartAsync(port: 9007);
         var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 1);
         var progress = new ProgressRecorder<ApiLoadTesterProgress>();
         await Asserting.That(System.ApiLoadTesting.Tester).RunsReportingTo(loadTest, progress);
@@ -78,7 +78,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task RunAsync_WhenCancelled_ShouldStopK6AndThrow()
     {
-        using var server = new TestHttpServer(port: 9008);
+        await using var server = await TestHttpServer.StartAsync(port: 9008);
         var loadTest = LoadTest.Against(server, seconds: 30, virtualUsers: 1);
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         await Asserting.That(System.ApiLoadTesting.Tester).ThrowsOperationCanceledWhenCancelled(loadTest, cancellation.Token);
@@ -88,7 +88,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task RunAsync_WhenWritingAndTheServerStoresEvents_ShouldCompleteWithoutFailedRequests()
     {
-        using var server = new TestHttpServer(port: 9009);
+        await using var server = await TestHttpServer.StartAsync(port: 9009);
         var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 2).Writing();
         await Asserting.That(System.ApiLoadTesting.Tester).CompletesWithoutFailedRequests(loadTest);
     }
@@ -96,7 +96,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     [Fact]
     public async Task RunAsync_WhenWritingAndTheServerAnswersWithoutAnId_ShouldAbortAfterConsecutiveFailures()
     {
-        using var server = new TestHttpServer(port: 9010, alwaysFail: false, postsWithoutId: true);
+        await using var server = await TestHttpServer.StartAsync(port: 9010, postsWithoutId: true);
         var loadTest = LoadTest.Against(server, seconds: 30, virtualUsers: 1, failureLimit: 3).Writing();
         await Asserting.That(System.ApiLoadTesting.Tester).IsAbortedWithFailedRequests(loadTest, expectedReason: "consecutive failures");
     }

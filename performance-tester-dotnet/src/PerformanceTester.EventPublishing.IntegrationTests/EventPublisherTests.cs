@@ -54,8 +54,7 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
         // Act
         await Asserting.That(System.Publisher).PublishesEvents(eventCount);
 
-        // Assert: the messages reached the queue (give them a moment to route)
-        await Task.Delay(100);
+        // Assert: the messages reached the queue
         await Asserting.That(System.RabbitMQ).QueueHoldsAtLeast(queueName, eventCount);
     }
 
