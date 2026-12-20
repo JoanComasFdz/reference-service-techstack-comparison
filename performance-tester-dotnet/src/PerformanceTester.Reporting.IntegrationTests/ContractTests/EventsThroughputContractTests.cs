@@ -44,7 +44,7 @@ public sealed class EventsThroughputContractTests : IntegrationTest
             new() { Timestamp = testDate.AddSeconds(0.3), ElapsedSeconds = 0.3, Rate = 150.0, CumulativeCount = 45 },
             new() { Timestamp = testDate.AddSeconds(0.4), ElapsedSeconds = 0.4, Rate = 50.0, CumulativeCount = 50 }
         };
-        // Expected: Avg=125.00, Peak=200.00, Min=50.00, Total=50
+        // Expected: Avg=133.33, Peak=200.00, Min=50.00, Total=50
 
         var testReport = new TestReportBuilder()
             .WithTestDate(testDate)
@@ -137,8 +137,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
             AssertFieldNotExists(summary, "total_count");
 
             // --- SUMMARY CALCULATIONS ---
-            // Avg: (100 + 200 + 150 + 50) / 4 = 125.00
-            AssertNumericValue(summary, "avg_events_per_second", 125.00, 2);
+            // Avg: the count over the time after the first sample, (50 - 10) / 0.3 s = 133.33
+            AssertNumericValue(summary, "avg_events_per_second", 133.33, 2);
 
             // Peak: max(100, 200, 150, 50) = 200.00
             AssertNumericValue(summary, "peak_events_per_second", 200.00, 2);
@@ -152,8 +152,8 @@ public sealed class EventsThroughputContractTests : IntegrationTest
             // Total events: last cumulative count = 50
             AssertIntegerValue(summary, "total_events", 50);
 
-            // Response time: 1000.0 / 125.0 = 8.000
-            AssertNumericValue(summary, "avg_response_time_ms", 8.000, 3);
+            // Response time: 1000.0 / 133.33 = 7.500
+            AssertNumericValue(summary, "avg_response_time_ms", 7.500, 3);
 
             Output.WriteLine("✓ Events throughput contract verification passed");
         }
@@ -182,7 +182,7 @@ public sealed class EventsThroughputContractTests : IntegrationTest
             new() { Timestamp = testDate.AddSeconds(0.5), ElapsedSeconds = 0.5, Rate = 75.0, CumulativeCount = 22 }
         };
         // Non-zero values: 100, 50, 75 → Min should be 50 (NOT 0)
-        // Avg should include zeros: (100 + 0 + 50 + 0 + 75) / 5 = 45.0
+        // Avg is the count over the time after the first sample, zero windows included: 12 events in 0.4 s = 30.0
 
         var testReport = new TestReportBuilder()
             .WithTestDate(testDate)
@@ -207,9 +207,9 @@ public sealed class EventsThroughputContractTests : IntegrationTest
             Assert.True(minRate > 0, $"Min should exclude zeros but was {minRate}");
             AssertNumericValue(summary, "min_events_per_second", 50.0, 2);
 
-            // CONTRACT: Average includes zeros
-            // (100 + 0 + 50 + 0 + 75) / 5 = 45.0
-            AssertNumericValue(summary, "avg_events_per_second", 45.0, 2);
+            // CONTRACT: Average includes the zero windows' time
+            // (22 - 10) events / 0.4 s = 30.0
+            AssertNumericValue(summary, "avg_events_per_second", 30.0, 2);
 
             Output.WriteLine("✓ Min excludes zeros contract verified");
         }
@@ -303,12 +303,12 @@ public sealed class EventsThroughputContractTests : IntegrationTest
             var doc = JsonDocument.Parse(json);
             var summary = doc.RootElement.GetProperty("summary");
 
-            // CV% = (std_dev / mean) * 100
-            var avg = summary.GetProperty("avg_events_per_second").GetDouble();
+            // CV% = (std_dev / mean of the rates) * 100, not over the average, which weighs windows by length
+            const double mean = (100.0 + 200.0) / 2;
             var stdDev = summary.GetProperty("std_dev_events_per_second").GetDouble();
             var cv = summary.GetProperty("cv_events_per_second").GetDouble();
 
-            var expectedCv = (stdDev / avg) * 100;
+            var expectedCv = (stdDev / mean) * 100;
             Assert.True(Math.Abs(cv - expectedCv) < 0.1,
                 $"CV% should be {expectedCv:F2} but was {cv:F2}");
 

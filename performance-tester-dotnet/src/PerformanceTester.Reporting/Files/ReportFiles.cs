@@ -227,7 +227,7 @@ internal static class ReportFiles
     private static EventsThroughputReportJson EventsThroughput(TestReport report, string testDate)
     {
         var samples = report.EventsThroughputSamples;
-        var summary = SampleStatistics.CalculateThroughputSummary(samples, sample => sample.Rate, sample => sample.CumulativeCount);
+        var summary = SampleStatistics.CalculateThroughputSummary(samples);
         var summaryJson = new EventsThroughputSummaryJson
         {
             AvgEventsPerSecond = summary.AvgRate,
@@ -260,7 +260,7 @@ internal static class ReportFiles
 
     private static ApiThroughputReportJson ApiThroughput(IReadOnlyList<ThroughputMetricSample> samples, string testDate)
     {
-        var summary = SampleStatistics.CalculateThroughputSummary(samples, sample => sample.Rate, sample => sample.CumulativeCount);
+        var summary = SampleStatistics.CalculateThroughputSummary(samples);
         var summaryJson = new ApiThroughputSummaryJson
         {
             AvgCallsPerSecond = summary.AvgRate,

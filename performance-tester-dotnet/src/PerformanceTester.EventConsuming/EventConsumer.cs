@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.EventConsuming.RabbitMq;
@@ -35,11 +34,11 @@ public sealed class EventConsumer : BackgroundService
     private readonly RabbitMqConnectionString _connectionString;
     private readonly QueueName _queueName;
     private readonly ILogger<EventConsumer> _logger;
-    private readonly ConcurrentQueue<EventThroughputSample> _samples = new();
 
     // Events arrive on RabbitMQ's dispatch thread; tracking calls and checks run on the caller's. The gate makes each
-    // read-decide-write of the window and of the tracking call atomic; the decisions themselves are pure.
+    // read-decide-write of the window, its samples and the tracking call atomic; the decisions themselves are pure.
     private readonly Lock _gate = new();
+    private readonly List<EventThroughputSample> _samples = [];
     private ThroughputWindow _window = ThroughputWindow.StartingAt(DateTimeOffset.UtcNow);
     private Option<ActiveTracking> _tracking = new Option<ActiveTracking>.None();
 
@@ -114,15 +113,24 @@ public sealed class EventConsumer : BackgroundService
     /// The throughput samples collected since the consumer started (or since <see cref="ClearSamples"/>), oldest
     /// first. Read them after the host stops, so the last partial window is included.
     /// </summary>
-    public IReadOnlyCollection<EventThroughputSample> GetThroughputSamples() =>
-        _samples.OrderBy(sample => sample.Timestamp).ToArray();
+    public IReadOnlyCollection<EventThroughputSample> GetThroughputSamples()
+    {
+        lock (_gate)
+        {
+            return _samples.OrderBy(sample => sample.Timestamp).ToArray();
+        }
+    }
 
     /// <summary>
     /// Discards the samples collected so far, for example the warmup's before the measured test.
     /// </summary>
     public void ClearSamples()
     {
-        _samples.Clear();
+        lock (_gate)
+        {
+            _samples.Clear();
+        }
+
         _logger.LogDebug("Throughput samples cleared");
     }
 
@@ -165,25 +173,30 @@ public sealed class EventConsumer : BackgroundService
     }
 
     /// <summary>
-    /// Moves the throughput window on with <paramref name="step"/> and stores the sample it yields, if any.
+    /// Moves the throughput window on with <paramref name="step"/> and stores the sample it yields, if any, in place of
+    /// the last one when it covers that one's window too.
     /// </summary>
     private void RecordThroughput(Func<ThroughputWindow, ThroughputStep> step)
     {
-        ThroughputStep stepped;
         lock (_gate)
         {
-            stepped = step(_window);
+            var stepped = step(_window);
             _window = stepped.Window;
+            stepped.Sample.Match(
+                some => Store(some.Value, stepped.ReplacesLastSample),
+                none => Unit.Value);
         }
-
-        stepped.Sample.Match(
-            some => Store(some.Value),
-            none => Unit.Value);
     }
 
-    private Unit Store(EventThroughputSample sample)
+    // Called under the gate.
+    private Unit Store(EventThroughputSample sample, bool replacesLastSample)
     {
-        _samples.Enqueue(sample);
+        if (replacesLastSample && _samples.Count > 0)
+        {
+            _samples.RemoveAt(_samples.Count - 1);
+        }
+
+        _samples.Add(sample);
         return Unit.Value;
     }
 

@@ -88,7 +88,7 @@ public sealed class ReportFilesTests
 
         var files = ReportFiles.Write(report);
         var summary = Parse(files[1]).GetProperty("summary");
-        Assert.Equal(25.06, summary.GetProperty("avg_events_per_second").GetDouble());
+        Assert.Equal(50, summary.GetProperty("avg_events_per_second").GetDouble());
         Assert.Equal(50.13, summary.GetProperty("min_events_per_second").GetDouble());
         Assert.Equal(50, summary.GetProperty("total_events").GetInt32());
         Assert.Equal(2, summary.GetProperty("total_samples").GetInt32());

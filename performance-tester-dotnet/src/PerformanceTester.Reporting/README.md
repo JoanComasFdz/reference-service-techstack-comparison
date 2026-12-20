@@ -31,7 +31,7 @@ Orchestration builds the `TestReport` (`TestReportContent.Build`) from what the 
 | File | Holds |
 |---|---|
 | `….json` | The run: date, runtime, machine, phase timestamps, service, configuration, results (with `phase0_warmup`: the events and API calls the warmup made, how long each part took and whether it was steady; null in older reports; and, for each API test, `was_aborted` and `abort_reason`). Every result is written and read back as measured, only rounded, so the comparison of reports read back sees the warmup and an aborted API test. |
-| `….events-throughput.json`, `….api-throughput.json`, `….write-api-throughput.json` | Throughput samples (events consumed, `GET /kpi` calls, `POST /instrument-status` calls), with average, peak, minimum (zeros left out), standard deviation, coefficient of variation and average response time. |
+| `….events-throughput.json`, `….api-throughput.json`, `….write-api-throughput.json` | Throughput samples (events consumed, `GET /kpi` calls, `POST /instrument-status` calls), with average (the count over the time from the first sample to the last, so each window weighs by its length; the first window is left out, as its start isn't stored), peak, minimum (zeros left out), standard deviation, coefficient of variation and average response time. |
 | `….resource-metrics.json` | The service's CPU, memory and threads. |
 | `….system-metrics.json` | The machine's CPU and memory, its processor count, and whether it is WSL2. |
 | `….rabbitmq-metrics.json`, `….postgres-metrics.json` | The containers' CPU and memory, with their name and short ID. |

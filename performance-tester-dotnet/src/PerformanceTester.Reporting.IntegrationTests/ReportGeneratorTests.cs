@@ -240,8 +240,8 @@ public sealed class ReportGeneratorTests : IntegrationTest
             var writing = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
-            // Assert - values 100, 150, 0, 75, 0, 50: the min excludes zeros, the average includes them
-            const double expectedAvg = (100.0 + 150.0 + 0.0 + 75.0 + 0.0 + 50.0) / 6.0;
+            // Assert - values 100, 150, 0, 70, 0, 50: the min excludes zeros, the average counts their time
+            const double expectedAvg = (37.0 - 10.0) / 0.5; // 27 events in the five 0.1 s windows after the first sample
             await Asserting.That(reportFiles).SummariseEventThroughputAs(avg: expectedAvg, min: 50.0);
         }
         finally

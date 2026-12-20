@@ -331,7 +331,9 @@
   closes it: <code>ThroughputWindow.Record</code> yields a sample (events in the window ÷ its length) and a new window
   starts. Each tracking call starts a new window and a new total, so the first sample never spans an idle gap before
   the call. The last window is closed by <code>Flush</code> when the target is reached and when the host stops, so the
-  events after the last sample are measured too. Pick a pattern:
+  events after the last sample are measured too. A last window shorter than 500&nbsp;ms joins the last sample's window:
+  one sample over both replaces it, so a few events delivered within a millisecond can't read as a peak of thousands
+  per second. Only a run shorter than 500&nbsp;ms is sampled from a shorter window. Pick a pattern:
 </p>
 <div class="panel">
   <div class="controls">
@@ -341,6 +343,7 @@
       <option value="burst">A burst, a pause, a burst</option>
       <option value="slowing">Slowing down</option>
       <option value="short">A run shorter than 500 ms</option>
+      <option value="lastburst">The last 20 events in one burst</option>
     </select>
   </div>
   <div class="axis" id="tw-axis"></div>
@@ -529,6 +532,7 @@
     burst: [...Array.from({ length: 30 }, (_, i) => 50 + i * 10), ...Array.from({ length: 30 }, (_, i) => 1300 + i * 10)],
     slowing: Array.from({ length: 30 }, (_, i) => Math.round(30 * i + 2.2 * i * i)),
     short: Array.from({ length: 25 }, (_, i) => 20 + i * 12),
+    lastburst: [...Array.from({ length: 41 }, (_, i) => i * 25), ...Array.from({ length: 20 }, () => 1001)],
   };
   function simulate(times, end) {
     let win = { startedAt: 0, countAtStart: 0, total: 0 };
@@ -541,8 +545,16 @@
       }
     }
     if (win.total > win.countAtStart) {
-      const len = Math.max(end - win.startedAt, 1);
-      samples.push({ at: end, rate: (win.total - win.countAtStart) / (len / 1000), total: win.total, how: "Flush" });
+      const len = end - win.startedAt;
+      if (len >= 500 || samples.length === 0) {
+        samples.push({ at: end, rate: (win.total - win.countAtStart) / (Math.max(len, 1) / 1000), total: win.total, how: "Flush" });
+      } else {
+        // A short last window joins the last sample's: one sample over both replaces it.
+        const last = samples.pop();
+        const start = samples.length ? samples[samples.length - 1].at : 0;
+        const countAtStart = samples.length ? samples[samples.length - 1].total : 0;
+        samples.push({ at: end, rate: (win.total - countAtStart) / ((end - start) / 1000), total: win.total, how: "Flush, joins " + last.how });
+      }
     }
     return samples;
   }

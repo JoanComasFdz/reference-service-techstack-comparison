@@ -11,8 +11,8 @@ public sealed class MetricsTests
         var report = Reports.WithSamples();
 
         var run = Metrics.Measure(report);
-        Assert.Equal(25.06, run.Events.AvgRate);
-        Assert.Equal(110, run.Api.AvgRate);
+        Assert.Equal(50, run.Events.AvgRate); // 50 events in the second after the first sample
+        Assert.Equal(120, run.Api.AvgRate); // 120 calls in the second after the first sample
         Assert.Equal(16.1728, run.AverageCpu, 9);
         Assert.Equal(20, run.PeakCpu);
         Assert.Equal(41, run.PeakMemory);
