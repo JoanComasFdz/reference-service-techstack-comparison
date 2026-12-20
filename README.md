@@ -65,7 +65,7 @@ Each run also draws a chart of everything it sampled:
 
 The .NET 9 service, 1,000 events and a 5-second API test, on a development machine under WSL2. Throughput, then CPU and memory of the service, RabbitMQ, PostgreSQL and the machine.
 
-<img alt="Chart of one test run: throughput, then CPU and memory of the service, RabbitMQ, PostgreSQL and the machine" src="performance-tester-dotnet/src/PerformanceTester.Reporting.IntegrationTests/ReferenceTestResults/test-report-20260122_114200-dotnet9referenceservice.chart.png" width="720">
+<img alt="Chart of one test run: throughput, then CPU and memory of the service, RabbitMQ, PostgreSQL and the machine" src="docs/images/test-report-chart.png" width="720">
 
 </details>
 

@@ -8,33 +8,14 @@ namespace PerformanceTester.Reporting.IntegrationTests.Infrastructure;
 public static class LoadedReportAssertions
 {
     /// <summary>
-    /// Asserts that the test date, the service's name and the publish throughput survived the round trip.
+    /// Asserts that every field of <paramref name="original"/> survived the round trip, samples and container info
+    /// included: the whole report, compared field by field, so a field the writer or the reader drops fails it.
     /// </summary>
-    public static AssertingThat<TestReport> KeepsTheMainFieldsOf(
+    public static AssertingThat<TestReport> HasEveryFieldOf(
         this AssertingThat<TestReport> assertingThat,
         TestReport original)
     {
-        var report = assertingThat.InstanceToAssert;
-        Assert.Equal(original.TestDate, report.TestDate);
-        Assert.Equal(original.MonitoredProcess.Name, report.MonitoredProcess.Name);
-        Assert.Equal(
-            original.Results.Phase1Publish.ThroughputEventsPerSec,
-            report.Results.Phase1Publish.ThroughputEventsPerSec);
-        return assertingThat;
-    }
-
-    /// <summary>
-    /// Asserts that the samples of the metric files were loaded: events and API throughput, process and system
-    /// resources.
-    /// </summary>
-    public static AssertingThat<TestReport> HasTheSamplesOfEveryMetricFile(
-        this AssertingThat<TestReport> assertingThat)
-    {
-        var report = assertingThat.InstanceToAssert;
-        Assert.NotEmpty(report.EventsThroughputSamples);
-        Assert.NotEmpty(report.ApiThroughputSamples);
-        Assert.NotEmpty(report.ProcessResourceSamples);
-        Assert.NotEmpty(report.SystemResourceSamples);
+        Assert.Equivalent(original, assertingThat.InstanceToAssert, strict: true);
         return assertingThat;
     }
 

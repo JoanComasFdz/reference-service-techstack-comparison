@@ -1,0 +1,217 @@
+namespace PerformanceTester.Reporting.IntegrationTests.Builders;
+
+/// <summary>
+/// The fixed reports the golden files are written from. Every field the report files hold is set, already rounded as
+/// the files keep it, so a report read back from them equals the one written.
+/// </summary>
+internal static class GoldenReports
+{
+    private static readonly DateTime TestDate = new(2026, 12, 17, 9, 5, 7, DateTimeKind.Utc);
+
+    private static readonly SystemInfo Machine = new()
+    {
+        Os = "Linux",
+        OsRelease = "6.6.87.2-microsoft-standard-WSL2",
+        OsVersion = "#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025",
+        WslVersion = "WSL2",
+        Cpu = new CpuInfo { Model = "Intel(R) Core(TM) Ultra 7 255H", LogicalProcessors = 16, PhysicalProcessors = 1, SpeedMhz = 3686.4 },
+        Ram = new RamInfo { TotalGb = 15.31 },
+        Disks = [new DiskInfo { Name = "sdd", Size = "1.0T", Type = "SSD", Model = "Virtual Disk" }],
+    };
+
+    private static readonly PhaseTimestamps Phases = new()
+    {
+        Phase1Start = 5,
+        Phase1End = 5.5,
+        Phase2Start = 5.5,
+        Phase2End = 9.5,
+        Phase3Start = 10,
+        Phase3End = 40.123,
+        Phase4Start = 41,
+        Phase4End = 71,
+    };
+
+    private static readonly TestConfiguration Configuration = new()
+    {
+        NumEvents = 1000,
+        ApiDuration = "30s",
+        ApiConcurrentWorkers = 1,
+        RabbitmqExchange = "referenceservice.comparison",
+        ConsumerQueue = "service-tester",
+        ApiEndpoint = "http://localhost:8094/kpi",
+        PublishEventType = "instrument.status.changed",
+        ConsumeEventType = "instrumentstatus.kpi.updated",
+    };
+
+    private static readonly WarmupResults Warmup = new()
+    {
+        Mode = "until-steady",
+        Events = 3500,
+        EventsSteady = true,
+        EventsSeconds = 12.346,
+        ApiCalls = 6000,
+        ApiSteady = false,
+        ApiSeconds = 8.5,
+        WriteApiCalls = 2000,
+        WriteApiSteady = true,
+        WriteApiSeconds = 4,
+    };
+
+    private static readonly ApiResults Api = new()
+    {
+        DurationSeconds = 30.123,
+        TotalRequests = 30000,
+        ThroughputCallsPerSec = 995.92,
+        SuccessCount = 29970,
+        SuccessPercentage = 99.9,
+        ErrorCount = 30,
+        ErrorPercentage = 0.1,
+        AvgResponseTimeMs = 0.816,
+        P95ResponseTimeMs = 1.345,
+        P99ResponseTimeMs = 2.14,
+    };
+
+    private static readonly ApiResults WriteApi = new()
+    {
+        DurationSeconds = 30,
+        TotalRequests = 9000,
+        ThroughputCallsPerSec = 299.99,
+        SuccessCount = 9000,
+        SuccessPercentage = 100,
+        ErrorCount = 0,
+        ErrorPercentage = 0,
+        AvgResponseTimeMs = 3.25,
+        P95ResponseTimeMs = 6.5,
+        P99ResponseTimeMs = 9.75,
+    };
+
+    private static readonly TestResults Results = new()
+    {
+        Phase0Warmup = Warmup,
+        Phase1Publish = new PublishResults { DurationSeconds = 0.5, ThroughputEventsPerSec = 2001.96 },
+        Phase2Consume = new ConsumeResults { DurationSeconds = 4.0, ThroughputEventsPerSec = 250.0 },
+        Phase3Api = Api,
+        Phase4WriteApi = WriteApi,
+    };
+
+    /// <summary>
+    /// One run of the Go service with every phase, the warmup and both containers. The first resource samples come
+    /// before the event test starts, so they are written but not summarised.
+    /// </summary>
+    public static TestReport OneRun() => new()
+    {
+        TestDate = TestDate,
+        TotalRuntimeSeconds = 72.346,
+        PhaseTimestamps = Phases,
+        MonitoredProcess = new MonitoredProcess { Name = "goReferenceService", Pid = 4242, Port = 8094 },
+        System = Machine,
+        Configuration = Configuration,
+        Results = Results,
+        EventsThroughputSamples =
+        [
+            Throughput(6, 0, 0),
+            Throughput(6.5, 240.13, 120),
+            Throughput(7, 260.5, 250),
+            Throughput(7.5, 250, 375),
+        ],
+        ApiThroughputSamples =
+        [
+            Throughput(11, 980.4, 980),
+            Throughput(12, 1010.25, 1990),
+            Throughput(13, 995, 2985),
+        ],
+        WriteApiThroughputSamples =
+        [
+            Throughput(42, 295.5, 295),
+            Throughput(43, 305.12, 600),
+        ],
+        ProcessResourceSamples =
+        [
+            new ProcessResourceSample { Timestamp = At(2), ElapsedSeconds = 2, CpuPercent = 0, MemoryRssMb = 38.5, Threads = 9 },
+            new ProcessResourceSample { Timestamp = At(6), ElapsedSeconds = 6, CpuPercent = 112.35, MemoryRssMb = 40.12, Threads = 12 },
+            new ProcessResourceSample { Timestamp = At(12), ElapsedSeconds = 12, CpuPercent = 45.5, MemoryRssMb = 52.75, Threads = 14 },
+            new ProcessResourceSample { Timestamp = At(42), ElapsedSeconds = 42, CpuPercent = 60, MemoryRssMb = 55, Threads = 14 },
+        ],
+        SystemResourceSamples =
+        [
+            new SystemResourceSample { Timestamp = At(6), ElapsedSeconds = 6, CpuPercent = 30, MemoryUsedMb = 8000.12, MemoryTotalMb = 15677.44, MemoryPercent = 51.03 },
+            new SystemResourceSample { Timestamp = At(8.5), ElapsedSeconds = 8.5, CpuPercent = 42.13, MemoryUsedMb = 8100, MemoryTotalMb = 15677.44, MemoryPercent = 51.67 },
+            new SystemResourceSample { Timestamp = At(11), ElapsedSeconds = 11, CpuPercent = 35, MemoryUsedMb = 8050, MemoryTotalMb = 15677.44, MemoryPercent = 51.35 },
+        ],
+        RabbitMqResourceSamples =
+        [
+            Container(6, 8.5, 141.25),
+            Container(9, 12.35, 142.5),
+        ],
+        RabbitMqContainerInfo = new ContainerInfo { Name = "performancetest-rabbitmq", Id = "3f2a9c1d8e7b" },
+        PostgresResourceSamples =
+        [
+            Container(6, 2.5, 60.13),
+            Container(9, 4.75, 61),
+        ],
+        PostgresContainerInfo = new ContainerInfo { Name = "performancetest-postgres", Id = "9b8a7c6d5e4f" },
+    };
+
+    /// <summary>
+    /// Three runs to compare: the Go run, a Rust run a minute later at 80 % of its rates and counts and 125 % of its
+    /// CPU and memory, and a Java run a minute after that at 60 % and about 167 %, whose API test was aborted.
+    /// </summary>
+    public static IReadOnlyList<TestReport> ThreeRuns()
+    {
+        var go = OneRun();
+        var rust = Slower(go, "rustReferenceService", 8093, minutesLater: 1, factor: 0.8);
+        var java = Slower(go, "java21ReferenceService", 8081, minutesLater: 2, factor: 0.6);
+        var abortedApi = java.Results.Phase3Api with { WasAborted = true, AbortReason = "Aborting: 5 consecutive failures detected" };
+        var javaResults = java.Results with { Phase3Api = abortedApi };
+        var abortedJava = java with { Results = javaResults };
+        return [go, rust, abortedJava];
+    }
+
+    private static TestReport Slower(TestReport report, string name, int port, int minutesLater, double factor)
+    {
+        var results = report.Results;
+        var consume = results.Phase2Consume with { ThroughputEventsPerSec = results.Phase2Consume.ThroughputEventsPerSec * factor };
+        var totalRequests = (int)(results.Phase3Api.TotalRequests * factor);
+        var api = results.Phase3Api with { TotalRequests = totalRequests, ThroughputCallsPerSec = results.Phase3Api.ThroughputCallsPerSec * factor };
+        var slowerResults = results with { Phase2Consume = consume, Phase3Api = api };
+        var process = report.MonitoredProcess with { Name = name, Port = port };
+        var events = report.EventsThroughputSamples.Select(sample => Scaled(sample, factor)).ToArray();
+        var apiSamples = report.ApiThroughputSamples.Select(sample => Scaled(sample, factor)).ToArray();
+        var resources = report.ProcessResourceSamples
+            .Select(sample => sample with { CpuPercent = sample.CpuPercent / factor, MemoryRssMb = sample.MemoryRssMb / factor })
+            .ToArray();
+        return report with
+        {
+            TestDate = report.TestDate.AddMinutes(minutesLater),
+            MonitoredProcess = process,
+            Results = slowerResults,
+            EventsThroughputSamples = events,
+            ApiThroughputSamples = apiSamples,
+            ProcessResourceSamples = resources,
+        };
+    }
+
+    private static ThroughputMetricSample Scaled(ThroughputMetricSample sample, double factor) => sample with
+    {
+        Rate = sample.Rate * factor,
+        CumulativeCount = (int)(sample.CumulativeCount * factor),
+    };
+
+    private static DateTime At(double elapsedSeconds) => TestDate.AddSeconds(elapsedSeconds);
+
+    private static ThroughputMetricSample Throughput(double elapsedSeconds, double rate, int cumulativeCount) => new()
+    {
+        Timestamp = At(elapsedSeconds),
+        ElapsedSeconds = elapsedSeconds,
+        Rate = rate,
+        CumulativeCount = cumulativeCount,
+    };
+
+    private static ContainerResourceSample Container(double elapsedSeconds, double cpuPercent, double memoryMb) => new()
+    {
+        Timestamp = At(elapsedSeconds),
+        ElapsedSeconds = elapsedSeconds,
+        CpuPercent = cpuPercent,
+        MemoryMb = memoryMb,
+    };
+}

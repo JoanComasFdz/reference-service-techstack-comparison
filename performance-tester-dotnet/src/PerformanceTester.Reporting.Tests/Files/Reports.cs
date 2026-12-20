@@ -78,4 +78,70 @@ internal static class Reports
             ],
         };
     }
+
+    /// <summary>
+    /// <see cref="WithSamples"/> as its files keep it, every value already rounded, plus the warmup, the write API test
+    /// and both containers: a report that reads back equal to itself.
+    /// </summary>
+    public static TestReport Rounded()
+    {
+        var report = WithSamples();
+        var first = TestDate.AddSeconds(6);
+        var second = TestDate.AddSeconds(7);
+        var phases = Phases with { Phase1Start = 5.123, Phase2Start = 5.123, Phase4Start = 42, Phase4End = 72.5 };
+        var publish = Publish with { DurationSeconds = 2.346, ThroughputEventsPerSec = 42.68 };
+        var consume = Consume with { ThroughputEventsPerSec = 20.41 };
+        var api = Api with
+        {
+            DurationSeconds = 30,
+            ThroughputCallsPerSec = 100,
+            SuccessPercentage = 100,
+            ErrorPercentage = 0,
+            AvgResponseTimeMs = 0.816,
+        };
+        var writeApi = api with { TotalRequests = 600, SuccessCount = 600, ErrorCount = 0, ThroughputCallsPerSec = 20 };
+        var warmup = new WarmupResults
+        {
+            Mode = "until-steady",
+            Events = 3500,
+            EventsSteady = true,
+            EventsSeconds = 12.346,
+            ApiCalls = 6000,
+            ApiSteady = false,
+            ApiSeconds = 8.5,
+            WriteApiCalls = 2000,
+            WriteApiSteady = true,
+            WriteApiSeconds = 4,
+        };
+        var results = new TestResults { Phase0Warmup = warmup, Phase1Publish = publish, Phase2Consume = consume, Phase3Api = api, Phase4WriteApi = writeApi };
+        return report with
+        {
+            TotalRuntimeSeconds = 41.235,
+            PhaseTimestamps = phases,
+            Results = results,
+            EventsThroughputSamples =
+            [
+                new ThroughputMetricSample { Timestamp = first, ElapsedSeconds = 6, Rate = 0, CumulativeCount = 0 },
+                new ThroughputMetricSample { Timestamp = second, ElapsedSeconds = 7, Rate = 50.13, CumulativeCount = 50 },
+            ],
+            WriteApiThroughputSamples =
+            [
+                new ThroughputMetricSample { Timestamp = TestDate.AddSeconds(43), ElapsedSeconds = 43, Rate = 300, CumulativeCount = 300 },
+            ],
+            ProcessResourceSamples =
+            [
+                new ProcessResourceSample { Timestamp = first, ElapsedSeconds = 6, CpuPercent = 12.35, MemoryRssMb = 40.12, Threads = 9 },
+                new ProcessResourceSample { Timestamp = second, ElapsedSeconds = 7, CpuPercent = 20, MemoryRssMb = 41, Threads = 9 },
+            ],
+            SystemResourceSamples =
+            [
+                new SystemResourceSample { Timestamp = first, ElapsedSeconds = 6, CpuPercent = 30, MemoryUsedMb = 8000, MemoryTotalMb = 16000, MemoryPercent = 50 },
+                new SystemResourceSample { Timestamp = second, ElapsedSeconds = 7, CpuPercent = 40, MemoryUsedMb = 8100, MemoryTotalMb = 16000, MemoryPercent = 50.62 },
+            ],
+            RabbitMqResourceSamples = [new ContainerResourceSample { Timestamp = first, ElapsedSeconds = 6, CpuPercent = 8.5, MemoryMb = 141.25 }],
+            RabbitMqContainerInfo = new ContainerInfo { Name = "rabbit", Id = "3f2a9c1d8e7b" },
+            PostgresResourceSamples = [new ContainerResourceSample { Timestamp = second, ElapsedSeconds = 7, CpuPercent = 2.5, MemoryMb = 60.13 }],
+            PostgresContainerInfo = new ContainerInfo { Name = "postgres", Id = "9b8a7c6d5e4f" },
+        };
+    }
 }

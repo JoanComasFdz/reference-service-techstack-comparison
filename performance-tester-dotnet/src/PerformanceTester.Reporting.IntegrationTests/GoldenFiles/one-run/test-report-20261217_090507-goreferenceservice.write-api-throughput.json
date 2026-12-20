@@ -1,0 +1,28 @@
+{
+  "test_date": "2026-12-17 09:05:07",
+  "sampling_interval_ms": 1000,
+  "samples": [
+    {
+      "timestamp": "2026-12-17T09:05:49.000000",
+      "elapsed_seconds": 42,
+      "total_calls": 295,
+      "calls_per_second": 295.5
+    },
+    {
+      "timestamp": "2026-12-17T09:05:50.000000",
+      "elapsed_seconds": 43,
+      "total_calls": 600,
+      "calls_per_second": 305.12
+    }
+  ],
+  "summary": {
+    "avg_calls_per_second": 305,
+    "peak_calls_per_second": 305.12,
+    "min_calls_per_second": 295.5,
+    "std_dev_calls_per_second": 6.8,
+    "cv_calls_per_second": 2.3,
+    "avg_response_time_ms": 3.279,
+    "total_samples": 2,
+    "total_calls": 600
+  }
+}

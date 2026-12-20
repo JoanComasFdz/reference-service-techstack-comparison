@@ -15,15 +15,9 @@ public sealed class TestReportLoaderTests : IntegrationTest
     [Fact]
     public async Task LoadFromFolderAsync_ShouldRoundTripReportData()
     {
-        // Arrange - Generate reports using production ReportGenerator
+        // Arrange - a report already rounded as the files keep it, so nothing is lost on the way
         var outputDirectory = System.FileSystem.CreateTempDirectory("loader-test");
-        var testDate = new DateTime(2025, 11, 13, 14, 25, 30, DateTimeKind.Utc);
-        var original = new TestReportBuilder()
-            .WithProcessName("goReferenceService")
-            .WithTestDate(testDate)
-            .WithSystemInfo(SystemInfoBuilder.CreateIntelI9())
-            .WithEventsThroughputSamples(ThroughputMetricSampleBuilder.CreateWithKnownStatistics(testDate))
-            .Build();
+        var original = GoldenReports.OneRun();
 
         try
         {
@@ -38,9 +32,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
             var report = await Asserting.That(loading).LoadsOneReport();
 
             // Assert
-            Asserting.That(report)
-                .KeepsTheMainFieldsOf(original)
-                .HasTheSamplesOfEveryMetricFile();
+            Asserting.That(report).HasEveryFieldOf(original);
         }
         finally
         {

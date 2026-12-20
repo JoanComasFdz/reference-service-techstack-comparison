@@ -65,11 +65,19 @@ not `Asserting.That(rowCount).HasRows()`. The same goes for a slice (`Asserting.
 - Each test gets a new `System`, so a new host and DI container.
 - Each project's `xunit.runner.json` sets `maxParallelThreads` to 1, and tests that clear every queue share a collection with parallelisation disabled (`RabbitMqTestCollection`).
 
-## Contract tests
+## Golden files
 
-`PerformanceTester.Reporting.IntegrationTests/ContractTests` checks that the report files match the format of the original Python performance tester, field by field and in order. Each test builds a report from known values and checks it against the fields written in the test (`ContractAssertions`); `ReferenceTestResults/` keeps a Python run for reference, but no test reads it. There is one class per file the Python tester also wrote (main report, events and API throughput, resource, system, RabbitMQ and PostgreSQL metrics, comparison report).
+`PerformanceTester.Reporting.IntegrationTests/GoldenFiles/` holds the exact files a fixed run (`one-run/`, its eight JSON files) and a fixed comparison of three runs (`three-runs/`, the Markdown summary) must produce, built from `Builders/GoldenReports.cs`. `ReportGeneratorTests` and `ComparisonReportGeneratorTests` write them again and compare the text whole: every field, its name, order, rounding and format. Line endings, and the comparison's generation time and .NET version, are normalised first (`Infrastructure/GoldenFiles.cs`).
 
-Two kinds of difference are expected and not checked: `system.wsl_version` and `system.disks[]` appear only where the machine has them, and the .NET reporter adds `results.phase0_warmup`, `was_aborted` and `abort_reason` (in `phase3_api` and `phase4_write_api`) and the measured response times (`avg_response_time_ms`, `p95_response_time_ms`, `p99_response_time_ms`) to the main report and `elapsed_seconds` to the metrics samples, and writes `….write-api-throughput.json`, which has no Python counterpart and no contract test. Readers of the Python format ignore fields they don't know.
+A change to a report's format fails these tests with a diff. To accept it, run them with `UPDATE_GOLDEN_FILES=1`, which writes the new output over `GoldenFiles/`, and review that diff in the PR:
+
+```bash
+UPDATE_GOLDEN_FILES=1 dotnet test src/PerformanceTester.Reporting.IntegrationTests --filter "FullyQualifiedName~Golden"
+```
+
+The format started as the original Python performance tester's; readers of it ignore fields they don't know. The .NET tester adds `results.phase0_warmup`, `was_aborted` and `abort_reason`, the measured response times, `elapsed_seconds` in the metrics samples and `….write-api-throughput.json`.
+
+The fixture's values are already rounded as the files keep them, so the report `TestReportLoader` reads back equals the one written, field by field (`TestReportLoaderTests`, and `ReportFilesTests` in `PerformanceTester.Reporting.Tests`): round-trip tests compare whole records with `Assert.Equivalent(..., strict: true)`, not a few chosen fields.
 
 ## Naming
 

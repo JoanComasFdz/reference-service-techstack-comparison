@@ -17,6 +17,26 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     {
     }
 
+    /// <summary>
+    /// The whole comparison, apart from when and on which .NET it was made. To accept a change to the format, run with
+    /// <c>UPDATE_GOLDEN_FILES=1</c> and review the diff of <c>GoldenFiles/three-runs/</c>.
+    /// </summary>
+    [Fact]
+    public async Task GenerateComparisonReportAsync_ShouldWriteTheGoldenComparison()
+    {
+        var outputDirectory = System.FileSystem.CreateTempDirectory("golden-three-runs");
+        var reports = GoldenReports.ThreeRuns().ToCompare();
+
+        try
+        {
+            await Asserting.That(System.Reporting.ComparisonReportGenerator).WritesTheGoldenComparison(outputDirectory, reports, "three-runs");
+        }
+        finally
+        {
+            System.FileSystem.CleanupTempDirectory(outputDirectory);
+        }
+    }
+
     [Fact]
     public async Task GenerateComparisonReport_WithTwoReports_CreatesValidMarkdown()
     {
