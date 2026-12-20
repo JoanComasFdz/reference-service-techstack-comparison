@@ -4,33 +4,65 @@ using PerformanceTester.Functional;
 namespace PerformanceTester.SystemMonitoring.Reading;
 
 /// <summary>
-/// The PowerShell commands that read the Windows host's CPU and memory, and how to read their output. Used on
+/// The PowerShell script that reads the Windows host's CPU and memory, and how to read its output. Used on
 /// Windows, and from WSL2 to measure the Windows host instead of WSL's own limited view.
 /// </summary>
 internal static class WindowsQueries
 {
     /// <summary>
-    /// The CPU load of each processor, one per line. Fast, unlike <c>Get-Counter</c>, which samples for a second.
+    /// The script <see cref="PowerShellSession"/> runs: for each line it reads, it prints one sample,
+    /// <c>loads|total,free</c>: the CPU load of each processor, space-separated, then the total and free physical
+    /// memory in kilobytes. A failed query prints <c>error|reason</c> instead. <c>Win32_Processor</c> is fast, unlike
+    /// <c>Get-Counter</c>, which samples for a second.
     /// </summary>
-    public const string CpuCommand = "Get-CimInstance Win32_Processor | Select-Object -ExpandProperty LoadPercentage";
-
-    /// <summary>The total and free physical memory, in kilobytes: <c>total,free</c>.</summary>
-    public const string MemoryCommand =
-        "$os = Get-CimInstance Win32_OperatingSystem; Write-Output \"$($os.TotalVisibleMemorySize),$($os.FreePhysicalMemory)\"";
-
-    /// <summary>The longest wait for the CPU query.</summary>
-    public static TimeSpan CpuTimeout { get; } = TimeSpan.FromSeconds(10);
-
-    /// <summary>The longest wait for the memory query, which WMI can be slow to answer.</summary>
-    public static TimeSpan MemoryTimeout { get; } = TimeSpan.FromSeconds(15);
+    public const string SampleScript = """
+        $ErrorActionPreference = 'Stop'
+        while ($null -ne [Console]::In.ReadLine()) {
+            try {
+                $loads = @(Get-CimInstance Win32_Processor | ForEach-Object { $_.LoadPercentage }) -join ' '
+                $os = Get-CimInstance Win32_OperatingSystem
+                [Console]::Out.WriteLine("$loads|$($os.TotalVisibleMemorySize),$($os.FreePhysicalMemory)")
+            } catch {
+                [Console]::Out.WriteLine('error|' + ($_.Exception.Message -replace '\s+', ' '))
+            }
+        }
+        """;
 
     /// <summary>
-    /// The average of the processors' loads, rounded to two decimals. Fails when no line is a number.
+    /// The longest wait for a sample, which WMI can be slow to answer. The first one also starts PowerShell.
+    /// </summary>
+    public static TimeSpan Timeout { get; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// The CPU load and the memory usage from one line of <see cref="SampleScript"/>. Fails on an <c>error</c> line, and
+    /// when either part can't be read.
+    /// </summary>
+    public static Result<(double Load, MemoryUsage Memory), string> ParseSample(string line)
+    {
+        var parts = line.Split('|', 2);
+        if (parts.Length != 2)
+        {
+            return new Result<(double, MemoryUsage), string>.Failure($"The Windows host query printed '{line.Trim()}', not 'loads|total,free'");
+        }
+
+        if (parts[0].Trim() == "error")
+        {
+            return new Result<(double, MemoryUsage), string>.Failure($"The Windows host query failed: {parts[1].Trim()}");
+        }
+
+        return from load in ParseCpu(parts[0])
+               from memory in ParseMemory(parts[1])
+               select (load, memory);
+    }
+
+    /// <summary>
+    /// The average of the processors' loads, one per line or space-separated, rounded to two decimals. Fails when
+    /// none is a number.
     /// </summary>
     public static Result<double, string> ParseCpu(string output)
     {
-        char[] lineBreaks = ['\n', '\r'];
-        var loads = output.Split(lineBreaks, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        char[] separators = ['\n', '\r', ' '];
+        var loads = output.Split(separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(line => double.TryParse(line, NumberStyles.Float, CultureInfo.InvariantCulture, out var load) ? load : double.NaN)
             .Where(load => !double.IsNaN(load))
             .ToList();

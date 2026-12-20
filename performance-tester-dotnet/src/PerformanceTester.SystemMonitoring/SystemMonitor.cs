@@ -1,7 +1,4 @@
 using System.Collections.Concurrent;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.Globalization;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
@@ -20,13 +17,11 @@ namespace PerformanceTester.SystemMonitoring;
 /// <remarks>
 /// A hosted service with a deferred start: the host starts it, and it waits until
 /// <see cref="StartMonitoringAsync"/> is called. It reads <c>/proc</c> on Linux and in containers, and queries the
-/// Windows host through PowerShell on Windows and from WSL2. When the host stops, it takes two final samples, so the
-/// series ends with the other monitors'.
+/// Windows host on Windows and from WSL2, through one PowerShell process that lives as long as the monitoring. It stops
+/// when the host stops.
 /// </remarks>
 public sealed class SystemMonitor : BackgroundService
 {
-    private static readonly TimeSpan FinalSampleTimeout = TimeSpan.FromSeconds(15);
-
     private readonly SystemSource _source;
     private readonly SamplingInterval _samplingInterval;
     private readonly ILogger<SystemMonitor> _logger;
@@ -115,11 +110,12 @@ public sealed class SystemMonitor : BackgroundService
                 _samplingInterval.Value.TotalMilliseconds,
                 CpuCount);
             using var timer = new PeriodicTimer(_samplingInterval.Value);
+            await using var powerShell = new PowerShellSession(WindowsQueries.SampleScript, _logger);
             var starting = new SamplerState.Starting();
             SamplerStep step = new SamplerStep.KeepSampling(starting, []);
             while (step is SamplerStep.KeepSampling keepSampling)
             {
-                var observation = await ObserveAsync(keepSampling.State, timer, stoppingToken);
+                var observation = await ObserveAsync(keepSampling.State, timer, powerShell, stoppingToken);
                 step = Sampler.Decide(keepSampling.State, observation);
                 var actions = step.Match(keep => keep.Actions, stop => stop.Actions);
                 CarryOut(actions, reportProgress);
@@ -145,38 +141,34 @@ public sealed class SystemMonitor : BackgroundService
     }
 
     /// <summary>
-    /// The effect <paramref name="state"/> implies: read now (Starting), wait for the tick then read (Sampling), or
-    /// read now with a fresh timeout, because the host's token is already cancelled (Finishing).
+    /// The effect <paramref name="state"/> implies: read now (Starting), or wait for the tick then read (Sampling).
     /// </summary>
-    private Task<Observation> ObserveAsync(SamplerState state, PeriodicTimer timer, CancellationToken stoppingToken) =>
+    private Task<Observation> ObserveAsync(
+        SamplerState state,
+        PeriodicTimer timer,
+        PowerShellSession powerShell,
+        CancellationToken stoppingToken) =>
         state.Match(
-            starting => ReadAsync(stoppingToken),
-            sampling => ReadAfterTickAsync(timer, stoppingToken),
-            finishing => ReadFinalSampleAsync());
+            starting => ReadAsync(powerShell, stoppingToken),
+            sampling => ReadAfterTickAsync(timer, powerShell, stoppingToken));
 
-    private async Task<Observation> ReadAfterTickAsync(PeriodicTimer timer, CancellationToken stoppingToken)
+    private async Task<Observation> ReadAfterTickAsync(PeriodicTimer timer, PowerShellSession powerShell, CancellationToken stoppingToken)
     {
         var ticking = timer.WaitForNextTickAsync(stoppingToken).AsTask();
         await ((Task)ticking).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         return ticking.IsCompletedSuccessfully && ticking.Result
-            ? await ReadAsync(stoppingToken)
+            ? await ReadAsync(powerShell, stoppingToken)
             : new Observation.Cancelled();
-    }
-
-    private async Task<Observation> ReadFinalSampleAsync()
-    {
-        using var timeout = new CancellationTokenSource(FinalSampleTimeout);
-        return await ReadAsync(timeout.Token);
     }
 
     /// <summary>
     /// Reads the system from <see cref="_source"/>. Cancellation is a value here, not an exception.
     /// </summary>
-    private async Task<Observation> ReadAsync(CancellationToken cancellationToken)
+    private async Task<Observation> ReadAsync(PowerShellSession powerShell, CancellationToken cancellationToken)
     {
         var reading = _source.Match(
             proc => ReadProcAsync(cancellationToken),
-            windowsHost => ReadWindowsHostAsync(windowsHost.PowerShellPath, cancellationToken));
+            windowsHost => ReadWindowsHostAsync(powerShell, windowsHost.PowerShellPath, cancellationToken));
         await ((Task)reading).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         return reading.IsCanceled ? new Observation.Cancelled() : await reading;
     }
@@ -215,18 +207,16 @@ public sealed class SystemMonitor : BackgroundService
         }
     }
 
-    private async Task<Observation> ReadWindowsHostAsync(string powerShellPath, CancellationToken cancellationToken)
+    private static async Task<Observation> ReadWindowsHostAsync(
+        PowerShellSession powerShell,
+        string powerShellPath,
+        CancellationToken cancellationToken)
     {
         var at = DateTimeOffset.UtcNow;
-        var querying = RunPowerShellAsync(powerShellPath, WindowsQueries.CpuCommand, WindowsQueries.CpuTimeout, cancellationToken);
-        var memoryQuerying = RunPowerShellAsync(powerShellPath, WindowsQueries.MemoryCommand, WindowsQueries.MemoryTimeout, cancellationToken);
-        var cpuOutput = await querying;
-        var memoryOutput = await memoryQuerying;
-        var read = from cpuText in cpuOutput
-                   from memoryText in memoryOutput
-                   from load in WindowsQueries.ParseCpu(cpuText)
-                   from memory in WindowsQueries.ParseMemory(memoryText)
-                   select ToRead(at, load, memory);
+        var answer = await powerShell.AskAsync(powerShellPath, WindowsQueries.Timeout, cancellationToken);
+        var read = from line in answer
+                   from sample in WindowsQueries.ParseSample(line)
+                   select ToRead(at, sample.Load, sample.Memory);
         return read.Match(
             success => success.Value,
             failure => Unreadable(failure.Error));
@@ -236,71 +226,6 @@ public sealed class SystemMonitor : BackgroundService
     {
         var cpu = new CpuReading.Percent(load);
         return new Observation.Read(at, cpu, memory);
-    }
-
-    /// <summary>
-    /// Runs <paramref name="command"/> in PowerShell, waiting at most <paramref name="timeout"/>.
-    /// </summary>
-    /// <returns>Its standard output, or a failure when it couldn't start, timed out, or exited with an error.</returns>
-    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
-    private async Task<Result<string, string>> RunPowerShellAsync(
-        string powerShellPath,
-        string command,
-        TimeSpan timeout,
-        CancellationToken cancellationToken)
-    {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = powerShellPath,
-            Arguments = $"-NoProfile -Command \"{command}\"",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        using var process = new Process { StartInfo = startInfo };
-        try
-        {
-            process.Start();
-        }
-        catch (Win32Exception ex)
-        {
-            return new Result<string, string>.Failure($"PowerShell couldn't be started at {powerShellPath}: {ex.Message}");
-        }
-
-        using var timeLimit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeLimit.CancelAfter(timeout);
-        var readingOutput = process.StandardOutput.ReadToEndAsync(timeLimit.Token);
-        var readingError = process.StandardError.ReadToEndAsync(timeLimit.Token);
-        var exited = process.WaitForExitAsync(timeLimit.Token);
-        var exiting = Task.WhenAll(readingOutput, readingError, exited);
-        await exiting.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        if (exiting.IsCanceled)
-        {
-            StopTimedOut(process);
-            cancellationToken.ThrowIfCancellationRequested();
-            var message = string.Create(CultureInfo.InvariantCulture, $"A PowerShell query timed out after {timeout.TotalSeconds}s");
-            return new Result<string, string>.Failure(message);
-        }
-
-        // Anything other than cancellation is unexpected: let it propagate.
-        await exiting;
-        return process.ExitCode == 0
-            ? new Result<string, string>.Success(readingOutput.Result)
-            : new Result<string, string>.Failure($"A PowerShell query exited with {process.ExitCode}: {readingError.Result.Trim()}");
-    }
-
-    private void StopTimedOut(Process process)
-    {
-        try
-        {
-            process.Kill(entireProcessTree: true);
-        }
-        catch (InvalidOperationException ex)
-        {
-            // It exited between the timeout and the kill: nothing left to stop.
-            _logger.LogDebug(ex, "PowerShell exited before it could be stopped");
-        }
     }
 
     private static Observation Unreadable(string reason) => new Observation.Unreadable(reason);
@@ -314,8 +239,7 @@ public sealed class SystemMonitor : BackgroundService
                 report => Report(reportProgress, report.Progress),
                 signalFirstSample => Signal(),
                 failFirstSample => Fail(failFirstSample.Reason),
-                logReadFailed => LogReadFailed(logReadFailed.Reason),
-                logFinalSampleSkipped => LogFinalSampleSkipped());
+                logReadFailed => LogReadFailed(logReadFailed.Reason));
         }
     }
 
@@ -348,12 +272,6 @@ public sealed class SystemMonitor : BackgroundService
     private Unit LogReadFailed(string reason)
     {
         _logger.LogError("SYSTEM MONITORING FAILED, stopping the system monitor: {Reason}", reason);
-        return Unit.Value;
-    }
-
-    private Unit LogFinalSampleSkipped()
-    {
-        _logger.LogDebug("A final system sample couldn't be read in time; stopping");
         return Unit.Value;
     }
 }

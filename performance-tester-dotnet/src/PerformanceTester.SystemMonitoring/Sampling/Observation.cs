@@ -15,6 +15,6 @@ internal partial record Observation
     /// <summary>The system couldn't be read: a file couldn't be read, or a query failed or timed out.</summary>
     partial record Unreadable(string Reason);
 
-    /// <summary>The wait or the read was cancelled: the host is stopping, or a final read ran out of time.</summary>
+    /// <summary>The wait or the read was cancelled: the host is stopping.</summary>
     partial record Cancelled;
 }

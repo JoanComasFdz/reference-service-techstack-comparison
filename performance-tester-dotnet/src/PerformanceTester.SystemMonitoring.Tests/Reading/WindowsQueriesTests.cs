@@ -9,6 +9,7 @@ public sealed class WindowsQueriesTests
     [InlineData("37\r\n", 37.0)]
     [InlineData("20\r\n41\r\n", 30.5)]         // two processors: the average
     [InlineData("10\r\n\r\n11\r\n12\r\n", 11.0)]
+    [InlineData("20 41", 30.5)]                // space-separated, as the sample script prints them
     public void ParseCpu_ShouldAverageTheProcessorsLoads(string output, double expected)
     {
         var load = WindowsQueries.ParseCpu(output).OrThrow();
@@ -43,5 +44,27 @@ public sealed class WindowsQueriesTests
     {
         var parsed = WindowsQueries.ParseMemory(output);
         Assert.IsType<Result<MemoryUsage, string>.Failure>(parsed);
+    }
+
+    [Fact]
+    public void ParseSample_ShouldReadTheLoadsAndTheMemory()
+    {
+        var expectedMemory = new MemoryUsage(32000.0, 24000.0, 75.0);
+
+        var sample = WindowsQueries.ParseSample("20 41|32768000,8192000").OrThrow();
+        Assert.Equal(30.5, sample.Load);
+        Assert.Equal(expectedMemory, sample.Memory);
+    }
+
+    [Theory]
+    [InlineData("error|Access denied.", "The Windows host query failed: Access denied.")]
+    [InlineData("32768000,8192000", "not 'loads|total,free'")]
+    [InlineData("|32768000,8192000", "printed no load")]
+    [InlineData("37|", "not 'total,free'")]
+    public void ParseSample_WhenTheQueryFailedOrALineIsMalformed_ShouldFailWithWhy(string line, string expectedReason)
+    {
+        var parsed = WindowsQueries.ParseSample(line);
+        var failure = Assert.IsType<Result<(double Load, MemoryUsage Memory), string>.Failure>(parsed);
+        Assert.Contains(expectedReason, failure.Error, StringComparison.Ordinal);
     }
 }

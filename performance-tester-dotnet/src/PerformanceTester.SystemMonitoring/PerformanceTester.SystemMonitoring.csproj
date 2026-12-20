@@ -20,6 +20,7 @@
 
   <!-- Allow unit tests to access internal types for testing implementation details -->
   <ItemGroup>
+    <InternalsVisibleTo Include="PerformanceTester.SystemMonitoring.IntegrationTests" />
     <InternalsVisibleTo Include="PerformanceTester.SystemMonitoring.Tests" />
   </ItemGroup>
 

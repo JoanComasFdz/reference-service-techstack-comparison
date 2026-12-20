@@ -33,12 +33,6 @@ public sealed class SamplerTests
         return new SamplerState.Sampling(BaselineCpu, samples, Start);
     }
 
-    private static SamplerState.Finishing FinishingWith(int remaining)
-    {
-        var samples = SampleCount.Parse(3).OrThrow();
-        return new SamplerState.Finishing(BaselineCpu, samples, Start, remaining);
-    }
-
     private static readonly Observation Unreadable = new Observation.Unreadable("Couldn't read /proc/stat: denied");
     private static readonly Observation Cancelled = new Observation.Cancelled();
 
@@ -148,53 +142,11 @@ public sealed class SamplerTests
     }
 
     [Fact]
-    public void Decide_WhenSamplingAndCancelled_ShouldTakeTheFinalSamples()
+    public void Decide_WhenSamplingAndCancelled_ShouldStopWithoutAFinalSample()
     {
         var sampling = SamplingAfter(5);
-        var expected = new SamplerState.Finishing(sampling.PreviousCpu, sampling.Count, Start, Sampler.FinalSamples);
-
         var step = Sampler.Decide(sampling, Cancelled);
-        var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
-        Assert.Equal(expected, keep.State);
-        Assert.Empty(keep.Actions);
-    }
-
-    // ---- Finishing ----
-
-    [Fact]
-    public void Decide_WhenFinishingWithSamplesLeft_ShouldRecordAndKeepFinishing()
-    {
-        var finishing = FinishingWith(remaining: 2);
-        var read = ReadCounters(2000, 1300, atMs: 3000);
-        var step = Sampler.Decide(finishing, read);
-        var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
-        var next = Assert.IsType<SamplerState.Finishing>(keep.State);
-        Assert.Equal(1, next.Remaining);
-        Assert.Equal(4, next.Count.Value);
-        Assert.IsType<SamplerAction.RecordSample>(keep.Actions[0]);
-    }
-
-    [Fact]
-    public void Decide_WhenTheLastFinalSampleIsRead_ShouldRecordItAndStop()
-    {
-        var finishing = FinishingWith(remaining: 1);
-        var read = ReadCounters(2000, 1300, atMs: 3000);
-        var step = Sampler.Decide(finishing, read);
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
-        Assert.IsType<SamplerAction.RecordSample>(stop.Actions[0]);
-    }
-
-    [Fact]
-    public void Decide_WhenAFinalSampleCantBeRead_ShouldStopSkippingTheRest()
-    {
-        var finishing = FinishingWith(remaining: 2);
-        IReadOnlyList<SamplerAction> expected = [new SamplerAction.LogFinalSampleSkipped()];
-
-        var unreadable = Sampler.Decide(finishing, Unreadable);
-        var timedOut = Sampler.Decide(finishing, Cancelled);
-        var stoppedUnreadable = Assert.IsType<SamplerStep.StopSampling>(unreadable);
-        var stoppedTimedOut = Assert.IsType<SamplerStep.StopSampling>(timedOut);
-        Assert.Equal(expected, stoppedUnreadable.Actions);
-        Assert.Equal(expected, stoppedTimedOut.Actions);
+        Assert.Empty(stop.Actions);
     }
 }
