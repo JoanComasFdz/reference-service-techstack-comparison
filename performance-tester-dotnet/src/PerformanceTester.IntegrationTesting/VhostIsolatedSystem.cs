@@ -17,7 +17,7 @@ namespace PerformanceTester.IntegrationTesting;
 /// for exchanges, queues, bindings, and connections.
 /// </para>
 /// </remarks>
-public class VhostIsolatedSystem : System
+public class VhostIsolatedSystem : ContainerSystem
 {
     /// <summary>
     /// The unique vhost name for this test instance.
@@ -37,7 +37,7 @@ public class VhostIsolatedSystem : System
     internal int? VhostManagementPort { get; private set; }
 
     /// <summary>
-    /// Called by IntegrationTestBase to set up vhost before InitializeAsync.
+    /// Called by ContainerIntegrationTestBase to set up vhost before InitializeAsync.
     /// </summary>
     /// <param name="testClassName">Name of the test class</param>
     /// <param name="testMethodName">Name of the test method</param>
@@ -72,7 +72,7 @@ public class VhostIsolatedSystem : System
     }
 
     /// <summary>
-    /// Called by IntegrationTestBase to clean up vhost after DisposeAsync.
+    /// Called by ContainerIntegrationTestBase to clean up vhost after DisposeAsync.
     /// </summary>
     internal async Task TeardownVhostAsync()
     {

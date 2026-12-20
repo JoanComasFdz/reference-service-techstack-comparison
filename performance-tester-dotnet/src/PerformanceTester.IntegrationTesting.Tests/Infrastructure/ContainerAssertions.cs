@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 namespace PerformanceTester.IntegrationTesting.Tests.Infrastructure;
 
 /// <summary>
-/// Assertions on the containers <see cref="ContainerManager"/> starts and the helpers a <see cref="System"/> exposes
+/// Assertions on the containers <see cref="ContainerManager"/> starts and the helpers a <see cref="ContainerSystem"/> exposes
 /// for them.
 /// </summary>
 internal static class ContainerAssertions
@@ -16,8 +16,8 @@ internal static class ContainerAssertions
     /// <summary>
     /// Asserts that the system's connection strings to PostgreSQL and RabbitMQ are filled in: the containers started.
     /// </summary>
-    public static AssertingThat<System> HasStartedTheContainers(
-        this AssertingThat<System> assertingThat)
+    public static AssertingThat<ContainerSystem> HasStartedTheContainers(
+        this AssertingThat<ContainerSystem> assertingThat)
     {
         var system = assertingThat.InstanceToAssert;
         Assert.NotEmpty(system.PostgreSQL.ConnectionString);

@@ -20,16 +20,18 @@ Test every behaviour of the public API, the expected failures included. There is
 | Type | Role |
 |---|---|
 | `ContainerManager` | Starts one PostgreSQL and one RabbitMQ container (Testcontainers) on first use and waits until both answer. They are never stopped, and are reused by every test of the run and by later runs: fixed ports (PostgreSQL 20000, RabbitMQ 20001, its management API 20002) and named volumes, so data survives between runs. A port clash with something else on 20000-20002 is the likely failure. |
-| `IntegrationTestBase<TSystem>` | xUnit base class: before each test, makes sure the containers run and creates a fresh `TSystem`; after it, disposes the system. |
-| `System` | The test's entry point: `PostgreSQL`, `RabbitMQ` and `OS` helpers to set up and inspect the outside world. |
-| `VhostIsolatedSystem` | A `System` that gives each test its own RabbitMQ vhost, created before and deleted after the test. |
+| `IntegrationTestBase<TSystem>` | xUnit base class for tests that need no containers: before each test, creates a fresh `TSystem`; after it, disposes the system. |
+| `ContainerIntegrationTestBase<TSystem>` | The same for tests that use PostgreSQL or RabbitMQ: also makes sure the containers run before each test. |
+| `System` | The test's entry point: the `OS` helper to set up and inspect the outside world. |
+| `ContainerSystem` | A `System` that adds the `PostgreSQL` and `RabbitMQ` helpers. |
+| `VhostIsolatedSystem` | A `ContainerSystem` that gives each test its own RabbitMQ vhost, created before and deleted after the test. |
 | `ProgressRecorder<T>` (`Progress/`) | Records a slice's progress reports, so a test can wait for a condition over them. |
 | `Logging/` | `AddXunitOutput(output)` sends the logs of the code under test to the test's output. |
 
 Each integration test project adds, in its `Infrastructure/` folder:
 
-- an `IntegrationTest` base class deriving from `IntegrationTestBase<XxxSystem>`;
-- an `XxxSystem` deriving from `System` (or `VhostIsolatedSystem`) that builds a host with the slice's `AddXxx()` and exposes the slice's public class, for example `System.EventConsuming.Consumer`;
+- an `IntegrationTest` base class deriving from `ContainerIntegrationTestBase<XxxSystem>` when the tests use PostgreSQL or RabbitMQ (DockerMonitoring, EventConsuming, EventPublishing, Infrastructure, Orchestration), otherwise from `IntegrationTestBase<XxxSystem>` (ApiLoadTesting, ProcessMonitoring, Reporting, SystemMonitoring), so no containers start;
+- an `XxxSystem` deriving from `ContainerSystem` or `VhostIsolatedSystem`, or from `System` when no containers are needed, that builds a host with the slice's `AddXxx()` and exposes the slice's public class, for example `System.EventConsuming.Consumer`;
 - `XxxAssertions`: `JoanComasFdz.AssertingThat` extensions;
 - static query classes (`XxxProgressQueries`) with the pure conditions tests wait on.
 

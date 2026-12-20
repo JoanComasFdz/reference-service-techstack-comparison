@@ -14,6 +14,6 @@ namespace PerformanceTester.DockerMonitoring.IntegrationTests.Infrastructure;
 /// This follows the same pattern as ProcessMonitoring and EventConsuming slices.
 /// </remarks>
 public abstract class IntegrationTest(ITestOutputHelper output)
-    : IntegrationTestBase<DockerMonitoringSystem>(output)
+    : ContainerIntegrationTestBase<DockerMonitoringSystem>(output)
 {
 }
