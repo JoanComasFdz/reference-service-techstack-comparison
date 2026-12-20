@@ -61,7 +61,8 @@ public sealed class AppConfigurationTests
         IReadOnlyList<string> expected = [$"RabbitMQ host '{host}' is not a valid host name or address"];
 
         var configuration = AppConfiguration.Parse(values);
-        Assert.Equal(expected, configuration.FailureError);
+        var errors = Results.ErrorOf(configuration);
+        Assert.Equal(expected, errors);
     }
 
     [Fact]
@@ -71,7 +72,8 @@ public sealed class AppConfigurationTests
         IReadOnlyList<string> expected = ["Port must be a number (got: 'abc')"];
 
         var configuration = AppConfiguration.Parse(values);
-        Assert.Equal(expected, configuration.FailureError);
+        var errors = Results.ErrorOf(configuration);
+        Assert.Equal(expected, errors);
     }
 
     [Fact]
@@ -81,7 +83,8 @@ public sealed class AppConfigurationTests
         IReadOnlyList<string> expected = ["Port must be a number (got: '56 72x')"];
 
         var configuration = AppConfiguration.Parse(values);
-        Assert.Equal(expected, configuration.FailureError);
+        var errors = Results.ErrorOf(configuration);
+        Assert.Equal(expected, errors);
     }
 
     [Fact]
@@ -91,7 +94,8 @@ public sealed class AppConfigurationTests
         IReadOnlyList<string> expected = ["RabbitMQ container name cannot be empty"];
 
         var configuration = AppConfiguration.Parse(values);
-        Assert.Equal(expected, configuration.FailureError);
+        var errors = Results.ErrorOf(configuration);
+        Assert.Equal(expected, errors);
     }
 
     [Fact]
@@ -113,6 +117,7 @@ public sealed class AppConfigurationTests
         ];
 
         var configuration = AppConfiguration.Parse(values);
-        Assert.Equal(expected, configuration.FailureError);
+        var errors = Results.ErrorOf(configuration);
+        Assert.Equal(expected, errors);
     }
 }

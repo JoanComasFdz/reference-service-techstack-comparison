@@ -4,6 +4,7 @@ using PerformanceTester.EventPublishing.CloudEvents;
 using PerformanceTester.EventPublishing.Metrics;
 using PerformanceTester.EventPublishing.RabbitMq;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Messaging;
 using PerformanceTester.Infrastructure.ValueObjects;
 using RabbitMQ.Client;
 
@@ -27,7 +28,7 @@ public sealed class EventPublisher
     private readonly RabbitMqConnectionString _connectionString;
     private readonly ILogger<EventPublisher> _logger;
     private readonly SemaphoreSlim _connectionLock = new(1, 1);
-    private Option<PublisherConnection> _connection = new Option<PublisherConnection>.None();
+    private Option<ChannelConnection<IConnection, IChannel>> _connection = new Option<ChannelConnection<IConnection, IChannel>>.None();
 
     internal EventPublisher(RabbitMqConnectionString connectionString, ILogger<EventPublisher> logger)
     {
@@ -98,7 +99,7 @@ public sealed class EventPublisher
         try
         {
             var current = _connection;
-            _connection = new Option<PublisherConnection>.None();
+            _connection = new Option<ChannelConnection<IConnection, IChannel>>.None();
             await current.Match(
                 some => CloseAsync(some.Value, cancellationToken),
                 none => LogNotConnected());
@@ -124,8 +125,8 @@ public sealed class EventPublisher
         {
             var connection = await factory.CreateConnectionAsync(cancellationToken);
             var channel = await OpenChannelOrCloseAsync(connection, cancellationToken);
-            var opened = new PublisherConnection(connection, channel);
-            _connection = new Option<PublisherConnection>.Some(opened);
+            var opened = new ChannelConnection<IConnection, IChannel>(connection, channel);
+            _connection = new Option<ChannelConnection<IConnection, IChannel>>.Some(opened);
         }
         catch (Exception ex) when (BrokerErrors.IsExpected(ex))
         {
@@ -232,7 +233,7 @@ public sealed class EventPublisher
         inFlight.Clear();
     }
 
-    private async Task CloseAsync(PublisherConnection open, CancellationToken cancellationToken)
+    private async Task CloseAsync(ChannelConnection<IConnection, IChannel> open, CancellationToken cancellationToken)
     {
         _logger.LogInformation("Disconnecting from RabbitMQ");
         try

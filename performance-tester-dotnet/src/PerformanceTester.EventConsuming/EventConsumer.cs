@@ -6,6 +6,7 @@ using PerformanceTester.EventConsuming.RabbitMq;
 using PerformanceTester.EventConsuming.Tracking;
 using PerformanceTester.EventConsuming.ValueObjects;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Messaging;
 using PerformanceTester.Infrastructure.ValueObjects;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -45,7 +46,7 @@ public sealed class EventConsumer : BackgroundService
     // Replaced whole, never changed in place: each tracking call adds its samples when it ends.
     private ImmutableList<EventThroughputSample> _samples = [];
 
-    private Option<ConsumerConnection> _connection = new Option<ConsumerConnection>.None();
+    private Option<ChannelConnection<IConnection, IChannel>> _connection = new Option<ChannelConnection<IConnection, IChannel>>.None();
 
     internal EventConsumer(RabbitMqConnectionString connectionString, QueueName queueName, ILogger<EventConsumer> logger)
     {
@@ -251,12 +252,12 @@ public sealed class EventConsumer : BackgroundService
         var factory = new ConnectionFactory { Uri = _connectionString.ToUri() };
         var connection = await factory.CreateConnectionAsync(cancellationToken);
         var channel = await SubscribeOrCloseAsync(connection, cancellationToken);
-        var opened = new ConsumerConnection(connection, channel);
-        _connection = new Option<ConsumerConnection>.Some(opened);
+        var opened = new ChannelConnection<IConnection, IChannel>(connection, channel);
+        _connection = new Option<ChannelConnection<IConnection, IChannel>>.Some(opened);
         _logger.LogInformation(
             "✓ Consuming queue '{Queue}', bound to '{Exchange}' with routing key '{RoutingKey}'",
             _queueName,
-            Subscription.Exchange,
+            ReferenceServiceExchange.Name,
             Subscription.RoutingKey);
     }
 
@@ -281,7 +282,7 @@ public sealed class EventConsumer : BackgroundService
     {
         var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
         await channel.ExchangeDeclareAsync(
-            exchange: Subscription.Exchange,
+            exchange: ReferenceServiceExchange.Name,
             type: ExchangeType.Topic,
             durable: true,
             autoDelete: false,
@@ -296,7 +297,7 @@ public sealed class EventConsumer : BackgroundService
             cancellationToken: cancellationToken);
         await channel.QueueBindAsync(
             queue: _queueName.Value,
-            exchange: Subscription.Exchange,
+            exchange: ReferenceServiceExchange.Name,
             routingKey: Subscription.RoutingKey,
             arguments: null,
             cancellationToken: cancellationToken);
@@ -318,13 +319,13 @@ public sealed class EventConsumer : BackgroundService
     private async Task DisconnectAsync()
     {
         var current = _connection;
-        _connection = new Option<ConsumerConnection>.None();
+        _connection = new Option<ChannelConnection<IConnection, IChannel>>.None();
         await current.Match(
             some => CloseAsync(some.Value),
             none => Task.CompletedTask);
     }
 
-    private async Task CloseAsync(ConsumerConnection open)
+    private async Task CloseAsync(ChannelConnection<IConnection, IChannel> open)
     {
         _logger.LogInformation("EventConsumer disconnecting from RabbitMQ...");
         try

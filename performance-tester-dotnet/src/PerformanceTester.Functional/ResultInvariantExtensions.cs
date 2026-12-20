@@ -17,7 +17,5 @@ public static class ResultInvariantExtensions
     /// </remarks>
     /// <exception cref="InvalidOperationException">When <paramref name="result"/> is a failure.</exception>
     public static T OrThrow<T, E>(this Result<T, E> result) =>
-        result.Match(
-            success => success.Value,
-            failure => throw new InvalidOperationException($"Broken invariant: {failure.Error}"));
+        result.ValueOr(error => throw new InvalidOperationException($"Broken invariant: {error}"));
 }

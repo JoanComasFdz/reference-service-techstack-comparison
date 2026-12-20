@@ -1,3 +1,4 @@
+using PerformanceTester.Infrastructure.Messaging;
 using RabbitMQ.Client;
 
 namespace PerformanceTester.EventPublishing.RabbitMq;
@@ -8,7 +9,7 @@ namespace PerformanceTester.EventPublishing.RabbitMq;
 internal static class Exchange
 {
     /// <summary>The exchange name.</summary>
-    public const string Name = "referenceservice.comparison";
+    public const string Name = ReferenceServiceExchange.Name;
 
     /// <summary>The routing key of every published event.</summary>
     public const string RoutingKey = "instrument.status.changed";

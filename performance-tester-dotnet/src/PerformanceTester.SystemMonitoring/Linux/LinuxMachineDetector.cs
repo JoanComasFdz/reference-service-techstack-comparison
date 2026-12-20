@@ -54,7 +54,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
         var onWsl2 = WslKernel.IsWsl2(_wslVersion);
         var ramInfo = await RamAsync(onWsl2, fromProc);
         var disks = await DisksAsync(onWsl2);
-        var release = distroName.Match(some => some.Value, none => kernelVersion);
+        var release = distroName.ValueOr(kernelVersion);
         var wsl = _wslVersion.Match<string?>(some => some.Value, none => null);
         var undetectedCpu = Undetected.Cpu(logicalProcessors);
         var cpuInfo = OrUndetected(cpu, "CPU", undetectedCpu);
@@ -82,9 +82,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
         var fromHost = from output in query
                        from ram in PhysicalMemory.Parse(output)
                        select ram;
-        return fromHost.Match(
-            success => success.Value,
-            failure => RamFromProc(failure.Error, fromProc));
+        return fromHost.ValueOr(error => RamFromProc(error, fromProc));
     }
 
     private MachineRam RamFromProc(string hostFailure, Result<MachineRam, string> fromProc)
@@ -145,9 +143,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
     }
 
     private T OrUndetected<T>(Result<T, string> detected, string part, T undetected) =>
-        detected.Match(
-            success => success.Value,
-            failure => LogUndetected(part, failure.Error, undetected));
+        detected.ValueOr(error => LogUndetected(part, error, undetected));
 
     private T LogUndetected<T>(string part, string reason, T undetected)
     {

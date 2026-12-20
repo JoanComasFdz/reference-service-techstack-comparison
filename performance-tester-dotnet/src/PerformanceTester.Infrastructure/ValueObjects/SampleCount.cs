@@ -1,10 +1,9 @@
 using PerformanceTester.Functional;
-using PerformanceTester.Infrastructure.ValueObjects;
 
-namespace PerformanceTester.DockerMonitoring.ValueObjects;
+namespace PerformanceTester.Infrastructure.ValueObjects;
 
 /// <summary>
-/// How many metric samples have been collected for a container. Never negative.
+/// How many samples a monitor has collected (process, system or container). Never negative.
 /// </summary>
 public sealed record SampleCount : NonNegativeInt
 {

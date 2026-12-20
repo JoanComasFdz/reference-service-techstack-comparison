@@ -2,8 +2,10 @@ using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
+using PerformanceTester.Infrastructure.Messaging;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.Run;
+using PerformanceTester.Orchestration.ValueObjects;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.SystemMonitoring;
@@ -16,7 +18,6 @@ namespace PerformanceTester.Orchestration.Results;
 /// </summary>
 internal static class TestReportContent
 {
-    private const string Exchange = "referenceservice.comparison";
     private const int ShortContainerIdLength = 12;
 
     /// <summary>
@@ -61,20 +62,6 @@ internal static class TestReportContent
     }
 
     /// <summary>
-    /// <paramref name="duration"/> in the largest unit that divides it exactly: <c>2m</c>, <c>90s</c>, <c>1h</c>.
-    /// </summary>
-    public static string DurationText(TimeSpan duration)
-    {
-        var seconds = (long)duration.TotalSeconds;
-        return seconds switch
-        {
-            > 0 when seconds % 3600 == 0 => $"{seconds / 3600}h",
-            > 0 when seconds % 60 == 0 => $"{seconds / 60}m",
-            _ => $"{seconds}s",
-        };
-    }
-
-    /// <summary>
     /// The share of <paramref name="part"/> in <paramref name="total"/>, in percent; zero when there is no total.
     /// </summary>
     public static double Percentage(int part, int total) => total > 0 ? part * 100.0 / total : 0;
@@ -114,13 +101,13 @@ internal static class TestReportContent
 
     private static Reporting.TestConfiguration ConfigurationOf(TestConfiguration config)
     {
-        var apiDuration = DurationText(config.ApiDuration.Value);
+        var apiDuration = DurationText.Format(config.ApiDuration.Value);
         return new Reporting.TestConfiguration
         {
             NumEvents = config.EventCount.Value,
             ApiDuration = apiDuration,
             ApiConcurrentWorkers = config.ApiWorkers.Value,
-            RabbitmqExchange = Exchange,
+            RabbitmqExchange = ReferenceServiceExchange.Name,
             ConsumerQueue = EventConsumer.DefaultQueueName,
             ApiEndpoint = config.ApiUrl.Value,
             WriteApiEndpoint = config.WriteApiUrl.Value,

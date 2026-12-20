@@ -1,5 +1,6 @@
 using Dunet;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.SystemMonitoring.Reading;
 using PerformanceTester.SystemMonitoring.ValueObjects;
 

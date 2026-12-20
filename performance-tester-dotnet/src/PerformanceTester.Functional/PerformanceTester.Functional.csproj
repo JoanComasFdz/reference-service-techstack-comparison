@@ -12,4 +12,8 @@
     </PackageReference>
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="PerformanceTester.Functional.Tests" />
+  </ItemGroup>
+
 </Project>

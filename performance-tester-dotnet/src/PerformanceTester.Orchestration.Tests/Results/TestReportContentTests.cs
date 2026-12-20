@@ -105,20 +105,6 @@ public sealed class TestReportContentTests
     }
 
     [Theory]
-    [InlineData(30, "30s")]
-    [InlineData(90, "90s")]
-    [InlineData(120, "2m")]
-    [InlineData(5400, "90m")]
-    [InlineData(3600, "1h")]
-    [InlineData(0, "0s")]
-    public void DurationText_ShouldUseTheLargestUnitThatDividesIt(int seconds, string expected)
-    {
-        var duration = TimeSpan.FromSeconds(seconds);
-        var text = TestReportContent.DurationText(duration);
-        Assert.Equal(expected, text);
-    }
-
-    [Theory]
     [InlineData(1, 4, 25.0)]
     [InlineData(0, 0, 0.0)]
     public void Percentage_ShouldBeZeroWithoutATotal(int part, int total, double expected)

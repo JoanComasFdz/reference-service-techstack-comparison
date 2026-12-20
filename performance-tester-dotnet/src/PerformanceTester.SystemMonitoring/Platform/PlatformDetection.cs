@@ -41,7 +41,7 @@ internal static class PlatformDetection
         if (OperatingSystem.IsWindows())
         {
             // Without a working PowerShell, the queries fail at the first sample, with the reason.
-            var powerShell = FindPowerShell(commands).Match(found => found.Value, none => "powershell.exe");
+            var powerShell = FindPowerShell(commands).ValueOr("powershell.exe");
             return new SystemSource.WindowsHost(powerShell);
         }
 

@@ -50,7 +50,7 @@ internal static class PhysicalDisks
 
     private static string Named(JsonElement element, string property, IReadOnlyDictionary<string, string> names)
     {
-        var text = PowerShellJson.Text(element, property).Match(some => some.Value, none => string.Empty);
+        var text = PowerShellJson.Text(element, property).ValueOr(string.Empty);
         return names.GetValueOrDefault(text, text);
     }
 

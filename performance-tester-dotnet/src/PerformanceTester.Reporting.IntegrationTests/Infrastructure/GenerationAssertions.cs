@@ -1,6 +1,7 @@
 using JoanComasFdz.AssertingThat;
 using PerformanceTester.Functional;
 using PerformanceTester.Reporting.ValueObjects;
+using Xunit.Sdk;
 
 namespace PerformanceTester.Reporting.IntegrationTests.Infrastructure;
 
@@ -18,8 +19,7 @@ public static class GenerationAssertions
         string directory)
     {
         var written = await assertingThat.InstanceToAssert;
-        var failureReason = written.IsFailure ? written.FailureError : string.Empty;
-        Assert.True(written.IsSuccess, $"Expected the report files to be written, but: {failureReason}");
+        written.ValueOr(reason => throw new XunitException($"Expected the report files to be written, but: {reason}"));
         return new ReportFiles(directory);
     }
 
@@ -30,9 +30,8 @@ public static class GenerationAssertions
         this AssertingThat<Task<Result<FilePath, string>>> assertingThat)
     {
         var drawn = await assertingThat.InstanceToAssert;
-        var failureReason = drawn.IsFailure ? drawn.FailureError : string.Empty;
-        Assert.True(drawn.IsSuccess, $"Expected the chart to be drawn, but: {failureReason}");
-        var path = drawn.SuccessValue.Value;
+        var file = drawn.ValueOr(reason => throw new XunitException($"Expected the chart to be drawn, but: {reason}"));
+        var path = file.Value;
         Assert.True(File.Exists(path), $"Chart PNG file should exist: {path}");
         return new ChartPng(path);
     }
@@ -44,9 +43,8 @@ public static class GenerationAssertions
         this AssertingThat<Task<Result<FilePath, string>>> assertingThat)
     {
         var written = await assertingThat.InstanceToAssert;
-        var failureReason = written.IsFailure ? written.FailureError : string.Empty;
-        Assert.True(written.IsSuccess, $"Expected the comparison to be written, but: {failureReason}");
-        var path = written.SuccessValue.Value;
+        var file = written.ValueOr(reason => throw new XunitException($"Expected the comparison to be written, but: {reason}"));
+        var path = file.Value;
         Assert.True(File.Exists(path), $"Comparison report file should exist: {path}");
         var markdown = await File.ReadAllTextAsync(path);
         return new ComparisonMarkdown(markdown);
@@ -60,10 +58,9 @@ public static class GenerationAssertions
         int expectedCount)
     {
         var loaded = await assertingThat.InstanceToAssert;
-        var failureReason = loaded.IsFailure ? loaded.FailureError : string.Empty;
-        Assert.True(loaded.IsSuccess, $"Expected the reports to load, but: {failureReason}");
-        Assert.Equal(expectedCount, loaded.SuccessValue.Count);
-        return loaded.SuccessValue;
+        var reports = loaded.ValueOr(reason => throw new XunitException($"Expected the reports to load, but: {reason}"));
+        Assert.Equal(expectedCount, reports.Count);
+        return reports;
     }
 
     /// <summary>

@@ -157,7 +157,7 @@ public sealed class SystemMonitor : BackgroundService
     private async Task<Observation> ReadAfterTickAsync(PeriodicTimer timer, PowerShellSession powerShell, CancellationToken stoppingToken)
     {
         var ticked = await timer.WaitForNextTickAsync(stoppingToken).AsTask().AwaitAsOptionAsync();
-        return ticked.Match(some => some.Value, none => false)
+        return ticked.ValueOr(false)
             ? await ReadAsync(powerShell, stoppingToken)
             : new Observation.Cancelled();
     }
@@ -184,9 +184,7 @@ public sealed class SystemMonitor : BackgroundService
                    from counters in ProcStat.Parse(statText)
                    from memory in ProcMeminfo.Parse(meminfoText)
                    select ToRead(at, counters, memory);
-        return read.Match(
-            success => success.Value,
-            failure => Unreadable(failure.Error));
+        return read.ValueOr(Unreadable);
     }
 
     private static Observation ToRead(DateTimeOffset at, CpuCounters counters, MemoryUsage memory)
@@ -218,9 +216,7 @@ public sealed class SystemMonitor : BackgroundService
         var read = from line in answer
                    from sample in WindowsQueries.ParseSample(line)
                    select ToRead(at, sample.Load, sample.Memory);
-        return read.Match(
-            success => success.Value,
-            failure => Unreadable(failure.Error));
+        return read.ValueOr(Unreadable);
     }
 
     private static Observation ToRead(DateTimeOffset at, double load, MemoryUsage memory)

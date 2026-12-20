@@ -46,7 +46,8 @@ public sealed class TestOptionsTests
         IReadOnlyList<string> expected = ["Port must be between 1 and 65535 (got: 70000)"];
 
         var request = TestOptions.Parse(Configuration, typed);
-        Assert.Equal(expected, request.FailureError);
+        var errors = Results.ErrorOf(request);
+        Assert.Equal(expected, errors);
     }
 
     [Fact]
@@ -57,7 +58,8 @@ public sealed class TestOptionsTests
         IReadOnlyList<string> expected = ["--database is required: the PostgreSQL database of the service under test (for example go_db)"];
 
         var request = TestOptions.Parse(Configuration, typed);
-        Assert.Equal(expected, request.FailureError);
+        var errors = Results.ErrorOf(request);
+        Assert.Equal(expected, errors);
     }
 
     [Fact]
@@ -72,7 +74,8 @@ public sealed class TestOptionsTests
         ];
 
         var request = TestOptions.Parse(Configuration, typed);
-        Assert.Equal(expected, request.FailureError);
+        var errors = Results.ErrorOf(request);
+        Assert.Equal(expected, errors);
     }
 
     [Fact]
@@ -104,7 +107,8 @@ public sealed class TestOptionsTests
         ];
 
         var request = TestOptions.Parse(Configuration, typed);
-        Assert.Equal(expected, request.FailureError);
+        var errors = Results.ErrorOf(request);
+        Assert.Equal(expected, errors);
     }
 
     [Fact]
@@ -121,7 +125,8 @@ public sealed class TestOptionsTests
         ];
 
         var request = TestOptions.Parse(invalid, typed);
-        Assert.Equal(expected, request.FailureError);
+        var errors = Results.ErrorOf(request);
+        Assert.Equal(expected, errors);
     }
 
     [Fact]
@@ -131,7 +136,8 @@ public sealed class TestOptionsTests
         IReadOnlyList<string> expected = ["Invalid API duration: '0s' is too short"];
 
         var request = TestOptions.Parse(Configuration, typed);
-        Assert.Equal(expected, request.FailureError);
+        var errors = Results.ErrorOf(request);
+        Assert.Equal(expected, errors);
     }
 
     [Fact]
@@ -141,7 +147,8 @@ public sealed class TestOptionsTests
         IReadOnlyList<string> expected = ["Invalid API duration: '999999999h' is too long"];
 
         var request = TestOptions.Parse(Configuration, typed);
-        Assert.Equal(expected, request.FailureError);
+        var errors = Results.ErrorOf(request);
+        Assert.Equal(expected, errors);
     }
 
     [Theory]
@@ -160,7 +167,8 @@ public sealed class TestOptionsTests
         IReadOnlyList<string> expected = [reason];
 
         var request = TestOptions.Parse(Configuration, typed);
-        Assert.Equal(expected, request.FailureError);
+        var errors = Results.ErrorOf(request);
+        Assert.Equal(expected, errors);
     }
 
     [Fact]

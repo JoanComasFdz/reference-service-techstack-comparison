@@ -75,6 +75,6 @@ The loop is a state machine. `Starting` reads the system at once, for the CPU ba
 | `Linux/` | `LinuxMachineDetector` (shell); `ProcCpuinfo`, `OsRelease`, `Lsblk`, `TextLines` (pure: what the files and `lsblk` say). |
 | `Windows/` | `WindowsMachineDetector` (shell); `PhysicalDisks`, `PhysicalMemory`, `PowerShellJson`, `PowerShell`, `WmiHardware` (pure: the PowerShell queries and what their JSON says; what WMI says); `PhysicalDisk`, `MemoryModule`, `WmiProcessor`, `WmiMemoryModule`, `WmiDiskDrive` (data). `System.Management` (WMI) is only referenced when the project is built on Windows. |
 | `Hardware/` | `DiskSize`, `DiskType`, `MemoryType`, `Undetected` (pure: which disks are listed and how, the disk and memory types, an undetected part). |
-| `ValueObjects/` | `SampleCount`, `SamplingInterval`, `MemoryPercent`. `CpuCount`, `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`. |
+| `ValueObjects/` | `MemoryPercent`. `SampleCount`, `SamplingInterval`, `CpuCount`, `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`. |
 
 The pure code is unit-tested in `PerformanceTester.SystemMonitoring.Tests`. Integration tests (`PerformanceTester.SystemMonitoring.IntegrationTests`) read the real system, detect the machine they run on, and run `PowerShellSession` against `pwsh` when it is installed.

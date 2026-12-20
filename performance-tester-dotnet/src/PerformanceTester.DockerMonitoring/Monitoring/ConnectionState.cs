@@ -1,5 +1,6 @@
 using Dunet;
 using PerformanceTester.DockerMonitoring.ValueObjects;
+using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.DockerMonitoring.Monitoring;
 

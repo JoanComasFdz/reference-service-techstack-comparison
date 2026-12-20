@@ -40,12 +40,4 @@ public partial record Option<T>
     /// <summary>Represents the absence of a value.</summary>
     partial record None;
 
-    /// <summary>Returns true if this option contains a value.</summary>
-    public bool IsSome => this is Some;
-
-    /// <summary>Returns true if this option contains no value.</summary>
-    public bool IsNone => this is None;
-
-    /// <summary>Gets the value. Throws <see cref="InvalidCastException"/> if this is None.</summary>
-    public T SomeValue => ((Some)this).Value;
 }

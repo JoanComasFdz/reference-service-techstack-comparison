@@ -1,4 +1,5 @@
 using Dunet;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.SystemMonitoring.ValueObjects;
 
 namespace PerformanceTester.SystemMonitoring;
