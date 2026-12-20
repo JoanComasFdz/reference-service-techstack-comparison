@@ -6,8 +6,7 @@ using Line = PerformanceTester.Reporting.ValueObjects.Line;
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
-/// The Markdown comparison of several runs, in the format of the original Python tester's
-/// <c>compare_test_results.py</c>: the machine and the runs, then the tables ranking them (the write API's only when a run has a write test) with medals, then the
+/// The Markdown comparison of several runs: the machine and the runs, then the tables ranking them (the write API's only when a run has a write test) with medals, then the
 /// highlights. Nothing is written here.
 /// </summary>
 internal static class ComparisonMarkdown

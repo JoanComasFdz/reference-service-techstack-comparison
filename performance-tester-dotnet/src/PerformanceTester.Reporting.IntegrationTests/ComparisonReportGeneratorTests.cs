@@ -407,7 +407,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_ShouldShowDotNetVersionNotPythonVersion()
+    public async Task GenerateComparisonReport_ShouldShowTheDotNetVersion()
     {
         // Arrange
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");

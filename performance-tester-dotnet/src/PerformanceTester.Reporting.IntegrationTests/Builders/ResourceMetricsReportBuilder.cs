@@ -111,7 +111,7 @@ internal class ResourceMetricsReportBuilder
 
     private IReadOnlyList<ContainerResourceSample> BuildPhaseBasedVariation()
     {
-        // Determine sampling interval based on resource type (matches Python behavior)
+        // Determine sampling interval based on resource type
         var samplingIntervalMs = (_resourceType == "service" || _resourceType == "system") ? 500 : 3000;
         var samplingIntervalSec = samplingIntervalMs / 1000.0;
 

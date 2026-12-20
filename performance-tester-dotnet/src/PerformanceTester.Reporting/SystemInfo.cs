@@ -1,8 +1,8 @@
 namespace PerformanceTester.Reporting;
 
 /// <summary>
-/// The machine a test ran on, as SystemMonitoring's <c>IMachineDetector</c> detected it: written to the report's main file
-/// (as the Python tester's <c>system_info.py</c> wrote it) and to the comparison's "Test Environment".
+/// The machine a test ran on, as SystemMonitoring's <c>IMachineDetector</c> detected it: written to the report and to
+/// the comparison's "Test Environment".
 /// </summary>
 /// <remarks>
 /// Its optional values are <c>null</c>, not <c>Option</c>: this record is the report file's JSON, where a null is left

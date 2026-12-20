@@ -7,7 +7,7 @@ namespace PerformanceTester.Reporting.Files;
 
 /// <summary>
 /// A test's report file, <c>test-report-{timestamp}-{service}.json</c>: the whole <see cref="TestReport"/>, samples
-/// included, as one snake_case JSON, with values rounded as the original Python tester rounded them. Nothing in it is
+/// included, as one snake_case JSON, with values rounded half to even. Nothing in it is
 /// computed: the comparison and the chart summarise the samples themselves. Reports written before this format, as a
 /// main file and seven supplementary files, are read by <see cref="LegacyReportFiles"/>.
 /// </summary>

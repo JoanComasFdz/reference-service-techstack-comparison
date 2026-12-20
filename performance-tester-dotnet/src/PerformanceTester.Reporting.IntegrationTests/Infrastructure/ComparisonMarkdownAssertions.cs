@@ -156,14 +156,12 @@ public static class ComparisonMarkdownAssertions
     }
 
     /// <summary>
-    /// Asserts that the environment names the .NET version the tester ran on, not the Python version of the tester it
-    /// replaced.
+    /// Asserts that the environment names the .NET version the tester ran on.
     /// </summary>
     public static AssertingThat<ComparisonMarkdown> ShowsTheDotNetVersion(
         this AssertingThat<ComparisonMarkdown> assertingThat)
     {
         var markdown = assertingThat.InstanceToAssert.Markdown;
-        Assert.DoesNotContain("Python Version", markdown);
         Assert.Contains("**.NET Version:**", markdown);
         return assertingThat;
     }

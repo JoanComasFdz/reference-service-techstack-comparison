@@ -1,7 +1,7 @@
 namespace PerformanceTester.SystemMonitoring.Hardware;
 
 /// <summary>
-/// Which disks the report lists, by size, and how it writes their size. The rules of the original Python tester.
+/// Which disks the report lists, by size, and how it writes their size.
 /// </summary>
 internal static class DiskSize
 {
@@ -18,7 +18,7 @@ internal static class DiskSize
     /// culture.
     /// </summary>
     /// <remarks>
-    /// "T" is 1000 GiB, as in the Python tester, so a 2 TB disk (1863 GiB) is "1.9T".
+    /// "T" is 1000 GiB, so a 2 TB disk (1863 GiB) is "1.9T".
     /// </remarks>
     public static string Format(long bytes)
     {

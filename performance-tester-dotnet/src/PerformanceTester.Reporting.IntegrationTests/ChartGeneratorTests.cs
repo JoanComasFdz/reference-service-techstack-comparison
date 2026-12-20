@@ -10,7 +10,6 @@ namespace PerformanceTester.Reporting.IntegrationTests;
 
 /// <summary>
 /// Integration tests for IChartGenerator (PNG chart generation with ScottPlot).
-/// Tests verify chart generation matches Python matplotlib output.
 /// </summary>
 public sealed class ChartGeneratorTests : IntegrationTest
 {

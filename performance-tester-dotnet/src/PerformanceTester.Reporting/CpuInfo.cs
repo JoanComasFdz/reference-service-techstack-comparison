@@ -11,7 +11,7 @@ public sealed record CpuInfo
     public required string Model { get; init; }
 
     /// <summary>
-    /// The logical processors (threads) the runtime sees, as Python's <c>os.cpu_count()</c>.
+    /// The logical processors (threads) the runtime sees.
     /// </summary>
     public required int LogicalProcessors { get; init; }
 

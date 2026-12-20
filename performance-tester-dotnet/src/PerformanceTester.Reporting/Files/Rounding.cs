@@ -1,7 +1,7 @@
 namespace PerformanceTester.Reporting.Files;
 
 /// <summary>
-/// A report rounded as the original Python tester rounded it (half to even): seconds to 3 decimals, rates, CPU and
+/// A report rounded half to even: seconds to 3 decimals, rates, CPU and
 /// memory to 2, percentages of requests to 1. Built with <c>with</c>, so every field the rounding doesn't touch is
 /// kept: the warmup and an API test's abort are written as they were measured.
 /// </summary>

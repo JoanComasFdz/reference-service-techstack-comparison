@@ -127,7 +127,7 @@ public static class ReportFilesAssertions
 
     /// <summary>
     /// Asserts that the events throughput samples are timestamped in ISO 8601 with microseconds and no time zone
-    /// (<c>2025-11-13T14:25:30.100000</c>), as the Python tester wrote them.
+    /// (<c>2025-11-13T14:25:30.100000</c>).
     /// </summary>
     public static async Task StampSamplesInIso8601(
         this AssertingThat<ReportFiles> assertingThat)

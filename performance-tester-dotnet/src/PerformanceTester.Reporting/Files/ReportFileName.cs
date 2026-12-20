@@ -4,7 +4,6 @@ namespace PerformanceTester.Reporting.Files;
 
 /// <summary>
 /// Utility for sanitizing process names for use in filenames.
-/// Implements 5-step algorithm matching Python implementation.
 /// </summary>
 internal static class ReportFileName
 {

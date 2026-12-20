@@ -348,8 +348,8 @@
 </div>
 <h3>Rounding and dates</h3>
 <p>
-  Rates, CPU and memory are rounded to 2 decimals, times to 3, request percentages to 1, half to even, as Python's
-  <code>round</code>: 50.625 becomes 50.62. Dates are written with the invariant culture, not the machine's: in a culture whose time separator is a dot,
+  Rates, CPU and memory are rounded to 2 decimals, times to 3, request percentages to 1, half to even:
+  50.625 becomes 50.62. Dates are written with the invariant culture, not the machine's: in a culture whose time separator is a dot,
   such as Finnish, the machine would write <code>09.05.07</code>; the report writes <code>09:05:07</code>. Dates are UTC, without a time zone.
 </p>
 <div class="panel">
@@ -454,8 +454,8 @@
   The CLI's <code>compare</code> command reads every report in a results folder with <code>TestReportLoader</code>,
   and parses them into a <code>ReportsToCompare</code>, which can't be empty: a folder without reports is told apart
   there, once, and the CLI warns that there is nothing to compare. Then it asks <code>ComparisonReportGenerator</code> to write their Markdown comparison next to them, as
-  <code>test-report-{latest run's date}-summary.md</code>. It has the format of the original Python tester's
-  <code>compare_test_results.py</code>: the machine and the runs (not ranked), the tables that rank the runs with medals, and the highlights. A run whose
+  <code>test-report-{latest run's date}-summary.md</code>. It has
+  the machine and the runs (not ranked), the tables that rank the runs with medals, and the highlights. A run whose
   API test was aborted is flagged, and gets no medal and no highlight.
 </p>
 <p>

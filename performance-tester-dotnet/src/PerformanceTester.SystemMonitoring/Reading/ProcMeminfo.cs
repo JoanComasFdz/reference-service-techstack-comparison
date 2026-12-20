@@ -13,7 +13,7 @@ internal static class ProcMeminfo
     private const double KilobytesPerGigabyte = 1024.0 * 1024.0;
 
     /// <summary>
-    /// The usage from <c>MemTotal</c> and <c>MemAvailable</c> (as Python's psutil computes it), or <c>MemFree</c> on
+    /// The usage from <c>MemTotal</c> and <c>MemAvailable</c>, or <c>MemFree</c> on
     /// kernels without <c>MemAvailable</c>. Fails when <c>MemTotal</c> is missing or zero.
     /// </summary>
     public static Result<MemoryUsage, string> Parse(string text)
