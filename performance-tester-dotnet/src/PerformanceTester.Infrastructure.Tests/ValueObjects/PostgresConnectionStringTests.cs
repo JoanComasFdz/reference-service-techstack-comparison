@@ -1,3 +1,4 @@
+using Npgsql;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 
@@ -34,5 +35,23 @@ public sealed class PostgresConnectionStringTests
         var connectionString = PostgresConnectionString.Parse(Server).OrThrow();
         var shown = $"{connectionString}";
         Assert.Equal("Host=localhost;Port=5432;Username=admin;Password=***", shown);
+    }
+
+    [Fact]
+    public void From_ShouldKeepSeparatorsInsideTheValues()
+    {
+        const string password = "p;ss=word;Host=evil";
+        var host = HostName.Parse("db").OrThrow();
+        var port = Port.Parse(6543).OrThrow();
+        var database = DatabaseName.Parse("metrics").OrThrow();
+        var user = Username.Parse("admin").OrThrow();
+        var secret = Password.Parse(password).OrThrow();
+
+        var connectionString = PostgresConnectionString.From(host, port, database, user, secret);
+        var parsed = new NpgsqlConnectionStringBuilder(connectionString.Value);
+        Assert.Equal(password, parsed.Password);
+        Assert.Equal("db", parsed.Host);
+        Assert.Equal(6543, parsed.Port);
+        Assert.Equal("metrics", parsed.Database);
     }
 }

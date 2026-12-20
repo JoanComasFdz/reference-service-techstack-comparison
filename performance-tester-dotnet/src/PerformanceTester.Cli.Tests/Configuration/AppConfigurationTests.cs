@@ -1,3 +1,4 @@
+using Npgsql;
 using PerformanceTester.Cli.Configuration;
 using PerformanceTester.Functional;
 
@@ -11,8 +12,8 @@ public sealed class AppConfigurationTests
         var values = new Dictionary<string, string>();
 
         var configuration = AppConfiguration.Parse(values).OrThrow();
-        Assert.Equal("Host=localhost;Port=5432;Database=postgres;Username=admin;Password=admin", configuration.PostgresConnectionString);
-        Assert.Equal("amqp://admin:admin@localhost:5672", configuration.RabbitMqConnectionString);
+        Assert.Equal("Host=localhost;Port=5432;Database=postgres;Username=admin;Password=admin", configuration.PostgresConnectionString.Value);
+        Assert.Equal("amqp://admin:admin@localhost:5672", configuration.RabbitMqConnectionString.Value);
         Assert.Equal("performancetest-rabbitmq", configuration.RabbitMqContainerName.Value);
         Assert.Equal("performancetest-postgres", configuration.PostgresContainerName.Value);
     }
@@ -33,9 +34,34 @@ public sealed class AppConfigurationTests
         };
 
         var configuration = AppConfiguration.Parse(values).OrThrow();
-        Assert.Equal("Host=db;Port=6543;Database=metrics;Username=admin;Password=admin", configuration.PostgresConnectionString);
-        Assert.Equal("amqp://user%40site:p%3Ass%2Fword@broker:5672/test%20vhost", configuration.RabbitMqConnectionString);
+        Assert.Equal("Host=db;Port=6543;Database=metrics;Username=admin;Password=admin", configuration.PostgresConnectionString.Value);
+        Assert.Equal("amqp://user%40site:p%3Ass%2Fword@broker:5672/test%20vhost", configuration.RabbitMqConnectionString.Value);
         Assert.Equal("my-rabbit", configuration.RabbitMqContainerName.Value);
+    }
+
+    [Fact]
+    public void Parse_WhenThePostgresPasswordHoldsSeparators_ShouldKeepThemInThePassword()
+    {
+        const string password = " p;ss=word;Host=evil ";
+        var values = new Dictionary<string, string> { ["POSTGRES_PASSWORD"] = password };
+
+        var configuration = AppConfiguration.Parse(values).OrThrow();
+        var parsed = new NpgsqlConnectionStringBuilder(configuration.PostgresConnectionString.Value);
+        Assert.Equal(password, parsed.Password);
+        Assert.Equal("localhost", parsed.Host);
+    }
+
+    [Theory]
+    [InlineData("evil@broker")]
+    [InlineData("broker/vhost")]
+    [InlineData("broker:1234")]
+    public void Parse_WhenTheRabbitMqHostIsNotJustAHost_ShouldFail(string host)
+    {
+        var values = new Dictionary<string, string> { ["RABBITMQ_HOST"] = host };
+        IReadOnlyList<string> expected = [$"RabbitMQ host '{host}' is not a valid host name or address"];
+
+        var configuration = AppConfiguration.Parse(values);
+        Assert.Equal(expected, configuration.FailureError);
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Logging;
 using PerformanceTester.Reporting;
 using Xunit.Abstractions;
@@ -42,9 +43,11 @@ public sealed class OrchestrationFacade : IDisposable
 
         // Single call registers ALL dependencies (Phases 1-3)
         output?.WriteLine("[ORCH] Registering services (AddOrchestration)...");
+        var postgres = PostgresConnectionString.Parse(postgresConnectionString).OrThrow();
+        var rabbitMq = RabbitMqConnectionString.Parse(rabbitMqConnectionString).OrThrow();
         builder.Services.AddOrchestration(
-            postgresConnectionString: postgresConnectionString,
-            rabbitMqConnectionString: rabbitMqConnectionString,
+            postgresConnectionString: postgres,
+            rabbitMqConnectionString: rabbitMq,
             rabbitMqContainerName: rabbitMqContainerName,
             postgresContainerName: postgresContainerName);
         output?.WriteLine("[ORCH] ✓ Services registered");

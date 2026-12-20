@@ -12,7 +12,7 @@ Consumes the events the service under test publishes after processing each one (
 ## Usage
 
 ```csharp
-builder.Services.AddEventConsuming("amqp://admin:admin@localhost:5672"); // optional 2nd: the queue name (default EventConsumer.DefaultQueueName, "performancetesterdotnet")
+builder.Services.AddEventConsuming(rabbitMqConnectionString); // a RabbitMqConnectionString; optional 2nd: the queue name (default EventConsumer.DefaultQueueName, "performancetesterdotnet")
 var host = builder.Build();
 await host.StartAsync();               // EventConsumer connects and binds its queue before this returns
 

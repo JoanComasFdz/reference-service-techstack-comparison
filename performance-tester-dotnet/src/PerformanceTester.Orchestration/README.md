@@ -12,7 +12,7 @@ Runs a performance test against one service: it composes every other slice into 
 ## Usage
 
 ```csharp
-builder.Services.AddOrchestration(postgresConnectionString, rabbitMqConnectionString, rabbitMqContainerName, postgresContainerName);
+builder.Services.AddOrchestration(postgresConnectionString, rabbitMqConnectionString, rabbitMqContainerName, postgresContainerName); // all value objects
 var host = builder.Build();                       // not started: the run starts it, and stops it in Teardown
 
 var orchestrator = host.Services.GetRequiredService<Orchestrator>();
@@ -52,7 +52,7 @@ Each phase hands its output to the next, and the first failure ends the run with
 | `Warmup/` | Pure: `WarmupBatcher` decides batch by batch when a part of the warmup stops (`WarmupPlan`, `BatchState`, `BatchStep`); `SteadyRate` is the stop rule. The Orchestrator's `InBatchesAsync` is the shell that runs and times the batches. |
 | `Progress/` | `RunProgress` (pure: the slices' progress into the run's, throttled) and `EventProgressStep`. |
 | `Results/` | `TestReportContent` (pure: the run and the samples into the report). |
-| `ValueObjects/` | `DurationText` (`<number><unit>`, unit `s`, `m` or `h`), `InactivityTimeout` (on the base `DurationValue`), `WarmupEventsCount`, `WarmupApiCallsCount`, and `Host`, `Username`, `Password` for the CLI's configuration. The API test's settings are ApiLoadTesting's own `LoadDuration`, `VirtualUsers`, `ConsecutiveFailureLimit` and `TargetUrl`, so the CLI checks them with the load tester's rules before anything runs. |
+| `ValueObjects/` | `DurationText` (`<number><unit>`, unit `s`, `m` or `h`), `InactivityTimeout` (on the base `DurationValue`), `WarmupEventsCount` and `WarmupApiCallsCount`. The API test's settings are ApiLoadTesting's own `LoadDuration`, `VirtualUsers`, `ConsecutiveFailureLimit` and `TargetUrl`, so the CLI checks them with the load tester's rules before anything runs. |
 
 The pure code is unit-tested in `PerformanceTester.Orchestration.Tests`. Integration tests (`PerformanceTester.Orchestration.IntegrationTests`) run whole tests against a configurable fake service, with RabbitMQ and PostgreSQL in Testcontainers.
 

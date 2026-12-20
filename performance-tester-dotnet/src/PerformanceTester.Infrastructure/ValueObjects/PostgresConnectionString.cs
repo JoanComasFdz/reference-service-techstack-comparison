@@ -7,7 +7,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 /// A PostgreSQL connection string to the server, such as <c>Host=localhost;Username=admin;Password=…</c>. Always one
 /// Npgsql accepts. Shows itself with the password masked, so it can be logged.
 /// </summary>
-internal sealed record PostgresConnectionString : NonEmptyString
+public sealed record PostgresConnectionString : NonEmptyString
 {
     private PostgresConnectionString(string value) : base(value) { }
 
@@ -18,6 +18,29 @@ internal sealed record PostgresConnectionString : NonEmptyString
         from nonEmpty in Parse(value, "PostgreSQL connection string", v => new PostgresConnectionString(v))
         from accepted in RequireNpgsqlFormat(nonEmpty)
         select accepted;
+
+    /// <summary>
+    /// The connection string to <paramref name="database"/> on <paramref name="host"/>:<paramref name="port"/> as
+    /// <paramref name="username"/>. Built by Npgsql, which quotes each value, so a <c>;</c> or <c>=</c> in the
+    /// password stays part of the password.
+    /// </summary>
+    public static PostgresConnectionString From(
+        HostName host,
+        Port port,
+        DatabaseName database,
+        Username username,
+        Password password)
+    {
+        var builder = new NpgsqlConnectionStringBuilder
+        {
+            Host = host.Value,
+            Port = port.Value,
+            Database = database.Value,
+            Username = username.Value,
+            Password = password.Value,
+        };
+        return new PostgresConnectionString(builder.ConnectionString);
+    }
 
     /// <summary>The same server, user and options, connected to <paramref name="databaseName"/>.</summary>
     public string ForDatabase(DatabaseName databaseName)

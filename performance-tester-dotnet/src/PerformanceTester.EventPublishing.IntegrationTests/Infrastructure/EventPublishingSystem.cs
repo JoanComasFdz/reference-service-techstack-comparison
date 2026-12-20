@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Logging;
 
 namespace PerformanceTester.EventPublishing.IntegrationTests.Infrastructure;
@@ -59,7 +60,8 @@ public sealed class EventPublishingSystem : IntegrationTesting.VhostIsolatedSyst
             builder.Logging.SetMinimumLevel(LogLevel.Debug);
         }
 
-        builder.Services.AddEventPublishing(connectionString);
+        var rabbitMq = RabbitMqConnectionString.Parse(connectionString).OrThrow();
+        builder.Services.AddEventPublishing(rabbitMq);
         var host = builder.Build();
         _hosts.Add(host);
         return host;

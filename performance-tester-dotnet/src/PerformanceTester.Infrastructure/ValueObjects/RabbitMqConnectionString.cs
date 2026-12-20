@@ -19,6 +19,37 @@ public sealed record RabbitMqConnectionString : NonEmptyString
         from amqp in RequireAmqpUri(nonEmpty)
         select amqp;
 
+    /// <summary>
+    /// The <c>amqp://</c> URI for <paramref name="username"/> on <paramref name="host"/>:<paramref name="port"/> and
+    /// <paramref name="vhost"/> (<c>/</c>, RabbitMQ's default vhost, is left out of the URI). The user name, password
+    /// and vhost are escaped, so any character in them stays theirs. Fails when <paramref name="host"/> isn't a host
+    /// on its own, for example <c>evil@host</c> or <c>host/path</c>, which would change where the URI points.
+    /// </summary>
+    public static Result<RabbitMqConnectionString, string> From(
+        Username username,
+        Password password,
+        HostName host,
+        Port port,
+        string vhost)
+    {
+        var path = vhost is "" or "/" ? string.Empty : "/" + Uri.EscapeDataString(vhost);
+        var user = Uri.EscapeDataString(username.Value);
+        var secret = Uri.EscapeDataString(password.Value);
+        var value = $"amqp://{user}:{secret}@{host.Value}:{port.Value}{path}";
+        var pointsAtHost = Uri.TryCreate(value, UriKind.Absolute, out var uri)
+            && string.Equals(uri.IdnHost, host.Value, StringComparison.OrdinalIgnoreCase)
+            && uri.Port == port.Value;
+        if (!pointsAtHost)
+        {
+            // The value isn't in the message: it holds the password.
+            return new Result<RabbitMqConnectionString, string>.Failure(
+                $"RabbitMQ host '{host.Value}' is not a valid host name or address");
+        }
+
+        var connectionString = new RabbitMqConnectionString(value);
+        return new Result<RabbitMqConnectionString, string>.Success(connectionString);
+    }
+
     /// <summary>The connection string as a URI, for the RabbitMQ client.</summary>
     public Uri ToUri() => new(Value);
 

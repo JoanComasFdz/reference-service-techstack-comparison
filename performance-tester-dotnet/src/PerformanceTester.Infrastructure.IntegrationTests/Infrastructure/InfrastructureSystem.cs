@@ -66,7 +66,9 @@ public sealed class InfrastructureSystem : IntegrationTesting.VhostIsolatedSyste
             builder.Logging.SetMinimumLevel(LogLevel.Debug);
         }
 
-        builder.Services.AddInfrastructure(postgresConnectionString, base.RabbitMQ.ConnectionString, managementPort);
+        var postgres = PostgresConnectionString.Parse(postgresConnectionString).OrThrow();
+        var rabbitMq = RabbitMqConnectionString.Parse(base.RabbitMQ.ConnectionString).OrThrow();
+        builder.Services.AddInfrastructure(postgres, rabbitMq, managementPort);
         var host = builder.Build();
         _hosts.Add(host);
         return host;
