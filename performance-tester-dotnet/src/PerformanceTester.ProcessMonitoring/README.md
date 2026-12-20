@@ -25,7 +25,7 @@ await host.StopAsync();                      // sampling stops
 var metrics = monitor.GetMetrics();          // IReadOnlyCollection<ProcessMetrics>, oldest first
 ```
 
-A second call to `StartMonitoringAsync` is ignored and succeeds. Monitoring also stops when the process exits, or when the process cannot be read at the start (for example, access denied). A read that fails later is logged and skipped.
+A second call to `StartMonitoringAsync` is ignored and succeeds; a call after the host stopped fails at once. Monitoring also stops when the process exits, or when the process cannot be read at the start (for example, access denied). A read that fails later is logged and skipped.
 
 ## Progress
 

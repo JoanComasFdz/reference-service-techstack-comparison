@@ -175,4 +175,24 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
 
         await System.ProcessMonitoring.StopAsync();
     }
+
+    [Fact]
+    public async Task StartMonitoring_AfterTheHostStopped_ShouldFailAtOnce()
+    {
+        // Arrange - the host starts and stops before monitoring is requested
+        var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
+        var samplingInterval = TimeSpan.FromMilliseconds(100);
+        System.CreateProcessMonitoring(samplingInterval);
+        await System.ProcessMonitoring.StartAsync();
+        await System.ProcessMonitoring.StopAsync();
+        var progress = new ProgressRecorder<ProcessMonitorProgress>();
+
+        // Act - no cancellation token: before the fix this waited forever
+        var timeout = TimeSpan.FromSeconds(5);
+        var started = await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report).WaitAsync(timeout);
+
+        // Assert
+        Assert.IsType<Result<Unit, string>.Failure>(started);
+        Asserting.That(System.ProcessMonitoring.Monitor).HasNotCollectedMetrics();
+    }
 }

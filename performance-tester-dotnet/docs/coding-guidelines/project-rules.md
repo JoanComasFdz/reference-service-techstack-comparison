@@ -85,7 +85,7 @@ The baseline says absence is `T?`. This project keeps `Option<T>` from `Performa
 
 - **Don't null-check constructor parameters that DI provides.** The container throws before the constructor runs if a service is missing. This doesn't apply to methods called with values from outside.
 - **Return early.** Guard clauses instead of nested `if`s.
-- **Cancellation is a value.** Wrap each framework wait once, where it is called, so that cancellation comes back as a value (`false`, `None`, a `Cancelled` case) instead of an `OperationCanceledException` the rest of the code has to catch. `await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing)` does this without a try/catch.
+- **Cancellation is a value.** Wrap each framework wait once, where it is called, so that cancellation comes back as a value (`false`, `None`, a `Cancelled` case) instead of an `OperationCanceledException` the rest of the code has to catch. `await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing)` does this without a try/catch; for a `Task<T>` whose cancellation or failure means "no value", `await task.AwaitAsOptionAsync()` (Functional) returns the `Option<T>`.
 - **Catch only what the wrapped API throws for an expected outcome,** once, where the API is called, and turn it into a value: for example `InvalidOperationException` (the process exited) and `Win32Exception` (access denied) when reading a process. Never catch `Exception` to carry on: anything unexpected is a bug and propagates. The one allowed catch-all fails whoever is waiting on the work (a `TaskCompletionSource`) and rethrows.
 
 ## Arguments

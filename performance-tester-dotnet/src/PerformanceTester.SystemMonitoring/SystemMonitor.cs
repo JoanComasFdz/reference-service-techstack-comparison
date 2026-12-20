@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Hosting;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.SystemMonitoring.Platform;
 using PerformanceTester.SystemMonitoring.Reading;
@@ -26,7 +27,7 @@ public sealed class SystemMonitor : BackgroundService
     private readonly SamplingInterval _samplingInterval;
     private readonly ILogger<SystemMonitor> _logger;
     private readonly ConcurrentQueue<SystemMetrics> _metrics = new();
-    private readonly TaskCompletionSource<Action<SystemMonitorProgress>> _request = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly DeferredStart<Action<SystemMonitorProgress>> _start = new();
     private readonly TaskCompletionSource<Result<Unit, string>> _firstSample = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal SystemMonitor(SystemSource source, bool isWsl2, SamplingInterval samplingInterval, ILogger<SystemMonitor> logger)
@@ -48,24 +49,38 @@ public sealed class SystemMonitor : BackgroundService
     /// <summary>
     /// Starts monitoring, and waits until the first sample is collected. A second call is ignored.
     /// </summary>
-    /// <returns>A failure, with the reason, when monitoring stopped before collecting a sample.</returns>
+    /// <returns>
+    /// A failure, with the reason, when monitoring stopped before collecting a sample, or the host stopped before this
+    /// call.
+    /// </returns>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
     public async Task<Result<Unit, string>> StartMonitoringAsync(
         Action<SystemMonitorProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
-        if (!_request.TrySetResult(reportProgress))
+        var outcome = _start.Request(reportProgress, () => ReportRequested(reportProgress));
+        if (outcome == DeferredStartOutcome.AlreadyRequested)
         {
             _logger.LogWarning("StartMonitoringAsync called again, system monitoring is already active");
             return new Result<Unit, string>.Success(Unit.Value);
         }
 
-        var requested = new SystemMonitorProgress.MonitoringRequested();
-        reportProgress(requested);
+        if (outcome == DeferredStartOutcome.HostStopped)
+        {
+            _logger.LogError("StartMonitoringAsync called after the host stopped, the system is not monitored");
+            return new Result<Unit, string>.Failure("System monitoring was requested after the host stopped");
+        }
+
         _logger.LogInformation("System monitoring requested, waiting for the first sample...");
         var started = await _firstSample.Task.WaitAsync(cancellationToken);
         _logger.LogInformation("First system sample collected");
         return started;
+    }
+
+    private static void ReportRequested(Action<SystemMonitorProgress> reportProgress)
+    {
+        var requested = new SystemMonitorProgress.MonitoringRequested();
+        reportProgress(requested);
     }
 
     /// <summary>The samples collected so far, oldest first. Read them after the host has stopped.</summary>
@@ -76,23 +91,10 @@ public sealed class SystemMonitor : BackgroundService
     {
         var source = _source.Describe();
         _logger.LogInformation("SystemMonitor started, waiting for StartMonitoringAsync()... Source: {Source}", source);
-        var request = await WaitForRequestAsync(stoppingToken);
+        var request = await _start.WaitAsync(stoppingToken);
         await request.Match(
             some => MonitorAsync(some.Value, stoppingToken),
             none => LogStoppedBeforeRequest());
-    }
-
-    /// <summary>
-    /// Waits for <see cref="StartMonitoringAsync"/>. <c>None</c> when the host stops first. Cancellation is a value
-    /// here, not an exception.
-    /// </summary>
-    private async Task<Option<Action<SystemMonitorProgress>>> WaitForRequestAsync(CancellationToken stoppingToken)
-    {
-        var waiting = _request.Task.WaitAsync(stoppingToken);
-        await ((Task)waiting).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        return waiting.IsCompletedSuccessfully
-            ? new Option<Action<SystemMonitorProgress>>.Some(waiting.Result)
-            : new Option<Action<SystemMonitorProgress>>.None();
     }
 
     private Task LogStoppedBeforeRequest()
@@ -154,9 +156,8 @@ public sealed class SystemMonitor : BackgroundService
 
     private async Task<Observation> ReadAfterTickAsync(PeriodicTimer timer, PowerShellSession powerShell, CancellationToken stoppingToken)
     {
-        var ticking = timer.WaitForNextTickAsync(stoppingToken).AsTask();
-        await ((Task)ticking).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        return ticking.IsCompletedSuccessfully && ticking.Result
+        var ticked = await timer.WaitForNextTickAsync(stoppingToken).AsTask().AwaitAsOptionAsync();
+        return ticked.Match(some => some.Value, none => false)
             ? await ReadAsync(powerShell, stoppingToken)
             : new Observation.Cancelled();
     }

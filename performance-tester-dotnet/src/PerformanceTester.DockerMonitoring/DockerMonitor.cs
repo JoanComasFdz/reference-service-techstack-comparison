@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.DockerMonitoring.Monitoring;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Hosting;
 using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.DockerMonitoring;
@@ -18,7 +19,7 @@ public sealed class DockerMonitor : BackgroundService
 {
     private readonly IReadOnlyList<ContainerMonitor> _containers;
     private readonly ILogger<DockerMonitor> _logger;
-    private readonly TaskCompletionSource<Action<DockerMonitorProgress>> _request = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly DeferredStart<Action<DockerMonitorProgress>> _start = new();
 
     internal DockerMonitor(IReadOnlyList<ContainerMonitor> containers, ILogger<DockerMonitor> logger)
     {
@@ -38,8 +39,8 @@ public sealed class DockerMonitor : BackgroundService
 
     /// <summary>
     /// Starts monitoring every container and waits until each has its first sample. Fails when a container's
-    /// monitoring ends without one (the container wasn't found, or its stream gave up), naming every such container.
-    /// A second call is ignored and succeeds.
+    /// monitoring ends without one (the container wasn't found, or its stream gave up), naming every such container, and
+    /// when the host stopped before this call. A second call is ignored and succeeds.
     /// </summary>
     /// <param name="reportProgress">Receives what happens while monitoring, for every container.</param>
     /// <param name="cancellationToken">Stops waiting for the first samples; monitoring goes on.</param>
@@ -47,19 +48,19 @@ public sealed class DockerMonitor : BackgroundService
         Action<DockerMonitorProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
-        if (_request.Task.IsCompleted)
+        var outcome = _start.Request(reportProgress, () => ReportRequested(reportProgress));
+        if (outcome == DeferredStartOutcome.AlreadyRequested)
         {
             _logger.LogWarning("StartMonitoringAsync called again, Docker monitoring is already active");
             return new Result<Unit, string>.Success(Unit.Value);
         }
 
-        foreach (var container in _containers)
+        if (outcome == DeferredStartOutcome.HostStopped)
         {
-            var requested = new DockerMonitorProgress.MonitoringRequested(container.ContainerName);
-            reportProgress(requested);
+            _logger.LogError("StartMonitoringAsync called after the host stopped, the containers are not monitored");
+            return new Result<Unit, string>.Failure("Docker monitoring was requested after the host stopped");
         }
 
-        _request.TrySetResult(reportProgress);
         _logger.LogInformation("Docker monitoring requested, waiting for the first sample of each container...");
 
         var firstSamples = _containers.Select(container => container.FirstSample);
@@ -79,6 +80,15 @@ public sealed class DockerMonitor : BackgroundService
         return new Result<Unit, string>.Success(Unit.Value);
     }
 
+    private void ReportRequested(Action<DockerMonitorProgress> reportProgress)
+    {
+        foreach (var container in _containers)
+        {
+            var requested = new DockerMonitorProgress.MonitoringRequested(container.ContainerName);
+            reportProgress(requested);
+        }
+    }
+
     /// <summary>
     /// Returns the samples collected so far for <paramref name="containerName"/>, oldest first.
     /// </summary>
@@ -94,7 +104,7 @@ public sealed class DockerMonitor : BackgroundService
     {
         _logger.LogInformation("DockerMonitor started, waiting for StartMonitoringAsync()...");
 
-        var request = await WaitForRequestAsync(stoppingToken);
+        var request = await _start.WaitAsync(stoppingToken);
         await request.Match(
             some => MonitorAllAsync(some.Value, stoppingToken),
             none => LogStoppedBeforeRequest());
@@ -112,16 +122,4 @@ public sealed class DockerMonitor : BackgroundService
         return Task.CompletedTask;
     }
 
-    /// <summary>
-    /// Waits for <see cref="StartMonitoringAsync"/>. Returns <c>None</c> when the host stops first.
-    /// Cancellation is a value here, not an exception.
-    /// </summary>
-    private async Task<Option<Action<DockerMonitorProgress>>> WaitForRequestAsync(CancellationToken stoppingToken)
-    {
-        var waiting = _request.Task.WaitAsync(stoppingToken);
-        await ((Task)waiting).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        return waiting.IsCompletedSuccessfully
-            ? new Option<Action<DockerMonitorProgress>>.Some(waiting.Result)
-            : new Option<Action<DockerMonitorProgress>>.None();
-    }
 }
