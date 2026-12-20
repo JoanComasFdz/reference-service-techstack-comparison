@@ -128,6 +128,22 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
+    public async Task GetMetrics_ShouldBeTimestampedWithDockersReadTimeInUtc()
+    {
+        // Docker's clock and the tester's are the same host clock; a second of slack covers rounding.
+        var from = DateTime.UtcNow.AddSeconds(-1);
+        var progress = new ProgressRecorder<DockerMonitorProgress>();
+        await System.StartMonitoringAsync(progress.Report);
+
+        await WaitForSamplesAsync(progress, minimumCount: 2);
+        await System.StopMonitoringAsync();
+        var to = DateTime.UtcNow.AddSeconds(1);
+
+        Asserting.That(System.Monitor).HasMetricsTimestampedInUtcBetween(PostgresName, from, to);
+        Asserting.That(System.Monitor).HasMetricsTimestampedInUtcBetween(RabbitMqName, from, to);
+    }
+
+    [Fact]
     public async Task DockerMonitor_ShouldReportConnectingThenConnected()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();

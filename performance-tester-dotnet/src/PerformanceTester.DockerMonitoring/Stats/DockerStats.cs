@@ -17,13 +17,13 @@ internal static class DockerStats
     /// first push has no previous CPU reading (<c>PreCPUStats</c> is zeroed), and Docker.DotNet models every field as
     /// nullable, so an incomplete push is skipped rather than measured. A push that does not say how many CPUs the
     /// container can use is skipped too: without that count the CPU share cannot be scaled, and reporting 0 % would
-    /// let an unmeasured container win the CPU ranking.
+    /// let an unmeasured container win the CPU ranking. The sample is timestamped with <see cref="SampledAt"/>.
     /// </summary>
     public static Option<DockerMetrics> ToMetrics(
         ContainerStatsResponse stats,
         ContainerId containerId,
         NonEmptyString containerName,
-        DateTime readAt)
+        DateTime receivedAt)
     {
         if (stats.ID is null
             || stats.MemoryStats?.Usage is not { } memoryUsage
@@ -42,7 +42,7 @@ internal static class DockerStats
         var memory = MemoryMB.Parse(memoryMegabytes).OrThrow();
         var metrics = new DockerMetrics
         {
-            Timestamp = readAt,
+            Timestamp = SampledAt(stats, receivedAt),
             ContainerId = containerId,
             ContainerName = containerName,
             CpuPercent = cpu,
@@ -50,6 +50,23 @@ internal static class DockerStats
         };
         return new Option<DockerMetrics>.Some(metrics);
     }
+
+    /// <summary>
+    /// When Docker took the reading in <paramref name="stats"/>: its <c>read</c> field, in UTC. Falls back to
+    /// <paramref name="receivedAt"/>, when the push reached the tester, if Docker left the field out.
+    /// </summary>
+    /// <remarks>
+    /// Docker's own time is used because the time a push is received depends on when the tester gets to it,
+    /// not when the container was measured. Docker sends the field in UTC; a value without a kind is taken as UTC.
+    /// </remarks>
+    public static DateTime SampledAt(ContainerStatsResponse stats, DateTime receivedAt) =>
+        stats.Read.Kind switch
+        {
+            _ when stats.Read == default => receivedAt,
+            DateTimeKind.Utc => stats.Read,
+            DateTimeKind.Local => stats.Read.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(stats.Read, DateTimeKind.Utc),
+        };
 
     /// <summary>
     /// Memory the container uses, in bytes: <paramref name="usage"/> minus the inactive page cache, the file pages the

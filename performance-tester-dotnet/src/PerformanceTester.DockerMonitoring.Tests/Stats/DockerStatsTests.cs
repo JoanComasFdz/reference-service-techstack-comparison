@@ -194,4 +194,45 @@ public sealed class DockerStatsTests
         var converted = DockerStats.ToMetrics(stats, Id, RabbitMq, ReadAt);
         Assert.IsType<Option<DockerMetrics>.None>(converted);
     }
+
+    [Fact]
+    public void ToMetrics_ShouldTimestampWithDockersReadTime()
+    {
+        var stats = Stats();
+        var dockerRead = ReadAt.AddMilliseconds(-250);
+        stats.Read = dockerRead;
+        var converted = DockerStats.ToMetrics(stats, Id, RabbitMq, ReadAt);
+        var metrics = Assert.IsType<Option<DockerMetrics>.Some>(converted).Value;
+        Assert.Equal(dockerRead, metrics.Timestamp);
+    }
+
+    [Fact]
+    public void SampledAt_WhenDockerLeavesOutTheReadTime_ShouldUseTheReceivedTime()
+    {
+        var stats = Stats();
+        var sampledAt = DockerStats.SampledAt(stats, ReadAt);
+        Assert.Equal(ReadAt, sampledAt);
+    }
+
+    [Fact]
+    public void SampledAt_WhenTheReadTimeHasNoKind_ShouldTakeItAsUtc()
+    {
+        var stats = Stats();
+        stats.Read = new DateTime(2026, 12, 16, 23, 59, 59, DateTimeKind.Unspecified);
+        var sampledAt = DockerStats.SampledAt(stats, ReadAt);
+        var expected = new DateTime(2026, 12, 16, 23, 59, 59, DateTimeKind.Utc);
+        Assert.Equal(expected, sampledAt);
+        Assert.Equal(DateTimeKind.Utc, sampledAt.Kind);
+    }
+
+    [Fact]
+    public void SampledAt_WhenTheReadTimeIsLocal_ShouldConvertItToUtc()
+    {
+        var stats = Stats();
+        var utc = new DateTime(2026, 12, 16, 23, 59, 59, DateTimeKind.Utc);
+        stats.Read = utc.ToLocalTime();
+        var sampledAt = DockerStats.SampledAt(stats, ReadAt);
+        Assert.Equal(utc, sampledAt);
+        Assert.Equal(DateTimeKind.Utc, sampledAt.Kind);
+    }
 }
