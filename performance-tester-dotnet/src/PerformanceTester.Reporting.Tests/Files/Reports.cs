@@ -12,7 +12,7 @@ internal static class Reports
     private static readonly SystemInfo Machine = new() { Os = "Linux", OsRelease = "6.18", OsVersion = "#1", Cpu = Cpu, Ram = Ram, Disks = [] };
     private static readonly PhaseTimestamps Phases = new() { Phase1Start = 5.12345, Phase1End = 7.5, Phase2Start = 5.12345, Phase2End = 10, Phase3Start = 11, Phase3End = 41 };
     private static readonly MonitoredProcess Service = new() { Name = "go ReferenceService.exe", Pid = 4242, Port = 8094 };
-    private static readonly TestConfiguration Configuration = new()
+    private static readonly ReportConfiguration Configuration = new()
     {
         NumEvents = 100,
         ApiDuration = "30s",

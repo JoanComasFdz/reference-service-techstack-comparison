@@ -27,17 +27,7 @@ public sealed class ProcessMonitoring : IAsyncDisposable
         TimeSpan? samplingInterval = null,
         ITestOutputHelper? output = null)
     {
-        var builder = Host.CreateApplicationBuilder();
-
-        // Clear default logging providers
-        builder.Logging.ClearProviders();
-
-        // Wire up xUnit test output logging if provided
-        if (output != null)
-        {
-            builder.Logging.AddXunitOutput(output);
-            builder.Logging.SetMinimumLevel(LogLevel.Debug);
-        }
+        var builder = TestHosts.CreateBuilder(output);
 
         // Register ProcessMonitoring production services (includes BackgroundServices)
         var interval = samplingInterval is { } value

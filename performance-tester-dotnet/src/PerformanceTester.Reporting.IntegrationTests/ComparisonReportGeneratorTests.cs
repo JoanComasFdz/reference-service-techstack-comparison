@@ -332,7 +332,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                     "**Fastest Event Processing:** goReferenceService - 2000.00 events/s",
                     "**Fastest API Throughput:** dotnet9ReferenceService - 200.00 calls/s",
                     "**Lowest Average CPU Usage:** rustReferenceService - 15.00%",
-                    "**Lowest Peak Memory Usage:** goReferenceService - 91.00 MB")
+                    "**Lowest Peak Memory Usage:** goReferenceService - 91.00 MiB")
                 .DoesNotHighlight("Most Stable");
         }
         finally

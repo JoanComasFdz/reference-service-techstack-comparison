@@ -31,7 +31,7 @@ internal static class GoldenReports
         Phase4End = 71,
     };
 
-    private static readonly TestConfiguration Configuration = new()
+    private static readonly ReportConfiguration Configuration = new()
     {
         NumEvents = 1000,
         ApiDuration = "30s",

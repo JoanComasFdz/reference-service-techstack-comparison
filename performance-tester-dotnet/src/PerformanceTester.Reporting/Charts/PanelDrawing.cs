@@ -1,3 +1,4 @@
+using PerformanceTester.Functional;
 using ScottPlot;
 
 namespace PerformanceTester.Reporting.Charts;
@@ -27,9 +28,7 @@ internal static class PanelDrawing
     {
         var plot = new Plot();
         ConfigureAxisLabel(plot.Axes.Left, panel.Left, config.Font);
-        panel.Right.Match(
-            right => ConfigureAxisLabel(plot.Axes.Right, right.Value, config.Font),
-            none => { });
+        panel.Right.Tap(right => ConfigureAxisLabel(plot.Axes.Right, right, config.Font));
         if (panel.Series.Count == 0 && panel.Right is Functional.Option<AxisLabel>.Some)
         {
             // An empty resource panel keeps both axes, with a default range, so the panels line up.

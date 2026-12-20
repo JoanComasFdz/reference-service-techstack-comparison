@@ -56,7 +56,7 @@ It is pure apart from the write: `Metrics.Measure` turns each report into a `Run
 | `ReportGenerator.cs`, `TestReportLoader.cs` | Shell: write a report's file, and read reports back from a folder. |
 | `ChartGenerator.cs` | Shell: writes the chart's PNG. |
 | `ComparisonReportGenerator.cs` | Shell: writes the Markdown comparison. |
-| `TestReport.cs` and its parts (`PhaseTimestamps`, `MonitoredProcess`, `SystemInfo`, `CpuInfo`, `RamInfo`, `DiskInfo`, `TestConfiguration`, `TestResults`, `WarmupResults`, `PublishResults`, `ConsumeResults`, `ApiResults`, `ContainerInfo`), the samples (`ThroughputMetricSample`, `ProcessResourceSample`, `SystemResourceSample`, `ContainerResourceSample`) | Public data: the report. |
+| `TestReport.cs` and its parts (`PhaseTimestamps`, `MonitoredProcess`, `SystemInfo`, `CpuInfo`, `RamInfo`, `DiskInfo`, `ReportConfiguration`, `TestResults`, `WarmupResults`, `PublishResults`, `ConsumeResults`, `ApiResults`, `ContainerInfo`), the samples (`ThroughputMetricSample`, `ProcessResourceSample`, `SystemResourceSample`, `ContainerResourceSample`) | Public data: the report. |
 | `ServiceCollectionExtensions.cs` | `AddReporting()`. |
 | `Files/` | `ReportFiles` (pure: the file's name and content, and reading it back), `Rounding` (pure: the report rounded as the file keeps it), `LegacyReportFiles` (pure: reads the samples of a report written as eight files), `ReportText` (pure: cleans a report read back), `ReportFileName`, `ReportJson` (the serializer options), `Iso8601DateTimeConverter`, `ReportFile` (a file's name and JSON). |
 | `Summaries/` | `SampleStatistics` (pure: averages, deviations, the series' summaries), `MeasuredWindow` (the resource samples the summaries cover), and the summaries `ThroughputSummary`, `ResourceSummary`. |

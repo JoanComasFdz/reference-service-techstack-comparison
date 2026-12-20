@@ -141,7 +141,7 @@ internal sealed class ContainerMonitor
                     "Container {ContainerName} not found during reconnection, using the last known ID",
                     _containerName),
                 logGaveUp => _logger.LogError(
-                    "Streaming failed permanently for container {ContainerName} after {Attempts} attempts",
+                    "Streaming failed permanently for container {ContainerName} after {Attempts} failed attempts in a row",
                     _containerName,
                     logGaveUp.Attempts));
         }
@@ -151,13 +151,13 @@ internal sealed class ContainerMonitor
         disconnected.Error.Match(
             error => _logger.LogWarning(
                 error.Value,
-                "Stream failed for container {ContainerName}, retrying in {Delay:F1}s (attempt {Count}/{Max})",
+                "Stream failed for container {ContainerName}, retrying in {Delay:F1}s (retry {Count}/{Max})",
                 _containerName,
                 disconnected.RetryIn.TotalSeconds,
                 disconnected.Failures,
                 ReconnectPolicy.MaxAttempts),
             ended => _logger.LogWarning(
-                "Stream ended for container {ContainerName}, retrying in {Delay:F1}s (attempt {Count}/{Max})",
+                "Stream ended for container {ContainerName}, retrying in {Delay:F1}s (retry {Count}/{Max})",
                 _containerName,
                 disconnected.RetryIn.TotalSeconds,
                 disconnected.Failures,

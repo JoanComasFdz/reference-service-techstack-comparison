@@ -52,13 +52,7 @@ public sealed class EventPublishingSystem : IntegrationTesting.VhostIsolatedSyst
 
     private IHost BuildHost(string connectionString)
     {
-        var builder = Host.CreateApplicationBuilder();
-        builder.Logging.ClearProviders();
-        if (base.Output != null)
-        {
-            builder.Logging.AddXunitOutput(base.Output);
-            builder.Logging.SetMinimumLevel(LogLevel.Debug);
-        }
+        var builder = TestHosts.CreateBuilder(base.Output);
 
         var rabbitMq = RabbitMqConnectionString.Parse(connectionString).OrThrow();
         builder.Services.AddEventPublishing(rabbitMq);

@@ -232,43 +232,28 @@ public sealed class SystemMonitor : BackgroundService
         foreach (var action in actions)
         {
             action.Match(
-                recordSample => Record(recordSample.Metrics),
-                report => Report(reportProgress, report.Progress),
+                recordSample => _metrics.Enqueue(recordSample.Metrics),
+                report => reportProgress(report.Progress),
                 signalFirstSample => Signal(),
                 failFirstSample => Fail(failFirstSample.Reason),
                 logReadFailed => LogReadFailed(logReadFailed.Reason));
         }
     }
 
-    private Unit Record(SystemMetrics metrics)
-    {
-        _metrics.Enqueue(metrics);
-        return Unit.Value;
-    }
-
-    private static Unit Report(Action<SystemMonitorProgress> reportProgress, SystemMonitorProgress progress)
-    {
-        reportProgress(progress);
-        return Unit.Value;
-    }
-
-    private Unit Signal()
+    private void Signal()
     {
         var started = new Result<Unit, string>.Success(Unit.Value);
         _firstSample.TrySetResult(started);
-        return Unit.Value;
     }
 
-    private Unit Fail(string reason)
+    private void Fail(string reason)
     {
         var failed = new Result<Unit, string>.Failure(reason);
         _firstSample.TrySetResult(failed);
-        return Unit.Value;
     }
 
-    private Unit LogReadFailed(string reason)
+    private void LogReadFailed(string reason)
     {
         _logger.LogError("SYSTEM MONITORING FAILED, stopping the system monitor: {Reason}", reason);
-        return Unit.Value;
     }
 }

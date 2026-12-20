@@ -20,7 +20,7 @@ public sealed class HighlightsTests
             "- **Fastest Event Processing:** rust - 900.00 events/s",
             "- **Fastest API Throughput:** go - 120.00 calls/s",
             "- **Lowest Average CPU Usage:** rust - 4.50%",
-            "- **Lowest Peak Memory Usage:** rust - 12.50 MB",
+            "- **Lowest Peak Memory Usage:** rust - 12.50 MiB",
             "",
         ];
 
@@ -41,7 +41,7 @@ public sealed class HighlightsTests
 
         var lines = Highlights.Lines(runs);
         Assert.Contains("- **Lowest Average CPU Usage:** go - 10.00%", lines);
-        Assert.Contains("- **Lowest Peak Memory Usage:** go - 41.00 MB", lines);
+        Assert.Contains("- **Lowest Peak Memory Usage:** go - 41.00 MiB", lines);
     }
 
     [Fact]

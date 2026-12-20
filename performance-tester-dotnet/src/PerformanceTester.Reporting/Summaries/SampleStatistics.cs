@@ -3,16 +3,9 @@ using PerformanceTester.Reporting.Files;
 namespace PerformanceTester.Reporting.Summaries;
 
 /// <summary>
-/// Provides statistical calculations matching Python implementation.
-/// Uses MathNet.Numerics for mathematical operations.
+/// The statistics of a report's series: sample standard deviation (N-1), CV% = stdDev / mean * 100, a min that
+/// excludes zeros, and a mode over values rounded to integers.
 /// </summary>
-/// <remarks>
-/// IMPORTANT: All formulas must match Python behavior exactly:
-/// - Standard deviation: Sample (N-1), not population (N)
-/// - Min value filtering: Excludes zeros for min, includes in average
-/// - Mode: Most common rounded integer value
-/// - CV%: (stdDev / mean) * 100 as percentage
-/// </remarks>
 internal static class SampleStatistics
 {
     /// <summary>
@@ -34,11 +27,7 @@ internal static class SampleStatistics
     /// <summary>
     /// Calculates sample standard deviation (N-1 denominator).
     /// Returns 0.0 if fewer than 2 values.
-    /// Uses MathNet.Numerics.Statistics.StandardDeviation (defaults to sample).
     /// </summary>
-    /// <remarks>
-    /// Matches Python's statistics.stdev() which uses Bessel's correction (N-1).
-    /// </remarks>
     public static double CalculateStandardDeviation(IEnumerable<double> values)
     {
         var valuesList = values.ToList();
@@ -83,14 +72,8 @@ internal static class SampleStatistics
     /// <summary>
     /// Calculates mode (most frequently occurring value).
     /// Values are rounded to nearest integer before frequency analysis.
-    /// Returns 0 if collection is empty.
+    /// Returns 0 if collection is empty. A tie goes to the higher value.
     /// </summary>
-    /// <remarks>
-    /// Matches Python implementation:
-    /// 1. Round each value to nearest integer
-    /// 2. Count frequency of each rounded value
-    /// 3. Return most common value
-    /// </remarks>
     public static int CalculateMode(IEnumerable<double> values)
     {
         var valuesList = values.ToList();
@@ -112,16 +95,8 @@ internal static class SampleStatistics
 
     /// <summary>
     /// Calculates minimum value, excluding zeros.
-    /// Returns 0.0 if no non-zero values exist.
+    /// Returns 0.0 if no non-zero values exist. The average includes the zeros.
     /// </summary>
-    /// <remarks>
-    /// IMPORTANT: Python excludes zeros from min calculation but includes them in average.
-    /// This matches Python's filtering behavior:
-    /// <code>
-    /// non_zero_rates = [r for r in rate_values if r &gt; 0]
-    /// min_rate = min(non_zero_rates) if non_zero_rates else 0
-    /// </code>
-    /// </remarks>
     public static double CalculateMinExcludingZeros(IEnumerable<double> values)
     {
         var nonZeroValues = values.Where(v => v > 0).ToList();
@@ -149,36 +124,9 @@ internal static class SampleStatistics
     }
 
     /// <summary>
-    /// Calculates Nth percentile using linear interpolation.
+    /// The mean time per event or call in milliseconds, 1000.0 / averageRate (1000 events/s is 1.0 ms).
+    /// Not a measured response time. Returns 0.0 if average rate is zero.
     /// </summary>
-    /// <param name="values">Collection of values.</param>
-    /// <param name="percentile">Percentile to calculate (0-100).</param>
-    /// <returns>Percentile value, or 0.0 if collection is empty.</returns>
-    /// <remarks>
-    /// Uses linear interpolation between ranks (matches NumPy default).
-    /// Uses MathNet.Numerics.Statistics.Percentile.
-    /// </remarks>
-    public static double CalculatePercentile(IEnumerable<double> values, double percentile)
-    {
-        var valuesList = values.ToList();
-        if (valuesList.Count == 0)
-        {
-            return 0.0;
-        }
-
-        return Statistics.Percentile(valuesList, (int)percentile);
-    }
-
-    /// <summary>
-    /// Calculates average response time in milliseconds from throughput rate.
-    /// Formula: 1000.0 / averageRate.
-    /// Returns 0.0 if average rate is zero.
-    /// </summary>
-    /// <remarks>
-    /// Response time is the inverse of throughput:
-    /// - If throughput is 1000 events/sec, response time is 1.0 ms
-    /// - If throughput is 500 events/sec, response time is 2.0 ms
-    /// </remarks>
     public static double CalculateAverageResponseTime(double averageRate)
     {
         if (averageRate == 0.0)
@@ -266,7 +214,7 @@ internal static class SampleStatistics
     /// Calculates resource summary statistics (CPU or memory).
     /// </summary>
     /// <param name="values">Resource metric values.</param>
-    /// <param name="unit">Unit of measurement (e.g., "%", "MB").</param>
+    /// <param name="unit">Unit of measurement (e.g., "%", "MiB").</param>
     /// <returns>Resource summary with statistical metrics.</returns>
     public static ResourceSummary CalculateResourceSummary(IEnumerable<double> values, string unit)
     {

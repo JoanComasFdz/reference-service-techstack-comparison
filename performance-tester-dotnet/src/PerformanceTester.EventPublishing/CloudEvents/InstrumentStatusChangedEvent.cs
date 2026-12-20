@@ -1,6 +1,5 @@
 using CloudNative.CloudEvents;
 using CloudNative.CloudEvents.SystemTextJson;
-using PerformanceTester.EventPublishing.ValueObjects;
 
 namespace PerformanceTester.EventPublishing.CloudEvents;
 
@@ -20,20 +19,19 @@ internal static class InstrumentStatusChangedEvent
     private static readonly CloudEventFormatter Formatter = new JsonEventFormatter();
 
     /// <summary>
-    /// The event for <paramref name="deviceId"/> moving through <paramref name="transition"/>, with the event ID
+    /// The event for <paramref name="deviceId"/> moving through <paramref name="transition"/> (one of
+    /// <see cref="StatusChanges.Transitions"/>), with the event ID
     /// <paramref name="id"/>, happening at <paramref name="time"/>.
     /// </summary>
-    public static CloudEvent Create(DeviceId deviceId, StatusTransition transition, Guid id, DateTimeOffset time)
+    public static CloudEvent Create(string deviceId, (string Previous, string Current) transition, Guid id, DateTimeOffset time)
     {
         var eventId = id.ToString();
-        var previousStatus = transition.Previous.ToValue();
-        var currentStatus = transition.Current.ToValue();
         var timestamp = time.ToString("O");
         var data = new
         {
-            deviceId = deviceId.Value,
-            previousStatus,
-            currentStatus,
+            deviceId,
+            previousStatus = transition.Previous,
+            currentStatus = transition.Current,
             timestamp,
         };
         return new CloudEvent

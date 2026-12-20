@@ -36,7 +36,7 @@ public sealed record TestReport
     /// <summary>
     /// Test configuration (event count, API duration, etc.).
     /// </summary>
-    public required TestConfiguration Configuration { get; init; }
+    public required ReportConfiguration Configuration { get; init; }
 
     /// <summary>
     /// Aggregated test results (throughput, resource usage).

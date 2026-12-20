@@ -85,40 +85,7 @@ public static class ServiceCollectionExtensions
             options.ShutdownTimeout = TimeSpan.FromSeconds(60);
         });
 
-        services.AddSingleton(sp =>
-        {
-            var serviceDiscovery = sp.GetRequiredService<ServiceDiscovery>();
-            var databaseCleaner = sp.GetRequiredService<DatabaseCleaner>();
-            var queueCleaner = sp.GetRequiredService<QueueCleaner>();
-            var eventPublisher = sp.GetRequiredService<EventPublisher>();
-            var eventConsumer = sp.GetRequiredService<EventConsumer>();
-            var processMonitor = sp.GetRequiredService<ProcessMonitor>();
-            var systemMonitor = sp.GetRequiredService<SystemMonitor>();
-            var dockerMonitor = sp.GetRequiredService<DockerMonitor>();
-            var apiLoadTester = sp.GetRequiredService<ApiLoadTester>();
-            var apiWarmup = sp.GetRequiredService<ApiWarmup>();
-            var machineDetector = sp.GetRequiredService<IMachineDetector>();
-            var reportGenerator = sp.GetRequiredService<ReportGenerator>();
-            var chartGenerator = sp.GetRequiredService<ChartGenerator>();
-            var host = sp.GetRequiredService<IHost>();
-            var logger = sp.GetRequiredService<ILogger<Orchestrator>>();
-            return new Orchestrator(
-                serviceDiscovery,
-                databaseCleaner,
-                queueCleaner,
-                eventPublisher,
-                eventConsumer,
-                processMonitor,
-                systemMonitor,
-                dockerMonitor,
-                apiLoadTester,
-                apiWarmup,
-                machineDetector,
-                reportGenerator,
-                chartGenerator,
-                host,
-                logger);
-        });
+        services.AddSingleton<Orchestrator>();
 
         return services;
     }

@@ -18,16 +18,15 @@ internal static class Legends
         $"Mode: {summary.Mode} {summary.Unit}\n");
 
     /// <summary>
-    /// A throughput series: average (with its response time), minimum, maximum, the average rounded as the mode,
+    /// A throughput series: average (with the time per event it implies, 1000 / rate), minimum, maximum,
     /// standard deviation and coefficient of variation.
     /// </summary>
     public static string Throughput(string title, ThroughputSummary summary) => string.Create(
         CultureInfo.InvariantCulture,
         $"{title}\n" +
-        $"Avg: {summary.AvgRate:F1} ({summary.AvgResponseTimeMs:F2}ms)\n" +
+        $"Avg: {summary.AvgRate:F1} ({summary.AvgResponseTimeMs:F2} ms each)\n" +
         $"Min: {summary.MinRate:F1}\n" +
         $"Max: {summary.PeakRate:F1}\n" +
-        $"Mode: {(int)Math.Round(summary.AvgRate)}\n" +
         $"Std Dev: {summary.StdDevRate:F1}\n" +
         $"CV: {summary.CvRate:F1}%\n");
 }

@@ -36,7 +36,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 Phase3Start = 35.5,
                 Phase3End = 65.5
             })
-            .WithConfiguration(new TestConfiguration
+            .WithConfiguration(new ReportConfiguration
             {
                 NumEvents = 10000,
                 ApiDuration = "30s",
@@ -128,7 +128,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 Phase3Start = 35.5,
                 Phase3End = 65.5
             })
-            .WithConfiguration(new TestConfiguration
+            .WithConfiguration(new ReportConfiguration
             {
                 NumEvents = 10000,
                 ApiDuration = "30s",
@@ -218,7 +218,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 Phase3Start = 35.5,
                 Phase3End = 65.5
             })
-            .WithConfiguration(new TestConfiguration
+            .WithConfiguration(new ReportConfiguration
             {
                 NumEvents = 10000,
                 ApiDuration = "30s",
@@ -312,7 +312,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 Phase3Start = 35.5,
                 Phase3End = 65.5
             })
-            .WithConfiguration(new TestConfiguration
+            .WithConfiguration(new ReportConfiguration
             {
                 NumEvents = 10000,
                 ApiDuration = "30s",
@@ -407,7 +407,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 Phase3Start = 35.5,
                 Phase3End = 65.5
             })
-            .WithConfiguration(new TestConfiguration
+            .WithConfiguration(new ReportConfiguration
             {
                 NumEvents = 10000,
                 ApiDuration = "30s",
@@ -497,7 +497,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 Phase3Start = 35.5,
                 Phase3End = 65.5
             })
-            .WithConfiguration(new TestConfiguration
+            .WithConfiguration(new ReportConfiguration
             {
                 NumEvents = 10000,
                 ApiDuration = "30s",
@@ -592,7 +592,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
                 Phase3Start = 35.5,
                 Phase3End = 65.5
             })
-            .WithConfiguration(new TestConfiguration
+            .WithConfiguration(new ReportConfiguration
             {
                 NumEvents = 10000,
                 ApiDuration = "30s",

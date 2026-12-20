@@ -87,7 +87,9 @@ public sealed partial class ScenarioShapeTests
     public void AScenarioCallsOnlyTheInfrastructure(string scenario)
     {
         var body = Body(scenario);
-        var used = s_forbidden.Where(token => body.Contains(token, StringComparison.Ordinal)).ToList();
+        // Only code counts: a comment or a string may say "Process" or "File." in prose.
+        var code = CommentOrString().Replace(body, string.Empty);
+        var used = s_forbidden.Where(token => Uses(code, token)).ToList();
         Assert.True(used.Count == 0, $"{scenario} uses {string.Join(", ", used)}: that belongs in Infrastructure/.");
     }
 
@@ -103,6 +105,15 @@ public sealed partial class ScenarioShapeTests
         Assert.True(
             then < 0 || !body[..then].Contains("Asserting.That(", StringComparison.Ordinal),
             $"{scenario} asserts before its // Then.");
+    }
+
+    // The token as a whole name: "Process" matches Process.Start, not ProcessMonitor or StartProcessAsync.
+    private static bool Uses(string code, string token)
+    {
+        var escaped = Regex.Escape(token);
+        var end = token.EndsWith('.') ? string.Empty : @"\b";
+        var pattern = $@"(?<![\w.]){escaped}{end}";
+        return Regex.IsMatch(code, pattern);
     }
 
     private static IReadOnlyList<Type> ScenarioClasses()
@@ -166,6 +177,9 @@ public sealed partial class ScenarioShapeTests
 
     [GeneratedRegex(@"^\s*// (Given|When|Then)\s*$", RegexOptions.Multiline)]
     private static partial Regex Round();
+
+    [GeneratedRegex(@"//[^\n]*|""(?:\\.|[^""\\])*""")]
+    private static partial Regex CommentOrString();
 
     [GeneratedRegex("^G?(WT)+$")]
     private static partial Regex GivenWhenThen();

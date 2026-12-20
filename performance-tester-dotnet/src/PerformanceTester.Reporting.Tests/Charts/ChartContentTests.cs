@@ -38,7 +38,7 @@ public sealed class ChartContentTests
         Assert.Equal(expectedLeft, leftLabels);
         Assert.IsType<Option<AxisLabel>.None>(chart.Panels[0].Right);
         var serviceRight = Assert.IsType<Option<AxisLabel>.Some>(chart.Panels[1].Right);
-        Assert.Equal("Service RAM (MB)", serviceRight.Value.Text);
+        Assert.Equal("Service RAM (MiB)", serviceRight.Value.Text);
         Assert.Equal(expectedHeights, chart.Panels.Take(2).Select(panel => panel.Height));
         Assert.True(chart.Panels[0].HasTitle);
     }
@@ -58,7 +58,7 @@ public sealed class ChartContentTests
         Assert.Equal(expectedEventValues, events.Values);
         Assert.Equal(16.17, cpu.Average);
         Assert.Equal(YAxis.Left, cpu.Axis);
-        Assert.StartsWith("RAM\nAvg: 40.6 MB", memory.Legend);
+        Assert.StartsWith("RAM\nAvg: 40.6 MiB", memory.Legend);
         Assert.Equal(YAxis.Right, memory.Axis);
     }
 

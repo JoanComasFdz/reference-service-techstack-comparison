@@ -58,20 +58,6 @@ public static class ResultAsyncExtensions
         return result;
     }
 
-    /// <summary>Runs <paramref name="onFailure"/> for its side effect when the awaited result is a failure; the value flows through unchanged.</summary>
-    public static async Task<Result<T, E>> TapError<T, E>(
-        this Task<Result<T, E>> resultTask,
-        Action<E> onFailure)
-    {
-        var result = await resultTask;
-        if (result is Result<T, E>.Failure failure)
-        {
-            onFailure(failure.Error);
-        }
-
-        return result;
-    }
-
     /// <summary>Rewrites the failure value of a result; a success passes through unchanged.</summary>
     public static Result<T, F> MapError<T, E, F>(
         this Result<T, E> result,

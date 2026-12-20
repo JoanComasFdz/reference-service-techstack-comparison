@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.Cli.Screen;
 
 /// <summary>
@@ -57,13 +59,9 @@ internal sealed class ConsoleScreen
     {
         foreach (var part in line.Parts)
         {
-            part.Color.Match(
-                color => Console.ForegroundColor = color.Value,
-                none => { });
+            part.Color.Tap(color => Console.ForegroundColor = color);
             Console.Write(part.Text);
-            part.Color.Match(
-                color => Console.ResetColor(),
-                none => { });
+            part.Color.Tap(_ => Console.ResetColor());
         }
 
         Console.WriteLine();

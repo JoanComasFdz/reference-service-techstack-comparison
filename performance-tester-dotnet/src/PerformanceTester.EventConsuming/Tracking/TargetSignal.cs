@@ -1,5 +1,3 @@
-using PerformanceTester.Functional;
-
 namespace PerformanceTester.EventConsuming.Tracking;
 
 /// <summary>
@@ -15,13 +13,11 @@ internal sealed record TargetSignal(int Count)
     public Task Reached => _reached.Task;
 
     /// <summary>Signals <see cref="Reached"/> when <paramref name="received"/>, the consumer's total count, reached <see cref="Count"/>.</summary>
-    public Unit SignalWhenReached(int received)
+    public void SignalWhenReached(int received)
     {
         if (received >= Count)
         {
             _reached.TrySetResult();
         }
-
-        return Unit.Value;
     }
 }

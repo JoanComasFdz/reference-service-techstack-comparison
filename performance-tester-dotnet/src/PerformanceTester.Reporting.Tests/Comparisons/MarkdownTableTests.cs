@@ -22,8 +22,8 @@ public sealed class MarkdownTableTests
         [
             "### Process Memory Usage (sorted by Avg - lower is better)",
             "",
-            "| # | Process | Avg Memory (MB) | Peak Memory (MB) |",
-            "|---|---------|-----------------|------------------|",
+            "| # | Process | Avg Memory (MiB) | Peak Memory (MiB) |",
+            "|---|---------|------------------|-------------------|",
             "| 1 | go | 40.56 🥇 | 41.00 🥇 |",
             "| 2 | rust | 40.56 🥇 | 41.00 🥇 |",
             "| 3 | python | 40.56 🥇 | 41.00 🥇 |",

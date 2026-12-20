@@ -17,7 +17,7 @@ internal static class Highlights
         var fastestEvents = Best(runs, run => run.Events.AvgRate, Highest, "Fastest Event Processing", " events/s");
         var fastestApi = Best(runs, run => run.Api.AvgRate, Highest, "Fastest API Throughput", " calls/s");
         var lowestCpu = Best(runs, run => run.AverageCpu, Lowest, "Lowest Average CPU Usage", "%");
-        var lowestMemory = Best(runs, run => run.PeakMemory, Lowest, "Lowest Peak Memory Usage", " MB");
+        var lowestMemory = Best(runs, run => run.PeakMemory, Lowest, "Lowest Peak Memory Usage", " MiB");
         var writeApi = FastestWriteApi(runs);
         return
         [

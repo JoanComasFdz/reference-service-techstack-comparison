@@ -27,7 +27,7 @@ Test every behaviour of the public API, the expected failures included. There is
 | `VhostIsolatedSystem` | A `ContainerSystem` that gives each test its own RabbitMQ vhost, created before and deleted after the test. |
 | `FakeReferenceService` (`Fakes/`) | The one fake reference service, run inside the test process, used by the ApiLoadTesting and Orchestration integration tests and the E2E tests. It serves `/health`, reads and writes on a free port and, given a RabbitMQ connection string, answers each event with one KPI event. Its methods say how it misbehaves (`FailsEveryApiCall`, `AnswersOnlyTheFirstEvents`, `DiesAfterEvents`, ...); `IsRunningAsync` starts it, `DiesAsync` stops it like a crashed process. |
 | `ProgressRecorder<T>` (`Progress/`) | Records a slice's progress reports, so a test can wait for a condition over them. |
-| `Logging/` | `AddXunitOutput(output)` sends the logs of the code under test to the test's output. |
+| `Logging/` | `TestHosts.CreateBuilder(output)` is the host builder a facade starts from: no default providers, and the logs of the code under test, from Debug up, in the test's output. `AddXunitOutput(output)` adds that output to any logging builder. |
 
 Each integration test project adds, in its `Infrastructure/` folder:
 
@@ -64,7 +64,7 @@ not `Asserting.That(rowCount).HasRows()`. The same goes for a slice (`Asserting.
 - Containers are shared; what a test creates is its own: a queue named with a new GUID, its own vhost (`VhostIsolatedSystem`), or a database or table it sets up first.
 - A test never relies on a clean start: it sets up what it needs first. What only that test uses is deleted after it (its vhost in `VhostIsolatedSystem`, the E2E tests' folder in `BaseE2E.DisposeAsync`, Reporting's temporary folders); data in the shared containers stays for inspection.
 - Each test gets a new `System`, so a new host and DI container.
-- Each project's `xunit.runner.json` sets `maxParallelThreads` to 1, and tests that clear every queue share a collection with parallelisation disabled (`RabbitMqTestCollection`).
+- Each project's `xunit.runner.json` sets `maxParallelThreads` to 1, so its tests run one at a time; no extra collection is needed to serialise tests that clear every queue.
 
 ## Golden files
 

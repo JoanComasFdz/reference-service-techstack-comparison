@@ -34,7 +34,7 @@ internal sealed record ThroughputSummary
     public required double CvRate { get; init; }
 
     /// <summary>
-    /// Average response time in milliseconds (inverse of throughput).
+    /// 1000 / <see cref="AvgRate"/>: the mean time per event or call, in milliseconds. Not a measured response time.
     /// </summary>
     public required double AvgResponseTimeMs { get; init; }
 

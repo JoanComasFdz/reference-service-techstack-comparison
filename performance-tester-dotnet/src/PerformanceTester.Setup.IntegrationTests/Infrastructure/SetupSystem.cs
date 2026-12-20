@@ -59,13 +59,7 @@ public sealed class SetupSystem : IntegrationTesting.VhostIsolatedSystem
 
     private IHost BuildHost(string postgresConnectionString, Port managementPort)
     {
-        var builder = Host.CreateApplicationBuilder();
-        builder.Logging.ClearProviders();
-        if (base.Output != null)
-        {
-            builder.Logging.AddXunitOutput(base.Output);
-            builder.Logging.SetMinimumLevel(LogLevel.Debug);
-        }
+        var builder = TestHosts.CreateBuilder(base.Output);
 
         var postgres = PostgresConnectionString.Parse(postgresConnectionString).OrThrow();
         var rabbitMq = RabbitMqConnectionString.Parse(base.RabbitMQ.ConnectionString).OrThrow();
