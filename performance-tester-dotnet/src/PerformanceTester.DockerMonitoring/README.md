@@ -49,7 +49,7 @@ After 10 failed attempts in a row it gives up and reports `Failed`. The count st
 `DockerMetrics`: timestamp (UTC), container ID, container name, CPU %, memory (MB).
 
 - **CPU %** matches `docker stats`: (container CPU delta / system CPU delta) × online CPUs × 100, between the previous and the current reading Docker sends with each push. 100% is one full core.
-- **Memory** is Docker's memory usage, in MB.
+- **Memory** matches `docker stats`: Docker's memory usage minus the inactive page cache (`inactive_file` on cgroup v2, `total_inactive_file` on cgroup v1), in MB. The raw usage counts file pages the kernel can drop, which grow with the data PostgreSQL and RabbitMQ write rather than with what they hold in memory.
 - Docker's first push has no previous reading, so it is skipped, as is any push without memory usage.
 
 ## Structure

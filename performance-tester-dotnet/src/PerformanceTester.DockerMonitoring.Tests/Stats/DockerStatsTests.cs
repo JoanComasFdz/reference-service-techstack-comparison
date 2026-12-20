@@ -18,12 +18,16 @@ public sealed class DockerStatsTests
         return new CPUStats { CPUUsage = usage, SystemUsage = systemUsage, OnlineCPUs = onlineCpus };
     }
 
-    // By default: 200 of 1,000 system ticks on 4 CPUs = 80%. Memory: 256 MiB.
-    private static ContainerStatsResponse Stats(ulong cpuDelta = 200, ulong systemDelta = 1_000, ulong previousSystemUsage = 1_000)
+    // By default: 200 of 1,000 system ticks on 4 CPUs = 80%. Memory: 256 MiB, with no breakdown.
+    private static ContainerStatsResponse Stats(
+        ulong cpuDelta = 200,
+        ulong systemDelta = 1_000,
+        ulong previousSystemUsage = 1_000,
+        IDictionary<string, ulong>? memoryBreakdown = null)
     {
         var current = Cpu(totalUsage: 100 + cpuDelta, systemUsage: previousSystemUsage + systemDelta, onlineCpus: 4);
         var previous = Cpu(totalUsage: 100, systemUsage: previousSystemUsage, onlineCpus: 4);
-        var memory = new MemoryStats { Usage = 256 * 1024 * 1024 };
+        var memory = new MemoryStats { Usage = 256 * 1024 * 1024, Stats = memoryBreakdown };
         return new ContainerStatsResponse
         {
             ID = "abc123",
@@ -75,6 +79,58 @@ public sealed class DockerStatsTests
 
         var converted = DockerStats.ToMetrics(stats, Id, RabbitMq, ReadAt);
         Assert.Equal(expected, converted);
+    }
+
+    [Fact]
+    public void ToMetrics_ShouldLeaveOutTheInactivePageCache()
+    {
+        var breakdown = new Dictionary<string, ulong> { ["inactive_file"] = 56 * 1024 * 1024 };
+        var stats = Stats(memoryBreakdown: breakdown);
+        var cpu = CpuPercent.Parse(80.0).OrThrow();
+        var memory = MemoryMB.Parse(200.0).OrThrow();
+        var metrics = new DockerMetrics
+        {
+            Timestamp = ReadAt,
+            ContainerId = Id,
+            ContainerName = RabbitMq,
+            CpuPercent = cpu,
+            MemoryMB = memory,
+        };
+        var expected = new Option<DockerMetrics>.Some(metrics);
+
+        var converted = DockerStats.ToMetrics(stats, Id, RabbitMq, ReadAt);
+        Assert.Equal(expected, converted);
+    }
+
+    [Fact]
+    public void CalculateMemoryBytes_OnCgroupV2_ShouldSubtractTheInactiveFiles()
+    {
+        var breakdown = new Dictionary<string, ulong> { ["inactive_file"] = 300, ["active_file"] = 50 };
+        var bytes = DockerStats.CalculateMemoryBytes(1_000, breakdown);
+        Assert.Equal(700.0, bytes);
+    }
+
+    [Fact]
+    public void CalculateMemoryBytes_OnCgroupV1_ShouldSubtractTheTotalInactiveFiles()
+    {
+        var breakdown = new Dictionary<string, ulong> { ["total_inactive_file"] = 400, ["inactive_file"] = 300 };
+        var bytes = DockerStats.CalculateMemoryBytes(1_000, breakdown);
+        Assert.Equal(600.0, bytes);
+    }
+
+    [Fact]
+    public void CalculateMemoryBytes_WhenTheCacheIsNotBelowTheUsage_ShouldKeepTheUsage()
+    {
+        var breakdown = new Dictionary<string, ulong> { ["inactive_file"] = 1_000 };
+        var bytes = DockerStats.CalculateMemoryBytes(1_000, breakdown);
+        Assert.Equal(1_000.0, bytes);
+    }
+
+    [Fact]
+    public void CalculateMemoryBytes_WhenThereIsNoBreakdown_ShouldKeepTheUsage()
+    {
+        var bytes = DockerStats.CalculateMemoryBytes(1_000, null);
+        Assert.Equal(1_000.0, bytes);
     }
 
     [Fact]
