@@ -8,8 +8,15 @@ namespace PerformanceTester.ApiLoadTesting.K6;
 /// Reads the lines k6 writes with <c>--out json=-</c>, such as
 /// <c>{"metric":"http_reqs","type":"Point","data":{"time":"…","value":1,"tags":{…}}}</c>.
 /// </summary>
+/// <remarks>
+/// k6 writes 14 points per request and the load test uses 3 of them. A point's line starts with its metric's name, so
+/// the others are skipped by that name, without parsing their JSON: parsing every line cost the tester about a third
+/// of a core at 6,000 requests a second, CPU taken from the machine the service runs on.
+/// </remarks>
 internal static class K6Output
 {
+    private const string PointPrefix = "{\"metric\":\"";
+
     /// <summary>
     /// The measurement on <paramref name="line"/>, or why there is none.
     /// </summary>
@@ -19,6 +26,12 @@ internal static class K6Output
         {
             var empty = new ParseLineError.EmptyLine();
             return new Failure(empty);
+        }
+
+        if (LeadingMetric(line) is { } leading && !IsUsed(leading))
+        {
+            var unused = new ParseLineError.IrrelevantMetric(leading);
+            return new Failure(unused);
         }
 
         try
@@ -62,6 +75,22 @@ internal static class K6Output
         var value = valueElement.GetDouble();
         var point = ToPoint(metric, time, value);
         return new Success(point);
+    }
+
+    /// <summary>
+    /// The metric's name when <paramref name="line"/> starts the way k6 starts a point's line; null otherwise, and the
+    /// line is parsed in full.
+    /// </summary>
+    private static string? LeadingMetric(string line)
+    {
+        if (!line.StartsWith(PointPrefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var nameStart = PointPrefix.Length;
+        var nameLength = line.AsSpan(nameStart).IndexOf('"');
+        return nameLength < 0 ? null : line.Substring(nameStart, nameLength);
     }
 
     private static bool IsUsed(string metric) => metric is "http_reqs" or "http_req_duration" or "http_req_failed" or "vus";

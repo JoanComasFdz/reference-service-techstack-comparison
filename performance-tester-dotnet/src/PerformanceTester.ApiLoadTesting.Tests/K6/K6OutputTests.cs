@@ -61,6 +61,17 @@ public sealed class K6OutputTests
     }
 
     [Fact]
+    public void ParseLine_WhenAMetricNotInUse_ShouldSkipItByItsNameWithoutReadingTheRest()
+    {
+        // Cut short: reading the JSON would find it invalid.
+        const string line = """{"metric":"http_req_blocked","type":"Point","data":{"ti""";
+        var expected = new ParseLineError.IrrelevantMetric("http_req_blocked");
+
+        var error = Skipped(line);
+        Assert.Equal(expected, error);
+    }
+
+    [Fact]
     public void ParseLine_WhenAMetricDefinition_ShouldSkipIt()
     {
         const string line = """{"type":"Metric","data":{"name":"http_reqs","type":"counter"},"metric":"http_reqs"}""";

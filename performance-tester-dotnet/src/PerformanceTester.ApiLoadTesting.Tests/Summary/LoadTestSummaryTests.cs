@@ -29,14 +29,34 @@ public sealed class LoadTestSummaryTests
     public void Summarize_ShouldCountRequestsAndFailures()
     {
         List<K6Point> points = [.. Requests(8, atMs: 100), .. Requests(2, atMs: 200, failed: true)];
-        var duration = TimeSpan.FromSeconds(4);
 
-        var result = LoadTestSummary.Summarize(points, Start, duration, Completed);
+        var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(4), Completed);
         Assert.Equal(10, result.TotalRequests);
         Assert.Equal(2, result.FailedRequests);
-        Assert.Equal(2.5, result.RequestsPerSecond);
-        Assert.Equal(duration, result.TotalDuration);
         Assert.Equal(Completed, result.Outcome);
+    }
+
+    [Fact]
+    public void Summarize_ShouldMeasureFromTheFirstRequestToTheLast()
+    {
+        // k6 ran 4 s, but the requests ended between 0.5 s and 2.5 s: 10 requests after the first in those 2 s.
+        List<K6Point> points = [.. Requests(1, atMs: 500), .. Requests(9, atMs: 1500), .. Requests(1, atMs: 2500)];
+
+        var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(4), Completed);
+        Assert.Equal(TimeSpan.FromSeconds(2), result.TotalDuration);
+        Assert.Equal(5, result.RequestsPerSecond);
+    }
+
+    [Fact]
+    public void Summarize_WhenOneRequest_ShouldTakeTheTimeKSixRanAndNoRate()
+    {
+        List<K6Point> points = [.. Requests(1, atMs: 500)];
+        var wallDuration = TimeSpan.FromSeconds(4);
+
+        var result = LoadTestSummary.Summarize(points, Start, wallDuration, Completed);
+        Assert.Equal(1, result.TotalRequests);
+        Assert.Equal(wallDuration, result.TotalDuration);
+        Assert.Equal(0, result.RequestsPerSecond);
     }
 
     [Fact]
@@ -79,10 +99,11 @@ public sealed class LoadTestSummaryTests
     [Fact]
     public void Summarize_ShouldSampleThroughputAtEachVirtualUserCount()
     {
-        // 10 requests in the first second, 30 in the next, 5 in the half second after.
+        // The first request at 0.5 s, 10 more by 1 s, 30 in the next second, 5 in the half second after.
         List<K6Point> points =
         [
-            .. Requests(10, atMs: 500),
+            .. Requests(1, atMs: 500),
+            .. Requests(10, atMs: 900),
             Users(2, atMs: 1000),
             .. Requests(30, atMs: 1500),
             Users(2, atMs: 2000),
@@ -94,13 +115,32 @@ public sealed class LoadTestSummaryTests
         var twoAndAHalfSecondsIn = Start.AddMilliseconds(2500);
         List<ApiThroughputSample> expected =
         [
-            new(oneSecondIn, 10, 10, 2),
-            new(twoSecondsIn, 30, 40, 2),
-            new(twoAndAHalfSecondsIn, 10, 45, 1),
+            new(oneSecondIn, 20, 11, 2),
+            new(twoSecondsIn, 30, 41, 2),
+            new(twoAndAHalfSecondsIn, 10, 46, 1),
         ];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(3), Completed);
         Assert.Equal(expected, result.ThroughputSamples);
+    }
+
+    [Fact]
+    public void Summarize_ShouldCountRequestsInASampleByTheirTimeNotTheirPlaceInTheOutput()
+    {
+        // k6 writes its points in batches: requests timed before a sample can come after it, and the other way round.
+        List<K6Point> points =
+        [
+            .. Requests(1, atMs: 0),
+            .. Requests(5, atMs: 1500),
+            Users(1, atMs: 1000),
+            .. Requests(10, atMs: 500),
+            Users(1, atMs: 2000),
+        ];
+        int[] counts = [11, 16];
+
+        var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(2), Completed);
+        var cumulative = result.ThroughputSamples.Select(sample => sample.CumulativeRequestCount);
+        Assert.Equal(counts, cumulative);
     }
 
     [Fact]
