@@ -1,3 +1,4 @@
+using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
@@ -110,13 +111,12 @@ public class TestConfigurationBuilder
     /// </summary>
     public TestConfiguration Build()
     {
-        var apiDurationText = Seconds(_apiDuration);
         var inactivityTimeoutText = Seconds(_inactivityTimeout);
         var warmupInactivityTimeoutText = Seconds(_warmupInactivityTimeout);
         var configuration =
             from eventCount in EventCount.Parse(_eventCount)
-            from apiDuration in ApiDuration.Parse(apiDurationText)
-            from apiWorkers in WorkerCount.Parse(_apiWorkers)
+            from apiDuration in LoadDuration.Parse(_apiDuration)
+            from apiWorkers in VirtualUsers.Parse(_apiWorkers)
             from servicePort in Port.Parse(_servicePort)
             from warmupEventCount in WarmupEventsCount.Parse(_warmupEventCount)
             from warmupApiCallCount in WarmupApiCallsCount.Parse(_warmupApiCallCount)
@@ -126,7 +126,7 @@ public class TestConfigurationBuilder
             from postgresContainerName in PostgresContainerName.Parse(_postgresContainerName)
             from inactivityTimeout in InactivityTimeout.Parse(inactivityTimeoutText)
             from warmupInactivityTimeout in InactivityTimeout.Parse(warmupInactivityTimeoutText)
-            from maxConsecutiveApiFailures in MaxConsecutiveFailures.Parse(_maxConsecutiveApiFailures)
+            from maxConsecutiveApiFailures in ConsecutiveFailureLimit.Parse(_maxConsecutiveApiFailures)
             select new TestConfiguration(
                 eventCount,
                 apiDuration,

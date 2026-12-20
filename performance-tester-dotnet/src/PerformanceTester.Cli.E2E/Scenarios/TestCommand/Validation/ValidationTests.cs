@@ -80,6 +80,49 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
+    public async Task AZeroApiDurationIsRejectedBeforeAnythingRuns()
+    {
+        // When
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        var apiDuration = new Option.Unlisted("--api-duration", "0s");
+        await Terminal.PerformanceTester.RunAsync(test, port, database, apiDuration);
+        await Terminal.PerformanceTester.WaitUntilFinishedAsync();
+
+        // Then
+        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
+        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        Asserting.That(messages)
+            .ShowsTheError("Invalid API duration: '0s' is too short")
+            .ShowsNoLoggedError();
+        var rejected = new ExitStatus.Rejected();
+        Asserting.That(exit).ExitedWith(rejected);
+    }
+
+    [Fact]
+    public async Task SeveralMistakesAreRejectedTogether()
+    {
+        // When
+        var test = new Command.Test();
+        var events = new Option.Events(-5);
+        var port = new Option.Port(70_000);
+        await Terminal.PerformanceTester.RunAsync(test, events, port);
+        await Terminal.PerformanceTester.WaitUntilFinishedAsync();
+
+        // Then
+        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
+        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        Asserting.That(messages)
+            .ShowsTheError("Event count cannot be negative (got: -5)")
+            .ShowsTheError("Port must be between 1 and 65535 (got: 70000)")
+            .ShowsTheError("--database is required: the PostgreSQL database of the service under test (for example go_db)")
+            .ShowsNoLoggedError();
+        var rejected = new ExitStatus.Rejected();
+        Asserting.That(exit).ExitedWith(rejected);
+    }
+
+    [Fact]
     public async Task MoreWarmupEventsThanTheHelpAllowsAreRejected()
     {
         // When

@@ -14,7 +14,7 @@ namespace PerformanceTester.Cli.Testing;
 /// <remarks>
 /// Shell: gathers the options, parses them with the configuration (<see cref="TestOptions.Parse"/>, pure), then either
 /// shows why they were rejected or runs the test in a host built for it. Everything is validated before a host starts,
-/// so a rejected input shows only its reason.
+/// so rejected input shows only the reasons, every one at once.
 /// </remarks>
 internal sealed class TestCommand : Command
 {
@@ -103,10 +103,10 @@ internal sealed class TestCommand : Command
 
     private readonly CommandHost _host;
     private readonly ConsoleScreen _screen;
-    private readonly Result<AppConfiguration, string> _configuration;
+    private readonly Result<AppConfiguration, IReadOnlyList<string>> _configuration;
 
     /// <param name="configuration">The configuration, parsed once when the CLI starts: it is fixed for the process.</param>
-    public TestCommand(CommandHost host, ConsoleScreen screen, Result<AppConfiguration, string> configuration)
+    public TestCommand(CommandHost host, ConsoleScreen screen, Result<AppConfiguration, IReadOnlyList<string>> configuration)
         : base("test", "Run performance test against a service")
     {
         _host = host;
@@ -198,9 +198,9 @@ internal sealed class TestCommand : Command
             services => services.AddTestRunner(request),
             runner => runner.RunAsync(request.Test, cancellationToken));
 
-    private Task<ExitCode> RejectedAsync(string reason)
+    private Task<ExitCode> RejectedAsync(IReadOnlyList<string> reasons)
     {
-        var ending = TestOutput.Rejected(reason);
+        var ending = TestOutput.Rejected(reasons);
         _screen.Print(ending.Lines);
         return Task.FromResult(ending.ExitCode);
     }

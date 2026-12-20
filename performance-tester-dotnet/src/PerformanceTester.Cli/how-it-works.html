@@ -178,8 +178,8 @@
 
 <h2>Type a command line</h2>
 <p>
-  The <code>test</code> command checks everything before it starts anything: the configuration first, then each option
-  in turn (a missing <code>--database</code>, which has no default, last), and the first value it can't use is the only thing it prints. Type a command line (or pick an example) and
+  The <code>test</code> command checks everything before it starts anything: the configuration and every option, which
+  don't depend on each other, so it prints every value it can't use at once (a missing <code>--database</code>, which has no default, among them). Type a command line (or pick an example) and
   see what <code>TestOptions.Parse</code> makes of it, and what the CLI would print before the run starts.
 </p>
 <div class="panel">
@@ -194,6 +194,7 @@
     <button class="cl-example" data-line="test -e -5">negative events</button>
     <button class="cl-example" data-line="test --api-duration banana">not a duration</button>
     <button class="cl-example" data-line="test --api-duration 999999999h">too long</button>
+    <button class="cl-example" data-line="test -b go_db --api-duration 0s">zero duration</button>
     <button class="cl-example" data-line="test --events abc">not a number</button>
     <button class="cl-example" data-line="test --events -1 --port 0">two mistakes</button>
     <button class="cl-example" data-line="test --warmup-events 200000">too many warmup events</button>
@@ -230,7 +231,7 @@
     <h3>Decide (pure)</h3>
     <ul>
       <li><code>AppConfiguration.Parse</code>: connection strings and container names, or why not.</li>
-      <li><code>TestOptions.Parse</code>: a <code>TestRequest</code>, or the first reason it can't be.</li>
+      <li><code>TestOptions.Parse</code>: a <code>TestRequest</code>, or every reason it can't be.</li>
       <li><code>TestOutput</code>, <code>ProgressBar</code>, <code>ProgressLine</code>: the lines and the exit code.</li>
     </ul>
   </div>
@@ -448,7 +449,7 @@
   const scenarios = {
     test: [
       ["e1", "You type <code>performance-tester test --port 8094 …</code>. <code>Program.Main</code> starts the log and reads the configuration once."],
-      ["e2", "The configuration's values go to <code>AppConfiguration.Parse</code> (pure): connection strings and container names, or the first value that isn't valid."],
+      ["e2", "The configuration's values go to <code>AppConfiguration.Parse</code> (pure): connection strings and container names, or every value that isn't valid."],
       ["e3", "System.CommandLine parses the command line and calls <code>TestCommand</code>'s action. Help, version and syntax errors stop here, without a host."],
       ["e4", "The parsed configuration (a <code>Result</code>) is handed to the option parser: if it failed, that is the only error."],
       ["e5", "<code>TestCommand</code> gathers each option's value, cleaned of control characters, and calls <code>TestOptions.Parse</code> (pure)."],
@@ -469,8 +470,8 @@
       ["e2", "<code>AppConfiguration.Parse</code>: the default configuration is valid."],
       ["e3", "System.CommandLine calls <code>TestCommand</code>'s action: 70000 is a number, so the syntax is fine."],
       ["e4", "The valid configuration goes to the option parser."],
-      ["e5", "<code>TestOptions.Parse</code> reads the options in turn: the port is out of range, so it fails with the reason."],
-      ["e17", "The failure goes to <code>TestOutput.Rejected</code> (pure): one <code>[ERROR]</code> line and exit code 1. No host was built."],
+      ["e5", "<code>TestOptions.Parse</code> checks every option (<code>Validation.Combine</code>): the port is out of range, so it fails with that reason, and with any other option's."],
+      ["e17", "The failure goes to <code>TestOutput.Rejected</code> (pure): one <code>[ERROR]</code> line per reason and exit code 1. No host was built."],
       ["e15", "<code>ConsoleScreen</code> writes <code>[ERROR] Port must be between 1 and 65535 (got: 70000)</code>."],
       ["e16", "Your terminal shows the one line, and the shell gets exit code 1."],
     ],
@@ -680,31 +681,36 @@
   const between = (v, min, max, name) => v >= min && v <= max ? { value: v } : { error: name + " must be between " + min + " and " + max + " (got: " + v + ")" };
   const nonEmpty = (v, name) => v.trim() !== "" ? { value: v.trim() } : { error: name + " cannot be empty" };
 
-  // TestOptions.Parse: in the same order as the C# query; the first failure wins.
+  // TestOptions.Parse: the options don't depend on each other, so every one is checked and every failure is
+  // listed, in the order of the C# groups (Validation.Combine): service, API, warmup, containers.
+  function apiDuration(text) {
+    const r = duration(text, "API duration");
+    return r.error || r.value > 0 ? r : { error: "Invalid API duration: '" + text + "' is too short" };
+  }
   function parseTest(v) {
     const steps = [
       ["events", () => nonNegative(v["--events"], "Event count")],
-      ["apiWorkers", () => between(v["--api-workers"], 1, 1000, "API workers")],
-      ["apiDuration", () => duration(v["--api-duration"], "API duration")],
       ["port", () => v["--port"] >= 1 && v["--port"] <= 65535 ? { value: v["--port"] } : { error: "Port must be between 1 and 65535 (got: " + v["--port"] + ")" }],
+      ["database", () => v["--database"] === null ? { error: "--database is required: the PostgreSQL database of the service under test (for example go_db)" } : nonEmpty(v["--database"], "Database name")],
+      ["resultsFolder", () => nonEmpty(v["--results-folder"], "Results folder")],
+      ["inactivity", () => duration(v["--inactivity-timeout"], "inactivity timeout")],
+      ["apiDuration", () => apiDuration(v["--api-duration"])],
+      ["apiWorkers", () => between(v["--api-workers"], 1, 1000, "Virtual users")],
+      ["maxFailures", () => nonNegative(v["--max-api-failures"], "Consecutive failure limit")],
       ["warmupEvents", () => between(v["--warmup-events"], 0, 100000, "Warmup event count")],
       ["warmupApiCalls", () => between(v["--warmup-api-calls"], 0, 200000, "Warmup API call count")],
-      ["warmupFixed", () => ({ value: v["--warmup-fixed"] })],
-      ["inactivity", () => duration(v["--inactivity-timeout"], "inactivity timeout")],
       ["warmupInactivity", () => duration(v["--warmup-inactivity-timeout"], "inactivity timeout")],
-      ["resultsFolder", () => nonEmpty(v["--results-folder"], "Results folder")],
+      ["warmupFixed", () => ({ value: v["--warmup-fixed"] })],
       ["rabbitMq", () => v["--rabbitmq-container"] === null ? { value: "performancetest-rabbitmq (configuration)" } : nonEmpty(v["--rabbitmq-container"], "RabbitMQ container name")],
       ["postgres", () => v["--postgres-container"] === null ? { value: "performancetest-postgres (configuration)" } : nonEmpty(v["--postgres-container"], "PostgreSQL container name")],
-      ["maxFailures", () => nonNegative(v["--max-api-failures"], "Max consecutive API failures")],
-      ["database", () => v["--database"] === null ? { error: "--database is required: the PostgreSQL database of the service under test (for example go_db)" } : nonEmpty(v["--database"], "Database name")],
     ];
     const parsed = {};
+    const errors = [];
     for (const [key, step] of steps) {
       const r = step();
-      if (r.error) { return { error: r.error, parsed: parsed }; }
-      parsed[key] = r.value;
+      if (r.error) { errors.push(r.error); } else { parsed[key] = r.value; }
     }
-    return { parsed: parsed };
+    return errors.length > 0 ? { errors: errors } : { parsed: parsed };
   }
 
   const clTerminal = document.getElementById("cl-terminal");
@@ -753,9 +759,9 @@
     }
     const typed = Object.entries(v).map(([k, x]) => k + " = " + (x === null ? "(not typed)" : JSON.stringify(x))).join("\n");
     const r = parseTest(v);
-    if (r.error) {
-      clParsed.textContent = typed + "\n\nTestOptions.Parse → Failure:\n" + r.error;
-      showLines(clTerminal, [L.error(r.error)], 1);
+    if (r.errors) {
+      clParsed.textContent = typed + "\n\nTestOptions.Parse → Failure, every reason:\n" + r.errors.join("\n");
+      showLines(clTerminal, r.errors.map(e => L.error(e)), 1);
       return;
     }
     const p = r.parsed;

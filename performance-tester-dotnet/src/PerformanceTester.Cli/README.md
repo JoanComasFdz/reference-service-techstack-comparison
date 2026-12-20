@@ -83,7 +83,7 @@ Everything the CLI prints (numbers, durations, rates, percentages) is in the inv
 | `Configuration/AppConfiguration.cs` | Data, and `Parse` (pure): the configuration's values into connection strings and container names. |
 | `Testing/TestCommand.cs` | Shell: the `test` command, its options and its action. |
 | `Testing/TestOptionValues.cs`, `TestRequest.cs`, `TestOutcome.cs` | Data: the options as typed; the validated request; how the run ended (union: measured, failed, cancelled). |
-| `Testing/TestOptions.cs` | Pure: the configuration and the options into a `TestRequest`, or the first reason they can't be used. |
+| `Testing/TestOptions.cs` | Pure: the configuration and the options into a `TestRequest`, or every reason they can't be used (`Validation.Combine`). |
 | `Testing/TestRunner.cs` | Shell: runs the `Orchestrator`, drives the progress line, prints the ending. |
 | `Testing/TestOutput.cs`, `ConfigurationTable.cs`, `ResultsTable.cs`, `Durations.cs` | Pure: the lines the `test` command prints, and its exit code. |
 | `Comparing/CompareCommand.cs`, `ComparisonRunner.cs` | Shell: the `compare` command; reads the reports and writes the comparison. |
