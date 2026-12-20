@@ -140,4 +140,20 @@ public sealed class RetryTests
             cts.Token));
         Assert.Equal(0, attempts);
     }
+
+    [Fact]
+    public async Task UntilSuccessAsync_WhenMaxAttemptsIsZero_ShouldThrowWithoutAttempting()
+    {
+        var attempts = 0;
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Retry.UntilSuccessAsync(
+            (_, _) =>
+            {
+                attempts++;
+                return Fail("x");
+            },
+            maxAttempts: 0,
+            OneMillisecond,
+            CancellationToken.None));
+        Assert.Equal(0, attempts);
+    }
 }
