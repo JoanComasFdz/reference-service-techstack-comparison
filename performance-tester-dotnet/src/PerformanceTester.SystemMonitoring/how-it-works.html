@@ -195,8 +195,8 @@
 <p class="lede">
   While the event test runs, <code>SystemMonitor</code> samples the whole machine's CPU and memory every 500&nbsp;ms:
   the background load, next to what the service itself uses (ProcessMonitoring) and what the RabbitMQ and PostgreSQL
-  containers use (DockerMonitoring). This page shows where the metrics come from, the sampling loop with its final
-  samples, the CPU formula and the parsers. The animations are simulations written in this page; they do not run the
+  containers use (DockerMonitoring). This page shows where the metrics come from, the sampling loop, the CPU
+  formula and the parsers. The animations are simulations written in this page; they do not run the
   real code.
 </p>
 
@@ -213,7 +213,9 @@
   <code>AddSystemMonitoring</code> decides once, through <code>PlatformDetection</code>, where to read (<code>SystemSource</code>). <code>SystemMonitor</code> is
   a hosted service with a deferred start: it waits for <code>StartMonitoringAsync</code>, then runs its loop. Each turn,
   it reads the system, hands what it read to the pure <code>Sampler.Decide</code>, and carries out the actions it
-  returns. The parsers that turn <code>/proc</code> text or PowerShell output into numbers are pure too.
+  returns. The parsers that turn <code>/proc</code> text or PowerShell output into numbers are pure too. On the Windows
+  host, one PowerShell process (<code>PowerShellSession</code>) runs for as long as the monitoring and answers each
+  read with one line, so a sample costs a query, not a process start.
 </p>
 <div class="panel">
 <svg viewBox="0 0 1000 330" role="img" aria-label="Components of the SystemMonitoring slice">
@@ -298,22 +300,20 @@
 <h2>3. The sampling loop</h2>
 <p>
   The pure <code>Sampler.Decide(state, observation)</code> holds every decision. Each state implies the effect the shell
-  performs: <code>Starting</code> reads at once (the CPU baseline), <code>Sampling</code> waits for the tick then reads,
-  <code>Finishing</code> reads at once with a fresh 15&nbsp;s timeout, because the host's token is already cancelled.
+  performs: <code>Starting</code> reads at once (the CPU baseline), <code>Sampling</code> waits for the tick then reads.
+  When the host stops, the tick is cancelled and the loop stops: a read right after the last one would measure almost
+  no time, and the reports leave out the samples after the test anyway.
 </p>
 <div class="panel">
 <svg viewBox="0 0 1000 220" role="img" aria-label="Sampler state machine">
   <g class="state-sm" id="sm-starting"><rect class="box-data" x="20" y="80" width="180" height="64" rx="10"></rect><text x="110" y="108" text-anchor="middle" style="font-weight:700">Starting</text><text x="110" y="127" text-anchor="middle" class="small">read now: baseline</text></g>
   <g class="state-sm" id="sm-sampling"><rect class="box-data" x="300" y="80" width="200" height="64" rx="10"></rect><text x="400" y="108" text-anchor="middle" style="font-weight:700">Sampling</text><text x="400" y="127" text-anchor="middle" class="small">tick, then read</text></g>
-  <g class="state-sm" id="sm-finishing"><rect class="box-data" x="600" y="80" width="190" height="64" rx="10"></rect><text x="695" y="108" text-anchor="middle" style="font-weight:700">Finishing</text><text x="695" y="127" text-anchor="middle" class="small">read now, 2 more</text></g>
   <g class="state-sm" id="sm-stop"><rect class="box-bad" x="850" y="80" width="130" height="64" rx="10"></rect><text x="915" y="116" text-anchor="middle" style="font-weight:700">Stop</text></g>
   <path class="edge" d="M200,112 L298,112" marker-end="url(#arrow)"></path><text x="249" y="104" text-anchor="middle" class="small">Read</text>
   <path class="edge" d="M370,80 C370,30 430,30 430,78" marker-end="url(#arrow)"></path><text x="400" y="26" text-anchor="middle" class="small">Read: record a sample</text>
-  <path class="edge" d="M500,112 L598,112" marker-end="url(#arrow)"></path><text x="549" y="104" text-anchor="middle" class="small">Cancelled</text>
-  <path class="edge" d="M665,80 C665,30 725,30 725,78" marker-end="url(#arrow)"></path><text x="695" y="26" text-anchor="middle" class="small">Read: record</text>
-  <path class="edge" d="M790,112 L848,112" marker-end="url(#arrow)"></path><text x="819" y="104" text-anchor="middle" class="small">last</text>
+  <path class="edge" d="M500,112 L848,112" marker-end="url(#arrow)"></path><text x="674" y="104" text-anchor="middle" class="small">Cancelled: the host stops</text>
   <path class="edge" d="M110,144 C110,205 915,205 915,146" marker-end="url(#arrow)"></path>
-  <text x="500" y="214" text-anchor="middle" class="small">Unreadable (from Starting or Sampling: Failed), Cancelled (from Starting), Unreadable or timed out (from Finishing)</text>
+  <text x="500" y="214" text-anchor="middle" class="small">Unreadable (Failed), Cancelled (from Starting)</text>
 </svg>
 </div>
 <p>Click a cell to see what <code>Decide</code> returns:</p>
@@ -327,12 +327,10 @@
     <button id="lp-start" class="primary">▶ StartMonitoringAsync</button>
     <button id="lp-fail" disabled>The next read fails</button>
     <button id="lp-stop" disabled>Stop the host</button>
-    <label class="hint"><input type="checkbox" id="lp-slow"> final reads time out</label>
   </div>
   <div class="flow">
     <span class="node" id="lp-n-starting">Starting</span><span class="arrowtxt">→</span>
     <span class="node" id="lp-n-sampling">Sampling</span><span class="arrowtxt">→</span>
-    <span class="node" id="lp-n-finishing">Finishing</span><span class="arrowtxt">→</span>
     <span class="node" id="lp-n-stop">Stopped</span>
   </div>
   <div class="grid2">
@@ -362,7 +360,8 @@
 <h2>5. The parsers</h2>
 <p>
   The text the system prints becomes numbers in pure functions: <code>ProcStat.Parse</code>,
-  <code>ProcMeminfo.Parse</code>, <code>WindowsQueries.ParseCpu</code> and <code>ParseMemory</code>. Each returns a
+  <code>ProcMeminfo.Parse</code>, and <code>WindowsQueries.ParseSample</code> with its <code>ParseCpu</code> and
+  <code>ParseMemory</code>. Each returns a
   <code>Result</code>: a failure, with the reason, becomes <code>Observation.Unreadable</code>. Pick an example or edit
   the text:
 </p>
@@ -399,13 +398,14 @@
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>SystemMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, runs the loop (read, <code>Sampler.Decide</code>, carry out), reads files and runs PowerShell, keeps the samples.</td></tr>
+  <tr><td><code>SystemMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, runs the loop (read, <code>Sampler.Decide</code>, carry out), reads files and asks PowerShell, keeps the samples.</td></tr>
+  <tr><td><code>Reading/PowerShellSession.cs</code></td><td><span class="pill shell">shell</span></td><td>One PowerShell process for the whole monitoring: started on the first read, asked one line per sample, stopped with the loop; restarted after a failure.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSystemMonitoring()</code> and <code>AddSystemMonitoring(SamplingInterval)</code>: asks <code>PlatformDetection</code> where to read, registers <code>SystemMonitor</code>.</td></tr>
   <tr><td><code>Platform/PlatformDetection.cs</code>, <code>DetectedPlatform.cs</code></td><td><span class="pill shell">shell</span> <span class="pill data">data</span></td><td>Runs once at registration: detects the container and WSL2, finds PowerShell, chooses the source.</td></tr>
   <tr><td><code>Sampling/Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table. <code>ToMetrics</code>: a sample from a reading.</td></tr>
   <tr><td><code>Sampling/CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings of the counters.</td></tr>
   <tr><td><code>Sampling/SamplerState.cs</code>, <code>Observation.cs</code>, <code>SamplerStep.cs</code>, <code>SamplerAction.cs</code></td><td><span class="pill data">data</span></td><td>The state machine's unions.</td></tr>
-  <tr><td><code>Reading/ProcStat.cs</code>, <code>ProcMeminfo.cs</code>, <code>WindowsQueries.cs</code></td><td><span class="pill pure">pure</span></td><td>The parsers (and the PowerShell commands, with their timeouts).</td></tr>
+  <tr><td><code>Reading/ProcStat.cs</code>, <code>ProcMeminfo.cs</code>, <code>WindowsQueries.cs</code></td><td><span class="pill pure">pure</span></td><td>The parsers (and the PowerShell script, with its timeout).</td></tr>
   <tr><td><code>Reading/CpuCounters.cs</code>, <code>CpuReading.cs</code>, <code>MemoryUsage.cs</code></td><td><span class="pill data">data</span></td><td>The counters; counters or a load; memory in MB and percent.</td></tr>
   <tr><td><code>Platform/SystemSource.cs</code>, <code>PlatformSignals.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>Where to read; what <code>/proc/version</code> and <code>/proc/1/cgroup</code> say.</td></tr>
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>SampleCount</code>, <code>SamplingInterval</code>. <code>CpuCount</code> comes from <code>PerformanceTester.Infrastructure</code>.</td></tr>
@@ -452,7 +452,7 @@
     return { ok: true, text: `MemoryUsage { TotalMb = ${m.totalMb}, UsedMb = ${m.usedMb}, Percent = ${m.percent} }${kb.MemAvailable === undefined ? "  (MemFree: no MemAvailable)" : ""}` };
   }
   function parseWinCpu(text) {
-    const loads = text.split(/[\r\n]+/).map(l => l.trim()).filter(l => l !== "" && !isNaN(Number(l))).map(Number);
+    const loads = text.split(/[\r\n ]+/).map(l => l.trim()).filter(l => l !== "" && !isNaN(Number(l))).map(Number);
     if (loads.length === 0) return { ok: false, error: `The Windows CPU query printed no load: '${text.trim()}'` };
     return { ok: true, text: `${round2(loads.reduce((a, b) => a + b, 0) / loads.length)} %  (average of ${loads.length} processor${loads.length > 1 ? "s" : ""})` };
   }
@@ -461,6 +461,16 @@
     if (parts.length !== 2 || !/^\d+$/.test(parts[0]) || !/^\d+$/.test(parts[1]) || Number(parts[0]) <= 0) return { ok: false, error: `The Windows memory query printed '${text.trim()}', not 'total,free'` };
     const m = fromKb(Number(parts[0]), Number(parts[1]));
     return { ok: true, text: `MemoryUsage { TotalMb = ${m.totalMb}, UsedMb = ${m.usedMb}, Percent = ${m.percent} }` };
+  }
+
+  function parseWinSample(text) {
+    const line = text.trim(), bar = line.indexOf("|");
+    if (bar < 0) return { ok: false, error: `The Windows host query printed '${line}', not 'loads|total,free'` };
+    if (line.slice(0, bar).trim() === "error") return { ok: false, error: `The Windows host query failed: ${line.slice(bar + 1).trim()}` };
+    const load = parseWinCpu(line.slice(0, bar)), memory = parseWinMem(line.slice(bar + 1));
+    if (!load.ok) return load;
+    if (!memory.ok) return memory;
+    return { ok: true, text: `${load.text}; ${memory.text}` };
   }
 
   // ---- Section 2: source ----
@@ -489,20 +499,15 @@
       const count = state.count + 1;
       return obs.kind === "read" ? { keep: `Sampling(PreviousCpu = this reading, Count = ${count})`, actions: count === 1 ? ["RecordSample", "Report FirstSampleCollected(1)", "Report SampleCollected(1)", "SignalFirstSample"] : ["RecordSample", `Report SampleCollected(${count})`], to: "sampling" }
         : obs.kind === "unreadable" ? { stop: true, actions: ["LogReadFailed", "Report Failed(reason)", "FailFirstSample(reason)  (no effect once released)"], to: "stop" }
-        : { keep: `Finishing(Count = ${state.count}, Remaining = 2)`, actions: [], to: "finishing" };
+        : { stop: true, actions: [], to: "stop" };
     }
-    const count = state.count + 1;
-    return obs.kind === "read" ? (state.remaining - 1 === 0 ? { stop: true, actions: ["RecordSample", `Report SampleCollected(${count})`], to: "stop" } : { keep: `Finishing(Count = ${count}, Remaining = ${state.remaining - 1})`, actions: ["RecordSample", `Report SampleCollected(${count})`], to: "finishing" })
-      : { stop: true, actions: ["LogFinalSampleSkipped"], to: "stop" };
   };
   const rows = [
     { label: "Starting", state: { kind: "starting" } },
     { label: "Sampling (0 samples)", state: { kind: "sampling", count: 0 } },
     { label: "Sampling (12 samples)", state: { kind: "sampling", count: 12 } },
-    { label: "Finishing (2 left)", state: { kind: "finishing", count: 12, remaining: 2 } },
-    { label: "Finishing (1 left)", state: { kind: "finishing", count: 13, remaining: 1 } },
   ];
-  const highlight = to => ["starting", "sampling", "finishing", "stop"].forEach(k => $("sm-" + k).classList.toggle("on", k === to));
+  const highlight = to => ["starting", "sampling", "stop"].forEach(k => $("sm-" + k).classList.toggle("on", k === to));
   const dt = $("dt");
   function show(td, row, obsName, obs) {
     dt.querySelectorAll("td.obs").forEach(c => c.classList.remove("sel"));
@@ -517,7 +522,7 @@
     tr.innerHTML = `<th>${row.label}</th>`;
     for (const [name, obs] of [["Read", Read], ["Unreadable", Unreadable], ["Cancelled", Cancelled]]) {
       const td = document.createElement("td");
-      td.className = "obs"; td.tabIndex = 0; td.textContent = row.state.kind === "finishing" && name === "Cancelled" ? "Cancelled (timed out)" : name;
+      td.className = "obs"; td.tabIndex = 0; td.textContent = name;
       td.addEventListener("click", () => show(td, row, name, obs));
       td.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(td, row, name, obs); } });
       tr.appendChild(td);
@@ -529,7 +534,7 @@
   // ---- Section 3: live loop ----
   const log = $("lp-log");
   let loop = null;
-  const nodes = ["starting", "sampling", "finishing", "stop"];
+  const nodes = ["starting", "sampling", "stop"];
   const mark = k => nodes.forEach(n => $("lp-n-" + n).classList.toggle("active", n === k));
   const samplesTable = () => $("lp-samples").innerHTML = "<tr><th>#</th><th>s</th><th>CPU %</th><th>Mem %</th></tr>" + loop.samples.slice(-8).map(s => `<tr><td>${s.n}</td><td>${s.t.toFixed(1)}</td><td>${s.cpu}</td><td>${s.mem}</td></tr>`).join("");
   function finish(kind, html) {
@@ -539,16 +544,16 @@
     $("lp-out").innerHTML = result(kind, html);
     $("lp-start").disabled = false; $("lp-fail").disabled = true; $("lp-stop").disabled = true;
   }
-  function record(state) {
+  function record() {
     const n = loop.samples.length + 1;
     loop.samples.push({ n, t: (Date.now() - loop.start) / 1000, cpu: (20 + Math.random() * 30).toFixed(2), mem: (45 + Math.random() * 4).toFixed(2) });
     if (n === 1) { write(log, "ev", "report FirstSampleCollected(1)"); write(log, "pure", "act    SignalFirstSample → StartMonitoringAsync returns Success"); }
-    write(log, "ev", `report SampleCollected(${n})${state === "finishing" ? "  (final sample)" : ""}`);
+    write(log, "ev", `report SampleCollected(${n})`);
     samplesTable();
   }
   $("lp-start").addEventListener("click", () => {
     log.innerHTML = ""; $("lp-out").innerHTML = "";
-    loop = { state: "starting", samples: [], fail: false, stopping: false, remaining: 2, start: Date.now() };
+    loop = { state: "starting", samples: [], fail: false, stopping: false, start: Date.now() };
     $("lp-samples").innerHTML = "";
     $("lp-start").disabled = true; $("lp-fail").disabled = false; $("lp-stop").disabled = false;
     write(log, "ev", "report MonitoringRequested");
@@ -556,27 +561,18 @@
     write(log, "muted", "read now → Read → baseline, no sample");
     loop.state = "sampling";
     loop.timer = setInterval(() => {
-      if (loop.state === "sampling") {
-        mark("sampling");
-        if (loop.stopping) { write(log, "muted", "tick cancelled → Cancelled → Finishing"); loop.state = "finishing"; return; }
-        if (loop.fail) {
-          write(log, "bad", "tick, read → Unreadable(\"Couldn't read /proc/stat: …\")");
-          write(log, "bad", "report Failed(reason)");
-          finish("fail", loop.samples.length === 0
-            ? 'StartMonitoringAsync returns Failure("Couldn\'t read /proc/stat: …") <span class="hint">— Orchestration stops the run</span>'
-            : `Stopped after ${loop.samples.length} samples <span class="hint">— Failed reported; the series ends here</span>`);
-          return;
-        }
-        write(log, "muted", "tick, read → Read");
-        record("sampling");
+      mark("sampling");
+      if (loop.stopping) { write(log, "muted", "tick cancelled → Cancelled → stop"); finish("ok", `Stopped with ${loop.samples.length} samples`); return; }
+      if (loop.fail) {
+        write(log, "bad", "tick, read → Unreadable(\"Couldn't read /proc/stat: …\")");
+        write(log, "bad", "report Failed(reason)");
+        finish("fail", loop.samples.length === 0
+          ? 'StartMonitoringAsync returns Failure("Couldn\'t read /proc/stat: …") <span class="hint">— Orchestration stops the run</span>'
+          : `Stopped after ${loop.samples.length} samples <span class="hint">— Failed reported; the series ends here</span>`);
         return;
       }
-      mark("finishing");
-      if ($("lp-slow").checked) { write(log, "muted", "final read (15 s timeout) → Cancelled (timed out) → LogFinalSampleSkipped"); finish("ok", `Stopped with ${loop.samples.length} samples <span class="hint">— a final read timed out, the rest skipped</span>`); return; }
-      write(log, "muted", "final read (fresh 15 s timeout) → Read");
-      record("finishing");
-      loop.remaining--;
-      if (loop.remaining === 0) finish("ok", `Stopped with ${loop.samples.length} samples <span class="hint">— including the 2 final ones</span>`);
+      write(log, "muted", "tick, read → Read");
+      record();
     }, 500);
   });
   $("lp-fail").addEventListener("click", () => { if (loop) { loop.fail = true; write(log, "bad", "world  the next read will fail"); } });
@@ -599,9 +595,9 @@
     { label: "/proc/stat: malformed", parse: parseProcStat, text: "cpu  100 x 50 800\n" },
     { label: "/proc/meminfo", parse: parseMeminfo, text: "MemTotal:       16384000 kB\nMemFree:         2048000 kB\nMemAvailable:    8192000 kB" },
     { label: "/proc/meminfo: old kernel, no MemAvailable", parse: parseMeminfo, text: "MemTotal: 4096000 kB\nMemFree: 1024000 kB" },
-    { label: "Windows CPU: two processors", parse: parseWinCpu, text: "20\r\n41\r\n" },
-    { label: "Windows CPU: an error", parse: parseWinCpu, text: "Get-CimInstance : Access denied" },
-    { label: "Windows memory", parse: parseWinMem, text: "32768000,8192000" },
+    { label: "Windows sample: two processors", parse: parseWinSample, text: "20 41|32768000,8192000" },
+    { label: "Windows sample: the query failed", parse: parseWinSample, text: "error|Access denied." },
+    { label: "Windows sample: no load", parse: parseWinSample, text: "|32768000,8192000" },
   ];
   const pick = $("ps-pick");
   EXAMPLES.forEach((e, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = e.label; pick.appendChild(o); });

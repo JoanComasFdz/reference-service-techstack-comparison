@@ -22,7 +22,4 @@ internal partial record SamplerAction
 
     /// <summary>Log that monitoring stopped because the system couldn't be read.</summary>
     partial record LogReadFailed(string Reason);
-
-    /// <summary>Log that a final sample was skipped.</summary>
-    partial record LogFinalSampleSkipped;
 }

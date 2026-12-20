@@ -1,4 +1,8 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using PerformanceTester.IntegrationTesting;
+using PerformanceTester.IntegrationTesting.Logging;
+using PerformanceTester.SystemMonitoring.Reading;
 
 namespace PerformanceTester.SystemMonitoring.IntegrationTests.Infrastructure;
 
@@ -18,6 +22,17 @@ public sealed class SystemMonitoringSystem : IntegrationTesting.System
     public void CreateSystemMonitoring(TimeSpan? samplingInterval = null)
     {
         SystemMonitoring = new SystemMonitoringFacade(samplingInterval, base.Output);
+    }
+
+    /// <summary>
+    /// A PowerShell session running <paramref name="script"/>, logging to the test's output. The test disposes it.
+    /// </summary>
+    internal PowerShellSession CreatePowerShellSession(string script)
+    {
+        var logger = base.Output is { } output
+            ? new XunitLoggerProvider(output).CreateLogger(nameof(PowerShellSession))
+            : NullLogger.Instance;
+        return new PowerShellSession(script, logger);
     }
 
     public override void Dispose()
