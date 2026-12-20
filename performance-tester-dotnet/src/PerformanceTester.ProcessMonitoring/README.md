@@ -17,14 +17,15 @@ var host = builder.Build();
 await host.StartAsync();                     // ProcessMonitor starts and waits for a process ID
 
 var monitor = host.Services.GetRequiredService<ProcessMonitor>();
-await monitor.StartMonitoringAsync(processId, progress => { /* ProcessMonitorProgress */ }, ct);
-// returns once the first sample is collected (or monitoring ended without one)
+var started = await monitor.StartMonitoringAsync(processId, progress => { /* ProcessMonitorProgress */ }, ct);
+// Result<Unit, string>: success once the first sample is collected,
+// failure when monitoring ended without one (process not found, exited, unreadable)
 
 await host.StopAsync();                      // sampling stops
 var metrics = monitor.GetMetrics();          // IReadOnlyCollection<ProcessMetrics>, oldest first
 ```
 
-A second call to `StartMonitoringAsync` is ignored. Monitoring also stops when the process exits, or when the process cannot be read at the start (for example, access denied). A read that fails later is logged and skipped.
+A second call to `StartMonitoringAsync` is ignored and succeeds. Monitoring also stops when the process exits, or when the process cannot be read at the start (for example, access denied). A read that fails later is logged and skipped.
 
 ## Progress
 

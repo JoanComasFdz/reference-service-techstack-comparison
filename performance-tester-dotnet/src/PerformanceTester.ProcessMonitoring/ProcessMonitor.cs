@@ -24,7 +24,8 @@ public sealed class ProcessMonitor : BackgroundService
     private readonly SamplingInterval _samplingInterval;
     private readonly ILogger<ProcessMonitor> _logger;
     private readonly TaskCompletionSource<MonitoringRequest> _request = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource _firstSample = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static readonly Result<Unit, string> Sampled = new Result<Unit, string>.Success(Unit.Value);
+    private readonly TaskCompletionSource<Result<Unit, string>> _firstSample = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private const double BytesPerMegabyte = 1024.0 * 1024.0;
 
     private readonly ConcurrentQueue<ProcessMetrics> _metrics = new();
@@ -39,13 +40,14 @@ public sealed class ProcessMonitor : BackgroundService
     }
 
     /// <summary>
-    /// Starts monitoring <paramref name="processId"/> and waits until the first sample is collected,
-    /// or until monitoring ends without one. A second call is ignored.
+    /// Starts monitoring <paramref name="processId"/> and waits until the first sample is collected.
+    /// Fails when monitoring ends without one (the process doesn't exist, exited or can't be read). A
+    /// second call is ignored and succeeds.
     /// </summary>
     /// <param name="processId">The process to monitor.</param>
     /// <param name="reportProgress">Receives what happens while monitoring.</param>
     /// <param name="cancellationToken">Stops waiting for the first sample; monitoring goes on.</param>
-    public async Task StartMonitoringAsync(
+    public async Task<Result<Unit, string>> StartMonitoringAsync(
         ProcessId processId,
         Action<ProcessMonitorProgress> reportProgress,
         CancellationToken cancellationToken = default)
@@ -55,7 +57,7 @@ public sealed class ProcessMonitor : BackgroundService
             _logger.LogWarning(
                 "StartMonitoringAsync called again, monitoring already active for process {ProcessId}",
                 _request.Task.Result.ProcessId);
-            return;
+            return new Result<Unit, string>.Success(Unit.Value);
         }
 
         var requested = new ProcessMonitorProgress.MonitoringRequested(processId);
@@ -64,8 +66,11 @@ public sealed class ProcessMonitor : BackgroundService
         _request.TrySetResult(request);
         _logger.LogInformation("Monitoring requested for PID {ProcessId}, waiting for first sample...", processId);
 
-        await _firstSample.Task.WaitAsync(cancellationToken);
-        _logger.LogInformation("First sample collected for PID {ProcessId}", processId);
+        var started = await _firstSample.Task.WaitAsync(cancellationToken);
+        started.Match(
+            success => _logger.LogInformation("First sample collected for PID {ProcessId}", processId),
+            failure => _logger.LogError("Process monitoring failed for PID {ProcessId}: {Error}", processId, failure.Error));
+        return started;
     }
 
     /// <summary>
@@ -102,7 +107,9 @@ public sealed class ProcessMonitor : BackgroundService
         }
         finally
         {
-            _firstSample.TrySetResult();
+            var stoppedEarly = new Result<Unit, string>.Failure(
+                $"Process monitoring of PID {request.ProcessId.Value} stopped before collecting a sample");
+            _firstSample.TrySetResult(stoppedEarly);
 
             // A count of stored samples is never negative.
             var count = SampleCount.Parse(_metrics.Count).OrThrow();
@@ -150,7 +157,7 @@ public sealed class ProcessMonitor : BackgroundService
             action.Match(
                 recordSample => _metrics.Enqueue(recordSample.Metrics),
                 report => request.ReportProgress(report.Progress),
-                signalFirstSample => _firstSample.TrySetResult(),
+                signalFirstSample => _firstSample.TrySetResult(Sampled),
                 logProcessExited => _logger.LogWarning("Process {ProcessId} has exited", logProcessExited.ProcessId),
                 logReadFailed => _logger.LogError(logReadFailed.Error, "Error reading process {ProcessId}", logReadFailed.ProcessId));
         }

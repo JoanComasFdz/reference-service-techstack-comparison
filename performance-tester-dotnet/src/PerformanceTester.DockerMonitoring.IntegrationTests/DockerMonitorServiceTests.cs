@@ -30,12 +30,13 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     public async Task StartMonitoringAsync_WhenCalled_ShouldCollectMetricsForBothContainers()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
-        await System.StartMonitoringAsync(progress.Report);
+        var started = await System.StartMonitoringAsync(progress.Report);
 
         await progress.WaitUntilAsync(received => DockerMonitorProgressQueries.HasReported<DockerMonitorProgress.Connected>(received, PostgresName));
         await WaitForSamplesAsync(progress, minimumCount: 1);
         await System.StopMonitoringAsync();
 
+        Asserting.That(System.Monitor).HasStarted(started);
         Asserting.That(System.Monitor).HasCollectedMetricsFor(PostgresName);
         Asserting.That(System.Monitor).HasCollectedMetricsFor(RabbitMqName);
     }
@@ -66,7 +67,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task DockerMonitor_WhenContainerDoesNotExist_ShouldReportFailedAndCollectNothing()
+    public async Task DockerMonitor_WhenContainerDoesNotExist_ShouldFailToStartAndCollectNothing()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
         var nonexistentRabbitMq = RabbitMqContainerName.Parse("nonexistent-container").OrThrow();
@@ -77,11 +78,13 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
         var monitor = host.Services.GetRequiredService<DockerMonitor>();
         await host.StartAsync();
 
-        await monitor.StartMonitoringAsync(progress.Report);
+        var started = await monitor.StartMonitoringAsync(progress.Report);
         await progress.WaitUntilAsync(received => DockerMonitorProgressQueries.HasReported<DockerMonitorProgress.Failed>(received, nonexistentRabbitMq));
         await host.StopAsync();
 
         Asserting.That(progress).HasReported<DockerMonitorProgress.Failed>(nonexistentRabbitMq);
+        Asserting.That(monitor).HasFailedToStartFor(started, nonexistentRabbitMq);
+        Asserting.That(monitor).HasFailedToStartFor(started, nonexistentPostgres);
         Asserting.That(monitor).HasNotCollectedMetricsFor(nonexistentRabbitMq);
     }
 
@@ -128,7 +131,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     public async Task DockerMonitor_ShouldReportConnectingThenConnected()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
-        await System.StartMonitoringAsync(progress.Report);
+        var started = await System.StartMonitoringAsync(progress.Report);
 
         await progress.WaitUntilAsync(received => DockerMonitorProgressQueries.HasReported<DockerMonitorProgress.Connected>(received, PostgresName));
         await System.StopMonitoringAsync();

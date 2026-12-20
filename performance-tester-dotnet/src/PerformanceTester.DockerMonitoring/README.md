@@ -20,14 +20,15 @@ await host.StartAsync();                     // DockerMonitor starts and waits f
 
 var monitor = host.Services.GetRequiredService<DockerMonitor>();
 await monitor.WarmupAsync(ct);               // optional: the first Docker API call is slow (2–3 s)
-await monitor.StartMonitoringAsync(progress => { /* DockerMonitorProgress */ }, ct);
-// returns once every container has its first sample (or stopped without one)
+var started = await monitor.StartMonitoringAsync(progress => { /* DockerMonitorProgress */ }, ct);
+// Result<Unit, string>: success once every container has its first sample,
+// failure naming each container that stopped without one
 
 await host.StopAsync();                      // monitoring stops
 var metrics = monitor.GetMetrics(rabbitMq);  // IReadOnlyCollection<DockerMetrics>, oldest first
 ```
 
-A second call to `StartMonitoringAsync` is ignored. Each container is monitored independently: a container that is not found stops its own monitor (reported as `Failed`), not the other.
+A second call to `StartMonitoringAsync` is ignored and succeeds. Each container is monitored independently: a container that is not found stops its own monitor (reported as `Failed`), not the other.
 
 ## Reconnecting
 

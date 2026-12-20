@@ -8,26 +8,26 @@ internal static class Highlights
 {
     /// <summary>The section's lines.</summary>
     /// <param name="runs">The runs compared, one per report in <see cref="ValueObjects.ReportsToCompare"/>, so at least one.</param>
+    /// <remarks>
+    /// A run without a value (NaN: its monitor collected no sample) can't take a highlight; when no run has one, the
+    /// line says "not measured".
+    /// </remarks>
     public static IReadOnlyList<string> Lines(IReadOnlyList<RunMetrics> runs)
     {
-        var fastestEvents = Highest(runs, run => run.Events.AvgRate);
-        var fastestApi = Highest(runs, run => run.Api.AvgRate);
-        var lowestCpu = Lowest(runs, run => run.AverageCpu);
-        var lowestMemory = Lowest(runs, run => run.PeakMemory);
-        var eventsRate = Formatting.Number(fastestEvents.Events.AvgRate, 2);
-        var apiRate = Formatting.Number(fastestApi.Api.AvgRate, 2);
-        var cpu = Formatting.Number(lowestCpu.AverageCpu, 2);
-        var memory = Formatting.Number(lowestMemory.PeakMemory, 2);
+        var fastestEvents = Best(runs, run => run.Events.AvgRate, Highest, "Fastest Event Processing", " events/s");
+        var fastestApi = Best(runs, run => run.Api.AvgRate, Highest, "Fastest API Throughput", " calls/s");
+        var lowestCpu = Best(runs, run => run.AverageCpu, Lowest, "Lowest Average CPU Usage", "%");
+        var lowestMemory = Best(runs, run => run.PeakMemory, Lowest, "Lowest Peak Memory Usage", " MB");
         var writeApi = FastestWriteApi(runs);
         return
         [
             "## Performance Highlights",
             string.Empty,
-            $"- **Fastest Event Processing:** {fastestEvents.Report.MonitoredProcess.Name} - {eventsRate} events/s",
-            $"- **Fastest API Throughput:** {fastestApi.Report.MonitoredProcess.Name} - {apiRate} calls/s",
+            fastestEvents,
+            fastestApi,
             .. writeApi,
-            $"- **Lowest Average CPU Usage:** {lowestCpu.Report.MonitoredProcess.Name} - {cpu}%",
-            $"- **Lowest Peak Memory Usage:** {lowestMemory.Report.MonitoredProcess.Name} - {memory} MB",
+            lowestCpu,
+            lowestMemory,
             string.Empty,
         ];
     }
@@ -40,9 +40,35 @@ internal static class Highlights
             return [];
         }
 
-        var fastest = Highest(written, run => run.WriteApi.AvgRate);
-        var rate = Formatting.Number(fastest.WriteApi.AvgRate, 2);
-        return [$"- **Fastest Write API Throughput:** {fastest.Report.MonitoredProcess.Name} - {rate} calls/s"];
+        return [Best(written, run => run.WriteApi.AvgRate, Highest, "Fastest Write API Throughput", " calls/s")];
+    }
+
+    /// <summary>
+    /// The highlight line for the best run on <paramref name="measure"/>, among the runs that have a value (not NaN).
+    /// </summary>
+    private static string Best(
+        IReadOnlyList<RunMetrics> runs,
+        Func<RunMetrics, double> measure,
+        Func<IReadOnlyList<RunMetrics>, Func<RunMetrics, double>, RunMetrics> pick,
+        string title,
+        string unit)
+    {
+        var measured = runs.Where(run => IsMeasured(run, measure)).ToList();
+        if (measured.Count == 0)
+        {
+            return $"- **{title}:** not measured";
+        }
+
+        var best = pick(measured, measure);
+        var bestValue = measure(best);
+        var value = Formatting.Number(bestValue, 2);
+        return $"- **{title}:** {best.Report.MonitoredProcess.Name} - {value}{unit}";
+    }
+
+    private static bool IsMeasured(RunMetrics run, Func<RunMetrics, double> measure)
+    {
+        var value = measure(run);
+        return !double.IsNaN(value);
     }
 
     private static RunMetrics Highest(IReadOnlyList<RunMetrics> runs, Func<RunMetrics, double> measure) =>

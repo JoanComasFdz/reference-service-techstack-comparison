@@ -22,14 +22,16 @@ public sealed class MetricsTests
     }
 
     [Fact]
-    public void Measure_WithoutSamples_ShouldCountZero()
+    public void Measure_WithoutSamples_ShouldLeaveTheResourcesUnmeasured()
     {
         var report = Reports.WithSamples() with { EventsThroughputSamples = [], ProcessResourceSamples = [], SystemResourceSamples = [] };
 
         var run = Metrics.Measure(report);
         Assert.Equal(0, run.Events.AvgRate);
-        Assert.Equal(0, run.AverageCpu);
-        Assert.Equal(0, run.PeakMemory);
-        Assert.Equal(0, run.PeakSystemCpu);
+        Assert.True(double.IsNaN(run.AverageCpu));
+        Assert.True(double.IsNaN(run.PeakCpu));
+        Assert.True(double.IsNaN(run.AverageMemory));
+        Assert.True(double.IsNaN(run.PeakMemory));
+        Assert.True(double.IsNaN(run.PeakSystemCpu));
     }
 }

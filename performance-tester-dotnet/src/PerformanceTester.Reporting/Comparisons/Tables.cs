@@ -41,7 +41,7 @@ internal static class Tables
     public static readonly Table Runs = new(
         "## Test Runs Overview (sorted by Runtime - lower is better)",
         RunsColumns,
-        runs => runs.OrderBy(run => run.Report.TotalRuntimeSeconds),
+        runs => LowestFirst(runs, run => run.Report.TotalRuntimeSeconds),
         NoNotes);
 
     private static readonly IReadOnlyList<Column> WarmupColumns =
@@ -69,7 +69,7 @@ internal static class Tables
     public static readonly Table Warmup = new(
         "### Warmup: Time to Steady State (sorted by Total - lower is better)",
         WarmupColumns,
-        runs => runs.OrderBy(run => WarmupSeconds(run.Report.Results.Phase0Warmup)),
+        runs => LowestFirst(runs, run => WarmupSeconds(run.Report.Results.Phase0Warmup)),
         WarmupNotes);
 
     private static readonly IReadOnlyList<Column> EventsColumns =
@@ -159,7 +159,7 @@ internal static class Tables
     public static readonly Table Cpu = new(
         "### Process CPU Usage (sorted by Avg CPU % - lower is better)",
         CpuColumns,
-        runs => runs.OrderBy(run => run.AverageCpu),
+        runs => LowestFirst(runs, run => run.AverageCpu),
         CpuNotes);
 
     private static readonly IReadOnlyList<Column> MemoryColumns =
@@ -173,7 +173,7 @@ internal static class Tables
     public static readonly Table Memory = new(
         "### Process Memory Usage (sorted by Avg - lower is better)",
         MemoryColumns,
-        runs => runs.OrderBy(run => run.AverageMemory),
+        runs => LowestFirst(runs, run => run.AverageMemory),
         NoNotes);
 
     private static readonly IReadOnlyList<string> SystemWideNotes =
@@ -198,6 +198,19 @@ internal static class Tables
         SystemWideColumns,
         runs => runs.OrderBy(run => run.Report.TestDate),
         SystemWideNotes);
+
+    /// <summary>
+    /// <paramref name="runs"/> by <paramref name="measure"/>, lowest first, with the runs that have no value (NaN, not
+    /// measured) last: <c>OrderBy</c> alone puts NaN first, at the top of a "lower is better" table.
+    /// </summary>
+    private static IEnumerable<RunMetrics> LowestFirst(IEnumerable<RunMetrics> runs, Func<RunMetrics, double> measure) =>
+        runs.OrderBy(run => IsUnmeasured(run, measure)).ThenBy(measure);
+
+    private static bool IsUnmeasured(RunMetrics run, Func<RunMetrics, double> measure)
+    {
+        var value = measure(run);
+        return double.IsNaN(value);
+    }
 
     private static double WarmupSeconds(WarmupResults? warmup) =>
         warmup is null ? double.NaN : warmup.EventsSeconds + warmup.ApiSeconds + warmup.WriteApiSeconds;

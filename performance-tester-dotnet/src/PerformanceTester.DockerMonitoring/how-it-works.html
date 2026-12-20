@@ -244,7 +244,8 @@
 </ol>
 <div class="note">
   <strong>The caller never waits forever.</strong> The first-sample signal is released by the first sample. If a
-  monitor stops without one (container not found, gave up, host stopped), it is released when that monitor ends.
+  monitor stops without one (container not found, gave up, host stopped), it is released with a failure when that
+  monitor ends, and <code>StartMonitoringAsync</code> returns a failure naming every such container.
   An unexpected exception fails the waiting caller with that exception, then propagates.
 </div>
 <div class="note">

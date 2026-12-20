@@ -27,4 +27,32 @@ public sealed class HighlightsTests
         var lines = Highlights.Lines(runs);
         Assert.Equal(expected, lines);
     }
+
+    [Fact]
+    public void Lines_WhenARunHasNoProcessSamples_ShouldNotGiveItTheLowestCpuOrMemory()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var unmeasuredReport = Runs.Of("unmeasured", runtime: 20, cpu: 1) with { ProcessResourceSamples = [] };
+        IReadOnlyList<RunMetrics> runs =
+        [
+            Metrics.Measure(unmeasuredReport),
+            Metrics.Measure(goReport),
+        ];
+
+        var lines = Highlights.Lines(runs);
+        Assert.Contains("- **Lowest Average CPU Usage:** go - 10.00%", lines);
+        Assert.Contains("- **Lowest Peak Memory Usage:** go - 41.00 MB", lines);
+    }
+
+    [Fact]
+    public void Lines_WhenNoRunHasProcessSamples_ShouldSayNotMeasured()
+    {
+        var unmeasuredReport = Runs.Of("unmeasured", runtime: 20, cpu: 1) with { ProcessResourceSamples = [] };
+        var run = Metrics.Measure(unmeasuredReport);
+        IReadOnlyList<RunMetrics> runs = [run];
+
+        var lines = Highlights.Lines(runs);
+        Assert.Contains("- **Lowest Average CPU Usage:** not measured", lines);
+        Assert.Contains("- **Lowest Peak Memory Usage:** not measured", lines);
+    }
 }

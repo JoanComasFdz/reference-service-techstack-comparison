@@ -30,12 +30,13 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         var progress = new ProgressRecorder<ProcessMonitorProgress>();
 
         // Start monitoring the current process (waits for first sample - returns after first sample collected)
-        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report);
+        var started = await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report);
 
         // Stop BackgroundServices (allows metrics collection to complete)
         await System.ProcessMonitoring.StopAsync();
 
         // Assert
+        Asserting.That(System.ProcessMonitoring.Monitor).HasStarted(started);
         Asserting.That(System.ProcessMonitoring.Monitor).HasCollectedMetrics();
         Asserting.That(progress).HasReportedFirstSample();
     }
@@ -139,6 +140,25 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     {
         // Act & Assert
         Asserting.That(System).RejectsInvalidProcessId(invalidProcessId: -1);
+    }
+
+    [Fact]
+    public async Task StartMonitoring_WhenTheProcessDoesNotExist_ShouldFailAndCollectNothing()
+    {
+        // Arrange - No process has this ID: Linux caps PIDs far below int.MaxValue, Windows uses multiples of 4.
+        var missingProcessId = ProcessId.Parse(int.MaxValue).OrThrow();
+        var samplingInterval = TimeSpan.FromMilliseconds(100);
+        System.CreateProcessMonitoring(samplingInterval);
+        await System.ProcessMonitoring.StartAsync();
+        var progress = new ProgressRecorder<ProcessMonitorProgress>();
+
+        // Act
+        var started = await System.ProcessMonitoring.Monitor.StartMonitoringAsync(missingProcessId, progress.Report);
+        await System.ProcessMonitoring.StopAsync();
+
+        // Assert
+        Asserting.That(System.ProcessMonitoring.Monitor).HasFailedToStartFor(started, missingProcessId);
+        Asserting.That(System.ProcessMonitoring.Monitor).HasNotCollectedMetrics();
     }
 
     [Fact]

@@ -35,4 +35,18 @@ public sealed class SampleStatisticsTests
         Assert.Equal(3.33, summary.Max);
         Assert.Equal("%", summary.Unit);
     }
+
+    [Fact]
+    public void CalculateAverage_WhenNoValues_ShouldBeNaN()
+    {
+        var average = SampleStatistics.CalculateAverage([]);
+        Assert.True(double.IsNaN(average));
+    }
+
+    [Fact]
+    public void CalculateMax_WhenNoValues_ShouldBeNaN()
+    {
+        var max = SampleStatistics.CalculateMax([]);
+        Assert.True(double.IsNaN(max));
+    }
 }

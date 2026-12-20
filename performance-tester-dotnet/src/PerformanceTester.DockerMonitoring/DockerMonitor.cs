@@ -37,19 +37,20 @@ public sealed class DockerMonitor : BackgroundService
     }
 
     /// <summary>
-    /// Starts monitoring every container and waits until each has its first sample, or has stopped without one.
-    /// A second call is ignored.
+    /// Starts monitoring every container and waits until each has its first sample. Fails when a container's
+    /// monitoring ends without one (the container wasn't found, or its stream gave up), naming every such container.
+    /// A second call is ignored and succeeds.
     /// </summary>
     /// <param name="reportProgress">Receives what happens while monitoring, for every container.</param>
     /// <param name="cancellationToken">Stops waiting for the first samples; monitoring goes on.</param>
-    public async Task StartMonitoringAsync(
+    public async Task<Result<Unit, string>> StartMonitoringAsync(
         Action<DockerMonitorProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
         if (_request.Task.IsCompleted)
         {
             _logger.LogWarning("StartMonitoringAsync called again, Docker monitoring is already active");
-            return;
+            return new Result<Unit, string>.Success(Unit.Value);
         }
 
         foreach (var container in _containers)
@@ -62,8 +63,20 @@ public sealed class DockerMonitor : BackgroundService
         _logger.LogInformation("Docker monitoring requested, waiting for the first sample of each container...");
 
         var firstSamples = _containers.Select(container => container.FirstSample);
-        await Task.WhenAll(firstSamples).WaitAsync(cancellationToken);
+        var started = await Task.WhenAll(firstSamples).WaitAsync(cancellationToken);
+        var errors = started
+            .Select(result => result.Match(success => string.Empty, failure => failure.Error))
+            .Where(error => error.Length > 0)
+            .ToList();
+        if (errors.Count > 0)
+        {
+            var error = string.Join("; ", errors);
+            _logger.LogError("Docker monitoring failed: {Error}", error);
+            return new Result<Unit, string>.Failure(error);
+        }
+
         _logger.LogInformation("First Docker samples collected");
+        return new Result<Unit, string>.Success(Unit.Value);
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Progress;
 using Xunit;
@@ -13,6 +14,44 @@ namespace PerformanceTester.ProcessMonitoring.IntegrationTests.Infrastructure;
 /// </summary>
 public static class ProcessMonitoringAssertions
 {
+    /// <summary>Asserts that <paramref name="started"/>, what <see cref="ProcessMonitor.StartMonitoringAsync"/> returned, is a success.</summary>
+    /// <returns>The asserting instance for fluent chaining.</returns>
+    public static AssertingThat<ProcessMonitor> HasStarted(
+        this AssertingThat<ProcessMonitor> assertingThat,
+        Result<Unit, string> started)
+    {
+        Assert.IsType<Result<Unit, string>.Success>(started);
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that <paramref name="started"/>, what <see cref="ProcessMonitor.StartMonitoringAsync"/> returned, is a
+    /// failure that names <paramref name="processId"/>.
+    /// </summary>
+    /// <returns>The asserting instance for fluent chaining.</returns>
+    public static AssertingThat<ProcessMonitor> HasFailedToStartFor(
+        this AssertingThat<ProcessMonitor> assertingThat,
+        Result<Unit, string> started,
+        ProcessId processId)
+    {
+        var failure = Assert.IsType<Result<Unit, string>.Failure>(started);
+        var pid = processId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains(pid, failure.Error, StringComparison.Ordinal);
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that no process metrics were collected.
+    /// </summary>
+    /// <returns>The asserting instance for fluent chaining.</returns>
+    public static AssertingThat<ProcessMonitor> HasNotCollectedMetrics(
+        this AssertingThat<ProcessMonitor> assertingThat)
+    {
+        var metrics = assertingThat.InstanceToAssert.GetMetrics();
+        Assert.Empty(metrics);
+        return assertingThat;
+    }
+
     /// <summary>
     /// Asserts that process metrics were collected.
     /// </summary>

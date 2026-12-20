@@ -196,4 +196,28 @@ public sealed class MarkdownTableTests
         var lines = MarkdownTable.Lines(Tables.Events, runs);
         Assert.EndsWith("| 25.0 |", lines[4]);
     }
+
+    [Fact]
+    public void Lines_WhenARunHasNoProcessSamples_ShouldListItLastWithoutAMedal()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 5);
+        var unmeasuredReport = Runs.Of("unmeasured", runtime: 40, cpu: 1) with { ProcessResourceSamples = [] };
+        IReadOnlyList<RunMetrics> runs =
+        [
+            Metrics.Measure(unmeasuredReport),
+            Metrics.Measure(goReport),
+            Metrics.Measure(rustReport),
+        ];
+        string[] expectedRows =
+        [
+            "| 1 | rust | 5.00 🥇 | 5.00 🥇 |",
+            "| 2 | go | 10.00 🥈 | 10.00 🥈 |",
+            "| 3 | unmeasured | N/A | N/A |",
+        ];
+
+        var lines = MarkdownTable.Lines(Tables.Cpu, runs);
+        var rows = lines.Skip(4).Take(3).Select(row => string.Join(" | ", row.Split(" | ").Take(4)) + " |");
+        Assert.Equal(expectedRows, rows);
+    }
 }
