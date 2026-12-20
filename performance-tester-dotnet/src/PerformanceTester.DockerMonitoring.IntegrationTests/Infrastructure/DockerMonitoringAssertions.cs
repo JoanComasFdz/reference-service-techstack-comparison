@@ -107,4 +107,25 @@ public static class DockerMonitoringAssertions
 
         return assertingThat;
     }
+
+    /// <summary>
+    /// Asserts that every metric of <paramref name="containerName"/> is timestamped in UTC, between
+    /// <paramref name="from"/> and <paramref name="to"/>.
+    /// </summary>
+    public static AssertingThat<DockerMonitor> HasMetricsTimestampedInUtcBetween(
+        this AssertingThat<DockerMonitor> assertingThat,
+        NonEmptyString containerName,
+        DateTime from,
+        DateTime to)
+    {
+        var metrics = assertingThat.InstanceToAssert.GetMetrics(containerName);
+        Assert.NotEmpty(metrics);
+        Assert.All(metrics, m =>
+        {
+            Assert.Equal(DateTimeKind.Utc, m.Timestamp.Kind);
+            Assert.InRange(m.Timestamp, from, to);
+        });
+
+        return assertingThat;
+    }
 }

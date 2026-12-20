@@ -84,7 +84,7 @@ internal sealed class DockerStatsClient : IDisposable
     public async Task<Result<Unit, string>> GetSnapshotAsync(ContainerId containerId, CancellationToken ct)
     {
         var parameters = new ContainerStatsParameters { Stream = false };
-        var ignore = new Progress<ContainerStatsResponse>(_ => { });
+        var ignore = new SynchronousProgress<ContainerStatsResponse>(_ => { });
 
         try
         {
@@ -108,8 +108,8 @@ internal sealed class DockerStatsClient : IDisposable
     {
         await foreach (var stats in StreamStatsAsync(containerId, ct))
         {
-            var readAt = DateTime.UtcNow;
-            var metrics = DockerStats.ToMetrics(stats, containerId, containerName, readAt);
+            var receivedAt = DateTime.UtcNow;
+            var metrics = DockerStats.ToMetrics(stats, containerId, containerName, receivedAt);
             // A type test instead of Match: C# doesn't allow yield return inside a lambda.
             if (metrics is Option<DockerMetrics>.Some some)
             {
@@ -132,12 +132,18 @@ internal sealed class DockerStatsClient : IDisposable
     /// Docker.DotNet reports stream pushes through an <see cref="IProgress{T}"/> callback; a channel turns them into
     /// an async stream. The channel completes with the error that ended the stream, so the reader sees it.
     /// </summary>
+    /// <remarks>
+    /// The callback writes to the channel on Docker.DotNet's reading loop (<see cref="SynchronousProgress{T}"/>),
+    /// not through <see cref="Progress{T}"/>, which posts each push to the thread pool: those posts can run out of
+    /// order, and the ones still queued when the stream ends would hit the completed channel and be dropped.
+    /// Written synchronously, every push is in the channel, in order, before the stream task completes it.
+    /// </remarks>
     private async IAsyncEnumerable<ContainerStatsResponse> StreamStatsAsync(
         ContainerId containerId,
         [EnumeratorCancellation] CancellationToken ct)
     {
         var channel = Channel.CreateUnbounded<ContainerStatsResponse>(StatsChannelOptions);
-        var progress = new Progress<ContainerStatsResponse>(stats => channel.Writer.TryWrite(stats));
+        var progress = new SynchronousProgress<ContainerStatsResponse>(stats => channel.Writer.TryWrite(stats));
         var parameters = new ContainerStatsParameters { Stream = true };
         var streaming = _client.Containers.GetContainerStatsAsync(containerId.Value, parameters, progress, ct);
         _ = streaming.ContinueWith(
