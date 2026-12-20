@@ -107,8 +107,10 @@ internal sealed class ContainerMonitor
 
     private async Task<MonitorStep> StepFromConnectingAsync(ConnectionState.Connecting state, CancellationToken stoppingToken)
     {
-        var attempt = await ConnectAsync(state.ContainerId, stoppingToken);
-        return ConnectionDecider.Decide(state, attempt, _containerName);
+        var metrics = _client.StreamMetricsAsync(state.ContainerId, _containerName, stoppingToken);
+        var stream = metrics.GetAsyncEnumerator(stoppingToken);
+        var first = await ReadNextAsync(stream);
+        return ConnectionDecider.Decide(state, stream, first, _containerName);
     }
 
     private async Task<MonitorStep> StepFromStreamingAsync(ConnectionState.Streaming state)
@@ -119,8 +121,12 @@ internal sealed class ContainerMonitor
 
     private async Task<MonitorStep> StepFromReconnectingAsync(ConnectionState.Reconnecting state, CancellationToken stoppingToken)
     {
-        var wait = await WaitToReconnectAsync(state.Backoff, stoppingToken);
-        return ConnectionDecider.Decide(state, wait, _containerName);
+        var waiting = Task.Delay(state.Backoff, stoppingToken);
+        await waiting.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        // A cancelled wait leaves the token cancelled, so resolving gives Resolution.Cancelled.
+        var resolution = await ResolveAsync(stoppingToken);
+        return ConnectionDecider.Decide(state, resolution, _containerName);
     }
 
     private void CarryOut(IReadOnlyList<MonitorAction> actions, Action<DockerMonitorProgress> reportProgress)
@@ -131,15 +137,12 @@ internal sealed class ContainerMonitor
                 recordSample => _metrics.Enqueue(recordSample.Metrics),
                 report => reportProgress(report.Progress),
                 signalFirstSample => _firstSample.TrySetResult(Sampled),
-                invalidateContainerId => _client.InvalidateContainerId(_containerName),
                 logResolveFailed => _logger.LogWarning(
                     "Failed to resolve container {ContainerName}: {Error}",
                     _containerName,
                     logResolveFailed.Error),
                 logDisconnected => LogDisconnected(logDisconnected),
-                logContainerNotFoundOnReconnect => _logger.LogWarning(
-                    "Container {ContainerName} not found during reconnection, using the last known ID",
-                    _containerName),
+                logNotFoundOnReconnect => LogNotFoundOnReconnect(logNotFoundOnReconnect),
                 logGaveUp => _logger.LogError(
                     "Streaming failed permanently for container {ContainerName} after {Attempts} failed attempts in a row",
                     _containerName,
@@ -163,6 +166,15 @@ internal sealed class ContainerMonitor
                 disconnected.Failures,
                 ReconnectPolicy.MaxAttempts));
 
+    private void LogNotFoundOnReconnect(MonitorAction.LogNotFoundOnReconnect notFound) =>
+        _logger.LogWarning(
+            "Container {ContainerName} not found when reconnecting ({Error}), retrying in {Delay:F1}s (retry {Count}/{Max})",
+            _containerName,
+            notFound.Error,
+            notFound.RetryIn.TotalSeconds,
+            notFound.Failures,
+            ReconnectPolicy.MaxAttempts);
+
     private async Task ReadSnapshotAsync(ContainerId containerId, CancellationToken ct)
     {
         _ = await _client.GetSnapshotAsync(containerId, ct);
@@ -184,17 +196,6 @@ internal sealed class ContainerMonitor
         return result.Match<Resolution>(
             found => new Resolution.Resolved(found.Value),
             notFound => new Resolution.NotFound(notFound.Error));
-    }
-
-    private async Task<ConnectAttempt> ConnectAsync(ContainerId containerId, CancellationToken stoppingToken)
-    {
-        var metrics = _client.StreamMetricsAsync(containerId, _containerName, stoppingToken);
-        var stream = metrics.GetAsyncEnumerator(stoppingToken);
-        var first = await ReadNextAsync(stream);
-        return first.Match<ConnectAttempt>(
-            received => new ConnectAttempt.Connected(stream, received.Metrics),
-            dropped => new ConnectAttempt.Dropped(dropped.Error),
-            cancelled => new ConnectAttempt.Cancelled());
     }
 
     /// <summary>
@@ -226,40 +227,5 @@ internal sealed class ContainerMonitor
             var error = new Option<Exception>.Some(ex);
             return new StreamRead.Dropped(error);
         }
-    }
-
-    /// <summary>
-    /// Waits <paramref name="backoff"/>, then resolves the container again and draws the jitter for the next
-    /// backoff. Cancellation is a value here, not an exception.
-    /// </summary>
-    private async Task<ReconnectWait> WaitToReconnectAsync(TimeSpan backoff, CancellationToken stoppingToken)
-    {
-        var waiting = Task.Delay(backoff, stoppingToken);
-        await waiting.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        if (waiting.IsCanceled)
-        {
-            return new ReconnectWait.Cancelled();
-        }
-
-        var resolution = await ResolveAsync(stoppingToken);
-        var maxJitterMilliseconds = (int)ReconnectPolicy.MaxJitter.TotalMilliseconds;
-        var jitterMilliseconds = Random.Shared.Next(0, maxJitterMilliseconds);
-        var jitter = TimeSpan.FromMilliseconds(jitterMilliseconds);
-        return resolution.Match(
-            resolved => FoundAgain(resolved.ContainerId, jitter),
-            notFound => NotFoundAgain(jitter),
-            cancelled => new ReconnectWait.Cancelled());
-    }
-
-    private static ReconnectWait FoundAgain(ContainerId containerId, TimeSpan jitter)
-    {
-        var found = new Option<ContainerId>.Some(containerId);
-        return new ReconnectWait.Elapsed(found, jitter);
-    }
-
-    private static ReconnectWait NotFoundAgain(TimeSpan jitter)
-    {
-        var notFound = new Option<ContainerId>.None();
-        return new ReconnectWait.Elapsed(notFound, jitter);
     }
 }

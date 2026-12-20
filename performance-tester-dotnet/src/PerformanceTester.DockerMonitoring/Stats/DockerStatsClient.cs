@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -14,7 +13,7 @@ namespace PerformanceTester.DockerMonitoring.Stats;
 
 /// <summary>
 /// Talks to the Docker daemon: resolves container names, reads stats snapshots and streams.
-/// Shared by every container monitor, so they share one connection and one container-ID cache.
+/// Shared by every container monitor, so they share one connection.
 /// </summary>
 /// <remarks>
 /// The failures Docker reports for a normal reason (the daemon or the container can't be reached) become values
@@ -24,7 +23,6 @@ internal sealed class DockerStatsClient : IDisposable
 {
     private static readonly UnboundedChannelOptions StatsChannelOptions = new() { SingleWriter = true };
     private readonly DockerClient _client;
-    private readonly ConcurrentDictionary<string, ContainerId> _containerIds = new();
 
     /// <summary>
     /// Connects to the local daemon: the Unix socket on Linux and macOS, the named pipe on Windows.
@@ -38,15 +36,11 @@ internal sealed class DockerStatsClient : IDisposable
     }
 
     /// <summary>
-    /// Resolves <paramref name="containerName"/> to the ID of the running container with that name. Cached.
+    /// Resolves <paramref name="containerName"/> to the ID of the running container with that name. Asks Docker every
+    /// time, so a container restarted under a new ID is found.
     /// </summary>
     public async Task<Result<ContainerId, string>> GetContainerIdAsync(NonEmptyString containerName, CancellationToken ct)
     {
-        if (_containerIds.TryGetValue(containerName.Value, out var cached))
-        {
-            return new Result<ContainerId, string>.Success(cached);
-        }
-
         var nameFilter = new Dictionary<string, bool> { [containerName.Value] = true };
         var parameters = new ContainersListParameters
         {
@@ -64,7 +58,6 @@ internal sealed class DockerStatsClient : IDisposable
 
             // Docker never lists a container without an ID.
             var containerId = ContainerId.Parse(containers[0].ID).OrThrow();
-            _containerIds[containerName.Value] = containerId;
             return new Result<ContainerId, string>.Success(containerId);
         }
         catch (Exception ex) when (IsDockerUnreachable(ex))
@@ -72,12 +65,6 @@ internal sealed class DockerStatsClient : IDisposable
             return new Result<ContainerId, string>.Failure($"Error resolving '{containerName}': {ex.Message}");
         }
     }
-
-    /// <summary>
-    /// Forgets the cached ID of <paramref name="containerName"/>, so the next lookup asks Docker again
-    /// (the container may have been restarted under a new ID).
-    /// </summary>
-    public void InvalidateContainerId(NonEmptyString containerName) => _containerIds.TryRemove(containerName.Value, out _);
 
     /// <summary>
     /// Reads one stats snapshot. Only used to warm up the connection; the result is ignored.

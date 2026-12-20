@@ -22,15 +22,13 @@ internal partial record ConnectionState
     partial record Connecting(ContainerId ContainerId, AttemptCount Failures, TimeSpan Backoff, SampleCount Samples);
 
     /// <summary>Effect: read the next stats from the open stream.</summary>
-    /// <param name="ContainerId">The container being streamed.</param>
     /// <param name="Stream">The open stream.</param>
     /// <param name="Samples">Samples collected so far, over all connections.</param>
-    partial record Streaming(ContainerId ContainerId, IAsyncEnumerator<DockerMetrics> Stream, SampleCount Samples);
+    partial record Streaming(IAsyncEnumerator<DockerMetrics> Stream, SampleCount Samples);
 
     /// <summary>Effect: wait <paramref name="Backoff"/>, then resolve the container again (it may have restarted).</summary>
-    /// <param name="ContainerId">The last known container ID.</param>
     /// <param name="Failures">Failed attempts in a row so far.</param>
     /// <param name="Backoff">How long to wait before reconnecting.</param>
     /// <param name="Samples">Samples collected so far, over all connections.</param>
-    partial record Reconnecting(ContainerId ContainerId, AttemptCount Failures, TimeSpan Backoff, SampleCount Samples);
+    partial record Reconnecting(AttemptCount Failures, TimeSpan Backoff, SampleCount Samples);
 }

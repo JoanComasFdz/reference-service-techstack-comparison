@@ -4,7 +4,8 @@ using PerformanceTester.Functional;
 namespace PerformanceTester.DockerMonitoring.Monitoring;
 
 /// <summary>
-/// What reading the open stream gave, in <see cref="ConnectionState.Streaming"/>.
+/// What reading the stats stream gave: in <see cref="ConnectionState.Connecting"/> its first stats, in
+/// <see cref="ConnectionState.Streaming"/> the next ones.
 /// </summary>
 [Union]
 internal partial record StreamRead

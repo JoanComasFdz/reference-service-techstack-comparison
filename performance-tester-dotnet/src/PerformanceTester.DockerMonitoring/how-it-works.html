@@ -118,7 +118,6 @@
   .bars { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .bars > div { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
   .bars .b { width: 100%; background: var(--shell-bg); border: 2px solid var(--shell); border-radius: 4px 4px 0 0; transition: height .35s; position: relative; }
-  .bars .j { position: absolute; left: 0; right: 0; top: 0; background: var(--data); opacity: .7; }
   .bars .lbl { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); margin-top: 4px; }
   .bars .val { font: 11px ui-monospace, Menlo, monospace; margin-bottom: 3px; }
   .pill.bad { color: var(--bad); border-color: var(--bad); }
@@ -162,7 +161,7 @@
   container, side by side; each is the shell of its own loop. Every decision is a pure static function the shells
   call with values: what to do after each observation (<code>ConnectionDecider</code>), how long to wait and when to
   give up (<code>ReconnectPolicy</code>), and how a Docker push becomes a sample (<code>DockerStats</code>).
-  <code>DockerStatsClient</code> is the only class that talks to Docker; it also caches container IDs.
+  <code>DockerStatsClient</code> is the only class that talks to Docker.
 </p>
 
 <div class="panel">
@@ -202,7 +201,7 @@
   <text x="610" y="168" text-anchor="middle" class="small">talk to Docker</text>
   <rect class="box-shell" x="500" y="176" width="220" height="54" rx="6"></rect>
   <text x="610" y="199" text-anchor="middle">DockerStatsClient</text>
-  <text x="610" y="217" text-anchor="middle" class="small">Docker client, ID cache</text>
+  <text x="610" y="217" text-anchor="middle" class="small">Docker client</text>
   <rect class="box-pure" x="500" y="254" width="220" height="48" rx="6"></rect>
   <text x="610" y="283" text-anchor="middle">DockerStats</text>
   <path class="edge" d="M610,230 L610,252" marker-end="url(#arrow)"></path>
@@ -261,21 +260,23 @@
 <p>
   Unlike a process that only moves forward, a Docker connection can go back: a stream that was working drops, and the
   monitor connects again. So the loop is a state machine. Each state implies the effect the shell performs to observe
-  what happens next, and each state has its own observation union, so a state can only receive the observations that
-  make sense for it:
+  what happens next, and each state receives an observation union with only the cases that make sense for it. Two
+  pairs of states share one, because their effects are the same: both <code>Starting</code> and
+  <code>Reconnecting</code> resolve the container, and both <code>Connecting</code> and <code>Streaming</code> read the
+  stream:
 </p>
 <div class="panel">
 <table>
   <tr><th>State</th><th>Effect (gather)</th><th>Observation union</th></tr>
   <tr><td><code>Starting</code></td><td>Resolve the container name to an ID.</td><td><code>Resolution</code>: Resolved, NotFound, Cancelled</td></tr>
-  <tr><td><code>Connecting</code></td><td>Open the stats stream and read its first valid push.</td><td><code>ConnectAttempt</code>: Connected, Dropped, Cancelled</td></tr>
+  <tr><td><code>Connecting</code></td><td>Open the stats stream and read its first valid push.</td><td><code>StreamRead</code>: Received, Dropped, Cancelled</td></tr>
   <tr><td><code>Streaming</code></td><td>Read the next push from the open stream.</td><td><code>StreamRead</code>: Received, Dropped, Cancelled</td></tr>
-  <tr><td><code>Reconnecting</code></td><td>Wait the backoff, resolve the container again, draw the jitter.</td><td><code>ReconnectWait</code>: Elapsed, Cancelled</td></tr>
+  <tr><td><code>Reconnecting</code></td><td>Wait the backoff, then resolve the container again by name.</td><td><code>Resolution</code>: Resolved, NotFound, Cancelled</td></tr>
 </table>
 </div>
 
 <div class="panel">
-<svg viewBox="0 -40 1000 340" role="img" aria-label="Connection state machine">
+<svg viewBox="0 -40 1000 370" role="img" aria-label="Connection state machine">
   <g class="state-sm" id="sm-starting">
     <rect class="box-data" x="20" y="110" width="160" height="64" rx="10"></rect>
     <text x="100" y="138" text-anchor="middle" style="font-weight:700">Starting</text>
@@ -305,7 +306,7 @@
   <path class="edge" d="M180,142 L258,142" marker-end="url(#arrow)"></path>
   <text x="219" y="133" text-anchor="middle" class="small">Resolved</text>
   <path class="edge" d="M440,142 L538,142" marker-end="url(#arrow)"></path>
-  <text x="489" y="133" text-anchor="middle" class="small">Connected</text>
+  <text x="489" y="133" text-anchor="middle" class="small">Received</text>
   <path class="edge" d="M595,110 C595,60 655,60 655,108" marker-end="url(#arrow)"></path>
   <text x="625" y="54" text-anchor="middle" class="small">Received</text>
   <path class="edge" d="M625,174 C625,215 610,250 592,255" marker-end="url(#arrow)"></path>
@@ -313,11 +314,13 @@
   <path class="edge" d="M350,174 C350,220 370,250 398,255" marker-end="url(#arrow)"></path>
   <text x="190" y="212" class="small">Dropped (failures + 1)</text>
   <path class="edge" d="M440,225 C440,200 420,190 410,176" marker-end="url(#arrow)"></path>
-  <text x="430" y="196" class="small">Elapsed</text>
+  <text x="430" y="196" class="small">Resolved</text>
+  <path class="edge" d="M520,289 C520,325 470,325 470,291" marker-end="url(#arrow)"></path>
+  <text x="530" y="318" class="small">NotFound (failures + 1)</text>
   <path class="edge" d="M710,142 L808,142" marker-end="url(#arrow)"></path>
   <text x="759" y="133" text-anchor="middle" class="small">Cancelled</text>
   <path class="edge" d="M100,110 C100,-30 895,-30 895,108" marker-end="url(#arrow)"></path>
-  <text x="300" y="-22" class="small">NotFound, or Cancelled (from any state), or more than 10 failures in a row</text>
+  <text x="300" y="-22" class="small">NotFound when starting, or Cancelled (from any state), or more than 10 failures in a row</text>
 </svg>
 </div>
 
@@ -330,8 +333,9 @@
 </div>
 <p class="hint">
   Two drops are counted differently. A stream that was <em>working</em> starts the count again at 1 and waits the
-  initial second; an attempt that fails while <em>connecting</em> adds one to the count and waits longer. So a
-  container that restarts once reconnects quickly, while Docker being down backs off until the monitor gives up.
+  initial second; an attempt that fails while <em>connecting</em>, or a container not found when reconnecting, adds
+  one to the count and waits longer. So a container that restarts once reconnects quickly, while Docker being down
+  backs off until the monitor gives up.
 </p>
 
 <!-- ============================================================ -->
@@ -340,8 +344,8 @@
   Each turn of the loop is one <em>impureim sandwich</em>: <code>StepAsync</code> <strong>gathers</strong> the
   observation the state calls for and passes it to the pure <code>ConnectionDecider.Decide</code>, which
   <strong>decides</strong> and returns a <code>MonitorStep</code>; the loop then <strong>acts</strong> by carrying
-  out its <code>MonitorAction</code>s in order. The jitter is random, so the shell draws it while gathering and passes
-  it in: the decider stays deterministic.
+  out its <code>MonitorAction</code>s in order. The shell makes no decision of its own: it never looks at what it
+  observed.
 </p>
 <pre class="code">var starting = new ConnectionState.Starting();
 MonitorStep step = new MonitorStep.KeepMonitoring(starting, []);
@@ -423,18 +427,16 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
 <h2>6. The reconnect backoff</h2>
 <p>
   <code>ReconnectPolicy</code> holds the numbers. The first wait is 1&nbsp;s. Each failed attempt doubles the wait,
-  up to 30&nbsp;s, and adds a random jitter of up to 500&nbsp;ms, so the two monitors don't retry in step. After 10
+  up to 30&nbsp;s. After 10
   failed attempts in a row (<code>CanRetry</code> is false at 11) the monitor gives up and reports <code>Failed</code>.
   This is the worst case: Docker stays down after a working stream dropped.
 </p>
 <div class="panel">
   <div class="controls">
-    <button id="bo-roll" class="primary" aria-pressed="true">With jitter (draw again)</button>
-    <button id="bo-none" aria-pressed="false">No jitter</button>
     <span class="hint" id="bo-total"></span>
   </div>
   <div class="bars" id="bo-bars"></div>
-  <p class="hint"><span class="pill shell">wait</span> min(previous × 2, 30&nbsp;s) <span class="pill data">+ jitter</span>; the bar's top band is the jitter added at that step (jitter added earlier is doubled with the rest).</p>
+  <p class="hint"><span class="pill shell">wait</span> min(previous × 2, 30&nbsp;s)</p>
 </div>
 
 <!-- ============================================================ -->
@@ -466,12 +468,12 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
   <tr><td><code>DockerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, runs every container's monitor, returns the samples.</td></tr>
   <tr><td><code>Monitoring/ContainerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>One container: the loop (gather, call <code>ConnectionDecider.Decide</code>, carry out the actions), the first-sample signal, the samples.</td></tr>
   <tr><td><code>Monitoring/ConnectionDecider.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>, one overload per state: the whole decision table of section 3.</td></tr>
-  <tr><td><code>Monitoring/ReconnectPolicy.cs</code></td><td><span class="pill pure">pure</span></td><td>Initial and maximum backoff, maximum jitter and attempts, <code>CanRetry</code>, <code>NextBackoff</code>.</td></tr>
+  <tr><td><code>Monitoring/ReconnectPolicy.cs</code></td><td><span class="pill pure">pure</span></td><td>Initial and maximum backoff, maximum attempts, <code>CanRetry</code>, <code>NextBackoff</code>.</td></tr>
   <tr><td><code>Monitoring/ConnectionState.cs</code></td><td><span class="pill data">data</span></td><td>Union of the states the loop acts on: Starting, Connecting, Streaming, Reconnecting.</td></tr>
-  <tr><td><code>Monitoring/Resolution.cs</code>, <code>ConnectAttempt.cs</code>, <code>StreamRead.cs</code>, <code>ReconnectWait.cs</code></td><td><span class="pill data">data</span></td><td>The observation unions, one per state.</td></tr>
+  <tr><td><code>Monitoring/Resolution.cs</code>, <code>StreamRead.cs</code></td><td><span class="pill data">data</span></td><td>The observation unions: resolving the container (Starting, Reconnecting) and reading the stream (Connecting, Streaming).</td></tr>
   <tr><td><code>Monitoring/MonitorStep.cs</code></td><td><span class="pill data">data</span></td><td>Union of what <code>Decide</code> returns: KeepMonitoring (next state, actions) or StopMonitoring (actions).</td></tr>
-  <tr><td><code>Monitoring/MonitorAction.cs</code></td><td><span class="pill data">data</span></td><td>Union of the effects the shell carries out: RecordSample, Report, SignalFirstSample, InvalidateContainerId, and four log actions.</td></tr>
-  <tr><td><code>Stats/DockerStatsClient.cs</code></td><td><span class="pill shell">shell</span></td><td>The Docker client and the container-ID cache: resolve a name, read a snapshot, stream metrics.</td></tr>
+  <tr><td><code>Monitoring/MonitorAction.cs</code></td><td><span class="pill data">data</span></td><td>Union of the effects the shell carries out: RecordSample, Report, SignalFirstSample, and four log actions.</td></tr>
+  <tr><td><code>Stats/DockerStatsClient.cs</code></td><td><span class="pill shell">shell</span></td><td>The Docker client: resolve a name, read a snapshot, stream metrics.</td></tr>
   <tr><td><code>Stats/DockerStats.cs</code></td><td><span class="pill pure">pure</span></td><td>A Docker push to <code>DockerMetrics</code>, and the CPU formula.</td></tr>
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>ContainerId</code>, <code>RabbitMqContainerName</code>, <code>PostgresContainerName</code>, <code>AttemptCount</code>. The sample count, CPU percentage and memory come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
   <tr><td><code>DockerMonitorProgress.cs</code></td><td><span class="pill data">data</span></td><td>Union of the progress events in section 7.</td></tr>
@@ -492,9 +494,9 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
   if (reduceMotion) { document.querySelectorAll("svg animateMotion").forEach(motion => motion.parentElement.remove()); }
 
   // ---- The decision table, mirrored from ConnectionDecider and ReconnectPolicy ----
-  const INITIAL = 1, MAX_BACKOFF = 30, MAX_JITTER = 0.5, MAX_ATTEMPTS = 10;
+  const INITIAL = 1, MAX_BACKOFF = 30, MAX_ATTEMPTS = 10;
   const canRetry = failures => failures <= MAX_ATTEMPTS;
-  const nextBackoff = (current, jitter) => Math.min(current * 2, MAX_BACKOFF) + jitter;
+  const nextBackoff = current => Math.min(current * 2, MAX_BACKOFF);
   const s = x => x.toFixed(2).replace(/\.?0+$/, "") + " s";
 
   const keep = (state, actions) => ({ keep: true, state, actions });
@@ -503,14 +505,14 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
   const act = text => ({ kind: "act", text });
   const completed = samples => stop([report(`MonitoringCompleted(${samples})`)]);
 
-  function disconnect(id, failures, backoff, samples, error) {
+  function disconnect(failures, backoff, samples, log) {
     if (!canRetry(failures)) {
       return stop([act(`LogGaveUp(${failures})`), report(`Failed("Connection failed permanently after ${failures} attempts")`)]);
     }
-    return keep({ kind: "reconnecting", id, failures, backoff, samples },
-      [act("InvalidateContainerId"), act(`LogDisconnected(${error ? "error" : "ended"}, ${failures}, ${s(backoff)})`),
-       report(`Disconnected(${failures}, retry in ${s(backoff)})`)]);
+    return keep({ kind: "reconnecting", failures, backoff, samples },
+      [act(log), report(`Disconnected(${failures}, retry in ${s(backoff)})`)]);
   }
+  const logDisconnected = (error, failures, backoff) => `LogDisconnected(${error ? "error" : "ended"}, ${failures}, ${s(backoff)})`;
 
   function decide(state, obs) {
     if (obs.kind === "cancelled") {
@@ -523,29 +525,31 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
           : stop([act(`LogResolveFailed("${obs.error}")`), report(`Failed("Failed to resolve container: ${obs.error}")`)]);
       case "connecting": {
         if (obs.kind === "dropped") {
-          return disconnect(state.id, state.failures + 1, state.backoff, state.samples, obs.error);
+          const failures = state.failures + 1;
+          return disconnect(failures, state.backoff, state.samples, logDisconnected(obs.error, failures, state.backoff));
         }
         const count = state.samples + 1;
         const actions = [report("Connected"), act(`RecordSample(${obs.metrics})`), report(`SampleCollected(${count})`)];
         if (state.samples === 0) {
           actions.push(act("SignalFirstSample"));
         }
+        // The simulation keeps the ID to know when the world breaks the stream; the C# state holds only the stream.
         return keep({ kind: "streaming", id: state.id, samples: count }, actions);
       }
       case "streaming": {
         if (obs.kind === "dropped") {
-          return disconnect(state.id, 1, INITIAL, state.samples, obs.error);
+          return disconnect(1, INITIAL, state.samples, logDisconnected(obs.error, 1, INITIAL));
         }
         const count = state.samples + 1;
         return keep({ ...state, samples: count }, [act(`RecordSample(${obs.metrics})`), report(`SampleCollected(${count})`)]);
       }
       case "reconnecting": {
-        const id = obs.id ?? state.id;
-        const actions = [report(`Connecting(${state.failures})`)];
-        if (obs.id === null) {
-          actions.unshift(act("LogContainerNotFoundOnReconnect"));
+        const backoff = nextBackoff(state.backoff);
+        if (obs.kind === "notFound") {
+          const failures = state.failures + 1;
+          return disconnect(failures, backoff, state.samples, `LogNotFoundOnReconnect("${obs.error}", ${failures}, ${s(backoff)})`);
         }
-        return keep({ kind: "connecting", id, failures: state.failures, backoff: nextBackoff(state.backoff, obs.jitter), samples: state.samples }, actions);
+        return keep({ kind: "connecting", id: obs.id, failures: state.failures, backoff, samples: state.samples }, [report(`Connecting(${state.failures})`)]);
       }
     }
     throw new Error("unknown state");
@@ -558,8 +562,8 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
     switch (st.kind) {
       case "starting": return "Starting";
       case "connecting": return `Connecting(${st.id}, failures ${st.failures}, backoff ${s(st.backoff)}, samples ${st.samples})`;
-      case "streaming": return `Streaming(${st.id}, stream, samples ${st.samples})`;
-      case "reconnecting": return `Reconnecting(${st.id}, failures ${st.failures}, backoff ${s(st.backoff)}, samples ${st.samples})`;
+      case "streaming": return `Streaming(stream, samples ${st.samples})`;
+      case "reconnecting": return `Reconnecting(failures ${st.failures}, backoff ${s(st.backoff)}, samples ${st.samples})`;
     }
     return "";
   }
@@ -571,24 +575,24 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
       ["NotFound", { kind: "notFound", error: "No such container" }],
       ["Cancelled", { kind: "cancelled" }]] },
     { label: "Connecting (first time)", state: { kind: "connecting", id: "a1f3", failures: 0, backoff: 1, samples: 0 }, obs: [
-      ["Connected", { kind: "connected", metrics: "12.5%, 140 MB" }],
+      ["Received", { kind: "received", metrics: "12.5%, 140 MB" }],
       ["Dropped", { kind: "dropped", error: true }],
       ["Cancelled", { kind: "cancelled" }]] },
-    { label: "Connecting (2 failures, 5 samples)", state: { kind: "connecting", id: "a1f3", failures: 2, backoff: 4.3, samples: 5 }, obs: [
-      ["Connected", { kind: "connected", metrics: "9.1%, 141 MB" }],
+    { label: "Connecting (2 failures, 5 samples)", state: { kind: "connecting", id: "a1f3", failures: 2, backoff: 4, samples: 5 }, obs: [
+      ["Received", { kind: "received", metrics: "9.1%, 141 MB" }],
       ["Dropped", { kind: "dropped", error: true }],
       ["Cancelled", { kind: "cancelled" }]] },
-    { label: "Connecting (10 failures)", state: { kind: "connecting", id: "a1f3", failures: 10, backoff: 30.4, samples: 5 }, obs: [
-      ["Connected", { kind: "connected", metrics: "9.1%, 141 MB" }],
+    { label: "Connecting (10 failures)", state: { kind: "connecting", id: "a1f3", failures: 10, backoff: 30, samples: 5 }, obs: [
+      ["Received", { kind: "received", metrics: "9.1%, 141 MB" }],
       ["Dropped", { kind: "dropped", error: true }],
       ["Cancelled", { kind: "cancelled" }]] },
     { label: "Streaming (5 samples)", state: { kind: "streaming", id: "a1f3", samples: 5 }, obs: [
       ["Received", { kind: "received", metrics: "14.0%, 142 MB" }],
       ["Dropped", { kind: "dropped", error: false }],
       ["Cancelled", { kind: "cancelled" }]] },
-    { label: "Reconnecting (1 failure)", state: { kind: "reconnecting", id: "a1f3", failures: 1, backoff: 1, samples: 5 }, obs: [
-      ["Elapsed(found b7c2)", { kind: "elapsed", id: "b7c2", jitter: 0.12 }],
-      ["Elapsed(not found)", { kind: "elapsed", id: null, jitter: 0.12 }],
+    { label: "Reconnecting (1 failure)", state: { kind: "reconnecting", failures: 1, backoff: 1, samples: 5 }, obs: [
+      ["Resolved(b7c2)", { kind: "resolved", id: "b7c2" }],
+      ["NotFound", { kind: "notFound", error: "No such container" }],
       ["Cancelled", { kind: "cancelled" }]] },
   ];
   const dt = $("dt");
@@ -641,7 +645,6 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
     $("sim-world").innerHTML =
       `<span>Docker: <b>${world.dockerUp ? "up" : "down"}</b></span>` +
       `<span>Container ID: <b>${world.dockerUp ? world.id : "–"}</b></span>` +
-      `<span>Cached ID: <b>${world.cached ?? "–"}</b></span>` +
       `<span>Host: <b>${world.cancelled ? "stopping" : "running"}</b></span>`;
     $("sim-down").textContent = world.dockerUp ? "Docker goes down" : "Docker comes back";
   };
@@ -652,7 +655,7 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
   };
   function reset() {
     clearTimeout(timer);
-    world = { dockerUp: true, id: newId(), cached: null, dropNext: false, cancelled: false };
+    world = { dockerUp: true, id: newId(), dropNext: false, cancelled: false };
     state = { kind: "starting" };
     playing = false;
     stopped = false;
@@ -670,11 +673,7 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
     }
   }
   function resolve() {
-    if (!world.dockerUp) {
-      return null;
-    }
-    world.cached = world.id;
-    return world.id;
+    return world.dockerUp ? { kind: "resolved", id: world.id } : { kind: "notFound", error: "Docker unreachable" };
   }
   function observe() {
     if (world.cancelled) {
@@ -682,23 +681,17 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
     }
     const metrics = () => `${(8 + Math.random() * 10).toFixed(1)}%, ${(138 + Math.random() * 6).toFixed(0)} MB`;
     switch (state.kind) {
-      case "starting": {
-        const id = resolve();
-        return id ? { kind: "resolved", id } : { kind: "notFound", error: "Docker unreachable" };
-      }
+      case "starting":
+      case "reconnecting":
+        return resolve();
       case "connecting":
-        return world.dockerUp && state.id === world.id ? { kind: "connected", metrics: metrics() } : { kind: "dropped", error: true };
+        return world.dockerUp && state.id === world.id ? { kind: "received", metrics: metrics() } : { kind: "dropped", error: true };
       case "streaming":
         if (world.dropNext || !world.dockerUp || state.id !== world.id) {
           world.dropNext = false;
           return { kind: "dropped", error: !world.dockerUp };
         }
         return { kind: "received", metrics: metrics() };
-      case "reconnecting": {
-        const id = resolve();
-        const jitter = Math.round(Math.random() * MAX_JITTER * 100) / 100;
-        return { kind: "elapsed", id, jitter };
-      }
     }
     return null;
   }
@@ -710,10 +703,8 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
     const obs = observe();
     const label = obs.kind === "resolved" ? `Resolved(${obs.id})`
       : obs.kind === "notFound" ? `NotFound("${obs.error}")`
-      : obs.kind === "connected" ? "Connected(stream, first)"
       : obs.kind === "received" ? "Received"
       : obs.kind === "dropped" ? `Dropped(${obs.error ? "error" : "none"})`
-      : obs.kind === "elapsed" ? `Elapsed(${obs.id ?? "None"}, jitter ${s(obs.jitter)})`
       : "Cancelled";
     write("muted", `gather  ${from} → ${label}`);
     const result = decide(state, obs);
@@ -730,9 +721,6 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
         div.textContent = a.text.slice(13, -1).replace(", ", "\n");
         queue.appendChild(div);
         queue.scrollLeft = queue.scrollWidth;
-      }
-      if (a.text === "InvalidateContainerId") {
-        world.cached = null;
       }
     }
     if (result.keep) {
@@ -805,26 +793,21 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
   cpu();
 
   // ---- Section 6: backoff ----
-  function backoff(withJitter) {
-    $("bo-roll").classList.toggle("primary", withJitter);
-    $("bo-roll").setAttribute("aria-pressed", String(withJitter));
-    $("bo-none").classList.toggle("primary", !withJitter);
-    $("bo-none").setAttribute("aria-pressed", String(!withJitter));
+  function backoff() {
     const bars = $("bo-bars");
     bars.innerHTML = "";
     let wait = INITIAL, total = 0;
-    const waits = [{ wait, jitter: 0 }];
+    const waits = [wait];
     for (let failures = 2; failures <= MAX_ATTEMPTS; failures++) {
-      const jitter = withJitter ? Math.random() * MAX_JITTER : 0;
-      wait = nextBackoff(wait, jitter);
-      waits.push({ wait, jitter });
+      wait = nextBackoff(wait);
+      waits.push(wait);
     }
-    const top = Math.max(...waits.map(w => w.wait));
+    const top = Math.max(...waits);
     waits.forEach((w, i) => {
-      total += w.wait;
+      total += w;
       const col = document.createElement("div");
-      const height = w.wait / top * 100;
-      col.innerHTML = `<span class="val">${w.wait.toFixed(1)}s</span><div class="b" style="height:0%"><div class="j" style="height:${w.jitter / w.wait * 100}%"></div></div><span class="lbl">#${i + 1}</span>`;
+      const height = w / top * 100;
+      col.innerHTML = `<span class="val">${w.toFixed(0)}s</span><div class="b" style="height:0%"></div><span class="lbl">#${i + 1}</span>`;
       bars.appendChild(col);
       const b = col.querySelector(".b");
       if (reduceMotion) {
@@ -833,12 +816,9 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
         requestAnimationFrame(() => requestAnimationFrame(() => { b.style.height = `${height}%`; }));
       }
     });
-    const mode = withJitter ? "With random jitter" : "Without jitter";
-    $("bo-total").textContent = `${mode}: ${MAX_ATTEMPTS} waits, ${total.toFixed(1)} s in all, then Failed (attempt 11 is not allowed)`;
+    $("bo-total").textContent = `${MAX_ATTEMPTS} waits, ${total.toFixed(0)} s in all, then Failed (attempt 11 is not allowed)`;
   }
-  $("bo-roll").addEventListener("click", () => backoff(true));
-  $("bo-none").addEventListener("click", () => backoff(false));
-  backoff(true);
+  backoff();
 })();
 </script>
 </body>

@@ -4,7 +4,8 @@ using PerformanceTester.DockerMonitoring.ValueObjects;
 namespace PerformanceTester.DockerMonitoring.Monitoring;
 
 /// <summary>
-/// What resolving the container name gave, in <see cref="ConnectionState.Starting"/>.
+/// What resolving the container name gave, in <see cref="ConnectionState.Starting"/> and, after the backoff, in
+/// <see cref="ConnectionState.Reconnecting"/>.
 /// </summary>
 [Union]
 internal partial record Resolution
