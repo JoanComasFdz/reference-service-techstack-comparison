@@ -1,7 +1,8 @@
+using System.Collections.Immutable;
+using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.EventConsuming.RabbitMq;
-using PerformanceTester.EventConsuming.Throughput;
 using PerformanceTester.EventConsuming.Tracking;
 using PerformanceTester.EventConsuming.ValueObjects;
 using PerformanceTester.Functional;
@@ -18,8 +19,10 @@ namespace PerformanceTester.EventConsuming;
 /// </summary>
 /// <remarks>
 /// A hosted service: it connects when the host starts (the queue is bound by the time <c>StartAsync</c> returns) and
-/// disconnects when it stops. Every event received is counted into the throughput samples; while
-/// <see cref="TrackEventsAsync"/> runs, events also count towards its target. One tracking call at a time.
+/// disconnects when it stops. RabbitMQ's callback only counts each event and records when it arrived; while
+/// <see cref="TrackEventsAsync"/> runs, a timer reads those every 500 ms and lets the pure
+/// <see cref="EventTracking.Decide"/> say whether to keep waiting (and sample the throughput), succeed or time out.
+/// One tracking call at a time.
 /// </remarks>
 public sealed class EventConsumer : BackgroundService
 {
@@ -29,18 +32,18 @@ public sealed class EventConsumer : BackgroundService
     /// <summary>The type of the events consumed, also their routing key.</summary>
     public const string EventType = Subscription.RoutingKey;
 
-    private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(1);
-
     private readonly RabbitMqConnectionString _connectionString;
     private readonly QueueName _queueName;
     private readonly ILogger<EventConsumer> _logger;
 
-    // Events arrive on RabbitMQ's dispatch thread; tracking calls and checks run on the caller's. The gate makes each
-    // read-decide-write of the window, its samples and the tracking call atomic; the decisions themselves are pure.
-    private readonly Lock _gate = new();
-    private readonly List<EventThroughputSample> _samples = [];
-    private ThroughputWindow _window = ThroughputWindow.StartingAt(DateTimeOffset.UtcNow);
-    private Option<ActiveTracking> _tracking = new Option<ActiveTracking>.None();
+    // Written by RabbitMQ's dispatch thread, read by the tracking loop: the count of every event received, the UTC
+    // ticks of the last one, and the count at which the tracking call in progress is woken.
+    private int _received;
+    private long _lastEventTicks;
+    private Option<TargetSignal> _target = new Option<TargetSignal>.None();
+
+    // Replaced whole, never changed in place: each tracking call adds its samples when it ends.
+    private ImmutableList<EventThroughputSample> _samples = [];
 
     private Option<ConsumerConnection> _connection = new Option<ConsumerConnection>.None();
 
@@ -65,9 +68,9 @@ public sealed class EventConsumer : BackgroundService
     /// <summary>
     /// Waits until <paramref name="expectedCount"/> events have arrived, or until no event has arrived for
     /// <paramref name="inactivityTimeout"/>. The timeout counts from the last event, so a slow service that keeps making
-    /// progress isn't cut off. Counts only events that arrive after the call starts. The throughput window restarts
-    /// with the call too, so its first sample measures from the call and not across an idle gap before it, and the
-    /// samples' cumulative count starts again from zero.
+    /// progress isn't cut off. Counts only events that arrive after the call starts. The call samples the throughput
+    /// every 500 ms from its own start, so its first sample doesn't span an idle gap before it, and the samples'
+    /// cumulative count starts from zero. The samples are added to <see cref="GetThroughputSamples"/> when it ends.
     /// </summary>
     /// <returns>Success when the count is reached; a failure saying how many arrived when the timeout expired.</returns>
     /// <exception cref="ArgumentOutOfRangeException">When <paramref name="inactivityTimeout"/> is negative.</exception>
@@ -83,54 +86,43 @@ public sealed class EventConsumer : BackgroundService
             "=== Starting event tracking: expecting {Count} events, inactivity timeout: {Timeout}s ===",
             expectedCount,
             inactivityTimeout.TotalSeconds);
-        var now = DateTimeOffset.UtcNow;
-        var session = TrackingSession.Start(expectedCount, inactivityTimeout, now);
-        var outcome = new TaskCompletionSource<Result<Unit, string>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var active = new ActiveTracking(session, outcome, reportProgress);
-        lock (_gate)
-        {
-            _window = ThroughputWindow.StartingAt(now);
-            _tracking = new Option<ActiveTracking>.Some(active);
-        }
-
+        var startedAt = DateTimeOffset.UtcNow;
+        var countAtStart = Volatile.Read(ref _received);
+        // The callback wakes the loop at the target, so the call returns when the last event arrives, not at the next
+        // tick: the event test's duration and the warmup's batch times are measured around this call.
+        var signal = new TargetSignal(countAtStart + expectedCount.Value);
+        var tracked = new Option<TargetSignal>.Some(signal);
+        Volatile.Write(ref _target, tracked);
         var started = new EventConsumerProgress.TrackingStarted(expectedCount, inactivityTimeout);
         reportProgress(started);
-        Advance(current => current.OnStart(), OnCheckDecided);
         try
         {
-            return await WaitForOutcomeAsync(outcome.Task, cancellationToken);
+            var tracking = EventTracking.Start(expectedCount, inactivityTimeout, startedAt);
+            var decision = await TrackAsync(tracking, countAtStart, signal, reportProgress, cancellationToken);
+            return decision.Match(
+                waiting => throw new UnreachableException("Tracking only ends when reached or timed out"),
+                reached => Complete(reached, reportProgress),
+                timedOut => Fail(timedOut, reportProgress));
         }
         finally
         {
-            lock (_gate)
-            {
-                _tracking = new Option<ActiveTracking>.None();
-            }
+            var untracked = new Option<TargetSignal>.None();
+            Volatile.Write(ref _target, untracked);
         }
     }
 
     /// <summary>
-    /// The throughput samples collected since the consumer started (or since <see cref="ClearSamples"/>), oldest
-    /// first. Read them after the host stops, so the last partial window is included.
+    /// The throughput samples of the tracking calls that ended since the consumer started (or since
+    /// <see cref="ClearSamples"/>), oldest first.
     /// </summary>
-    public IReadOnlyCollection<EventThroughputSample> GetThroughputSamples()
-    {
-        lock (_gate)
-        {
-            return _samples.OrderBy(sample => sample.Timestamp).ToArray();
-        }
-    }
+    public IReadOnlyCollection<EventThroughputSample> GetThroughputSamples() => Volatile.Read(ref _samples);
 
     /// <summary>
     /// Discards the samples collected so far, for example the warmup's before the measured test.
     /// </summary>
     public void ClearSamples()
     {
-        lock (_gate)
-        {
-            _samples.Clear();
-        }
-
+        Volatile.Write(ref _samples, []);
         _logger.LogDebug("Throughput samples cleared");
     }
 
@@ -144,147 +136,101 @@ public sealed class EventConsumer : BackgroundService
     }
 
     /// <summary>
-    /// Waits for the tracking outcome, checking for inactivity every second.
+    /// Decides at once, then at every tick of a 500 ms timer or when the callback signals the target, until the
+    /// decision is no longer to wait. Reports the events received when the count changed.
     /// </summary>
-    private async Task<Result<Unit, string>> WaitForOutcomeAsync(
-        Task<Result<Unit, string>> outcome,
+    private async Task<TrackingDecision> TrackAsync(
+        EventTracking tracking,
+        int countAtStart,
+        TargetSignal signal,
+        Action<EventConsumerProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        while (!outcome.IsCompleted)
+        using var timer = new PeriodicTimer(EventTracking.SamplingInterval);
+        var tick = timer.WaitForNextTickAsync(cancellationToken).AsTask();
+        var reported = 0;
+        var first = ReadTick(tracking.StartedAt, countAtStart);
+        var decision = tracking.Decide(first);
+        while (decision is TrackingDecision.Waiting waiting)
         {
-            var checking = Task.Delay(CheckInterval, cancellationToken);
-            await Task.WhenAny(outcome, checking);
+            reported = ReportReceived(waiting.Received, reported, tracking.Expected, reportProgress);
+            await Task.WhenAny(tick, signal.Reached);
             cancellationToken.ThrowIfCancellationRequested();
-            var now = DateTimeOffset.UtcNow;
-            Advance(session => session.OnCheck(now), OnCheckDecided);
+            tick = tick.IsCompleted ? timer.WaitForNextTickAsync(cancellationToken).AsTask() : tick;
+            var next = ReadTick(tracking.StartedAt, countAtStart);
+            decision = waiting.Next.Decide(next);
         }
 
-        return await outcome;
+        var received = decision.Match(waiting => waiting.Received, reached => reached.Received, timedOut => timedOut.Received);
+        ReportReceived(received, reported, tracking.Expected, reportProgress);
+        return decision;
+    }
+
+    /// <summary>What the callback counted since the call started at <paramref name="startedAt"/>, read now.</summary>
+    private Tick ReadTick(DateTimeOffset startedAt, int countAtStart)
+    {
+        // The callback writes the time before the count, so reading the count first means the time read after it is
+        // never older than the last event counted: an event that just arrived can't look like a timeout.
+        var received = Volatile.Read(ref _received) - countAtStart;
+        var lastEventTicks = Interlocked.Read(ref _lastEventTicks);
+        var lastEventAt = new DateTimeOffset(lastEventTicks, TimeSpan.Zero);
+        var lastActivity = lastEventAt > startedAt ? lastEventAt : startedAt;
+        var now = DateTimeOffset.UtcNow;
+        return new Tick(now, received, lastActivity);
     }
 
     private async Task OnMessageReceivedAsync(object sender, BasicDeliverEventArgs delivery)
     {
-        var now = DateTimeOffset.UtcNow;
-        RecordThroughput(window => window.Record(now));
-        Advance(session => session.OnEvent(now), OnEventDecided);
+        var arrivedAt = DateTime.UtcNow.Ticks;
+        Interlocked.Exchange(ref _lastEventTicks, arrivedAt);
+        var received = Interlocked.Increment(ref _received);
+        Volatile.Read(ref _target).Match(
+            target => target.Value.SignalWhenReached(received),
+            none => Unit.Value);
         // Acknowledge after counting: the event is processed.
         var consumer = (AsyncEventingBasicConsumer)sender;
         await AcknowledgeAsync(consumer.Channel, delivery.DeliveryTag);
     }
 
-    /// <summary>
-    /// Moves the throughput window on with <paramref name="step"/> and stores the sample it yields, if any, in place of
-    /// the last one when it covers that one's window too.
-    /// </summary>
-    private void RecordThroughput(Func<ThroughputWindow, ThroughputStep> step)
+    /// <summary>Reports <paramref name="received"/> when it grew since <paramref name="reported"/>; returns what was reported last.</summary>
+    private static int ReportReceived(int received, int reported, EventCount expected, Action<EventConsumerProgress> reportProgress)
     {
-        lock (_gate)
+        if (received <= reported)
         {
-            var stepped = step(_window);
-            _window = stepped.Window;
-            stepped.Sample.Match(
-                some => Store(some.Value, stepped.ReplacesLastSample),
-                none => Unit.Value);
-        }
-    }
-
-    // Called under the gate.
-    private Unit Store(EventThroughputSample sample, bool replacesLastSample)
-    {
-        if (replacesLastSample && _samples.Count > 0)
-        {
-            _samples.RemoveAt(_samples.Count - 1);
+            return reported;
         }
 
-        _samples.Add(sample);
-        return Unit.Value;
-    }
-
-    /// <summary>
-    /// When a tracking call is in progress, lets <paramref name="decide"/> move its session on, keeps it while it is
-    /// still waiting, and carries out the step with <paramref name="carryOut"/> outside the gate.
-    /// </summary>
-    private void Advance(Func<TrackingSession, TrackingStep> decide, Func<ActiveTracking, TrackingStep, Unit> carryOut)
-    {
-        Option<TrackingDecision> decided;
-        lock (_gate)
-        {
-            decided = _tracking.Select(active =>
-            {
-                var step = decide(active.Session);
-                return new TrackingDecision(active, step);
-            });
-            _tracking = from current in decided
-                        from waiting in StillWaiting(current)
-                        select waiting;
-        }
-
-        decided.Match(
-            some => carryOut(some.Value.Active, some.Value.Step),
-            none => Unit.Value);
-    }
-
-    private static Option<ActiveTracking> StillWaiting(TrackingDecision decided) =>
-        decided.Step.Match<Option<ActiveTracking>>(
-            waiting => new Option<ActiveTracking>.Some(decided.Active with { Session = waiting.Session }),
-            reached => new Option<ActiveTracking>.None(),
-            timedOut => new Option<ActiveTracking>.None());
-
-    /// <summary>Carries out what the session decided after an event arrived.</summary>
-    private Unit OnEventDecided(ActiveTracking active, TrackingStep step) =>
-        step.Match(
-            waiting => ReportReceived(active, waiting.Session),
-            reached => ReceivedLast(active, reached.Session),
-            timedOut => Fail(active, timedOut));
-
-    /// <summary>Carries out what the session decided when no event arrived: at the start, or at a check.</summary>
-    private Unit OnCheckDecided(ActiveTracking active, TrackingStep step) =>
-        step.Match(
-            waiting => Unit.Value,
-            reached => Complete(active, reached.Session),
-            timedOut => Fail(active, timedOut));
-
-    private static Unit ReportReceived(ActiveTracking active, TrackingSession session)
-    {
         // A count of received events is never negative.
-        var received = EventCount.Parse(session.Received).OrThrow();
-        var progress = new EventConsumerProgress.EventReceived(received, session.Expected);
-        active.ReportProgress(progress);
-        return Unit.Value;
+        var count = EventCount.Parse(received).OrThrow();
+        var progress = new EventConsumerProgress.EventReceived(count, expected);
+        reportProgress(progress);
+        return received;
     }
 
-    private Unit ReceivedLast(ActiveTracking active, TrackingSession session)
+    private Result<Unit, string> Complete(TrackingDecision.Reached reached, Action<EventConsumerProgress> reportProgress)
     {
-        ReportReceived(active, session);
-        return Complete(active, session);
-    }
-
-    private Unit Complete(ActiveTracking active, TrackingSession session)
-    {
-        _logger.LogInformation("✓ Target count reached: {Current}/{Expected} events", session.Received, session.Expected);
+        _logger.LogInformation("✓ Target count reached: {Current}/{Expected} events", reached.Received, reached.Final.Expected);
         // A count of received events is never negative.
-        var received = EventCount.Parse(session.Received).OrThrow();
-        var reached = new EventConsumerProgress.TargetReached(received);
-        active.ReportProgress(reached);
-        // Sample the events of the last, partial window: a run shorter than 500 ms has no other sample.
-        var now = DateTimeOffset.UtcNow;
-        RecordThroughput(window => window.Flush(now));
-        var success = new Result<Unit, string>.Success(Unit.Value);
-        active.Outcome.TrySetResult(success);
-        return Unit.Value;
+        var received = EventCount.Parse(reached.Received).OrThrow();
+        var progress = new EventConsumerProgress.TargetReached(received);
+        reportProgress(progress);
+        AddSamples(reached.Final.Samples);
+        return new Result<Unit, string>.Success(Unit.Value);
     }
 
-    private Unit Fail(ActiveTracking active, TrackingStep.TimedOut timedOut)
+    private Result<Unit, string> Fail(TrackingDecision.TimedOut timedOut, Action<EventConsumerProgress> reportProgress)
     {
         _logger.LogError("❌ {Reason}", timedOut.Reason);
         // A count of received events is never negative.
-        var received = EventCount.Parse(timedOut.Session.Received).OrThrow();
-        var progress = new EventConsumerProgress.TimedOut(received, timedOut.Session.Expected);
-        active.ReportProgress(progress);
-        var failure = new Result<Unit, string>.Failure(timedOut.Reason);
-        active.Outcome.TrySetResult(failure);
-        return Unit.Value;
+        var received = EventCount.Parse(timedOut.Received).OrThrow();
+        var progress = new EventConsumerProgress.TimedOut(received, timedOut.Final.Expected);
+        reportProgress(progress);
+        AddSamples(timedOut.Final.Samples);
+        return new Result<Unit, string>.Failure(timedOut.Reason);
     }
+
+    private void AddSamples(ImmutableList<EventThroughputSample> samples) =>
+        ImmutableInterlocked.Update(ref _samples, current => current.AddRange(samples));
 
     private async Task AcknowledgeAsync(IChannel channel, ulong deliveryTag)
     {
@@ -307,12 +253,6 @@ public sealed class EventConsumer : BackgroundService
         var channel = await SubscribeOrCloseAsync(connection, cancellationToken);
         var opened = new ConsumerConnection(connection, channel);
         _connection = new Option<ConsumerConnection>.Some(opened);
-        var now = DateTimeOffset.UtcNow;
-        lock (_gate)
-        {
-            _window = ThroughputWindow.StartingAt(now);
-        }
-
         _logger.LogInformation(
             "✓ Consuming queue '{Queue}', bound to '{Exchange}' with routing key '{RoutingKey}'",
             _queueName,
@@ -377,8 +317,6 @@ public sealed class EventConsumer : BackgroundService
 
     private async Task DisconnectAsync()
     {
-        var now = DateTimeOffset.UtcNow;
-        RecordThroughput(window => window.Flush(now));
         var current = _connection;
         _connection = new Option<ConsumerConnection>.None();
         await current.Match(
@@ -404,7 +342,8 @@ public sealed class EventConsumer : BackgroundService
             await open.DisposeAsync();
         }
 
-        _logger.LogInformation("✓ EventConsumer disconnected: {Count} throughput samples", _samples.Count);
+        var samples = Volatile.Read(ref _samples);
+        _logger.LogInformation("✓ EventConsumer disconnected: {Count} throughput samples", samples.Count);
     }
 
     /// <summary>

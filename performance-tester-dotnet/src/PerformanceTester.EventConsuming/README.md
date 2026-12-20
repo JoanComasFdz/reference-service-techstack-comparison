@@ -20,7 +20,7 @@ var consumer = host.Services.GetRequiredService<EventConsumer>();
 var tracked = await consumer.TrackEventsAsync(count, inactivityTimeout, progress => { /* EventConsumerProgress */ }, ct);
 // Result<Unit, string>: success when count events arrived; a failure when none arrived for inactivityTimeout
 
-await host.StopAsync();                // disconnects, and samples the last partial window
+await host.StopAsync();                // disconnects
 var samples = consumer.GetThroughputSamples();   // IReadOnlyCollection<EventThroughputSample>, oldest first
 consumer.ClearSamples();               // e.g. to drop the warmup's before the measured test
 ```
@@ -31,29 +31,29 @@ consumer.ClearSamples();               // e.g. to drop the warmup's before the m
 
 ## Tracking
 
-- **Inactivity timeout:** the timeout counts from the last event, not from the start, so a slow service that keeps making progress isn't cut off. The consumer checks every second. The failure says how many arrived: `Inactivity timeout expired: No events received for 10s (received 3/10)`.
-- **Only new events count:** events that arrived before the call only feed the throughput samples taken before it.
+- **One loop on a fixed timer:** RabbitMQ's callback only counts the event (`Interlocked.Increment`) and records when it arrived. While `TrackEventsAsync` runs, a `PeriodicTimer` ticks every 500 ms; at each tick the loop reads the count and the last event's time and calls the pure `EventTracking.Decide`, which says Waiting (sampling the throughput when due), Reached or TimedOut. The callback also wakes the loop when the count reaches the target, so the call returns with the last event, not at the next tick: the event test's duration and the warmup's batch times are measured around this call.
+- **Inactivity timeout:** the timeout counts from the last event, not from the start, so a slow service that keeps making progress isn't cut off. It is checked at every tick. The failure says how many arrived: `Inactivity timeout expired: No events received for 10s (received 3/10)`.
+- **Only new events count:** events that arrived before the call, or between calls, count towards nothing.
 - **No events expected:** tracking 0 events succeeds at once.
 
 ## Throughput
 
-Every event received counts into the current window. When a window has lasted 500 ms or more, the next event closes it into an `EventThroughputSample`: timestamp, events per second over the window, and the total so far. The last, partial window is sampled when the target is reached and when the host stops, so even a run shorter than 500 ms has a sample. When that window is shorter than 500 ms and an earlier sample exists, it joins that sample's window: one sample over both replaces it, so a burst delivered within a millisecond can't set the peak. Each window starts at the previous sample, so the samples cover the run without gaps.
+Each `TrackEventsAsync` call samples its own events from its own start. A window starts at the last sample (or at the start of the call) and is closed into an `EventThroughputSample` at the first tick at least 500 ms after it started that has new events: timestamp, events per second over the window, and the total since the call started. A window with no events keeps growing. The last, partial window is sampled when the target is reached, so even a run shorter than 500 ms has a sample. When that window is shorter than 500 ms and an earlier sample exists, it joins that sample's window: one sample over both replaces it, so a burst delivered within a millisecond can't set the peak. Each window starts at the previous sample, so the samples cover the run without gaps.
 
-Each `TrackEventsAsync` call starts a new window and a new total. Without that, the first sample of the measured test would close a window that opened at the end of the warmup, and report one event over the idle seconds between them (about 0.1 events/s).
+The call adds its samples to `GetThroughputSamples` when it ends (reached or timed out). Starting from the call matters: otherwise the first sample of the measured test would close a window that opened at the end of the warmup, and report one event over the idle seconds between them (about 0.1 events/s).
 
 ## Progress
 
-`EventConsumerProgress` is a Dunet union: `TrackingStarted` (expected, timeout), `EventReceived` (received, expected) for every event, `TargetReached` (received), and `TimedOut` (received, expected).
+`EventConsumerProgress` is a Dunet union: `TrackingStarted` (expected, timeout), `EventReceived` (received, expected) at each tick where the count grew, and once more with the final count, `TargetReached` (received), and `TimedOut` (received, expected).
 
 ## Structure
 
 | Path | Role |
 |---|---|
-| `EventConsumer.cs` | Shell: the hosted service. Connects on start, receives events on RabbitMQ's callback, and moves the throughput window and the tracking session on with pure calls, under a lock. Keeps the samples. Its constants `DefaultQueueName` and `EventType` (`instrumentstatus.kpi.updated`) are what the test report records. |
+| `EventConsumer.cs` | Shell: the hosted service. Connects on start, counts events on RabbitMQ's callback (no lock: `Interlocked`), and runs the tracking loop on a 500 ms `PeriodicTimer`. Keeps the samples. Its constants `DefaultQueueName` and `EventType` (`instrumentstatus.kpi.updated`) are what the test report records. |
 | `EventConsumerProgress.cs`, `EventThroughputSample.cs` | Public data: the progress events, and one throughput sample. |
 | `ServiceCollectionExtensions.cs` | `AddEventConsuming(connectionString, queueName)`. |
-| `Tracking/` | `TrackingSession` (pure: the session, and what each start, event or check decides), `TrackingStep` (union: waiting, reached, timed out), `ActiveTracking` and `TrackingDecision` (records the shell keeps and passes). |
-| `Throughput/` | `ThroughputWindow` (pure: when a sample is due, and its rate), `ThroughputStep` (record). |
+| `Tracking/` | `EventTracking` (pure: the call, its samples, and what `Decide` decides at each tick), `Tick` (record: the count and the last event's time, read at a tick), `TrackingDecision` (union: waiting, reached, timed out), `TargetSignal` (wakes the loop at the target). |
 | `RabbitMq/` | `Subscription` (exchange, routing key, prefetch), `ConsumerConnection` (record: the connection and its channel). |
 | `ValueObjects/` | `QueueName`. `RabbitMqConnectionString` and `EventCount` come from `PerformanceTester.Infrastructure`. |
 
