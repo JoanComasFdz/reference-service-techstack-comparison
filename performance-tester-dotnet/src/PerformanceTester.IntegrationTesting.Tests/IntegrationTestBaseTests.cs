@@ -7,7 +7,7 @@ using PerformanceTester.IntegrationTesting.Tests.Infrastructure;
 namespace PerformanceTester.IntegrationTesting.Tests;
 
 [Collection("RabbitMQ Tests")]
-public class IntegrationTestBaseTests(Xunit.Abstractions.ITestOutputHelper output) : IntegrationTestBase<System>(output)
+public class IntegrationTestBaseTests(Xunit.Abstractions.ITestOutputHelper output) : ContainerIntegrationTestBase<ContainerSystem>(output)
 {
     [Fact]
     public async Task ContainerManager_StartsPostgreSQLContainer_Successfully()

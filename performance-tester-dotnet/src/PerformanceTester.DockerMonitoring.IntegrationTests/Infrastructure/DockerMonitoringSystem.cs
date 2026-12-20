@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.IntegrationTesting.Logging;
-using SystemBase = PerformanceTester.IntegrationTesting.System;
+using SystemBase = PerformanceTester.IntegrationTesting.ContainerSystem;
 
 namespace PerformanceTester.DockerMonitoring.IntegrationTests.Infrastructure;
 

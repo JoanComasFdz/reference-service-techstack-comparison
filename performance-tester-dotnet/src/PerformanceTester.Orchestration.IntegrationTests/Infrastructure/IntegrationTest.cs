@@ -9,7 +9,7 @@ namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 /// Lifecycle managed by OrchestrationSystem.Dispose().
 /// </summary>
 public abstract class IntegrationTest(ITestOutputHelper output)
-    : IntegrationTesting.IntegrationTestBase<OrchestrationSystem>(output)
+    : IntegrationTesting.ContainerIntegrationTestBase<OrchestrationSystem>(output)
 {
     // Intentionally empty - lifecycle managed by OrchestrationSystem
 }

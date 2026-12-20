@@ -20,7 +20,7 @@ namespace PerformanceTester.Cli.E2E.Infrastructure;
 /// folder deleted.</item>
 /// </list>
 /// </summary>
-public abstract class BaseE2E(ITestOutputHelper output) : IntegrationTestBase<VhostIsolatedSystem>(output)
+public abstract class BaseE2E(ITestOutputHelper output) : ContainerIntegrationTestBase<VhostIsolatedSystem>(output)
 {
     /// <summary>The reference service's database, which the CLI clears: one for every scenario.</summary>
     internal const string ReferenceServiceDatabase = "cli_e2e_reference_service_db";
