@@ -112,14 +112,7 @@ public sealed class DockerStatsTests
         var stats = Stats();
         var cpu = CpuPercent.Parse(80.0).OrThrow();
         var memory = MemoryMB.Parse(256.0).OrThrow();
-        var metrics = new DockerMetrics
-        {
-            Timestamp = ReadAt,
-            ContainerId = Id,
-            ContainerName = RabbitMq,
-            CpuPercent = cpu,
-            MemoryMB = memory,
-        };
+        var metrics = new DockerMetrics(ReadAt, Id, RabbitMq, cpu, memory);
         var expected = new Option<DockerMetrics>.Some(metrics);
 
         var converted = DockerStats.ToMetrics(stats, Id, RabbitMq, ReadAt);
@@ -133,14 +126,7 @@ public sealed class DockerStatsTests
         var stats = Stats(memoryBreakdown: breakdown);
         var cpu = CpuPercent.Parse(80.0).OrThrow();
         var memory = MemoryMB.Parse(200.0).OrThrow();
-        var metrics = new DockerMetrics
-        {
-            Timestamp = ReadAt,
-            ContainerId = Id,
-            ContainerName = RabbitMq,
-            CpuPercent = cpu,
-            MemoryMB = memory,
-        };
+        var metrics = new DockerMetrics(ReadAt, Id, RabbitMq, cpu, memory);
         var expected = new Option<DockerMetrics>.Some(metrics);
 
         var converted = DockerStats.ToMetrics(stats, Id, RabbitMq, ReadAt);

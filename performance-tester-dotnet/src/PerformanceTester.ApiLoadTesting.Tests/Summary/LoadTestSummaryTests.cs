@@ -1,5 +1,7 @@
 using PerformanceTester.ApiLoadTesting.K6;
 using PerformanceTester.ApiLoadTesting.Summary;
+using PerformanceTester.ApiLoadTesting.ValueObjects;
+using PerformanceTester.Functional;
 
 namespace PerformanceTester.ApiLoadTesting.Tests.Summary;
 
@@ -25,14 +27,22 @@ public sealed class LoadTestSummaryTests
         return new K6Point.VirtualUsersSampled(at, count);
     }
 
+    private static ApiThroughputSample Sample(DateTimeOffset at, double rate, int requests, int virtualUsers)
+    {
+        var requestsPerSecond = RequestsPerSecond.Parse(rate).OrThrow();
+        var cumulative = RequestCount.Parse(requests).OrThrow();
+        var active = ActiveVirtualUsers.Parse(virtualUsers).OrThrow();
+        return new ApiThroughputSample(at, requestsPerSecond, cumulative, active);
+    }
+
     [Fact]
     public void Summarize_ShouldCountRequestsAndFailures()
     {
         List<K6Point> points = [.. Requests(8, atMs: 100), .. Requests(2, atMs: 200, failed: true)];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(4), Completed);
-        Assert.Equal(10, result.TotalRequests);
-        Assert.Equal(2, result.FailedRequests);
+        Assert.Equal(10, result.TotalRequests.Value);
+        Assert.Equal(2, result.FailedRequests.Value);
         Assert.Equal(Completed, result.Outcome);
     }
 
@@ -44,7 +54,7 @@ public sealed class LoadTestSummaryTests
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(4), Completed);
         Assert.Equal(TimeSpan.FromSeconds(2), result.TotalDuration);
-        Assert.Equal(5, result.RequestsPerSecond);
+        Assert.Equal(5, result.RequestsPerSecond.Value);
     }
 
     [Fact]
@@ -54,9 +64,9 @@ public sealed class LoadTestSummaryTests
         var wallDuration = TimeSpan.FromSeconds(4);
 
         var result = LoadTestSummary.Summarize(points, Start, wallDuration, Completed);
-        Assert.Equal(1, result.TotalRequests);
+        Assert.Equal(1, result.TotalRequests.Value);
         Assert.Equal(wallDuration, result.TotalDuration);
-        Assert.Equal(0, result.RequestsPerSecond);
+        Assert.Equal(0, result.RequestsPerSecond.Value);
     }
 
     [Fact]
@@ -66,9 +76,9 @@ public sealed class LoadTestSummaryTests
         var points = Enumerable.Range(1, 100).SelectMany(milliseconds => Requests(1, atMs: 0, milliseconds)).Reverse().ToList();
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
-        Assert.Equal(50.5, result.AverageRequestDurationMs);
-        Assert.Equal(95, result.P95RequestDurationMs);
-        Assert.Equal(99, result.P99RequestDurationMs);
+        Assert.Equal(50.5, result.AverageRequestDurationMs.Value);
+        Assert.Equal(95, result.P95RequestDurationMs.Value);
+        Assert.Equal(99, result.P99RequestDurationMs.Value);
     }
 
     [Fact]
@@ -77,9 +87,9 @@ public sealed class LoadTestSummaryTests
         List<K6Point> points = [.. Requests(1, atMs: 0, milliseconds: 2.004), .. Requests(1, atMs: 0, milliseconds: 9.876)];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
-        Assert.Equal(5.94, result.AverageRequestDurationMs);
-        Assert.Equal(9.88, result.P95RequestDurationMs);
-        Assert.Equal(9.88, result.P99RequestDurationMs);
+        Assert.Equal(5.94, result.AverageRequestDurationMs.Value);
+        Assert.Equal(9.88, result.P95RequestDurationMs.Value);
+        Assert.Equal(9.88, result.P99RequestDurationMs.Value);
     }
 
     [Fact]
@@ -88,10 +98,10 @@ public sealed class LoadTestSummaryTests
         var outcome = new ApiLoadTestOutcome.Aborted("Aborting: 3 consecutive failures detected");
 
         var result = LoadTestSummary.Summarize([], Start, TimeSpan.Zero, outcome);
-        Assert.Equal(0, result.TotalRequests);
-        Assert.Equal(0, result.AverageRequestDurationMs);
-        Assert.Equal(0, result.P95RequestDurationMs);
-        Assert.Equal(0, result.RequestsPerSecond);
+        Assert.Equal(0, result.TotalRequests.Value);
+        Assert.Equal(0, result.AverageRequestDurationMs.Value);
+        Assert.Equal(0, result.P95RequestDurationMs.Value);
+        Assert.Equal(0, result.RequestsPerSecond.Value);
         Assert.Empty(result.ThroughputSamples);
         Assert.Equal(outcome, result.Outcome);
     }
@@ -115,9 +125,9 @@ public sealed class LoadTestSummaryTests
         var twoAndAHalfSecondsIn = Start.AddMilliseconds(2500);
         List<ApiThroughputSample> expected =
         [
-            new(oneSecondIn, 20, 11, 2),
-            new(twoSecondsIn, 30, 41, 2),
-            new(twoAndAHalfSecondsIn, 10, 46, 1),
+            Sample(oneSecondIn, 20, 11, 2),
+            Sample(twoSecondsIn, 30, 41, 2),
+            Sample(twoAndAHalfSecondsIn, 10, 46, 1),
         ];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(3), Completed);
@@ -139,7 +149,7 @@ public sealed class LoadTestSummaryTests
         int[] counts = [11, 16];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(2), Completed);
-        var cumulative = result.ThroughputSamples.Select(sample => sample.CumulativeRequestCount);
+        var cumulative = result.ThroughputSamples.Select(sample => sample.CumulativeRequestCount.Value);
         Assert.Equal(counts, cumulative);
     }
 
@@ -150,7 +160,7 @@ public sealed class LoadTestSummaryTests
         double[] noRates = [0.0, 0.0];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
-        var rates = result.ThroughputSamples.Select(sample => sample.RequestsPerSecond);
+        var rates = result.ThroughputSamples.Select(sample => sample.RequestsPerSecond.Value);
         Assert.Equal(noRates, rates);
     }
 }

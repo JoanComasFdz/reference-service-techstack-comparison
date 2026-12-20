@@ -1,4 +1,5 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.IntegrationTesting.Progress;
 
@@ -40,7 +41,7 @@ public static class ApiLoadTestingAssertions
         var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
         Assert.IsType<ApiLoadTestOutcome.Completed>(result.Outcome);
         Assert.True(result.TotalRequests > 0, "Expected requests to be made");
-        Assert.Equal(0, result.FailedRequests);
+        Assert.Equal(RequestCount.Zero, result.FailedRequests);
         var nearlyAll = loadTest.Duration.Value * 0.9;
         // k6 lets the request in flight when the duration ends finish, so the last one can end a few ms past it.
         var plusTheLastRequest = loadTest.Duration.Value + InFlightRequestAllowance;
@@ -48,7 +49,6 @@ public static class ApiLoadTestingAssertions
             result.TotalDuration >= nearlyAll && result.TotalDuration <= plusTheLastRequest,
             $"Expected the requests to span nearly all of the {loadTest.Duration}, and no more, but they spanned {result.TotalDuration}");
         Assert.True(result.AverageRequestDurationMs > 0, $"Expected a positive average, got {result.AverageRequestDurationMs}");
-        Assert.True(result.P95RequestDurationMs >= 0, $"P95 cannot be negative: {result.P95RequestDurationMs}");
         Assert.True(result.P99RequestDurationMs >= result.P95RequestDurationMs, "P99 cannot be lower than P95");
         Assert.True(result.RequestsPerSecond > 0, $"Expected a positive rate, got {result.RequestsPerSecond}");
     }
@@ -72,12 +72,12 @@ public static class ApiLoadTestingAssertions
         var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
         Assert.NotEmpty(result.ThroughputSamples);
         Assert.Contains(result.ThroughputSamples, sample => sample.RequestsPerSecond > 0);
-        var averageSampleRate = result.ThroughputSamples.Average(sample => sample.RequestsPerSecond);
-        var lowerBound = result.RequestsPerSecond * 0.5;
-        var upperBound = result.RequestsPerSecond * 1.5;
+        var averageSampleRate = result.ThroughputSamples.Average(sample => sample.RequestsPerSecond.Value);
+        var lowerBound = result.RequestsPerSecond.Value * 0.5;
+        var upperBound = result.RequestsPerSecond.Value * 1.5;
         Assert.True(
             averageSampleRate >= lowerBound && averageSampleRate <= upperBound,
-            $"Average sample rate ({averageSampleRate:F2}) should be within 50% of the overall rate ({result.RequestsPerSecond:F2})");
+            $"Average sample rate ({averageSampleRate:F2}) should be within 50% of the overall rate ({result.RequestsPerSecond.Value:F2})");
     }
 
     /// <summary>

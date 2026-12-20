@@ -12,7 +12,7 @@ namespace PerformanceTester.EventConsuming.IntegrationTests.Infrastructure;
 public static class EventConsumingAssertions
 {
     /// <summary>
-    /// Asserts that throughput samples were collected, each with a non-negative rate and a positive cumulative count.
+    /// Asserts that throughput samples were collected, each with a positive cumulative count.
     /// </summary>
     public static AssertingThat<EventConsumer> HasValidThroughputSamples(this AssertingThat<EventConsumer> assertingThat)
     {
@@ -20,7 +20,6 @@ public static class EventConsumingAssertions
         Assert.NotEmpty(samples);
         foreach (var sample in samples)
         {
-            Assert.True(sample.ThroughputEventsPerSecond >= 0, $"Throughput cannot be negative: {sample.ThroughputEventsPerSecond}");
             Assert.True(sample.CumulativeEventCount > 0, $"Cumulative count must be positive: {sample.CumulativeEventCount}");
         }
 
@@ -41,12 +40,12 @@ public static class EventConsumingAssertions
         Assert.NotEmpty(samples);
         var first = samples.First();
         var last = samples.Last();
-        Assert.Equal(expectedCount.Value, last.CumulativeEventCount);
+        Assert.Equal(expectedCount.Value, last.CumulativeEventCount.Value);
         var sinceCall = (first.Timestamp - trackingStartedAt).TotalSeconds;
-        var lowestRate = first.CumulativeEventCount / sinceCall;
+        var lowestRate = first.CumulativeEventCount.Value / sinceCall;
         Assert.True(
             first.ThroughputEventsPerSecond >= lowestRate,
-            $"The first sample spans more than the tracking call: {first.ThroughputEventsPerSecond:F2} events/s for {first.CumulativeEventCount} events, {sinceCall:F2}s after the call started");
+            $"The first sample spans more than the tracking call: {first.ThroughputEventsPerSecond.Value:F2} events/s for {first.CumulativeEventCount} events, {sinceCall:F2}s after the call started");
         return assertingThat;
     }
 

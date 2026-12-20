@@ -1,4 +1,5 @@
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.SystemMonitoring.Reading;
 using PerformanceTester.SystemMonitoring.ValueObjects;
 
@@ -28,19 +29,23 @@ internal static class Sampler
 
     /// <summary>
     /// The sample for <paramref name="read"/>: the CPU percentage since <paramref name="previousCpu"/> (or the load
-    /// Windows reported), the memory, and the seconds since <paramref name="startedAt"/>.
+    /// Windows reported), and the memory.
     /// </summary>
-    public static SystemMetrics ToMetrics(Observation.Read read, Option<CpuCounters> previousCpu, DateTimeOffset startedAt)
+    public static SystemMetrics ToMetrics(Observation.Read read, Option<CpuCounters> previousCpu)
     {
         var cpu = read.Cpu.Match(
             counters => previousCpu.Match(
                 previous => CpuUsage.Between(previous.Value, counters.Value),
                 none => 0.0),
             percent => percent.Value);
-        var cpuPercent = Math.Round(cpu, 2);
-        var elapsed = read.At - startedAt;
-        var elapsedSeconds = Math.Round(elapsed.TotalSeconds, 3);
-        return new SystemMetrics(read.At, elapsedSeconds, cpuPercent, read.Memory.UsedMb, read.Memory.TotalMb, read.Memory.Percent);
+        // The operating system reports these: CpuUsage clamps the CPU share to 0-100, Windows reports a load from 0 to
+        // 100, and memory in use can't be negative or more than the total. Rounding keeps them non-negative.
+        var roundedCpu = Math.Round(cpu, 2);
+        var cpuPercent = CpuPercent.Parse(roundedCpu).OrThrow();
+        var used = MemoryMB.Parse(read.Memory.UsedMb).OrThrow();
+        var total = MemoryMB.Parse(read.Memory.TotalMb).OrThrow();
+        var percent = MemoryPercent.Parse(read.Memory.Percent).OrThrow();
+        return new SystemMetrics(read.At, cpuPercent, used, total, percent);
     }
 
     private static SamplerStep DecideStarting(Observation observation) =>
@@ -58,14 +63,14 @@ internal static class Sampler
     private static SamplerStep StartFromBaseline(Observation.Read read)
     {
         var previousCpu = CountersOf(read.Cpu);
-        var sampling = new SamplerState.Sampling(previousCpu, SampleCount.Zero, read.At);
+        var sampling = new SamplerState.Sampling(previousCpu, SampleCount.Zero);
         return new SamplerStep.KeepSampling(sampling, []);
     }
 
     private static SamplerStep KeepSamplingWithSample(SamplerState.Sampling sampling, Observation.Read read)
     {
         var count = sampling.Count.Next();
-        var metrics = ToMetrics(read, sampling.PreviousCpu, sampling.StartedAt);
+        var metrics = ToMetrics(read, sampling.PreviousCpu);
         var previousCpu = CountersOf(read.Cpu);
         var next = sampling with { PreviousCpu = previousCpu, Count = count };
         var actions = Recorded(metrics, count);

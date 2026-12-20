@@ -45,25 +45,17 @@ public static class SystemMonitoringAssertions
         var metrics = assertingThat.InstanceToAssert.GetMetrics();
         foreach (var metric in metrics)
         {
-            // CPU can be 0 but not negative
-            Assert.True(metric.CpuPercent >= 0,
-                $"CPU percent cannot be negative: {metric.CpuPercent}");
+            // The value objects can't be negative; the upper bounds are the system-wide ones.
             Assert.True(metric.CpuPercent <= 100,
                 $"CPU percent cannot exceed 100: {metric.CpuPercent}");
 
             // Memory must be positive and logical
-            Assert.True(metric.MemoryTotalMb > 0,
-                $"Total memory must be positive: {metric.MemoryTotalMb}");
-            Assert.True(metric.MemoryUsedMb >= 0,
-                $"Used memory cannot be negative: {metric.MemoryUsedMb}");
-            Assert.True(metric.MemoryUsedMb <= metric.MemoryTotalMb,
-                $"Used memory ({metric.MemoryUsedMb}) cannot exceed total ({metric.MemoryTotalMb})");
-            Assert.True(metric.MemoryPercent >= 0 && metric.MemoryPercent <= 100,
-                $"Memory percent must be 0-100: {metric.MemoryPercent}");
-
-            // Elapsed seconds must increase
-            Assert.True(metric.ElapsedSeconds >= 0,
-                $"Elapsed seconds cannot be negative: {metric.ElapsedSeconds}");
+            Assert.True(metric.MemoryTotal > 0,
+                $"Total memory must be positive: {metric.MemoryTotal}");
+            Assert.True(metric.MemoryUsed <= metric.MemoryTotal,
+                $"Used memory ({metric.MemoryUsed}) cannot exceed total ({metric.MemoryTotal})");
+            Assert.True(metric.MemoryPercent <= 100,
+                $"Memory percent cannot exceed 100: {metric.MemoryPercent}");
         }
         return assertingThat;
     }
@@ -126,8 +118,8 @@ public static class SystemMonitoringAssertions
     public static AssertingThat<SystemMonitor> HasPlausibleMemory(this AssertingThat<SystemMonitor> assertingThat)
     {
         var sample = assertingThat.InstanceToAssert.GetMetrics().First();
-        Assert.True(sample.MemoryTotalMb > 1000, $"Total memory should be > 1 GB: {sample.MemoryTotalMb} MB");
-        Assert.True(sample.MemoryUsedMb > 0, $"Used memory should be > 0: {sample.MemoryUsedMb} MB");
+        Assert.True(sample.MemoryTotal > 1000, $"Total memory should be > 1 GB: {sample.MemoryTotal} MB");
+        Assert.True(sample.MemoryUsed > 0, $"Used memory should be > 0: {sample.MemoryUsed} MB");
         return assertingThat;
     }
 

@@ -18,6 +18,5 @@ internal partial record SamplerState
     /// <summary>Effect: wait for the next tick, then read the system.</summary>
     /// <param name="PreviousCpu">The counters the next CPU percentage is measured from; none on Windows.</param>
     /// <param name="Count">Samples collected so far.</param>
-    /// <param name="StartedAt">When the baseline was read; samples report the seconds since.</param>
-    partial record Sampling(Option<CpuCounters> PreviousCpu, SampleCount Count, DateTimeOffset StartedAt);
+    partial record Sampling(Option<CpuCounters> PreviousCpu, SampleCount Count);
 }

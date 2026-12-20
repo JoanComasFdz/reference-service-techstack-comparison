@@ -1,25 +1,22 @@
+using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.SystemMonitoring.ValueObjects;
+
 namespace PerformanceTester.SystemMonitoring;
 
 /// <summary>
-/// Represents system-wide resource metrics at a specific point in time.
-/// This model is owned by the SystemMonitoring slice (producer-owned contract).
+/// System-wide resource usage at one point in time.
 /// </summary>
 /// <remarks>
-/// This differs from ProcessMetrics:
-/// - Tracks ENTIRE SYSTEM CPU/memory, not a single process
-/// - Has memory breakdown: used, total, percent
-/// - No thread count (system-wide threads is not meaningful)
+/// Unlike ProcessMetrics, it covers the whole system, has the memory's total and share in use, and no thread count.
 /// </remarks>
 /// <param name="Timestamp">When this sample was captured (UTC).</param>
-/// <param name="ElapsedSeconds">Seconds since monitoring started.</param>
-/// <param name="CpuPercent">System-wide CPU usage percentage (0-100).</param>
-/// <param name="MemoryUsedMb">Memory currently in use (megabytes).</param>
-/// <param name="MemoryTotalMb">Total system memory (megabytes).</param>
-/// <param name="MemoryPercent">Memory usage as percentage (0-100).</param>
+/// <param name="CpuPercent">System-wide CPU usage, from 0 to 100 (100 is every core busy), rounded to two decimals.</param>
+/// <param name="MemoryUsed">Memory in use, rounded to two decimals.</param>
+/// <param name="MemoryTotal">The system's memory, rounded to two decimals.</param>
+/// <param name="MemoryPercent">Memory in use, as a percentage of the total, rounded to two decimals.</param>
 public sealed record SystemMetrics(
     DateTimeOffset Timestamp,
-    double ElapsedSeconds,
-    double CpuPercent,
-    double MemoryUsedMb,
-    double MemoryTotalMb,
-    double MemoryPercent);
+    CpuPercent CpuPercent,
+    MemoryMB MemoryUsed,
+    MemoryMB MemoryTotal,
+    MemoryPercent MemoryPercent);

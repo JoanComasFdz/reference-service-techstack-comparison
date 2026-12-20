@@ -1,4 +1,5 @@
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.SystemMonitoring.Reading;
 using PerformanceTester.SystemMonitoring.Sampling;
 using PerformanceTester.SystemMonitoring.ValueObjects;
@@ -30,7 +31,7 @@ public sealed class SamplerTests
     private static SamplerState.Sampling SamplingAfter(int count)
     {
         var samples = SampleCount.Parse(count).OrThrow();
-        return new SamplerState.Sampling(BaselineCpu, samples, Start);
+        return new SamplerState.Sampling(BaselineCpu, samples);
     }
 
     private static readonly Observation Unreadable = new Observation.Unreadable("Couldn't read /proc/stat: denied");
@@ -43,7 +44,7 @@ public sealed class SamplerTests
     {
         var starting = new SamplerState.Starting();
         var read = ReadCounters(1000, 800, atMs: 0);
-        var expected = new SamplerState.Sampling(BaselineCpu, SampleCount.Zero, Start);
+        var expected = new SamplerState.Sampling(BaselineCpu, SampleCount.Zero);
 
         var step = Sampler.Decide(starting, read);
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
@@ -86,7 +87,11 @@ public sealed class SamplerTests
         var sampling = SamplingAfter(0);
         var read = ReadCounters(2000, 1300, atMs: 500);
         var one = SampleCount.Parse(1).OrThrow();
-        var metrics = new SystemMetrics(read.At, 0.5, 50.0, 8000.0, 16000.0, 50.0);
+        var cpu = CpuPercent.Parse(50.0).OrThrow();
+        var used = MemoryMB.Parse(8000.0).OrThrow();
+        var total = MemoryMB.Parse(16000.0).OrThrow();
+        var percent = MemoryPercent.Parse(50.0).OrThrow();
+        var metrics = new SystemMetrics(read.At, cpu, used, total, percent);
         var first = new SystemMonitorProgress.FirstSampleCollected(one);
         var collected = new SystemMonitorProgress.SampleCollected(one);
         IReadOnlyList<SamplerAction> expected =
@@ -122,12 +127,12 @@ public sealed class SamplerTests
     public void Decide_WithAWindowsLoad_ShouldUseItAsTheCpuPercentage()
     {
         var noCounters = new Option<CpuCounters>.None();
-        var sampling = new SamplerState.Sampling(noCounters, SampleCount.Zero, Start);
+        var sampling = new SamplerState.Sampling(noCounters, SampleCount.Zero);
         var read = ReadLoad(37.456, atMs: 1000);
         var step = Sampler.Decide(sampling, read);
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
         var recorded = Assert.IsType<SamplerAction.RecordSample>(keep.Actions[0]);
-        Assert.Equal(37.46, recorded.Metrics.CpuPercent);
+        Assert.Equal(37.46, recorded.Metrics.CpuPercent.Value);
         var next = Assert.IsType<SamplerState.Sampling>(keep.State);
         Assert.IsType<Option<CpuCounters>.None>(next.PreviousCpu);
     }

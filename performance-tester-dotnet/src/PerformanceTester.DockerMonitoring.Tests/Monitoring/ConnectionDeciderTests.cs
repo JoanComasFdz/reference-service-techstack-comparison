@@ -24,14 +24,7 @@ public sealed class ConnectionDeciderTests
     {
         var cpu = CpuPercent.Parse(12.5).OrThrow();
         var memory = MemoryMB.Parse(256).OrThrow();
-        return new DockerMetrics
-        {
-            Timestamp = ReadAt,
-            ContainerId = OldId,
-            ContainerName = Postgres,
-            CpuPercent = cpu,
-            MemoryMB = memory,
-        };
+        return new DockerMetrics(ReadAt, OldId, Postgres, cpu, memory);
     }
 
     private static ConnectionState.Connecting ConnectingAfter(int failures, int samples)

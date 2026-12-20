@@ -122,7 +122,7 @@ public static class DockerMonitoringAssertions
         Assert.NotEmpty(metrics);
         Assert.All(metrics, m =>
         {
-            Assert.Equal(DateTimeKind.Utc, m.Timestamp.Kind);
+            Assert.Equal(TimeSpan.Zero, m.Timestamp.Offset);
             Assert.InRange(m.Timestamp, from, to);
         });
 
