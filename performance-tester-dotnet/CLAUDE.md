@@ -21,7 +21,6 @@ Run from `performance-tester-dotnet/`. There is no solution file here: a bare `d
 
 ## Gotchas
 
-- The SDK is pinned by `global.json` (.NET 11). `PerformanceTester.Orchestration.IntegrationTests` references `implementations/dotnet9.events`, so the .NET 9 SDK must be installed too.
 - `*.IntegrationTests`, `PerformanceTester.IntegrationTesting.Tests` (despite its name) and `PerformanceTester.Cli.E2E` start PostgreSQL and RabbitMQ with Testcontainers and need Docker running; they don't use the docker-compose infrastructure.
 - The other `*.Tests` projects and `PerformanceTester.Architecture.Tests` need no Docker.
 - The ApiLoadTesting and Orchestration integration tests and `Cli.E2E` need `k6` on PATH; service discovery needs `lsof` (or `ss`) on Linux.

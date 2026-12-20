@@ -38,7 +38,7 @@ dotnet format src/PerformanceTester.sln --verify-no-changes
 
 You need:
 
-- the .NET 11 SDK (pinned by `global.json`) and the .NET 9 SDK, which builds `implementations/dotnet9.events`, referenced by the Orchestration integration tests;
+- the .NET 11 SDK (pinned by `global.json`);
 - Docker running, for the integration and E2E tests (Testcontainers starts PostgreSQL and RabbitMQ);
 - `k6` on `PATH`, for the ApiLoadTesting and Orchestration integration tests and the E2E tests; `lsof` (or `ss`) on Linux, for service discovery.
 
