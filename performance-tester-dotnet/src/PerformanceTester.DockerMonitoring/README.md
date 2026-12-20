@@ -28,7 +28,7 @@ await host.StopAsync();                      // monitoring stops
 var metrics = monitor.GetMetrics(rabbitMq);  // IReadOnlyCollection<DockerMetrics>, oldest first
 ```
 
-A second call to `StartMonitoringAsync` is ignored and succeeds. Each container is monitored independently: a container that is not found stops its own monitor (reported as `Failed`), not the other.
+A second call to `StartMonitoringAsync` is ignored and succeeds; a call after the host stopped fails at once. Each container is monitored independently: a container that is not found stops its own monitor (reported as `Failed`), not the other.
 
 ## Reconnecting
 

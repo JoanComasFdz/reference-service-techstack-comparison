@@ -31,18 +31,23 @@ public static class ServiceCollectionExtensions
     /// <returns>The service collection, for chaining.</returns>
     /// <exception cref="PlatformNotSupportedException">On a platform other than Linux and Windows.</exception>
     /// <remarks>
-    /// Where the metrics come from, and whether the tester runs in WSL, is decided here, once, by
-    /// <see cref="PlatformDetection.Detect"/>.
+    /// Where the metrics come from, and whether the tester runs in WSL, is decided once, by
+    /// <see cref="PlatformDetection.Detect"/>, when the monitor or the machine detector is first resolved: registering
+    /// runs no command.
     /// </remarks>
     public static IServiceCollection AddSystemMonitoring(
         this IServiceCollection services,
         SamplingInterval samplingInterval)
     {
-        var commands = new CommandRunner();
-        var platform = PlatformDetection.Detect(commands);
-        services.TryAddSingleton(commands);
+        services.TryAddSingleton<CommandRunner>();
         services.AddSingleton(sp =>
         {
+            var commands = sp.GetRequiredService<CommandRunner>();
+            return PlatformDetection.Detect(commands);
+        });
+        services.AddSingleton(sp =>
+        {
+            var platform = sp.GetRequiredService<DetectedPlatform>();
             var logger = sp.GetRequiredService<ILogger<SystemMonitor>>();
             return new SystemMonitor(platform.Source, platform.IsWsl2, samplingInterval, logger);
         });
@@ -55,6 +60,7 @@ public static class ServiceCollectionExtensions
         {
             services.AddSingleton<IMachineDetector>(sp =>
             {
+                var platform = sp.GetRequiredService<DetectedPlatform>();
                 var runner = sp.GetRequiredService<CommandRunner>();
                 var logger = sp.GetRequiredService<ILogger<LinuxMachineDetector>>();
                 return new LinuxMachineDetector(platform.WslVersion, runner, logger);

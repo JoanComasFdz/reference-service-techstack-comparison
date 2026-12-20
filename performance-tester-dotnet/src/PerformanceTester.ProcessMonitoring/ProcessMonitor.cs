@@ -4,6 +4,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Hosting;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.ProcessMonitoring.Sampling;
 using PerformanceTester.ProcessMonitoring.ValueObjects;
@@ -23,7 +24,7 @@ public sealed class ProcessMonitor : BackgroundService
 {
     private readonly SamplingInterval _samplingInterval;
     private readonly ILogger<ProcessMonitor> _logger;
-    private readonly TaskCompletionSource<MonitoringRequest> _request = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly DeferredStart<MonitoringRequest> _start = new();
     private static readonly Result<Unit, string> Sampled = new Result<Unit, string>.Success(Unit.Value);
     private readonly TaskCompletionSource<Result<Unit, string>> _firstSample = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private const double BytesPerMegabyte = 1024.0 * 1024.0;
@@ -41,8 +42,8 @@ public sealed class ProcessMonitor : BackgroundService
 
     /// <summary>
     /// Starts monitoring <paramref name="processId"/> and waits until the first sample is collected.
-    /// Fails when monitoring ends without one (the process doesn't exist, exited or can't be read). A
-    /// second call is ignored and succeeds.
+    /// Fails when monitoring ends without one (the process doesn't exist, exited or can't be read), and when the host
+    /// stopped before this call. A second call is ignored and succeeds.
     /// </summary>
     /// <param name="processId">The process to monitor.</param>
     /// <param name="reportProgress">Receives what happens while monitoring.</param>
@@ -52,18 +53,23 @@ public sealed class ProcessMonitor : BackgroundService
         Action<ProcessMonitorProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
-        if (_request.Task.IsCompleted)
+        var request = new MonitoringRequest(processId, reportProgress);
+        var outcome = _start.Request(request, () => ReportRequested(request));
+        if (outcome == DeferredStartOutcome.AlreadyRequested)
         {
-            _logger.LogWarning(
-                "StartMonitoringAsync called again, monitoring already active for process {ProcessId}",
-                _request.Task.Result.ProcessId);
+            var active = _start.Current;
+            active.Match(
+                some => _logger.LogWarning("StartMonitoringAsync called again, monitoring already active for process {ProcessId}", some.Value.ProcessId),
+                none => _logger.LogWarning("StartMonitoringAsync called again, monitoring already requested"));
             return new Result<Unit, string>.Success(Unit.Value);
         }
 
-        var requested = new ProcessMonitorProgress.MonitoringRequested(processId);
-        var request = new MonitoringRequest(processId, reportProgress);
-        reportProgress(requested);
-        _request.TrySetResult(request);
+        if (outcome == DeferredStartOutcome.HostStopped)
+        {
+            _logger.LogError("StartMonitoringAsync called after the host stopped, PID {ProcessId} is not monitored", processId);
+            return new Result<Unit, string>.Failure($"Process monitoring of PID {processId.Value} was requested after the host stopped");
+        }
+
         _logger.LogInformation("Monitoring requested for PID {ProcessId}, waiting for first sample...", processId);
 
         var started = await _firstSample.Task.WaitAsync(cancellationToken);
@@ -71,6 +77,12 @@ public sealed class ProcessMonitor : BackgroundService
             success => _logger.LogInformation("First sample collected for PID {ProcessId}", processId),
             failure => _logger.LogError("Process monitoring failed for PID {ProcessId}: {Error}", processId, failure.Error));
         return started;
+    }
+
+    private static void ReportRequested(MonitoringRequest request)
+    {
+        var requested = new ProcessMonitorProgress.MonitoringRequested(request.ProcessId);
+        request.ReportProgress(requested);
     }
 
     /// <summary>
@@ -83,7 +95,7 @@ public sealed class ProcessMonitor : BackgroundService
     {
         _logger.LogInformation("ProcessMonitor started, waiting for StartMonitoringAsync()...");
 
-        var request = await WaitForRequestAsync(stoppingToken);
+        var request = await _start.WaitAsync(stoppingToken);
         await request.Match(
             some => MonitorAsync(some.Value, stoppingToken),
             none => LogStoppedBeforeRequest());
@@ -180,20 +192,6 @@ public sealed class ProcessMonitor : BackgroundService
     }
 
     /// <summary>
-    /// Waits for <see cref="StartMonitoringAsync"/>. Returns <c>None</c> when the host stops first.
-    /// Cancellation is a value here, not an exception.
-    /// </summary>
-    private async Task<Option<MonitoringRequest>> WaitForRequestAsync(CancellationToken stoppingToken)
-    {
-        var waiting = _request.Task.WaitAsync(stoppingToken);
-        await ((Task)waiting).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-
-        return waiting.IsCompletedSuccessfully
-            ? new Option<MonitoringRequest>.Some(waiting.Result)
-            : new Option<MonitoringRequest>.None();
-    }
-
-    /// <summary>
     /// The effect each state implies: <c>Starting</c> reads now, <c>Sampling</c> waits for the next tick first.
     /// </summary>
     private static Task<Observation> ObserveAsync(
@@ -226,10 +224,8 @@ public sealed class ProcessMonitor : BackgroundService
     /// </summary>
     private static async Task<bool> WaitForTickAsync(PeriodicTimer timer, CancellationToken stoppingToken)
     {
-        var tick = timer.WaitForNextTickAsync(stoppingToken).AsTask();
-        await ((Task)tick).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-
-        return tick.IsCompletedSuccessfully && tick.Result;
+        var tick = await timer.WaitForNextTickAsync(stoppingToken).AsTask().AwaitAsOptionAsync();
+        return tick.Match(some => some.Value, none => false);
     }
 
     /// <summary>

@@ -28,7 +28,7 @@ var detector = host.Services.GetRequiredService<IMachineDetector>();
 var machine = await detector.GetMachineAsync(); // Machine: always a description, detected once
 ```
 
-`monitor.CpuCount` and `monitor.IsWsl2` describe the machine for the report. A second call to `StartMonitoringAsync` is ignored. The interval is a `SamplingInterval` (always positive): build one with `SamplingInterval.Parse(timeSpan)`, or use `SamplingInterval.Default`. `AddSystemMonitoring` throws `PlatformNotSupportedException` on anything but Linux or Windows.
+`monitor.CpuCount` and `monitor.IsWsl2` describe the machine for the report. A second call to `StartMonitoringAsync` is ignored; a call after the host stopped fails at once. The interval is a `SamplingInterval` (always positive): build one with `SamplingInterval.Parse(timeSpan)`, or use `SamplingInterval.Default`. `AddSystemMonitoring` throws `PlatformNotSupportedException` on anything but Linux or Windows.
 
 ## Where the metrics come from
 
@@ -68,8 +68,8 @@ The loop is a state machine. `Starting` reads the system at once, for the CPU ba
 | `SystemMonitor.cs` | Shell: the hosted service. Waits for the request, then runs the loop: observe what the state calls for (read `/proc`, or ask the PowerShell session), call `Sampler.Decide`, carry out the actions. |
 | `SystemMetrics.cs`, `SystemMonitorProgress.cs` | Public data: one sample, and the progress events. |
 | `IMachineDetector.cs`, `Machine.cs`, `MachineCpu.cs`, `MachineRam.cs`, `MachineDisk.cs` | The detector's interface and the machine it describes (public data). |
-| `ServiceCollectionExtensions.cs` | `AddSystemMonitoring()` and `AddSystemMonitoring(SamplingInterval)`: asks `PlatformDetection` where to read, registers `SystemMonitor` and the platform's `IMachineDetector`. |
-| `Platform/` | `PlatformDetection` (shell, at registration: detects the container and the WSL version, finds PowerShell with `CommandRunner`, chooses the source) and its result `DetectedPlatform`; `SystemSource` (union: `/proc` or the Windows host), `WslKernel` (pure: WSL1 or WSL2 from `/proc/version`), `PlatformSignals` (pure: what `/proc/1/cgroup` says). |
+| `ServiceCollectionExtensions.cs` | `AddSystemMonitoring()` and `AddSystemMonitoring(SamplingInterval)`: registers `DetectedPlatform` (from `PlatformDetection`, run on first resolve), `SystemMonitor` and the platform's `IMachineDetector`. |
+| `Platform/` | `PlatformDetection` (shell, once, when `SystemMonitor` or `IMachineDetector` is first resolved, not at registration: detects the container and the WSL version, finds PowerShell with `CommandRunner`, chooses the source) and its result `DetectedPlatform`; `SystemSource` (union: `/proc` or the Windows host), `WslKernel` (pure: WSL1 or WSL2 from `/proc/version`), `PlatformSignals` (pure: what `/proc/1/cgroup` says). |
 | `Reading/` | Pure parsers: `ProcStat` (CPU counters), `ProcMeminfo` (memory, and the machine's RAM), `WindowsQueries` (the PowerShell script and its output). Shell: `PowerShellSession`, the one PowerShell process the Windows host is read through. Records: `CpuCounters`, `MemoryUsage`; union `CpuReading` (counters or a load). |
 | `Sampling/` | The sampler state machine. `Sampler` (pure: the whole decision table) and `CpuUsage` (pure: the CPU formula); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions. |
 | `Linux/` | `LinuxMachineDetector` (shell); `ProcCpuinfo`, `OsRelease`, `Lsblk`, `TextLines` (pure: what the files and `lsblk` say). |
