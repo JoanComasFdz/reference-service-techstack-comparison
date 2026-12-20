@@ -275,9 +275,9 @@ public class RabbitMQ(string ConnectionString, int? ManagementPort = null) : IDi
                 response.EnsureSuccessStatusCode();
             }
         }
-        catch
+        catch (HttpRequestException)
         {
-            // Silently ignore errors during cleanup
+            // Cleanup only: a vhost left behind does not affect other tests, which use their own
         }
     }
 

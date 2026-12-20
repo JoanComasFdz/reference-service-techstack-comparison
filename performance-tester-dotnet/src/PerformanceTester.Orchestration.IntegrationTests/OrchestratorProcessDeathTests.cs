@@ -201,14 +201,10 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
                 return await System.Orchestration.RunTestAsync(config, progress: progress.Report);
             });
 
-            // DETERMINISTIC: Wait for API phase to actually start
-            Output.WriteLine("Waiting for API phase to start...");
-            await progress.WaitUntilAsync(received => TestRunProgressQueries.HasStarted(received, TestPhase.ApiTest), TimeSpan.FromSeconds(30));
-            Output.WriteLine("API phase started - now simulating service death");
-
-            // Give API test time to make some successful requests before we kill the service
-            // k6 needs time to start up and make initial requests
-            await Task.Delay(TimeSpan.FromSeconds(2));
+            // Wait until k6 has made some successful requests, so there are successes before the errors
+            Output.WriteLine("Waiting for the API test to make requests...");
+            await progress.WaitUntilAsync(TestRunProgressQueries.HasCountedApiRequests, TimeSpan.FromSeconds(30));
+            Output.WriteLine("API requests counted - now simulating service death");
 
             // Simulate service death by disconnecting (HTTP listener stops)
             Output.WriteLine("Simulating service death by disconnecting...");

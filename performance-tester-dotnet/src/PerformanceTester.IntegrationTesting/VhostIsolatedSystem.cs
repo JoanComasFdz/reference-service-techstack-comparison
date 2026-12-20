@@ -21,7 +21,7 @@ public class VhostIsolatedSystem : ContainerSystem
 {
     /// <summary>
     /// The unique vhost name for this test instance.
-    /// Format: test_{testClass}_{testMethod}_{timestamp}
+    /// Format: test_{testClass}_{guid}
     /// </summary>
     public string? VhostName { get; private set; }
 
@@ -39,27 +39,17 @@ public class VhostIsolatedSystem : ContainerSystem
     /// <summary>
     /// Called by ContainerIntegrationTestBase to set up vhost before InitializeAsync.
     /// </summary>
-    /// <param name="testClassName">Name of the test class</param>
-    /// <param name="testMethodName">Name of the test method</param>
+    /// <param name="testClassName">Name of the test class, to make the vhost recognisable in the Management UI</param>
     /// <param name="baseConnectionString">Base RabbitMQ connection string (without vhost)</param>
     /// <param name="managementPort">RabbitMQ Management API port</param>
     internal async Task SetupVhostAsync(
         string testClassName,
-        string testMethodName,
         string baseConnectionString,
         int? managementPort)
     {
         BaseConnectionString = baseConnectionString;
         VhostManagementPort = managementPort;
-
-        // Generate unique vhost name with human-readable timestamp
-        // Format: test_{class}_{method}_{timestamp}
-        // Timestamp format: yyyy_MMM_dd_HH_mm_ss (e.g., 2025_Nov_24_15_05_33)
-        var timestamp = DateTime.UtcNow.ToString("yyyy_MMM_dd_HH_mm_ss");
-        var fullName = $"test_{testClassName}_{testMethodName}_{timestamp}";
-
-        // Truncate to 63 characters (safe margin for RabbitMQ's 255 char limit)
-        VhostName = fullName.Length > 63 ? fullName[..63] : fullName;
+        VhostName = $"test_{testClassName}_{Guid.NewGuid():N}";
 
         // Create vhost via Management API
         using var rabbitMq = new RabbitMQ(baseConnectionString, managementPort);
@@ -81,14 +71,7 @@ public class VhostIsolatedSystem : ContainerSystem
             return;
         }
 
-        try
-        {
-            using var rabbitMq = new RabbitMQ(BaseConnectionString, VhostManagementPort);
-            await rabbitMq.DeleteVhostAsync(VhostName);
-        }
-        catch
-        {
-            // Silently ignore cleanup errors
-        }
+        using var rabbitMq = new RabbitMQ(BaseConnectionString, VhostManagementPort);
+        await rabbitMq.DeleteVhostAsync(VhostName);
     }
 }
