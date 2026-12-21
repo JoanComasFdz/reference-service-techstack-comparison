@@ -358,7 +358,8 @@
   k6 writes about a dozen JSON lines per request (one per metric: <code>http_req_blocked</code>,
   <code>http_req_waiting</code>, <code>data_sent</code>…). The shell reads one line (gather), calls
   <code>OutputReader.Decide(state, line, now)</code> (decide), and carries out the actions it returns (act). Decide keeps
-  the four metrics the summary needs, counts requests and failures, and reports progress at most every 500&nbsp;ms. It
+  the three metrics the summary needs, counts requests and failures (by each request's <code>expected_response</code>
+  tag), and reports progress at most every 500&nbsp;ms. It
   makes the same choice for the same line, state and time, so it is unit-tested without k6.
 </p>
 <div class="panel">
@@ -394,7 +395,7 @@
     <select id="pl-pick" aria-label="Example line">
       <option value="0">http_reqs point</option>
       <option value="1">http_req_duration point</option>
-      <option value="2">http_req_failed point (failed)</option>
+      <option value="2">http_reqs point (failed)</option>
       <option value="3">vus point</option>
       <option value="4">http_req_waiting point</option>
       <option value="5">metric definition</option>
@@ -412,8 +413,8 @@
   <code>K6Script.Render</code> fills a template. Each virtual user sends the request in a loop and checks the answer: a
   read <code>GET</code>s the URL and expects <code>200</code>; a write <code>POST</code>s a new
   <code>instrument.status.changed</code> CloudEvent, in the shape the tester publishes to RabbitMQ, and expects
-  <code>201</code> with a numeric <code>id</code> (only <code>201</code> counts as a success in
-  <code>http_req_failed</code>). After as many failed requests in a row as the limit, it calls <code>exec.test.abort</code>, and k6
+  <code>201</code> with a numeric <code>id</code>. Only the expected status (<code>200</code> or <code>201</code>) counts
+  as a success in the <code>expected_response</code> tag, the one tag k6 writes on its points. After as many failed requests in a row as the limit, it calls <code>exec.test.abort</code>, and k6
   exits with code 108. A limit of 0 never aborts. The URL is written as a JSON string, so a quote in it can't break the
   script. The duration is whole seconds, or milliseconds when it isn't a whole number of seconds.
 </p>
@@ -432,9 +433,11 @@
 <!-- ============================================================ -->
 <h2>5. The summary</h2>
 <p>
-  <code>LoadTestSummary.Summarize(points, startedAt, duration, outcome)</code> counts the <code>http_reqs</code> points
-  and the failed <code>http_req_failed</code> points, and divides the requests by the run's duration. Response times
-  come from <code>http_req_duration</code>: their average and nearest-rank percentiles (the value at rank
+  <code>LoadTestSummary.Summarize(points, startedAt, duration, outcome)</code> counts the <code>http_reqs</code> points,
+  and those whose <code>expected_response</code> is not <code>true</code> as failed. Throughput and response times count
+  the successful requests only (goodput): a 500 or a 404 is the cheapest answer a server can give. It divides the
+  successful requests by the run's duration. Response times come from the successful <code>http_req_duration</code>
+  points: their average and nearest-rank percentiles (the value at rank
   ⌈n × p⌉ once sorted). Edit the response times:
 </p>
 <div class="panel">
@@ -532,7 +535,7 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
   if (reduceMotion) { document.querySelectorAll("svg .motion").forEach(group => group.remove()); }
 
   // ---- Pure functions, mirrored from the C# ----
-  const USED = ["http_reqs", "http_req_duration", "http_req_failed", "vus"];
+  const USED = ["http_reqs", "http_req_duration", "vus"];
   const round2 = x => Math.round(x * 100) / 100;
 
   function parseLine(line) {
@@ -549,10 +552,11 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
     if (!time || isNaN(time) || typeof data.value !== "number") { return { error: "MalformedPoint(line)" }; }
     const value = data.value;
     const at = data.time;
+    // No expected_response tag: not a success.
+    const ok = !!data.tags && typeof data.tags === "object" && data.tags.expected_response === "true";
     switch (metric) {
-      case "http_reqs": return { point: { kind: "RequestMade", text: `RequestMade(${at})` } };
-      case "http_req_duration": return { point: { kind: "RequestTimed", ms: value, text: `RequestTimed(${at}, ${value} ms)` } };
-      case "http_req_failed": return { point: { kind: "RequestChecked", failed: value > 0, text: `RequestChecked(${at}, Failed: ${value > 0})` } };
+      case "http_reqs": return { point: { kind: "RequestMade", ok, text: `RequestMade(${at}, Succeeded: ${ok})` } };
+      case "http_req_duration": return { point: { kind: "RequestTimed", ms: value, ok, text: `RequestTimed(${at}, ${value} ms, Succeeded: ${ok})` } };
       default: return { point: { kind: "VirtualUsersSampled", count: Math.trunc(value), text: `VirtualUsersSampled(${at}, ${Math.trunc(value)})` } };
     }
   }
@@ -565,7 +569,7 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
     const actions = [];
     if (parsed.point) {
       if (parsed.point.kind === "RequestMade") { next.requests++; }
-      if (parsed.point.kind === "RequestChecked" && parsed.point.failed) { next.failed++; }
+      if (parsed.point.kind === "RequestMade" && !parsed.point.ok) { next.failed++; }
       actions.push({ kind: "KeepPoint", point: parsed.point });
     }
     if (now - next.lastReport >= PROGRESS_INTERVAL) {
@@ -581,6 +585,9 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
       .replace(/>/g, "\\u003E").replace(/\+/g, "\\u002B");
   }
   const READ_REQUEST = `
+// Only 200 counts as a success in expected_response, as in the check.
+http.setResponseCallback(http.expectedStatuses(200));
+
 function send() {
   let response = http.get(url);
   return check(response, {
@@ -589,7 +596,7 @@ function send() {
 }
 `;
   const WRITE_REQUEST = `
-// Only 201 counts as a success in http_req_failed.
+// Only 201 counts as a success in expected_response, as in the check.
 http.setResponseCallback(http.expectedStatuses(201));
 
 const params = { headers: { 'Content-Type': 'application/json' } };
@@ -620,6 +627,9 @@ const url = ${jsonLiteral(url)};
 export let options = {
   duration: '${formatDuration(ms)}',
   vus: ${vus},
+  // Only the tag the load test reads on the points k6 streams to the tester: whether the request succeeded. The
+  // others made up half the bytes.
+  systemTags: ['expected_response'],
 };
 ${kind === "write" ? WRITE_REQUEST : READ_REQUEST}
 export default function() {
@@ -699,18 +709,18 @@ export default function() {
   const SIM_DURATION = 10000;
   const REQUEST_EVERY = 100;
   const reader = { timer: null, queue: [], t: 0, state: null, kept: 0, linesRead: 0, nextRequest: 0, nextVus: 1000, finished: false };
-  const pointLine = (metric, at, value) =>
-    `{"metric":"${metric}","type":"Point","data":{"time":"${new Date(Date.UTC(2026, 11, 17, 12, 0, 0) + at).toISOString()}","value":${value}}}`;
+  const pointLine = (metric, at, value, ok) =>
+    `{"metric":"${metric}","type":"Point","data":{"time":"${new Date(Date.UTC(2026, 11, 17, 12, 0, 0) + at).toISOString()}","value":${value}${ok === undefined ? "" : `,"tags":{"expected_response":"${ok}"}`}}}`;
   function fillQueue() {
     const at = reader.nextRequest;
     if (at >= SIM_DURATION) { return; }
     const failed = $("rd-fail").checked;
     const ms = round2(failed ? 1 + Math.random() : 3 + Math.random() * 4);
     reader.queue.push(
-      [at, pointLine("http_reqs", at, 1)],
-      [at, pointLine("http_req_duration", at, ms)],
-      [at, pointLine("http_req_waiting", at, round2(ms * 0.8))],
-      [at, pointLine("http_req_failed", at, failed ? 1 : 0)],
+      [at, pointLine("http_reqs", at, 1, !failed)],
+      [at, pointLine("http_req_duration", at, ms, !failed)],
+      [at, pointLine("http_req_waiting", at, round2(ms * 0.8), !failed)],
+      [at, pointLine("http_req_failed", at, failed ? 1 : 0, !failed)],
       [at, pointLine("data_received", at, 214)],
       [at, pointLine("iterations", at, 1)]);
     reader.nextRequest += REQUEST_EVERY;
@@ -795,9 +805,9 @@ export default function() {
 
   // ---- 3b. ParseLine ----
   const EXAMPLES = [
-    '{"metric":"http_reqs","type":"Point","data":{"time":"2026-12-17T19:25:29.442041468Z","value":1,"tags":{"status":"200"}}}',
-    '{"metric":"http_req_duration","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":3.86,"tags":{"status":"200"}}}',
-    '{"metric":"http_req_failed","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":1,"tags":{"status":"500"}}}',
+    '{"metric":"http_reqs","type":"Point","data":{"time":"2026-12-17T19:25:29.442041468Z","value":1,"tags":{"expected_response":"true"}}}',
+    '{"metric":"http_req_duration","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":3.86,"tags":{"expected_response":"true"}}}',
+    '{"metric":"http_reqs","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":1,"tags":{"expected_response":"false"}}}',
     '{"metric":"vus","type":"Point","data":{"time":"2026-12-17T19:25:30Z","value":10,"tags":null}}',
     '{"metric":"http_req_waiting","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":3.1}}',
     '{"type":"Metric","data":{"name":"http_reqs","type":"counter","contains":"default"},"metric":"http_reqs"}',

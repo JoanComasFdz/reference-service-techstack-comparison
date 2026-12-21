@@ -12,8 +12,8 @@ public sealed class OutputReaderTests
     private static readonly ReadingState Starting = ReadingState.StartingAt(Start, ThirtySeconds);
     private static readonly DateTimeOffset SoonAfter = Start.AddMilliseconds(100);
 
-    private static string Line(string metric, string value) =>
-        $$$"""{"metric":"{{{metric}}}","type":"Point","data":{"time":"2026-12-17T12:00:00.1Z","value":{{{value}}}}}""";
+    private static string Line(string metric, string value, string expectedResponse = "true") =>
+        $$$$"""{"metric":"{{{{metric}}}}","type":"Point","data":{"time":"2026-12-17T12:00:00.1Z","value":{{{{value}}}},"tags":{"expected_response":"{{{{expectedResponse}}}}"}}}""";
 
     private static RequestCount Count(int value) => RequestCount.Parse(value).OrThrow();
 
@@ -21,7 +21,7 @@ public sealed class OutputReaderTests
     public void Decide_WhenARequestIsMade_ShouldCountItAndKeepThePoint()
     {
         var line = Line("http_reqs", "1");
-        var point = new K6Point.RequestMade(SoonAfter);
+        var point = new K6Point.RequestMade(SoonAfter, Succeeded: true);
         var expectedState = Starting with { Requests = Count(1) };
         IReadOnlyList<ReadingAction> expectedActions = [new ReadingAction.KeepPoint(point)];
 
@@ -31,19 +31,19 @@ public sealed class OutputReaderTests
     }
 
     [Fact]
-    public void Decide_WhenARequestFailed_ShouldCountTheFailure()
+    public void Decide_WhenARequestFailed_ShouldCountTheRequestAndTheFailure()
     {
-        var line = Line("http_req_failed", "1");
-        var expected = Starting with { Failed = Count(1) };
+        var line = Line("http_reqs", "1", expectedResponse: "false");
+        var expected = Starting with { Requests = Count(1), Failed = Count(1) };
 
         var step = OutputReader.Decide(Starting, line, SoonAfter);
         Assert.Equal(expected, step.Next);
     }
 
     [Fact]
-    public void Decide_WhenARequestSucceeded_ShouldNotCountAFailure()
+    public void Decide_WhenARequestIsTimed_ShouldKeepThePointWithoutCounting()
     {
-        var line = Line("http_req_failed", "0");
+        var line = Line("http_req_duration", "3.5", expectedResponse: "false");
 
         var step = OutputReader.Decide(Starting, line, SoonAfter);
         Assert.Equal(Starting, step.Next);
@@ -66,7 +66,7 @@ public sealed class OutputReaderTests
         var counted = Starting with { Requests = Count(41), Failed = Count(2) };
         var line = Line("http_reqs", "1");
         var now = Start + OutputReader.ProgressInterval;
-        var point = new K6Point.RequestMade(SoonAfter);
+        var point = new K6Point.RequestMade(SoonAfter, Succeeded: true);
         var requests = Count(42);
         var failed = Count(2);
         var progress = new ApiLoadTesterProgress.RequestsCounted(OutputReader.ProgressInterval, ThirtySeconds, requests, failed);

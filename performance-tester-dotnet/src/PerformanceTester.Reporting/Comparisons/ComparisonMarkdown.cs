@@ -33,6 +33,7 @@ internal static class ComparisonMarkdown
         var environment = TestEnvironment.Lines(reports, runtimeVersion);
         var overview = MarkdownTable.Lines(Tables.Runs, runs);
         var aborted = AbortedLines(runs);
+        var failing = FailingLines(runs);
         var warmup = WarmupLines(runs);
         var events = MarkdownTable.Lines(Tables.Events, runs);
         var api = MarkdownTable.Lines(Tables.Api, runs);
@@ -50,6 +51,7 @@ internal static class ComparisonMarkdown
             .. environment,
             .. overview,
             .. aborted,
+            .. failing,
             "## Throughput Comparison",
             string.Empty,
             .. events,
@@ -86,6 +88,56 @@ internal static class ComparisonMarkdown
             .. reasons,
             string.Empty,
         ];
+    }
+
+    /// <summary>
+    /// A warning that names each run whose read or write API test failed more than
+    /// <see cref="RunMetrics.MaxErrorPercent"/> of its requests, with how many; nothing when none did. These runs are
+    /// shown in the tables, but get no medal and no highlight.
+    /// </summary>
+    private static IReadOnlyList<string> FailingLines(IReadOnlyList<RunMetrics> runs)
+    {
+        var failing = runs.Where(run => run.HasTooManyErrors).ToList();
+        if (failing.Count == 0)
+        {
+            return [];
+        }
+
+        var threshold = Formatting.Number(RunMetrics.MaxErrorPercent, 1);
+        var counts = failing.SelectMany(ErrorCounts).Select(count => $"- {count}");
+        return
+        [
+            $"**⚠️ Runs with failed requests:** more than {threshold} % of their read or write API requests failed, so the service was failing, not just slow. They are shown, but get no medal and no highlight.",
+            string.Empty,
+            .. counts,
+            string.Empty,
+        ];
+    }
+
+    private static IEnumerable<string> ErrorCounts(RunMetrics run)
+    {
+        var name = run.Report.MonitoredProcess.Name;
+        var read = run.Report.Results.Phase3Api;
+        var write = run.Report.Results.Phase4WriteApi;
+        if (RunMetrics.ErrorPercent(read) > RunMetrics.MaxErrorPercent)
+        {
+            yield return $"{name}: {ErrorCount(read)} read API requests failed";
+        }
+
+        if (write is not null && RunMetrics.ErrorPercent(write) > RunMetrics.MaxErrorPercent)
+        {
+            yield return $"{name}: {ErrorCount(write)} write API requests failed";
+        }
+    }
+
+    /// <summary>The failed requests, of how many, and as a percentage: "450 of 1000 (45.00 %)".</summary>
+    private static string ErrorCount(ApiResults api)
+    {
+        var failed = Formatting.Count(api.ErrorCount);
+        var total = Formatting.Count(api.TotalRequests);
+        var percent = RunMetrics.ErrorPercent(api);
+        var percentText = Formatting.Number(percent, 2);
+        return $"{failed} of {total} ({percentText} %)";
     }
 
     private static IEnumerable<string> AbortReasons(RunMetrics run)

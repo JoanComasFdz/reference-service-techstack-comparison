@@ -8,14 +8,14 @@ internal static class MarkdownTable
     /// <summary>
     /// The heading, the header and its separator, one row per run (sorted as the table says, numbered from 1, ranked
     /// values with their medal), then the notes; a blank line after the heading, after the rows and after each note.
-    /// An aborted run (<see cref="RunMetrics.WasAborted"/>) gets no medal, takes no place on a podium, and comes last
-    /// in a table that ranks.
+    /// A run that isn't ranked (<see cref="RunMetrics.IsRanked"/>: aborted, or failing too many requests) gets no medal,
+    /// takes no place on a podium, and comes last in a table that ranks.
     /// </summary>
     public static IReadOnlyList<string> Lines(Table table, IReadOnlyList<RunMetrics> runs)
     {
         var ranks = table.Columns.Any(column => column is Column.Ranked);
         var ordered = table.Order(runs);
-        var sorted = ranks ? ordered.OrderBy(run => run.WasAborted).ToList() : ordered.ToList();
+        var sorted = ranks ? ordered.OrderBy(run => !run.IsRanked).ToList() : ordered.ToList();
         var headers = table.Columns.Select(Header).Prepend("#").ToList();
         var header = Row(headers);
         var separator = Separator(headers);
@@ -43,7 +43,7 @@ internal static class MarkdownTable
 
     private static IReadOnlyList<string> RankedCells(Column.Ranked column, IReadOnlyList<RunMetrics> runs)
     {
-        var complete = runs.Where(run => !run.WasAborted).Select(column.Value);
+        var complete = runs.Where(run => run.IsRanked).Select(column.Value);
         var podium = column.Rank(complete);
         return runs.Select(run => RankedCell(column, run, podium)).ToList();
     }
@@ -52,7 +52,7 @@ internal static class MarkdownTable
     {
         var value = column.Value(run);
         var text = column.Text(value);
-        return run.WasAborted ? text : Medals.Award(text, value, podium);
+        return run.IsRanked ? Medals.Award(text, value, podium) : text;
     }
 
     private static string NumberedRow(int index, IReadOnlyList<IReadOnlyList<string>> columns)

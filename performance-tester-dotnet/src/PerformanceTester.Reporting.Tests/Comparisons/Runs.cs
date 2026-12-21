@@ -26,12 +26,20 @@ internal static class Runs
     }
 
     /// <summary>
-    /// <paramref name="report"/> with a write API test: <paramref name="requests"/> requests, at
+    /// <paramref name="report"/> with a write API test: <paramref name="requests"/> requests, all successful, at
     /// <paramref name="rate"/> calls per second in each of its two samples.
     /// </summary>
     public static TestReport WithWriteTest(TestReport report, int requests, double rate)
     {
-        var writeApi = report.Results.Phase3Api with { TotalRequests = requests, ThroughputCallsPerSec = rate };
+        var writeApi = report.Results.Phase3Api with
+        {
+            TotalRequests = requests,
+            SuccessCount = requests,
+            SuccessPercentage = 100,
+            ErrorCount = 0,
+            ErrorPercentage = 0,
+            ThroughputCallsPerSec = rate,
+        };
         var results = report.Results with { Phase4WriteApi = writeApi };
         var first = report.TestDate.AddSeconds(42);
         var second = report.TestDate.AddSeconds(43);
@@ -53,6 +61,22 @@ internal static class Runs
         var duringEvents = template with { ElapsedSeconds = 6, CpuPercent = eventsCpu };
         var duringApi = template with { ElapsedSeconds = 20, CpuPercent = apiCpu };
         return report with { ProcessResourceSamples = [duringEvents, duringApi] };
+    }
+
+    /// <summary>
+    /// <paramref name="report"/> with <paramref name="failed"/> of its read API test's <paramref name="requests"/>
+    /// failed.
+    /// </summary>
+    public static TestReport WithReadErrors(TestReport report, int requests, int failed)
+    {
+        var api = report.Results.Phase3Api with
+        {
+            TotalRequests = requests,
+            SuccessCount = requests - failed,
+            ErrorCount = failed,
+        };
+        var results = report.Results with { Phase3Api = api };
+        return report with { Results = results };
     }
 
     /// <summary><paramref name="report"/> with a recorded warmup of 78.75 s, its read API part not steady.</summary>

@@ -6,7 +6,10 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// </summary>
 internal static class Tables
 {
-    /// <summary>The service, marked "(aborted)" when its read or write API test was cut short.</summary>
+    /// <summary>
+    /// The service, marked "(aborted)" when its read or write API test was cut short, or "(errors)" when it failed too
+    /// many requests (<see cref="RunMetrics.HasTooManyErrors"/>).
+    /// </summary>
     private static readonly Column Process = new Column.Plain("Process", ProcessName);
 
     private static readonly IReadOnlyList<string> NoNotes = [];
@@ -29,6 +32,8 @@ internal static class Tables
         "*Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.",
         "**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.",
         "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.",
+        "Successful Requests, Avg, Peak and Min (calls/s) and the response times count the successful requests only: a failed request, such as a 500 or a 404, is the cheapest answer a server can give. Reports written before this counted every request.",
+        "Errors and Error %: the failed requests (an unexpected status, or no answer), and their share of all requests, which is ranked: runs of different lengths make different counts. A run with more than 0.1 % failed requests gets no medal: the service was failing, not just slow.",
         "****Response times as k6 measured them, per request. N/A for reports written before they were recorded.",
         "†Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.",
     ];
@@ -99,7 +104,9 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> ApiColumns =
     [
         Process,
-        new Column.Ranked("Total Requests", run => run.Report.Results.Phase3Api.TotalRequests, WholeNumber, Medals.HighestFirst),
+        new Column.Ranked("Successful Requests", run => run.Report.Results.Phase3Api.SuccessCount, WholeNumber, Medals.HighestFirst),
+        new Column.Plain("Errors", run => Formatting.Count(run.Report.Results.Phase3Api.ErrorCount)),
+        new Column.Ranked("Error %", run => run.ApiErrorPercent, TwoDecimals, Medals.LowestFirst),
         new Column.Ranked("Avg (calls/s)", run => run.Api.AvgRate, TwoDecimals, Medals.HighestFirst),
         new Column.Ranked("Peak (calls/s)", run => run.Api.PeakRate, TwoDecimals, Medals.HighestFirst),
         new Column.Ranked("Min (calls/s)*", run => run.Api.MinRate, TwoDecimals, Medals.HighestFirst),
@@ -121,8 +128,9 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> WriteApiColumns =
     [
         Process,
-        new Column.Ranked("Total Requests", run => run.Report.Results.Phase4WriteApi?.TotalRequests ?? 0, WholeNumber, Medals.HighestFirst),
-        new Column.Ranked("Errors", run => run.Report.Results.Phase4WriteApi?.ErrorCount ?? 0, WholeNumber, Medals.LowestFirst),
+        new Column.Ranked("Successful Requests", run => run.Report.Results.Phase4WriteApi?.SuccessCount ?? 0, WholeNumber, Medals.HighestFirst),
+        new Column.Plain("Errors", run => Formatting.Count(run.Report.Results.Phase4WriteApi?.ErrorCount ?? 0)),
+        new Column.Ranked("Error %", run => run.WriteApiErrorPercent, TwoDecimals, Medals.LowestFirst),
         new Column.Ranked("Avg (calls/s)", run => run.WriteApi.AvgRate, TwoDecimals, Medals.HighestFirst),
         new Column.Ranked("Peak (calls/s)", run => run.WriteApi.PeakRate, TwoDecimals, Medals.HighestFirst),
         new Column.Ranked("Min (calls/s)*", run => run.WriteApi.MinRate, TwoDecimals, Medals.HighestFirst),
@@ -221,7 +229,12 @@ internal static class Tables
     private static string ProcessName(RunMetrics run)
     {
         var name = run.Report.MonitoredProcess.Name;
-        return run.WasAborted ? $"{name} (aborted)" : name;
+        if (run.WasAborted)
+        {
+            return $"{name} (aborted)";
+        }
+
+        return run.HasTooManyErrors ? $"{name} (errors)" : name;
     }
 
     private static double WarmupSeconds(WarmupResults? warmup) =>

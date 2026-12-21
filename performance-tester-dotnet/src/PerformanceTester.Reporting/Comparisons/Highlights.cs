@@ -9,8 +9,9 @@ internal static class Highlights
     /// <summary>The section's lines.</summary>
     /// <param name="runs">The runs compared, one per report in <see cref="ValueObjects.ReportsToCompare"/>, so at least one.</param>
     /// <remarks>
-    /// A run without a value (NaN: its monitor collected no sample) can't take a highlight, and neither can an aborted
-    /// run (<see cref="RunMetrics.WasAborted"/>); when no run is left, the line says "not measured".
+    /// A run without a value (NaN: its monitor collected no sample) can't take a highlight, and neither can a run that
+    /// isn't ranked (<see cref="RunMetrics.IsRanked"/>: aborted, or failing too many requests); when no run is left,
+    /// the line says "not measured".
     /// </remarks>
     public static IReadOnlyList<string> Lines(IReadOnlyList<RunMetrics> runs)
     {
@@ -53,7 +54,7 @@ internal static class Highlights
         string title,
         string unit)
     {
-        var measured = runs.Where(run => !run.WasAborted && IsMeasured(run, measure)).ToList();
+        var measured = runs.Where(run => run.IsRanked && IsMeasured(run, measure)).ToList();
         if (measured.Count == 0)
         {
             return $"- **{title}:** not measured";

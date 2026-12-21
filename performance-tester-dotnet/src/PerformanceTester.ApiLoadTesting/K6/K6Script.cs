@@ -23,8 +23,9 @@ internal static class K6Script
         export let options = {
           duration: '{{DURATION}}',
           vus: {{VUS}},
-          // No tags on the points k6 streams to the tester: the load test reads none, and they made up half the bytes.
-          systemTags: [],
+          // Only the tag the load test reads on the points k6 streams to the tester: whether the request succeeded. The
+          // others made up half the bytes.
+          systemTags: ['expected_response'],
         };
         {{REQUEST}}
         export default function() {
@@ -44,6 +45,9 @@ internal static class K6Script
 
     private const string ReadRequest = """
 
+        // Only 200 counts as a success in expected_response, as in the check.
+        http.setResponseCallback(http.expectedStatuses(200));
+
         function send() {
           let response = http.get(url);
           return check(response, {
@@ -58,7 +62,7 @@ internal static class K6Script
     // lists the publisher picks from at random.
     private const string WriteRequest = """
 
-        // Only 201 counts as a success in http_req_failed.
+        // Only 201 counts as a success in expected_response, as in the check.
         http.setResponseCallback(http.expectedStatuses(201));
 
         const params = { headers: { 'Content-Type': 'application/json' } };

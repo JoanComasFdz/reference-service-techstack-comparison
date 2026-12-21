@@ -225,6 +225,55 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
+    public void Lines_ForTheApi_ShouldShowTheErrorsAndTheirPercentage()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var go = Runs.WithReadErrors(goReport, requests: 3000, failed: 3);
+
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go)];
+
+        var lines = MarkdownTable.Lines(Tables.Api, runs);
+        Assert.StartsWith("| # | Process | Successful Requests | Errors | Error % | Avg (calls/s) |", lines[2]);
+        Assert.StartsWith("| 1 | go | 2997 🥇 | 3 | 0.10 🥇 | ", lines[4]);
+    }
+
+    [Fact]
+    public void Lines_WhenARunFailedTooManyReads_ShouldMarkItAndListItLastWithoutAMedal()
+    {
+        // 45 % of rust's reads failed, so they were cheap: it is faster on every measure, and must win nothing.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 1);
+        var goTimed = Runs.WithResponseTimes(goReport, average: 0.5, p95: 0.9, p99: 1.2);
+        var rustTimed = Runs.WithResponseTimes(rustReport, average: 0.1, p95: 0.2, p99: 0.3);
+        var rustFailing = Runs.WithReadErrors(rustTimed, requests: 3000, failed: 1350);
+        IReadOnlyList<RunMetrics> runs =
+        [
+            Metrics.Measure(rustFailing),
+            Metrics.Measure(goTimed),
+        ];
+
+        var api = MarkdownTable.Lines(Tables.Api, runs);
+        Assert.StartsWith("| 1 | go | 2999 🥇 | 1 | 0.03 🥇 | ", api[4]);
+        Assert.StartsWith("| 2 | rust (errors) | 1650 | 1350 | 45.00 | ", api[5]);
+        Assert.DoesNotContain("🥇", api[5]);
+        var cpu = MarkdownTable.Lines(Tables.Cpu, runs);
+        Assert.StartsWith("| 1 | go | 10.00 🥇 | ", cpu[4]);
+        Assert.DoesNotContain("🥇", cpu[5]);
+    }
+
+    [Fact]
+    public void Lines_WhenARunFailedExactlyTheMostReadsAllowed_ShouldStillRankIt()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var go = Runs.WithReadErrors(goReport, requests: 1000, failed: 1);
+
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go)];
+
+        var lines = MarkdownTable.Lines(Tables.Api, runs);
+        Assert.StartsWith("| 1 | go | 999 🥇 | 1 | 0.10 🥇 | ", lines[4]);
+    }
+
+    [Fact]
     public void Lines_WhenARunWasAborted_ShouldGiveItNoMedalInTheOtherTablesEither()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);

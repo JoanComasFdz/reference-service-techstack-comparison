@@ -172,7 +172,14 @@ internal static class GoldenReports
         var results = report.Results;
         var consume = results.Phase2Consume with { ThroughputEventsPerSec = results.Phase2Consume.ThroughputEventsPerSec * factor };
         var totalRequests = (int)(results.Phase3Api.TotalRequests * factor);
-        var api = results.Phase3Api with { TotalRequests = totalRequests, ThroughputCallsPerSec = results.Phase3Api.ThroughputCallsPerSec * factor };
+        var errors = (int)(results.Phase3Api.ErrorCount * factor);
+        var api = results.Phase3Api with
+        {
+            TotalRequests = totalRequests,
+            SuccessCount = totalRequests - errors,
+            ErrorCount = errors,
+            ThroughputCallsPerSec = results.Phase3Api.ThroughputCallsPerSec * factor,
+        };
         var slowerResults = results with { Phase2Consume = consume, Phase3Api = api };
         var process = report.MonitoredProcess with { Name = name, Port = port };
         var events = report.EventsThroughputSamples.Select(sample => Scaled(sample, factor)).ToArray();

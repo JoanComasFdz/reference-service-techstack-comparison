@@ -58,17 +58,21 @@
 
 ### API Throughput (sorted by Avg - higher is better)
 
-| # | Process | Total Requests | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
-|---|---------|----------------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
-| 1 | goReferenceService | 30000 🥇 | 1002.50 🥇 | 1010.25 🥇 | 980.40 🥇 | 14.93 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
-| 2 | rustReferenceService | 24000 🥈 | 802.00 🥈 | 808.20 🥈 | 784.32 🥈 | 11.94 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
-| 3 | java21ReferenceService (aborted) | 18000 | 601.50 | 606.15 | 588.24 | 8.96 | 1.5 | 0.816 | 1.345 | 2.140 | N/A |
+| # | Process | Successful Requests | Errors | Error % | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
+|---|---------|---------------------|--------|---------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
+| 1 | goReferenceService | 29970 🥇 | 30 | 0.10 🥇 | 1002.50 🥇 | 1010.25 🥇 | 980.40 🥇 | 14.93 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
+| 2 | rustReferenceService | 23976 🥈 | 24 | 0.10 🥇 | 802.00 🥈 | 808.20 🥈 | 784.32 🥈 | 11.94 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
+| 3 | java21ReferenceService (aborted) | 17982 | 18 | 0.10 | 601.50 | 606.15 | 588.24 | 8.96 | 1.5 | 0.816 | 1.345 | 2.140 | N/A |
 
 *Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.
 
 **Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.
 
 ***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.
+
+Successful Requests, Avg, Peak and Min (calls/s) and the response times count the successful requests only: a failed request, such as a 500 or a 404, is the cheapest answer a server can give. Reports written before this counted every request.
+
+Errors and Error %: the failed requests (an unexpected status, or no answer), and their share of all requests, which is ranked: runs of different lengths make different counts. A run with more than 0.1 % failed requests gets no medal: the service was failing, not just slow.
 
 ****Response times as k6 measured them, per request. N/A for reports written before they were recorded.
 
@@ -76,17 +80,21 @@
 
 ### Write API Throughput (sorted by Avg - higher is better)
 
-| # | Process | Total Requests | Errors | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
-|---|---------|----------------|--------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
-| 1 | goReferenceService | 9000 🥇 | 0 🥇 | 305.00 🥇 | 305.12 🥇 | 295.50 🥇 | 6.80 | 2.3 | 3.250 🥇 | 6.500 🥇 | 9.750 🥇 | N/A |
-| 2 | rustReferenceService | 9000 🥇 | 0 🥇 | 305.00 🥇 | 305.12 🥇 | 295.50 🥇 | 6.80 | 2.3 | 3.250 🥇 | 6.500 🥇 | 9.750 🥇 | N/A |
-| 3 | java21ReferenceService (aborted) | 9000 | 0 | 305.00 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 | 9.750 | N/A |
+| # | Process | Successful Requests | Errors | Error % | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
+|---|---------|---------------------|--------|---------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
+| 1 | goReferenceService | 9000 🥇 | 0 | 0.00 🥇 | 305.00 🥇 | 305.12 🥇 | 295.50 🥇 | 6.80 | 2.3 | 3.250 🥇 | 6.500 🥇 | 9.750 🥇 | N/A |
+| 2 | rustReferenceService | 9000 🥇 | 0 | 0.00 🥇 | 305.00 🥇 | 305.12 🥇 | 295.50 🥇 | 6.80 | 2.3 | 3.250 🥇 | 6.500 🥇 | 9.750 🥇 | N/A |
+| 3 | java21ReferenceService (aborted) | 9000 | 0 | 0.00 | 305.00 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 | 9.750 | N/A |
 
 *Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.
 
 **Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.
 
 ***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.
+
+Successful Requests, Avg, Peak and Min (calls/s) and the response times count the successful requests only: a failed request, such as a 500 or a 404, is the cheapest answer a server can give. Reports written before this counted every request.
+
+Errors and Error %: the failed requests (an unexpected status, or no answer), and their share of all requests, which is ranked: runs of different lengths make different counts. A run with more than 0.1 % failed requests gets no medal: the service was failing, not just slow.
 
 ****Response times as k6 measured them, per request. N/A for reports written before they were recorded.
 

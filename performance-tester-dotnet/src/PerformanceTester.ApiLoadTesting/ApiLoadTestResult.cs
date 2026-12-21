@@ -6,14 +6,14 @@ namespace PerformanceTester.ApiLoadTesting;
 /// Represents the final result of an API load test.
 /// This model is owned by the ApiLoadTesting slice (producer-owned contract).
 /// </summary>
-/// <param name="TotalRequests">Total HTTP requests sent during test.</param>
+/// <param name="TotalRequests">Total HTTP requests sent during test, failed ones included.</param>
 /// <param name="TotalDuration">From the first request to the last, by k6's times: k6's start-up and shutdown are left out. With fewer than two requests, from starting k6 to its exit.</param>
-/// <param name="FailedRequests">Number of failed HTTP requests.</param>
-/// <param name="AverageRequestDurationMs">Average request duration in milliseconds.</param>
-/// <param name="P95RequestDurationMs">95th percentile request duration in milliseconds.</param>
-/// <param name="P99RequestDurationMs">99th percentile request duration in milliseconds.</param>
-/// <param name="RequestsPerSecond">Average requests per second (throughput) over <paramref name="TotalDuration"/>: the requests after the first over that time; zero with fewer than two requests.</param>
-/// <param name="ThroughputSamples">Collection of throughput samples captured during test.</param>
+/// <param name="FailedRequests">Number of failed HTTP requests: their status wasn't the one the script expects, or they got no answer.</param>
+/// <param name="AverageRequestDurationMs">Average duration of the successful requests in milliseconds.</param>
+/// <param name="P95RequestDurationMs">95th percentile duration of the successful requests in milliseconds.</param>
+/// <param name="P99RequestDurationMs">99th percentile duration of the successful requests in milliseconds.</param>
+/// <param name="RequestsPerSecond">Successful requests per second (goodput) over <paramref name="TotalDuration"/>: the successful requests after the first over that time; zero with fewer than two.</param>
+/// <param name="ThroughputSamples">Throughput samples captured during test, of the successful requests.</param>
 /// <param name="Outcome">Whether k6 ran for the whole duration, or was aborted after consecutive failures.</param>
 public sealed record ApiLoadTestResult(
     RequestCount TotalRequests,
