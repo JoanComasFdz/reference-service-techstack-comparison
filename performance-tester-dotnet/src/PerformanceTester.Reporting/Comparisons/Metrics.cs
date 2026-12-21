@@ -9,7 +9,8 @@ internal static class Metrics
 {
     /// <summary>
     /// The throughput summaries (rounded as in the report's files) and the averages and peaks of the service's CPU and
-    /// memory and of the machine's CPU and memory (not rounded), over the measured window (<see cref="MeasuredWindow"/>).
+    /// memory and of the machine's CPU and memory (not rounded), over the measured window (<see cref="MeasuredWindow"/>), and how far each ranked average could be off
+    /// (<see cref="RunMargins"/>).
     /// </summary>
     public static RunMetrics Measure(TestReport report)
     {
@@ -30,8 +31,10 @@ internal static class Metrics
         var peakSystemCpu = SampleStatistics.CalculateMax(systemCpu);
         var averageSystemMemory = SampleStatistics.CalculateAverage(systemMemory);
         var phases = report.PhaseTimestamps;
-        var eventsCpu = PhaseCpu(report, phases.Phase2Start, phases.Phase2End);
-        var apiCpu = PhaseCpu(report, phases.Phase3Start, phases.Phase3End);
+        var eventsCpuSamples = PhaseCpu(report, phases.Phase2Start, phases.Phase2End);
+        var apiCpuSamples = PhaseCpu(report, phases.Phase3Start, phases.Phase3End);
+        var eventsCpu = SampleStatistics.CalculateAverage(eventsCpuSamples);
+        var apiCpu = SampleStatistics.CalculateAverage(apiCpuSamples);
         var cpuMsPerEvent = CpuMsPer(eventsCpu, phases.Phase2End - phases.Phase2Start, report.Configuration.NumEvents);
         var cpuMsPerCall = CpuMsPer(apiCpu, phases.Phase3End - phases.Phase3Start, report.Results.Phase3Api.TotalRequests);
         var eventRates = report.EventsThroughputSamples.Select(sample => sample.Rate);
@@ -40,6 +43,30 @@ internal static class Metrics
         var eventsRamp = Ramp.Percent(eventRates);
         var apiRamp = Ramp.Percent(apiRates);
         var writeApiRamp = Ramp.Percent(writeApiRates);
+        var eventsRateMargin = RateMargin(report.EventsThroughputSamples);
+        var apiRateMargin = RateMargin(report.ApiThroughputSamples);
+        var writeApiRateMargin = RateMargin(report.WriteApiThroughputSamples);
+        var successfulRequests = report.Results.Phase3Api.SuccessCount;
+        var eventsCpuMargin = MeanMargin.Of(eventsCpuSamples);
+        var apiCpuMargin = MeanMargin.Of(apiCpuSamples);
+        var successfulRequestsMargin = Scaled(apiRateMargin, api.AvgRate, successfulRequests);
+        var writeApiSuccessfulRequests = report.Results.Phase4WriteApi?.SuccessCount ?? 0;
+        var writeApiSuccessfulRequestsMargin = Scaled(writeApiRateMargin, writeApi.AvgRate, writeApiSuccessfulRequests);
+        var cpuSegments = PhaseSegments(report, process);
+        var averageCpuMargin = MeanMargin.OfSegments(cpuSegments);
+        var cpuMsPerEventMargin = Scaled(eventsCpuMargin, eventsCpu, cpuMsPerEvent);
+        var cpuMsPerCallMargin = Scaled(apiCpuMargin, apiCpu, cpuMsPerCall);
+        var margins = new RunMargins(
+            eventsRateMargin,
+            apiRateMargin,
+            writeApiRateMargin,
+            successfulRequestsMargin,
+            writeApiSuccessfulRequestsMargin,
+            averageCpuMargin,
+            eventsCpuMargin,
+            apiCpuMargin,
+            cpuMsPerEventMargin,
+            cpuMsPerCallMargin);
         return new RunMetrics(
             report,
             events,
@@ -58,17 +85,46 @@ internal static class Metrics
             cpuMsPerCall,
             eventsRamp,
             apiRamp,
-            writeApiRamp);
+            writeApiRamp,
+            margins);
     }
 
-    /// <summary>The service's average CPU over the samples taken from <paramref name="start"/> to <paramref name="end"/> (elapsed seconds); NaN without one.</summary>
-    private static double PhaseCpu(TestReport report, double start, double end)
-    {
-        var cpu = report.ProcessResourceSamples
+    /// <summary>The service's CPU in the samples taken from <paramref name="start"/> to <paramref name="end"/> (elapsed seconds).</summary>
+    private static IReadOnlyList<double> PhaseCpu(TestReport report, double start, double end) =>
+        report.ProcessResourceSamples
             .Where(sample => sample.ElapsedSeconds >= start && sample.ElapsedSeconds <= end)
             .Select(sample => sample.CpuPercent)
             .ToList();
-        return cpu.Count == 0 ? double.NaN : cpu.Average();
+
+    /// <summary>
+    /// The CPU of <paramref name="samples"/> split where a phase starts or ends, so each part has one level of load.
+    /// </summary>
+    private static IReadOnlyList<IReadOnlyList<double>> PhaseSegments(TestReport report, IReadOnlyList<ProcessResourceSample> samples)
+    {
+        var phases = report.PhaseTimestamps;
+        double?[] marks = [phases.Phase1End, phases.Phase2Start, phases.Phase2End, phases.Phase3Start, phases.Phase3End, phases.Phase4Start];
+        var boundaries = marks.OfType<double>().Distinct().Order().ToList();
+        return samples
+            .GroupBy(sample => boundaries.Count(boundary => sample.ElapsedSeconds >= boundary))
+            .Select(segment => (IReadOnlyList<double>)segment.Select(sample => sample.CpuPercent).ToList())
+            .ToList();
+    }
+
+    /// <summary>The margin of a throughput's average, from the rates of its samples.</summary>
+    private static double RateMargin(IReadOnlyList<ThroughputMetricSample> samples)
+    {
+        var rates = samples.Select(sample => sample.Rate).ToList();
+        return MeanMargin.Of(rates);
+    }
+
+    /// <summary>
+    /// <paramref name="margin"/> of <paramref name="value"/>, as the same share of <paramref name="derived"/>, a value
+    /// computed in proportion to it; 0 when either is zero or not measured.
+    /// </summary>
+    private static double Scaled(double margin, double value, double derived)
+    {
+        var scaled = margin / value * derived;
+        return double.IsFinite(scaled) ? Math.Abs(scaled) : 0;
     }
 
     /// <summary>

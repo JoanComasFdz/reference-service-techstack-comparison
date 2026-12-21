@@ -7,7 +7,7 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// the service's and the machine's resources. A series without a sample counts as zero. The service's CPU is also
 /// split by phase, and turned into the CPU time it spent per event and per API call (NaN when there is nothing to
 /// divide by). Each throughput's ramp says whether the service was still warming up during that phase (see
-/// <see cref="Ramp"/>).
+/// <see cref="Ramp"/>). <see cref="Margins"/> says how far each ranked average could be off.
 /// </summary>
 /// <remarks>
 /// A run whose read or write API test was aborted (<see cref="WasAborted"/>) is shown but not ranked: its numbers are
@@ -32,7 +32,8 @@ internal sealed record RunMetrics(
     double CpuMsPerCall,
     double EventsRamp,
     double ApiRamp,
-    double WriteApiRamp)
+    double WriteApiRamp,
+    RunMargins Margins)
 {
     /// <summary>
     /// The most failed requests, as a percentage of an API test's requests, that a ranked run may have. Load-testing

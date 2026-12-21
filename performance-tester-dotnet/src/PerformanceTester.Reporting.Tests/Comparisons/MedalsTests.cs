@@ -5,23 +5,81 @@ namespace PerformanceTester.Reporting.Tests.Comparisons;
 public sealed class MedalsTests
 {
     [Fact]
-    public void HighestFirst_ShouldKeepTheThreeBestDistinctValues()
+    public void HighestFirst_WithoutMargins_ShouldGiveEachDistinctValueItsOwnPlace()
     {
-        double[] values = [10, 30, 30, 20, 40];
-        double[] expected = [40, 30, 20];
+        IReadOnlyList<Estimate> estimates = [Exact(10), Exact(30), Exact(30), Exact(20), Exact(40)];
+        int[] expected = [0, 1, 1, 2, 3];
 
-        var podium = Medals.HighestFirst(values);
-        Assert.Equal(expected, podium.Places);
+        var podium = Medals.HighestFirst(estimates);
+        var places = podium.Placings.Select(placing => placing.Place);
+        Assert.Equal(expected, places);
     }
 
     [Fact]
     public void LowestFirst_WithTwoDistinctValues_ShouldHaveTwoPlaces()
     {
-        double[] values = [5, 1, 5];
-        double[] expected = [1, 5];
+        IReadOnlyList<Estimate> estimates = [Exact(5), Exact(1), Exact(5)];
+        double[] expectedValues = [1, 5, 5];
+        int[] expectedPlaces = [0, 1, 1];
 
-        var podium = Medals.LowestFirst(values);
-        Assert.Equal(expected, podium.Places);
+        var podium = Medals.LowestFirst(estimates);
+        var values = podium.Placings.Select(placing => placing.Estimate.Value);
+        var places = podium.Placings.Select(placing => placing.Place);
+        Assert.Equal(expectedValues, values);
+        Assert.Equal(expectedPlaces, places);
+    }
+
+    [Fact]
+    public void HighestFirst_WithAGapWithinTheNoise_ShouldShareThePlace()
+    {
+        // 1608.45 vs 1596.10: a gap of 12.35, the noise √(37² + 41²) ≈ 55.
+        var first = new Estimate(1608.45, 37);
+        var second = new Estimate(1596.10, 41);
+        IReadOnlyList<Estimate> estimates = [second, first];
+        int[] expected = [0, 0];
+
+        var podium = Medals.HighestFirst(estimates);
+        var places = podium.Placings.Select(placing => placing.Place);
+        Assert.Equal(expected, places);
+    }
+
+    [Fact]
+    public void HighestFirst_WithAGapBeyondTheNoise_ShouldOpenTheNextPlace()
+    {
+        // A gap of 60, the noise √(30² + 40²) = 50.
+        var first = new Estimate(1000, 30);
+        var second = new Estimate(940, 40);
+        IReadOnlyList<Estimate> estimates = [first, second];
+        int[] expected = [0, 1];
+
+        var podium = Medals.HighestFirst(estimates);
+        var places = podium.Placings.Select(placing => placing.Place);
+        Assert.Equal(expected, places);
+    }
+
+    [Fact]
+    public void HighestFirst_ShouldCompareEachValueWithItsPlacesFirstValue()
+    {
+        // 96 is within the noise of 100 and shares gold; 92 is within the noise of 96, but not of 100, so it opens silver.
+        var leader = new Estimate(100, 3);
+        var near = new Estimate(96, 3);
+        var further = new Estimate(92, 3);
+        IReadOnlyList<Estimate> estimates = [further, near, leader];
+        int[] expected = [0, 0, 1];
+
+        var podium = Medals.HighestFirst(estimates);
+        var places = podium.Placings.Select(placing => placing.Place);
+        Assert.Equal(expected, places);
+    }
+
+    [Fact]
+    public void HighestFirst_ShouldLeaveOutMissingValues()
+    {
+        IReadOnlyList<Estimate> estimates = [Exact(double.NaN), Exact(3)];
+
+        var podium = Medals.HighestFirst(estimates);
+        var placing = Assert.Single(podium.Placings);
+        Assert.Equal(3, placing.Estimate.Value);
     }
 
     [Theory]
@@ -29,14 +87,27 @@ public sealed class MedalsTests
     [InlineData(30, "30 🥈")]
     [InlineData(20, "20 🥉")]
     [InlineData(10, "10")]
-    [InlineData(39.9995, "39.9995 🥇")]
-    public void Award_ShouldAddTheMedalOfThePlaceTheValueIsOn(double value, string expected)
+    public void Award_ShouldAddTheMedalOfThePlaceTheValueTook(double value, string expected)
     {
-        double[] places = [40, 30, 20];
-        var podium = new Podium(places);
+        IReadOnlyList<Estimate> estimates = [Exact(40), Exact(30), Exact(20), Exact(10)];
+        var podium = Medals.HighestFirst(estimates);
         var text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var estimate = Exact(value);
 
-        var awarded = Medals.Award(text, value, podium);
+        var awarded = Medals.Award(text, estimate, podium);
         Assert.Equal(expected, awarded);
     }
+
+    [Fact]
+    public void Award_ForAValueNotOnThePodium_ShouldLeaveTheTextUnchanged()
+    {
+        IReadOnlyList<Estimate> estimates = [Exact(40)];
+        var podium = Medals.HighestFirst(estimates);
+        var estimate = Exact(39.9);
+
+        var awarded = Medals.Award("39.9", estimate, podium);
+        Assert.Equal("39.9", awarded);
+    }
+
+    private static Estimate Exact(double value) => new(value, 0);
 }
