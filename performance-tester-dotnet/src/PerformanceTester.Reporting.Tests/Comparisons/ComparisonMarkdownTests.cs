@@ -124,6 +124,22 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
+    public void Lines_WhenARunFailedTooManyReads_ShouldNameItAndHowManyBelowTheOverview()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var failingRun = Runs.Of("rust", runtime: 2, cpu: 1);
+        var rust = Runs.WithReadErrors(failingRun, requests: 3000, failed: 1350);
+        var reports = Runs.ToCompare(go, rust);
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Runs with failed requests:** more than 0.1 %", StringComparison.Ordinal));
+        Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
+        Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
+        Assert.Equal("- rust: 1350 of 3000 (45.00 %) read API requests failed", lines[warning + 2]);
+        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust (errors) | 2.00 | 100 | 30s | 1 |", lines);
+    }
+
+    [Fact]
     public void Lines_WhenNoRunWasAborted_ShouldHaveNoAbortWarning()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
@@ -131,6 +147,7 @@ public sealed class ComparisonMarkdownTests
 
         var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         Assert.DoesNotContain(lines, line => line.Contains("Aborted runs", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("Runs with failed requests", StringComparison.Ordinal));
     }
 
     [Fact]

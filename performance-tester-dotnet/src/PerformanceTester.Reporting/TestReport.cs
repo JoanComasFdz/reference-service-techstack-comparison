@@ -51,13 +51,13 @@ public sealed record TestReport
     public IReadOnlyList<ThroughputMetricSample> EventsThroughputSamples { get; init; } = Array.Empty<ThroughputMetricSample>();
 
     /// <summary>
-    /// API throughput samples collected during Phase 3 (API load test).
+    /// API throughput samples collected during Phase 3 (API load test), of the successful requests.
     /// One each time k6 counts its virtual users, about once a second.
     /// </summary>
     public IReadOnlyList<ThroughputMetricSample> ApiThroughputSamples { get; init; } = Array.Empty<ThroughputMetricSample>();
 
     /// <summary>
-    /// Write API throughput samples collected during Phase 4 (write API load test).
+    /// Write API throughput samples collected during Phase 4 (write API load test), of the successful requests.
     /// One each time k6 counts its virtual users, about once a second. Empty in a report from before the write test.
     /// </summary>
     public IReadOnlyList<ThroughputMetricSample> WriteApiThroughputSamples { get; init; } = Array.Empty<ThroughputMetricSample>();

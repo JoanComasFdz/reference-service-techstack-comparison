@@ -7,8 +7,8 @@ public sealed class K6OutputTests
 {
     private static readonly DateTimeOffset Time = new(2026, 12, 17, 19, 25, 29, 442, TimeSpan.Zero);
 
-    private static string Point(string metric, string value) =>
-        $$$$"""{"metric":"{{{{metric}}}}","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":{{{{value}}}},"tags":{"status":"200"}}}""";
+    private static string Point(string metric, string value, string expectedResponse = "true") =>
+        $$$$"""{"metric":"{{{{metric}}}}","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":{{{{value}}}},"tags":{"expected_response":"{{{{expectedResponse}}}}"}}}""";
 
     private static ParseLineError Skipped(string line)
     {
@@ -18,20 +18,20 @@ public sealed class K6OutputTests
     }
 
     // object: K6Point is internal, and a public test method can't take it as a parameter.
-    public static TheoryData<string, string, object> Points => new()
+    public static TheoryData<string, string, string, object> Points => new()
     {
-        { "http_reqs", "1", new K6Point.RequestMade(Time) },
-        { "http_req_duration", "1.25", new K6Point.RequestTimed(Time, 1.25) },
-        { "http_req_failed", "1", new K6Point.RequestChecked(Time, true) },
-        { "http_req_failed", "0", new K6Point.RequestChecked(Time, false) },
-        { "vus", "3", new K6Point.VirtualUsersSampled(Time, 3) },
+        { "http_reqs", "1", "true", new K6Point.RequestMade(Time, Succeeded: true) },
+        { "http_reqs", "1", "false", new K6Point.RequestMade(Time, Succeeded: false) },
+        { "http_req_duration", "1.25", "true", new K6Point.RequestTimed(Time, 1.25, Succeeded: true) },
+        { "http_req_duration", "1.25", "false", new K6Point.RequestTimed(Time, 1.25, Succeeded: false) },
+        { "vus", "3", "true", new K6Point.VirtualUsersSampled(Time, 3) },
     };
 
     [Theory]
     [MemberData(nameof(Points))]
-    public void ParseLine_WhenAPointOfAMetricInUse_ShouldReadIt(string metric, string value, object expected)
+    public void ParseLine_WhenAPointOfAMetricInUse_ShouldReadIt(string metric, string value, string expectedResponse, object expected)
     {
-        var line = Point(metric, value);
+        var line = Point(metric, value, expectedResponse);
         var parsed = K6Output.ParseLine(line);
         var success = Assert.IsType<Result<K6Point, ParseLineError>.Success>(parsed);
         Assert.Equal(expected, success.Value);
@@ -41,13 +41,37 @@ public sealed class K6OutputTests
     public void ParseLine_WhenTheTimeHasNanoseconds_ShouldReadItToTheTick()
     {
         // k6 writes nanoseconds; DateTimeOffset keeps 100 ns ticks.
-        const string line = """{"metric":"http_reqs","type":"Point","data":{"time":"2026-12-17T19:25:29.4420414Z","value":1}}""";
+        const string line = """{"metric":"http_reqs","type":"Point","data":{"time":"2026-12-17T19:25:29.4420414Z","value":1,"tags":{"expected_response":"true"}}}""";
         var time = Time.AddTicks(414);
-        var expected = new K6Point.RequestMade(time);
+        var expected = new K6Point.RequestMade(time, Succeeded: true);
 
         var parsed = K6Output.ParseLine(line);
         var success = Assert.IsType<Result<K6Point, ParseLineError>.Success>(parsed);
         Assert.Equal(expected, success.Value);
+    }
+
+    [Theory]
+    [InlineData("""{"metric":"http_reqs","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":1}}""")]
+    [InlineData("""{"metric":"http_reqs","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":1,"tags":null}}""")]
+    [InlineData("""{"metric":"http_reqs","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":1,"tags":{"status":"200"}}}""")]
+    public void ParseLine_WhenARequestHasNoExpectedResponseTag_ShouldNotCountItAsASuccess(string line)
+    {
+        var expected = new K6Point.RequestMade(Time, Succeeded: false);
+
+        var parsed = K6Output.ParseLine(line);
+        var success = Assert.IsType<Result<K6Point, ParseLineError>.Success>(parsed);
+        Assert.Equal(expected, success.Value);
+    }
+
+    [Fact]
+    public void ParseLine_WhenHttpReqFailed_ShouldSkipIt()
+    {
+        // The expected_response tag on http_reqs already says whether the request failed.
+        var line = Point("http_req_failed", "1", "false");
+        var expected = new ParseLineError.IrrelevantMetric("http_req_failed");
+
+        var error = Skipped(line);
+        Assert.Equal(expected, error);
     }
 
     [Fact]

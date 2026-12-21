@@ -9,15 +9,23 @@ namespace PerformanceTester.ApiLoadTesting.Summary;
 /// and 99th percentile), throughput, and a throughput sample each time k6 counted its virtual users.
 /// </summary>
 /// <remarks>
+/// <para>
+/// Throughput and response times count the successful requests only (goodput): a failed request, such as a 500 or
+/// a 404, is the cheapest answer a server can give, and counting it made a failing service look the fastest. Failed
+/// requests are counted apart, in <see cref="ApiLoadTestResult.FailedRequests"/>.
+/// </para>
+/// <para>
 /// Duration and throughput run from the first request to the last, by the times k6 gave them: k6's start-up and
 /// shutdown, which take about the same time for every service, are left out. The requests are counted by their time
 /// too, not by where k6 wrote them in its output.
+/// </para>
 /// </remarks>
 internal static class LoadTestSummary
 {
     /// <summary>
     /// The result of a run that started at <paramref name="startedAt"/> and took <paramref name="wallDuration"/>
-    /// from starting k6 to its exit. Values are rounded to two decimals; with no requests they are zero.
+    /// from starting k6 to its exit. Values are rounded to two decimals; with no successful requests, throughput and
+    /// response times are zero.
     /// </summary>
     public static ApiLoadTestResult Summarize(
         IReadOnlyList<K6Point> points,
@@ -25,13 +33,20 @@ internal static class LoadTestSummary
         TimeSpan wallDuration,
         ApiLoadTestOutcome outcome)
     {
-        var responseTimes = points.OfType<K6Point.RequestTimed>().Select(timed => timed.Milliseconds).Order().ToList();
-        var requestTimes = points.OfType<K6Point.RequestMade>().Select(made => made.Time.ToUniversalTime()).Order().ToList();
+        var responseTimes = points
+            .OfType<K6Point.RequestTimed>()
+            .Where(timed => timed.Succeeded)
+            .Select(timed => timed.Milliseconds)
+            .Order()
+            .ToList();
+        var made = points.OfType<K6Point.RequestMade>().ToList();
+        var requestTimes = made.Select(request => request.Time.ToUniversalTime()).Order().ToList();
+        var successTimes = made.Where(request => request.Succeeded).Select(request => request.Time.ToUniversalTime()).Order().ToList();
         var totalRequests = requestTimes.Count;
-        var failedRequests = points.OfType<K6Point.RequestChecked>().Count(check => check.Failed);
+        var failedRequests = totalRequests - successTimes.Count;
         var average = responseTimes.Count > 0 ? responseTimes.Average() : 0;
         var duration = LoadDuration(requestTimes, wallDuration);
-        var requestsPerSecond = OverallRate(requestTimes, duration);
+        var requestsPerSecond = OverallRate(successTimes, duration);
         // Counts of what k6 reported, and rounded rates and times built from them, can't be negative. A response
         // time k6 reported negative would be a bug in k6.
         var requests = RequestCount.Parse(totalRequests).OrThrow();
@@ -42,7 +57,7 @@ internal static class LoadTestSummary
         var p99Ms = Percentile(responseTimes, 0.99);
         var roundedRate = Math.Round(requestsPerSecond, 2);
         var roundedRequestsPerSecond = RequestsPerSecond.Parse(roundedRate).OrThrow();
-        var samples = ThroughputSamples(points, requestTimes, startedAt);
+        var samples = ThroughputSamples(points, successTimes, startedAt);
         return new ApiLoadTestResult(
             TotalRequests: requests,
             TotalDuration: duration,
@@ -63,11 +78,12 @@ internal static class LoadTestSummary
         requestTimes.Count >= 2 ? requestTimes[^1] - requestTimes[0] : wallDuration;
 
     /// <summary>
-    /// The requests after the first over the time from the first to the last: k6 times a request when it ends, so the
-    /// first one ended as that time started. With fewer than two requests there is no rate: zero.
+    /// The successful requests after the first over the time from the first request to the last: k6 times a request
+    /// when it ends, so the first one ended as that time started. With fewer than two successful requests there is no
+    /// rate: zero.
     /// </summary>
-    private static double OverallRate(IReadOnlyList<DateTimeOffset> requestTimes, TimeSpan duration) =>
-        requestTimes.Count >= 2 && duration > TimeSpan.Zero ? (requestTimes.Count - 1) / duration.TotalSeconds : 0;
+    private static double OverallRate(IReadOnlyList<DateTimeOffset> successTimes, TimeSpan duration) =>
+        successTimes.Count >= 2 && duration > TimeSpan.Zero ? (successTimes.Count - 1) / duration.TotalSeconds : 0;
 
     /// <summary>
     /// The nearest-rank percentile of <paramref name="sorted"/>, rounded to two decimals; zero when it is empty.
@@ -87,9 +103,10 @@ internal static class LoadTestSummary
     }
 
     /// <summary>
-    /// One sample per <c>vus</c> point, oldest first, with the requests k6 timed at or before it. Its rate counts the
-    /// requests since the previous sample over the time between them; the first sample's since the first request (since
-    /// <paramref name="startedAt"/> when there was none), not counting that request, as for the whole run.
+    /// One sample per <c>vus</c> point, oldest first, with the successful requests k6 timed at or before it. Its rate
+    /// counts those requests since the previous sample over the time between them; the first sample's since the first
+    /// of them (since <paramref name="startedAt"/> when there was none), not counting that request, as for the whole
+    /// run.
     /// </summary>
     private static IReadOnlyList<ApiThroughputSample> ThroughputSamples(
         IReadOnlyList<K6Point> points,
@@ -106,7 +123,7 @@ internal static class LoadTestSummary
         return snapshots.Zip(previous, WithRate).ToList();
     }
 
-    /// <summary>The sample without its rate: the requests timed at or before it.</summary>
+    /// <summary>The sample without its rate: the successful requests timed at or before it.</summary>
     private static ApiThroughputSample Snapshot(K6Point.VirtualUsersSampled sampled, IReadOnlyList<DateTimeOffset> sortedRequestTimes)
     {
         var at = sampled.Time.ToUniversalTime();

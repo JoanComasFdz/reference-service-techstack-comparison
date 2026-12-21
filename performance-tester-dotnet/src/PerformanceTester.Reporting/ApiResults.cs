@@ -14,12 +14,13 @@ public sealed record ApiResults
     public required double DurationSeconds { get; init; }
 
     /// <summary>
-    /// Total API requests made.
+    /// Total API requests made, failed ones included.
     /// </summary>
     public required int TotalRequests { get; init; }
 
     /// <summary>
-    /// Average API throughput (requests/second).
+    /// Average API throughput of the successful requests (goodput, requests/second). Reports written before it was
+    /// goodput counted every request.
     /// </summary>
     public required double ThroughputCallsPerSec { get; init; }
 
@@ -44,17 +45,17 @@ public sealed record ApiResults
     public required double ErrorPercentage { get; init; }
 
     /// <summary>
-    /// Average response time in milliseconds, as k6 measured it. Null in a report written before it was recorded.
+    /// Average response time of the successful requests in milliseconds, as k6 measured it. Null in a report written before it was recorded.
     /// </summary>
     public double? AvgResponseTimeMs { get; init; }
 
     /// <summary>
-    /// 95th percentile response time in milliseconds. Null in a report written before it was recorded.
+    /// 95th percentile response time of the successful requests in milliseconds. Null in a report written before it was recorded.
     /// </summary>
     public double? P95ResponseTimeMs { get; init; }
 
     /// <summary>
-    /// 99th percentile response time in milliseconds. Null in a report written before it was recorded.
+    /// 99th percentile response time of the successful requests in milliseconds. Null in a report written before it was recorded.
     /// </summary>
     public double? P99ResponseTimeMs { get; init; }
 

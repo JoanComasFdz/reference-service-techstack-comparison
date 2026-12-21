@@ -27,9 +27,10 @@ internal static class OutputReader
     }
 
     private static ReadingState Count(ReadingState state, K6Point point) => point.Match(
-        requestMade => state with { Requests = state.Requests.Next() },
+        requestMade => requestMade.Succeeded
+            ? state with { Requests = state.Requests.Next() }
+            : state with { Requests = state.Requests.Next(), Failed = state.Failed.Next() },
         requestTimed => state,
-        requestChecked => requestChecked.Failed ? state with { Failed = state.Failed.Next() } : state,
         virtualUsersSampled => state);
 
     private static IReadOnlyList<ReadingAction> Keep(K6Point point) => [new ReadingAction.KeepPoint(point)];

@@ -456,7 +456,7 @@
   there, once, and the CLI warns that there is nothing to compare. Then it asks <code>ComparisonReportGenerator</code> to write their Markdown comparison next to them, as
   <code>test-report-{latest run's date}-summary.md</code>. It has
   the machine and the runs (not ranked), the tables that rank the runs with medals, and the highlights. A run whose
-  API test was aborted is flagged, and gets no medal and no highlight.
+  API test was aborted, or failed more than 0.1&nbsp;% of its requests, is flagged, and gets no medal and no highlight.
 </p>
 <p>
   Everything in the file is decided by pure code. <code>Metrics.Measure</code> turns each report into a
@@ -504,7 +504,7 @@
   Each ranked column gets its own podium: its three best <em>distinct</em> values, the highest first for throughput,
   the lowest first for resources and response time (<code>Medals.HighestFirst</code>,
   <code>Medals.LowestFirst</code>). A value within 0.001 of a place gets that place's medal, so runs with the same value
-  share it, and the next distinct value still gets the next medal. A run whose API test was aborted is marked “(aborted)”, gets no medal and no highlight, and comes last. Change the values:
+  share it, and the next distinct value still gets the next medal. A run whose API test was aborted is marked “(aborted)”, and one whose read or write API test failed more than 0.1&nbsp;% of its requests “(errors)”: either gets no medal and no highlight, and comes last. Change the values:
 </p>
 <div class="panel">
   <div class="controls">
@@ -527,8 +527,8 @@
   <tr><th>Table</th><th>Rows sorted by</th><th>Ranked columns</th></tr>
   <tr><td>Test Runs Overview</td><td>runtime, lowest first</td><td>Runtime ↓ (the date, events, API duration and workers are shown as they are)</td></tr>
   <tr><td>Event Processing Throughput</td><td>average, highest first</td><td>Avg ↑, Peak ↑, Min ↑ (zeros left out); Std Dev and CV% shown, not ranked</td></tr>
-  <tr><td>API Throughput</td><td>average, highest first</td><td>Total Requests ↑, Avg ↑, Peak ↑, Min ↑, Avg Response Time ↓, P95 ↓, P99 ↓ (measured by k6); Std Dev and CV% shown, not ranked</td></tr>
-  <tr><td>Write API Throughput</td><td>average, highest first</td><td>Total Requests ↑, Errors ↓, Avg ↑, Peak ↑, Min ↑, Avg Response Time ↓, P95 ↓, P99 ↓ (only the runs that have a write API test; the table is left out when none has)</td></tr>
+  <tr><td>API Throughput</td><td>average, highest first</td><td>Successful Requests ↑, Error % ↓, Avg ↑, Peak ↑, Min ↑, Avg Response Time ↓, P95 ↓, P99 ↓ (measured by k6, of the successful requests only); Errors, Std Dev and CV% shown, not ranked</td></tr>
+  <tr><td>Write API Throughput</td><td>average, highest first</td><td>Successful Requests ↑, Error % ↓, Avg ↑, Peak ↑, Min ↑, Avg Response Time ↓, P95 ↓, P99 ↓ (only the runs that have a write API test; the table is left out when none has)</td></tr>
   <tr><td>Process CPU Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
   <tr><td>Process Memory Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
   <tr><td>System-Wide Metrics</td><td>run order</td><td>none: the machine's Avg CPU, Peak CPU and Avg Memory are shown as context, because they measure the whole machine, not the service</td></tr>

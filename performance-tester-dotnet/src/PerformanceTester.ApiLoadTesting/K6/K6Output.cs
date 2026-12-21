@@ -6,10 +6,11 @@ namespace PerformanceTester.ApiLoadTesting.K6;
 
 /// <summary>
 /// Reads the lines k6 writes with <c>--out json=-</c>, such as
-/// <c>{"metric":"http_reqs","type":"Point","data":{"time":"…","value":1,"tags":{…}}}</c>.
+/// <c>{"metric":"http_reqs","type":"Point","data":{"time":"…","value":1,"tags":{"expected_response":"true"}}}</c>.
 /// </summary>
 /// <remarks>
-/// k6 writes 14 points per request and the load test uses 3 of them. A point's line starts with its metric's name, so
+/// k6 writes 14 points per request and the load test uses 2 of them: <c>http_reqs</c> and <c>http_req_duration</c>,
+/// whose <c>expected_response</c> tag says whether the request succeeded, so <c>http_req_failed</c> isn't needed. A point's line starts with its metric's name, so
 /// the others are skipped by that name, without parsing their JSON: parsing every line cost the tester about a third
 /// of a core at 6,000 requests a second, CPU taken from the machine the service runs on.
 /// </remarks>
@@ -73,7 +74,8 @@ internal static class K6Output
         }
 
         var value = valueElement.GetDouble();
-        var point = ToPoint(metric, time, value);
+        var succeeded = Succeeded(data);
+        var point = ToPoint(metric, time, value, succeeded);
         return new Success(point);
     }
 
@@ -93,13 +95,21 @@ internal static class K6Output
         return nameLength < 0 ? null : line.Substring(nameStart, nameLength);
     }
 
-    private static bool IsUsed(string metric) => metric is "http_reqs" or "http_req_duration" or "http_req_failed" or "vus";
+    private static bool IsUsed(string metric) => metric is "http_reqs" or "http_req_duration" or "vus";
 
-    private static K6Point ToPoint(string metric, DateTimeOffset time, double value) => metric switch
+    /// <summary>
+    /// Whether the point's <c>expected_response</c> tag is <c>true</c>. Without the tag the request doesn't count as a
+    /// success: a script that lost it shows every request failed, rather than every failure succeeded.
+    /// </summary>
+    private static bool Succeeded(JsonElement data) =>
+        data.TryGetProperty("tags", out var tags)
+            && tags.ValueKind == JsonValueKind.Object
+            && StringProperty(tags, "expected_response") == "true";
+
+    private static K6Point ToPoint(string metric, DateTimeOffset time, double value, bool succeeded) => metric switch
     {
-        "http_reqs" => new K6Point.RequestMade(time),
-        "http_req_duration" => new K6Point.RequestTimed(time, value),
-        "http_req_failed" => new K6Point.RequestChecked(time, value > 0),
+        "http_reqs" => new K6Point.RequestMade(time, succeeded),
+        "http_req_duration" => new K6Point.RequestTimed(time, value, succeeded),
         // Only "vus" is left: IsUsed checked the name. k6 counts virtual users as a whole number.
         _ => new K6Point.VirtualUsersSampled(time, (int)value),
     };

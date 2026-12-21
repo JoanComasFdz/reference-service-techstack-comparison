@@ -47,7 +47,8 @@ public sealed class K6ScriptTests
         Assert.Contains("r.status === 200", script);
         Assert.Contains("duration: '30s'", script);
         Assert.Contains("vus: 4,", script);
-        Assert.Contains("systemTags: [],", script);
+        Assert.Contains("systemTags: ['expected_response'],", script);
+        Assert.Contains("http.expectedStatuses(200)", script);
         Assert.Contains("const maxConsecutiveFailures = 3;", script);
         Assert.DoesNotContain("{{", script);
     }

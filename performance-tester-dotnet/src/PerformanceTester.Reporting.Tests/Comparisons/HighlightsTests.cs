@@ -62,6 +62,22 @@ public sealed class HighlightsTests
     }
 
     [Fact]
+    public void Lines_WhenARunFailedTooManyReads_ShouldGiveItNoHighlight()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 2, cpu: 1);
+        var goRun = Metrics.Measure(goReport);
+        var fasterApi = goRun.Api with { AvgRate = 5000 };
+        var rustFailing = Runs.WithReadErrors(rustReport, requests: 3000, failed: 1350);
+        var rust = Metrics.Measure(rustFailing) with { Api = fasterApi };
+        IReadOnlyList<RunMetrics> runs = [rust, goRun];
+
+        var lines = Highlights.Lines(runs);
+        Assert.Contains("- **Fastest API Throughput:** go - 120.00 calls/s", lines);
+        Assert.DoesNotContain(lines, line => line.Contains("rust", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Lines_WhenEveryRunWasAborted_ShouldSayNotMeasured()
     {
         var rustReport = Runs.Of("rust", runtime: 2, cpu: 1);
