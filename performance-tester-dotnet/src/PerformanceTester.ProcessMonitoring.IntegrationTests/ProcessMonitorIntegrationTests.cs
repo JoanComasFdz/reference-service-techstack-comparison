@@ -16,77 +16,51 @@ namespace PerformanceTester.ProcessMonitoring.IntegrationTests;
 public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : IntegrationTest(output)
 {
     [Fact]
-    public async Task GetCollectedMetrics_WhenMonitoringCurrentProcess_ShouldCollectMetrics()
+    public async Task StopAsync_WhenRecordingCurrentProcess_ShouldReturnMetrics()
     {
         // Arrange - Monitor current test process
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
         var samplingInterval = TimeSpan.FromMilliseconds(100);
         System.CreateProcessMonitoring(samplingInterval);
-
-        // Start BackgroundServices
-        await System.ProcessMonitoring.StartAsync();
-
-        // Collect progress for deterministic synchronization
         var progress = new ProgressRecorder<ProcessMonitorProgress>();
 
-        // Start monitoring the current process (waits for first sample - returns after first sample collected)
-        var started = await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report);
-
-        // Stop BackgroundServices (allows metrics collection to complete)
+        // Act - StartAsync returns after the first sample
+        await System.ProcessMonitoring.StartAsync(currentProcessId, progress.Report);
         await System.ProcessMonitoring.StopAsync();
 
         // Assert
-        Asserting.That(System.ProcessMonitoring.Monitor).HasStarted(started);
-        Asserting.That(System.ProcessMonitoring.Monitor).HasCollectedMetrics();
+        Asserting.That(System.ProcessMonitoring).HasCollectedMetrics();
         Asserting.That(progress).HasReportedFirstSample();
     }
 
     [Fact]
-    public async Task GetCollectedMetrics_WithFastSampling_ShouldCollectMultipleSamples()
+    public async Task StopAsync_WithFastSampling_ShouldReturnMultipleSamples()
     {
         // Arrange - Fast sampling to collect many samples quickly
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
         var samplingInterval = TimeSpan.FromMilliseconds(50);
         System.CreateProcessMonitoring(samplingInterval);
-
-        // Start BackgroundService
-        await System.ProcessMonitoring.StartAsync();
-
-        // Collect progress for deterministic synchronization
         var progress = new ProgressRecorder<ProcessMonitorProgress>();
-
-        // Start monitoring the current process
-        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report);
+        await System.ProcessMonitoring.StartAsync(currentProcessId, progress.Report);
 
         // Act - Wait for exactly 5 samples (deterministic, no timing assumption)
         await progress.WaitUntilAsync(received => ProcessMonitorProgressQueries.CountSamples(received) >= 5);
-
-        // Stop monitoring
         await System.ProcessMonitoring.StopAsync();
 
         // Assert - Verify we have at least 5 samples
-        Asserting.That(System.ProcessMonitoring.Monitor).HasAtLeastMetrics(5);
+        Asserting.That(System.ProcessMonitoring).HasAtLeastMetrics(5);
         Asserting.That(progress).HasReportedAtLeastSamples(5);
     }
 
     [Fact]
-    public async Task GetCollectedMetrics_WhenMonitoring_ShouldHaveValidMetrics()
+    public async Task StopAsync_WhenRecording_ShouldReturnValidMetrics()
     {
         // Arrange
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
         var samplingInterval = TimeSpan.FromMilliseconds(100);
         System.CreateProcessMonitoring(samplingInterval);
-
-        await System.ProcessMonitoring.StartAsync();
-
-        // Collect progress for deterministic synchronization
         var progress = new ProgressRecorder<ProcessMonitorProgress>();
-
-        // Start monitoring
-        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report);
-
-        // Wait for first sample before generating load
-        await progress.WaitUntilAsync(received => ProcessMonitorProgressQueries.CountSamples(received) >= 1);
+        await System.ProcessMonitoring.StartAsync(currentProcessId, progress.Report);
 
         // Act - Generate some CPU load
         for (int i = 0; i < 1000000; i++)
@@ -96,36 +70,66 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
 
         // Wait for more samples after load (to capture CPU metrics during load)
         await progress.WaitUntilAsync(received => ProcessMonitorProgressQueries.CountSamples(received) >= 3);
-
         await System.ProcessMonitoring.StopAsync();
 
         // Assert
-        Asserting.That(System.ProcessMonitoring.Monitor).HasValidMetrics(currentProcessId);
+        Asserting.That(System.ProcessMonitoring).HasValidMetrics(currentProcessId);
     }
 
     [Fact]
-    public async Task GetCollectedMetrics_WhenMonitoring_ShouldHaveChronologicalTimestamps()
+    public async Task StopAsync_WhenRecording_ShouldReturnChronologicalTimestamps()
     {
         // Arrange
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
         var samplingInterval = TimeSpan.FromMilliseconds(100);
         System.CreateProcessMonitoring(samplingInterval);
-
-        await System.ProcessMonitoring.StartAsync();
-
-        // Collect progress for deterministic synchronization
         var progress = new ProgressRecorder<ProcessMonitorProgress>();
-
-        // Start monitoring
-        await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report);
+        await System.ProcessMonitoring.StartAsync(currentProcessId, progress.Report);
 
         // Act - Wait for at least 3 samples to verify chronological order
         await progress.WaitUntilAsync(received => ProcessMonitorProgressQueries.CountSamples(received) >= 3);
-
         await System.ProcessMonitoring.StopAsync();
 
         // Assert
-        Asserting.That(System.ProcessMonitoring.Monitor).HasChronologicalTimestamps();
+        Asserting.That(System.ProcessMonitoring).HasChronologicalTimestamps();
+    }
+
+    [Fact]
+    public async Task StopAsync_WhenCalledTwice_ShouldReturnTheSameSamples()
+    {
+        // Arrange
+        var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
+        var samplingInterval = TimeSpan.FromMilliseconds(50);
+        System.CreateProcessMonitoring(samplingInterval);
+        var progress = new ProgressRecorder<ProcessMonitorProgress>();
+        await System.ProcessMonitoring.StartAsync(currentProcessId, progress.Report);
+        await progress.WaitUntilAsync(received => ProcessMonitorProgressQueries.CountSamples(received) >= 2);
+
+        // Act
+        await System.ProcessMonitoring.StopAsync();
+        await System.ProcessMonitoring.StopAsync();
+
+        // Assert
+        Asserting.That(System.ProcessMonitoring).HasStoppedTwiceWithTheSameSamples();
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenCalledAgainAfterAStop_ShouldStartANewRecording()
+    {
+        // Arrange - a first recording, stopped
+        var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
+        var samplingInterval = TimeSpan.FromMilliseconds(100);
+        System.CreateProcessMonitoring(samplingInterval);
+        var progress = new ProgressRecorder<ProcessMonitorProgress>();
+        await System.ProcessMonitoring.StartAsync(currentProcessId, progress.Report);
+        await System.ProcessMonitoring.StopAsync();
+
+        // Act
+        await System.ProcessMonitoring.StartAsync(currentProcessId, progress.Report);
+        await System.ProcessMonitoring.StopAsync();
+
+        // Assert
+        Asserting.That(System.ProcessMonitoring).HasRecordedTwiceApart();
     }
 
     [Fact]
@@ -143,56 +147,38 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     }
 
     [Fact]
-    public async Task StartMonitoring_WhenTheProcessDoesNotExist_ShouldFailAndCollectNothing()
+    public async Task StartAsync_WhenTheProcessDoesNotExist_ShouldFail()
     {
         // Arrange - No process has this ID: Linux caps PIDs far below int.MaxValue, Windows uses multiples of 4.
         var missingProcessId = ProcessId.Parse(int.MaxValue).OrThrow();
         var samplingInterval = TimeSpan.FromMilliseconds(100);
         System.CreateProcessMonitoring(samplingInterval);
-        await System.ProcessMonitoring.StartAsync();
         var progress = new ProgressRecorder<ProcessMonitorProgress>();
 
         // Act
-        var started = await System.ProcessMonitoring.Monitor.StartMonitoringAsync(missingProcessId, progress.Report);
-        await System.ProcessMonitoring.StopAsync();
+        await System.ProcessMonitoring.StartAsync(missingProcessId, progress.Report);
 
         // Assert
-        Asserting.That(System.ProcessMonitoring.Monitor).HasFailedToStartFor(started, missingProcessId);
-        Asserting.That(System.ProcessMonitoring.Monitor).HasNotCollectedMetrics();
+        Asserting.That(System.ProcessMonitoring).HasFailedToStartFor(missingProcessId);
+        Asserting.That(progress).HasReportedProcessNotFound();
     }
 
     [Fact]
-    public async Task StartMonitoring_WhenCalledTwice_ShouldNotThrow()
+    public async Task StartAsync_WhenCancelled_ShouldThrowAndStopTheRecording()
     {
-        // Arrange - Monitor current test process
+        // Arrange
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
         var samplingInterval = TimeSpan.FromMilliseconds(100);
         System.CreateProcessMonitoring(samplingInterval);
-        await System.ProcessMonitoring.StartAsync();
-
-        // Act & Assert — second call is idempotent
-        await Asserting.That(System.ProcessMonitoring).AllowsIdempotentStart(currentProcessId);
-
-        await System.ProcessMonitoring.StopAsync();
-    }
-
-    [Fact]
-    public async Task StartMonitoring_AfterTheHostStopped_ShouldFailAtOnce()
-    {
-        // Arrange - the host starts and stops before monitoring is requested
-        var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
-        var samplingInterval = TimeSpan.FromMilliseconds(100);
-        System.CreateProcessMonitoring(samplingInterval);
-        await System.ProcessMonitoring.StartAsync();
-        await System.ProcessMonitoring.StopAsync();
         var progress = new ProgressRecorder<ProcessMonitorProgress>();
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
 
-        // Act - no cancellation token: before the fix this waited forever
-        var timeout = TimeSpan.FromSeconds(5);
-        var started = await System.ProcessMonitoring.Monitor.StartMonitoringAsync(currentProcessId, progress.Report).WaitAsync(timeout);
+        // Act
+        var exception = await Record.ExceptionAsync(() => System.ProcessMonitoring.StartAsync(currentProcessId, progress.Report, cancellation.Token));
 
-        // Assert
-        Assert.IsType<Result<Unit, string>.Failure>(started);
-        Asserting.That(System.ProcessMonitoring.Monitor).HasNotCollectedMetrics();
+        // Assert - the loop the start began has ended
+        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        await progress.WaitUntilAsync(ProcessMonitorProgressQueries.HasStopped);
     }
 }

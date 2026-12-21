@@ -235,10 +235,10 @@
 <h2>1. The big picture</h2>
 <p>
   <code>AddSystemMonitoring</code> decides once, through <code>PlatformDetection</code>, where to read (<code>SystemSource</code>). <code>SystemMonitor</code> is
-  a hosted service with a deferred start: it waits for <code>StartMonitoringAsync</code>, then runs its loop. Each turn,
+  the public slice class: <code>StartAsync</code> starts a recording (Infrastructure's <code>Recording&lt;T&gt;</code>), whose loop runs until the recording is stopped. Each turn,
   it reads the system, hands what it read to the pure <code>Sampler.Decide</code>, and carries out the actions it
   returns. The parsers that turn <code>/proc</code> text or PowerShell output into numbers are pure too. On the Windows
-  host, one PowerShell process (<code>PowerShellSession</code>) runs for as long as the monitoring and answers each
+  host, one PowerShell process (<code>PowerShellSession</code>) runs for as long as the recording and answers each
   read with one line, so a sample costs a query, not a process start.
 </p>
 <div class="panel">
@@ -250,13 +250,13 @@
   </defs>
   <rect class="box-shell" x="10" y="30" width="170" height="90" rx="8"></rect>
   <text x="95" y="56" text-anchor="middle">Orchestration</text>
-  <text x="95" y="78" text-anchor="middle" class="small">StartMonitoringAsync,</text>
+  <text x="95" y="78" text-anchor="middle" class="small">StartAsync, StopAsync,</text>
   <text x="95" y="92" text-anchor="middle" class="small">CpuCount, IsWsl2,</text>
-  <text x="95" y="106" text-anchor="middle" class="small">GetMetrics</text>
+  <text x="95" y="106" text-anchor="middle" class="small">the samples</text>
 
   <rect class="box-shell" x="230" y="10" width="480" height="300" rx="10"></rect>
-  <text x="470" y="34" text-anchor="middle" style="font-weight:700">SystemMonitor (BackgroundService)</text>
-  <text x="470" y="52" text-anchor="middle" class="small">private state: the request, the first-sample signal, the samples</text>
+  <text x="470" y="34" text-anchor="middle" style="font-weight:700">SystemMonitor and its Recording</text>
+  <text x="470" y="52" text-anchor="middle" class="small">the recording's loop: its own list of samples</text>
 
   <rect class="box-data" x="250" y="70" width="200" height="48" rx="6"></rect>
   <text x="350" y="92" text-anchor="middle">SystemSource</text>
@@ -326,7 +326,7 @@
 <p>
   The pure <code>Sampler.Decide(state, observation)</code> holds every decision. Each state implies the effect the shell
   performs: <code>Starting</code> reads at once (the CPU baseline), <code>Sampling</code> waits for the tick then reads.
-  When the host stops, the tick is cancelled and the loop stops: a read right after the last one would measure almost
+  When the recording stops, the tick is cancelled and the loop stops: a read right after the last one would measure almost
   no time, and the reports leave out the samples after the test anyway.
 </p>
 <div class="panel">
@@ -336,7 +336,7 @@
   <g class="state-sm" id="sm-stop"><rect class="box-bad" x="850" y="80" width="130" height="64" rx="10"></rect><text x="915" y="116" text-anchor="middle" style="font-weight:700">Stop</text></g>
   <path class="edge" d="M200,112 L298,112" marker-end="url(#arrow)"></path><text x="249" y="104" text-anchor="middle" class="small">Read</text>
   <path class="edge" d="M370,80 C370,30 430,30 430,78" marker-end="url(#arrow)"></path><text x="400" y="26" text-anchor="middle" class="small">Read: record a sample</text>
-  <path class="edge" d="M500,112 L848,112" marker-end="url(#arrow)"></path><text x="674" y="104" text-anchor="middle" class="small">Cancelled: the host stops</text>
+  <path class="edge" d="M500,112 L848,112" marker-end="url(#arrow)"></path><text x="674" y="104" text-anchor="middle" class="small">Cancelled: the recording stops</text>
   <path class="edge" d="M110,144 C110,205 915,205 915,146" marker-end="url(#arrow)"></path>
   <text x="500" y="214" text-anchor="middle" class="small">Unreadable (Failed), Cancelled (from Starting)</text>
 </svg>
@@ -349,9 +349,9 @@
 
 <div class="panel">
   <div class="controls">
-    <button id="lp-start" class="primary">▶ StartMonitoringAsync</button>
+    <button id="lp-start" class="primary">▶ StartAsync</button>
     <button id="lp-fail" disabled>The next read fails</button>
-    <button id="lp-stop" disabled>Stop the host</button>
+    <button id="lp-stop" disabled>recording.StopAsync()</button>
   </div>
   <div class="flow">
     <span class="node" id="lp-n-starting">Starting</span><span class="arrowtxt">→</span>
@@ -404,16 +404,16 @@
 <div class="panel">
 <table>
   <tr><th>Case of <code>SystemMonitorProgress</code></th><th>Data</th><th>When</th></tr>
-  <tr><td><code>MonitoringRequested</code></td><td></td><td>When <code>StartMonitoringAsync</code> accepts the request.</td></tr>
-  <tr><td><code>FirstSampleCollected</code></td><td>Count</td><td>Once, before the first <code>SampleCollected</code>; <code>StartMonitoringAsync</code> returns <code>Success</code>.</td></tr>
+  <tr><td><code>MonitoringRequested</code></td><td></td><td>When <code>StartAsync</code> is called.</td></tr>
+  <tr><td><code>FirstSampleCollected</code></td><td>Count</td><td>Once, before the first <code>SampleCollected</code>; <code>StartAsync</code> returns the recording.</td></tr>
   <tr><td><code>SampleCollected</code></td><td>Count</td><td>For every sample.</td></tr>
-  <tr><td><code>Failed</code></td><td>Reason</td><td>The system couldn't be read; monitoring stopped. Before the first sample, <code>StartMonitoringAsync</code> returns this reason as a failure.</td></tr>
+  <tr><td><code>Failed</code></td><td>Reason</td><td>The system couldn't be read; monitoring stopped. Before the first sample, <code>StartAsync</code> returns this reason as a failure.</td></tr>
   <tr><td><code>MonitoringStopped</code></td><td>Count</td><td>Always last, whatever the reason.</td></tr>
 </table>
 </div>
 <div class="note">
-  <strong>Failures are values.</strong> A read that fails doesn't throw out of the hosted service, which would make
-  .NET stop the whole host mid-run: monitoring stops by itself, reports <code>Failed</code>, and the caller gets the
+  <strong>Failures are values.</strong> A read that fails doesn't throw out of the loop, which would end the recording
+  with an error: monitoring stops by itself, reports <code>Failed</code>, and the caller gets the
   reason. A <code>/proc/stat</code> read that fails is a failure too, never a silent 0&nbsp;% CPU.
 </div>
 
@@ -545,8 +545,8 @@
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>SystemMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, runs the loop (read, <code>Sampler.Decide</code>, carry out), reads files and asks PowerShell, keeps the samples.</td></tr>
-  <tr><td><code>Reading/PowerShellSession.cs</code></td><td><span class="pill shell">shell</span></td><td>One PowerShell process for the whole monitoring: started on the first read, asked one line per sample, stopped with the loop; restarted after a failure.</td></tr>
+  <tr><td><code>SystemMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The public slice class: <code>StartAsync</code> starts a recording whose loop reads (files, or PowerShell), calls <code>Sampler.Decide</code> and carries out its actions, and returns its samples when stopped.</td></tr>
+  <tr><td><code>Reading/PowerShellSession.cs</code></td><td><span class="pill shell">shell</span></td><td>One PowerShell process for the whole recording: started on the first read, asked one line per sample, stopped with the loop; restarted after a failure.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSystemMonitoring()</code> and <code>AddSystemMonitoring(SamplingInterval)</code>: asks <code>PlatformDetection</code> where to read, registers <code>SystemMonitor</code> and the platform's <code>IMachineDetector</code>.</td></tr>
   <tr><td><code>Platform/PlatformDetection.cs</code>, <code>DetectedPlatform.cs</code></td><td><span class="pill shell">shell</span> <span class="pill data">data</span></td><td>Runs once at registration: detects the container and the WSL version, finds PowerShell (through Infrastructure's <code>CommandRunner</code>), chooses the source.</td></tr>
   <tr><td><code>Sampling/Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table. <code>ToMetrics</code>: a sample from a reading.</td></tr>
@@ -702,7 +702,7 @@
   function record() {
     const n = loop.samples.length + 1;
     loop.samples.push({ n, t: (Date.now() - loop.start) / 1000, cpu: (20 + Math.random() * 30).toFixed(2), mem: (45 + Math.random() * 4).toFixed(2) });
-    if (n === 1) { write(log, "ev", "report FirstSampleCollected(1)"); write(log, "pure", "act    SignalFirstSample → StartMonitoringAsync returns Success"); }
+    if (n === 1) { write(log, "ev", "report FirstSampleCollected(1)"); write(log, "pure", "act    SignalFirstSample → StartAsync returns the recording"); }
     write(log, "ev", `report SampleCollected(${n})`);
     samplesTable();
   }
@@ -722,7 +722,7 @@
         write(log, "bad", "tick, read → Unreadable(\"Couldn't read /proc/stat: …\")");
         write(log, "bad", "report Failed(reason)");
         finish("fail", loop.samples.length === 0
-          ? 'StartMonitoringAsync returns Failure("Couldn\'t read /proc/stat: …") <span class="hint">— Orchestration stops the run</span>'
+          ? 'StartAsync returns Failure("Couldn\'t read /proc/stat: …") <span class="hint">— Orchestration stops the run</span>'
           : `Stopped after ${loop.samples.length} samples <span class="hint">— Failed reported; the series ends here</span>`);
         return;
       }
@@ -731,7 +731,7 @@
     }, 500);
   });
   $("lp-fail").addEventListener("click", () => { if (loop) { loop.fail = true; write(log, "bad", "world  the next read will fail"); } });
-  $("lp-stop").addEventListener("click", () => { if (loop) { loop.stopping = true; write(log, "bad", "world  the host is stopping"); $("lp-fail").disabled = true; $("lp-stop").disabled = true; } });
+  $("lp-stop").addEventListener("click", () => { if (loop) { loop.stopping = true; write(log, "bad", "world  the recording is stopping"); $("lp-fail").disabled = true; $("lp-stop").disabled = true; } });
 
   // ---- Section 4: CPU ----
   function cpu() {

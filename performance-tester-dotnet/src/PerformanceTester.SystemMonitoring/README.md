@@ -12,23 +12,22 @@ Samples the whole system's CPU and memory usage while the event test runs: the m
 ## Usage
 
 ```csharp
-builder.Services.AddSystemMonitoring();        // or AddSystemMonitoring(samplingInterval), default 500 ms
-var host = builder.Build();
-await host.StartAsync();                      // SystemMonitor starts and waits for StartMonitoringAsync
+services.AddSystemMonitoring();               // or AddSystemMonitoring(samplingInterval), default 500 ms
 
-var monitor = host.Services.GetRequiredService<SystemMonitor>();
-var started = await monitor.StartMonitoringAsync(progress => { /* SystemMonitorProgress */ }, ct);
-// Result<Unit, string>: success once the first sample is collected; a failure, with the reason, when the
-// system couldn't be read
+var monitor = provider.GetRequiredService<SystemMonitor>();
+var started = await monitor.StartAsync(progress => { /* SystemMonitorProgress */ }, ct);
+// Result<Recording<IReadOnlyList<SystemMetrics>>, string>: the running recording once the first sample is
+// collected; a failure, with the reason, when the system couldn't be read
 
-await host.StopAsync();                       // stops sampling
-var metrics = monitor.GetMetrics();           // IReadOnlyCollection<SystemMetrics>, oldest first
+var recording = started.OrThrow();
+// ... the measured work ...
+var metrics = await recording.StopAsync();    // IReadOnlyList<SystemMetrics>, oldest first
 
-var detector = host.Services.GetRequiredService<IMachineDetector>();
+var detector = provider.GetRequiredService<IMachineDetector>();
 var machine = await detector.GetMachineAsync(); // Machine: always a description, detected once
 ```
 
-`monitor.CpuCount` and `monitor.IsWsl2` describe the machine for the report. A second call to `StartMonitoringAsync` is ignored; a call after the host stopped fails at once. The interval is a `SamplingInterval` (always positive): build one with `SamplingInterval.Parse(timeSpan)`, or use `SamplingInterval.Default`. `AddSystemMonitoring` throws `PlatformNotSupportedException` on anything but Linux or Windows.
+`monitor.CpuCount` and `monitor.IsWsl2` describe the machine for the report. Each `StartAsync` starts a new recording (`Recording<T>`, from `PerformanceTester.Infrastructure`); cancelling `ct` while waiting for the first sample stops it and throws `OperationCanceledException`. The interval is a `SamplingInterval` (always positive): build one with `SamplingInterval.Parse(timeSpan)`, or use `SamplingInterval.Default`. `AddSystemMonitoring` throws `PlatformNotSupportedException` on anything but Linux or Windows.
 
 ## Where the metrics come from
 
@@ -55,7 +54,7 @@ The detectors are shells: they read files and run commands (through Infrastructu
 
 ## Sampling
 
-The loop is a state machine. `Starting` reads the system at once, for the CPU baseline. `Sampling` waits for each tick, then reads and records a sample. When the host stops, the tick is cancelled and the loop stops: there is no final sample, because a read right after the last one measures almost no time, and the reports only use the samples inside the test. If the system can't be read (a file, a query, a timeout), monitoring stops. Before the first sample, the caller waiting in `StartMonitoringAsync` gets the reason as a failure, and Orchestration stops the run, which can't be measured without system metrics. After it, the series ends there and the progress reports `Failed`.
+The loop is a state machine. `Starting` reads the system at once, for the CPU baseline. `Sampling` waits for each tick, then reads and records a sample. When the recording stops, the tick is cancelled and the loop stops: there is no final sample, because a read right after the last one measures almost no time, and the reports only use the samples inside the test. If the system can't be read (a file, a query, a timeout), monitoring stops. Before the first sample, the caller waiting in `StartAsync` gets the reason as a failure, and Orchestration stops the run, which can't be measured without system metrics. After it, the series ends there and the progress reports `Failed`.
 
 ## Progress
 
@@ -65,7 +64,7 @@ The loop is a state machine. `Starting` reads the system at once, for the CPU ba
 
 | Path | Role |
 |---|---|
-| `SystemMonitor.cs` | Shell: the hosted service. Waits for the request, then runs the loop: observe what the state calls for (read `/proc`, or ask the PowerShell session), call `Sampler.Decide`, carry out the actions. |
+| `SystemMonitor.cs` | Shell: the public slice class. `StartAsync` starts a recording whose loop observes what the state calls for (read `/proc`, or ask the PowerShell session), calls `Sampler.Decide` and carries out the actions; it keeps its samples and returns them when the recording stops. |
 | `SystemMetrics.cs`, `SystemMonitorProgress.cs` | Public data: one sample, and the progress events. |
 | `IMachineDetector.cs`, `Machine.cs`, `MachineCpu.cs`, `MachineRam.cs`, `MachineDisk.cs` | The detector's interface and the machine it describes (public data). |
 | `ServiceCollectionExtensions.cs` | `AddSystemMonitoring()` and `AddSystemMonitoring(SamplingInterval)`: registers `DetectedPlatform` (from `PlatformDetection`, run on first resolve), `SystemMonitor` and the platform's `IMachineDetector`. |

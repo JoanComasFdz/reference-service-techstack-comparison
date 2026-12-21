@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.DockerMonitoring.Stats;
 using PerformanceTester.DockerMonitoring.ValueObjects;
@@ -17,8 +16,6 @@ internal sealed class ContainerMonitor
     private readonly DockerStatsClient _client;
     private readonly ILogger _logger;
     private static readonly Result<Unit, string> Sampled = new Result<Unit, string>.Success(Unit.Value);
-    private readonly TaskCompletionSource<Result<Unit, string>> _firstSample = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly ConcurrentQueue<DockerMetrics> _metrics = new();
 
     public ContainerMonitor(NonEmptyString containerName, DockerStatsClient client, ILogger logger)
     {
@@ -29,15 +26,6 @@ internal sealed class ContainerMonitor
 
     /// <summary>The container this monitor watches.</summary>
     public NonEmptyString ContainerName => _containerName;
-
-    /// <summary>
-    /// Succeeds with the first sample; fails when monitoring ends without one (the container wasn't found, or the
-    /// stream gave up).
-    /// </summary>
-    public Task<Result<Unit, string>> FirstSample => _firstSample.Task;
-
-    /// <summary>The samples collected so far, oldest first.</summary>
-    public IReadOnlyCollection<DockerMetrics> GetMetrics() => _metrics.ToArray();
 
     /// <summary>
     /// Resolves the container and reads one snapshot, so the slow first Docker API call (about 2–3 s) happens
@@ -54,61 +42,62 @@ internal sealed class ContainerMonitor
     }
 
     /// <summary>
-    /// Monitors the container until the host stops or monitoring gives up, reporting to
-    /// <paramref name="reportProgress"/>.
+    /// Monitors the container until <paramref name="stopping"/> is cancelled or monitoring gives up, reporting to
+    /// <paramref name="reportProgress"/>. <paramref name="firstSample"/> succeeds with the first sample, and fails
+    /// when monitoring ends without one (the container wasn't found, or the stream gave up).
     /// </summary>
-    public async Task MonitorAsync(Action<DockerMonitorProgress> reportProgress, CancellationToken stoppingToken)
+    /// <returns>The samples, oldest first.</returns>
+    public async Task<IReadOnlyList<DockerMetrics>> MonitorAsync(
+        Action<DockerMonitorProgress> reportProgress,
+        TaskCompletionSource<Result<Unit, string>> firstSample,
+        CancellationToken stopping)
     {
+        var samples = new List<DockerMetrics>();
         try
         {
             var starting = new ConnectionState.Starting();
             MonitorStep step = new MonitorStep.KeepMonitoring(starting, []);
             while (step is MonitorStep.KeepMonitoring keepMonitoring)
             {
-                step = await StepAsync(keepMonitoring.State, stoppingToken);
+                step = await StepAsync(keepMonitoring.State, stopping);
                 var actions = step.Match(keep => keep.Actions, stop => stop.Actions);
-                CarryOut(actions, reportProgress);
+                CarryOut(actions, reportProgress, firstSample, samples);
             }
-        }
-        catch (Exception ex)
-        {
-            // Unexpected: fail the caller waiting in StartMonitoringAsync instead of leaving it waiting.
-            _logger.LogError(ex, "Docker monitor failed for container {ContainerName}", _containerName);
-            _firstSample.TrySetException(ex);
-            throw;
         }
         finally
         {
             var stoppedEarly = new Result<Unit, string>.Failure(
                 $"Docker monitoring of container {_containerName.Value} stopped before collecting a sample");
-            _firstSample.TrySetResult(stoppedEarly);
+            firstSample.TrySetResult(stoppedEarly);
             _logger.LogInformation(
                 "Docker monitor completed for container {ContainerName}: {Count} samples",
                 _containerName,
-                _metrics.Count);
+                samples.Count);
         }
+
+        return samples;
     }
 
     /// <summary>
     /// One turn: the effect the state implies (gather), then the decision. The loop carries out the actions.
     /// </summary>
-    private Task<MonitorStep> StepAsync(ConnectionState state, CancellationToken stoppingToken) =>
+    private Task<MonitorStep> StepAsync(ConnectionState state, CancellationToken stopping) =>
         state.Match(
-            starting => StepFromStartingAsync(starting, stoppingToken),
-            connecting => StepFromConnectingAsync(connecting, stoppingToken),
+            starting => StepFromStartingAsync(starting, stopping),
+            connecting => StepFromConnectingAsync(connecting, stopping),
             streaming => StepFromStreamingAsync(streaming),
-            reconnecting => StepFromReconnectingAsync(reconnecting, stoppingToken));
+            reconnecting => StepFromReconnectingAsync(reconnecting, stopping));
 
-    private async Task<MonitorStep> StepFromStartingAsync(ConnectionState.Starting state, CancellationToken stoppingToken)
+    private async Task<MonitorStep> StepFromStartingAsync(ConnectionState.Starting state, CancellationToken stopping)
     {
-        var resolution = await ResolveAsync(stoppingToken);
+        var resolution = await ResolveAsync(stopping);
         return ConnectionDecider.Decide(state, resolution, _containerName);
     }
 
-    private async Task<MonitorStep> StepFromConnectingAsync(ConnectionState.Connecting state, CancellationToken stoppingToken)
+    private async Task<MonitorStep> StepFromConnectingAsync(ConnectionState.Connecting state, CancellationToken stopping)
     {
-        var metrics = _client.StreamMetricsAsync(state.ContainerId, _containerName, stoppingToken);
-        var stream = metrics.GetAsyncEnumerator(stoppingToken);
+        var metrics = _client.StreamMetricsAsync(state.ContainerId, _containerName, stopping);
+        var stream = metrics.GetAsyncEnumerator(stopping);
         var first = await ReadNextAsync(stream);
         return ConnectionDecider.Decide(state, stream, first, _containerName);
     }
@@ -119,24 +108,28 @@ internal sealed class ContainerMonitor
         return ConnectionDecider.Decide(state, read, _containerName);
     }
 
-    private async Task<MonitorStep> StepFromReconnectingAsync(ConnectionState.Reconnecting state, CancellationToken stoppingToken)
+    private async Task<MonitorStep> StepFromReconnectingAsync(ConnectionState.Reconnecting state, CancellationToken stopping)
     {
-        var waiting = Task.Delay(state.Backoff, stoppingToken);
+        var waiting = Task.Delay(state.Backoff, stopping);
         await waiting.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
         // A cancelled wait leaves the token cancelled, so resolving gives Resolution.Cancelled.
-        var resolution = await ResolveAsync(stoppingToken);
+        var resolution = await ResolveAsync(stopping);
         return ConnectionDecider.Decide(state, resolution, _containerName);
     }
 
-    private void CarryOut(IReadOnlyList<MonitorAction> actions, Action<DockerMonitorProgress> reportProgress)
+    private void CarryOut(
+        IReadOnlyList<MonitorAction> actions,
+        Action<DockerMonitorProgress> reportProgress,
+        TaskCompletionSource<Result<Unit, string>> firstSample,
+        List<DockerMetrics> samples)
     {
         foreach (var action in actions)
         {
             action.Match(
-                recordSample => _metrics.Enqueue(recordSample.Metrics),
+                recordSample => samples.Add(recordSample.Metrics),
                 report => reportProgress(report.Progress),
-                signalFirstSample => _firstSample.TrySetResult(Sampled),
+                signalFirstSample => firstSample.TrySetResult(Sampled),
                 logResolveFailed => _logger.LogWarning(
                     "Failed to resolve container {ContainerName}: {Error}",
                     _containerName,
@@ -183,9 +176,9 @@ internal sealed class ContainerMonitor
     /// <summary>
     /// Resolves the container. Cancellation is a value here, not an exception.
     /// </summary>
-    private async Task<Resolution> ResolveAsync(CancellationToken stoppingToken)
+    private async Task<Resolution> ResolveAsync(CancellationToken stopping)
     {
-        var resolving = _client.GetContainerIdAsync(_containerName, stoppingToken);
+        var resolving = _client.GetContainerIdAsync(_containerName, stopping);
         await ((Task)resolving).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (resolving.IsCanceled)
         {

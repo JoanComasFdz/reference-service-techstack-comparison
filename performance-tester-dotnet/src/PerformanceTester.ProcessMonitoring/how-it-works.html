@@ -146,7 +146,7 @@
 <h2>1. The big picture</h2>
 <p>
   The slice follows the <em>functional core, imperative shell</em> idea. <code>ProcessMonitor</code> is the shell:
-  it is a hosted service, it talks to the operating system, keeps the collected samples and reports progress.
+  <code>StartAsync</code> starts a recording whose loop talks to the operating system, keeps the samples and reports progress; stopping the recording returns the samples.
   Every decision is a pure static function that the shell calls with values: what to do after each observation
   (<code>Sampler</code>), the CPU percentage (<code>CpuUsage</code>) and the service name (<code>ServiceName</code>).
 </p>
@@ -161,12 +161,12 @@
 
   <rect class="box-shell" x="20" y="20" width="200" height="70" rx="8"></rect>
   <text x="120" y="45" text-anchor="middle">Orchestration</text>
-  <text x="120" y="66" text-anchor="middle" class="small">StartMonitoringAsync,</text>
-  <text x="120" y="80" text-anchor="middle" class="small">GetMetrics</text>
+  <text x="120" y="66" text-anchor="middle" class="small">StartAsync(pid),</text>
+  <text x="120" y="80" text-anchor="middle" class="small">recording.StopAsync()</text>
 
   <rect class="box-shell" x="300" y="20" width="380" height="260" rx="10"></rect>
-  <text x="490" y="44" text-anchor="middle" style="font-weight:700">ProcessMonitor (BackgroundService)</text>
-  <text x="490" y="62" text-anchor="middle" class="small">private state: request, first-sample signal, queue of samples</text>
+  <text x="490" y="44" text-anchor="middle" style="font-weight:700">ProcessMonitor and its Recording</text>
+  <text x="490" y="62" text-anchor="middle" class="small">the recording's loop: its own list of samples</text>
 
   <rect class="box-pure" x="320" y="85" width="160" height="48" rx="6"></rect>
   <text x="400" y="114" text-anchor="middle">ServiceName</text>
@@ -177,7 +177,7 @@
   <path class="edge" d="M580,133 L580,148" marker-end="url(#arrow)"></path>
 
   <rect class="box-data" x="320" y="215" width="160" height="48" rx="6"></rect>
-  <text x="400" y="244" text-anchor="middle">ProcessMetrics queue</text>
+  <text x="400" y="244" text-anchor="middle">ProcessMetrics list</text>
   <rect class="box-data" x="500" y="215" width="160" height="48" rx="6"></rect>
   <text x="580" y="237" text-anchor="middle">ProcessMonitor-</text>
   <text x="580" y="253" text-anchor="middle">Progress events</text>
@@ -205,26 +205,27 @@
 <!-- ============================================================ -->
 <h2>2. Lifecycle</h2>
 <p>
-  The host starts <code>ProcessMonitor</code> before anyone knows which process to watch. Orchestration discovers
-  the PID first and then calls <code>StartMonitoringAsync</code>. The outer lifecycle only moves forward: wait for
-  the request, open the process, sample, stop. Waiting and opening run once each, as plain code. Sampling is a loop
+  Nothing runs until Orchestration, which discovered the PID, calls <code>StartAsync(pid)</code> at the start of
+  the event test. That starts one recording (Infrastructure's <code>Recording&lt;T&gt;</code>), and it stops when
+  Orchestration calls <code>StopAsync()</code> after the write API test. The outer lifecycle only moves forward:
+  open the process, sample, stop. Opening runs once, as plain code. Sampling is a loop
   that repeats and waits for the timer, so it is a state machine of its own (section 3).
 </p>
 
 <div class="panel">
   <div class="controls">
-    <button id="lc-start" class="primary">StartMonitoringAsync(pid)</button>
+    <button id="lc-start" class="primary">StartAsync(pid)</button>
     <button id="lc-notfound">…with a PID that doesn't exist</button>
     <button id="lc-exit" disabled>Process exits</button>
-    <button id="lc-stop" disabled>Host stops</button>
+    <button id="lc-stop" disabled>recording.StopAsync()</button>
     <button id="lc-reset">Reset</button>
-    <span class="hint" id="lc-hint">The host has started. ExecuteAsync is waiting for a request.</span>
+    <span class="hint" id="lc-hint">No recording yet: nothing samples until StartAsync(pid).</span>
   </div>
 <svg viewBox="0 0 1000 250" role="img" aria-label="Lifecycle states">
   <g class="state" id="s-waiting">
     <rect class="box-shell" x="20" y="90" width="180" height="70" rx="10"></rect>
-    <text x="110" y="120" text-anchor="middle" style="font-weight:700">Waiting</text>
-    <text x="110" y="140" text-anchor="middle" class="small">for StartMonitoringAsync</text>
+    <text x="110" y="120" text-anchor="middle" style="font-weight:700">No recording</text>
+    <text x="110" y="140" text-anchor="middle" class="small">until StartAsync(pid)</text>
   </g>
   <g class="state" id="s-opening">
     <rect class="box-shell" x="270" y="90" width="170" height="70" rx="10"></rect>
@@ -243,33 +244,31 @@
   </g>
 
   <path class="edge" id="t-start" d="M200,125 L268,125" marker-end="url(#arrow)"></path>
-  <text x="234" y="115" text-anchor="middle" class="small">request</text>
+  <text x="234" y="115" text-anchor="middle" class="small">start</text>
   <path class="edge" id="t-open" d="M440,125 L508,125" marker-end="url(#arrow)"></path>
   <text x="474" y="115" text-anchor="middle" class="small">found</text>
   <path class="edge" id="t-tick" d="M570,90 C570,52 630,52 630,88" marker-end="url(#arrow)"></path>
   <text x="600" y="47" text-anchor="middle" class="small">tick</text>
   <path class="edge" id="t-end" d="M690,125 L788,125" marker-end="url(#arrow)"></path>
-  <text x="739" y="115" text-anchor="middle" class="small">exited / host stops</text>
+  <text x="739" y="115" text-anchor="middle" class="small">exited / stopped</text>
   <path class="edge" id="t-notfound" d="M355,160 C355,225 885,225 885,162" marker-end="url(#arrow)"></path>
   <text x="620" y="218" text-anchor="middle" class="small">not found</text>
-  <path class="edge" id="t-early" d="M110,90 C110,0 885,0 885,88" marker-end="url(#arrow)"></path>
-  <text x="380" y="14" class="small">host stops before any request (nothing reported)</text>
 </svg>
   <p class="hint" id="lc-detail"></p>
 </div>
 
 <p>
-  <code>StartMonitoringAsync</code> does not return straight away: it waits on a signal that the first sample
-  releases, and returns a success. If monitoring ends without any sample (process not found, or it exited first), the
-  signal is released with a failure when monitoring stops, so the caller never waits forever and learns that nothing
-  was measured. A second call is ignored with a warning.
+  <code>StartAsync</code> does not return straight away: it waits until the loop signals its first sample, and
+  returns the running recording. If the loop ends without any sample (process not found, or it exited first), it
+  returns a failure, so the caller never waits forever and learns that nothing was measured. Each call starts a new
+  recording with its own samples, so there is no second start to guard against.
 </p>
 
 <div class="note">
-  <strong>Cancellation is a value.</strong> When the host stops, .NET cancels by throwing
-  <code>OperationCanceledException</code>. The two waits in the shell (for the request, and for the next tick)
-  absorb that once, where they call the framework, and return a value instead: <code>None</code> for the request,
-  an <code>Observation.Cancelled</code> for the tick. The rest of the code never sees the exception.
+  <strong>Cancellation is a value.</strong> Stopping the recording cancels its token, and .NET cancels by throwing
+  <code>OperationCanceledException</code>. The wait for the next tick absorbs that once, where it calls the
+  framework, and returns an <code>Observation.Cancelled</code> instead: the loop never sees the exception, ends, and
+  returns its samples to <code>StopAsync</code>.
 </div>
 
 <!-- ============================================================ -->
@@ -364,7 +363,7 @@
     <button id="sim-unreadable">Next read fails</button>
     <button id="sim-load">Add CPU load</button>
     <button id="sim-kill">Kill the process</button>
-    <button id="sim-cancel">Stop the host</button>
+    <button id="sim-cancel">Stop the recording</button>
     <button id="sim-reset">Reset</button>
   </div>
   <div class="grid2">
@@ -413,7 +412,7 @@
     <div>
       <h3 style="margin-top:0">What happened</h3>
       <div class="log" id="sim-log"></div>
-      <h3>Collected samples <span class="hint">(what <code>GetMetrics()</code> returns)</span></h3>
+      <h3>Collected samples <span class="hint">(what <code>StopAsync()</code> returns)</span></h3>
       <div class="queue" id="sim-queue"></div>
     </div>
   </div>
@@ -423,8 +422,8 @@
   Why a union for the observation? <code>Process.HasExited</code> and the counters throw when the process is gone.
   <code>Observe</code> catches the two exceptions the operating system uses for that, once:
   <code>InvalidOperationException</code> (exited) and <code>Win32Exception</code> (unreadable, for example access
-  denied). Any other exception is a bug: it is not caught, the caller of <code>StartMonitoringAsync</code> is failed
-  with it, and it propagates. Everything after <code>Observe</code> is ordinary pattern matching.
+  denied). Any other exception is a bug: it is not caught, it ends the loop, and <code>StartAsync</code> or <code>StopAsync</code>
+  throws it. Everything after <code>Observe</code> is ordinary pattern matching.
 </div>
 
 <!-- ============================================================ -->
@@ -466,13 +465,13 @@
 <!-- ============================================================ -->
 <h2>7. Progress events in order</h2>
 <p>
-  The caller of <code>StartMonitoringAsync</code> passes an <code>Action&lt;ProcessMonitorProgress&gt;</code>.
+  The caller of <code>StartAsync</code> passes an <code>Action&lt;ProcessMonitorProgress&gt;</code>.
   <code>ProcessMonitorProgress</code> is a Dunet union, so each case carries only its own data:
 </p>
 <div class="panel">
 <table>
   <tr><th>Case</th><th>Data</th><th>When</th></tr>
-  <tr><td><code>MonitoringRequested</code></td><td>ProcessId</td><td>As soon as StartMonitoringAsync accepts the request.</td></tr>
+  <tr><td><code>MonitoringRequested</code></td><td>ProcessId</td><td>As soon as StartAsync is called.</td></tr>
   <tr><td><code>FirstSampleCollected</code></td><td>ProcessId, SampleCount</td><td>Once, right before the first SampleCollected.</td></tr>
   <tr><td><code>SampleCollected</code></td><td>ProcessId, SampleCount</td><td>For every sample, the first one included.</td></tr>
   <tr><td><code>ProcessNotFound</code></td><td>ProcessId</td><td>No process has that PID; nothing is sampled.</td></tr>
@@ -487,7 +486,7 @@
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>ProcessMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, opens the process, runs the loop (observe, call <code>Sampler.Decide</code>, carry out the actions), keeps the samples.</td></tr>
+  <tr><td><code>ProcessMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The public slice class: <code>StartAsync</code> starts a recording whose loop opens the process, runs (observe, call <code>Sampler.Decide</code>, carry out the actions) and returns its samples when stopped.</td></tr>
   <tr><td><code>Sampling/Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table of the loop. <code>ToProcessMetrics</code>: builds a rounded sample.</td></tr>
   <tr><td><code>Sampling/CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings.</td></tr>
   <tr><td><code>ValueObjects/ServiceName.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>A non-empty service name on one line (control characters become spaces), and the pure <code>FromCommandLine</code> that picks it from the command line.</td></tr>
@@ -498,8 +497,8 @@
   <tr><td><code>Sampling/SamplerAction.cs</code></td><td><span class="pill data">data</span></td><td>Union of the effects the shell carries out: RecordSample, Report, SignalFirstSample, LogProcessExited, LogReadFailed.</td></tr>
   <tr><td><code>ProcessMonitorProgress.cs</code></td><td><span class="pill data">data</span></td><td>Union of the progress events in section 7.</td></tr>
   <tr><td><code>ProcessMetrics.cs</code></td><td><span class="pill data">data</span></td><td>Record: one sample, as consumers receive it.</td></tr>
-  <tr><td><code>Sampling/CpuSample.cs</code>, <code>Sampling/SamplingTarget.cs</code>, <code>Sampling/MonitoringRequest.cs</code></td><td><span class="pill data">data</span></td><td>Records: one CPU reading, the facts that stay fixed for a session, the request handed to the loop.</td></tr>
-  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddProcessMonitoring()</code>: registers the monitor as a singleton and hosted service.</td></tr>
+  <tr><td><code>Sampling/CpuSample.cs</code>, <code>Sampling/SamplingTarget.cs</code></td><td><span class="pill data">data</span></td><td>Records: one CPU reading, and the facts that stay fixed for a recording.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddProcessMonitoring()</code>: registers the monitor as a singleton.</td></tr>
 </table>
 </div>
 <p class="hint">The pure functions have unit tests in <code>PerformanceTester.ProcessMonitoring.Tests</code>; the shell is covered by
@@ -517,7 +516,7 @@ the integration tests, which monitor the test process itself.</p>
 
   // ---------- 2. Lifecycle ----------
   const states = ["s-waiting", "s-opening", "s-sampling", "s-stopped"];
-  const edges = ["t-start", "t-open", "t-tick", "t-end", "t-notfound", "t-early"];
+  const edges = ["t-start", "t-open", "t-tick", "t-end", "t-notfound"];
   let lcTimer = null;
   let lcState = "s-waiting";
 
@@ -536,26 +535,26 @@ the integration tests, which monitor the test process itself.</p>
     $("lc-start").disabled = state !== "s-waiting";
     $("lc-notfound").disabled = state !== "s-waiting";
     $("lc-exit").disabled = state !== "s-sampling";
-    $("lc-stop").disabled = state === "s-stopped";
+    $("lc-stop").disabled = state === "s-stopped" || state === "s-waiting";
   }
 
   function lcReset() {
     clearInterval(lcTimer);
-    lcShow("s-waiting", [], "The host has started. ExecuteAsync is waiting for a request.",
-      "StartMonitoringAsync has not been called yet: there is no PID to watch.");
+    lcShow("s-waiting", [], "No recording yet: nothing samples until StartAsync(pid).",
+      "Orchestration calls StartAsync at the start of the event test, with the PID Setup found.");
   }
 
   async function lcStart(found) {
-    lcShow("s-opening", ["t-start"], "Request received: reported MonitoringRequested.",
+    lcShow("s-opening", ["t-start"], "StartAsync(pid): reported MonitoringRequested, and the recording's loop starts.",
       "Process.GetProcessById(pid) runs here. Its ArgumentException becomes Option.None, once, where the API is called.");
     await sleep(1100);
     if (!found) {
       lcShow("s-stopped", ["t-notfound"], "Process not found: ProcessNotFound, then MonitoringStopped (0 samples).",
-        "The first-sample signal is released with a failure when monitoring ends, so StartMonitoringAsync returns a Failure.");
+        "The loop ended without a first sample, so StartAsync returns a Failure.");
       return;
     }
     let n = 0;
-    lcShow("s-sampling", ["t-open"], "Sampling. StartMonitoringAsync returns after sample 1.",
+    lcShow("s-sampling", ["t-open"], "Sampling. StartAsync returns the recording after sample 1.",
       "The sampler starts in Starting: it reads the baseline right away.");
     lcTimer = setInterval(() => {
       n++;
@@ -570,17 +569,12 @@ the integration tests, which monitor the test process itself.</p>
   $("lc-exit").onclick = () => {
     clearInterval(lcTimer);
     lcShow("s-stopped", ["t-end"], "Process exited: ProcessExited, then MonitoringStopped.",
-      "Observe returned Exited; Decide returned StopSampling. Samples stay available through GetMetrics().");
+      "Observe returned Exited; Decide returned StopSampling. The recording keeps its samples for StopAsync().");
   };
   $("lc-stop").onclick = () => {
     clearInterval(lcTimer);
-    if (lcState === "s-waiting") {
-      lcShow("s-stopped", ["t-early"], "Host stopped before any request: nothing to report.",
-        "WaitForRequestAsync returns None (cancellation as a value), and ExecuteAsync logs and returns.");
-    } else {
-      lcShow("s-stopped", ["t-end"], "Host stopped: the tick wait returns Cancelled, Decide stops, then MonitoringStopped.",
-        "No OperationCanceledException reaches the loop: the wait turned it into an Observation.");
-    }
+    lcShow("s-stopped", ["t-end"], "Stopped: the tick wait returns Cancelled, Decide stops, then MonitoringStopped; StopAsync returns the samples.",
+      "No OperationCanceledException reaches the loop: the wait turned it into an Observation.");
   };
   $("lc-reset").onclick = lcReset;
   lcReset();
@@ -773,7 +767,7 @@ the integration tests, which monitor the test process itself.</p>
     highlight(["n-act", "e-act"]); await moveToken("e-act");
     for (const a of r.actions) {
       log("  act: " + a, a.startsWith("Log") ? "bad" : a.startsWith("Report") || a.startsWith("Signal") ? "ev" : "");
-      if (a === "SignalFirstSample") log("        ← StartMonitoringAsync returns", "muted");
+      if (a === "SignalFirstSample") log("        ← StartAsync returns the recording", "muted");
     }
     if (r.sample) {
       const card = document.createElement("div");
@@ -791,7 +785,7 @@ the integration tests, which monitor the test process itself.</p>
       return;
     }
     const count = before.kind === "Sampling" ? before.count : 0;
-    log("loop ends; finally: " + `MonitoringStopped(count: ${count})`, "ev");
+    log("loop ends: " + `MonitoringStopped(count: ${count})` + ", samples returned", "ev");
     sim.done = true; sim.busy = false;
     if (sim.timer) clearInterval(sim.timer);
     sim.timer = null;
@@ -807,7 +801,7 @@ the integration tests, which monitor the test process itself.</p>
   $("sim-unreadable").onclick = () => { sim.failNext = true; log("(the next read will fail with Win32Exception)", "muted"); };
   $("sim-load").onclick = () => { sim.load = Math.min(sim.load + 0.6, 3.5); log(`(service now uses about ${Math.round(sim.load * 100)}% CPU)`, "muted"); };
   $("sim-kill").onclick = () => { sim.alive = false; log("(process killed; the next read sees it)", "muted"); };
-  $("sim-cancel").onclick = () => { sim.cancelNext = true; log("(host stopping; the next tick wait returns Cancelled)", "muted"); };
+  $("sim-cancel").onclick = () => { sim.cancelNext = true; log("(recording stopping; the next tick wait returns Cancelled)", "muted"); };
   $("sim-reset").onclick = simReset;
   simReset();
 

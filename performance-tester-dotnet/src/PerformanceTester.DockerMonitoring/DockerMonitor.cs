@@ -1,9 +1,7 @@
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.DockerMonitoring.Monitoring;
 using PerformanceTester.Functional;
-using PerformanceTester.Infrastructure.Hosting;
-using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.Infrastructure.Recordings;
 
 namespace PerformanceTester.DockerMonitoring;
 
@@ -11,15 +9,13 @@ namespace PerformanceTester.DockerMonitoring;
 /// Collects the CPU and memory usage of the RabbitMQ and PostgreSQL containers, from the stats Docker pushes.
 /// </summary>
 /// <remarks>
-/// The host starts this service; it waits until <see cref="StartMonitoringAsync"/> is called, then monitors every
-/// container until the host stops. A dropped stream is reconnected with backoff. Read the samples with
-/// <see cref="GetMetrics"/> once the host has stopped.
+/// <see cref="StartAsync"/> starts a recording of every container; stopping it returns their samples. A dropped stream
+/// is reconnected with backoff.
 /// </remarks>
-public sealed class DockerMonitor : BackgroundService
+public sealed class DockerMonitor
 {
     private readonly IReadOnlyList<ContainerMonitor> _containers;
     private readonly ILogger<DockerMonitor> _logger;
-    private readonly DeferredStart<Action<DockerMonitorProgress>> _start = new();
 
     internal DockerMonitor(IReadOnlyList<ContainerMonitor> containers, ILogger<DockerMonitor> logger)
     {
@@ -38,46 +34,31 @@ public sealed class DockerMonitor : BackgroundService
     }
 
     /// <summary>
-    /// Starts monitoring every container and waits until each has its first sample. Fails when a container's
-    /// monitoring ends without one (the container wasn't found, or its stream gave up), naming every such container, and
-    /// when the host stopped before this call. A second call is ignored and succeeds.
+    /// Starts recording every container and waits until each has its first sample. Stop the recording to get the
+    /// samples of every container, each container's oldest first (<see cref="DockerMetrics.ContainerName"/> tells them
+    /// apart).
     /// </summary>
     /// <param name="reportProgress">Receives what happens while monitoring, for every container.</param>
-    /// <param name="cancellationToken">Stops waiting for the first samples; monitoring goes on.</param>
-    public async Task<Result<Unit, string>> StartMonitoringAsync(
+    /// <param name="cancellationToken">Stops waiting for the first samples, and the recording with it.</param>
+    /// <returns>
+    /// The running recording; or a failure when a container's monitoring ends without a sample (the container wasn't
+    /// found, or its stream gave up), naming every such container.
+    /// </returns>
+    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    public async Task<Result<Recording<IReadOnlyList<DockerMetrics>>, string>> StartAsync(
         Action<DockerMonitorProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
-        var outcome = _start.Request(reportProgress, () => ReportRequested(reportProgress));
-        if (outcome == DeferredStartOutcome.AlreadyRequested)
-        {
-            _logger.LogWarning("StartMonitoringAsync called again, Docker monitoring is already active");
-            return new Result<Unit, string>.Success(Unit.Value);
-        }
-
-        if (outcome == DeferredStartOutcome.HostStopped)
-        {
-            _logger.LogError("StartMonitoringAsync called after the host stopped, the containers are not monitored");
-            return new Result<Unit, string>.Failure("Docker monitoring was requested after the host stopped");
-        }
-
+        ReportRequested(reportProgress);
         _logger.LogInformation("Docker monitoring requested, waiting for the first sample of each container...");
-
-        var firstSamples = _containers.Select(container => container.FirstSample);
-        var started = await Task.WhenAll(firstSamples).WaitAsync(cancellationToken);
-        var errors = started
-            .Select(result => result.Match(success => string.Empty, failure => failure.Error))
-            .Where(error => error.Length > 0)
-            .ToList();
-        if (errors.Count > 0)
-        {
-            var error = string.Join("; ", errors);
-            _logger.LogError("Docker monitoring failed: {Error}", error);
-            return new Result<Unit, string>.Failure(error);
-        }
-
-        _logger.LogInformation("First Docker samples collected");
-        return new Result<Unit, string>.Success(Unit.Value);
+        var started = await Recording<IReadOnlyList<DockerMetrics>>.StartAsync(
+            "Docker monitoring",
+            (signal, stopping) => MonitorAllAsync(reportProgress, signal, stopping),
+            cancellationToken);
+        started.Match(
+            success => _logger.LogInformation("First Docker samples collected"),
+            failure => _logger.LogError("Docker monitoring failed: {Error}", failure.Error));
+        return started;
     }
 
     private void ReportRequested(Action<DockerMonitorProgress> reportProgress)
@@ -89,37 +70,46 @@ public sealed class DockerMonitor : BackgroundService
         }
     }
 
+    /// <summary>Monitors every container at once, until <paramref name="stopping"/> is cancelled.</summary>
+    private async Task<IReadOnlyList<DockerMetrics>> MonitorAllAsync(
+        Action<DockerMonitorProgress> reportProgress,
+        Action<Result<Unit, string>> signalFirstSample,
+        CancellationToken stopping)
+    {
+        var firstSamples = _containers.Select(_ => new TaskCompletionSource<Result<Unit, string>>(TaskCreationOptions.RunContinuationsAsynchronously)).ToList();
+        var monitoring = _containers.Select((container, index) => container.MonitorAsync(reportProgress, firstSamples[index], stopping)).ToList();
+        var signalled = SignalWhenAllSampledAsync(firstSamples, signalFirstSample);
+        var samples = await Task.WhenAll(monitoring);
+        await signalled;
+        return samples.SelectMany(container => container).ToList();
+    }
+
     /// <summary>
-    /// Returns the samples collected so far for <paramref name="containerName"/>, oldest first.
+    /// Waits for every container's first sample, then signals success, or a failure naming every container that
+    /// stopped without one.
     /// </summary>
-    /// <exception cref="InvalidOperationException">When the container isn't monitored.</exception>
-    public IReadOnlyCollection<DockerMetrics> GetMetrics(NonEmptyString containerName)
+    private static async Task SignalWhenAllSampledAsync(
+        IReadOnlyList<TaskCompletionSource<Result<Unit, string>>> firstSamples,
+        Action<Result<Unit, string>> signalFirstSample)
     {
-        var container = _containers.Single(candidate => candidate.ContainerName.Value == containerName.Value);
-        return container.GetMetrics();
+        var waiting = firstSamples.Select(firstSample => firstSample.Task);
+        var started = await Task.WhenAll(waiting);
+        var errors = started
+            .Select(result => result.Match(success => string.Empty, failure => failure.Error))
+            .Where(error => error.Length > 0)
+            .ToList();
+        var all = AllSampled(errors);
+        signalFirstSample(all);
     }
 
-    /// <inheritdoc/>
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    private static Result<Unit, string> AllSampled(IReadOnlyList<string> errors)
     {
-        _logger.LogInformation("DockerMonitor started, waiting for StartMonitoringAsync()...");
+        if (errors.Count == 0)
+        {
+            return new Result<Unit, string>.Success(Unit.Value);
+        }
 
-        var request = await _start.WaitAsync(stoppingToken);
-        await request.Match(
-            some => MonitorAllAsync(some.Value, stoppingToken),
-            none => LogStoppedBeforeRequest());
+        var error = string.Join("; ", errors);
+        return new Result<Unit, string>.Failure(error);
     }
-
-    private Task MonitorAllAsync(Action<DockerMonitorProgress> reportProgress, CancellationToken stoppingToken)
-    {
-        var monitoring = _containers.Select(container => container.MonitorAsync(reportProgress, stoppingToken));
-        return Task.WhenAll(monitoring);
-    }
-
-    private Task LogStoppedBeforeRequest()
-    {
-        _logger.LogInformation("DockerMonitor stopped before StartMonitoringAsync() was called");
-        return Task.CompletedTask;
-    }
-
 }

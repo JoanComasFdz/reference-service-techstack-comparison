@@ -13,10 +13,10 @@ public static class SystemMonitoringAssertions
     /// <summary>
     /// Asserts that system metrics were collected.
     /// </summary>
-    public static AssertingThat<SystemMonitor> HasCollectedMetrics(
-        this AssertingThat<SystemMonitor> assertingThat)
+    public static AssertingThat<SystemMonitoringFacade> HasCollectedMetrics(
+        this AssertingThat<SystemMonitoringFacade> assertingThat)
     {
-        var metrics = assertingThat.InstanceToAssert.GetMetrics();
+        var metrics = assertingThat.InstanceToAssert.Samples;
         Assert.NotNull(metrics);
         Assert.NotEmpty(metrics);
         return assertingThat;
@@ -25,11 +25,11 @@ public static class SystemMonitoringAssertions
     /// <summary>
     /// Asserts that at least the specified number of metrics were collected.
     /// </summary>
-    public static AssertingThat<SystemMonitor> HasAtLeastMetrics(
-        this AssertingThat<SystemMonitor> assertingThat,
+    public static AssertingThat<SystemMonitoringFacade> HasAtLeastMetrics(
+        this AssertingThat<SystemMonitoringFacade> assertingThat,
         int minimumCount)
     {
-        var metrics = assertingThat.InstanceToAssert.GetMetrics();
+        var metrics = assertingThat.InstanceToAssert.Samples;
         Assert.True(
             metrics.Count >= minimumCount,
             $"Expected at least {minimumCount} metrics, but found {metrics.Count}");
@@ -39,10 +39,10 @@ public static class SystemMonitoringAssertions
     /// <summary>
     /// Asserts that all metrics have valid data (non-negative values, valid memory).
     /// </summary>
-    public static AssertingThat<SystemMonitor> HasValidMetrics(
-        this AssertingThat<SystemMonitor> assertingThat)
+    public static AssertingThat<SystemMonitoringFacade> HasValidMetrics(
+        this AssertingThat<SystemMonitoringFacade> assertingThat)
     {
-        var metrics = assertingThat.InstanceToAssert.GetMetrics();
+        var metrics = assertingThat.InstanceToAssert.Samples;
         foreach (var metric in metrics)
         {
             // The value objects can't be negative; the upper bounds are the system-wide ones.
@@ -63,10 +63,10 @@ public static class SystemMonitoringAssertions
     /// <summary>
     /// Asserts that metrics have chronological timestamps.
     /// </summary>
-    public static AssertingThat<SystemMonitor> HasChronologicalTimestamps(
-        this AssertingThat<SystemMonitor> assertingThat)
+    public static AssertingThat<SystemMonitoringFacade> HasChronologicalTimestamps(
+        this AssertingThat<SystemMonitoringFacade> assertingThat)
     {
-        var metrics = assertingThat.InstanceToAssert.GetMetrics();
+        var metrics = assertingThat.InstanceToAssert.Samples;
         var ordered = metrics.OrderBy(m => m.Timestamp).ToList();
 
         for (int i = 0; i < ordered.Count - 1; i++)
@@ -90,34 +90,40 @@ public static class SystemMonitoringAssertions
     }
 
     /// <summary>
-    /// Asserts that starting monitoring succeeds, which means the first sample was collected.
+    /// Asserts that starting a recording succeeds, which means the first sample was collected.
     /// </summary>
     public static async Task StartsMonitoring(
-        this AssertingThat<SystemMonitor> assertingThat,
+        this AssertingThat<SystemMonitoringFacade> assertingThat,
         Action<SystemMonitorProgress> reportProgress)
     {
-        var started = await assertingThat.InstanceToAssert.StartMonitoringAsync(reportProgress);
-        started.Match(
+        await assertingThat.InstanceToAssert.StartAsync(reportProgress);
+        assertingThat.InstanceToAssert.Started.Match(
             success => Unit.Value,
             failure => throw new Xunit.Sdk.XunitException($"Expected monitoring to start, but: {failure.Error}"));
     }
 
     /// <summary>
-    /// Asserts that no metrics were collected.
+    /// Asserts that the monitor recorded twice, and that the second recording has only its own samples, all taken
+    /// after the first recording stopped.
     /// </summary>
-    public static AssertingThat<SystemMonitor> HasNoMetrics(this AssertingThat<SystemMonitor> assertingThat)
+    public static AssertingThat<SystemMonitoringFacade> HasRecordedTwiceApart(
+        this AssertingThat<SystemMonitoringFacade> assertingThat)
     {
-        var metrics = assertingThat.InstanceToAssert.GetMetrics();
-        Assert.Empty(metrics);
+        var stops = assertingThat.InstanceToAssert.Stops;
+        Assert.Equal(2, stops.Count);
+        Assert.NotEmpty(stops[0]);
+        Assert.NotEmpty(stops[1]);
+        var endOfFirst = stops[0].Max(sample => sample.Timestamp);
+        Assert.All(stops[1], sample => Assert.True(sample.Timestamp > endOfFirst));
         return assertingThat;
     }
 
     /// <summary>
     /// Asserts that the first sample's memory looks like a real machine's: more than 1 GB in total, some of it used.
     /// </summary>
-    public static AssertingThat<SystemMonitor> HasPlausibleMemory(this AssertingThat<SystemMonitor> assertingThat)
+    public static AssertingThat<SystemMonitoringFacade> HasPlausibleMemory(this AssertingThat<SystemMonitoringFacade> assertingThat)
     {
-        var sample = assertingThat.InstanceToAssert.GetMetrics().First();
+        var sample = assertingThat.InstanceToAssert.Samples[0];
         Assert.True(sample.MemoryTotal > 1000, $"Total memory should be > 1 GB: {sample.MemoryTotal} MB");
         Assert.True(sample.MemoryUsed > 0, $"Used memory should be > 0: {sample.MemoryUsed} MB");
         return assertingThat;

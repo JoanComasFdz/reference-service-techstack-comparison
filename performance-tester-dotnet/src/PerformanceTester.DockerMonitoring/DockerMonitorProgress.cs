@@ -6,7 +6,7 @@ namespace PerformanceTester.DockerMonitoring;
 
 /// <summary>
 /// What happened while monitoring a container. Reported to the callback given to
-/// <see cref="DockerMonitor.StartMonitoringAsync"/>.
+/// <see cref="DockerMonitor.StartAsync"/>.
 /// </summary>
 [Union]
 public partial record DockerMonitorProgress
@@ -29,6 +29,6 @@ public partial record DockerMonitorProgress
     /// <summary>Monitoring gave up: the container doesn't exist, or too many attempts failed.</summary>
     partial record Failed(NonEmptyString ContainerName, string Reason);
 
-    /// <summary>Monitoring stopped normally (the host stopped).</summary>
+    /// <summary>Monitoring stopped normally (the recording was stopped).</summary>
     partial record MonitoringCompleted(NonEmptyString ContainerName, SampleCount SampleCount);
 }

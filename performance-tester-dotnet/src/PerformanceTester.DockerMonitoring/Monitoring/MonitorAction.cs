@@ -16,7 +16,7 @@ internal partial record MonitorAction
     /// <summary>Send <paramref name="Progress"/> to the caller's progress callback.</summary>
     partial record Report(DockerMonitorProgress Progress);
 
-    /// <summary>Release the caller waiting in <see cref="DockerMonitor.StartMonitoringAsync"/> for this container.</summary>
+    /// <summary>Release the caller waiting in <see cref="DockerMonitor.StartAsync"/> for this container.</summary>
     partial record SignalFirstSample;
 
     /// <summary>Log that resolving the container failed.</summary>

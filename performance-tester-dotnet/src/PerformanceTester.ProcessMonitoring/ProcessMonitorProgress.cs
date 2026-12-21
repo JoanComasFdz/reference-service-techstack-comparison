@@ -6,7 +6,7 @@ namespace PerformanceTester.ProcessMonitoring;
 
 /// <summary>
 /// What happened while monitoring a process. Reported to the callback given to
-/// <see cref="ProcessMonitor.StartMonitoringAsync"/>.
+/// <see cref="ProcessMonitor.StartAsync"/>.
 /// </summary>
 [Union]
 public partial record ProcessMonitorProgress

@@ -35,4 +35,17 @@ public static class ProcessMonitorProgressAssertions
 
         return assertingThat;
     }
+
+    /// <summary>
+    /// Asserts that <see cref="ProcessMonitorProgress.ProcessNotFound"/> was reported.
+    /// </summary>
+    public static AssertingThat<ProgressRecorder<ProcessMonitorProgress>> HasReportedProcessNotFound(
+        this AssertingThat<ProgressRecorder<ProcessMonitorProgress>> assertingThat)
+    {
+        var received = assertingThat.InstanceToAssert.Received;
+        var notFound = ProcessMonitorProgressQueries.HasProcessNotFound(received);
+        Assert.True(notFound, $"Expected ProcessNotFound, but received: [{string.Join(", ", received)}]");
+
+        return assertingThat;
+    }
 }

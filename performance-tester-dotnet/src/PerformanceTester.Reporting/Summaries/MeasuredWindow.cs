@@ -2,8 +2,10 @@ namespace PerformanceTester.Reporting.Summaries;
 
 /// <summary>
 /// The part of a run whose resource samples the summaries cover: from the start of the event test to the end of the
-/// last API test (the write API test, when the run has one). The monitors start a few seconds before the events are published and stop a few seconds after the API
-/// test, while the service is idle; averaging those samples in would pull every average down.
+/// last API test (the write API test, when the run has one). The monitors start about a second before the events are
+/// published, while the later monitors wait for their first samples, and the service is idle then; averaging those
+/// samples in would pull every average down. Reports written before the monitors stopped at the end of the write API
+/// test also hold idle samples after it.
 /// </summary>
 internal static class MeasuredWindow
 {

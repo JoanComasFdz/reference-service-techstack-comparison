@@ -31,8 +31,9 @@ namespace PerformanceTester.Orchestration;
 /// </summary>
 /// <remarks>
 /// The run only moves forward, so it is a <see cref="Result{TSuccess, TFailure}"/> railway: each phase hands its output
-/// to the next, and the first failure ends the run with its phase and reason. Teardown (disconnect the publisher, stop
-/// the monitors) always runs once the measured phases end, whatever ended them; Reporting only runs after a measured
+/// to the next, and the first failure ends the run with its phase and reason. The monitors record from the start of
+/// EventTest to the end of WriteApiTest, and stop however those phases end. Teardown (disconnect the publisher and the
+/// event consumer) always runs once the measured phases end, whatever ended them; Reporting only runs after a measured
 /// run. The slices are constructor dependencies; the configuration, the progress callback and the token are
 /// parameters of each run. It starts the host it is resolved from in Setup and stops it in Teardown, so it runs once.
 /// </remarks>
@@ -118,7 +119,7 @@ public sealed class Orchestrator
         }
         finally
         {
-            // Not cancellable: the monitors must stop and the publisher disconnect, whatever ended the run.
+            // Not cancellable: the publisher and the consumer must disconnect, whatever ended the run.
             await TeardownAsync(measured, reportProgress);
         }
 
@@ -135,8 +136,8 @@ public sealed class Orchestrator
     }
 
     /// <summary>
-    /// One run per Orchestrator: Teardown stops the host, and a stopped host's monitors never sample again, so a second
-    /// run would measure nothing. Build a new host for each run.
+    /// One run per Orchestrator: Teardown stops the host, and a stopped host's event consumer never consumes again, so a
+    /// second run would measure nothing. Build a new host for each run.
     /// </summary>
     private void ThrowIfRanBefore()
     {
@@ -156,9 +157,7 @@ public sealed class Orchestrator
         CancellationToken cancellationToken)
     {
         var testStartTime = RunClock.UtcNow.UtcDateTime;
-        var apiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting API test for {config.ApiDuration.Value.TotalSeconds}s");
         var warmupStarting = WarmupStarting(config);
-        var writeApiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting write API test for {config.ApiDuration.Value.TotalSeconds}s");
         return from processId in PhaseAsync(
                    TestPhase.Setup,
                    "Starting service discovery and infrastructure setup",
@@ -171,25 +170,46 @@ public sealed class Orchestrator
                    () => WarmupAsync(config, cancellationToken),
                    WarmupCompleted,
                    reportProgress)
-               from eventTest in PhaseAsync(
-                   TestPhase.EventTest,
-                   $"Starting event test with {config.EventCount} events",
-                   () => EventTestAsync(processId, config, reportProgress, cancellationToken),
-                   EventTestCompleted,
-                   reportProgress)
-               from apiTest in PhaseAsync(
-                   TestPhase.ApiTest,
-                   apiTestStarting,
-                   () => ApiTestAsync(config, reportProgress, cancellationToken),
-                   output => ApiTestEnded(TestPhase.ApiTest, output),
-                   reportProgress)
-               from writeApiTest in PhaseAsync(
-                   TestPhase.WriteApiTest,
-                   writeApiTestStarting,
-                   () => WriteApiTestAsync(config, reportProgress, cancellationToken),
-                   output => ApiTestEnded(TestPhase.WriteApiTest, output.Api),
-                   reportProgress)
-               select new RunResult(testRunId, testStartTime, processId, warmup, eventTest, apiTest, writeApiTest);
+               from recorded in RecordAsync(processId, config, reportProgress, cancellationToken)
+               select new RunResult(testRunId, testStartTime, processId, warmup, recorded.EventTest, recorded.ApiTest, recorded.WriteApiTest, recorded.Samples);
+    }
+
+    /// <summary>
+    /// The recorded phases: EventTest → ApiTest → WriteApiTest. The event test starts the monitors' recordings; they
+    /// stop right after the write API test, or as soon as a phase fails or the run is cancelled.
+    /// </summary>
+    private async Task<Result<RecordedPhases, TestRunError>> RecordAsync(
+        ProcessId processId,
+        TestConfiguration config,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
+        var apiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting API test for {config.ApiDuration.Value.TotalSeconds}s");
+        var writeApiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting write API test for {config.ApiDuration.Value.TotalSeconds}s");
+        await using var recordings = new MonitorRecordings();
+        var measured = from eventTest in PhaseAsync(
+                           TestPhase.EventTest,
+                           $"Starting event test with {config.EventCount} events",
+                           () => EventTestAsync(processId, recordings, config, reportProgress, cancellationToken),
+                           EventTestCompleted,
+                           reportProgress)
+                       from apiTest in PhaseAsync(
+                           TestPhase.ApiTest,
+                           apiTestStarting,
+                           () => ApiTestAsync(config, reportProgress, cancellationToken),
+                           output => ApiTestEnded(TestPhase.ApiTest, output),
+                           reportProgress)
+                       from writeApiTest in PhaseAsync(
+                           TestPhase.WriteApiTest,
+                           writeApiTestStarting,
+                           () => WriteApiTestAsync(config, reportProgress, cancellationToken),
+                           output => ApiTestEnded(TestPhase.WriteApiTest, output.Api),
+                           reportProgress)
+                       select (eventTest, apiTest, writeApiTest);
+        var phases = await measured;
+        _logger.LogInformation("Stopping the monitors' recordings...");
+        var samples = await recordings.StopAsync();
+        return phases.Select(phase => new RecordedPhases(phase.eventTest, phase.apiTest, phase.writeApiTest, samples));
     }
 
     /// <summary>
@@ -273,7 +293,7 @@ public sealed class Orchestrator
 
     private Task<Result<ProcessId, string>> SetupAsync(TestConfiguration config, CancellationToken cancellationToken) =>
         from processId in FindServiceAsync(config, cancellationToken)
-        from monitorsStarted in StartMonitorsAsync(cancellationToken)
+        from consumerStarted in StartConsumerAsync(cancellationToken)
         from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database", cancellationToken)
         from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues", cancellationToken)
         from connected in ConnectPublisherAsync(cancellationToken)
@@ -288,11 +308,11 @@ public sealed class Orchestrator
     }
 
     /// <summary>
-    /// Starts the host, and with it the monitors' hosted services, which wait until each is asked to start, and the
-    /// event consumer, which connects to RabbitMQ; then warms up the Docker API, whose first call is slow.
+    /// Starts the host, and with it the event consumer, which connects to RabbitMQ; then warms up the Docker API, whose
+    /// first call is slow.
     /// </summary>
     /// <returns>A failure when RabbitMQ can't be reached.</returns>
-    private async Task<Result<Unit, string>> StartMonitorsAsync(CancellationToken cancellationToken)
+    private async Task<Result<Unit, string>> StartConsumerAsync(CancellationToken cancellationToken)
     {
         var started = await StartHostAsync(cancellationToken);
         return await started.BindAsync(_ => WarmupDockerAsync(cancellationToken));
@@ -300,7 +320,7 @@ public sealed class Orchestrator
 
     private async Task<Result<Unit, string>> StartHostAsync(CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Starting monitoring services...");
+        _logger.LogInformation("Starting the event consumer...");
         try
         {
             await _host.StartAsync(cancellationToken);
@@ -311,7 +331,7 @@ public sealed class Orchestrator
             return new Result<Unit, string>.Failure($"RabbitMQ can't be reached: {ex.Message}");
         }
 
-        _logger.LogInformation("All monitoring services started");
+        _logger.LogInformation("Event consumer started");
         return new Result<Unit, string>.Success(Unit.Value);
     }
 
@@ -423,11 +443,13 @@ public sealed class Orchestrator
     // ---- Event test ----
 
     /// <summary>
-    /// Starts the monitors (process, system, Docker), then publishes the events while the service consumes them: the
-    /// measured part. The throughput samples of the warmup are cleared first.
+    /// Starts the monitors' recordings (process, system, Docker) into <paramref name="recordings"/>, then publishes the
+    /// events while the service consumes them: the measured part. The throughput samples of the warmup are cleared
+    /// first.
     /// </summary>
     private async Task<Result<EventTestOutput, string>> EventTestAsync(
         ProcessId processId,
+        MonitorRecordings recordings,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
@@ -435,12 +457,14 @@ public sealed class Orchestrator
         _logger.LogInformation("Starting event throughput test with {Count} events", config.EventCount);
         _eventConsumer.ClearSamples();
         _logger.LogInformation("Starting process monitoring for PID {ProcessId}...", processId.Value);
-        var processMonitoring = await _processMonitor.StartMonitoringAsync(processId, _ => { }, cancellationToken)
+        var processRecording = await _processMonitor.StartAsync(processId, _ => { }, cancellationToken)
             .MapError(error => $"Process monitoring failed: {error}");
-        return await processMonitoring.BindAsync(_ => StartSystemMonitoringAsync(config, reportProgress, cancellationToken));
+        processRecording.Tap(recordings.Add);
+        return await processRecording.BindAsync(_ => StartSystemMonitoringAsync(recordings, config, reportProgress, cancellationToken));
     }
 
     private async Task<Result<EventTestOutput, string>> StartSystemMonitoringAsync(
+        MonitorRecordings recordings,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
@@ -449,20 +473,23 @@ public sealed class Orchestrator
             "Starting system-wide monitoring (CPU: {CpuCount} cores, WSL2: {IsWsl2})...",
             _systemMonitor.CpuCount,
             _systemMonitor.IsWsl2);
-        var systemMonitoring = await _systemMonitor.StartMonitoringAsync(_ => { }, cancellationToken)
+        var systemRecording = await _systemMonitor.StartAsync(_ => { }, cancellationToken)
             .MapError(error => $"System monitoring failed: {error}");
-        return await systemMonitoring.BindAsync(_ => StartDockerMonitoringAsync(config, reportProgress, cancellationToken));
+        systemRecording.Tap(recordings.Add);
+        return await systemRecording.BindAsync(_ => StartDockerMonitoringAsync(recordings, config, reportProgress, cancellationToken));
     }
 
     private async Task<Result<EventTestOutput, string>> StartDockerMonitoringAsync(
+        MonitorRecordings recordings,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
         _logger.LogInformation("Starting Docker container monitors...");
-        var dockerMonitoring = await _dockerMonitor.StartMonitoringAsync(_ => { }, cancellationToken)
+        var dockerRecording = await _dockerMonitor.StartAsync(_ => { }, cancellationToken)
             .MapError(error => $"Docker monitoring failed: {error}");
-        return await dockerMonitoring.BindAsync(_ => MeasureEventsAsync(config, reportProgress, cancellationToken));
+        dockerRecording.Tap(recordings.Add);
+        return await dockerRecording.BindAsync(_ => MeasureEventsAsync(config, reportProgress, cancellationToken));
     }
 
     private async Task<Result<EventTestOutput, string>> MeasureEventsAsync(
@@ -621,17 +648,18 @@ public sealed class Orchestrator
     // ---- Teardown ----
 
     /// <summary>
-    /// Disconnects the publisher and stops the host, which stops the monitors (each takes its final samples). Reported
-    /// as a phase only after a measured run; after a failure or a cancellation it is cleanup.
+    /// Disconnects the publisher and stops the host, which disconnects the event consumer. The monitors' recordings
+    /// stopped already, at the end of the write API test. Reported as a phase only after a measured run; after a
+    /// failure or a cancellation it is cleanup.
     /// </summary>
     private async Task TeardownAsync(Result<RunResult, TestRunError> measured, Action<TestRunProgress> reportProgress)
     {
         using var phaseContext = LogContext.PushProperty("Phase", TestPhase.Teardown);
-        var started = new TestRunProgress.PhaseStarted(TestPhase.Teardown, "Disconnecting publisher and stopping monitors");
+        var started = new TestRunProgress.PhaseStarted(TestPhase.Teardown, "Disconnecting publisher and event consumer");
         measured.Tap(_ => reportProgress(started));
         _logger.LogInformation("Disconnecting from RabbitMQ event publisher...");
         await _eventPublisher.DisconnectAsync(CancellationToken.None);
-        _logger.LogInformation("Stopping monitoring services...");
+        _logger.LogInformation("Stopping the event consumer...");
         await _host.StopAsync(CancellationToken.None);
         _logger.LogInformation("Teardown complete");
         var completed = Completed(TestPhase.Teardown, "Teardown complete");
@@ -641,16 +669,16 @@ public sealed class Orchestrator
     // ---- Reporting ----
 
     /// <summary>
-    /// Collects the monitors' samples (they have stopped), detects the machine, builds the report, and writes the JSON
-    /// files and the chart to the results folder.
+    /// Takes the monitors' samples from the run, detects the machine, builds the report, and writes the JSON files and
+    /// the chart to the results folder.
     /// </summary>
     private async Task<Result<TestReport, string>> ReportAsync(RunResult run, TestConfiguration config, CancellationToken cancellationToken)
     {
         var throughputSamples = _eventConsumer.GetThroughputSamples();
-        var processMetrics = _processMonitor.GetMetrics();
-        var systemMetrics = _systemMonitor.GetMetrics();
-        var rabbitMqMetrics = _dockerMonitor.GetMetrics(config.RabbitMqContainerName);
-        var postgresMetrics = _dockerMonitor.GetMetrics(config.PostgresContainerName);
+        var processMetrics = run.Samples.Process;
+        var systemMetrics = run.Samples.System;
+        var rabbitMqMetrics = run.Samples.OfContainer(config.RabbitMqContainerName);
+        var postgresMetrics = run.Samples.OfContainer(config.PostgresContainerName);
         _logger.LogInformation(
             "Metrics collected: {Throughput} throughput samples, {Process} process samples, {System} system samples, " +
             "{RabbitMQ} RabbitMQ samples, {Postgres} PostgreSQL samples",

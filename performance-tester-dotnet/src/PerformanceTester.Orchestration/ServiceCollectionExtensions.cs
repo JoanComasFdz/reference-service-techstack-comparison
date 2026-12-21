@@ -40,9 +40,9 @@ public static class ServiceCollectionExtensions
     /// <item><description>Reporting (system info, report files, chart)</description></item>
     /// </list>
     /// <para>
-    /// The process, Docker and system monitors start deferred: they run as hosted services but sample only once the
-    /// Orchestrator calls their StartMonitoringAsync, in EventTest (the process monitor with the process ID that Setup
-    /// found).
+    /// The process, Docker and system monitors are plain singletons: the Orchestrator starts their recordings in
+    /// EventTest (the process monitor's with the process ID that Setup found) and stops them after WriteApiTest. The
+    /// event consumer is the one hosted service.
     /// </para>
     /// </remarks>
     public static IServiceCollection AddOrchestration(
@@ -63,17 +63,15 @@ public static class ServiceCollectionExtensions
         services.AddEventPublishing(rabbitMqConnectionString);
         services.AddEventConsuming(rabbitMqConnectionString);
 
-        // Docker monitoring: one monitor per container, deferred start like process and system monitoring
+        // Docker monitoring: one monitor per container
         services.AddDockerMonitoring(rabbitMqContainerName, postgresContainerName);
 
         services.AddApiLoadTesting();
 
-        // Process monitoring - deferred start pattern (no processId parameter)
-        // The actual process ID is provided via StartMonitoringAsync() after host starts
+        // Process monitoring: the process ID is given to StartAsync, once Setup found it
         services.AddProcessMonitoring();
 
-        // System-wide monitoring - deferred start pattern
-        // Monitors CPU and memory at system level (not per-process)
+        // System-wide monitoring: the machine's CPU and memory
         services.AddSystemMonitoring();
 
         // Reporting

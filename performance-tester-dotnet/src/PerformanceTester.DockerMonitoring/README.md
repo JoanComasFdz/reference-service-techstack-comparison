@@ -14,21 +14,21 @@ Collects the CPU and memory usage of the RabbitMQ and PostgreSQL containers whil
 ```csharp
 var rabbitMq = RabbitMqContainerName.Parse("performancetest-rabbitmq").OrThrow();
 var postgres = PostgresContainerName.Parse("performancetest-postgres").OrThrow();
-builder.Services.AddDockerMonitoring(rabbitMq, postgres);
-var host = builder.Build();
-await host.StartAsync();                     // DockerMonitor starts and waits for StartMonitoringAsync
+services.AddDockerMonitoring(rabbitMq, postgres);
 
-var monitor = host.Services.GetRequiredService<DockerMonitor>();
+var monitor = provider.GetRequiredService<DockerMonitor>();
 await monitor.WarmupAsync(ct);               // optional: the first Docker API call is slow (2–3 s)
-var started = await monitor.StartMonitoringAsync(progress => { /* DockerMonitorProgress */ }, ct);
-// Result<Unit, string>: success once every container has its first sample,
-// failure naming each container that stopped without one
+var started = await monitor.StartAsync(progress => { /* DockerMonitorProgress */ }, ct);
+// Result<Recording<IReadOnlyList<DockerMetrics>>, string>: the running recording once every container has its
+// first sample; a failure naming each container that stopped without one
 
-await host.StopAsync();                      // monitoring stops
-var metrics = monitor.GetMetrics(rabbitMq);  // IReadOnlyCollection<DockerMetrics>, oldest first
+var recording = started.OrThrow();
+// ... the measured work ...
+var metrics = await recording.StopAsync();   // IReadOnlyList<DockerMetrics>: every container's, each oldest first
+var ofRabbitMq = metrics.Where(sample => sample.ContainerName.Value == rabbitMq.Value);
 ```
 
-A second call to `StartMonitoringAsync` is ignored and succeeds; a call after the host stopped fails at once. Each container is monitored independently: a container that is not found stops its own monitor (reported as `Failed`), not the other.
+Each `StartAsync` starts a new recording (`Recording<T>`, from `PerformanceTester.Infrastructure`); cancelling `ct` while waiting for the first samples stops it and throws `OperationCanceledException`. Each container is monitored independently: a container that is not found stops its own monitor (reported as `Failed`), not the other.
 
 ## Reconnecting
 
@@ -42,7 +42,7 @@ After 10 failed attempts in a row it gives up and reports `Failed`. The count st
 
 ## Progress
 
-`DockerMonitorProgress` is a Dunet union, each case carrying the container name: `MonitoringRequested`, `Connecting` (attempt), `Connected`, `SampleCollected` (count), `Disconnected` (failures, retry in), `Failed` (reason), and `MonitoringCompleted` (sample count, when the host stops).
+`DockerMonitorProgress` is a Dunet union, each case carrying the container name: `MonitoringRequested`, `Connecting` (attempt), `Connected`, `SampleCollected` (count), `Disconnected` (failures, retry in), `Failed` (reason), and `MonitoringCompleted` (sample count, when the recording stops).
 
 ## Metrics
 
@@ -56,10 +56,10 @@ After 10 failed attempts in a row it gives up and reports `Failed`. The count st
 
 | Path | Role |
 |---|---|
-| `DockerMonitor.cs` | Shell: the hosted service. Waits for the request, then runs one `ContainerMonitor` per container. |
+| `DockerMonitor.cs` | Shell: the public slice class. `StartAsync` starts a recording that runs one `ContainerMonitor` per container, and succeeds once each has its first sample. |
 | `DockerMetrics.cs`, `DockerMonitorProgress.cs` | Public data: one sample, and the progress events. |
 | `ServiceCollectionExtensions.cs` | `AddDockerMonitoring(rabbitMq, postgres)`. |
-| `Monitoring/` | The connection state machine. `ContainerMonitor.cs` is the shell for one container: observe what the state calls for, call `ConnectionDecider.Decide`, carry out the actions it returns. `ConnectionDecider` and `ReconnectPolicy` are pure (`Decide` holds the loop's whole decision table). `ConnectionState`, `MonitorStep` and `MonitorAction` are its unions; `Resolution` (Starting, Reconnecting) and `StreamRead` (Connecting, Streaming) are the observations. |
+| `Monitoring/` | The connection state machine. `ContainerMonitor.cs` is the shell for one container: observe what the state calls for, call `ConnectionDecider.Decide`, carry out the actions it returns; it returns its samples when the recording stops. `ConnectionDecider` and `ReconnectPolicy` are pure (`Decide` holds the loop's whole decision table). `ConnectionState`, `MonitorStep` and `MonitorAction` are its unions; `Resolution` (Starting, Reconnecting) and `StreamRead` (Connecting, Streaming) are the observations. |
 | `Stats/` | Docker access. `DockerStatsClient` wraps the Docker client; `DockerStats` (pure) turns a Docker push into `DockerMetrics`. |
 | `ValueObjects/` | `ContainerId`, `RabbitMqContainerName`, `PostgresContainerName`, `AttemptCount`. `SampleCount`, `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`, shared with other slices. |
 

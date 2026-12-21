@@ -1,91 +1,71 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Recordings;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Logging;
-using PerformanceTester.ProcessMonitoring.ValueObjects;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.ProcessMonitoring.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Facade class that wraps IHost and exposes ProcessMonitoring services for testing.
-/// This class encapsulates all DI setup logic and provides easy access to production services.
-/// Manages BackgroundService lifecycle (Start/Stop).
+/// The ProcessMonitoring slice as production registers it: <see cref="Monitor"/> is resolved from DI. The host is only
+/// built, for DI and logging, and never started: a recording runs from <see cref="StartAsync"/> to
+/// <see cref="StopAsync"/>, which keep what they returned for the assertions.
 /// </summary>
-public sealed class ProcessMonitoring : IAsyncDisposable
+public sealed class ProcessMonitoring : IDisposable
 {
-    private IHost? _host;
+    private readonly IHost _host;
 
     /// <summary>
     /// The production <see cref="PerformanceTester.ProcessMonitoring.ProcessMonitor"/>, resolved from DI.
     /// </summary>
     public ProcessMonitor Monitor { get; }
 
+    /// <summary>What the last <see cref="StartAsync"/> returned.</summary>
+    public Result<Recording<IReadOnlyList<ProcessMetrics>>, string> Started { get; private set; } =
+        new Result<Recording<IReadOnlyList<ProcessMetrics>>, string>.Failure("Not started");
+
+    /// <summary>What each <see cref="StopAsync"/> returned, oldest first.</summary>
+    public IReadOnlyList<IReadOnlyList<ProcessMetrics>> Stops => _stops;
+
+    /// <summary>What the last <see cref="StopAsync"/> returned.</summary>
+    public IReadOnlyList<ProcessMetrics> Samples => _stops[^1];
+
+    private readonly List<IReadOnlyList<ProcessMetrics>> _stops = [];
+
     public ProcessMonitoring(
         TimeSpan? samplingInterval = null,
         ITestOutputHelper? output = null)
     {
         var builder = TestHosts.CreateBuilder(output);
-
-        // Register ProcessMonitoring production services (includes BackgroundServices)
         var interval = samplingInterval is { } value
             ? SamplingInterval.Parse(value).OrThrow()
             : SamplingInterval.Default;
         builder.Services.AddProcessMonitoring(interval);
-
-        // Configure HostOptions for graceful shutdown
-        builder.Services.Configure<HostOptions>(options =>
-        {
-            options.ShutdownTimeout = TimeSpan.FromSeconds(60);
-        });
-
         _host = builder.Build();
-
         Monitor = _host.Services.GetRequiredService<ProcessMonitor>();
     }
 
-    /// <summary>
-    /// Starts the host and with it the <see cref="ProcessMonitor"/>, which waits for
-    /// <see cref="ProcessMonitor.StartMonitoringAsync"/> before sampling.
-    /// </summary>
-    public async Task StartAsync(CancellationToken cancellationToken = default)
+    /// <summary>Starts a recording of <paramref name="processId"/> with the production monitor.</summary>
+    public async Task StartAsync(
+        ProcessId processId,
+        Action<ProcessMonitorProgress> reportProgress,
+        CancellationToken cancellationToken = default)
     {
-        if (_host == null)
-        {
-            throw new InvalidOperationException("Host not initialized");
-        }
-
-        await _host.StartAsync(cancellationToken);
+        Started = await Monitor.StartAsync(processId, reportProgress, cancellationToken);
     }
 
-    /// <summary>
-    /// Stops all BackgroundServices gracefully.
-    /// Call this after test completion to allow metrics collection to complete.
-    /// </summary>
-    public async Task StopAsync(CancellationToken cancellationToken = default)
+    /// <summary>Stops the recording the last <see cref="StartAsync"/> started; it must have started.</summary>
+    public async Task StopAsync()
     {
-        if (_host == null)
-        {
-            return;
-        }
-
-        await _host.StopAsync(cancellationToken);
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_host != null)
-        {
-            await _host.StopAsync();
-            _host.Dispose();
-            _host = null;
-        }
+        var recording = Started.OrThrow();
+        var samples = await recording.StopAsync();
+        _stops.Add(samples);
     }
 
     public void Dispose()
     {
-        DisposeAsync().AsTask().GetAwaiter().GetResult();
+        _host.Dispose();
     }
 }
