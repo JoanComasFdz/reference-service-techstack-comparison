@@ -388,16 +388,17 @@
 <!-- ============================================================ -->
 <h2>6. The series' summaries</h2>
 <p>
-  <code>SampleStatistics</code> summarises each series of throughput samples. The average is the count over the time
-  from the first sample to the last, so each window weighs by its length: a short window counts for less, where a plain
-  mean of the rates would give it as much say as a long one. Each window starts at the previous sample, so that time is
-  exactly the windows after the first; the first is left out, because its start isn't stored (one sample alone gives
-  its own rate). The minimum leaves zeros out (the first samples, before anything arrived, would always win); the
-  average keeps their time. Peak, minimum, standard deviation and the coefficient of variation (the
-  standard deviation as a share of the mean rate) describe the windows' rates; the response time is 1000 / average.
-  Edit the rates, each <code>rate@seconds</code> (a window of 0.5&nbsp;s without <code>@</code>):
+  <code>SampleStatistics</code> summarises each series of throughput samples around the average the test measured
+  and stored in the report's results (<code>Throughputs</code>): the consumed events over the time from the start of
+  publishing to the last event, and each API test's successful requests from the first to the last. The average is
+  not computed again from the samples, so the number a comparison ranks is the number in the run's report. The
+  minimum leaves zeros out (the first samples, before anything arrived, would always win). Peak, minimum, standard
+  deviation and the coefficient of variation (the standard deviation as a share of the mean rate) describe the
+  windows' rates; the response time is 1000 / average. Edit the stored average and the rates, each
+  <code>rate@seconds</code> (a window of 0.5&nbsp;s without <code>@</code>):
 </p>
 <div class="panel">
+  <div class="slider"><label for="st-avg">Stored average</label><input type="number" id="st-avg" value="352.4" step="0.01" min="0" aria-label="Stored average"></div>
   <textarea id="st-in" rows="2" aria-label="Rates">0, 0, 120, 340, 410, 395, 402, 388, 120@0.1</textarea>
   <div class="kv" id="st-out"></div>
 </div>
@@ -579,6 +580,7 @@
   <tr><td><code>ValueObjects/ReportsToCompare.cs</code></td><td><span class="pill data">data</span></td><td>The reports to compare: <code>Parse</code> fails when there is none, so the comparison never gets an empty list.</td></tr>
   <tr><td><code>Comparisons/RunMetrics.cs</code>, <code>Table.cs</code>, <code>Column.cs</code>, <code>Podium.cs</code></td><td><span class="pill data">data</span></td><td>A run's numbers; a table; a column (a union: shown as it is, or ranked); the best three values.</td></tr>
   <tr><td><code>Summaries/SampleStatistics.cs</code></td><td><span class="pill pure">pure</span></td><td>Averages, deviations, percentiles, the series' summaries (<code>ThroughputSummary</code>, <code>ResourceSummary</code>).</td></tr>
+  <tr><td><code>Summaries/Throughputs.cs</code></td><td><span class="pill pure">pure</span></td><td>The three throughput summaries of a report, each around the average its results store.</td></tr>
   <tr><td><code>Summaries/MeanMargin.cs</code></td><td><span class="pill pure">pure</span></td><td>The 95 % margin of a run's average from its own samples (Student's t, lag-1 autocorrelation, per-phase segments).</td></tr>
 </table>
 </div>
@@ -611,20 +613,17 @@
   const SUFFIXES = ["events-throughput", "api-throughput", "resource-metrics", "system-metrics", "rabbitmq-metrics", "postgres-metrics", "write-api-throughput"];
   const NEEDED = ["events-throughput", "api-throughput", "resource-metrics", "system-metrics"];
   const isReport = name => name.startsWith("test-report-") && name.endsWith(".json") && !SUFFIXES.some(s => name.endsWith(`.${s}.json`));
-  function summary(windows) {
-    if (windows.length === 0) { return { avg: 0, peak: 0, min: 0, std: 0, cv: 0, rt: 0, n: 0 }; }
+  function summary(windows, average) {
+    const avg = roundHalfEven(average, 2);
+    const rt = average > 0 ? roundHalfEven(1000 / average, 3) : 0;
+    if (windows.length === 0) { return { avg, peak: 0, min: 0, std: 0, cv: 0, rt, n: 0 }; }
     const rates = windows.map(w => w.rate);
-    // The first window's start isn't stored: the average covers the windows after it.
-    const after = windows.length > 1 ? windows.slice(1) : windows;
-    const seconds = after.reduce((a, w) => a + w.seconds, 0);
-    const avg = seconds > 0 ? after.reduce((a, w) => a + w.rate * w.seconds, 0) / seconds : 0;
     const mean = rates.reduce((a, b) => a + b, 0) / rates.length;
     const nonZero = rates.filter(r => r > 0);
     const min = nonZero.length ? Math.min(...nonZero) : 0;
     const std = rates.length > 1 ? Math.sqrt(rates.reduce((a, r) => a + (r - mean) ** 2, 0) / (rates.length - 1)) : 0;
     const cv = mean > 0 ? (std / mean) * 100 : 0;
-    const rt = avg > 0 ? 1000 / avg : 0;
-    return { avg: roundHalfEven(avg, 2), peak: roundHalfEven(Math.max(...rates), 2), min: roundHalfEven(min, 2), std: roundHalfEven(std, 2), cv: roundHalfEven(cv, 1), rt: roundHalfEven(rt, 3), n: rates.length };
+    return { avg, peak: roundHalfEven(Math.max(...rates), 2), min: roundHalfEven(min, 2), std: roundHalfEven(std, 2), cv: roundHalfEven(cv, 1), rt, n: rates.length };
   }
 
   // ---- 2. Writing ----
@@ -771,12 +770,14 @@
       const [rate, seconds = "0.5"] = entry.split("@");
       return { rate: Number(rate), seconds: Number(seconds) };
     }).filter(w => Number.isFinite(w.rate) && Number.isFinite(w.seconds) && w.seconds > 0);
-    const s = summary(windows);
+    const stored = Number($("st-avg").value);
+    const s = summary(windows, Number.isFinite(stored) && stored >= 0 ? stored : 0);
     $("st-out").innerHTML =
       `<b>avg</b><code>${s.avg}</code><b>peak</b><code>${s.peak}</code><b>min (no zeros)</b><code>${s.min}</code>` +
       `<b>std dev</b><code>${s.std}</code><b>cv %</b><code>${s.cv}</code><b>avg response ms</b><code>${s.rt}</code><b>samples</b><code>${s.n}</code>`;
   }
   $("st-in").addEventListener("input", showStats);
+  $("st-avg").addEventListener("input", showStats);
   showStats();
   // ---- 7. The chart ----
   const CH_STEPS = ["ch-report", "ch-content", "ch-chart", "ch-draw", "ch-png", "ch-file"];

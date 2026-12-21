@@ -8,15 +8,15 @@ namespace PerformanceTester.Reporting.Comparisons;
 internal static class Metrics
 {
     /// <summary>
-    /// The throughput summaries (rounded as in the report's files) and the averages and peaks of the service's CPU and
+    /// The throughput summaries (their averages the ones the report stores, <see cref="Throughputs"/>, rounded as in the report's files) and the averages and peaks of the service's CPU and
     /// memory and of the machine's CPU and memory (not rounded), over the measured window (<see cref="MeasuredWindow"/>), and how far each ranked average could be off
     /// (<see cref="RunMargins"/>).
     /// </summary>
     public static RunMetrics Measure(TestReport report)
     {
-        var events = SampleStatistics.CalculateThroughputSummary(report.EventsThroughputSamples);
-        var api = SampleStatistics.CalculateThroughputSummary(report.ApiThroughputSamples);
-        var writeApi = SampleStatistics.CalculateThroughputSummary(report.WriteApiThroughputSamples);
+        var events = Throughputs.Events(report);
+        var api = Throughputs.Api(report);
+        var writeApi = Throughputs.WriteApi(report);
         var process = MeasuredWindow.Samples(report, report.ProcessResourceSamples, sample => sample.ElapsedSeconds);
         var system = MeasuredWindow.Samples(report, report.SystemResourceSamples, sample => sample.ElapsedSeconds);
         var cpu = process.Select(sample => sample.CpuPercent).ToList();

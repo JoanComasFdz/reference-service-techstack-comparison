@@ -138,76 +138,52 @@ internal static class SampleStatistics
     }
 
     /// <summary>
-    /// Calculates throughput summary statistics for a collection of samples, oldest first.
+    /// The summary of a throughput series, oldest first, around <paramref name="averageRate"/>, the average the test
+    /// measured for it (<see cref="Throughputs"/>).
     /// </summary>
-    /// <param name="samples">Throughput samples (events or API calls), oldest first.</param>
-    /// <returns>Throughput summary with all statistical metrics.</returns>
     /// <remarks>
-    /// The average is the count over the time the samples cover (<see cref="CalculateOverallRate"/>), not the
-    /// mean of their rates: windows differ in length, and an unweighted mean gives a short window as much say as a long
-    /// one. Peak, min (zeros excluded), standard deviation and CV% describe the windows' rates.
+    /// The average is not computed again from the samples: a second definition would rank a number that isn't the one
+    /// in the run's report. Peak, min (zeros excluded), standard deviation and CV% describe the windows' rates; the
+    /// mean time per event or call is 1000 / average. Without a sample, only the average is set.
     /// </remarks>
-    public static ThroughputSummary CalculateThroughputSummary(IReadOnlyList<ThroughputMetricSample> samples)
+    public static ThroughputSummary CalculateThroughputSummary(IReadOnlyList<ThroughputMetricSample> samples, double averageRate)
     {
+        var avgRate = Math.Round(averageRate, 2);
+        var avgResponseTime = CalculateAverageResponseTime(averageRate);
+        var avgResponseTimeMs = Math.Round(avgResponseTime, 3);
         if (samples.Count == 0)
         {
             return new ThroughputSummary
             {
-                AvgRate = 0.0,
+                AvgRate = avgRate,
                 PeakRate = 0.0,
                 MinRate = 0.0,
                 StdDevRate = 0.0,
                 CvRate = 0.0,
-                AvgResponseTimeMs = 0.0,
+                AvgResponseTimeMs = avgResponseTimeMs,
                 TotalSamples = 0,
                 TotalCount = 0
             };
         }
 
         var rates = samples.Select(sample => sample.Rate).ToList();
-        var avgRate = CalculateOverallRate(samples);
         var peakRate = CalculateMax(rates);
         var minRate = CalculateMinExcludingZeros(rates); // Excludes zeros
         var stdDevRate = CalculateStandardDeviation(rates);
         var cvRate = CalculateCoefficientOfVariation(rates);
-        var avgResponseTimeMs = CalculateAverageResponseTime(avgRate);
         var totalCount = samples[^1].CumulativeCount;
 
         return new ThroughputSummary
         {
-            AvgRate = Math.Round(avgRate, 2),
+            AvgRate = avgRate,
             PeakRate = Math.Round(peakRate, 2),
             MinRate = Math.Round(minRate, 2),
             StdDevRate = Math.Round(stdDevRate, 2),
             CvRate = Math.Round(cvRate, 1), // 1 decimal place for CV%
-            AvgResponseTimeMs = Math.Round(avgResponseTimeMs, 3),
+            AvgResponseTimeMs = avgResponseTimeMs,
             TotalSamples = samples.Count,
             TotalCount = totalCount
         };
-    }
-
-    /// <summary>
-    /// The count over the time from the first sample to the last: each window weighs by its length. With one sample,
-    /// its rate. 0 when the samples cover no time.
-    /// </summary>
-    /// <param name="samples">At least one sample, oldest first.</param>
-    /// <remarks>
-    /// Each window starts at the previous sample, so the windows after the first cover exactly that time. The first
-    /// window is left out: its start isn't stored, and in reports written before the window restarted with each tracking
-    /// call it spans the idle time before the run.
-    /// </remarks>
-    public static double CalculateOverallRate(IReadOnlyList<ThroughputMetricSample> samples)
-    {
-        var first = samples[0];
-        var last = samples[^1];
-        if (samples.Count == 1)
-        {
-            return first.Rate;
-        }
-
-        var seconds = (last.Timestamp - first.Timestamp).TotalSeconds;
-        var count = last.CumulativeCount - first.CumulativeCount;
-        return seconds > 0 ? count / seconds : 0.0;
     }
 
     /// <summary>

@@ -25,12 +25,12 @@ internal static class Reports
     };
 
     private static readonly PublishResults Publish = new() { DurationSeconds = 2.34567, ThroughputEventsPerSec = 42.6789 };
-    private static readonly ConsumeResults Consume = new() { DurationSeconds = 4.9, ThroughputEventsPerSec = 20.4081 };
+    private static readonly ConsumeResults Consume = new() { DurationSeconds = 4.9, ThroughputEventsPerSec = 50.0004 };
     private static readonly ApiResults Api = new()
     {
         DurationSeconds = 30.0004,
         TotalRequests = 3000,
-        ThroughputCallsPerSec = 99.996,
+        ThroughputCallsPerSec = 119.996,
         SuccessCount = 2999,
         SuccessPercentage = 99.9666,
         ErrorCount = 1,
@@ -90,11 +90,11 @@ internal static class Reports
         var second = TestDate.AddSeconds(7);
         var phases = Phases with { Phase1Start = 5.123, Phase2Start = 5.123, Phase4Start = 42, Phase4End = 72.5 };
         var publish = Publish with { DurationSeconds = 2.346, ThroughputEventsPerSec = 42.68 };
-        var consume = Consume with { ThroughputEventsPerSec = 20.41 };
+        var consume = Consume with { ThroughputEventsPerSec = 50 };
         var api = Api with
         {
             DurationSeconds = 30,
-            ThroughputCallsPerSec = 100,
+            ThroughputCallsPerSec = 120,
             SuccessPercentage = 100,
             ErrorPercentage = 0,
             AvgResponseTimeMs = 0.816,
