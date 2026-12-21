@@ -285,10 +285,10 @@
 <!-- ============================================================ -->
 <h2>2. Lifecycle</h2>
 <ol>
-  <li><strong>Host starts.</strong> <code>StartAsync</code> connects, declares the exchange and the queue, binds them, and starts consuming, <em>before</em> it returns. So the queue is bound before anyone publishes, and no event is dropped for want of a queue.</li>
+  <li><strong>Connect.</strong> <code>ConnectAsync</code> connects, declares the exchange and the queue, binds them, and starts consuming, <em>before</em> it returns. So the queue is bound before anyone publishes, and no event is dropped for want of a queue. If RabbitMQ can't be reached, it returns a failure.</li>
   <li><strong>Consuming.</strong> Every event is counted and acknowledged. The service may publish before anyone tracks: those events count towards nothing.</li>
   <li><strong>Tracking.</strong> Orchestration calls <code>TrackEventsAsync</code> twice: for the warmup, then for the measured test (after <code>ClearSamples</code> drops the warmup's samples). Each call counts and samples only the events that arrive while it runs, and adds its samples when it ends.</li>
-  <li><strong>Host stops.</strong> The channel and connection close. Reporting then reads <code>GetThroughputSamples</code>.</li>
+  <li><strong>Disconnect.</strong> <code>DisconnectAsync</code> closes the channel and the connection; the samples stay. Reporting then reads <code>GetThroughputSamples</code>. The consumer can connect again.</li>
 </ol>
 
 <!-- ============================================================ -->
@@ -376,14 +376,14 @@
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>EventConsumer.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: connects on start, counts events on the callback (<code>Interlocked</code>, no lock), runs the tracking loop on a 500&nbsp;ms <code>PeriodicTimer</code>, keeps the samples. Its constants <code>DefaultQueueName</code> and <code>EventType</code> are what the test report records.</td></tr>
+  <tr><td><code>EventConsumer.cs</code></td><td><span class="pill shell">shell</span></td><td><code>ConnectAsync</code> / <code>DisconnectAsync</code>, counts events on the callback (<code>Interlocked</code>, no lock), runs the tracking loop on a 500&nbsp;ms <code>PeriodicTimer</code>, keeps the samples. Its constants <code>DefaultQueueName</code> and <code>EventType</code> are what the test report records.</td></tr>
   <tr><td><code>Tracking/EventTracking.cs</code></td><td><span class="pill pure">pure</span></td><td>The call (expected, timeout, start, samples so far) and what <code>Decide</code> says at a tick: Waiting (sampling the window when due), Reached (sampling the last window) or TimedOut.</td></tr>
   <tr><td><code>Tracking/Tick.cs</code>, <code>TrackingDecision.cs</code></td><td><span class="pill data">data</span></td><td>What the loop read at a tick (now, events received, last event time); the union Waiting, Reached, TimedOut.</td></tr>
   <tr><td><code>Tracking/TargetSignal.cs</code></td><td><span class="pill shell">shell</span></td><td>Completes when the callback's count reaches the call's target, to wake the loop before the next tick.</td></tr>
   <tr><td><code>RabbitMq/Subscription.cs</code>, Infrastructure's <code>Messaging/ChannelConnection.cs</code></td><td><span class="pill data">data</span></td><td>Routing key and prefetch (50); the connection and its channel, shared with EventPublishing.</td></tr>
   <tr><td><code>ValueObjects/QueueName.cs</code></td><td><span class="pill data">data</span></td><td>The queue's name. The connection string and the event count come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
   <tr><td><code>EventConsumerProgress.cs</code>, <code>EventThroughputSample.cs</code></td><td><span class="pill data">data</span></td><td>The progress union; one throughput sample.</td></tr>
-  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddEventConsuming(connectionString, queueName)</code>: takes the parsed connection string, parses the queue name, registers the consumer as a singleton and hosted service.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddEventConsuming(connectionString, queueName)</code>: takes the parsed connection string, parses the queue name, registers the consumer as a singleton (not connected).</td></tr>
 </table>
 </div>
 <p class="hint">The pure code has unit tests in <code>PerformanceTester.EventConsuming.Tests</code>; the shell is covered by the integration tests, which consume from a Testcontainers RabbitMQ.</p>

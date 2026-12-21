@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.ApiLoadTesting.ValueObjects;
@@ -20,7 +19,6 @@ using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.Setup;
 using PerformanceTester.SystemMonitoring;
-using RabbitMQ.Client.Exceptions;
 using Serilog.Context;
 
 namespace PerformanceTester.Orchestration;
@@ -35,7 +33,8 @@ namespace PerformanceTester.Orchestration;
 /// EventTest to the end of WriteApiTest, and stop however those phases end. Teardown (disconnect the publisher and the
 /// event consumer) always runs once the measured phases end, whatever ended them; Reporting only runs after a measured
 /// run. The slices are constructor dependencies; the configuration, the progress callback and the token are
-/// parameters of each run. It starts the host it is resolved from in Setup and stops it in Teardown, so it runs once.
+/// parameters of each run. The event consumer connects in Setup and disconnects in Teardown, so the Orchestrator can
+/// run again; one run at a time.
 /// </remarks>
 public sealed class Orchestrator
 {
@@ -56,9 +55,7 @@ public sealed class Orchestrator
     private readonly IMachineDetector _machineDetector;
     private readonly ReportGenerator _reportGenerator;
     private readonly ChartGenerator _chartGenerator;
-    private readonly IHost _host;
     private readonly ILogger<Orchestrator> _logger;
-    private int _runs;
 
     /// <summary>Creates the orchestrator; <see cref="ServiceCollectionExtensions.AddOrchestration"/> registers it.</summary>
     public Orchestrator(
@@ -76,7 +73,6 @@ public sealed class Orchestrator
         IMachineDetector machineDetector,
         ReportGenerator reportGenerator,
         ChartGenerator chartGenerator,
-        IHost host,
         ILogger<Orchestrator> logger)
     {
         _serviceDiscovery = serviceDiscovery;
@@ -93,7 +89,6 @@ public sealed class Orchestrator
         _machineDetector = machineDetector;
         _reportGenerator = reportGenerator;
         _chartGenerator = chartGenerator;
-        _host = host;
         _logger = logger;
     }
 
@@ -102,13 +97,11 @@ public sealed class Orchestrator
     /// </summary>
     /// <returns>The report; or the phase that failed, and why.</returns>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
-    /// <exception cref="InvalidOperationException">When this Orchestrator already ran: its host stopped in Teardown.</exception>
     public async Task<Result<TestReport, TestRunError>> RunAsync(
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
-        ThrowIfRanBefore();
         var testRunId = Guid.NewGuid();
         using var runContext = LogContext.PushProperty("TestRunId", testRunId);
         _logger.LogInformation("Starting performance test run {TestRunId} for service on port {Port}", testRunId, config.ServicePort);
@@ -133,18 +126,6 @@ public sealed class Orchestrator
             report => LogSucceeded(testRunId, report.Value),
             failure => LogFailed(testRunId, failure.Error));
         return reported;
-    }
-
-    /// <summary>
-    /// One run per Orchestrator: Teardown stops the host, and a stopped host's event consumer never consumes again, so a
-    /// second run would measure nothing. Build a new host for each run.
-    /// </summary>
-    private void ThrowIfRanBefore()
-    {
-        if (Interlocked.Increment(ref _runs) > 1)
-        {
-            throw new InvalidOperationException("This Orchestrator already ran a test, and its host has stopped: build a new host for each run");
-        }
     }
 
     private static readonly TestRunError Stopped = new(TestPhase.Setup, "The run stopped before it was measured");
@@ -308,31 +289,15 @@ public sealed class Orchestrator
     }
 
     /// <summary>
-    /// Starts the host, and with it the event consumer, which connects to RabbitMQ; then warms up the Docker API, whose
-    /// first call is slow.
+    /// Connects the event consumer to RabbitMQ; then warms up the Docker API, whose first call is slow.
     /// </summary>
     /// <returns>A failure when RabbitMQ can't be reached.</returns>
     private async Task<Result<Unit, string>> StartConsumerAsync(CancellationToken cancellationToken)
     {
-        var started = await StartHostAsync(cancellationToken);
-        return await started.BindAsync(_ => WarmupDockerAsync(cancellationToken));
-    }
-
-    private async Task<Result<Unit, string>> StartHostAsync(CancellationToken cancellationToken)
-    {
-        _logger.LogInformation("Starting the event consumer...");
-        try
-        {
-            await _host.StartAsync(cancellationToken);
-        }
-        catch (BrokerUnreachableException ex)
-        {
-            // The event consumer connects while the host starts (EventConsumer.StartAsync).
-            return new Result<Unit, string>.Failure($"RabbitMQ can't be reached: {ex.Message}");
-        }
-
-        _logger.LogInformation("Event consumer started");
-        return new Result<Unit, string>.Success(Unit.Value);
+        _logger.LogInformation("Connecting the event consumer...");
+        var connected = await _eventConsumer.ConnectAsync(cancellationToken);
+        connected.Tap(_ => _logger.LogInformation("Event consumer connected"));
+        return await connected.BindAsync(_ => WarmupDockerAsync(cancellationToken));
     }
 
     private async Task<Result<Unit, string>> WarmupDockerAsync(CancellationToken cancellationToken)
@@ -648,7 +613,7 @@ public sealed class Orchestrator
     // ---- Teardown ----
 
     /// <summary>
-    /// Disconnects the publisher and stops the host, which disconnects the event consumer. The monitors' recordings
+    /// Disconnects the publisher and the event consumer. The monitors' recordings
     /// stopped already, at the end of the write API test. Reported as a phase only after a measured run; after a
     /// failure or a cancellation it is cleanup.
     /// </summary>
@@ -659,8 +624,8 @@ public sealed class Orchestrator
         measured.Tap(_ => reportProgress(started));
         _logger.LogInformation("Disconnecting from RabbitMQ event publisher...");
         await _eventPublisher.DisconnectAsync(CancellationToken.None);
-        _logger.LogInformation("Stopping the event consumer...");
-        await _host.StopAsync(CancellationToken.None);
+        _logger.LogInformation("Disconnecting the event consumer...");
+        await _eventConsumer.DisconnectAsync();
         _logger.LogInformation("Teardown complete");
         var completed = Completed(TestPhase.Teardown, "Teardown complete");
         measured.Tap(_ => reportProgress(completed));

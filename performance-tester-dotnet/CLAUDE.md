@@ -15,7 +15,7 @@ Run from `performance-tester-dotnet/`. There is no solution file here: a bare `d
 
 - Coding rules are `docs/coding-guidelines/CODING_GUIDELINES.md` (baseline `coding-rules-csharp.md`, plus `project-rules.md`); `.claude/rules/performance-tester-csharp.md` and `performance-tester-tests.md` hold the parts the build doesn't check.
 - Use `Docker.DotNet.Enhanced`, not `Docker.DotNet` (unmaintained).
-- Don't add `System.CommandLine.Hosting`; `CommandHost` builds a host per command; the Orchestrator starts it in Setup and stops it in Teardown, so one host runs one test.
+- Don't add `System.CommandLine.Hosting`; `CommandHost` builds a host per command and never starts it: nothing is a hosted service (the Orchestrator connects and disconnects the event consumer itself).
 - Don't add FluentAssertions (v8 needs a paid license); tests use xUnit `Assert` and `JoanComasFdz.AssertingThat`.
 - A change to a slice's behaviour or structure updates its README and `how-it-works.html` in the same PR.
 

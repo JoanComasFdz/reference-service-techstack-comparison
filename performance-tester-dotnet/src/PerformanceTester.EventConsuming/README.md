@@ -13,20 +13,18 @@ Consumes the events the service under test publishes after processing each one (
 
 ```csharp
 builder.Services.AddEventConsuming(rabbitMqConnectionString); // a RabbitMqConnectionString; optional 2nd: the queue name (default EventConsumer.DefaultQueueName, "performancetesterdotnet")
-var host = builder.Build();
-await host.StartAsync();               // EventConsumer connects and binds its queue before this returns
-
-var consumer = host.Services.GetRequiredService<EventConsumer>();
+var consumer = builder.Build().Services.GetRequiredService<EventConsumer>();
+var connected = await consumer.ConnectAsync(ct);   // Result<Unit, string>: connected, queue bound, consuming; or why not
 var tracked = await consumer.TrackEventsAsync(count, inactivityTimeout, progress => { /* EventConsumerProgress */ }, ct);
 // Result<Unit, string>: success when count events arrived; a failure when none arrived for inactivityTimeout
 
-await host.StopAsync();                // disconnects
+await consumer.DisconnectAsync();      // safe when not connected; it can connect again after
 var samples = consumer.GetThroughputSamples();   // IReadOnlyCollection<EventThroughputSample>, oldest first
 consumer.ClearSamples();               // e.g. to drop the warmup's before the measured test
 ```
 
 - `AddEventConsuming` throws `ArgumentException` for a connection string that isn't an `amqp://` or `amqps://` URI, or an empty queue name.
-- `host.StartAsync` throws when RabbitMQ can't be reached: the consumer connects there, so the queue is bound before anyone publishes.
+- `ConnectAsync` fails (`RabbitMQ can't be reached: …`) when RabbitMQ can't be reached, and does nothing when already connected. It binds the queue before it returns, so call it before anyone publishes. One caller connects and disconnects it.
 - `TrackEventsAsync` throws `ArgumentOutOfRangeException` for a negative timeout (a bug in the caller) and `OperationCanceledException` when its token is cancelled. One tracking call at a time.
 
 ## Tracking
@@ -50,7 +48,7 @@ The call adds its samples to `GetThroughputSamples` when it ends (reached or tim
 
 | Path | Role |
 |---|---|
-| `EventConsumer.cs` | Shell: the hosted service. Connects on start, counts events on RabbitMQ's callback (no lock: `Interlocked`), and runs the tracking loop on a 500 ms `PeriodicTimer`. Keeps the samples. Its constants `DefaultQueueName` and `EventType` (`instrumentstatus.kpi.updated`) are what the test report records. |
+| `EventConsumer.cs` | Shell: `ConnectAsync` / `DisconnectAsync`, counts events on RabbitMQ's callback (no lock: `Interlocked`), and runs the tracking loop on a 500 ms `PeriodicTimer`. Keeps the samples. Its constants `DefaultQueueName` and `EventType` (`instrumentstatus.kpi.updated`) are what the test report records. |
 | `EventConsumerProgress.cs`, `EventThroughputSample.cs` | Public data: the progress events, and one throughput sample. |
 | `ServiceCollectionExtensions.cs` | `AddEventConsuming(connectionString, queueName)`. |
 | `Tracking/` | `EventTracking` (pure: the call, its samples, and what `Decide` decides at each tick), `Tick` (record: the count and the last event's time, read at a tick), `TrackingDecision` (union: waiting, reached, timed out), `TargetSignal` (wakes the loop at the target). |

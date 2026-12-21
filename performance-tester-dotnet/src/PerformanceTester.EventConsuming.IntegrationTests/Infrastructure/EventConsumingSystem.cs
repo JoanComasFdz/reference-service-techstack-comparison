@@ -52,6 +52,17 @@ public sealed class EventConsumingSystem : IntegrationTesting.VhostIsolatedSyste
             base.Output);
     }
 
+    /// <summary>
+    /// Creates an EventConsuming facade pointed at a RabbitMQ that doesn't listen (port 1 on this machine).
+    /// </summary>
+    public void CreateEventConsumingWithUnreachableRabbitMq(string queueName)
+    {
+        this.EventConsuming = new EventConsuming(
+            "amqp://admin:admin@localhost:1",
+            queueName: queueName,
+            base.Output);
+    }
+
     protected override async Task InitializeSystemAsync()
     {
         await base.InitializeSystemAsync();

@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Logging;
@@ -9,17 +8,22 @@ using Xunit.Abstractions;
 namespace PerformanceTester.EventConsuming.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Wraps the IHost that runs the production <see cref="EventConsumer"/>: built through <c>AddEventConsuming</c>,
-/// started and stopped by the tests (it connects on start and disconnects on stop).
+/// The production <see cref="EventConsumer"/>, resolved from a host built through <c>AddEventConsuming</c> (never
+/// started: nothing in it is hosted). The tests connect and disconnect it.
 /// </summary>
 public sealed class EventConsuming : IDisposable
 {
-    private IHost? _host;
+    private readonly IHost _host;
 
     /// <summary>
     /// The consumer under test.
     /// </summary>
-    public EventConsumer Consumer { get; private set; } = null!;
+    public EventConsumer Consumer { get; }
+
+    /// <summary>
+    /// What the last <see cref="ConnectAsync"/> returned; none before the first.
+    /// </summary>
+    public Option<Result<Unit, string>> Connected { get; private set; } = new Option<Result<Unit, string>>.None();
 
     public EventConsuming(
         string rabbitMQConnectionString,
@@ -27,73 +31,42 @@ public sealed class EventConsuming : IDisposable
         ITestOutputHelper? output = null)
     {
         var builder = TestHosts.CreateBuilder(output);
-
-        // Register EventConsuming production services (includes BackgroundServices)
         var connectionString = RabbitMqConnectionString.Parse(rabbitMQConnectionString).OrThrow();
         builder.Services.AddEventConsuming(connectionString, queueName);
-
-        // Configure HostOptions for graceful shutdown
-        builder.Services.Configure<HostOptions>(options =>
-        {
-            options.ShutdownTimeout = TimeSpan.FromSeconds(60);
-        });
-
         _host = builder.Build();
-
-        // Resolve services from DI container
         Consumer = _host.Services.GetRequiredService<EventConsumer>();
     }
 
     /// <summary>
-    /// Starts the host: the consumer connects and binds its queue before this returns.
-    /// Must be called before using Consumer.
+    /// Connects the consumer and keeps what it returned in <see cref="Connected"/>.
     /// </summary>
-    public async Task StartAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<Unit, string>> ConnectAsync(CancellationToken cancellationToken = default)
     {
-        if (_host == null)
-        {
-            throw new InvalidOperationException("Host not initialized");
-        }
-
-        await _host.StartAsync(cancellationToken);
+        var connected = await Consumer.ConnectAsync(cancellationToken);
+        Connected = new Option<Result<Unit, string>>.Some(connected);
+        return connected;
     }
 
     /// <summary>
-    /// Stops all BackgroundServices gracefully.
-    /// Call this after test completion to allow metrics collection to complete.
+    /// Connects the consumer, which binds its queue before this returns; fails the test if it can't.
     /// </summary>
-    public async Task StopAsync(CancellationToken cancellationToken = default)
+    public async Task StartAsync(CancellationToken cancellationToken = default)
     {
-        if (_host == null)
-        {
-            return;
-        }
-
-        await _host.StopAsync(cancellationToken);
+        var connected = await ConnectAsync(cancellationToken);
+        connected.Match(
+            success => Unit.Value,
+            failure => throw new InvalidOperationException($"Test setup: {failure.Error}"));
     }
+
+    /// <summary>
+    /// Disconnects the consumer.
+    /// </summary>
+    public Task StopAsync() => Consumer.DisconnectAsync();
 
     public void Dispose()
     {
-        if (_host != null)
-        {
-            // Proper async disposal with timeout to ensure clean shutdown
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            try
-            {
-                // Wait for graceful shutdown with timeout
-                _host.StopAsync(cts.Token).Wait(cts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                // Timeout waiting for graceful shutdown - continue with disposal
-            }
-            catch (AggregateException ex) when (ex.InnerException is OperationCanceledException)
-            {
-                // Timeout waiting for graceful shutdown - continue with disposal
-            }
-
-            _host.Dispose();
-            _host = null;
-        }
+        // Safe when not connected, or already disconnected.
+        Consumer.DisconnectAsync().GetAwaiter().GetResult();
+        _host.Dispose();
     }
 }

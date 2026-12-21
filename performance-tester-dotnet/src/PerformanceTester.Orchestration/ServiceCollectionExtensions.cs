@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.DockerMonitoring;
@@ -42,7 +41,8 @@ public static class ServiceCollectionExtensions
     /// <para>
     /// The process, Docker and system monitors are plain singletons: the Orchestrator starts their recordings in
     /// EventTest (the process monitor's with the process ID that Setup found) and stops them after WriteApiTest. The
-    /// event consumer is the one hosted service.
+    /// event consumer is too: the Orchestrator connects it in Setup and disconnects it in Teardown. Nothing is hosted, so
+    /// the host it is resolved from is never started.
     /// </para>
     /// </remarks>
     public static IServiceCollection AddOrchestration(
@@ -76,12 +76,6 @@ public static class ServiceCollectionExtensions
 
         // Reporting
         services.AddReporting();
-
-        // Configure host options
-        services.Configure<HostOptions>(options =>
-        {
-            options.ShutdownTimeout = TimeSpan.FromSeconds(60);
-        });
 
         services.AddSingleton<Orchestrator>();
 

@@ -98,7 +98,7 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
     {
         ReferenceService?.DisposeAsync().AsTask().GetAwaiter().GetResult();
 
-        // Dispose orchestration (stops monitoring, cleans up IHost)
+        // Dispose orchestration (disposes its host)
         Orchestration?.Dispose();
 
         // Call base class disposal

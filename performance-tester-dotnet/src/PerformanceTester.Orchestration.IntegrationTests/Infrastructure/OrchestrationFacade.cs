@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.DockerMonitoring.ValueObjects;
-using PerformanceTester.EventConsuming;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Logging;
@@ -13,7 +12,8 @@ using Xunit.Abstractions;
 namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// The Orchestration slice as production registers it: an IHost with every slice, through AddOrchestration().
+/// The Orchestration slice as production registers it: a host with every slice, through AddOrchestration(), never
+/// started (nothing in it is hosted).
 /// </summary>
 public sealed class OrchestrationFacade : IDisposable
 {
@@ -80,49 +80,9 @@ public sealed class OrchestrationFacade : IDisposable
         return orchestrator.RunAsync(config, progress ?? (_ => { }), cancellationToken);
     }
 
-    /// <summary>
-    /// Starts the IHost and all BackgroundServices (including EventConsumerService).
-    /// Only needed when testing consumers directly (not via orchestrator).
-    /// </summary>
-    public async Task StartHostAsync(CancellationToken cancellationToken = default)
-    {
-        if (_host == null)
-        {
-            throw new InvalidOperationException("Host not initialized");
-        }
-
-        await _host.StartAsync(cancellationToken);
-    }
-
-    /// <summary>
-    /// Gets the IEventConsumer for direct testing of consumer timeout behavior.
-    /// </summary>
-    public EventConsumer GetEventConsumer()
-    {
-        if (_host == null)
-        {
-            throw new InvalidOperationException("Host not initialized");
-        }
-
-        return _host.Services.GetRequiredService<EventConsumer>();
-    }
-
     public void Dispose()
     {
-        if (_host != null)
-        {
-            try
-            {
-                _host.StopAsync().GetAwaiter().GetResult();
-            }
-            catch (Exception)
-            {
-                // Ignore exceptions during stop
-            }
-            finally
-            {
-                _host.Dispose();
-            }
-        }
+        // Never started: nothing in it is hosted. The Orchestrator disconnected what it connected, in Teardown.
+        _host?.Dispose();
     }
 }

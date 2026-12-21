@@ -28,9 +28,9 @@ internal sealed class CommandHost
 
     /// <summary>
     /// Builds a host with <paramref name="addServices"/> (which registers <typeparamref name="TRunner"/>) and runs
-    /// <paramref name="run"/> on the runner. The host isn't started here: what runs in it decides when it starts and
-    /// stops (the Orchestrator starts it in Setup, after it found the service, and stops it in Teardown; the
-    /// comparison has no hosted services). Disposing it stops whatever is still running.
+    /// <paramref name="run"/> on the runner. The host is never started: no command has a hosted service (the
+    /// Orchestrator connects the event consumer in Setup and disconnects it in Teardown). It gives the command its
+    /// configuration, log and services, and disposing it disposes them.
     /// </summary>
     public async Task<ExitCode> RunAsync<TRunner>(
         Action<IServiceCollection> addServices,
