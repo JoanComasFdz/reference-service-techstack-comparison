@@ -7,8 +7,10 @@ namespace PerformanceTester.Reporting.Comparisons;
 internal static class Tables
 {
     /// <summary>
-    /// The service, marked "(aborted)" when its read or write API test was cut short, or "(errors)" when it failed too
-    /// many requests (<see cref="RunMetrics.HasTooManyErrors"/>).
+    /// The service, marked "(aborted)" when its read or write API test was cut short, "(errors)" when it failed too
+    /// many requests (<see cref="RunMetrics.HasTooManyErrors"/>), "(not stored)" when its stored rows don't match its
+    /// work (<see cref="RunMetrics.HasStorageMismatch"/>), or "(other settings)" when it isn't comparable with the
+    /// other runs (<see cref="RunMetrics.IsComparable"/>).
     /// </summary>
     private static readonly Column Process = new Column.Plain("Process", ProcessName);
 
@@ -20,6 +22,7 @@ internal static class Tables
     private static readonly IReadOnlyList<string> RunsNotes =
     [
         "*Runtime: not ranked. It includes the warmup, which a JIT runtime needs longer for and which the warmup table already ranks.",
+        "**Events Stored: the rows in the service's database after the event test, which started empty: one per event when the service stored every event it answered. N/A for reports written before they were counted.",
     ];
 
     private static readonly IReadOnlyList<string> EventsNotes =
@@ -47,6 +50,7 @@ internal static class Tables
         Process,
         new Column.Plain("Runtime (s)*", run => TwoDecimals(run.Report.TotalRuntimeSeconds)),
         new Column.Plain("Events", run => Formatting.Count(run.Report.Configuration.NumEvents)),
+        new Column.Plain("Events Stored**", EventsStored),
         new Column.Plain("API Duration", run => run.Report.Configuration.ApiDuration),
         new Column.Plain("Workers", run => Formatting.Count(run.Report.Configuration.ApiConcurrentWorkers)),
     ];
@@ -241,8 +245,22 @@ internal static class Tables
             return $"{name} (aborted)";
         }
 
-        return run.HasTooManyErrors ? $"{name} (errors)" : name;
+        if (run.HasTooManyErrors)
+        {
+            return $"{name} (errors)";
+        }
+
+        if (run.HasStorageMismatch)
+        {
+            return $"{name} (not stored)";
+        }
+
+        return run.IsComparable ? name : $"{name} (other settings)";
     }
+
+    /// <summary>The rows the service stored in the event test; "N/A" in a report from before they were counted.</summary>
+    private static string EventsStored(RunMetrics run) =>
+        run.Report.Results.Phase2Consume.EventsStored is { } stored ? Formatting.Count(stored) : "N/A";
 
     private static double WarmupSeconds(WarmupResults? warmup) =>
         warmup is null ? double.NaN : warmup.EventsSeconds + warmup.ApiSeconds + warmup.WriteApiSeconds;

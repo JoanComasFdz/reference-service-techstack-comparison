@@ -104,7 +104,7 @@ public sealed class ComparisonMarkdownTests
         var german = Cultures.Under(Cultures.German, () => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
         Assert.Equal(invariant, german);
         var germanTexts = german.Select(line => line.Value);
-        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 | 100 | 30s | 1 |", germanTexts);
+        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 | 100 | 100 | 30s | 1 |", germanTexts);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class ComparisonMarkdownTests
         Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
         Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
         Assert.Equal("- rust: read API test aborted (Aborting: 5 consecutive failures detected)", lines[warning + 2]);
-        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust (aborted) | 2.00 | 100 | 30s | 1 |", lines);
+        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust (aborted) | 2.00 | 100 | 100 | 30s | 1 |", lines);
     }
 
     [Fact]
@@ -136,7 +136,50 @@ public sealed class ComparisonMarkdownTests
         Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
         Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
         Assert.Equal("- rust: 1350 of 3000 (45.00 %) read API requests failed", lines[warning + 2]);
-        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust (errors) | 2.00 | 100 | 30s | 1 |", lines);
+        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust (errors) | 2.00 | 100 | 100 | 30s | 1 |", lines);
+    }
+
+    [Fact]
+    public void Lines_WhenAServiceDidntStoreEveryEvent_ShouldNameItAndGiveItNoMedal()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var lossyRun = Runs.Of("rust", runtime: 2, cpu: 1);
+        var rust = Runs.WithEventsStored(lossyRun, 60);
+        var reports = Runs.ToCompare(go, rust);
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Runs whose stored rows don't match their work:**", StringComparison.Ordinal));
+        Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
+        Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
+        Assert.Equal("- rust: 60 rows stored for 100 events", lines[warning + 2]);
+        Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust (not stored) | 2.00 | 100 | 60 | 30s | 1 |", lines);
+        Assert.Contains("| 1 | go | 50.00 🥇 | 50.13 🥇 | 50.13 🥇 | 35.44 | 141.4 | N/A |", lines);
+        Assert.Contains("| 2 | rust (not stored) | 50.00 | 50.13 | 50.13 | 35.44 | 141.4 | N/A |", lines);
+    }
+
+    [Fact]
+    public void Lines_WhenARunHadOtherSettings_ShouldNameWhatDiffersAndDescribeTheOthersMachine()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var rust = Runs.Of("rust", runtime: 20, cpu: 10);
+        var strayRun = Runs.Of("python", runtime: 5, cpu: 1);
+        var configuration = strayRun.Configuration with { NumEvents = 10, ApiDuration = "5s" };
+        var cpu = strayRun.System.Cpu with { Model = "Other CPU" };
+        var system = strayRun.System with { Cpu = cpu };
+        var stray = strayRun with { Configuration = configuration, System = system, TesterVersion = "1.0.0+abcdef0123456789" };
+        var python = Runs.WithEventsStored(stray, 10);
+        var reports = Runs.ToCompare(python, go, rust);
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Runs with other settings:**", StringComparison.Ordinal));
+        Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
+        Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
+        Assert.Equal(
+            "- python: events 10 (the others 100); API duration 5s (the others 30s); tester abcdef0 (the others not recorded); CPU Other CPU (the others Test CPU)",
+            lines[warning + 2]);
+        Assert.Contains("- **CPU Model:** Test CPU", lines);
+        Assert.Contains(lines, line => line.StartsWith("| 1 | 2026-12-17 09:05:07 | python (other settings) |", StringComparison.Ordinal));
+        Assert.Contains("| 3 | python (other settings) | 50.00 | 50.13 | 50.13 | 35.44 | 141.4 | N/A |", lines);
     }
 
     [Fact]
@@ -148,6 +191,8 @@ public sealed class ComparisonMarkdownTests
         var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         Assert.DoesNotContain(lines, line => line.Contains("Aborted runs", StringComparison.Ordinal));
         Assert.DoesNotContain(lines, line => line.Contains("Runs with failed requests", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("Runs whose stored rows", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("Runs with other settings", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -38,6 +38,12 @@ public sealed record TestReport
     public required ReportConfiguration Configuration { get; init; }
 
     /// <summary>
+    /// The tester that measured the run: its version and, when it was built from a git checkout, the commit after a
+    /// <c>+</c> ("1.0.0+f817ba8c…"). Null in a report written before it was recorded.
+    /// </summary>
+    public string? TesterVersion { get; init; }
+
+    /// <summary>
     /// Aggregated test results (throughput, resource usage).
     /// </summary>
     public required TestResults Results { get; init; }

@@ -14,7 +14,25 @@ internal static class Runs
         var report = Reports.WithSamples();
         var process = report.MonitoredProcess with { Name = service };
         IReadOnlyList<ProcessResourceSample> samples = [.. report.ProcessResourceSamples.Select(sample => sample with { CpuPercent = cpu })];
-        return report with { MonitoredProcess = process, TotalRuntimeSeconds = runtime, ProcessResourceSamples = samples };
+        var consume = report.Results.Phase2Consume with { EventsStored = report.Configuration.NumEvents };
+        var results = report.Results with { Phase2Consume = consume };
+        return report with { MonitoredProcess = process, TotalRuntimeSeconds = runtime, ProcessResourceSamples = samples, Results = results };
+    }
+
+    /// <summary><paramref name="report"/> with <paramref name="stored"/> rows stored in its event test.</summary>
+    public static TestReport WithEventsStored(TestReport report, int? stored)
+    {
+        var consume = report.Results.Phase2Consume with { EventsStored = stored };
+        var results = report.Results with { Phase2Consume = consume };
+        return report with { Results = results };
+    }
+
+    /// <summary><paramref name="report"/>, its write API test with <paramref name="stored"/> rows stored.</summary>
+    public static TestReport WithWritesStored(TestReport report, int stored)
+    {
+        var writeApi = report.Results.Phase4WriteApi! with { RowsStored = stored };
+        var results = report.Results with { Phase4WriteApi = writeApi };
+        return report with { Results = results };
     }
 
     /// <summary><paramref name="report"/> with the API response times k6 measured; null for a report that predates them.</summary>

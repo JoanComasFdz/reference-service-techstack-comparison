@@ -9,13 +9,16 @@ namespace PerformanceTester.Reporting.Comparisons;
 internal static class TestEnvironment
 {
     /// <summary>
-    /// The section's lines. The machine is the first report's: every run is expected to be on the same one.
+    /// The section's lines. The machine and the tester are <paramref name="reference"/>'s, a run of the reference group
+    /// (<see cref="Comparability"/>): a run on another machine or by another tester is named in a warning.
     /// </summary>
     /// <param name="reports">The runs compared.</param>
+    /// <param name="reference">A run of the reference group.</param>
     /// <param name="runtimeVersion">The .NET version the comparison runs on.</param>
-    public static IReadOnlyList<string> Lines(ReportsToCompare reports, System.Version runtimeVersion)
+    public static IReadOnlyList<string> Lines(ReportsToCompare reports, TestReport reference, System.Version runtimeVersion)
     {
-        var system = reports.Value[0].System;
+        var system = reference.System;
+        var tester = Comparability.TesterCommit(reference.TesterVersion);
         var cores = Formatting.Count(system.Cpu.LogicalProcessors);
         var memory = Memory(system.Ram);
         var manufacturer = Manufacturer(system.Ram);
@@ -33,6 +36,7 @@ internal static class TestEnvironment
             .. manufacturer,
             platform,
             $"- **.NET Version:** {runtimeVersion}",
+            $"- **Tester Commit:** {tester}",
             string.Empty,
             .. storage,
             .. run,

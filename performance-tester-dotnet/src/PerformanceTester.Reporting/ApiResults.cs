@@ -68,4 +68,10 @@ public sealed record ApiResults
     /// Reason for abort, if test was aborted.
     /// </summary>
     public string? AbortReason { get; init; }
+
+    /// <summary>
+    /// Write API test only: the rows the service's database held when the test ended. It started empty, so every
+    /// successful write should be one row. Null for the read API test, and in a report written before it was recorded.
+    /// </summary>
+    public int? RowsStored { get; init; }
 }

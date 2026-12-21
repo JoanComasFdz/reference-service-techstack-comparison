@@ -12,7 +12,10 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// <remarks>
 /// A run whose read or write API test was aborted (<see cref="WasAborted"/>) is shown but not ranked: its numbers are
 /// partial. Nor is a run whose read or write API test failed more than <see cref="MaxErrorPercent"/> of its requests
-/// (<see cref="HasTooManyErrors"/>): a failing service isn't a fast one (see <see cref="IsRanked"/>).
+/// (<see cref="HasTooManyErrors"/>): a failing service isn't a fast one. Nor is a run whose service didn't store the
+/// work it answered for (<see cref="HasStorageMismatch"/>), or one measured with other settings, on another machine or
+/// by another tester than the others (<see cref="IsComparable"/>, set by <see cref="Comparability.Mark"/>). See
+/// <see cref="IsRanked"/>.
 /// </remarks>
 internal sealed record RunMetrics(
     TestReport Report,
@@ -53,10 +56,25 @@ internal sealed record RunMetrics(
         || (Report.Results.Phase4WriteApi is { } write && ErrorPercent(write) > MaxErrorPercent);
 
     /// <summary>
-    /// Whether the run takes part in the medals, podiums and highlights: neither aborted nor failing too many requests.
-    /// It is shown either way.
+    /// What differs between this run and the reference group of runs (<see cref="Comparability"/>), one
+    /// "events 100 (the others 10000)" each; empty when it is in the group, or has not been compared yet.
     /// </summary>
-    public bool IsRanked => !WasAborted && !HasTooManyErrors;
+    public IReadOnlyList<string> Differences { get; init; } = [];
+
+    /// <summary>Whether the run shares the reference group's settings, machine and tester.</summary>
+    public bool IsComparable => Differences.Count == 0;
+
+    /// <summary>What the service didn't store of the work it answered for (<see cref="StoredWork"/>); empty when it did.</summary>
+    public IReadOnlyList<string> StorageMismatches => StoredWork.Mismatches(Report);
+
+    /// <summary>Whether the service's stored rows don't match the events it answered or the writes it confirmed.</summary>
+    public bool HasStorageMismatch => StorageMismatches.Count > 0;
+
+    /// <summary>
+    /// Whether the run takes part in the medals, podiums and highlights: not aborted, not failing too many requests,
+    /// its work stored, and comparable with the other runs. It is shown either way.
+    /// </summary>
+    public bool IsRanked => !WasAborted && !HasTooManyErrors && !HasStorageMismatch && IsComparable;
 
     /// <summary>
     /// The read API test's failed requests as a percentage of its requests, from the counts: the report's

@@ -188,7 +188,7 @@
 </p>
 
 <div class="legend">
-  <span><i class="sw shell"></i> Shell: does I/O (<code>ServiceDiscovery</code>, <code>DatabaseCleaner</code>, <code>QueueCleaner</code>)</span>
+  <span><i class="sw shell"></i> Shell: does I/O (<code>ServiceDiscovery</code>, <code>DatabaseCleaner</code>, <code>RowCounter</code>, <code>QueueCleaner</code>)</span>
   <span><i class="sw pure"></i> Pure function: values in, value out</span>
   <span><i class="sw data"></i> Data: record, union or value object</span>
   <span><i class="sw os"></i> Outside: the operating system, PostgreSQL, RabbitMQ</span>
@@ -329,6 +329,12 @@
   discovered each time, never hard-coded. A PostgreSQL error is retried once, 2 seconds later. Each way it can end is a
   case of <code>ClearDatabaseError</code>, not an exception:
 </p>
+<p class="hint">
+  <code>RowCounter.CountAsync(databaseName)</code> reads the same tables back: one query (<code>Database/CountStatement</code>)
+  adds up the rows of every table in the <code>public</code> schema, 0 when there is none. Orchestration calls it after
+  the event test and after the write test, which both start from an emptied database: a service that stored every event it
+  answered and every write it confirmed holds exactly one row for each.
+</p>
 <div class="panel">
   <div class="controls">
     <label for="db-scenario">What PostgreSQL does:</label>
@@ -418,27 +424,31 @@ odd"name</textarea>
   <tr><th>Call</th><th>Success</th><th>Failure</th></tr>
   <tr><td><code>ServiceDiscovery.FindProcessIdAsync</code></td><td>The <code>ProcessId</code> listening on the port.</td><td><code>"No process found listening on port P"</code>.</td></tr>
   <tr><td><code>DatabaseCleaner.ClearAsync</code></td><td><code>Unit</code>: every table is empty (or there were none).</td><td><code>ClearDatabaseError</code>: <code>ServerUnreachable</code>, <code>DatabaseNotFound</code> or <code>RetriesExhausted</code>; <code>Describe()</code> words it.</td></tr>
+  <tr><td><code>RowCounter.CountAsync</code></td><td>The <code>RowCount</code> of every table together (0 without a table).</td><td><code>"Failed to count the rows of 'db': …"</code>: the server can't be reached, or the database doesn't exist.</td></tr>
   <tr><td><code>QueueCleaner.ClearAllAsync</code></td><td><code>Unit</code>: every queue is empty (or there were none).</td><td><code>"Failed to list RabbitMQ queues at …"</code>, or <code>"Failed to purge N of M queues: name (reason), …"</code>.</td></tr>
 </table>
 </div>
-<p class="hint">All three throw <code>OperationCanceledException</code> when their token is cancelled. Only the exceptions each API uses for an expected problem become failures (<code>NpgsqlException</code>; <code>HttpRequestException</code>, a timeout, bad JSON; a command that isn't installed); anything else is a bug and propagates.</p>
+<p class="hint">All four throw <code>OperationCanceledException</code> when their token is cancelled. Only the exceptions each API uses for an expected problem become failures (<code>NpgsqlException</code>; <code>HttpRequestException</code>, a timeout, bad JSON; a command that isn't installed); anything else is a bug and propagates.</p>
 
 <!-- ============================================================ -->
 <h2>7. Files</h2>
-<p>The project root holds what consumers use: the three classes, the error union and the registration.</p>
+<p>The project root holds what consumers use: the four classes, the error union and the registration.</p>
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>ServiceDiscovery.cs</code></td><td><span class="pill shell">shell</span></td><td>Checks the port, runs the commands, retries every second.</td></tr>
   <tr><td><code>DatabaseCleaner.cs</code></td><td><span class="pill shell">shell</span></td><td>Checks the database exists, lists its tables, truncates them, retries once.</td></tr>
+  <tr><td><code>RowCounter.cs</code></td><td><span class="pill shell">shell</span></td><td>Counts the rows of every table in one query.</td></tr>
   <tr><td><code>QueueCleaner.cs</code></td><td><span class="pill shell">shell</span></td><td>Lists the queues and purges them in parallel, over HTTP.</td></tr>
   <tr><td><code>ClearDatabaseError.cs</code></td><td><span class="pill data">data</span></td><td>Union: why clearing failed, with <code>Describe()</code>.</td></tr>
   <tr><td><code>ProcessFinding/ListeningProcessQuery.cs</code></td><td><span class="pill pure">pure</span></td><td>Union of the commands (<code>lsof</code>, <code>ss</code>, <code>Get-NetTCPConnection</code>): which to run per platform, their arguments, and <code>ParseOutput</code>.</td></tr>
   <tr><td><code>ProcessFinding/SupportedPlatform.cs</code></td><td><span class="pill data">data</span></td><td>Linux or Windows (detected once by <code>AddSetup</code>).</td></tr>
   <tr><td><code>Database/TruncateStatement.cs</code></td><td><span class="pill pure">pure</span></td><td>The table query; the <code>TRUNCATE … CASCADE</code> with quoted names.</td></tr>
+  <tr><td><code>Database/CountStatement.cs</code></td><td><span class="pill pure">pure</span></td><td>The query that adds up the rows of every table.</td></tr>
   <tr><td><code>Queues/ManagementApi.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>The API's address, credentials and vhost from the connection string; its URLs and auth header.</td></tr>
   <tr><td><code>Queues/PurgeSummary.cs</code>, <code>QueuePurge.cs</code>, <code>QueueInfo.cs</code></td><td><span class="pill pure">pure</span> <span class="pill data">data</span></td><td>The result of purging every queue; one queue's outcome; a queue as the API lists it.</td></tr>
   <tr><td><code>Polling/Retry.cs</code></td><td><span class="pill shell">shell</span></td><td>The retry loop: <code>UntilSuccessAsync</code> and <code>AttemptsWithin</code>.</td></tr>
+  <tr><td><code>ValueObjects/RowCount.cs</code></td><td><span class="pill data">data</span></td><td>A count of rows, zero or more.</td></tr>
   <tr><td><code>ValueObjects/PostgresConnectionString.cs</code></td><td><span class="pill data">data</span></td><td>An Npgsql connection string, shown with its password masked. Here, not in Infrastructure, because only Setup connects to PostgreSQL.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSetup(…)</code>: takes both connection strings and the Management API port already parsed, detects the platform, registers the three classes and <code>CommandRunner</code>.</td></tr>
 </table>

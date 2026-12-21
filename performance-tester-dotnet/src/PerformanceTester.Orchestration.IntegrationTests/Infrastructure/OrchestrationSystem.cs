@@ -71,7 +71,8 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
         this.ReferenceService = new FakeReferenceService(
             base.Output,
             base.RabbitMQ.ConnectionString,
-            database: IntegrationTestDatabaseName);
+            database: IntegrationTestDatabaseName,
+            postgresConnectionString: base.PostgreSQL.ConnectionString);
 
         base.Output?.WriteLine("[INIT] ✅ OrchestrationSystem initialization complete");
     }

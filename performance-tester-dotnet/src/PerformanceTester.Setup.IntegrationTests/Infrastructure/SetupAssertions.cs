@@ -170,4 +170,29 @@ public static class SetupAssertions
         var messageCount = await assertingThat.InstanceToAssert.GetQueueMessageCountAsync(queueName);
         Assert.Equal(expectedCount, messageCount);
     }
+
+    /// <summary>
+    /// Asserts that counting the rows of <paramref name="databaseName"/> finds <paramref name="expected"/>.
+    /// </summary>
+    public static async Task CountsRows(
+        this AssertingThat<RowCounter> assertingThat,
+        DatabaseName databaseName,
+        int expected)
+    {
+        var counted = await assertingThat.InstanceToAssert.CountAsync(databaseName);
+        var rows = counted.Match(
+            success => success.Value,
+            failure => throw new Xunit.Sdk.XunitException($"Expected to count the rows, but: {failure.Error}"));
+        Assert.Equal(expected, rows.Value);
+    }
+
+    /// <summary>
+    /// Asserts that counting the rows of <paramref name="databaseName"/> fails, naming the database.
+    /// </summary>
+    public static async Task FailsToCountRows(this AssertingThat<RowCounter> assertingThat, DatabaseName databaseName)
+    {
+        var counted = await assertingThat.InstanceToAssert.CountAsync(databaseName);
+        var failure = Assert.IsType<Result<PerformanceTester.Setup.ValueObjects.RowCount, string>.Failure>(counted);
+        Assert.StartsWith($"Failed to count the rows of '{databaseName}'", failure.Error);
+    }
 }

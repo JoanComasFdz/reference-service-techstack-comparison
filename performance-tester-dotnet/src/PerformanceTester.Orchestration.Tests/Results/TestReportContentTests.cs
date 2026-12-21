@@ -12,6 +12,7 @@ using PerformanceTester.Orchestration.ValueObjects;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.Reporting.ValueObjects;
+using PerformanceTester.Setup.ValueObjects;
 using PerformanceTester.SystemMonitoring;
 
 namespace PerformanceTester.Orchestration.Tests.Results;
@@ -84,7 +85,8 @@ public sealed class TestReportContentTests
         var publishMetrics = new PublishMetrics(published, publishDuration, rate);
         var eventTestStart = Start.AddSeconds(5);
         var eventTestEnd = Start.AddSeconds(10);
-        var eventTest = new EventTestOutput(publishMetrics, eventTestStart, eventTestEnd);
+        var storedEvents = RowCount.Parse(998).OrThrow();
+        var eventTest = new EventTestOutput(publishMetrics, eventTestStart, eventTestEnd, storedEvents);
         var apiDuration = TimeSpan.FromSeconds(90);
         var apiResult = ApiResult(totalRequests, apiDuration, failedRequests, (3, 5, 9), 100, outcome);
         var apiTestStart = Start.AddSeconds(11);
@@ -94,7 +96,9 @@ public sealed class TestReportContentTests
         var writeApiResult = ApiResult(4500, apiDuration, 2, (6, 10, 18), 50, completed);
         var writeApiTestStart = Start.AddSeconds(102);
         var writeApiTestEnd = Start.AddSeconds(192);
-        var writeApiTest = new ApiTestOutput(writeApiResult, writeApiTestStart, writeApiTestEnd);
+        var writeApi = new ApiTestOutput(writeApiResult, writeApiTestStart, writeApiTestEnd);
+        var storedWrites = RowCount.Parse(4499).OrThrow();
+        var writeApiTest = new WriteApiTestOutput(writeApi, storedWrites);
         return new RunResult(Guid.Empty, Start, processId, warmup, eventTest, apiTest, writeApiTest);
     }
 
@@ -197,6 +201,19 @@ public sealed class TestReportContentTests
         Assert.Equal(2, writeApi.ErrorCount);
         Assert.Equal(50, writeApi.ThroughputCallsPerSec);
         Assert.Equal(9000, report.Results.Phase3Api.TotalRequests);
+    }
+
+    [Fact]
+    public void Build_ShouldRecordTheRowsTheServiceStoredAndTheTestersVersion()
+    {
+        var completed = new ApiLoadTestOutcome.Completed();
+        var run = Run(completed, totalRequests: 9000, failedRequests: 0);
+
+        var report = Build(run, [], []);
+        Assert.Equal(998, report.Results.Phase2Consume.EventsStored);
+        Assert.Equal(4499, report.Results.Phase4WriteApi?.RowsStored);
+        Assert.Null(report.Results.Phase3Api.RowsStored);
+        Assert.Matches(@"^\d+\.\d+\.\d+", report.TesterVersion);
     }
 
     [Fact]

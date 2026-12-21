@@ -13,8 +13,8 @@ internal sealed record RunResult(
     WarmupOutput Warmup,
     EventTestOutput EventTest,
     ApiTestOutput ApiTest,
-    ApiTestOutput WriteApiTest)
+    WriteApiTestOutput WriteApiTest)
 {
     /// <summary>When the measured part of the run ended: the end of the write API test.</summary>
-    public DateTime TestEndTime => WriteApiTest.End;
+    public DateTime TestEndTime => WriteApiTest.Api.End;
 }

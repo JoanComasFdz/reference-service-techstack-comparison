@@ -16,4 +16,10 @@ public sealed record ConsumeResults
     /// Average consume throughput (events/second).
     /// </summary>
     public required double ThroughputEventsPerSec { get; init; }
+
+    /// <summary>
+    /// The rows the service's database held when the event test ended. It started empty, so a service that stored
+    /// every event it answered holds one row per event. Null in a report written before it was recorded.
+    /// </summary>
+    public int? EventsStored { get; init; }
 }
