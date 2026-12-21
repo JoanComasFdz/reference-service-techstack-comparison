@@ -125,12 +125,12 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Assert - runtime is not ranked; resources: lower is better; throughput: higher is better
             Asserting.That(comparison)
                 .AwardsTimes("## Test Runs Overview", "🥇", 0) // runtime is not ranked
-                .AwardsTo("### Event Processing Throughput", "dotnet9ReferenceService", "2000.00 🥇")
-                .AwardsTo("### Event Processing Throughput", "goReferenceService", "1500.00 🥈")
-                .AwardsTo("### Event Processing Throughput", "rustReferenceService", "1000.00 🥉")
-                .AwardsTo("### Process CPU Usage", "goReferenceService", "20.00 🥇")
-                .AwardsTo("### Process CPU Usage", "dotnet9ReferenceService", "25.00 🥈")
-                .AwardsTo("### Process CPU Usage", "rustReferenceService", "30.00 🥉")
+                .AwardsTo("### Event Processing Throughput", "dotnet9ReferenceService", "2000.00 ±2.3% 🥇")
+                .AwardsTo("### Event Processing Throughput", "goReferenceService", "1500.00 ±2.0% 🥈")
+                .AwardsTo("### Event Processing Throughput", "rustReferenceService", "1000.00 ±2.1% 🥉")
+                .AwardsTo("### Process CPU Usage", "goReferenceService", "20.00 ±6.3% 🥇")
+                .AwardsTo("### Process CPU Usage", "dotnet9ReferenceService", "25.00 ±5.0% 🥈")
+                .AwardsTo("### Process CPU Usage", "rustReferenceService", "30.00 ±4.2% 🥉")
                 .AwardsTo("### Process Memory Usage", "dotnet9ReferenceService", "80.00 🥇")
                 .AwardsTo("### Process Memory Usage", "rustReferenceService", "100.00 🥈")
                 .AwardsTo("### Process Memory Usage", "goReferenceService", "200.00 🥉");
@@ -185,7 +185,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .AwardsTimes("### Process Memory Usage", "🥇", 6)
                 .AwardsTimes("### Process Memory Usage", "🥈", 0)
                 .AwardsTimes("### Process Memory Usage", "🥉", 0)
-                .Awards("### Process CPU Usage", "25.00 🥇", "30.00 🥈", "35.00 🥉");
+                .Awards("### Process CPU Usage", "25.00 ±5.0% 🥇", "30.00 ±4.2% 🥈", "35.00 ±3.6% 🥉");
         }
         finally
         {

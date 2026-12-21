@@ -1,41 +1,74 @@
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
-/// The medals of a ranked column: 🥇, 🥈 and 🥉 for its three best distinct values. Runs with the same value share a
-/// medal.
+/// The medals of a ranked column: 🥇, 🥈 and 🥉 for its first three places. The best value opens the first place; each
+/// next value, best first, shares that place when its gap to the place's first value is within the 95 % margin of that
+/// difference (the two margins combined: √(m₁² + m₂²)), and opens the next place when it isn't. So a gap smaller than
+/// the noise of the two runs wins no medal over the other, and values without a margin share a place only when they
+/// are the same.
 /// </summary>
 internal static class Medals
 {
-    /// <summary>A value this close to a place gets its medal.</summary>
+    /// <summary>Values this close (beyond their noise) still share a place.</summary>
     private const double Tolerance = 0.001;
 
     private static readonly IReadOnlyList<string> Symbols = ["🥇", "🥈", "🥉"];
 
-    /// <summary>The podium of a column where higher is better (throughput, total requests). Missing values (NaN) get no medal.</summary>
-    public static Podium HighestFirst(IEnumerable<double> values)
+    /// <summary>The podium of a column where higher is better (throughput, total requests). Missing values (NaN) take no place.</summary>
+    public static Podium HighestFirst(IEnumerable<Estimate> estimates)
     {
-        var places = values.Where(IsKnown).OrderByDescending(value => value).Distinct().Take(3).ToList();
-        return new Podium(places);
+        var sorted = estimates.Where(IsKnown).OrderByDescending(estimate => estimate.Value);
+        return Place(sorted);
     }
 
-    /// <summary>The podium of a column where lower is better (runtime, resources, variability, response time). Missing values (NaN) get no medal.</summary>
-    public static Podium LowestFirst(IEnumerable<double> values)
+    /// <summary>The podium of a column where lower is better (runtime, resources, response time). Missing values (NaN) take no place.</summary>
+    public static Podium LowestFirst(IEnumerable<Estimate> estimates)
     {
-        var places = values.Where(IsKnown).Order().Distinct().Take(3).ToList();
-        return new Podium(places);
+        var sorted = estimates.Where(IsKnown).OrderBy(estimate => estimate.Value);
+        return Place(sorted);
     }
 
     /// <summary>
-    /// <paramref name="text"/>, followed by the medal of the first place <paramref name="value"/> is within 0.001 of;
-    /// unchanged when it is on none.
+    /// <paramref name="text"/>, followed by the medal of the place <paramref name="estimate"/> took on
+    /// <paramref name="podium"/>; unchanged when it took none of the first three.
     /// </summary>
-    public static string Award(string text, double value, Podium podium) =>
-        podium.Places
-            .Zip(Symbols)
-            .Where(place => Math.Abs(value - place.First) < Tolerance)
-            .Select(place => $"{text} {place.Second}")
+    public static string Award(string text, Estimate estimate, Podium podium) =>
+        podium.Placings
+            .Where(placing => placing.Estimate == estimate && placing.Place < Symbols.Count)
+            .Select(placing => $"{text} {Symbols[placing.Place]}")
             .DefaultIfEmpty(text)
             .First();
 
-    private static bool IsKnown(double value) => !double.IsNaN(value);
+    /// <summary>The place of each of <paramref name="sorted"/> (best first), each compared with its place's first value.</summary>
+    private static Podium Place(IEnumerable<Estimate> sorted)
+    {
+        IReadOnlyList<Placing> none = [];
+        var placings = sorted.Aggregate(none, Next);
+        return new Podium(placings);
+    }
+
+    private static IReadOnlyList<Placing> Next(IReadOnlyList<Placing> placed, Estimate estimate)
+    {
+        if (placed.Count == 0)
+        {
+            var first = new Placing(estimate, 0);
+            return [first];
+        }
+
+        var current = placed[^1].Place;
+        var leader = placed.First(placing => placing.Place == current);
+        var place = WithinNoise(leader.Estimate, estimate) ? current : current + 1;
+        var placing = new Placing(estimate, place);
+        return [.. placed, placing];
+    }
+
+    /// <summary>Whether the gap between <paramref name="first"/> and <paramref name="second"/> is within the noise of both.</summary>
+    private static bool WithinNoise(Estimate first, Estimate second)
+    {
+        var gap = Math.Abs(first.Value - second.Value);
+        var noise = Math.Sqrt((first.Margin * first.Margin) + (second.Margin * second.Margin));
+        return gap <= noise + Tolerance;
+    }
+
+    private static bool IsKnown(Estimate estimate) => !double.IsNaN(estimate.Value);
 }

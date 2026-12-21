@@ -38,15 +38,17 @@
 
 - java21ReferenceService: read API test aborted (Aborting: 5 consecutive failures detected)
 
+**Medals and noise:** a value marked ± is a run's average, with the 95 % interval of that average from the run's own samples (neighbouring samples that move together count as fewer). A run shares a place's medal when its gap to that place's best run is within the noise of both (their intervals combined, √(a² + b²)). Values without ± (peaks, minimums, response times, memory, warmup) are single values, and share a medal only when they are the same. The interval covers the noise inside a run, not what changes from one run to the next.
+
 ## Throughput Comparison
 
 ### Event Processing Throughput (sorted by Avg - higher is better)
 
 | # | Process | Avg (events/s) | Peak (events/s) | Min (events/s)* | Std Dev** | CV%*** | Ramp %† |
 |---|---------|----------------|-----------------|-----------------|-----------|--------|---------|
-| 1 | goReferenceService | 250.00 🥇 | 260.50 🥇 | 240.13 🥇 | 125.38 | 66.8 | N/A |
-| 2 | rustReferenceService | 200.00 🥈 | 208.40 🥈 | 192.10 🥈 | 100.30 | 66.8 | N/A |
-| 3 | java21ReferenceService (aborted) | 150.00 | 156.30 | 144.08 | 75.23 | 66.8 | N/A |
+| 1 | goReferenceService | 250.00 ±79.8% 🥇 | 260.50 🥇 | 240.13 🥇 | 125.38 | 66.8 | N/A |
+| 2 | rustReferenceService | 200.00 ±79.8% 🥇 | 208.40 🥈 | 192.10 🥈 | 100.30 | 66.8 | N/A |
+| 3 | java21ReferenceService (aborted) | 150.00 ±79.8% | 156.30 | 144.08 | 75.23 | 66.8 | N/A |
 
 *Min (events/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.
 
@@ -60,9 +62,9 @@
 
 | # | Process | Successful Requests | Errors | Error % | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
 |---|---------|---------------------|--------|---------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
-| 1 | goReferenceService | 29970 🥇 | 30 | 0.10 🥇 | 1002.50 🥇 | 1010.25 🥇 | 980.40 🥇 | 14.93 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
-| 2 | rustReferenceService | 23976 🥈 | 24 | 0.10 🥇 | 802.00 🥈 | 808.20 🥈 | 784.32 🥈 | 11.94 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
-| 3 | java21ReferenceService (aborted) | 17982 | 18 | 0.10 | 601.50 | 606.15 | 588.24 | 8.96 | 1.5 | 0.816 | 1.345 | 2.140 | N/A |
+| 1 | goReferenceService | 29970 ±3.7% 🥇 | 30 | 0.10 🥇 | 1002.50 ±3.7% 🥇 | 1010.25 🥇 | 980.40 🥇 | 14.93 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
+| 2 | rustReferenceService | 23976 ±3.7% 🥈 | 24 | 0.10 🥇 | 802.00 ±3.7% 🥈 | 808.20 🥈 | 784.32 🥈 | 11.94 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
+| 3 | java21ReferenceService (aborted) | 17982 ±3.7% | 18 | 0.10 | 601.50 ±3.7% | 606.15 | 588.24 | 8.96 | 1.5 | 0.816 | 1.345 | 2.140 | N/A |
 
 *Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.
 
@@ -146,9 +148,9 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 
 ## Performance Highlights
 
-- **Fastest Event Processing:** goReferenceService - 250.00 events/s
+- **Fastest Event Processing:** goReferenceService - 250.00 events/s (tied with rustReferenceService: within noise)
 - **Fastest API Throughput:** goReferenceService - 1002.50 calls/s
-- **Fastest Write API Throughput:** goReferenceService - 305.00 calls/s
+- **Fastest Write API Throughput:** goReferenceService - 305.00 calls/s (tied with rustReferenceService: within noise)
 - **Lowest Average CPU Usage:** goReferenceService - 72.62%
 - **Lowest Peak Memory Usage:** goReferenceService - 55.00 MiB
 

@@ -54,7 +54,7 @@ The .NET services use EF Core, except the Native AOT ones, which use raw SQL. Th
 
 No official results are published in [`results/`](results/) yet; [results/README.md](results/README.md) says how to run an official benchmark and submit one.
 
-A comparison is a Markdown report, `test-report-<timestamp>-summary.md`: the test machine, then the runs and their runtime, tables that rank every complete run (event, API and write API throughput, the service's CPU and memory) with medals for the top three (a run whose API test was aborted is flagged and gets none), the machine's CPU and memory as unranked context, and the best run on four measures. [The comparison](performance-tester-dotnet/src/PerformanceTester.Reporting/README.md#the-comparison) describes it in full.
+A comparison is a Markdown report, `test-report-<timestamp>-summary.md`: the test machine, then the runs and their runtime, tables that rank every complete run (event, API and write API throughput, the service's CPU and memory) with medals for the top three places (runs whose averages are within each other's noise share a medal; a run whose API test was aborted is flagged and gets none), the machine's CPU and memory as unranked context, and the best run on four measures. [The comparison](performance-tester-dotnet/src/PerformanceTester.Reporting/README.md#the-comparison) describes it in full.
 
 Each run also draws a chart of everything it sampled:
 

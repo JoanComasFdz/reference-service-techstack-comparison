@@ -14,6 +14,9 @@ internal static class Tables
 
     private static readonly IReadOnlyList<string> NoNotes = [];
 
+    /// <summary>The margin of a single value, taken as exact: it shares a medal only with the same value.</summary>
+    private static readonly Func<RunMetrics, double> Exact = _ => 0;
+
     private static readonly IReadOnlyList<string> RunsNotes =
     [
         "*Runtime: not ranked. It includes the warmup, which a JIT runtime needs longer for and which the warmup table already ranks.",
@@ -58,7 +61,7 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> WarmupColumns =
     [
         Process,
-        new Column.Ranked("Total (s)*", run => WarmupSeconds(run.Report.Results.Phase0Warmup), TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Total (s)*", run => WarmupSeconds(run.Report.Results.Phase0Warmup), Exact, TwoDecimals, Medals.LowestFirst),
         new Column.Plain("Events**", run => EventsAmount(run.Report.Results.Phase0Warmup)),
         new Column.Plain("Events (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.EventsSeconds ?? double.NaN)),
         new Column.Plain("Read Calls**", run => ApiAmount(run.Report.Results.Phase0Warmup)),
@@ -86,9 +89,9 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> EventsColumns =
     [
         Process,
-        new Column.Ranked("Avg (events/s)", run => run.Events.AvgRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Peak (events/s)", run => run.Events.PeakRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Min (events/s)*", run => run.Events.MinRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Avg (events/s)", run => run.Events.AvgRate, run => run.Margins.EventsRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Peak (events/s)", run => run.Events.PeakRate, Exact, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Min (events/s)*", run => run.Events.MinRate, Exact, TwoDecimals, Medals.HighestFirst),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.Events.StdDevRate)),
         new Column.Plain("CV%***", run => OneDecimal(run.Events.CvRate)),
         new Column.Plain("Ramp %†", run => OneDecimal(run.EventsRamp)),
@@ -104,17 +107,17 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> ApiColumns =
     [
         Process,
-        new Column.Ranked("Successful Requests", run => run.Report.Results.Phase3Api.SuccessCount, WholeNumber, Medals.HighestFirst),
+        new Column.Ranked("Successful Requests", run => run.Report.Results.Phase3Api.SuccessCount, run => run.Margins.SuccessfulRequests, WholeNumber, Medals.HighestFirst),
         new Column.Plain("Errors", run => Formatting.Count(run.Report.Results.Phase3Api.ErrorCount)),
-        new Column.Ranked("Error %", run => run.ApiErrorPercent, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Avg (calls/s)", run => run.Api.AvgRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Peak (calls/s)", run => run.Api.PeakRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Min (calls/s)*", run => run.Api.MinRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Error %", run => run.ApiErrorPercent, Exact, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Avg (calls/s)", run => run.Api.AvgRate, run => run.Margins.ApiRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Peak (calls/s)", run => run.Api.PeakRate, Exact, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Min (calls/s)*", run => run.Api.MinRate, Exact, TwoDecimals, Medals.HighestFirst),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.Api.StdDevRate)),
         new Column.Plain("CV%***", run => OneDecimal(run.Api.CvRate)),
-        new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase3Api.AvgResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
-        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
-        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase3Api.AvgResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
         new Column.Plain("Ramp %†", run => OneDecimal(run.ApiRamp)),
     ];
 
@@ -128,17 +131,17 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> WriteApiColumns =
     [
         Process,
-        new Column.Ranked("Successful Requests", run => run.Report.Results.Phase4WriteApi?.SuccessCount ?? 0, WholeNumber, Medals.HighestFirst),
+        new Column.Ranked("Successful Requests", run => run.Report.Results.Phase4WriteApi?.SuccessCount ?? 0, run => run.Margins.WriteApiSuccessfulRequests, WholeNumber, Medals.HighestFirst),
         new Column.Plain("Errors", run => Formatting.Count(run.Report.Results.Phase4WriteApi?.ErrorCount ?? 0)),
-        new Column.Ranked("Error %", run => run.WriteApiErrorPercent, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Avg (calls/s)", run => run.WriteApi.AvgRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Peak (calls/s)", run => run.WriteApi.PeakRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Min (calls/s)*", run => run.WriteApi.MinRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Error %", run => run.WriteApiErrorPercent, Exact, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Avg (calls/s)", run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Peak (calls/s)", run => run.WriteApi.PeakRate, Exact, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Min (calls/s)*", run => run.WriteApi.MinRate, Exact, TwoDecimals, Medals.HighestFirst),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.WriteApi.StdDevRate)),
         new Column.Plain("CV%***", run => OneDecimal(run.WriteApi.CvRate)),
-        new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
-        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
-        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs ?? double.NaN, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
         new Column.Plain("Ramp %†", run => OneDecimal(run.WriteApiRamp)),
     ];
 
@@ -155,12 +158,12 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> CpuColumns =
     [
         Process,
-        new Column.Ranked("Avg CPU %", run => run.AverageCpu, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Peak CPU %", run => run.PeakCpu, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Events CPU %*", run => run.EventsCpu, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("API CPU %*", run => run.ApiCpu, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("CPU ms/event**", run => run.CpuMsPerEvent, ThreeDecimals, Medals.LowestFirst),
-        new Column.Ranked("CPU ms/call**", run => run.CpuMsPerCall, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("Avg CPU %", run => run.AverageCpu, run => run.Margins.AverageCpu, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Peak CPU %", run => run.PeakCpu, Exact, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Events CPU %*", run => run.EventsCpu, run => run.Margins.EventsCpu, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("API CPU %*", run => run.ApiCpu, run => run.Margins.ApiCpu, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("CPU ms/event**", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("CPU ms/call**", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, ThreeDecimals, Medals.LowestFirst),
     ];
 
     private static readonly IReadOnlyList<string> CpuNotes =
@@ -179,8 +182,8 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> MemoryColumns =
     [
         Process,
-        new Column.Ranked("Avg Memory (MiB)", run => run.AverageMemory, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Peak Memory (MiB)", run => run.PeakMemory, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Avg Memory (MiB)", run => run.AverageMemory, Exact, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Peak Memory (MiB)", run => run.PeakMemory, Exact, TwoDecimals, Medals.LowestFirst),
     ];
 
     /// <summary>The service's memory, lowest average first.</summary>

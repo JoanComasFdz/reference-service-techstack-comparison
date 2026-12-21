@@ -5,7 +5,7 @@ namespace PerformanceTester.Reporting.Tests.Comparisons;
 public sealed class HighlightsTests
 {
     [Fact]
-    public void Lines_ShouldNameTheBestRunOnEachMeasure()
+    public void Lines_ShouldNameTheBestRunOnEachMeasureAndTheRunsTiedWithIt()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var go = Metrics.Measure(goReport);
@@ -18,7 +18,7 @@ public sealed class HighlightsTests
             "## Performance Highlights",
             "",
             "- **Fastest Event Processing:** rust - 900.00 events/s",
-            "- **Fastest API Throughput:** go - 120.00 calls/s",
+            "- **Fastest API Throughput:** go - 120.00 calls/s (tied with rust: within noise)",
             "- **Lowest Average CPU Usage:** rust - 4.50%",
             "- **Lowest Peak Memory Usage:** rust - 12.50 MiB",
             "",

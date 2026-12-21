@@ -43,16 +43,37 @@ internal static class MarkdownTable
 
     private static IReadOnlyList<string> RankedCells(Column.Ranked column, IReadOnlyList<RunMetrics> runs)
     {
-        var complete = runs.Where(run => run.IsRanked).Select(column.Value);
+        var complete = runs.Where(run => run.IsRanked).Select(run => Estimated(column, run));
         var podium = column.Rank(complete);
         return runs.Select(run => RankedCell(column, run, podium)).ToList();
     }
 
     private static string RankedCell(Column.Ranked column, RunMetrics run, Podium podium)
     {
+        var estimate = Estimated(column, run);
+        var text = Text(column, estimate);
+        return run.IsRanked ? Medals.Award(text, estimate, podium) : text;
+    }
+
+    private static Estimate Estimated(Column.Ranked column, RunMetrics run)
+    {
         var value = column.Value(run);
-        var text = column.Text(value);
-        return run.IsRanked ? Medals.Award(text, value, podium) : text;
+        var margin = column.Margin(run);
+        return new Estimate(value, margin);
+    }
+
+    /// <summary>The value, and its margin in percent of it when it has one: <c>1608.45 ±2.3%</c>.</summary>
+    private static string Text(Column.Ranked column, Estimate estimate)
+    {
+        var value = column.Text(estimate.Value);
+        var percent = estimate.Margin / Math.Abs(estimate.Value) * 100;
+        if (estimate.Margin <= 0 || !double.IsFinite(percent))
+        {
+            return value;
+        }
+
+        var margin = Formatting.Number(percent, 1);
+        return $"{value} ±{margin}%";
     }
 
     private static string NumberedRow(int index, IReadOnlyList<IReadOnlyList<string>> columns)

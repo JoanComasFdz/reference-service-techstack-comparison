@@ -2,7 +2,8 @@ namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
 /// The comparison's "Performance Highlights": the best run on four measures, and on the write API's throughput when a
-/// run has a write test. A tie goes to the run that comes first. Stability (CV%) is not a highlight: a slower service varies less, so "most stable" rewarded the slowest one.
+/// run has a write test. Runs within the noise of the best one share its medal (<see cref="Medals"/>), so the line
+/// names them as tied. Stability (CV%) is not a highlight: a slower service varies less, so "most stable" rewarded the slowest one.
 /// </summary>
 internal static class Highlights
 {
@@ -15,10 +16,10 @@ internal static class Highlights
     /// </remarks>
     public static IReadOnlyList<string> Lines(IReadOnlyList<RunMetrics> runs)
     {
-        var fastestEvents = Best(runs, run => run.Events.AvgRate, Highest, "Fastest Event Processing", " events/s");
-        var fastestApi = Best(runs, run => run.Api.AvgRate, Highest, "Fastest API Throughput", " calls/s");
-        var lowestCpu = Best(runs, run => run.AverageCpu, Lowest, "Lowest Average CPU Usage", "%");
-        var lowestMemory = Best(runs, run => run.PeakMemory, Lowest, "Lowest Peak Memory Usage", " MiB");
+        var fastestEvents = Best(runs, run => run.Events.AvgRate, run => run.Margins.EventsRate, Medals.HighestFirst, "Fastest Event Processing", " events/s");
+        var fastestApi = Best(runs, run => run.Api.AvgRate, run => run.Margins.ApiRate, Medals.HighestFirst, "Fastest API Throughput", " calls/s");
+        var lowestCpu = Best(runs, run => run.AverageCpu, run => run.Margins.AverageCpu, Medals.LowestFirst, "Lowest Average CPU Usage", "%");
+        var lowestMemory = Best(runs, run => run.PeakMemory, _ => 0, Medals.LowestFirst, "Lowest Peak Memory Usage", " MiB");
         var writeApi = FastestWriteApi(runs);
         return
         [
@@ -41,16 +42,19 @@ internal static class Highlights
             return [];
         }
 
-        return [Best(written, run => run.WriteApi.AvgRate, Highest, "Fastest Write API Throughput", " calls/s")];
+        var fastest = Best(written, run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.HighestFirst, "Fastest Write API Throughput", " calls/s");
+        return [fastest];
     }
 
     /// <summary>
-    /// The highlight line for the best run on <paramref name="measure"/>, among the runs that have a value (not NaN).
+    /// The highlight line for the best run on <paramref name="measure"/> ± <paramref name="margin"/>, among the runs
+    /// that have a value (not NaN), with the runs that share its place (<paramref name="rank"/>) named as tied.
     /// </summary>
     private static string Best(
         IReadOnlyList<RunMetrics> runs,
         Func<RunMetrics, double> measure,
-        Func<IReadOnlyList<RunMetrics>, Func<RunMetrics, double>, RunMetrics> pick,
+        Func<RunMetrics, double> margin,
+        Func<IEnumerable<Estimate>, Podium> rank,
         string title,
         string unit)
     {
@@ -60,10 +64,33 @@ internal static class Highlights
             return $"- **{title}:** not measured";
         }
 
-        var best = pick(measured, measure);
+        var estimates = measured.Select(run => Estimated(run, measure, margin)).ToList();
+        var podium = rank(estimates);
+        var bestEstimate = podium.Placings[0].Estimate;
+        var gold = podium.Placings.Where(placing => placing.Place == 0).Select(placing => placing.Estimate).ToList();
+        var winners = measured
+            .Where((_, index) => gold.Contains(estimates[index]))
+            .OrderBy(run => Distance(measure, run, bestEstimate))
+            .ToList();
+        var best = winners[0];
         var bestValue = measure(best);
         var value = Formatting.Number(bestValue, 2);
-        return $"- **{title}:** {best.Report.MonitoredProcess.Name} - {value}{unit}";
+        var tied = winners.Skip(1).Select(run => run.Report.MonitoredProcess.Name).ToList();
+        var ties = tied.Count == 0 ? string.Empty : $" (tied with {string.Join(", ", tied)}: within noise)";
+        return $"- **{title}:** {best.Report.MonitoredProcess.Name} - {value}{unit}{ties}";
+    }
+
+    private static double Distance(Func<RunMetrics, double> measure, RunMetrics run, Estimate best)
+    {
+        var gap = measure(run) - best.Value;
+        return Math.Abs(gap);
+    }
+
+    private static Estimate Estimated(RunMetrics run, Func<RunMetrics, double> measure, Func<RunMetrics, double> margin)
+    {
+        var value = measure(run);
+        var spread = margin(run);
+        return new Estimate(value, spread);
     }
 
     private static bool IsMeasured(RunMetrics run, Func<RunMetrics, double> measure)
@@ -71,10 +98,4 @@ internal static class Highlights
         var value = measure(run);
         return !double.IsNaN(value);
     }
-
-    private static RunMetrics Highest(IReadOnlyList<RunMetrics> runs, Func<RunMetrics, double> measure) =>
-        runs.OrderByDescending(measure).First();
-
-    private static RunMetrics Lowest(IReadOnlyList<RunMetrics> runs, Func<RunMetrics, double> measure) =>
-        runs.OrderBy(measure).First();
 }

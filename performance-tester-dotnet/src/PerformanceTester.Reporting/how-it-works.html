@@ -501,10 +501,17 @@
 
 <h3>Medals</h3>
 <p>
-  Each ranked column gets its own podium: its three best <em>distinct</em> values, the highest first for throughput,
-  the lowest first for resources and response time (<code>Medals.HighestFirst</code>,
-  <code>Medals.LowestFirst</code>). A value within 0.001 of a place gets that place's medal, so runs with the same value
-  share it, and the next distinct value still gets the next medal. A run whose API test was aborted is marked “(aborted)”, and one whose read or write API test failed more than 0.1&nbsp;% of its requests “(errors)”: either gets no medal and no highlight, and comes last. Change the values:
+  Each ranked column gets its own podium: its first three <em>places</em>, the highest first for throughput, the lowest
+  first for resources and response time (<code>Medals.HighestFirst</code>, <code>Medals.LowestFirst</code>). A run's
+  average comes with a margin (<code>MeanMargin</code>): the 95&nbsp;% interval of that average from the run's own
+  samples, where neighbouring samples that move together count as fewer independent ones (lag-1 autocorrelation), and
+  the CPU average is split by phase so the step from the event test to the API test isn't counted as noise. The best
+  value opens the first place. Each next value shares its place when the gap to the place's <em>first</em> value is
+  within the noise of both, √(m₁² + m₂²), and opens the next place otherwise. So a 1&nbsp;% gap between two runs
+  that are each ±2.5&nbsp;% wins no medal over the other. Single values (peaks, minimums, response times, memory,
+  warmup) have no margin: they share a place only when they are equal (within 0.001). The margin covers the noise inside
+  a run, not what changes from one run to the next. A run whose API test was aborted is marked “(aborted)”, and one whose read or write API
+  test failed more than 0.1&nbsp;% of its requests “(errors)”: either gets no medal and no highlight, and comes last. Change the values and margins:
 </p>
 <div class="panel">
   <div class="controls">
@@ -516,7 +523,7 @@
     <button id="md-reset">Reset</button>
   </div>
   <div id="md-inputs" class="stats"></div>
-  <div class="hint">Podium: <span id="md-podium" class="mono"></span></div>
+  <div class="hint">Places: <span id="md-podium" class="mono"></span></div>
   <pre class="code" id="md-table"></pre>
 </div>
 
@@ -533,7 +540,7 @@
   <tr><td>Process Memory Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
   <tr><td>System-Wide Metrics</td><td>run order</td><td>none: the machine's Avg CPU, Peak CPU and Avg Memory are shown as context, because they measure the whole machine, not the service</td></tr>
 </table>
-<p class="hint">↑ higher is better, ↓ lower is better. Std Dev and CV% show whether a service runs steadily or in bursts; they get no medal and no highlight, because a slower service varies less. The highlights then name the best run on four measures, and on the write API's throughput when a run has a write test; a tie goes to the run that comes first.</p>
+<p class="hint">↑ higher is better, ↓ lower is better. Std Dev and CV% show whether a service runs steadily or in bursts; they get no medal and no highlight, because a slower service varies less. The highlights then name the best run on four measures, and on the write API's throughput when a run has a write test, with the runs that share its gold named as tied.</p>
 </div>
 <div class="note">
   Numbers and dates are the same on every machine: a German one doesn't write <code>100,00</code>, and a Thai one
@@ -570,6 +577,7 @@
   <tr><td><code>ValueObjects/ReportsToCompare.cs</code></td><td><span class="pill data">data</span></td><td>The reports to compare: <code>Parse</code> fails when there is none, so the comparison never gets an empty list.</td></tr>
   <tr><td><code>Comparisons/RunMetrics.cs</code>, <code>Table.cs</code>, <code>Column.cs</code>, <code>Podium.cs</code></td><td><span class="pill data">data</span></td><td>A run's numbers; a table; a column (a union: shown as it is, or ranked); the best three values.</td></tr>
   <tr><td><code>Summaries/SampleStatistics.cs</code></td><td><span class="pill pure">pure</span></td><td>Averages, deviations, percentiles, the series' summaries (<code>ThroughputSummary</code>, <code>ResourceSummary</code>).</td></tr>
+  <tr><td><code>Summaries/MeanMargin.cs</code></td><td><span class="pill pure">pure</span></td><td>The 95 % margin of a run's average from its own samples (Student's t, lag-1 autocorrelation, per-phase segments).</td></tr>
 </table>
 </div>
 <p class="hint">The pure code has unit tests in <code>PerformanceTester.Reporting.Tests</code>; the integration tests write and read real files and check each one against checked-in golden files.</p>
@@ -938,40 +946,52 @@
   });
 
   // ---- Medals, mirrored from Medals.cs ----
-  function podiumOf(values, direction) {
-    const sorted = [...values].sort((a, b) => direction === "high" ? b - a : a - b);
-    return [...new Set(sorted)].slice(0, 3);
+  function podiumOf(runs, direction) {
+    const sorted = [...runs].sort((a, b) => direction === "high" ? b.value - a.value : a.value - b.value);
+    const placed = [];
+    for (const run of sorted) {
+      if (placed.length === 0) { placed.push({ run, place: 0 }); continue; }
+      const current = placed[placed.length - 1].place;
+      const leader = placed.find(p => p.place === current).run;
+      const noise = Math.sqrt(leader.margin * leader.margin + run.margin * run.margin);
+      const within = Math.abs(leader.value - run.value) <= noise + 0.001;
+      placed.push({ run, place: within ? current : current + 1 });
+    }
+    return placed;
   }
-  function award(text, value, podium) {
+  function award(text, run, podium) {
     const symbols = ["🥇", "🥈", "🥉"];
-    const place = podium.findIndex(best => Math.abs(value - best) < 0.001);
-    return place < 0 ? text : `${text} ${symbols[place]}`;
+    const placing = podium.find(p => p.run === run);
+    return placing && placing.place < 3 ? `${text} ${symbols[placing.place]}` : text;
   }
-  const MD_DEFAULT = [["go", 95], ["rust", 90], ["dotnet", 100], ["python", 140]];
-  let mdRuns = MD_DEFAULT.map(([name, value]) => ({ name, value }));
+  function cellText(run) {
+    const percent = run.margin / Math.abs(run.value) * 100;
+    return run.margin > 0 && Number.isFinite(percent) ? `${run.value.toFixed(2)} ±${percent.toFixed(1)}%` : run.value.toFixed(2);
+  }
+  const MD_DEFAULT = [["go", 95, 2], ["rust", 90, 2], ["dotnet", 100, 3], ["python", 140, 4]];
+  let mdRuns = MD_DEFAULT.map(([name, value, margin]) => ({ name, value, margin }));
   function drawMedals() {
     const direction = $("md-dir").value;
     const header = direction === "high" ? "Avg (events/s)" : "Avg CPU %";
-    const values = mdRuns.map(r => r.value);
-    const podium = podiumOf(values, direction);
-    const sorted = mdRuns.slice().sort((a, b) => direction === "high" ? b.value - a.value : a.value - b.value);
+    const podium = podiumOf(mdRuns, direction);
+    const sorted = podium.map(p => p.run);
     const dashes = ["#", "Process", header].map(h => "-".repeat(h.length + 2)).join("|");
-    const rows = sorted.map((r, i) => `| ${i + 1} | ${r.name} | ${award(r.value.toFixed(2), r.value, podium)} |`);
-    $("md-podium").textContent = podium.map(v => v.toFixed(2)).join(", ");
+    const rows = sorted.map((r, i) => `| ${i + 1} | ${r.name} | ${award(cellText(r), r, podium)} |`);
+    $("md-podium").textContent = podium.filter(p => p.place < 3).map(p => `${p.run.name}: place ${p.place + 1}`).join(", ");
     $("md-table").textContent = [`| # | Process | ${header} |`, `|${dashes}|`, ...rows].join("\n");
   }
   function drawMedalInputs() {
     $("md-inputs").innerHTML = mdRuns.map((r, i) =>
-      `<label class="hint">${esc(r.name)} <input type="number" step="0.5" min="0" data-i="${i}" value="${r.value}" style="width:5.5em"></label>`).join("");
+      `<label class="hint">${esc(r.name)} <input type="number" step="0.5" min="0" data-i="${i}" data-k="value" value="${r.value}" style="width:5.5em"> ± <input type="number" step="0.5" min="0" data-i="${i}" data-k="margin" value="${r.margin}" style="width:4em"></label>`).join("");
     $("md-inputs").querySelectorAll("input").forEach(input => input.addEventListener("input", () => {
       const value = Number(input.value);
-      if (Number.isFinite(value)) { mdRuns[Number(input.dataset.i)].value = value; drawMedals(); }
+      if (Number.isFinite(value)) { mdRuns[Number(input.dataset.i)][input.dataset.k] = value; drawMedals(); }
     }));
     drawMedals();
   }
   $("md-dir").addEventListener("change", drawMedals);
   $("md-tie").addEventListener("click", () => { mdRuns[2].value = mdRuns[0].value; drawMedalInputs(); });
-  $("md-reset").addEventListener("click", () => { mdRuns = MD_DEFAULT.map(([name, value]) => ({ name, value })); drawMedalInputs(); });
+  $("md-reset").addEventListener("click", () => { mdRuns = MD_DEFAULT.map(([name, value, margin]) => ({ name, value, margin })); drawMedalInputs(); });
   drawMedalInputs();
 
 })();

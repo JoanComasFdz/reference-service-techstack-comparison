@@ -36,6 +36,29 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
+    public void Lines_ForTheEvents_ShouldShowTheMarginAndShareAMedalWithinTheNoise()
+    {
+        // 100 vs 98 events/s, each ±5 or so: within the noise, so both get gold. 60 is far below: silver.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 30, cpu: 10);
+        var pythonReport = Runs.Of("python", runtime: 30, cpu: 10);
+        var goRates = Runs.WithEventRates(goReport, 95, 105, 95, 105, 95, 105);
+        var rustRates = Runs.WithEventRates(rustReport, 93, 103, 93, 103, 93, 103);
+        var pythonRates = Runs.WithEventRates(pythonReport, 55, 65, 55, 65, 55, 65);
+        IReadOnlyList<RunMetrics> runs =
+        [
+            Metrics.Measure(goRates),
+            Metrics.Measure(rustRates),
+            Metrics.Measure(pythonRates),
+        ];
+
+        var lines = MarkdownTable.Lines(Tables.Events, runs);
+        Assert.Matches(@"^\| 1 \| go \| [0-9.]+ ±[0-9.]+% 🥇 \|", lines[4]);
+        Assert.Matches(@"^\| 2 \| rust \| [0-9.]+ ±[0-9.]+% 🥇 \|", lines[5]);
+        Assert.Matches(@"^\| 3 \| python \| [0-9.]+ ±[0-9.]+% 🥈 \|", lines[6]);
+    }
+
+    [Fact]
     public void Lines_ForTheRuns_ShouldSortByRuntimeWithoutMedals()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
