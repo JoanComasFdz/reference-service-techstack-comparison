@@ -116,17 +116,19 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 
 ## Resource Usage Comparison
 
-### Process CPU Usage (sorted by Avg CPU % - lower is better)
+### Process CPU Usage (sorted by CPU ms/event - lower is better)
 
-| # | Process | Avg CPU % | Peak CPU % | Events CPU %* | API CPU %* | CPU ms/event** | CPU ms/call** |
-|---|---------|-----------|------------|---------------|------------|----------------|---------------|
-| 1 | goReferenceService | 72.62 🥇 | 112.35 🥇 | 112.35 🥇 | 45.50 🥇 | 4.494 🥇 | 0.457 🥇 |
-| 2 | rustReferenceService | 90.77 🥈 | 140.44 🥈 | 140.44 🥈 | 56.88 🥈 | 5.617 🥈 | 0.714 🥈 |
-| 3 | java21ReferenceService (aborted) | 121.03 | 187.25 | 187.25 | 75.83 | 7.490 | 1.269 |
+| # | Process | CPU ms/event* | CPU ms/call* | Avg CPU %** | Peak CPU %** | Events CPU %*** | API CPU %*** |
+|---|---------|---------------|--------------|-------------|--------------|-----------------|--------------|
+| 1 | goReferenceService | 4.494 🥇 | 0.457 🥇 | 72.62 | 112.35 | 112.35 | 45.50 |
+| 2 | rustReferenceService | 5.617 🥈 | 0.715 🥈 | 90.77 | 140.44 | 140.44 | 56.88 |
+| 3 | java21ReferenceService (aborted) | 7.490 | 1.270 | 121.03 | 187.25 | 187.25 | 75.83 |
 
-*Events CPU % and API CPU %: the average during the event test and during the API test. 100 % is one core. Avg CPU % covers both, so a service that finishes the events sooner has more of the API test in it.
+*CPU ms/event and CPU ms/call: the CPU time the service spent per event consumed and per successful API call. They compare the cost of the work, whatever its rate, so they are the ones ranked.
 
-**CPU ms/event and CPU ms/call: the CPU time the service spent per event consumed and per API call. They compare the cost of the work, whatever its rate.
+**Avg CPU % and Peak CPU %: not ranked. 100 % is one core. The API tests run for a fixed time, and a faster service answers more requests in it, so it spends more CPU per second: a lower CPU % can mean a slower service, not a cheaper one.
+
+***Events CPU % and API CPU %: the average during the event test and during the API test, not ranked for the same reason. Avg CPU % covers both, so a service that finishes the events sooner has more of the API test in it.
 
 ### Process Memory Usage (sorted by Avg - lower is better)
 
@@ -151,6 +153,7 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 - **Fastest Event Processing:** goReferenceService - 250.00 events/s (tied with rustReferenceService: within noise)
 - **Fastest API Throughput:** goReferenceService - 1002.50 calls/s
 - **Fastest Write API Throughput:** goReferenceService - 305.00 calls/s (tied with rustReferenceService: within noise)
-- **Lowest Average CPU Usage:** goReferenceService - 72.62%
+- **Lowest CPU per Event:** goReferenceService - 4.494 ms
+- **Lowest CPU per API Call:** goReferenceService - 0.457 ms
 - **Lowest Peak Memory Usage:** goReferenceService - 55.00 MiB
 

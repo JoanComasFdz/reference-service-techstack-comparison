@@ -35,7 +35,7 @@ public sealed class ComparisonMarkdownTests
             "### Event Processing Throughput (sorted by Avg - higher is better)",
             "### API Throughput (sorted by Avg - higher is better)",
             "## Resource Usage Comparison",
-            "### Process CPU Usage (sorted by Avg CPU % - lower is better)",
+            "### Process CPU Usage (sorted by CPU ms/event - lower is better)",
             "### Process Memory Usage (sorted by Avg - lower is better)",
             "### System-Wide Metrics* (in run order - not ranked)",
             "## Performance Highlights",

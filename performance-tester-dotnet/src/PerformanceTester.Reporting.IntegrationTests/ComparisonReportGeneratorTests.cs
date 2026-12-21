@@ -13,6 +13,20 @@ namespace PerformanceTester.Reporting.IntegrationTests;
 /// </summary>
 public sealed class ComparisonReportGeneratorTests : IntegrationTest
 {
+    /// <summary>
+    /// Phases over the builder's process samples (0 s to 4.5 s): the event test until 2.5 s, then the API test, so each
+    /// phase's CPU, and the CPU time per event and per call, is measured.
+    /// </summary>
+    private static readonly PhaseTimestamps OverTheSamples = new()
+    {
+        Phase1Start = 0,
+        Phase1End = 2.5,
+        Phase2Start = 0,
+        Phase2End = 2.5,
+        Phase3Start = 2.5,
+        Phase3End = 4.5,
+    };
+
     public ComparisonReportGeneratorTests(ITestOutputHelper output) : base(output)
     {
     }
@@ -91,6 +105,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .WithProcessName("rustReferenceService")
                 .WithRuntime(90.0)
                 .WithCpu(30.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .WithMemory(100.0)
                 .WithEventsThroughput(1000.0)
                 .Build(),
@@ -100,6 +115,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .WithProcessName("goReferenceService")
                 .WithRuntime(95.0)
                 .WithCpu(20.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .WithMemory(200.0)
                 .WithEventsThroughput(1500.0)
                 .Build(),
@@ -109,6 +125,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .WithProcessName("dotnet9ReferenceService")
                 .WithRuntime(100.0)
                 .WithCpu(25.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .WithMemory(80.0)
                 .WithEventsThroughput(2000.0)
                 .Build()
@@ -128,9 +145,9 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .AwardsTo("### Event Processing Throughput", "dotnet9ReferenceService", "2000.00 ±2.3% 🥇")
                 .AwardsTo("### Event Processing Throughput", "goReferenceService", "1500.00 ±2.0% 🥈")
                 .AwardsTo("### Event Processing Throughput", "rustReferenceService", "1000.00 ±2.1% 🥉")
-                .AwardsTo("### Process CPU Usage", "goReferenceService", "20.00 ±6.3% 🥇")
-                .AwardsTo("### Process CPU Usage", "dotnet9ReferenceService", "25.00 ±5.0% 🥈")
-                .AwardsTo("### Process CPU Usage", "rustReferenceService", "30.00 ±4.2% 🥉")
+                .AwardsTo("### Process CPU Usage", "goReferenceService", "0.051 ±9.3% 🥇")
+                .AwardsTo("### Process CPU Usage", "dotnet9ReferenceService", "0.063 ±7.4% 🥈")
+                .AwardsTo("### Process CPU Usage", "rustReferenceService", "0.075 ±6.2% 🥉")
                 .AwardsTo("### Process Memory Usage", "dotnet9ReferenceService", "80.00 🥇")
                 .AwardsTo("### Process Memory Usage", "rustReferenceService", "100.00 🥈")
                 .AwardsTo("### Process Memory Usage", "goReferenceService", "200.00 🥉");
@@ -154,6 +171,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .WithProcessName("service1")
                 .WithRuntime(100.0)
                 .WithCpu(25.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .WithMemory(80.0)
                 .Build(),
 
@@ -161,6 +179,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .WithProcessName("service2")
                 .WithRuntime(100.0)
                 .WithCpu(30.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .WithMemory(80.0)
                 .Build(),
 
@@ -168,6 +187,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .WithProcessName("service3")
                 .WithRuntime(100.0)
                 .WithCpu(35.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .WithMemory(80.0)
                 .Build()
         };
@@ -180,12 +200,12 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
 
-            // Assert - the identical memory all gets gold (Avg and Peak); the CPU usages (25, 30, 35) get distinct medals
+            // Assert - the identical memory all gets gold (Avg and Peak); the CPU time per event of the CPU usages (25, 30, 35) gets distinct medals
             Asserting.That(comparison)
                 .AwardsTimes("### Process Memory Usage", "🥇", 6)
                 .AwardsTimes("### Process Memory Usage", "🥈", 0)
                 .AwardsTimes("### Process Memory Usage", "🥉", 0)
-                .Awards("### Process CPU Usage", "25.00 ±5.0% 🥇", "30.00 ±4.2% 🥈", "35.00 ±3.6% 🥉");
+                .Awards("### Process CPU Usage", "0.063 ±7.4% 🥇", "0.075 ±6.2% 🥈", "0.088 ±5.3% 🥉");
         }
         finally
         {
@@ -249,18 +269,21 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .WithProcessName("highMemoryService")
                 .WithMemory(500.0)
                 .WithCpu(50.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .Build(),
 
             new TestReportBuilder()
                 .WithProcessName("lowMemoryService")
                 .WithMemory(100.0)
                 .WithCpu(10.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .Build(),
 
             new TestReportBuilder()
                 .WithProcessName("mediumMemoryService")
                 .WithMemory(250.0)
                 .WithCpu(25.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .Build()
         };
 
@@ -294,6 +317,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             new TestReportBuilder()
                 .WithProcessName("rustReferenceService")
                 .WithCpu(15.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .WithMemory(150.0)
                 .WithEventsThroughput(1000.0, cv: 25.0)
                 .WithApiThroughput(100.0, cv: 10.0)
@@ -303,6 +327,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             new TestReportBuilder()
                 .WithProcessName("goReferenceService")
                 .WithCpu(20.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .WithMemory(80.0)
                 .WithEventsThroughput(2000.0, cv: 5.0)
                 .WithApiThroughput(150.0, cv: 20.0)
@@ -312,6 +337,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             new TestReportBuilder()
                 .WithProcessName("dotnet9ReferenceService")
                 .WithCpu(25.0)
+                .WithPhaseTimestamps(OverTheSamples)
                 .WithMemory(120.0)
                 .WithEventsThroughput(1500.0, cv: 3.0)
                 .WithApiThroughput(200.0, cv: 2.0)
@@ -331,7 +357,8 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .Highlights(
                     "**Fastest Event Processing:** goReferenceService - 2000.00 events/s",
                     "**Fastest API Throughput:** dotnet9ReferenceService - 200.00 calls/s",
-                    "**Lowest Average CPU Usage:** rustReferenceService - 15.00%",
+                    "**Lowest CPU per Event:** rustReferenceService - 0.038 ms",
+                    "**Lowest CPU per API Call:** rustReferenceService - 0.101 ms",
                     "**Lowest Peak Memory Usage:** goReferenceService - 91.00 MiB")
                 .DoesNotHighlight("Most Stable");
         }

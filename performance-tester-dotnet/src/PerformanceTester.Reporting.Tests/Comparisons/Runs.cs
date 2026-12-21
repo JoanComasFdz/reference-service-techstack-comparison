@@ -64,6 +64,17 @@ internal static class Runs
     }
 
     /// <summary>
+    /// <paramref name="report"/> with its event test <paramref name="seconds"/> long: it consumed the same events
+    /// sooner.
+    /// </summary>
+    public static TestReport WithEventTestOf(TestReport report, double seconds)
+    {
+        var end = report.PhaseTimestamps.Phase2Start + seconds;
+        var phases = report.PhaseTimestamps with { Phase2End = end };
+        return report with { PhaseTimestamps = phases };
+    }
+
+    /// <summary>
     /// <paramref name="report"/> with <paramref name="failed"/> of its read API test's <paramref name="requests"/>
     /// failed.
     /// </summary>

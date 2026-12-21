@@ -48,28 +48,4 @@ internal static class MeanMargin
         var t = StudentT.InvCDF(0, 1, independent - 1, 0.975);
         return t * standardError;
     }
-
-    /// <summary>
-    /// The margin of the mean of all the samples of <paramref name="segments"/>, each a part of the run at its own level
-    /// (the event test, the API test): each part's margin weighs by its share of the samples. Mixing parts at different
-    /// levels into one series would count the step between them as noise.
-    /// </summary>
-    public static double OfSegments(IReadOnlyList<IReadOnlyList<double>> segments)
-    {
-        var total = segments.Sum(segment => segment.Count);
-        if (total == 0)
-        {
-            return 0;
-        }
-
-        var variance = segments.Sum(segment => WeightedSquare(segment, total));
-        return Math.Sqrt(variance);
-    }
-
-    private static double WeightedSquare(IReadOnlyList<double> segment, int total)
-    {
-        var margin = Of(segment);
-        var weight = (double)segment.Count / total;
-        return weight * weight * margin * margin;
-    }
 }

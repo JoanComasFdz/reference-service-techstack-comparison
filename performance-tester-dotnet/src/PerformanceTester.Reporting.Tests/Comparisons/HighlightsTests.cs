@@ -7,11 +7,13 @@ public sealed class HighlightsTests
     [Fact]
     public void Lines_ShouldNameTheBestRunOnEachMeasureAndTheRunsTiedWithIt()
     {
-        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
-        var go = Metrics.Measure(goReport);
+        var goReport = Runs.Of("go", runtime: 30, cpu: 0);
+        var goCpu = Runs.WithPhaseCpu(goReport, eventsCpu: 10, apiCpu: 20);
+        var go = Metrics.Measure(goCpu);
         var fasterEvents = go.Events with { AvgRate = 900, CvRate = 150 };
-        var rustReport = Runs.Of("rust", runtime: 20, cpu: 4.5);
-        var rust = Metrics.Measure(rustReport) with { Events = fasterEvents, PeakMemory = 12.5 };
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 0);
+        var rustCpu = Runs.WithPhaseCpu(rustReport, eventsCpu: 4.5, apiCpu: 9);
+        var rust = Metrics.Measure(rustCpu) with { Events = fasterEvents, PeakMemory = 12.5 };
         IReadOnlyList<RunMetrics> runs = [go, rust];
         string[] expected =
         [
@@ -19,13 +21,32 @@ public sealed class HighlightsTests
             "",
             "- **Fastest Event Processing:** rust - 900.00 events/s",
             "- **Fastest API Throughput:** go - 120.00 calls/s (tied with rust: within noise)",
-            "- **Lowest Average CPU Usage:** rust - 4.50%",
+            "- **Lowest CPU per Event:** rust - 2.194 ms",
+            "- **Lowest CPU per API Call:** rust - 0.900 ms",
             "- **Lowest Peak Memory Usage:** rust - 12.50 MiB",
             "",
         ];
 
         var lines = Highlights.Lines(runs);
         Assert.Equal(expected, lines);
+    }
+
+    [Fact]
+    public void Lines_WhenAFasterServiceUsesMoreCpuPercent_ShouldGiveItTheLowestCpuPerUnitOfWork()
+    {
+        // python spends less CPU a second, but dotnet does the events in 1 s and four times the calls: 4 ms an event
+        // and 2 ms a call against python's 9.753 and 5.002.
+        var pythonReport = Runs.Of("python", runtime: 30, cpu: 0);
+        var dotnetReport = Runs.Of("dotnet", runtime: 20, cpu: 0);
+        var python = Runs.WithPhaseCpu(pythonReport, eventsCpu: 20, apiCpu: 50);
+        var dotnetCpu = Runs.WithPhaseCpu(dotnetReport, eventsCpu: 40, apiCpu: 80);
+        var dotnetEvents = Runs.WithEventTestOf(dotnetCpu, seconds: 1);
+        var dotnet = Runs.WithReadErrors(dotnetEvents, requests: 12000, failed: 0);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(python), Metrics.Measure(dotnet)];
+
+        var lines = Highlights.Lines(runs);
+        Assert.Contains("- **Lowest CPU per Event:** dotnet - 4.000 ms", lines);
+        Assert.Contains("- **Lowest CPU per API Call:** dotnet - 2.000 ms", lines);
     }
 
     [Fact]
@@ -40,7 +61,7 @@ public sealed class HighlightsTests
         ];
 
         var lines = Highlights.Lines(runs);
-        Assert.Contains("- **Lowest Average CPU Usage:** go - 10.00%", lines);
+        Assert.Contains("- **Lowest CPU per Event:** go - 4.877 ms", lines);
         Assert.Contains("- **Lowest Peak Memory Usage:** go - 41.00 MiB", lines);
     }
 
@@ -57,7 +78,7 @@ public sealed class HighlightsTests
 
         var lines = Highlights.Lines(runs);
         Assert.Contains("- **Fastest API Throughput:** go - 120.00 calls/s", lines);
-        Assert.Contains("- **Lowest Average CPU Usage:** go - 10.00%", lines);
+        Assert.Contains("- **Lowest CPU per Event:** go - 4.877 ms", lines);
         Assert.DoesNotContain(lines, line => line.Contains("rust", StringComparison.Ordinal));
     }
 
@@ -96,7 +117,8 @@ public sealed class HighlightsTests
         IReadOnlyList<RunMetrics> runs = [run];
 
         var lines = Highlights.Lines(runs);
-        Assert.Contains("- **Lowest Average CPU Usage:** not measured", lines);
+        Assert.Contains("- **Lowest CPU per Event:** not measured", lines);
+        Assert.Contains("- **Lowest CPU per API Call:** not measured", lines);
         Assert.Contains("- **Lowest Peak Memory Usage:** not measured", lines);
     }
 }

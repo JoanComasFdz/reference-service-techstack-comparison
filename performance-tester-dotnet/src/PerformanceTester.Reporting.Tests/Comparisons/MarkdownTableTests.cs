@@ -127,11 +127,11 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheCpu_ShouldSplitItByPhaseAndPerUnitOfWork()
+    public void Lines_ForTheCpu_ShouldRankTheCpuTimePerUnitOfWorkAndShowTheCpuPercentWithoutMedals()
     {
-        // One sample in the event test (5.12 s to 10 s: 100 events) and one in the API test (11 s to 41 s: 3,000 calls).
-        // go: 20 % then 50 %, so 0.2 × 4.87655 s / 100 events = 9.753 ms an event, 0.5 × 30 s / 3,000 = 5 ms a call.
-        // rust: half of that.
+        // One sample in the event test (5.12 s to 10 s: 100 events) and one in the API test (11 s to 41 s: 2,999
+        // successful calls). go: 20 % then 50 %, so 0.2 × 4.87655 s / 100 events = 9.753 ms an event, and
+        // 0.5 × 30 s / 2,999 = 5.002 ms a call. rust: half of that.
         var goReport = Runs.Of("go", runtime: 30, cpu: 0);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 0);
         var go = Runs.WithPhaseCpu(goReport, eventsCpu: 20, apiCpu: 50);
@@ -139,12 +139,35 @@ public sealed class MarkdownTableTests
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go), Metrics.Measure(rust)];
         string[] expectedRows =
         [
-            "| 1 | rust | 17.50 🥇 | 25.00 🥇 | 10.00 🥇 | 25.00 🥇 | 4.877 🥇 | 2.500 🥇 |",
-            "| 2 | go | 35.00 🥈 | 50.00 🥈 | 20.00 🥈 | 50.00 🥈 | 9.753 🥈 | 5.000 🥈 |",
+            "| 1 | rust | 4.877 🥇 | 2.501 🥇 | 17.50 | 25.00 | 10.00 | 25.00 |",
+            "| 2 | go | 9.753 🥈 | 5.002 🥈 | 35.00 | 50.00 | 20.00 | 50.00 |",
         ];
 
         var lines = MarkdownTable.Lines(Tables.Cpu, runs);
-        Assert.Equal("| # | Process | Avg CPU % | Peak CPU % | Events CPU %* | API CPU %* | CPU ms/event** | CPU ms/call** |", lines[2]);
+        Assert.Equal("| # | Process | CPU ms/event* | CPU ms/call* | Avg CPU %** | Peak CPU %** | Events CPU %*** | API CPU %*** |", lines[2]);
+        Assert.Equal(expectedRows, lines.Skip(4).Take(2));
+    }
+
+    [Fact]
+    public void Lines_ForTheCpu_WhenAFasterServiceUsesMoreCpuPercent_ShouldRankItFirstOnTheCostOfItsWork()
+    {
+        // dotnet runs at twice python's CPU % or more, but does the events in 1 s instead of 4.88 s and answers four
+        // times the calls: 0.4 × 1 s / 100 = 4 ms an event and 0.8 × 30 s / 12,000 = 2 ms a call. The slower python
+        // spends less CPU a second and more on each unit of work.
+        var pythonReport = Runs.Of("python", runtime: 30, cpu: 0);
+        var dotnetReport = Runs.Of("dotnet", runtime: 20, cpu: 0);
+        var python = Runs.WithPhaseCpu(pythonReport, eventsCpu: 20, apiCpu: 50);
+        var dotnetCpu = Runs.WithPhaseCpu(dotnetReport, eventsCpu: 40, apiCpu: 80);
+        var dotnetEvents = Runs.WithEventTestOf(dotnetCpu, seconds: 1);
+        var dotnet = Runs.WithReadErrors(dotnetEvents, requests: 12000, failed: 0);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(python), Metrics.Measure(dotnet)];
+        string[] expectedRows =
+        [
+            "| 1 | dotnet | 4.000 🥇 | 2.000 🥇 | 60.00 | 80.00 | 40.00 | 80.00 |",
+            "| 2 | python | 9.753 🥈 | 5.002 🥈 | 35.00 | 50.00 | 20.00 | 50.00 |",
+        ];
+
+        var lines = MarkdownTable.Lines(Tables.Cpu, runs);
         Assert.Equal(expectedRows, lines.Skip(4).Take(2));
     }
 
@@ -280,7 +303,7 @@ public sealed class MarkdownTableTests
         Assert.StartsWith("| 2 | rust (errors) | 1650 | 1350 | 45.00 | ", api[5]);
         Assert.DoesNotContain("🥇", api[5]);
         var cpu = MarkdownTable.Lines(Tables.Cpu, runs);
-        Assert.StartsWith("| 1 | go | 10.00 🥇 | ", cpu[4]);
+        Assert.StartsWith("| 1 | go | 4.877 🥇 | ", cpu[4]);
         Assert.DoesNotContain("🥇", cpu[5]);
     }
 
@@ -309,8 +332,8 @@ public sealed class MarkdownTableTests
         ];
         string[] expectedRows =
         [
-            "| 1 | go | 10.00 🥇 | 10.00 🥇 |",
-            "| 2 | rust (aborted) | 5.00 | 5.00 |",
+            "| 1 | go | 4.877 🥇 | N/A |",
+            "| 2 | rust (aborted) | 2.438 | N/A |",
         ];
 
         var lines = MarkdownTable.Lines(Tables.Cpu, runs);
@@ -364,8 +387,8 @@ public sealed class MarkdownTableTests
         ];
         string[] expectedRows =
         [
-            "| 1 | rust | 5.00 🥇 | 5.00 🥇 |",
-            "| 2 | go | 10.00 🥈 | 10.00 🥈 |",
+            "| 1 | rust | 2.438 🥇 | N/A |",
+            "| 2 | go | 4.877 🥈 | N/A |",
             "| 3 | unmeasured | N/A | N/A |",
         ];
 

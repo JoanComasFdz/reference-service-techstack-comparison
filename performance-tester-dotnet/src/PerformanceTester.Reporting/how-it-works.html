@@ -504,8 +504,7 @@
   Each ranked column gets its own podium: its first three <em>places</em>, the highest first for throughput, the lowest
   first for resources and response time (<code>Medals.HighestFirst</code>, <code>Medals.LowestFirst</code>). A run's
   average comes with a margin (<code>MeanMargin</code>): the 95&nbsp;% interval of that average from the run's own
-  samples, where neighbouring samples that move together count as fewer independent ones (lag-1 autocorrelation), and
-  the CPU average is split by phase so the step from the event test to the API test isn't counted as noise. The best
+  samples, where neighbouring samples that move together count as fewer independent ones (lag-1 autocorrelation). The best
   value opens the first place. Each next value shares its place when the gap to the place's <em>first</em> value is
   within the noise of both, √(m₁² + m₂²), and opens the next place otherwise. So a 1&nbsp;% gap between two runs
   that are each ±2.5&nbsp;% wins no medal over the other. Single values (peaks, minimums, response times, memory,
@@ -516,7 +515,7 @@
 <div class="panel">
   <div class="controls">
     <label class="hint">Column: <select id="md-dir">
-      <option value="low" selected>Avg CPU %: lower is better</option>
+      <option value="low" selected>CPU ms/event: lower is better</option>
       <option value="high">Avg (events/s): higher is better</option>
     </select></label>
     <button id="md-tie">Make a tie</button>
@@ -536,11 +535,11 @@
   <tr><td>Event Processing Throughput</td><td>average, highest first</td><td>Avg ↑, Peak ↑, Min ↑ (zeros left out); Std Dev and CV% shown, not ranked</td></tr>
   <tr><td>API Throughput</td><td>average, highest first</td><td>Successful Requests ↑, Error % ↓, Avg ↑, Peak ↑, Min ↑, Avg Response Time ↓, P95 ↓, P99 ↓ (measured by k6, of the successful requests only); Errors, Std Dev and CV% shown, not ranked</td></tr>
   <tr><td>Write API Throughput</td><td>average, highest first</td><td>Successful Requests ↑, Error % ↓, Avg ↑, Peak ↑, Min ↑, Avg Response Time ↓, P95 ↓, P99 ↓ (only the runs that have a write API test; the table is left out when none has)</td></tr>
-  <tr><td>Process CPU Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
+  <tr><td>Process CPU Usage</td><td>CPU ms/event, lowest first</td><td>CPU ms/event ↓, CPU ms/call ↓ (the CPU time per event consumed and per successful read call); Avg, Peak, Events and API CPU % shown, not ranked</td></tr>
   <tr><td>Process Memory Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
   <tr><td>System-Wide Metrics</td><td>run order</td><td>none: the machine's Avg CPU, Peak CPU and Avg Memory are shown as context, because they measure the whole machine, not the service</td></tr>
 </table>
-<p class="hint">↑ higher is better, ↓ lower is better. Std Dev and CV% show whether a service runs steadily or in bursts; they get no medal and no highlight, because a slower service varies less. The highlights then name the best run on four measures, and on the write API's throughput when a run has a write test, with the runs that share its gold named as tied.</p>
+<p class="hint">↑ higher is better, ↓ lower is better. Std Dev and CV% show whether a service runs steadily or in bursts; they get no medal and no highlight, because a slower service varies less. CPU % gets none either: the API tests run for a fixed time and a faster service answers more requests in it, so it spends more CPU a second; the CPU time per unit of work is ranked instead. The highlights then name the best run on five measures (event and API throughput, CPU time per event and per API call, peak memory), and on the write API's throughput when a run has a write test, with the runs that share its gold named as tied.</p>
 </div>
 <div class="note">
   Numbers and dates are the same on every machine: a German one doesn't write <code>100,00</code>, and a Thai one
@@ -901,7 +900,7 @@
       lines.push("## Test Runs Overview (sorted by Runtime - not ranked)", "",
         "| # | Test Date (UTC) | Process | Runtime (s)* | …", "|---|-----------------|---------|--------------|");
       sorted.forEach((r, i) => lines.push(`| ${i + 1} | 2026-12-17 09:05:07 | ${r.name} | ${r.runtime.toFixed(2)} | …`));
-      lines.push("", "…", "## Performance Highlights", "", "- **Lowest Average CPU Usage:** go - 20.00%", "…");
+      lines.push("", "…", "## Performance Highlights", "", "- **Lowest CPU per Event:** go - 0.051 ms", "…");
     }
     return lines.join("\n");
   }
@@ -972,7 +971,7 @@
   let mdRuns = MD_DEFAULT.map(([name, value, margin]) => ({ name, value, margin }));
   function drawMedals() {
     const direction = $("md-dir").value;
-    const header = direction === "high" ? "Avg (events/s)" : "Avg CPU %";
+    const header = direction === "high" ? "Avg (events/s)" : "CPU ms/event";
     const podium = podiumOf(mdRuns, direction);
     const sorted = podium.map(p => p.run);
     const dashes = ["#", "Process", header].map(h => "-".repeat(h.length + 2)).join("|");
