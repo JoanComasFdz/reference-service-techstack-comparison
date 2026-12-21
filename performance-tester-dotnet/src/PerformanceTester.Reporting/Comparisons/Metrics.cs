@@ -36,7 +36,8 @@ internal static class Metrics
         var eventsCpu = SampleStatistics.CalculateAverage(eventsCpuSamples);
         var apiCpu = SampleStatistics.CalculateAverage(apiCpuSamples);
         var cpuMsPerEvent = CpuMsPer(eventsCpu, phases.Phase2End - phases.Phase2Start, report.Configuration.NumEvents);
-        var cpuMsPerCall = CpuMsPer(apiCpu, phases.Phase3End - phases.Phase3Start, report.Results.Phase3Api.TotalRequests);
+        var successfulRequests = report.Results.Phase3Api.SuccessCount;
+        var cpuMsPerCall = CpuMsPer(apiCpu, phases.Phase3End - phases.Phase3Start, successfulRequests);
         var eventRates = report.EventsThroughputSamples.Select(sample => sample.Rate);
         var apiRates = report.ApiThroughputSamples.Select(sample => sample.Rate);
         var writeApiRates = report.WriteApiThroughputSamples.Select(sample => sample.Rate);
@@ -46,14 +47,11 @@ internal static class Metrics
         var eventsRateMargin = RateMargin(report.EventsThroughputSamples);
         var apiRateMargin = RateMargin(report.ApiThroughputSamples);
         var writeApiRateMargin = RateMargin(report.WriteApiThroughputSamples);
-        var successfulRequests = report.Results.Phase3Api.SuccessCount;
         var eventsCpuMargin = MeanMargin.Of(eventsCpuSamples);
         var apiCpuMargin = MeanMargin.Of(apiCpuSamples);
         var successfulRequestsMargin = Scaled(apiRateMargin, api.AvgRate, successfulRequests);
         var writeApiSuccessfulRequests = report.Results.Phase4WriteApi?.SuccessCount ?? 0;
         var writeApiSuccessfulRequestsMargin = Scaled(writeApiRateMargin, writeApi.AvgRate, writeApiSuccessfulRequests);
-        var cpuSegments = PhaseSegments(report, process);
-        var averageCpuMargin = MeanMargin.OfSegments(cpuSegments);
         var cpuMsPerEventMargin = Scaled(eventsCpuMargin, eventsCpu, cpuMsPerEvent);
         var cpuMsPerCallMargin = Scaled(apiCpuMargin, apiCpu, cpuMsPerCall);
         var margins = new RunMargins(
@@ -62,9 +60,6 @@ internal static class Metrics
             writeApiRateMargin,
             successfulRequestsMargin,
             writeApiSuccessfulRequestsMargin,
-            averageCpuMargin,
-            eventsCpuMargin,
-            apiCpuMargin,
             cpuMsPerEventMargin,
             cpuMsPerCallMargin);
         return new RunMetrics(
@@ -95,20 +90,6 @@ internal static class Metrics
             .Where(sample => sample.ElapsedSeconds >= start && sample.ElapsedSeconds <= end)
             .Select(sample => sample.CpuPercent)
             .ToList();
-
-    /// <summary>
-    /// The CPU of <paramref name="samples"/> split where a phase starts or ends, so each part has one level of load.
-    /// </summary>
-    private static IReadOnlyList<IReadOnlyList<double>> PhaseSegments(TestReport report, IReadOnlyList<ProcessResourceSample> samples)
-    {
-        var phases = report.PhaseTimestamps;
-        double?[] marks = [phases.Phase1End, phases.Phase2Start, phases.Phase2End, phases.Phase3Start, phases.Phase3End, phases.Phase4Start];
-        var boundaries = marks.OfType<double>().Distinct().Order().ToList();
-        return samples
-            .GroupBy(sample => boundaries.Count(boundary => sample.ElapsedSeconds >= boundary))
-            .Select(segment => (IReadOnlyList<double>)segment.Select(sample => sample.CpuPercent).ToList())
-            .ToList();
-    }
 
     /// <summary>The margin of a throughput's average, from the rates of its samples.</summary>
     private static double RateMargin(IReadOnlyList<ThroughputMetricSample> samples)

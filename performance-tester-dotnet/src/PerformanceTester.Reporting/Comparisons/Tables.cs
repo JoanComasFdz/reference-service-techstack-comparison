@@ -158,25 +158,29 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> CpuColumns =
     [
         Process,
-        new Column.Ranked("Avg CPU %", run => run.AverageCpu, run => run.Margins.AverageCpu, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Peak CPU %", run => run.PeakCpu, Exact, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Events CPU %*", run => run.EventsCpu, run => run.Margins.EventsCpu, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("API CPU %*", run => run.ApiCpu, run => run.Margins.ApiCpu, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("CPU ms/event**", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, ThreeDecimals, Medals.LowestFirst),
-        new Column.Ranked("CPU ms/call**", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("CPU ms/event*", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("CPU ms/call*", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, ThreeDecimals, Medals.LowestFirst),
+        new Column.Plain("Avg CPU %**", run => TwoDecimals(run.AverageCpu)),
+        new Column.Plain("Peak CPU %**", run => TwoDecimals(run.PeakCpu)),
+        new Column.Plain("Events CPU %***", run => TwoDecimals(run.EventsCpu)),
+        new Column.Plain("API CPU %***", run => TwoDecimals(run.ApiCpu)),
     ];
 
     private static readonly IReadOnlyList<string> CpuNotes =
     [
-        "*Events CPU % and API CPU %: the average during the event test and during the API test. 100 % is one core. Avg CPU % covers both, so a service that finishes the events sooner has more of the API test in it.",
-        "**CPU ms/event and CPU ms/call: the CPU time the service spent per event consumed and per API call. They compare the cost of the work, whatever its rate.",
+        "*CPU ms/event and CPU ms/call: the CPU time the service spent per event consumed and per successful API call. They compare the cost of the work, whatever its rate, so they are the ones ranked.",
+        "**Avg CPU % and Peak CPU %: not ranked. 100 % is one core. The API tests run for a fixed time, and a faster service answers more requests in it, so it spends more CPU per second: a lower CPU % can mean a slower service, not a cheaper one.",
+        "***Events CPU % and API CPU %: the average during the event test and during the API test, not ranked for the same reason. Avg CPU % covers both, so a service that finishes the events sooner has more of the API test in it.",
     ];
 
-    /// <summary>The service's CPU, lowest average first.</summary>
+    /// <summary>
+    /// The service's CPU, cheapest per event first. Only the CPU time per unit of work is ranked: the CPU % of a
+    /// fixed-duration test grows with the work done, so ranking it rewards the slowest service.
+    /// </summary>
     public static readonly Table Cpu = new(
-        "### Process CPU Usage (sorted by Avg CPU % - lower is better)",
+        "### Process CPU Usage (sorted by CPU ms/event - lower is better)",
         CpuColumns,
-        runs => LowestFirst(runs, run => run.AverageCpu),
+        runs => LowestFirst(runs, run => run.CpuMsPerEvent),
         CpuNotes);
 
     private static readonly IReadOnlyList<Column> MemoryColumns =

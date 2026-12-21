@@ -35,28 +35,4 @@ public sealed class MeanMarginTests
         var margin = MeanMargin.Of(samples);
         Assert.Equal(0, margin);
     }
-
-    [Fact]
-    public void OfSegments_ShouldWeighEachSegmentsMarginByItsShareAndLeaveOutTheStepBetweenThem()
-    {
-        // Two segments of 4 at levels 10 and 50, each with the margin m of [9, 11, 9, 11]: √((m / 2)² + (m / 2)²) = m / √2.
-        IReadOnlyList<double> low = [9, 11, 9, 11];
-        IReadOnlyList<double> high = [49, 51, 49, 51];
-        IReadOnlyList<IReadOnlyList<double>> segments = [low, high];
-        var expected = MeanMargin.Of(low) / Math.Sqrt(2);
-
-        var segmented = MeanMargin.OfSegments(segments);
-        Assert.Equal(expected, segmented, 9);
-    }
-
-    [Fact]
-    public void OfSegments_WithOneSegment_ShouldBeItsMargin()
-    {
-        IReadOnlyList<double> samples = [9, 11, 9, 11];
-        IReadOnlyList<IReadOnlyList<double>> segments = [samples];
-
-        var segmented = MeanMargin.OfSegments(segments);
-        var single = MeanMargin.Of(samples);
-        Assert.Equal(single, segmented, 9);
-    }
 }
