@@ -17,7 +17,8 @@ namespace PerformanceTester.Setup;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers <see cref="ServiceDiscovery"/>, <see cref="DatabaseCleaner"/>, <see cref="QueueCleaner"/> and the
+    /// Registers <see cref="ServiceDiscovery"/>, <see cref="DatabaseCleaner"/>, <see cref="RowCounter"/>,
+    /// <see cref="QueueCleaner"/> and the
     /// <see cref="CommandRunner"/> (from Infrastructure, shared with the slices) as singletons.
     /// </summary>
     /// <param name="services">Service collection.</param>
@@ -52,6 +53,11 @@ public static class ServiceCollectionExtensions
         {
             var logger = sp.GetRequiredService<ILogger<DatabaseCleaner>>();
             return new DatabaseCleaner(postgresConnectionString, logger);
+        });
+        services.AddSingleton(sp =>
+        {
+            var logger = sp.GetRequiredService<ILogger<RowCounter>>();
+            return new RowCounter(postgresConnectionString, logger);
         });
         services.AddSingleton(sp =>
         {

@@ -1,3 +1,4 @@
+using System.Reflection;
 using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.EventConsuming;
@@ -19,6 +20,13 @@ namespace PerformanceTester.Orchestration.Results;
 internal static class TestReportContent
 {
     private const int ShortContainerIdLength = 12;
+
+    /// <summary>
+    /// This tester's informational version: the SDK appends the commit it was built from ("1.0.0+f817ba8c…") when it
+    /// builds from a git checkout.
+    /// </summary>
+    private static readonly string TesterVersion =
+        typeof(TestReportContent).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 
     /// <summary>
     /// The report for <paramref name="run"/>.
@@ -48,10 +56,11 @@ internal static class TestReportContent
             MonitoredProcess = monitoredProcess,
             System = systemInfo,
             Configuration = configuration,
+            TesterVersion = TesterVersion,
             Results = results,
             EventsThroughputSamples = throughputSamples.Select(sample => EventSample(sample, start)).ToList(),
             ApiThroughputSamples = run.ApiTest.Result.ThroughputSamples.Select(sample => ApiSample(sample, start)).ToList(),
-            WriteApiThroughputSamples = run.WriteApiTest.Result.ThroughputSamples.Select(sample => ApiSample(sample, start)).ToList(),
+            WriteApiThroughputSamples = run.WriteApiTest.Api.Result.ThroughputSamples.Select(sample => ApiSample(sample, start)).ToList(),
             ProcessResourceSamples = processMetrics.Select(metrics => ProcessSample(metrics, start)).ToList(),
             SystemResourceSamples = systemMetrics.Select(metrics => SystemSample(metrics, start)).ToList(),
             RabbitMqResourceSamples = rabbitMqMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
@@ -82,8 +91,8 @@ internal static class TestReportContent
             Phase2End = (run.EventTest.End - start).TotalSeconds,
             Phase3Start = (run.ApiTest.Start - start).TotalSeconds,
             Phase3End = (run.ApiTest.End - start).TotalSeconds,
-            Phase4Start = (run.WriteApiTest.Start - start).TotalSeconds,
-            Phase4End = (run.WriteApiTest.End - start).TotalSeconds,
+            Phase4Start = (run.WriteApiTest.Api.Start - start).TotalSeconds,
+            Phase4End = (run.WriteApiTest.Api.End - start).TotalSeconds,
         };
     }
 
@@ -128,9 +137,10 @@ internal static class TestReportContent
         {
             DurationSeconds = consumeDuration.TotalSeconds,
             ThroughputEventsPerSec = config.EventCount.Value / consumeDuration.TotalSeconds,
+            EventsStored = run.EventTest.StoredRows.Value,
         };
         var api = ApiResultsOf(run.ApiTest.Result);
-        var writeApi = ApiResultsOf(run.WriteApiTest.Result);
+        var writeApi = ApiResultsOf(run.WriteApiTest.Api.Result) with { RowsStored = run.WriteApiTest.StoredRows.Value };
         return new TestResults
         {
             Phase0Warmup = WarmupResultsOf(run.Warmup, config.WarmupMode),

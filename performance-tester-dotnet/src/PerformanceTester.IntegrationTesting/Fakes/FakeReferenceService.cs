@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using PerformanceTester.IntegrationTesting.Progress;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -19,7 +20,9 @@ namespace PerformanceTester.IntegrationTesting.Fakes;
 /// "instrument.status.changed" event with one "instrumentstatus.kpi.updated" event, as the real services do (when it
 /// is given a RabbitMQ connection string), and serves HTTP on <see cref="Port"/>: <c>GET /health</c> answers 200
 /// while it runs, any other <c>GET</c> is a read (<c>/kpi</c>), any <c>POST</c> a write that answers 201 with the next
-/// <c>{"id": n}</c>. Its Given methods say how it misbehaves; call them before or while it runs.
+/// <c>{"id": n}</c>. Given a PostgreSQL server, it stores one row per event it answers and per write it confirms in
+/// <see cref="Table"/> of <see cref="Database"/>, as the real services do, so the tester's row count can be checked.
+/// Its Given methods say how it misbehaves; call them before or while it runs.
 /// </summary>
 public sealed class FakeReferenceService : IAsyncDisposable
 {
@@ -29,9 +32,13 @@ public sealed class FakeReferenceService : IAsyncDisposable
     private const string Exchange = "referenceservice.comparison";
     private const string InputRoutingKey = "instrument.status.changed";
     private const string OutputRoutingKey = "instrumentstatus.kpi.updated";
+    /// <summary>The table it stores its rows in, in <see cref="Database"/>, created when it starts.</summary>
+    public const string Table = "fake_instrument_status";
+
     private const string ReadBody = """{"deviceId":"FAKE-DEVICE","currentStatus":"RUNNING"}""";
 
     private readonly string? _rabbitMqConnectionString;
+    private readonly NpgsqlDataSource? _postgres;
     private readonly ITestOutputHelper? _output;
     private readonly CloudEventFormatter _formatter = new JsonEventFormatter();
     private readonly CancellationTokenSource _stopping = new();
@@ -50,6 +57,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
     private int _failsEveryNthRead;
     private bool _failsEveryWrite;
     private bool _writesWithoutId;
+    private bool _answersWithoutStoring;
 
     private int _eventsReceived;
     private int _readsReceived;
@@ -60,16 +68,23 @@ public sealed class FakeReferenceService : IAsyncDisposable
     /// <param name="rabbitMqConnectionString">Its broker, with the vhost; none: it serves HTTP only.</param>
     /// <param name="port">The port it listens on; none: a free one.</param>
     /// <param name="database">Its PostgreSQL database, which the tester clears before it measures.</param>
+    /// <param name="postgresConnectionString">The PostgreSQL server holding <paramref name="database"/>; none: it stores nothing.</param>
     public FakeReferenceService(
         ITestOutputHelper? output = null,
         string? rabbitMqConnectionString = null,
         int? port = null,
-        string database = "fake_reference_service_db")
+        string database = "fake_reference_service_db",
+        string? postgresConnectionString = null)
     {
         _output = output;
         _rabbitMqConnectionString = rabbitMqConnectionString;
         Port = port ?? FreePort();
         Database = database;
+        if (postgresConnectionString is not null)
+        {
+            var builder = new NpgsqlConnectionStringBuilder(postgresConnectionString) { Database = database };
+            _postgres = NpgsqlDataSource.Create(builder.ConnectionString);
+        }
     }
 
     /// <summary>The port it listens on (or, when it isn't running, a port nothing listens on).</summary>
@@ -103,6 +118,9 @@ public sealed class FakeReferenceService : IAsyncDisposable
     /// <summary>A write answers 200 without an id, like a read.</summary>
     public void AnswersWritesWithoutAnId() => _writesWithoutId = true;
 
+    /// <summary>It answers events and confirms writes without storing them: its database stays empty.</summary>
+    public void AnswersWithoutStoring() => _answersWithoutStoring = true;
+
     /// <summary>It answers the first <paramref name="count"/> events, then no more: it hangs (0: it never answers).</summary>
     public void AnswersOnlyTheFirstEvents(int count)
     {
@@ -132,6 +150,12 @@ public sealed class FakeReferenceService : IAsyncDisposable
     /// <summary>Starts it: it listens on <see cref="Port"/> and, with a broker, consumes its events. Ready when this completes.</summary>
     public async Task IsRunningAsync()
     {
+        if (_postgres is not null)
+        {
+            await using var create = _postgres.CreateCommand($"CREATE TABLE IF NOT EXISTS {Table} (id SERIAL PRIMARY KEY, device_id TEXT NOT NULL)");
+            await create.ExecuteNonQueryAsync();
+        }
+
         if (_rabbitMqConnectionString is not null)
         {
             await ConsumeAsync(_rabbitMqConnectionString);
@@ -185,6 +209,11 @@ public sealed class FakeReferenceService : IAsyncDisposable
     {
         await _death;
         await DiesAsync();
+        if (_postgres is not null)
+        {
+            await _postgres.DisposeAsync();
+        }
+
         _stopping.Dispose();
         _dying.Dispose();
     }
@@ -227,6 +256,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
                 return;
             }
 
+            await StoreAsync();
             var kpi = KpiEvent();
             var body = _formatter.EncodeStructuredModeMessage(kpi, out var contentType);
             var properties = new BasicProperties { ContentType = contentType.ToString(), DeliveryMode = DeliveryModes.Persistent };
@@ -283,7 +313,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
         return fails ? Failure() : Results.Text(ReadBody, "application/json");
     }
 
-    private IResult Write()
+    private async Task<IResult> Write()
     {
         Interlocked.Increment(ref _requestsReceived);
         if (_failsEveryWrite)
@@ -296,8 +326,21 @@ public sealed class FakeReferenceService : IAsyncDisposable
             return Results.Text(ReadBody, "application/json");
         }
 
+        await StoreAsync();
         var id = Interlocked.Increment(ref _writesStored);
         return Results.Text($$"""{"id":{{id}}}""", "application/json", statusCode: StatusCodes.Status201Created);
+    }
+
+    /// <summary>Stores one row, as a real service stores each event it answers and each write it confirms.</summary>
+    private async Task StoreAsync()
+    {
+        if (_postgres is null || _answersWithoutStoring)
+        {
+            return;
+        }
+
+        await using var insert = _postgres.CreateCommand($"INSERT INTO {Table} (device_id) VALUES ('FAKE-DEVICE')");
+        await insert.ExecuteNonQueryAsync();
     }
 
     private static IResult Failure() =>

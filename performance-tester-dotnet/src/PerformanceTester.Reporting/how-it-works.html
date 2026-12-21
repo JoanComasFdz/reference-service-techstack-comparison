@@ -510,7 +510,10 @@
   that are each ±2.5&nbsp;% wins no medal over the other. Single values (peaks, minimums, response times, memory,
   warmup) have no margin: they share a place only when they are equal (within 0.001). The margin covers the noise inside
   a run, not what changes from one run to the next. A run whose API test was aborted is marked “(aborted)”, and one whose read or write API
-  test failed more than 0.1&nbsp;% of its requests “(errors)”: either gets no medal and no highlight, and comes last. Change the values and margins:
+  test failed more than 0.1&nbsp;% of its requests “(errors)”, one whose service didn't store one row per event or per
+  successful write “(not stored)” (<code>StoredWork</code>), and one measured with other settings, on another machine or
+  by another build of the tester than the largest group of runs “(other settings)” (<code>Comparability</code>): none
+  gets a medal or a highlight, and each comes last, with a warning that says why. Change the values and margins:
 </p>
 <div class="panel">
   <div class="controls">
@@ -658,13 +661,14 @@
   "monitored_process": { "name": "dotnet9AotReferenceService", "pid": 4242, "port": 8093 },
   "system": { "os": "Linux", "cpu": { "model": "…", "logical_processors": 8, … }, … },
   "configuration": { "num_events": 10000, "api_duration": "30s", "api_concurrent_workers": 1, … },
+  "tester_version": "1.0.0+f817ba8c2da8d51556877326034c993450e2e2b4",
   "results": {
     "phase0_warmup": { "mode": "until-steady", "events": 3500, "events_steady": true, "events_seconds": 12.346, … },
     "phase1_publish": { "duration_seconds": 2.346, "throughput_events_per_sec": 4262.68 },
-    "phase2_consume": { "duration_seconds": 4.9, "throughput_events_per_sec": 2040.82 },
+    "phase2_consume": { "duration_seconds": 4.9, "throughput_events_per_sec": 2040.82, "events_stored": 10000 },
     "phase3_api": { "duration_seconds": 30, "total_requests": 3000, "throughput_calls_per_sec": 100, "success_count": 2999, "success_percentage": 100, "error_count": 1, "error_percentage": 0,
                     "avg_response_time_ms": 0.816, "p95_response_time_ms": 1.34, "p99_response_time_ms": 2.14, "was_aborted": false },
-    "phase4_write_api": { "duration_seconds": 30, "total_requests": 2400, "throughput_calls_per_sec": 80, …, "was_aborted": false }
+    "phase4_write_api": { "duration_seconds": 30, "total_requests": 2400, "throughput_calls_per_sec": 80, …, "was_aborted": false, "rows_stored": 2400 }
   },
   "events_throughput_samples": [
     { "timestamp": "2026-12-17T09:05:13.000000", "elapsed_seconds": 6, "rate": 0, "cumulative_count": 0 },

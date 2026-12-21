@@ -35,12 +35,16 @@ internal static class ComparisonMarkdown
     /// <param name="runtimeVersion">The .NET version the comparison runs on.</param>
     public static IReadOnlyList<Line> Lines(ReportsToCompare reports, DateTime generatedAt, System.Version runtimeVersion)
     {
-        var runs = reports.Value.Select(Metrics.Measure).ToList();
         var generated = Formatting.UtcDate(generatedAt);
-        var environment = TestEnvironment.Lines(reports, runtimeVersion);
+        var measured = reports.Value.Select(Metrics.Measure).ToList();
+        var runs = Comparability.Mark(measured);
+        var reference = runs.First(run => run.IsComparable).Report;
+        var environment = TestEnvironment.Lines(reports, reference, runtimeVersion);
         var overview = MarkdownTable.Lines(Tables.Runs, runs);
         var aborted = AbortedLines(runs);
         var failing = FailingLines(runs);
+        var notStored = NotStoredLines(runs);
+        var otherSettings = OtherSettingsLines(runs);
         var warmup = WarmupLines(runs);
         var events = MarkdownTable.Lines(Tables.Events, runs);
         var api = MarkdownTable.Lines(Tables.Api, runs);
@@ -59,6 +63,8 @@ internal static class ComparisonMarkdown
             .. overview,
             .. aborted,
             .. failing,
+            .. notStored,
+            .. otherSettings,
             .. MedalsNote,
             "## Throughput Comparison",
             string.Empty,
@@ -120,6 +126,58 @@ internal static class ComparisonMarkdown
             .. counts,
             string.Empty,
         ];
+    }
+
+    /// <summary>
+    /// A warning that names each run whose service didn't store the work it answered for, and what doesn't match;
+    /// nothing when every service did. These runs are shown in the tables, but get no medal and no highlight.
+    /// </summary>
+    private static IReadOnlyList<string> NotStoredLines(IReadOnlyList<RunMetrics> runs)
+    {
+        var notStored = runs.Where(run => run.HasStorageMismatch).ToList();
+        if (notStored.Count == 0)
+        {
+            return [];
+        }
+
+        var mismatches = notStored.SelectMany(run => Named(run, run.StorageMismatches));
+        return
+        [
+            "**⚠️ Runs whose stored rows don't match their work:** each event the service answers and each write it confirms is one row in its database, which the tester empties before each phase. A service that answers without storing, or stores twice, does less or other work than the rest. They are shown, but get no medal and no highlight.",
+            string.Empty,
+            .. mismatches,
+            string.Empty,
+        ];
+    }
+
+    /// <summary>
+    /// A warning that names each run measured with other settings, on another machine or by another tester than the
+    /// reference group (<see cref="Comparability"/>), and what differs; nothing when every run is in the group. These
+    /// runs are shown in the tables, but get no medal and no highlight.
+    /// </summary>
+    private static IReadOnlyList<string> OtherSettingsLines(IReadOnlyList<RunMetrics> runs)
+    {
+        var others = runs.Where(run => !run.IsComparable).ToList();
+        if (others.Count == 0)
+        {
+            return [];
+        }
+
+        var differences = others.Select(run => $"- {run.Report.MonitoredProcess.Name}: {string.Join("; ", run.Differences)}");
+        return
+        [
+            "**⚠️ Runs with other settings:** they ran with other events, API duration, workers or warmup, on another machine, or with another build of the tester than the most runs that share all of these (the Test Environment above is theirs). Their numbers don't compare with the others'. They are shown, but get no medal and no highlight.",
+            string.Empty,
+            .. differences,
+            string.Empty,
+        ];
+    }
+
+    /// <summary>Each of <paramref name="items"/> as a list item, after the run's service: "- go: …".</summary>
+    private static IEnumerable<string> Named(RunMetrics run, IEnumerable<string> items)
+    {
+        var name = run.Report.MonitoredProcess.Name;
+        return items.Select(item => $"- {name}: {item}");
     }
 
     private static IEnumerable<string> ErrorCounts(RunMetrics run)

@@ -64,6 +64,40 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public async Task RunTestAsync_WhenTheServiceAnswersWithoutStoring_ShouldRecordThatNothingWasStored()
+    {
+        System.ReferenceService.AnswersWithoutStoring();
+        await System.ReferenceService.IsRunningAsync();
+        var tempPath = Path.GetTempPath();
+        var runId = Guid.NewGuid();
+        var resultsFolder = Path.Combine(tempPath, $"test-results-{runId:N}");
+        try
+        {
+            var config = new TestConfigurationBuilder()
+                .WithEventCount(100)
+                .WithWarmupEventCount(50)
+                .WithApiWorkers(1)
+                .WithApiDuration(TimeSpan.FromSeconds(2))
+                .WithServicePort(System.ReferenceService.Port)
+                .WithResultsFolder(resultsFolder)
+                .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
+                .Build();
+
+            var run = System.Orchestration.RunTestAsync(config);
+            var report = await Asserting.That(run).Succeeds();
+            Asserting.That(report).RecordsThatNothingWasStored();
+        }
+        finally
+        {
+            await System.ReferenceService.DiesAsync();
+            if (Directory.Exists(resultsFolder))
+            {
+                Directory.Delete(resultsFolder, recursive: true);
+            }
+        }
+    }
+
     /// <summary>
     /// Test 4.3: Verifies that RunTestAsync throws a clear error when results folder is invalid.
     /// Invalid paths (non-existent readonly paths) should result in IOException,

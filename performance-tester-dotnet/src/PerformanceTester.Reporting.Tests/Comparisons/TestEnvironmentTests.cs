@@ -24,6 +24,7 @@ public sealed class TestEnvironmentTests
             "- **Total Memory:** 16.00 GB",
             "- **Platform:** Linux 6.18",
             "- **.NET Version:** 11.0.1",
+            "- **Tester Commit:** not recorded",
             "",
             "**Storage:** Unable to retrieve disk information",
             "",
@@ -35,7 +36,7 @@ public sealed class TestEnvironmentTests
             "",
         ];
 
-        var lines = Cultures.Under(Cultures.German, () => TestEnvironment.Lines(reports, Runtime));
+        var lines = Cultures.Under(Cultures.German, () => TestEnvironment.Lines(reports, reports.Value[0], Runtime));
         Assert.Equal(expected, lines);
     }
 
@@ -58,6 +59,7 @@ public sealed class TestEnvironmentTests
             "- **Memory Manufacturer:** G.Skill",
             "- **Platform:** Linux",
             "- **.NET Version:** 11.0.1",
+            "- **Tester Commit:** not recorded",
             "",
             "**Storage (2 physical drive(s) on Windows host):**",
             "",
@@ -72,7 +74,7 @@ public sealed class TestEnvironmentTests
             "",
         ];
 
-        var lines = TestEnvironment.Lines(reports, Runtime);
+        var lines = TestEnvironment.Lines(reports, reports.Value[0], Runtime);
         Assert.Equal(expected, lines.Skip(5).Take(expected.Length));
     }
 }

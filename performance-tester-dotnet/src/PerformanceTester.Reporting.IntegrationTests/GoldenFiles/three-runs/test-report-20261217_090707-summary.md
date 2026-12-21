@@ -10,6 +10,7 @@
 - **Total Memory:** 15.31 GB
 - **Platform:** Linux 6.6.87.2-microsoft-standard-WSL2
 - **.NET Version:** {dotnet version}
+- **Tester Commit:** not recorded
 
 **Storage (1 physical drive(s) on Windows host):**
 
@@ -26,13 +27,15 @@
 
 ## Test Runs Overview (sorted by Runtime - not ranked)
 
-| # | Test Date (UTC) | Process | Runtime (s)* | Events | API Duration | Workers |
-|---|-----------------|---------|--------------|--------|--------------|---------|
-| 1 | 2026-12-17 09:05:07 | goReferenceService | 72.35 | 1000 | 30s | 1 |
-| 2 | 2026-12-17 09:06:07 | rustReferenceService | 72.35 | 1000 | 30s | 1 |
-| 3 | 2026-12-17 09:07:07 | java21ReferenceService (aborted) | 72.35 | 1000 | 30s | 1 |
+| # | Test Date (UTC) | Process | Runtime (s)* | Events | Events Stored** | API Duration | Workers |
+|---|-----------------|---------|--------------|--------|-----------------|--------------|---------|
+| 1 | 2026-12-17 09:05:07 | goReferenceService | 72.35 | 1000 | N/A | 30s | 1 |
+| 2 | 2026-12-17 09:06:07 | rustReferenceService | 72.35 | 1000 | N/A | 30s | 1 |
+| 3 | 2026-12-17 09:07:07 | java21ReferenceService (aborted) | 72.35 | 1000 | N/A | 30s | 1 |
 
 *Runtime: not ranked. It includes the warmup, which a JIT runtime needs longer for and which the warmup table already ranks.
+
+**Events Stored: the rows in the service's database after the event test, which started empty: one per event when the service stored every event it answered. N/A for reports written before they were counted.
 
 **⚠️ Aborted runs:** their API test stopped early, so their numbers are partial. They are shown, but get no medal and no highlight.
 

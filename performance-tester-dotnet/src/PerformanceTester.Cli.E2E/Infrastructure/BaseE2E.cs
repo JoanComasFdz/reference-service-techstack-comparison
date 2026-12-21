@@ -40,7 +40,11 @@ public abstract class BaseE2E(ITestOutputHelper output) : ContainerIntegrationTe
         _currentFolder = Directory.CreateTempSubdirectory("performance-tester-cli-e2e-").FullName;
         var environment = Environment();
         Terminal = new Terminal(_currentFolder, environment, Output);
-        ReferenceService = new FakeReferenceService(Output, System.RabbitMQ.ConnectionString, database: ReferenceServiceDatabase);
+        ReferenceService = new FakeReferenceService(
+            Output,
+            System.RabbitMQ.ConnectionString,
+            database: ReferenceServiceDatabase,
+            postgresConnectionString: System.PostgreSQL.ConnectionString);
         var resultsFolder = Path.Combine(_currentFolder, "results", "nested");
         ResultsFolder = new ResultsFolder(resultsFolder);
     }

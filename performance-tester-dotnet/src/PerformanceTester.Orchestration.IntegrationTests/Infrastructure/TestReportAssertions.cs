@@ -250,6 +250,32 @@ public static class TestReportAssertions
     }
 
     /// <summary>
+    /// Asserts that the service stored one row per event in the event test, and in the write API test one per successful
+    /// write, plus at most the one each worker had in flight when k6 stopped (k6 doesn't count it).
+    /// </summary>
+    public static AssertingThat<TestReport> StoredEveryEventAndWrite(this AssertingThat<TestReport> assertingThat)
+    {
+        var report = assertingThat.InstanceToAssert;
+        var write = Assert.IsType<ApiResults>(report.Results.Phase4WriteApi);
+        Assert.Equal(report.Configuration.NumEvents, report.Results.Phase2Consume.EventsStored);
+        Assert.True(write.SuccessCount > 0, "The write API test should have written");
+        var rows = Assert.IsType<int>(write.RowsStored);
+        Assert.InRange(rows, write.SuccessCount, write.SuccessCount + report.Configuration.ApiConcurrentWorkers);
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that the report records that the service stored nothing: no row after the event test or the write test.
+    /// </summary>
+    public static AssertingThat<TestReport> RecordsThatNothingWasStored(this AssertingThat<TestReport> assertingThat)
+    {
+        var report = assertingThat.InstanceToAssert;
+        Assert.Equal(0, report.Results.Phase2Consume.EventsStored);
+        Assert.Equal(0, report.Results.Phase4WriteApi?.RowsStored);
+        return assertingThat;
+    }
+
+    /// <summary>
     /// Asserts that every API request succeeded.
     /// </summary>
     public static AssertingThat<TestReport> HasFullApiSuccessRate(

@@ -10,7 +10,8 @@ namespace PerformanceTester.Setup.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// System under test for Setup integration tests: the production <see cref="ServiceDiscovery"/>,
-/// <see cref="DatabaseCleaner"/> and <see cref="QueueCleaner"/>, built through <c>AddSetup</c> against the
+/// <see cref="DatabaseCleaner"/>, <see cref="RowCounter"/> and
+/// <see cref="QueueCleaner"/>, built through <c>AddSetup</c> against the
 /// test's PostgreSQL and RabbitMQ vhost.
 /// </summary>
 public sealed class SetupSystem : IntegrationTesting.VhostIsolatedSystem
@@ -22,6 +23,9 @@ public sealed class SetupSystem : IntegrationTesting.VhostIsolatedSystem
 
     /// <summary>Empties the test's databases.</summary>
     public DatabaseCleaner DatabaseCleaner { get; private set; } = null!;
+
+    /// <summary>Counts the rows of the test's databases.</summary>
+    public RowCounter RowCounter { get; private set; } = null!;
 
     /// <summary>Empties the queues of the test's vhost.</summary>
     public QueueCleaner QueueCleaner { get; private set; } = null!;
@@ -44,6 +48,7 @@ public sealed class SetupSystem : IntegrationTesting.VhostIsolatedSystem
         var host = BuildHost(base.PostgreSQL.ConnectionString, managementPort);
         ServiceDiscovery = host.Services.GetRequiredService<ServiceDiscovery>();
         DatabaseCleaner = host.Services.GetRequiredService<DatabaseCleaner>();
+        RowCounter = host.Services.GetRequiredService<RowCounter>();
         QueueCleaner = host.Services.GetRequiredService<QueueCleaner>();
     }
 

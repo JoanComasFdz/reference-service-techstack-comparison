@@ -43,6 +43,7 @@ public sealed class Orchestrator
 
     private readonly ServiceDiscovery _serviceDiscovery;
     private readonly DatabaseCleaner _databaseCleaner;
+    private readonly RowCounter _rowCounter;
     private readonly QueueCleaner _queueCleaner;
     private readonly EventPublisher _eventPublisher;
     private readonly EventConsumer _eventConsumer;
@@ -62,6 +63,7 @@ public sealed class Orchestrator
     public Orchestrator(
         ServiceDiscovery serviceDiscovery,
         DatabaseCleaner databaseCleaner,
+        RowCounter rowCounter,
         QueueCleaner queueCleaner,
         EventPublisher eventPublisher,
         EventConsumer eventConsumer,
@@ -78,6 +80,7 @@ public sealed class Orchestrator
     {
         _serviceDiscovery = serviceDiscovery;
         _databaseCleaner = databaseCleaner;
+        _rowCounter = rowCounter;
         _queueCleaner = queueCleaner;
         _eventPublisher = eventPublisher;
         _eventConsumer = eventConsumer;
@@ -184,7 +187,7 @@ public sealed class Orchestrator
                    TestPhase.WriteApiTest,
                    writeApiTestStarting,
                    () => WriteApiTestAsync(config, reportProgress, cancellationToken),
-                   output => ApiTestEnded(TestPhase.WriteApiTest, output),
+                   output => ApiTestEnded(TestPhase.WriteApiTest, output.Api),
                    reportProgress)
                select new RunResult(testRunId, testStartTime, processId, warmup, eventTest, apiTest, writeApiTest);
     }
@@ -249,7 +252,7 @@ public sealed class Orchestrator
     {
         var message = string.Create(
             CultureInfo.InvariantCulture,
-            $"Event test complete: published at {output.PublishMetrics.EventsPerSecond.Value:F2} events/s");
+            $"Event test complete: published at {output.PublishMetrics.EventsPerSecond.Value:F2} events/s, {output.StoredRows.Value:N0} of {output.PublishMetrics.EventCount.Value:N0} events stored");
         return Completed(TestPhase.EventTest, message);
     }
 
@@ -488,9 +491,24 @@ public sealed class Orchestrator
             () => _eventPublisher.PublishEventsAsync(config.EventCount, cancellationToken),
             cancellationToken);
         var end = RunClock.UtcNow.UtcDateTime;
-        var measured = published.Select(metrics => new EventTestOutput(metrics, start, end));
+        var measured = await published.BindAsync(metrics => CountStoredEventsAsync(metrics, start, end, config, cancellationToken));
         measured.Tap(output => LogEventTest(output, config));
         return measured;
+    }
+
+    /// <summary>
+    /// Counts the rows the service stored in the event test, which started from an empty database: one per event when
+    /// it did the work it answered for. A count that doesn't match is recorded, not a failure: the report shows it.
+    /// </summary>
+    private async Task<Result<EventTestOutput, string>> CountStoredEventsAsync(
+        PublishMetrics metrics,
+        DateTime start,
+        DateTime end,
+        TestConfiguration config,
+        CancellationToken cancellationToken)
+    {
+        var stored = await _rowCounter.CountAsync(config.DatabaseName, cancellationToken);
+        return stored.Select(rows => new EventTestOutput(metrics, start, end, rows));
     }
 
     private void LogEventTest(EventTestOutput output, TestConfiguration config)
@@ -506,6 +524,13 @@ public sealed class Orchestrator
             output.PublishMetrics.EventCount,
             output.PublishMetrics.Duration.TotalSeconds,
             output.PublishMetrics.EventsPerSecond.Value);
+        if (output.StoredRows.Value != config.EventCount.Value)
+        {
+            _logger.LogWarning(
+                "The service stored {Rows} rows for {Count} events: the comparison won't rank this run",
+                output.StoredRows,
+                config.EventCount);
+        }
     }
 
     // ---- API test ----
@@ -519,21 +544,29 @@ public sealed class Orchestrator
 
     /// <summary>
     /// The write API test: clears the database, so every service's test starts from an empty table, then k6 posts
-    /// events to <c>/instrument-status</c>.
+    /// events to <c>/instrument-status</c>, then the rows the service stored are counted.
     /// </summary>
-    private async Task<Result<ApiTestOutput, string>> WriteApiTestAsync(
+    private async Task<Result<WriteApiTestOutput, string>> WriteApiTestAsync(
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        var cleared = await ClearDatabaseAsync(config, "Failed to clear database before the write API test", cancellationToken);
-        return await cleared.BindAsync(_ => LoadApiAsync(
-            config,
-            config.WriteApiUrl,
-            url => new LoadRequest.Write(url),
-            "Write API load test",
-            reportProgress,
-            cancellationToken));
+        var loaded = from cleared in ClearDatabaseAsync(config, "Failed to clear database before the write API test", cancellationToken)
+                     from api in LoadApiAsync(config, config.WriteApiUrl, url => new LoadRequest.Write(url), "Write API load test", reportProgress, cancellationToken)
+                     from rows in _rowCounter.CountAsync(config.DatabaseName, cancellationToken)
+                     select new WriteApiTestOutput(api, rows);
+        var written = await loaded;
+        written.Tap(LogWriteApiTest);
+        return written;
+    }
+
+    private void LogWriteApiTest(WriteApiTestOutput output)
+    {
+        var successful = output.Api.Result.TotalRequests.Value - output.Api.Result.FailedRequests.Value;
+        _logger.LogInformation(
+            "Write API load test: the service stored {Rows} rows for {Successful} successful writes",
+            output.StoredRows,
+            successful);
     }
 
     /// <summary>Runs k6 against <paramref name="url"/>. The script goes to the results folder.</summary>
