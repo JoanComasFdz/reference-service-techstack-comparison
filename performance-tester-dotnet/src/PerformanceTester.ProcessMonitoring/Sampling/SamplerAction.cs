@@ -16,7 +16,7 @@ internal partial record SamplerAction
     /// <summary>Send <paramref name="Progress"/> to the caller's progress callback.</summary>
     partial record Report(ProcessMonitorProgress Progress);
 
-    /// <summary>Release the caller waiting in <see cref="ProcessMonitor.StartMonitoringAsync"/>.</summary>
+    /// <summary>Release the caller waiting in <see cref="ProcessMonitor.StartAsync"/>.</summary>
     partial record SignalFirstSample;
 
     /// <summary>Log that the process exited.</summary>

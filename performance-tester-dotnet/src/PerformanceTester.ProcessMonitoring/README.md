@@ -12,20 +12,19 @@ Samples the CPU, memory and thread count of the service under test while the eve
 ## Usage
 
 ```csharp
-builder.Services.AddProcessMonitoring(); // or AddProcessMonitoring(samplingInterval), default 500 ms
-var host = builder.Build();
-await host.StartAsync();                     // ProcessMonitor starts and waits for a process ID
+services.AddProcessMonitoring();             // or AddProcessMonitoring(samplingInterval), default 500 ms
 
-var monitor = host.Services.GetRequiredService<ProcessMonitor>();
-var started = await monitor.StartMonitoringAsync(processId, progress => { /* ProcessMonitorProgress */ }, ct);
-// Result<Unit, string>: success once the first sample is collected,
-// failure when monitoring ended without one (process not found, exited, unreadable)
+var monitor = provider.GetRequiredService<ProcessMonitor>();
+var started = await monitor.StartAsync(processId, progress => { /* ProcessMonitorProgress */ }, ct);
+// Result<Recording<IReadOnlyList<ProcessMetrics>>, string>: the running recording once the first sample is
+// collected; a failure when monitoring ended without one (process not found, exited, unreadable)
 
-await host.StopAsync();                      // sampling stops
-var metrics = monitor.GetMetrics();          // IReadOnlyCollection<ProcessMetrics>, oldest first
+var recording = started.OrThrow();
+// ... the measured work ...
+var metrics = await recording.StopAsync();   // IReadOnlyList<ProcessMetrics>, oldest first
 ```
 
-A second call to `StartMonitoringAsync` is ignored and succeeds; a call after the host stopped fails at once. Monitoring also stops when the process exits, or when the process cannot be read at the start (for example, access denied). A read that fails later is logged and skipped.
+A recording is one measured window: each `StartAsync` starts a new one, so there is no second start to guard against. Cancelling `ct` while waiting for the first sample stops the recording and throws `OperationCanceledException`. A recording also ends on its own when the process exits, or when the process cannot be read at the start (for example, access denied), and `StopAsync` then returns what it sampled until then. A read that fails later is logged and skipped. `Recording<T>` is the shared kernel's (`PerformanceTester.Infrastructure`); `await using` it to stop it when the work ends some other way.
 
 ## Progress
 
@@ -42,10 +41,10 @@ A second call to `StartMonitoringAsync` is ignored and succeeds; a call after th
 
 | Path | Role |
 |---|---|
-| `ProcessMonitor.cs` | Shell: the hosted service. Waits for the request, opens the process, then runs the sampling loop: observe what the state calls for, call `Sampler.Decide`, carry out the actions it returns. |
+| `ProcessMonitor.cs` | Shell: the public slice class. `StartAsync` starts a recording whose loop opens the process, then samples: observe what the state calls for, call `Sampler.Decide`, carry out the actions it returns. The loop keeps its samples and returns them when the recording stops. |
 | `ProcessMetrics.cs`, `ProcessMonitorProgress.cs` | Public data: one sample, and the progress events. |
 | `ServiceCollectionExtensions.cs` | `AddProcessMonitoring()` and `AddProcessMonitoring(SamplingInterval)`. |
-| `Sampling/` | The sampler state machine. `Sampler.cs` and `CpuUsage.cs` are pure (`Sampler.Decide` holds the loop's whole decision table); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions; `CpuSample`, `SamplingTarget` and `MonitoringRequest` are records. |
+| `Sampling/` | The sampler state machine. `Sampler.cs` and `CpuUsage.cs` are pure (`Sampler.Decide` holds the loop's whole decision table); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions; `CpuSample` and `SamplingTarget` are records. |
 | `ValueObjects/` | `ThreadCount` and `ServiceName`, whose static `FromCommandLine` (pure) finds the service name in a command line. A service name is always one line: Linux allows line breaks in a file name, so `Parse` and `FromCommandLine` turn each run of control characters into a space (`ControlCharacters.Clean`, in Infrastructure); a name of nothing but control characters is `ServiceName.Unknown`. `SampleCount`, `SamplingInterval`, `CpuPercent`, `MemoryMB` and `CpuCount` come from `PerformanceTester.Infrastructure`, shared with other slices. |
 
 The pure functions are unit-tested in `PerformanceTester.ProcessMonitoring.Tests`. Integration tests (`PerformanceTester.ProcessMonitoring.IntegrationTests`) monitor the test process itself.

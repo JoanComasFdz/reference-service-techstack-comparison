@@ -26,4 +26,16 @@ public static class ProcessMonitorProgressQueries
     /// </summary>
     public static bool HasFirstSample(IReadOnlyList<ProcessMonitorProgress> received) =>
         received.OfType<ProcessMonitorProgress.FirstSampleCollected>().Any();
+
+    /// <summary>
+    /// Whether <see cref="ProcessMonitorProgress.ProcessNotFound"/> was reported.
+    /// </summary>
+    public static bool HasProcessNotFound(IReadOnlyList<ProcessMonitorProgress> received) =>
+        received.OfType<ProcessMonitorProgress.ProcessNotFound>().Any();
+
+    /// <summary>
+    /// Whether <see cref="ProcessMonitorProgress.MonitoringStopped"/> was reported: the recording's loop ended.
+    /// </summary>
+    public static bool HasStopped(IReadOnlyList<ProcessMonitorProgress> received) =>
+        received.OfType<ProcessMonitorProgress.MonitoringStopped>().Any();
 }

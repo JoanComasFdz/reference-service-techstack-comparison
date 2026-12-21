@@ -16,6 +16,6 @@ internal partial record Resolution
     /// <summary>The container doesn't exist, or Docker couldn't be asked.</summary>
     partial record NotFound(string Error);
 
-    /// <summary>The host is stopping.</summary>
+    /// <summary>The recording is stopping.</summary>
     partial record Cancelled;
 }

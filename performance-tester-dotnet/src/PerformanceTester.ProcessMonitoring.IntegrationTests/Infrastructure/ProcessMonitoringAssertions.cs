@@ -1,54 +1,29 @@
 using JoanComasFdz.AssertingThat;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Recordings;
 using PerformanceTester.Infrastructure.ValueObjects;
-using PerformanceTester.IntegrationTesting.Progress;
 using Xunit;
 
 namespace PerformanceTester.ProcessMonitoring.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Custom assertion extensions for ProcessMonitoring integration tests.
-/// Makes tests more readable by expressing assertions in domain language.
+/// Custom assertion extensions for ProcessMonitoring integration tests, on the <see cref="ProcessMonitoring"/> facade:
+/// what its start returned, and the samples its stops returned.
 /// Uses AssertingThat pattern for fluent chaining with xUnit Assert methods internally.
-/// IMPORTANT: All assertion methods return AssertingThat&lt;T&gt; to enable fluent chaining.
 /// </summary>
 public static class ProcessMonitoringAssertions
 {
-    /// <summary>Asserts that <paramref name="started"/>, what <see cref="ProcessMonitor.StartMonitoringAsync"/> returned, is a success.</summary>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ProcessMonitor> HasStarted(
-        this AssertingThat<ProcessMonitor> assertingThat,
-        Result<Unit, string> started)
-    {
-        Assert.IsType<Result<Unit, string>.Success>(started);
-        return assertingThat;
-    }
-
     /// <summary>
-    /// Asserts that <paramref name="started"/>, what <see cref="ProcessMonitor.StartMonitoringAsync"/> returned, is a
-    /// failure that names <paramref name="processId"/>.
+    /// Asserts that the start is a failure that names <paramref name="processId"/>.
     /// </summary>
     /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ProcessMonitor> HasFailedToStartFor(
-        this AssertingThat<ProcessMonitor> assertingThat,
-        Result<Unit, string> started,
+    public static AssertingThat<ProcessMonitoring> HasFailedToStartFor(
+        this AssertingThat<ProcessMonitoring> assertingThat,
         ProcessId processId)
     {
-        var failure = Assert.IsType<Result<Unit, string>.Failure>(started);
+        var failure = Assert.IsType<Result<Recording<IReadOnlyList<ProcessMetrics>>, string>.Failure>(assertingThat.InstanceToAssert.Started);
         var pid = processId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Assert.Contains(pid, failure.Error, StringComparison.Ordinal);
-        return assertingThat;
-    }
-
-    /// <summary>
-    /// Asserts that no process metrics were collected.
-    /// </summary>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ProcessMonitor> HasNotCollectedMetrics(
-        this AssertingThat<ProcessMonitor> assertingThat)
-    {
-        var metrics = assertingThat.InstanceToAssert.GetMetrics();
-        Assert.Empty(metrics);
         return assertingThat;
     }
 
@@ -56,12 +31,10 @@ public static class ProcessMonitoringAssertions
     /// Asserts that process metrics were collected.
     /// </summary>
     /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ProcessMonitor> HasCollectedMetrics(
-        this AssertingThat<ProcessMonitor> assertingThat)
+    public static AssertingThat<ProcessMonitoring> HasCollectedMetrics(
+        this AssertingThat<ProcessMonitoring> assertingThat)
     {
-        var metrics = assertingThat.InstanceToAssert.GetMetrics();
-        Assert.NotNull(metrics);
-        Assert.NotEmpty(metrics);
+        Assert.NotEmpty(assertingThat.InstanceToAssert.Samples);
         return assertingThat;
     }
 
@@ -71,11 +44,11 @@ public static class ProcessMonitoringAssertions
     /// <param name="assertingThat">The asserting instance.</param>
     /// <param name="minimumCount">Minimum expected metric count.</param>
     /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ProcessMonitor> HasAtLeastMetrics(
-        this AssertingThat<ProcessMonitor> assertingThat,
+    public static AssertingThat<ProcessMonitoring> HasAtLeastMetrics(
+        this AssertingThat<ProcessMonitoring> assertingThat,
         int minimumCount)
     {
-        var metrics = assertingThat.InstanceToAssert.GetMetrics();
+        var metrics = assertingThat.InstanceToAssert.Samples;
         Assert.True(
             metrics.Count >= minimumCount,
             $"Expected at least {minimumCount} metrics, but found {metrics.Count}");
@@ -88,11 +61,12 @@ public static class ProcessMonitoringAssertions
     /// <param name="assertingThat">The asserting instance.</param>
     /// <param name="expectedProcessId">Expected process ID in all metrics.</param>
     /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ProcessMonitor> HasValidMetrics(
-        this AssertingThat<ProcessMonitor> assertingThat,
+    public static AssertingThat<ProcessMonitoring> HasValidMetrics(
+        this AssertingThat<ProcessMonitoring> assertingThat,
         ProcessId expectedProcessId)
     {
-        var metrics = assertingThat.InstanceToAssert.GetMetrics();
+        var metrics = assertingThat.InstanceToAssert.Samples;
+        Assert.NotEmpty(metrics);
         foreach (var metric in metrics)
         {
             // A non-empty name and a non-negative CPU percentage are guaranteed by their types.
@@ -107,22 +81,50 @@ public static class ProcessMonitoringAssertions
     }
 
     /// <summary>
-    /// Asserts that metrics show increasing timestamps (chronological order).
+    /// Asserts that the samples are in chronological order, as recorded.
     /// </summary>
     /// <returns>The asserting instance for fluent chaining.</returns>
-    public static AssertingThat<ProcessMonitor> HasChronologicalTimestamps(
-        this AssertingThat<ProcessMonitor> assertingThat)
+    public static AssertingThat<ProcessMonitoring> HasChronologicalTimestamps(
+        this AssertingThat<ProcessMonitoring> assertingThat)
     {
-        var metrics = assertingThat.InstanceToAssert.GetMetrics();
-        var ordered = metrics.OrderBy(m => m.Timestamp).ToList();
-
+        var metrics = assertingThat.InstanceToAssert.Samples;
         for (int i = 0; i < metrics.Count - 1; i++)
         {
             Assert.True(
-                ordered[i].Timestamp <= ordered[i + 1].Timestamp,
+                metrics[i].Timestamp <= metrics[i + 1].Timestamp,
                 $"Timestamps not in chronological order at index {i}");
         }
 
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that the monitor recorded twice, and that the second recording has only its own samples, all taken
+    /// after the first recording stopped.
+    /// </summary>
+    /// <returns>The asserting instance for fluent chaining.</returns>
+    public static AssertingThat<ProcessMonitoring> HasRecordedTwiceApart(
+        this AssertingThat<ProcessMonitoring> assertingThat)
+    {
+        var stops = assertingThat.InstanceToAssert.Stops;
+        Assert.Equal(2, stops.Count);
+        Assert.NotEmpty(stops[0]);
+        Assert.NotEmpty(stops[1]);
+        var endOfFirst = stops[0].Max(sample => sample.Timestamp);
+        Assert.All(stops[1], sample => Assert.True(sample.Timestamp > endOfFirst));
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that the recording was stopped twice, and both stops returned the same samples.
+    /// </summary>
+    /// <returns>The asserting instance for fluent chaining.</returns>
+    public static AssertingThat<ProcessMonitoring> HasStoppedTwiceWithTheSameSamples(
+        this AssertingThat<ProcessMonitoring> assertingThat)
+    {
+        var stops = assertingThat.InstanceToAssert.Stops;
+        Assert.Equal(2, stops.Count);
+        Assert.Same(stops[0], stops[1]);
         return assertingThat;
     }
 
@@ -142,30 +144,6 @@ public static class ProcessMonitoringAssertions
             success: _ => Assert.Fail(
                 $"Expected ProcessId.Parse({invalidProcessId}) to return Failure, but it succeeded"),
             failure: _ => { });
-
-        return assertingThat;
-    }
-
-    /// <summary>
-    /// Asserts that calling StartMonitoring twice does not throw (idempotent behavior).
-    /// </summary>
-    /// <param name="assertingThat">The asserting instance.</param>
-    /// <param name="processId">The process ID to monitor.</param>
-    /// <returns>The asserting instance for fluent chaining.</returns>
-    public static async Task<AssertingThat<ProcessMonitoring>> AllowsIdempotentStart(
-        this AssertingThat<ProcessMonitoring> assertingThat,
-        ProcessId processId)
-    {
-        var monitor = assertingThat.InstanceToAssert.Monitor;
-        var progress = new ProgressRecorder<ProcessMonitorProgress>();
-
-        // First call — normal start
-        await monitor.StartMonitoringAsync(processId, progress.Report);
-
-        // Second call — should not throw
-        var exception = await Record.ExceptionAsync(() =>
-            monitor.StartMonitoringAsync(processId, progress.Report));
-        Assert.Null(exception);
 
         return assertingThat;
     }

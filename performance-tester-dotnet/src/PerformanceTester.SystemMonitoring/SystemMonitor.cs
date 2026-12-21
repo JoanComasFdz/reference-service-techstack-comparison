@@ -1,8 +1,6 @@
-using System.Collections.Concurrent;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
-using PerformanceTester.Infrastructure.Hosting;
+using PerformanceTester.Infrastructure.Recordings;
 using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.SystemMonitoring.Platform;
@@ -17,19 +15,15 @@ namespace PerformanceTester.SystemMonitoring;
 /// service's own.
 /// </summary>
 /// <remarks>
-/// A hosted service with a deferred start: the host starts it, and it waits until
-/// <see cref="StartMonitoringAsync"/> is called. It reads <c>/proc</c> on Linux and in containers, and queries the
-/// Windows host on Windows and from WSL2, through one PowerShell process that lives as long as the monitoring. It stops
-/// when the host stops.
+/// <see cref="StartAsync"/> starts a recording; stopping it returns the samples. It reads <c>/proc</c> on Linux and in
+/// containers, and queries the Windows host on Windows and from WSL2, through one PowerShell process that lives as
+/// long as the recording.
 /// </remarks>
-public sealed class SystemMonitor : BackgroundService
+public sealed class SystemMonitor
 {
     private readonly SystemSource _source;
     private readonly SamplingInterval _samplingInterval;
     private readonly ILogger<SystemMonitor> _logger;
-    private readonly ConcurrentQueue<SystemMetrics> _metrics = new();
-    private readonly DeferredStart<Action<SystemMonitorProgress>> _start = new();
-    private readonly TaskCompletionSource<Result<Unit, string>> _firstSample = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal SystemMonitor(SystemSource source, bool isWsl2, SamplingInterval samplingInterval, ILogger<SystemMonitor> logger)
     {
@@ -48,99 +42,59 @@ public sealed class SystemMonitor : BackgroundService
     public CpuCount CpuCount { get; }
 
     /// <summary>
-    /// Starts monitoring, and waits until the first sample is collected. A second call is ignored.
+    /// Starts recording, and waits until the first sample is collected. Stop the recording to get the samples, oldest
+    /// first.
     /// </summary>
-    /// <returns>
-    /// A failure, with the reason, when monitoring stopped before collecting a sample, or the host stopped before this
-    /// call.
-    /// </returns>
+    /// <param name="reportProgress">Receives what happens while monitoring.</param>
+    /// <param name="cancellationToken">Stops waiting for the first sample, and the recording with it.</param>
+    /// <returns>The running recording; or a failure, with the reason, when monitoring stopped before a sample.</returns>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
-    public async Task<Result<Unit, string>> StartMonitoringAsync(
+    public async Task<Result<Recording<IReadOnlyList<SystemMetrics>>, string>> StartAsync(
         Action<SystemMonitorProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
-        var outcome = _start.Request(reportProgress, () => ReportRequested(reportProgress));
-        if (outcome == DeferredStartOutcome.AlreadyRequested)
-        {
-            _logger.LogWarning("StartMonitoringAsync called again, system monitoring is already active");
-            return new Result<Unit, string>.Success(Unit.Value);
-        }
-
-        if (outcome == DeferredStartOutcome.HostStopped)
-        {
-            _logger.LogError("StartMonitoringAsync called after the host stopped, the system is not monitored");
-            return new Result<Unit, string>.Failure("System monitoring was requested after the host stopped");
-        }
-
-        _logger.LogInformation("System monitoring requested, waiting for the first sample...");
-        var started = await _firstSample.Task.WaitAsync(cancellationToken);
-        _logger.LogInformation("First system sample collected");
+        var requested = new SystemMonitorProgress.MonitoringRequested();
+        reportProgress(requested);
+        var source = _source.Describe();
+        _logger.LogInformation("System monitoring requested, waiting for the first sample... Source: {Source}", source);
+        var started = await Recording<IReadOnlyList<SystemMetrics>>.StartAsync(
+            "System monitoring",
+            (signal, stopping) => MonitorAsync(reportProgress, signal, stopping),
+            cancellationToken);
+        started.Tap(_ => _logger.LogInformation("First system sample collected"));
         return started;
     }
 
-    private static void ReportRequested(Action<SystemMonitorProgress> reportProgress)
+    private async Task<IReadOnlyList<SystemMetrics>> MonitorAsync(
+        Action<SystemMonitorProgress> reportProgress,
+        Action<Result<Unit, string>> signalFirstSample,
+        CancellationToken stopping)
     {
-        var requested = new SystemMonitorProgress.MonitoringRequested();
-        reportProgress(requested);
-    }
-
-    /// <summary>The samples collected so far, oldest first. Read them after the host has stopped.</summary>
-    public IReadOnlyCollection<SystemMetrics> GetMetrics() => _metrics.ToArray();
-
-    /// <inheritdoc/>
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        var source = _source.Describe();
-        _logger.LogInformation("SystemMonitor started, waiting for StartMonitoringAsync()... Source: {Source}", source);
-        var request = await _start.WaitAsync(stoppingToken);
-        await request.Match(
-            some => MonitorAsync(some.Value, stoppingToken),
-            none => LogStoppedBeforeRequest());
-    }
-
-    private Task LogStoppedBeforeRequest()
-    {
-        _logger.LogInformation("SystemMonitor stopped before StartMonitoringAsync() was called");
-        return Task.CompletedTask;
-    }
-
-    private async Task MonitorAsync(Action<SystemMonitorProgress> reportProgress, CancellationToken stoppingToken)
-    {
-        try
+        _logger.LogInformation(
+            "SystemMonitor sampling every {Interval} ms, CPU cores: {CpuCount}",
+            _samplingInterval.Value.TotalMilliseconds,
+            CpuCount);
+        var samples = new List<SystemMetrics>();
+        using (var timer = new PeriodicTimer(_samplingInterval.Value))
         {
-            _logger.LogInformation(
-                "SystemMonitor sampling every {Interval} ms, CPU cores: {CpuCount}",
-                _samplingInterval.Value.TotalMilliseconds,
-                CpuCount);
-            using var timer = new PeriodicTimer(_samplingInterval.Value);
             await using var powerShell = new PowerShellSession(WindowsQueries.SampleScript, _logger);
             var starting = new SamplerState.Starting();
             SamplerStep step = new SamplerStep.KeepSampling(starting, []);
             while (step is SamplerStep.KeepSampling keepSampling)
             {
-                var observation = await ObserveAsync(keepSampling.State, timer, powerShell, stoppingToken);
+                var observation = await ObserveAsync(keepSampling.State, timer, powerShell, stopping);
                 step = Sampler.Decide(keepSampling.State, observation);
                 var actions = step.Match(keep => keep.Actions, stop => stop.Actions);
-                CarryOut(actions, reportProgress);
+                CarryOut(actions, reportProgress, signalFirstSample, samples);
             }
         }
-        catch (Exception ex)
-        {
-            // Unexpected: fail the caller waiting in StartMonitoringAsync instead of leaving it waiting.
-            _logger.LogError(ex, "SystemMonitor failed");
-            _firstSample.TrySetException(ex);
-            throw;
-        }
-        finally
-        {
-            var stoppedEarly = new Result<Unit, string>.Failure("System monitoring stopped before collecting a sample");
-            _firstSample.TrySetResult(stoppedEarly);
-            // A count of stored samples is never negative.
-            var count = SampleCount.Parse(_metrics.Count).OrThrow();
-            _logger.LogInformation("SystemMonitor completed: {Count} samples collected", count);
-            var stopped = new SystemMonitorProgress.MonitoringStopped(count);
-            reportProgress(stopped);
-        }
+
+        // A count of stored samples is never negative.
+        var count = SampleCount.Parse(samples.Count).OrThrow();
+        _logger.LogInformation("SystemMonitor completed: {Count} samples collected", count);
+        var stopped = new SystemMonitorProgress.MonitoringStopped(count);
+        reportProgress(stopped);
+        return samples;
     }
 
     /// <summary>
@@ -150,16 +104,16 @@ public sealed class SystemMonitor : BackgroundService
         SamplerState state,
         PeriodicTimer timer,
         PowerShellSession powerShell,
-        CancellationToken stoppingToken) =>
+        CancellationToken stopping) =>
         state.Match(
-            starting => ReadAsync(powerShell, stoppingToken),
-            sampling => ReadAfterTickAsync(timer, powerShell, stoppingToken));
+            starting => ReadAsync(powerShell, stopping),
+            sampling => ReadAfterTickAsync(timer, powerShell, stopping));
 
-    private async Task<Observation> ReadAfterTickAsync(PeriodicTimer timer, PowerShellSession powerShell, CancellationToken stoppingToken)
+    private async Task<Observation> ReadAfterTickAsync(PeriodicTimer timer, PowerShellSession powerShell, CancellationToken stopping)
     {
-        var ticked = await timer.WaitForNextTickAsync(stoppingToken).AsTask().AwaitAsOptionAsync();
+        var ticked = await timer.WaitForNextTickAsync(stopping).AsTask().AwaitAsOptionAsync();
         return ticked.ValueOr(false)
-            ? await ReadAsync(powerShell, stoppingToken)
+            ? await ReadAsync(powerShell, stopping)
             : new Observation.Cancelled();
     }
 
@@ -228,29 +182,33 @@ public sealed class SystemMonitor : BackgroundService
 
     private static Observation Unreadable(string reason) => new Observation.Unreadable(reason);
 
-    private void CarryOut(IReadOnlyList<SamplerAction> actions, Action<SystemMonitorProgress> reportProgress)
+    private void CarryOut(
+        IReadOnlyList<SamplerAction> actions,
+        Action<SystemMonitorProgress> reportProgress,
+        Action<Result<Unit, string>> signalFirstSample,
+        List<SystemMetrics> samples)
     {
         foreach (var action in actions)
         {
             action.Match(
-                recordSample => _metrics.Enqueue(recordSample.Metrics),
+                recordSample => samples.Add(recordSample.Metrics),
                 report => reportProgress(report.Progress),
-                signalFirstSample => Signal(),
-                failFirstSample => Fail(failFirstSample.Reason),
+                signal => Signal(signalFirstSample),
+                failFirstSample => Fail(signalFirstSample, failFirstSample.Reason),
                 logReadFailed => LogReadFailed(logReadFailed.Reason));
         }
     }
 
-    private void Signal()
+    private static void Signal(Action<Result<Unit, string>> signalFirstSample)
     {
         var started = new Result<Unit, string>.Success(Unit.Value);
-        _firstSample.TrySetResult(started);
+        signalFirstSample(started);
     }
 
-    private void Fail(string reason)
+    private static void Fail(Action<Result<Unit, string>> signalFirstSample, string reason)
     {
         var failed = new Result<Unit, string>.Failure(reason);
-        _firstSample.TrySetResult(failed);
+        signalFirstSample(failed);
     }
 
     private void LogReadFailed(string reason)

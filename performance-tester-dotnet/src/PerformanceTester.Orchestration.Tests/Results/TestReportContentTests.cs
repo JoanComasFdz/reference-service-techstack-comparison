@@ -99,7 +99,8 @@ public sealed class TestReportContentTests
         var writeApi = new ApiTestOutput(writeApiResult, writeApiTestStart, writeApiTestEnd);
         var storedWrites = RowCount.Parse(4499).OrThrow();
         var writeApiTest = new WriteApiTestOutput(writeApi, storedWrites);
-        return new RunResult(Guid.Empty, Start, processId, warmup, eventTest, apiTest, writeApiTest);
+        var samples = new MonitorSamples([], [], []);
+        return new RunResult(Guid.Empty, Start, processId, warmup, eventTest, apiTest, writeApiTest, samples);
     }
 
     private static TestReport Build(RunResult run, IReadOnlyCollection<ProcessMetrics> processMetrics, IReadOnlyCollection<DockerMetrics> rabbitMqMetrics)

@@ -14,10 +14,10 @@ internal partial record SamplerAction
     /// <summary>Send <paramref name="Progress"/> to the caller's progress callback.</summary>
     partial record Report(SystemMonitorProgress Progress);
 
-    /// <summary>Release the caller waiting in <see cref="SystemMonitor.StartMonitoringAsync"/>: monitoring works.</summary>
+    /// <summary>Release the caller waiting in <see cref="SystemMonitor.StartAsync"/>: monitoring works.</summary>
     partial record SignalFirstSample;
 
-    /// <summary>Fail the caller waiting in <see cref="SystemMonitor.StartMonitoringAsync"/>, if it still waits, with <paramref name="Reason"/>.</summary>
+    /// <summary>Fail the caller waiting in <see cref="SystemMonitor.StartAsync"/>, if it still waits, with <paramref name="Reason"/>.</summary>
     partial record FailFirstSample(string Reason);
 
     /// <summary>Log that monitoring stopped because the system couldn't be read.</summary>

@@ -12,8 +12,8 @@ namespace PerformanceTester.DockerMonitoring;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers <see cref="DockerMonitor"/> as a singleton and as a hosted service, monitoring the RabbitMQ and
-    /// PostgreSQL containers. It starts with the host and waits for <see cref="DockerMonitor.StartMonitoringAsync"/>.
+    /// Registers <see cref="DockerMonitor"/> as a singleton, monitoring the RabbitMQ and PostgreSQL containers. Each
+    /// <see cref="DockerMonitor.StartAsync"/> starts a recording of both.
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <param name="rabbitMqContainerName">RabbitMQ container to monitor.</param>
@@ -34,7 +34,6 @@ public static class ServiceCollectionExtensions
             IReadOnlyList<ContainerMonitor> containers = [rabbitMq, postgres];
             return new DockerMonitor(containers, logger);
         });
-        services.AddHostedService(sp => sp.GetRequiredService<DockerMonitor>());
 
         return services;
     }

@@ -16,6 +16,6 @@ internal partial record StreamRead
     /// <summary>The stream failed or ended; it is already closed.</summary>
     partial record Dropped(Option<Exception> Error);
 
-    /// <summary>The host is stopping; the stream is already closed.</summary>
+    /// <summary>The recording is stopping; the stream is already closed.</summary>
     partial record Cancelled;
 }

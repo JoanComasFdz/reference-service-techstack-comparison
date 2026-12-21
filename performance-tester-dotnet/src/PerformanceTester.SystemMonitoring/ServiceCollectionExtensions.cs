@@ -23,9 +23,8 @@ public static class ServiceCollectionExtensions
         services.AddSystemMonitoring(SamplingInterval.Default);
 
     /// <summary>
-    /// Registers <see cref="SystemMonitor"/> as a singleton and as a hosted service, and the
-    /// <see cref="IMachineDetector"/> for this platform as a singleton. The monitor starts with the host and waits for
-    /// <see cref="SystemMonitor.StartMonitoringAsync"/>.
+    /// Registers <see cref="SystemMonitor"/> and the <see cref="IMachineDetector"/> for this platform as singletons.
+    /// Each <see cref="SystemMonitor.StartAsync"/> starts a recording.
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <param name="samplingInterval">Time between samples.</param>
@@ -52,7 +51,6 @@ public static class ServiceCollectionExtensions
             var logger = sp.GetRequiredService<ILogger<SystemMonitor>>();
             return new SystemMonitor(platform.Source, platform.IsWsl2, samplingInterval, logger);
         });
-        services.AddHostedService(sp => sp.GetRequiredService<SystemMonitor>());
         if (OperatingSystem.IsWindows())
         {
             services.AddSingleton<IMachineDetector, WindowsMachineDetector>();

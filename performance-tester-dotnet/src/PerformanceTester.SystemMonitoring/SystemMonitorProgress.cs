@@ -6,7 +6,7 @@ namespace PerformanceTester.SystemMonitoring;
 
 /// <summary>
 /// What happens while <see cref="SystemMonitor"/> monitors the system, reported to the progress callback passed to
-/// <see cref="SystemMonitor.StartMonitoringAsync"/>.
+/// <see cref="SystemMonitor.StartAsync"/>.
 /// </summary>
 [Union]
 public partial record SystemMonitorProgress

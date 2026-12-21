@@ -268,7 +268,7 @@
   <rect class="box-pure" x="420" y="276" width="180" height="56" rx="6"></rect>
   <text x="510" y="299" text-anchor="middle">TestReportContent</text>
   <text x="510" y="317" text-anchor="middle" class="small">.Build</text>
-  <text x="410" y="372" text-anchor="middle" class="small">Teardown: disconnect, stop the host (in a finally)</text>
+  <text x="410" y="372" text-anchor="middle" class="small">Recordings: EventTest → WriteApiTest; Teardown: disconnect (finally)</text>
   <text x="410" y="390" text-anchor="middle" class="small">Reporting: collect samples, write JSON and chart</text>
 
   <g id="slices">
@@ -277,7 +277,7 @@
     <rect class="box-os" x="680" y="114" width="310" height="40" rx="6"></rect><text x="835" y="139" text-anchor="middle">Process, System, Docker monitors</text>
     <rect class="box-os" x="680" y="164" width="310" height="40" rx="6"></rect><text x="835" y="189" text-anchor="middle">ApiLoadTester (k6)</text>
     <rect class="box-os" x="680" y="214" width="310" height="40" rx="6"></rect><text x="835" y="239" text-anchor="middle">Reporting: system info, JSON, chart</text>
-    <rect class="box-os" x="680" y="264" width="310" height="40" rx="6"></rect><text x="835" y="289" text-anchor="middle">IHost: starts and stops the monitors</text>
+    <rect class="box-os" x="680" y="264" width="310" height="40" rx="6"></rect><text x="835" y="289" text-anchor="middle">IHost: starts and stops the event consumer</text>
   </g>
 
   <path id="p-call" class="edge" d="M160,90 L198,90" marker-end="url(#arrow)"></path>
@@ -312,7 +312,9 @@
   The run only moves forward, so it is a <code>Result</code> railway, written as one LINQ query: each phase hands its
   output to the next (Setup's process ID to the event test, every phase's times to the report). The first failure ends
   the run with a <code>TestRunError</code> naming the phase. Teardown runs in a <code>finally</code>: once, whatever
-  ended the measured phases, and not cancellable, so the monitors always stop and the publisher always disconnects.
+  ended the measured phases, and not cancellable, so the publisher and the consumer always disconnect. The monitors'
+  recordings live in <code>MonitorRecordings</code> from the event test to the end of the write API test, and an
+  <code>await using</code> stops them however those phases end.
   Reporting runs only after a measured run. The event test and the write test each end by counting the rows the service
   stored (Setup's <code>RowCounter</code>): both start from an emptied database, so the count should be one row per event
   and one per successful write. It goes in the report, and a count that doesn't match is a warning, not a failure:
@@ -443,7 +445,8 @@
   <tr><td><code>Orchestrator.cs</code></td><td><span class="pill shell">shell</span></td><td>The run: the railway, <code>PhaseAsync</code>, one private method per phase, Teardown in a <code>finally</code>.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddOrchestration</code>: every slice, and <code>Orchestrator</code>.</td></tr>
   <tr><td><code>TestConfiguration.cs</code>, <code>TestRunProgress.cs</code>, <code>TestRunError.cs</code>, <code>TestPhase.cs</code>, <code>WarmupMode.cs</code></td><td><span class="pill data">data</span></td><td>The settings; the progress union; the failure; the phases; whether the warmup stops once steady or runs to its limits.</td></tr>
-  <tr><td><code>Run/RunResult.cs</code>, <code>WarmupOutput.cs</code>, <code>WarmupAmount.cs</code>, <code>EventTestOutput.cs</code>, <code>ApiTestOutput.cs</code>, <code>WriteApiTestOutput.cs</code></td><td><span class="pill data">data</span></td><td>What the warmup and the measured phases produced, with their times and the rows the service stored.</td></tr>
+  <tr><td><code>Run/RunResult.cs</code>, <code>WarmupOutput.cs</code>, <code>WarmupAmount.cs</code>, <code>EventTestOutput.cs</code>, <code>ApiTestOutput.cs</code>, <code>WriteApiTestOutput.cs</code>, <code>RecordedPhases.cs</code>, <code>MonitorSamples.cs</code></td><td><span class="pill data">data</span></td><td>What the warmup and the measured phases produced, with their times, the rows the service stored and what the monitors recorded.</td></tr>
+  <tr><td><code>Run/MonitorRecordings.cs</code></td><td><span class="pill shell">shell</span></td><td>The run's monitor recordings while they run: the event test adds them, <code>StopAsync</code> stops them together after the write API test and returns their <code>MonitorSamples</code>, and disposing it stops them when the run ends some other way.</td></tr>
   <tr><td><code>Warmup/WarmupBatcher.cs</code>, <code>SteadyRate.cs</code></td><td><span class="pill pure">pure</span></td><td>Batch by batch, whether a part of the warmup stops; <code>SteadyRate</code> is the stop rule. The Orchestrator's <code>InBatchesAsync</code> runs and times the batches.</td></tr>
   <tr><td><code>Warmup/WarmupPlan.cs</code>, <code>BatchState.cs</code>, <code>BatchStep.cs</code></td><td><span class="pill data">data</span></td><td>A part's limit, batch size and mode; how far it has got; the batcher's decision.</td></tr>
   <tr><td><code>Progress/RunProgress.cs</code></td><td><span class="pill pure">pure</span></td><td>The slices' progress into the run's, throttled.</td></tr>
@@ -473,7 +476,7 @@
     EventTest: "Starting event test with 10000 events",
     ApiTest: "Starting API test for 30s",
     WriteApiTest: "Starting write API test for 30s",
-    Teardown: "Disconnecting publisher and stopping monitors",
+    Teardown: "Disconnecting publisher and event consumer",
     Reporting: "Starting metrics collection and report generation",
   };
   const DONE = {
@@ -592,7 +595,7 @@
     Setup: {
       steps: [
         "<code>ServiceDiscovery.FindProcessIdAsync</code>: the process listening on the service's port, waiting up to 30&nbsp;s.",
-        "<code>IHost.StartAsync</code>: the monitors' hosted services start and wait to be asked, and the event consumer connects to RabbitMQ (if it can't, Setup fails).",
+        "<code>IHost.StartAsync</code>: the event consumer, the one hosted service, connects to RabbitMQ (if it can't, Setup fails).",
         "<code>DockerMonitor.WarmupAsync</code>: the first Docker API call is slow, so it is made now, not while measuring.",
         "<code>DatabaseCleaner.ClearAsync</code>: empty the service's tables.",
         "<code>QueueCleaner.ClearAllAsync</code>, then 500&nbsp;ms for the consumers to recover.",
@@ -612,7 +615,7 @@
     EventTest: {
       steps: [
         "<code>EventConsumer.ClearSamples</code>: drop the warmup's throughput samples.",
-        "<code>ProcessMonitor.StartMonitoringAsync</code> for the service's process, then <code>SystemMonitor</code>, then <code>DockerMonitor</code>. Each returns once it has its first sample, or a failure that fails the phase when it stopped without one.",
+        "<code>ProcessMonitor.StartAsync</code> for the service's process, then <code>SystemMonitor.StartAsync</code>, then <code>DockerMonitor.StartAsync</code>. Each returns its recording once it has its first sample (kept in <code>MonitorRecordings</code>), or a failure that fails the phase when it stopped without one.",
         "Start tracking and publishing at the same time: the service consumes while the events arrive.",
         "Wait for both (<code>PublishWhileTracking</code>). A failed publish stops the tracking at once and is the phase's failure; otherwise the consumer's (an inactivity timeout, with how many arrived).",
       ],
@@ -631,23 +634,23 @@
         "<code>ApiLoadTester.RunAsync</code> with a <code>LoadRequest.Write</code>: k6 posts a new <code>instrument.status.changed</code> event to <code>/instrument-status</code> in a loop, for the same duration and workers, and expects <code>201</code> with the new id.",
         "Its result goes into the report apart from the read test (<code>Phase4WriteApi</code>); an abort is handled as in ApiTest.",
       ],
-      note: "The write API test's end is the end of the measured run.",
+      note: "The write API test's end is the end of the measured run: right after it, <code>MonitorRecordings.StopAsync</code> stops the three recordings and their samples go into the run's result.",
     },
     Teardown: {
       steps: [
         "<code>EventPublisher.DisconnectAsync</code>.",
-        "<code>IHost.StopAsync</code>: every monitor stops, taking its final samples, so the series end together. A stopped host doesn't start again, so an Orchestrator runs once: a second run throws.",
+        "<code>IHost.StopAsync</code>: the event consumer disconnects. The monitors stopped already, at the end of the write API test. A stopped host doesn't start again, so an Orchestrator runs once: a second run throws.",
       ],
       note: "Runs in a finally, once, with no token: after a failure or Ctrl+C too, so nothing keeps running. Reported as a phase only after a measured run.",
     },
     Reporting: {
       steps: [
-        "Collect the samples: throughput, process, system, RabbitMQ and PostgreSQL containers.",
+        "Collect the samples: throughput from the consumer; process, system, RabbitMQ and PostgreSQL containers from the run's <code>MonitorSamples</code>.",
         "<code>IMachineDetector.GetMachineAsync</code> (SystemMonitoring): the machine, which <code>TestReportContent.Build</code> copies into the report's <code>SystemInfo</code>. It always returns a description; a part it can't detect is unknown.",
         "<code>TestReportContent.Build</code> (pure): the report.",
         "<code>ReportGenerator.GenerateReportAsync</code> (the JSON files) and <code>ChartGenerator.GenerateChartAsync</code> (the PNG). A file that can't be written fails the phase.",
       ],
-      note: "Only after a measured run: the samples are complete because Teardown has stopped the monitors.",
+      note: "Only after a measured run: the monitors' samples are complete because their recordings stopped after the write API test.",
     },
   };
   function showPhase(phase) {

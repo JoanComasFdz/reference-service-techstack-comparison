@@ -157,8 +157,8 @@
 <!-- ============================================================ -->
 <h2>1. The big picture</h2>
 <p>
-  <code>DockerMonitor</code> is the hosted service consumers use. It runs one <code>ContainerMonitor</code> per
-  container, side by side; each is the shell of its own loop. Every decision is a pure static function the shells
+  <code>DockerMonitor</code> is the public class consumers use: <code>StartAsync</code> starts a recording
+  (Infrastructure's <code>Recording&lt;T&gt;</code>) that runs one <code>ContainerMonitor</code> per container, side by side; each is the shell of its own loop. Every decision is a pure static function the shells
   call with values: what to do after each observation (<code>ConnectionDecider</code>), how long to wait and when to
   give up (<code>ReconnectPolicy</code>), and how a Docker push becomes a sample (<code>DockerStats</code>).
   <code>DockerStatsClient</code> is the only class that talks to Docker.
@@ -175,21 +175,21 @@
   <rect class="box-shell" x="10" y="20" width="170" height="80" rx="8"></rect>
   <text x="95" y="45" text-anchor="middle">Orchestration</text>
   <text x="95" y="66" text-anchor="middle" class="small">WarmupAsync,</text>
-  <text x="95" y="80" text-anchor="middle" class="small">StartMonitoringAsync,</text>
-  <text x="95" y="94" text-anchor="middle" class="small">GetMetrics(name)</text>
+  <text x="95" y="80" text-anchor="middle" class="small">StartAsync,</text>
+  <text x="95" y="94" text-anchor="middle" class="small">recording.StopAsync()</text>
 
   <rect class="box-shell" x="240" y="10" width="500" height="310" rx="10"></rect>
-  <text x="490" y="34" text-anchor="middle" style="font-weight:700">DockerMonitor (BackgroundService)</text>
-  <text x="490" y="52" text-anchor="middle" class="small">private state: the request (the progress callback)</text>
+  <text x="490" y="34" text-anchor="middle" style="font-weight:700">DockerMonitor and its Recording</text>
+  <text x="490" y="52" text-anchor="middle" class="small">one loop per container, for as long as the recording runs</text>
 
   <rect class="box-shell" x="260" y="66" width="225" height="70" rx="8"></rect>
   <text x="372" y="88" text-anchor="middle">ContainerMonitor</text>
   <text x="372" y="106" text-anchor="middle" class="small">rabbitmq: first-sample signal,</text>
-  <text x="372" y="120" text-anchor="middle" class="small">queue of samples</text>
+  <text x="372" y="120" text-anchor="middle" class="small">its own list of samples</text>
   <rect class="box-shell" x="495" y="66" width="225" height="70" rx="8"></rect>
   <text x="607" y="88" text-anchor="middle">ContainerMonitor</text>
   <text x="607" y="106" text-anchor="middle" class="small">postgres: first-sample signal,</text>
-  <text x="607" y="120" text-anchor="middle" class="small">queue of samples</text>
+  <text x="607" y="120" text-anchor="middle" class="small">its own list of samples</text>
 
   <text x="370" y="168" text-anchor="middle" class="small">decide</text>
   <rect class="box-pure" x="260" y="176" width="220" height="48" rx="6"></rect>
@@ -231,27 +231,26 @@
 <!-- ============================================================ -->
 <h2>2. Lifecycle</h2>
 <p>
-  The host starts <code>DockerMonitor</code> at the beginning of the run, but monitoring only starts when Orchestration
-  calls <code>StartMonitoringAsync</code>, right before publishing events. Before that, Orchestration may call
+  Nothing is monitored until Orchestration calls <code>StartAsync</code> at the start of the event test, right
+  before publishing events, and the recording stops when Orchestration calls <code>StopAsync()</code> after the write
+  API test. Before that, Orchestration may call
   <code>WarmupAsync</code>: the first Docker API call takes 2–3&nbsp;s, and doing it early keeps it out of the measurement.
 </p>
 <ol>
-  <li><strong>Waiting.</strong> <code>ExecuteAsync</code> waits for the request. If the host stops first, nothing is monitored and nothing is reported.</li>
-  <li><strong>Requested.</strong> <code>StartMonitoringAsync</code> reports <code>MonitoringRequested</code> for each container, hands the progress callback to <code>ExecuteAsync</code>, and waits until every container has its first sample. A second call is ignored with a warning.</li>
-  <li><strong>Monitoring.</strong> Each <code>ContainerMonitor</code> runs its loop (sections 3 and 4) until the host stops or it gives up. A container that fails does not stop the other one.</li>
-  <li><strong>Read.</strong> After the host stops, <code>GetMetrics(name)</code> returns the samples of one container, oldest first.</li>
+  <li><strong>Started.</strong> <code>StartAsync</code> reports <code>MonitoringRequested</code> for each container, starts the recording's loops, and waits until every container has its first sample. Each call starts a new recording.</li>
+  <li><strong>Monitoring.</strong> Each <code>ContainerMonitor</code> runs its loop (sections 3 and 4) until the recording stops or it gives up. A container that fails does not stop the other one.</li>
+  <li><strong>Stopped.</strong> <code>StopAsync()</code> cancels the loops and returns every container's samples, each oldest first; <code>DockerMetrics.ContainerName</code> tells them apart.</li>
 </ol>
 <div class="note">
   <strong>The caller never waits forever.</strong> The first-sample signal is released by the first sample. If a
-  monitor stops without one (container not found, gave up, host stopped), it is released with a failure when that
-  monitor ends, and <code>StartMonitoringAsync</code> returns a failure naming every such container.
-  An unexpected exception fails the waiting caller with that exception, then propagates.
+  monitor stops without one (container not found, gave up, recording stopped), it is released with a failure when that
+  monitor ends, and <code>StartAsync</code> stops the recording and returns a failure naming every such container.
+  An unexpected exception ends the recording, and <code>StartAsync</code> or <code>StopAsync</code> throws it.
 </div>
 <div class="note">
-  <strong>Cancellation is a value.</strong> When the host stops, .NET cancels by throwing
-  <code>OperationCanceledException</code>. Each wait in the shell (for the request, for a Docker lookup, for the
-  backoff, for the next push) absorbs that once, where it calls the framework, and returns a value instead:
-  <code>None</code> for the request, a <code>Cancelled</code> case for everything else. The decider turns any
+  <strong>Cancellation is a value.</strong> Stopping the recording cancels its token, and .NET cancels by throwing
+  <code>OperationCanceledException</code>. Each wait in the shell (for a Docker lookup, for the backoff, for the next
+  push) absorbs that once, where it calls the framework, and returns a <code>Cancelled</code> case instead. The decider turns any
   <code>Cancelled</code> into <code>MonitoringCompleted</code>.
 </div>
 
@@ -363,7 +362,7 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
     <button id="sim-drop">Drop the stream</button>
     <button id="sim-restart">Restart the container</button>
     <button id="sim-down">Docker goes down</button>
-    <button id="sim-cancel">Stop the host</button>
+    <button id="sim-cancel">Stop the recording</button>
     <button id="sim-reset">Reset</button>
   </div>
   <div class="world" id="sim-world"></div>
@@ -386,7 +385,7 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
       <div class="log" id="sim-log"></div>
     </div>
   </div>
-  <h3>Collected samples <span class="hint">(what <code>GetMetrics(name)</code> returns)</span></h3>
+  <h3>Collected samples <span class="hint">(what <code>StopAsync()</code> returns, for one container)</span></h3>
   <div class="queue" id="sim-queue"></div>
   <p class="hint">Backoffs are shown in real seconds but played ten times faster.</p>
 </div>
@@ -442,20 +441,20 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
 <!-- ============================================================ -->
 <h2>7. Progress events</h2>
 <p>
-  The caller of <code>StartMonitoringAsync</code> passes an <code>Action&lt;DockerMonitorProgress&gt;</code>.
+  The caller of <code>StartAsync</code> passes an <code>Action&lt;DockerMonitorProgress&gt;</code>.
   <code>DockerMonitorProgress</code> is a Dunet union; every case carries the container name, so the two monitors'
   events can be told apart:
 </p>
 <div class="panel">
 <table>
   <tr><th>Case</th><th>Data</th><th>When</th></tr>
-  <tr><td><code>MonitoringRequested</code></td><td>ContainerName</td><td>When StartMonitoringAsync accepts the request, once per container.</td></tr>
+  <tr><td><code>MonitoringRequested</code></td><td>ContainerName</td><td>When StartAsync is called, once per container.</td></tr>
   <tr><td><code>Connecting</code></td><td>ContainerName, Attempt</td><td>Before each attempt to open the stream (attempt 0 is the first).</td></tr>
   <tr><td><code>Connected</code></td><td>ContainerName</td><td>The stream is open and delivered its first push.</td></tr>
   <tr><td><code>SampleCollected</code></td><td>ContainerName, SampleCount</td><td>For every sample.</td></tr>
   <tr><td><code>Disconnected</code></td><td>ContainerName, Failures, RetryIn</td><td>The stream dropped; the monitor retries after RetryIn.</td></tr>
   <tr><td><code>Failed</code></td><td>ContainerName, Reason</td><td>The container wasn't found at the start, or the monitor gave up. Last event for that container.</td></tr>
-  <tr><td><code>MonitoringCompleted</code></td><td>ContainerName, SampleCount</td><td>The host stopped. Last event for that container.</td></tr>
+  <tr><td><code>MonitoringCompleted</code></td><td>ContainerName, SampleCount</td><td>The recording stopped. Last event for that container.</td></tr>
 </table>
 </div>
 
@@ -465,7 +464,7 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>DockerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The hosted service: waits for the request, runs every container's monitor, returns the samples.</td></tr>
+  <tr><td><code>DockerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The public slice class: <code>StartAsync</code> starts a recording that runs every container's monitor, and returns their samples when stopped.</td></tr>
   <tr><td><code>Monitoring/ContainerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>One container: the loop (gather, call <code>ConnectionDecider.Decide</code>, carry out the actions), the first-sample signal, the samples.</td></tr>
   <tr><td><code>Monitoring/ConnectionDecider.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>, one overload per state: the whole decision table of section 3.</td></tr>
   <tr><td><code>Monitoring/ReconnectPolicy.cs</code></td><td><span class="pill pure">pure</span></td><td>Initial and maximum backoff, maximum attempts, <code>CanRetry</code>, <code>NextBackoff</code>.</td></tr>
@@ -478,7 +477,7 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>ContainerId</code>, <code>RabbitMqContainerName</code>, <code>PostgresContainerName</code>, <code>AttemptCount</code>. The sample count, CPU percentage and memory come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
   <tr><td><code>DockerMonitorProgress.cs</code></td><td><span class="pill data">data</span></td><td>Union of the progress events in section 7.</td></tr>
   <tr><td><code>DockerMetrics.cs</code></td><td><span class="pill data">data</span></td><td>Record: one sample, as consumers receive it.</td></tr>
-  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddDockerMonitoring(rabbitMq, postgres)</code>: registers the client, the monitor as a singleton and as a hosted service.</td></tr>
+  <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddDockerMonitoring(rabbitMq, postgres)</code>: registers the client and the monitor as singletons.</td></tr>
 </table>
 </div>
 <p class="hint">The pure functions have unit tests in <code>PerformanceTester.DockerMonitoring.Tests</code>; the shell is covered by
@@ -765,7 +764,7 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
     write("bad", world.dockerUp ? "world   Docker is back" : "world   Docker goes down");
     renderWorld();
   });
-  $("sim-cancel").addEventListener("click", () => { world.cancelled = true; write("bad", "world   the host is stopping"); renderWorld(); });
+  $("sim-cancel").addEventListener("click", () => { world.cancelled = true; write("bad", "world   the recording is stopping"); renderWorld(); });
   $("sim-reset").addEventListener("click", reset);
   reset();
 
