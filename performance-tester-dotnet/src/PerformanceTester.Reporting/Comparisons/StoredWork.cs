@@ -7,8 +7,9 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// <item><description>after the event test, the rows equal the events: fewer, and it answered events it didn't store
 /// (or published before it committed); more, and something else wrote;</description></item>
 /// <item><description>after the write API test, every successful write is a row, and no request made more than one: the
-/// rows lie between the successful writes and all the requests (a request that failed or timed out may have stored its
-/// row).</description></item>
+/// rows lie between the successful writes and all the requests, plus one per API worker (a request that failed or timed
+/// out may have stored its row, and so may the request each worker had in flight when k6 stopped, which k6 doesn't
+/// count).</description></item>
 /// </list>
 /// A report written before the rows were counted has nothing to check.
 /// </summary>
@@ -40,7 +41,8 @@ internal static class StoredWork
             yield break;
         }
 
-        if (stored < write.SuccessCount || stored > write.TotalRequests)
+        var mostRows = write.TotalRequests + report.Configuration.ApiConcurrentWorkers;
+        if (stored < write.SuccessCount || stored > mostRows)
         {
             var storedText = Formatting.Count(stored);
             var successful = Formatting.Count(write.SuccessCount);

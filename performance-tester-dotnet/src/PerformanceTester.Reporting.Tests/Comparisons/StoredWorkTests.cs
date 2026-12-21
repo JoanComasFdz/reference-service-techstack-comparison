@@ -33,9 +33,11 @@ public sealed class StoredWorkTests
     [InlineData(600)]
     [InlineData(605)]
     [InlineData(610)]
-    public void Mismatches_WhenTheWriteRowsLieBetweenTheSuccessfulWritesAndTheRequests_ShouldBeNone(int stored)
+    [InlineData(611)]
+    public void Mismatches_WhenTheWriteRowsLieBetweenTheSuccessfulWritesAndTheRequestsPlusOnePerWorker_ShouldBeNone(int stored)
     {
-        // 610 requests, 600 of them successful: a failed request may have stored its row.
+        // 610 requests, 600 of them successful, 1 worker: a failed request may have stored its row, and so may the one
+        // the worker had in flight when k6 stopped.
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var written = Runs.WithWriteTest(go, requests: 610, rate: 300);
         var withErrors = WithWriteErrors(written, failed: 10);
@@ -47,8 +49,8 @@ public sealed class StoredWorkTests
 
     [Theory]
     [InlineData(599)]
-    [InlineData(611)]
-    public void Mismatches_WhenTheWriteRowsAreFewerThanTheSuccessfulWritesOrMoreThanTheRequests_ShouldSaySo(int stored)
+    [InlineData(612)]
+    public void Mismatches_WhenTheWriteRowsAreFewerThanTheSuccessfulWritesOrMoreThanTheRequestsPlusOnePerWorker_ShouldSaySo(int stored)
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var written = Runs.WithWriteTest(go, requests: 610, rate: 300);
