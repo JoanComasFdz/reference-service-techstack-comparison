@@ -128,7 +128,10 @@ internal static class Runs
         return report with { Results = results };
     }
 
-    /// <summary><paramref name="report"/> with event rates <paramref name="rates"/>, one sample a second.</summary>
+    /// <summary>
+    /// <paramref name="report"/> with event rates <paramref name="rates"/>, one sample a second, and their mean as the
+    /// throughput its event test measured.
+    /// </summary>
     public static TestReport WithEventRates(TestReport report, params double[] rates)
     {
         IReadOnlyList<ThroughputMetricSample> samples =
@@ -141,7 +144,10 @@ internal static class Runs
                 CumulativeCount = (int)rate * (index + 1),
             }),
         ];
-        return report with { EventsThroughputSamples = samples };
+        var average = rates.Average();
+        var consume = report.Results.Phase2Consume with { ThroughputEventsPerSec = average };
+        var results = report.Results with { Phase2Consume = consume };
+        return report with { EventsThroughputSamples = samples, Results = results };
     }
 
     /// <summary><paramref name="report"/> with its read API test aborted for <paramref name="reason"/>.</summary>

@@ -53,7 +53,7 @@ public sealed class ReportFilesTests
         Assert.Equal(41.235, root.GetProperty("total_runtime_seconds").GetDouble());
         Assert.Equal(5.123, root.GetProperty("phase_timestamps").GetProperty("phase1_start").GetDouble());
         Assert.Equal(42.68, root.GetProperty("results").GetProperty("phase1_publish").GetProperty("throughput_events_per_sec").GetDouble());
-        Assert.Equal(100, api.GetProperty("throughput_calls_per_sec").GetDouble());
+        Assert.Equal(120, api.GetProperty("throughput_calls_per_sec").GetDouble());
         Assert.Equal(100, api.GetProperty("success_percentage").GetDouble());
         Assert.Equal(0.816, api.GetProperty("avg_response_time_ms").GetDouble());
         Assert.Equal(7, eventSample.GetProperty("elapsed_seconds").GetDouble());

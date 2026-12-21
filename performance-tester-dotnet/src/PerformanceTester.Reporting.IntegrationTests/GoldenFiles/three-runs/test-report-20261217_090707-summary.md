@@ -65,9 +65,9 @@
 
 | # | Process | Successful Requests | Errors | Error % | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
 |---|---------|---------------------|--------|---------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
-| 1 | goReferenceService | 29970 ±3.7% 🥇 | 30 | 0.10 🥇 | 1002.50 ±3.7% 🥇 | 1010.25 🥇 | 980.40 🥇 | 14.93 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
-| 2 | rustReferenceService | 23976 ±3.7% 🥈 | 24 | 0.10 🥇 | 802.00 ±3.7% 🥈 | 808.20 🥈 | 784.32 🥈 | 11.94 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
-| 3 | java21ReferenceService (aborted) | 17982 ±3.7% | 18 | 0.10 | 601.50 ±3.7% | 606.15 | 588.24 | 8.96 | 1.5 | 0.816 | 1.345 | 2.140 | N/A |
+| 1 | goReferenceService | 29970 ±3.7% 🥇 | 30 | 0.10 🥇 | 995.92 ±3.7% 🥇 | 1010.25 🥇 | 980.40 🥇 | 14.93 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
+| 2 | rustReferenceService | 23976 ±3.7% 🥈 | 24 | 0.10 🥇 | 796.74 ±3.7% 🥈 | 808.20 🥈 | 784.32 🥈 | 11.94 | 1.5 | 0.816 🥇 | 1.345 🥇 | 2.140 🥇 | N/A |
+| 3 | java21ReferenceService (aborted) | 17982 ±3.7% | 18 | 0.10 | 597.55 ±3.7% | 606.15 | 588.24 | 8.96 | 1.5 | 0.816 | 1.345 | 2.140 | N/A |
 
 *Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.
 
@@ -87,9 +87,9 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 
 | # | Process | Successful Requests | Errors | Error % | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
 |---|---------|---------------------|--------|---------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
-| 1 | goReferenceService | 9000 🥇 | 0 | 0.00 🥇 | 305.00 🥇 | 305.12 🥇 | 295.50 🥇 | 6.80 | 2.3 | 3.250 🥇 | 6.500 🥇 | 9.750 🥇 | N/A |
-| 2 | rustReferenceService | 9000 🥇 | 0 | 0.00 🥇 | 305.00 🥇 | 305.12 🥇 | 295.50 🥇 | 6.80 | 2.3 | 3.250 🥇 | 6.500 🥇 | 9.750 🥇 | N/A |
-| 3 | java21ReferenceService (aborted) | 9000 | 0 | 0.00 | 305.00 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 | 9.750 | N/A |
+| 1 | goReferenceService | 9000 🥇 | 0 | 0.00 🥇 | 299.99 🥇 | 305.12 🥇 | 295.50 🥇 | 6.80 | 2.3 | 3.250 🥇 | 6.500 🥇 | 9.750 🥇 | N/A |
+| 2 | rustReferenceService | 9000 🥇 | 0 | 0.00 🥇 | 299.99 🥇 | 305.12 🥇 | 295.50 🥇 | 6.80 | 2.3 | 3.250 🥇 | 6.500 🥇 | 9.750 🥇 | N/A |
+| 3 | java21ReferenceService (aborted) | 9000 | 0 | 0.00 | 299.99 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 | 9.750 | N/A |
 
 *Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.
 
@@ -154,8 +154,8 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 ## Performance Highlights
 
 - **Fastest Event Processing:** goReferenceService - 250.00 events/s (tied with rustReferenceService: within noise)
-- **Fastest API Throughput:** goReferenceService - 1002.50 calls/s
-- **Fastest Write API Throughput:** goReferenceService - 305.00 calls/s (tied with rustReferenceService: within noise)
+- **Fastest API Throughput:** goReferenceService - 995.92 calls/s
+- **Fastest Write API Throughput:** goReferenceService - 299.99 calls/s (tied with rustReferenceService: within noise)
 - **Lowest CPU per Event:** goReferenceService - 4.494 ms
 - **Lowest CPU per API Call:** goReferenceService - 0.457 ms
 - **Lowest Peak Memory Usage:** goReferenceService - 55.00 MiB

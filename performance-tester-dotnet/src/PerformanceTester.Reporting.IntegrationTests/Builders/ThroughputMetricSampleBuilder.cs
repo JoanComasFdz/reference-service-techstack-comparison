@@ -31,7 +31,7 @@ internal static class ThroughputMetricSampleBuilder
         var rawAverage = rawValues.Average();
         var adjustment = targetAverage - rawAverage;
         var counts = rawValues.Select(value => Count((value + adjustment) * WindowSeconds)).ToList();
-        // The average leaves the first window out: the others hold exactly the target's count.
+        // The windows hold the target's count in total, so their rates average exactly to it.
         var perWindow = (int)Math.Round(targetAverage * WindowSeconds);
         counts[0] = perWindow;
         var counted = counts.Sum();

@@ -15,10 +15,12 @@ public sealed class SampleStatisticsTests
     };
 
     [Fact]
-    public void CalculateThroughputSummary_WhenNoSamples_ShouldBeZero()
+    public void CalculateThroughputSummary_WhenNoSamples_ShouldKeepOnlyTheAverage()
     {
-        var summary = SampleStatistics.CalculateThroughputSummary([]);
-        Assert.Equal(0, summary.AvgRate);
+        var summary = SampleStatistics.CalculateThroughputSummary([], 250);
+        Assert.Equal(250, summary.AvgRate);
+        Assert.Equal(4, summary.AvgResponseTimeMs);
+        Assert.Equal(0, summary.PeakRate);
         Assert.Equal(0, summary.TotalSamples);
     }
 
@@ -28,7 +30,7 @@ public sealed class SampleStatisticsTests
         // Four 1-second windows: 0, 10, 20 and 30 per second, 60 in 4 seconds.
         ThroughputMetricSample[] samples = [Sample(1, 0, 0), Sample(2, 10, 10), Sample(3, 20, 30), Sample(4, 30, 60)];
 
-        var summary = SampleStatistics.CalculateThroughputSummary(samples);
+        var summary = SampleStatistics.CalculateThroughputSummary(samples, 15);
         Assert.Equal(10, summary.MinRate);
         Assert.Equal(30, summary.PeakRate);
         Assert.Equal(60, summary.TotalCount);
@@ -36,43 +38,14 @@ public sealed class SampleStatisticsTests
     }
 
     [Fact]
-    public void CalculateThroughputSummary_ShouldAverageTheCountOverTheTimeCovered()
+    public void CalculateThroughputSummary_ShouldTakeTheMeasuredAverageNotOneFromTheSamples()
     {
-        // After the first sample: 400 events in a 1-second window, then 100 in a 0.1-second one: 500 events in 1.1 s.
-        // The unweighted mean of those two rates would be 700.
-        ThroughputMetricSample[] samples = [Sample(1.0, 500, 500), Sample(2.0, 400, 900), Sample(2.1, 1000, 1000)];
-
-        var summary = SampleStatistics.CalculateThroughputSummary(samples);
-        Assert.Equal(454.55, summary.AvgRate);
-        Assert.Equal(2.2, summary.AvgResponseTimeMs);
-    }
-
-    [Fact]
-    public void CalculateOverallRate_ShouldLeaveTheFirstWindowOut()
-    {
-        // A first window that spans idle time before the run (0.14 events/s) doesn't drag the rate down.
+        // The samples alone would give 510 events/s after the first window; the test measured 454.545.
         ThroughputMetricSample[] samples = [Sample(1, 0.14, 201), Sample(2, 500, 701), Sample(3, 520, 1221)];
 
-        var rate = SampleStatistics.CalculateOverallRate(samples);
-        Assert.Equal(510, rate, precision: 9);
-    }
-
-    [Fact]
-    public void CalculateOverallRate_WithOneSample_ShouldBeItsRate()
-    {
-        ThroughputMetricSample[] samples = [Sample(0.2, 250, 50)];
-
-        var rate = SampleStatistics.CalculateOverallRate(samples);
-        Assert.Equal(250, rate, precision: 9);
-    }
-
-    [Fact]
-    public void CalculateOverallRate_WhenNothingWasCounted_ShouldBeZero()
-    {
-        ThroughputMetricSample[] samples = [Sample(1, 0, 0)];
-
-        var rate = SampleStatistics.CalculateOverallRate(samples);
-        Assert.Equal(0, rate);
+        var summary = SampleStatistics.CalculateThroughputSummary(samples, 454.545);
+        Assert.Equal(454.55, summary.AvgRate);
+        Assert.Equal(2.2, summary.AvgResponseTimeMs);
     }
 
     [Fact]

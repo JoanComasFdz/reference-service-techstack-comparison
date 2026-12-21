@@ -52,14 +52,17 @@ internal static class ChartContent
     }
 
     /// <summary>
-    /// The top panel: the events consumed, the read API calls and the write API calls per second, each with its average. A series without a
+    /// The top panel: the events consumed, the read API calls and the write API calls per second, each with the average the report stores (<see cref="Throughputs"/>). A series without a
     /// sample is left out.
     /// </summary>
     private static Panel ThroughputPanel(TestReport report)
     {
-        var events = ThroughputSeries("Consumed Events/sec", report.EventsThroughputSamples, ChartStyle.EventsPrimary, ChartStyle.EventsAverage);
-        var api = ThroughputSeries("API calls/sec", report.ApiThroughputSamples, ChartStyle.ApiPrimary, ChartStyle.ApiAverage);
-        var writeApi = ThroughputSeries("Write API calls/sec", report.WriteApiThroughputSamples, ChartStyle.WriteApiPrimary, ChartStyle.WriteApiAverage);
+        var eventsSummary = Throughputs.Events(report);
+        var events = ThroughputSeries("Consumed Events/sec", report.EventsThroughputSamples, eventsSummary, ChartStyle.EventsPrimary, ChartStyle.EventsAverage);
+        var apiSummary = Throughputs.Api(report);
+        var api = ThroughputSeries("API calls/sec", report.ApiThroughputSamples, apiSummary, ChartStyle.ApiPrimary, ChartStyle.ApiAverage);
+        var writeApiSummary = Throughputs.WriteApi(report);
+        var writeApi = ThroughputSeries("Write API calls/sec", report.WriteApiThroughputSamples, writeApiSummary, ChartStyle.WriteApiPrimary, ChartStyle.WriteApiAverage);
         IReadOnlyList<Series> series = [.. events, .. api, .. writeApi];
         var left = new AxisLabel("Throughput (per second)", Colors.Black);
         return new Panel(left, NoRightAxis, series, ChartStyle.ThroughputHeight, HasTitle: true);
@@ -68,6 +71,7 @@ internal static class ChartContent
     private static IReadOnlyList<Series> ThroughputSeries(
         string title,
         IReadOnlyList<ThroughputMetricSample> samples,
+        ThroughputSummary summary,
         Color line,
         Color average)
     {
@@ -76,7 +80,6 @@ internal static class ChartContent
             return [];
         }
 
-        var summary = SampleStatistics.CalculateThroughputSummary(samples);
         var legend = Legends.Throughput(title, summary);
         var times = samples.Select(sample => sample.Timestamp.ToOADate()).ToArray();
         var rates = samples.Select(sample => sample.Rate).ToArray();
