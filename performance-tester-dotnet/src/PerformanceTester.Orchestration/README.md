@@ -13,14 +13,14 @@ Runs a performance test against one service: it composes every other slice into 
 
 ```csharp
 builder.Services.AddOrchestration(postgresConnectionString, rabbitMqConnectionString, rabbitMqManagementPort, rabbitMqContainerName, postgresContainerName); // all value objects
-var host = builder.Build();                       // not started: the run starts it, and stops it in Teardown, so one host runs one test
+var host = builder.Build();                       // never started: nothing in it is hosted
 
 var orchestrator = host.Services.GetRequiredService<Orchestrator>();
 var run = await orchestrator.RunAsync(config, progress => { /* TestRunProgress */ }, ct);
 // Result<TestReport, TestRunError>: the report (also written to config.ResultsFolder), or the phase that failed and why
 ```
 
-`TestConfiguration` holds the run's settings, each a value object: event count, API duration and workers, the service's port and database, warmup limits, mode and timeout, the results folder, the container names, and how many failed API requests in a row abort the API test. Cancelling `ct` stops the run and throws `OperationCanceledException`, after Teardown. An Orchestrator runs once: a second `RunAsync` throws `InvalidOperationException`, because the host stopped in the first run's Teardown and its event consumer never consumes again. Build a new host for each run.
+`TestConfiguration` holds the run's settings, each a value object: event count, API duration and workers, the service's port and database, warmup limits, mode and timeout, the results folder, the container names, and how many failed API requests in a row abort the API test. Cancelling `ct` stops the run and throws `OperationCanceledException`, after Teardown. The event consumer connects in Setup and disconnects in Teardown, so an Orchestrator can run again, one run at a time.
 
 ## The run
 
@@ -28,12 +28,12 @@ Each phase hands its output to the next, and the first failure ends the run with
 
 | Phase | What it does | Fails when |
 |---|---|---|
-| **Setup** | Finds the process listening on the service's port; starts the host (and with it the event consumer, which connects to RabbitMQ); warms up the Docker API; clears the database and the queues; connects the publisher. | The service isn't found in 30 s; the database or the queues can't be cleared; RabbitMQ can't be reached. |
+| **Setup** | Finds the process listening on the service's port; connects the event consumer to RabbitMQ; warms up the Docker API; clears the database and the queues; connects the publisher. | The service isn't found in 30 s; the database or the queues can't be cleared; RabbitMQ can't be reached. |
 | **Warmup** | Warms up events, then `GET /kpi`, then `POST /instrument-status`, each in batches (500 events, 1,000 calls, the calls through ApiLoadTesting's `ApiWarmup`) that it times. Each part stops once its rate is steady (`Warmup/SteadyRate`: the median of the last 6 batches is less than 3 % above the median of the 6 before) or at its limit (`--warmup-events`, `--warmup-api-calls`); with `WarmupMode.Fixed` it always runs to the limit. A failed or timed-out API call is only logged. A failed publish stops waiting for the batch at once. Then it clears the database and the queues again. Not measured; how much each part did, how long it took and whether it was steady goes in the report (`Phase0Warmup`). Why: `docs/jit-warmup-sizing.md`. | Publishing fails; the events aren't consumed before the warmup inactivity timeout; clearing fails. |
 | **EventTest** | Clears the warmup's throughput samples; starts the process, system and Docker monitors' recordings (`Run/MonitorRecordings`), which run until the end of WriteApiTest, or until a phase fails or the run is cancelled; then publishes the events while the service consumes them; a failed publish stops the wait at once (`Events/PublishWhileTracking`), instead of waiting out the inactivity timeout. Then it counts the rows the service stored (Setup's `RowCounter`): the database was emptied after the warmup, so a service that stored every event it answered holds one row per event. The count goes in the report (`phase2_consume.events_stored`) and the progress message; a count that doesn't match is logged as a warning, not a failure, and `compare` doesn't rank the run. | A monitor (process, system or Docker) stops before its first sample, so the run would have no CPU or memory to report; the events aren't consumed before the inactivity timeout; publishing fails; the rows can't be counted. |
 | **ApiTest** | Runs k6 against `/kpi` (the script goes to the results folder). An abort after consecutive failures is reported as failed, but the run goes on with what it measured. | k6 isn't found or fails. |
 | **WriteApiTest** | Clears the database, so every service's write test starts from an empty table, then runs k6 against `POST /instrument-status` for the same duration and workers: each request posts a new `instrument.status.changed` event and expects `201` with the new id. Then it counts the rows the service stored (`phase4_write_api.rows_stored`): every successful write should be one (plus at most one per worker, the request in flight when k6 stopped). Reported apart from the read test (`Phase4WriteApi`); an abort is handled the same way. Right after it the monitors' recordings stop, and their samples go into the run's result. | The database can't be cleared; k6 isn't found or fails; the rows can't be counted. |
-| **Teardown** | Disconnects the publisher and stops the host, which disconnects the event consumer (the monitors stopped at the end of WriteApiTest). Runs once the measured phases end, whatever ended them, and can't be cancelled. Reported as a phase only after a measured run. | — |
+| **Teardown** | Disconnects the publisher and the event consumer (the monitors stopped at the end of WriteApiTest). Runs once the measured phases end, whatever ended them, and can't be cancelled. Reported as a phase only after a measured run. | — |
 | **Reporting** | Takes the monitors' samples from the run, detects the machine, builds the `TestReport` (`TestReportContent.Build`, pure, which also records the tester's version and commit, `tester_version`) and writes the JSON files and the chart. Only after a measured run. | The report or the chart can't be written. |
 
 ## Progress

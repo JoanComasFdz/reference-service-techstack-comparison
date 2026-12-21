@@ -12,8 +12,8 @@ namespace PerformanceTester.EventConsuming;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers <see cref="EventConsumer"/> as a singleton and as a hosted service: it connects when the host starts
-    /// and disconnects when it stops.
+    /// Registers <see cref="EventConsumer"/> as a singleton. It isn't connected: the caller connects it
+    /// (<see cref="EventConsumer.ConnectAsync"/>) and disconnects it.
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <param name="rabbitMqConnectionString">RabbitMQ connection string, such as <c>amqp://user:password@host:5672</c>.</param>
@@ -25,7 +25,7 @@ public static class ServiceCollectionExtensions
         RabbitMqConnectionString rabbitMqConnectionString,
         string queueName = EventConsumer.DefaultQueueName)
     {
-        // The host can't run without a valid queue name, so an invalid one fails the registration.
+        // The consumer can't run without a valid queue name, so an invalid one fails the registration.
         var queue = QueueName.Parse(queueName)
             .ValueOr(error => throw new ArgumentException(error, nameof(queueName)));
         services.AddSingleton(sp =>
@@ -33,7 +33,6 @@ public static class ServiceCollectionExtensions
             var logger = sp.GetRequiredService<ILogger<EventConsumer>>();
             return new EventConsumer(rabbitMqConnectionString, queue, logger);
         });
-        services.AddHostedService(sp => sp.GetRequiredService<EventConsumer>());
 
         return services;
     }

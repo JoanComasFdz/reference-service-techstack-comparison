@@ -7,7 +7,7 @@ using Xunit;
 namespace PerformanceTester.EventConsuming.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Assertions on <see cref="EventConsumer"/> and on the progress it reported.
+/// Assertions on <see cref="EventConsumer"/>, on its facade, and on the progress it reported.
 /// </summary>
 public static class EventConsumingAssertions
 {
@@ -23,6 +23,16 @@ public static class EventConsumingAssertions
             Assert.True(sample.CumulativeEventCount > 0, $"Cumulative count must be positive: {sample.CumulativeEventCount}");
         }
 
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that no throughput sample was collected.
+    /// </summary>
+    public static AssertingThat<EventConsumer> HasNoThroughputSamples(this AssertingThat<EventConsumer> assertingThat)
+    {
+        var samples = assertingThat.InstanceToAssert.GetThroughputSamples();
+        Assert.Empty(samples);
         return assertingThat;
     }
 
@@ -46,6 +56,18 @@ public static class EventConsumingAssertions
         Assert.True(
             first.ThroughputEventsPerSecond >= lowestRate,
             $"The first sample spans more than the tracking call: {first.ThroughputEventsPerSecond.Value:F2} events/s for {first.CumulativeEventCount} events, {sinceCall:F2}s after the call started");
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that the last connect failed because RabbitMQ can't be reached.
+    /// </summary>
+    public static AssertingThat<EventConsuming> FailedToConnectBecauseRabbitMqIsUnreachable(this AssertingThat<EventConsuming> assertingThat)
+    {
+        var connected = assertingThat.InstanceToAssert.Connected;
+        var outcome = Assert.IsType<Option<Result<Unit, string>>.Some>(connected).Value;
+        var failure = Assert.IsType<Result<Unit, string>.Failure>(outcome);
+        Assert.StartsWith("RabbitMQ can't be reached", failure.Error, StringComparison.Ordinal);
         return assertingThat;
     }
 

@@ -80,7 +80,7 @@ Everything the CLI prints (numbers, durations, rates, percentages) is in the inv
 | Path | Role |
 |---|---|
 | `Program.cs` | Shell: `Main`. The bootstrap log, the configuration (read once, parsed by `AppConfiguration.Parse`), the commands, and System.CommandLine's invocation. |
-| `Hosting/CommandHost.cs` | Shell: builds a host per command with only its services, and is the composition root (the one place that resolves a service: the command's runner). It doesn't start the host: the Orchestrator starts it in Setup and stops it in Teardown; `compare` has no hosted services. |
+| `Hosting/CommandHost.cs` | Shell: builds a host per command with only its services, and is the composition root (the one place that resolves a service: the command's runner). It never starts the host: no command has a hosted service (the Orchestrator connects the event consumer in Setup and disconnects it in Teardown). |
 | `Hosting/ServiceCollectionExtensions.cs` | `AddTestRunner(request)` (Orchestration and `TestRunner`), `AddComparisonRunner()` (Reporting and `ComparisonRunner`). |
 | `Configuration/AppConfiguration.cs` | Data, and `Parse` (pure): the configuration's values into connection strings and container names. |
 | `Testing/TestCommand.cs` | Shell: the `test` command, its options and its action. |

@@ -144,9 +144,49 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
         await progress.WaitUntilAsync(EventConsumerProgressQueries.HasReported<EventConsumerProgress.TargetReached>, TimeSpan.FromSeconds(30));
         await Asserting.That(tracking).Succeeds();
 
-        // Stopping flushes the last partial window into the samples.
         await System.EventConsuming.StopAsync();
         Asserting.That(progress).ReportedStartedThenReached();
         Asserting.That(System.EventConsuming.Consumer).HasValidThroughputSamples();
+    }
+
+    [Fact]
+    public async Task ConnectAsync_WhenRabbitMqCantBeReached_ShouldFail()
+    {
+        var queueName = GenerateQueueName();
+        System.CreateEventConsumingWithUnreachableRabbitMq(queueName);
+
+        await System.EventConsuming.ConnectAsync();
+
+        Asserting.That(System.EventConsuming).FailedToConnectBecauseRabbitMqIsUnreachable();
+    }
+
+    [Fact]
+    public async Task TrackEventsAsync_AfterDisconnectingAndConnectingAgain_ShouldConsumeAgain()
+    {
+        var eventCount = EventCount.Parse(20).OrThrow();
+        await StartConsumingAsync();
+        var first = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
+        await System.PublishEvents(eventCount);
+        await Asserting.That(first).Succeeds();
+        await System.EventConsuming.StopAsync();
+
+        await System.EventConsuming.StartAsync();
+        var second = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
+        await System.PublishEvents(eventCount);
+
+        await Asserting.That(second).Succeeds();
+        await System.EventConsuming.StopAsync();
+    }
+
+    [Fact]
+    public async Task DisconnectAsync_WhenNeverConnected_ShouldDoNothing()
+    {
+        var queueName = GenerateQueueName();
+        System.CreateEventConsuming(queueName);
+
+        await System.EventConsuming.StopAsync();
+        await System.EventConsuming.StopAsync();
+
+        Asserting.That(System.EventConsuming.Consumer).HasNoThroughputSamples();
     }
 }

@@ -17,7 +17,7 @@ namespace PerformanceTester.Cli.Testing;
 /// </summary>
 /// <remarks>
 /// Shell: gathers the options, parses them with the configuration (<see cref="TestOptions.Parse"/>, pure), then either
-/// shows why they were rejected or runs the test in a host built for it. Everything is validated before a host starts,
+/// shows why they were rejected or runs the test in a host built for it. Everything is validated before a host is built,
 /// so rejected input shows only the reasons, every one at once.
 /// </remarks>
 internal sealed class TestCommand : Command

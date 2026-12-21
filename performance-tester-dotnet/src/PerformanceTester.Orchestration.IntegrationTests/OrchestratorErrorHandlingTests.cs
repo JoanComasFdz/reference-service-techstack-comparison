@@ -26,7 +26,7 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
             // Act
             var run = orchestration.RunTestAsync(config);
 
-            // Assert: the host starts in Setup, after the service was found; the broker's absence is its failure.
+            // Assert: the event consumer connects in Setup, after the service was found; the broker's absence is its failure.
             var failure = await Asserting.That(run).FailsIn(TestPhase.Setup);
             Asserting.That(failure).StartsWith("RabbitMQ can't be reached");
         }
@@ -37,9 +37,9 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task RunTestAsync_WhenTheOrchestratorAlreadyRan_ShouldThrowWithoutRunningAnyPhase()
+    public async Task RunTestAsync_WhenTheOrchestratorAlreadyRan_ShouldRunAgain()
     {
-        // Arrange: a first run that ends in Setup, after the host started and stopped.
+        // Arrange: a first run that ends in Setup, after Teardown disconnected what it connected.
         var testPort = System.ReferenceService.Port;
         await System.ReferenceService.IsRunningAsync();
         var config = new TestConfigurationBuilder()
@@ -54,8 +54,12 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
             var first = orchestration.RunTestAsync(config);
             await Asserting.That(first).FailsIn(TestPhase.Setup);
 
-            // Act & Assert
-            await Asserting.That(orchestration).RunsOnlyOnce(config);
+            // Act
+            var second = orchestration.RunTestAsync(config);
+
+            // Assert: the second run runs its phases again, and fails in Setup for the same reason.
+            var failure = await Asserting.That(second).FailsIn(TestPhase.Setup);
+            Asserting.That(failure).StartsWith("RabbitMQ can't be reached");
         }
         finally
         {

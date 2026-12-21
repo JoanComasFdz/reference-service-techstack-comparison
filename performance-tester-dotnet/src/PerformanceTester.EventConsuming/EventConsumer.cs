@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.EventConsuming.RabbitMq;
 using PerformanceTester.EventConsuming.Tracking;
@@ -20,13 +19,13 @@ namespace PerformanceTester.EventConsuming;
 /// throughput.
 /// </summary>
 /// <remarks>
-/// A hosted service: it connects when the host starts (the queue is bound by the time <c>StartAsync</c> returns) and
-/// disconnects when it stops. RabbitMQ's callback only counts each event and records when it arrived; while
+/// The caller connects it (the queue is bound by the time <see cref="ConnectAsync"/> returns) and disconnects it; it
+/// can connect again after. RabbitMQ's callback only counts each event and records when it arrived; while
 /// <see cref="TrackEventsAsync"/> runs, a timer reads those every 500 ms and lets the pure
 /// <see cref="EventTracking.Decide"/> say whether to keep waiting (and sample the throughput), succeed or time out.
-/// One tracking call at a time.
+/// One tracking call at a time, and one caller connects and disconnects it.
 /// </remarks>
-public sealed class EventConsumer : BackgroundService
+public sealed class EventConsumer
 {
     /// <summary>The queue the consumer declares and reads, unless <c>AddEventConsuming</c> is given another.</summary>
     public const string DefaultQueueName = "performancetesterdotnet";
@@ -57,14 +56,48 @@ public sealed class EventConsumer : BackgroundService
     }
 
     /// <summary>
-    /// Connects to RabbitMQ and starts consuming before the host reports started, so that events published right after
-    /// the host starts aren't lost.
+    /// Connects to RabbitMQ, declares and binds the queue, and starts consuming: events published after this returns
+    /// are counted. Does nothing when already connected.
     /// </summary>
-    /// <exception cref="BrokerUnreachableException">When RabbitMQ can't be reached.</exception>
-    public override async Task StartAsync(CancellationToken cancellationToken)
+    /// <returns>A failure when RabbitMQ can't be reached or closes the connection.</returns>
+    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    public async Task<Result<Unit, string>> ConnectAsync(CancellationToken cancellationToken = default)
     {
-        await ConnectAsync(cancellationToken);
-        await base.StartAsync(cancellationToken);
+        if (_connection is Option<ChannelConnection<IConnection, IChannel>>.Some)
+        {
+            _logger.LogWarning("EventConsumer already connected to RabbitMQ");
+            return new Result<Unit, string>.Success(Unit.Value);
+        }
+
+        try
+        {
+            await OpenAsync(cancellationToken);
+        }
+        catch (BrokerUnreachableException ex)
+        {
+            _logger.LogError(ex, "EventConsumer can't reach RabbitMQ");
+            return new Result<Unit, string>.Failure($"RabbitMQ can't be reached: {ex.Message}");
+        }
+        catch (Exception ex) when (IsClosed(ex))
+        {
+            _logger.LogError(ex, "RabbitMQ closed the EventConsumer's connection while it subscribed");
+            return new Result<Unit, string>.Failure($"RabbitMQ closed the connection: {ex.Message}");
+        }
+
+        return new Result<Unit, string>.Success(Unit.Value);
+    }
+
+    /// <summary>
+    /// Stops consuming and closes the channel and the connection. Safe to call when not connected, and more than once.
+    /// A connection the broker or the network already closed is logged and forgotten. The counts and the samples stay.
+    /// </summary>
+    public async Task DisconnectAsync()
+    {
+        var current = _connection;
+        _connection = new Option<ChannelConnection<IConnection, IChannel>>.None();
+        await current.Match(
+            some => CloseAsync(some.Value),
+            none => Task.CompletedTask);
     }
 
     /// <summary>
@@ -114,7 +147,7 @@ public sealed class EventConsumer : BackgroundService
     }
 
     /// <summary>
-    /// The throughput samples of the tracking calls that ended since the consumer started (or since
+    /// The throughput samples of the tracking calls that ended since the consumer was created (or since
     /// <see cref="ClearSamples"/>), oldest first.
     /// </summary>
     public IReadOnlyCollection<EventThroughputSample> GetThroughputSamples() => Volatile.Read(ref _samples);
@@ -126,15 +159,6 @@ public sealed class EventConsumer : BackgroundService
     {
         Volatile.Write(ref _samples, []);
         _logger.LogDebug("Throughput samples cleared");
-    }
-
-    /// <inheritdoc/>
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        // Consuming happens on RabbitMQ's callbacks; this only waits for the host to stop, then disconnects.
-        var stopping = Task.Delay(Timeout.Infinite, stoppingToken);
-        await stopping.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        await DisconnectAsync();
     }
 
     /// <summary>
@@ -246,7 +270,7 @@ public sealed class EventConsumer : BackgroundService
         }
     }
 
-    private async Task ConnectAsync(CancellationToken cancellationToken)
+    private async Task OpenAsync(CancellationToken cancellationToken)
     {
         _logger.LogInformation("EventConsumer connecting to RabbitMQ at {ConnectionString}", _connectionString);
         var factory = new ConnectionFactory { Uri = _connectionString.ToUri() };
@@ -314,15 +338,6 @@ public sealed class EventConsumer : BackgroundService
             consumer: consumer,
             cancellationToken: cancellationToken);
         return channel;
-    }
-
-    private async Task DisconnectAsync()
-    {
-        var current = _connection;
-        _connection = new Option<ChannelConnection<IConnection, IChannel>>.None();
-        await current.Match(
-            some => CloseAsync(some.Value),
-            none => Task.CompletedTask);
     }
 
     private async Task CloseAsync(ChannelConnection<IConnection, IChannel> open)

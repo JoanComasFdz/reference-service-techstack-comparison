@@ -16,7 +16,7 @@ namespace PerformanceTester.Cli;
 /// </summary>
 /// <remarks>
 /// Shell. Reads the configuration once, parses it (pure), builds the commands and lets System.CommandLine run the one
-/// typed. A command validates its options and the configuration before any host starts, so a rejected input shows
+/// typed. A command validates its options and the configuration before any host is built, so a rejected input shows
 /// only its reason, and it registers only the services it uses: <c>compare</c> never touches RabbitMQ or PostgreSQL.
 /// Help, version and parse errors never build a host.
 /// </remarks>

@@ -277,7 +277,6 @@
     <rect class="box-os" x="680" y="114" width="310" height="40" rx="6"></rect><text x="835" y="139" text-anchor="middle">Process, System, Docker monitors</text>
     <rect class="box-os" x="680" y="164" width="310" height="40" rx="6"></rect><text x="835" y="189" text-anchor="middle">ApiLoadTester (k6)</text>
     <rect class="box-os" x="680" y="214" width="310" height="40" rx="6"></rect><text x="835" y="239" text-anchor="middle">Reporting: system info, JSON, chart</text>
-    <rect class="box-os" x="680" y="264" width="310" height="40" rx="6"></rect><text x="835" y="289" text-anchor="middle">IHost: starts and stops the event consumer</text>
   </g>
 
   <path id="p-call" class="edge" d="M160,90 L198,90" marker-end="url(#arrow)"></path>
@@ -286,7 +285,6 @@
   <path id="p-slice" class="edge" d="M600,112 L678,134" marker-end="url(#arrow)"></path>
   <path class="edge" d="M600,128 C640,128 640,184 678,184" marker-end="url(#arrow)"></path>
   <path class="edge" d="M600,144 C650,144 640,234 678,234" marker-end="url(#arrow)"></path>
-  <path class="edge" d="M600,156 C660,156 640,284 678,284" marker-end="url(#arrow)"></path>
   <path id="p-prog-in" class="edge" d="M678,198 L620,198 L620,180 L330,180 L330,188" marker-end="url(#arrow)"></path>
   <text x="450" y="174" text-anchor="middle" class="small">slices' progress</text>
   <path class="edge" d="M310,246 L310,274" marker-end="url(#arrow)"></path>
@@ -561,7 +559,7 @@
     // Teardown: always, in a finally
     node("Teardown", "active");
     if (measured) { log("ev", `PhaseStarted(Teardown, "${STARTS.Teardown}")`); }
-    else { log("muted", "finally: disconnect the publisher, stop the host (not reported: cleanup)"); }
+    else { log("muted", "finally: disconnect the publisher and the event consumer (not reported: cleanup)"); }
     await sleep(step);
     if (measured) { log("ev", `PhaseCompleted(Teardown, "${DONE.Teardown}")`); }
     node("Teardown", "ok");
@@ -595,7 +593,7 @@
     Setup: {
       steps: [
         "<code>ServiceDiscovery.FindProcessIdAsync</code>: the process listening on the service's port, waiting up to 30&nbsp;s.",
-        "<code>IHost.StartAsync</code>: the event consumer, the one hosted service, connects to RabbitMQ (if it can't, Setup fails).",
+        "<code>EventConsumer.ConnectAsync</code>: the event consumer connects to RabbitMQ and binds its queue (if it can't, Setup fails).",
         "<code>DockerMonitor.WarmupAsync</code>: the first Docker API call is slow, so it is made now, not while measuring.",
         "<code>DatabaseCleaner.ClearAsync</code>: empty the service's tables.",
         "<code>QueueCleaner.ClearAllAsync</code>, then 500&nbsp;ms for the consumers to recover.",
@@ -639,7 +637,7 @@
     Teardown: {
       steps: [
         "<code>EventPublisher.DisconnectAsync</code>.",
-        "<code>IHost.StopAsync</code>: the event consumer disconnects. The monitors stopped already, at the end of the write API test. A stopped host doesn't start again, so an Orchestrator runs once: a second run throws.",
+        "<code>EventConsumer.DisconnectAsync</code>. The monitors stopped already, at the end of the write API test. Nothing is left running, so the same Orchestrator can run again.",
       ],
       note: "Runs in a finally, once, with no token: after a failure or Ctrl+C too, so nothing keeps running. Reported as a phase only after a measured run.",
     },
