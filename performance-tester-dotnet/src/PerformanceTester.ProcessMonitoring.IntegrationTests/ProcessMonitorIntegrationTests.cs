@@ -227,4 +227,40 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         // Assert
         Asserting.That(System.ProcessMonitoring).HasFailedToReadTheCpuTimeOf(missingProcessId);
     }
+
+    [Fact]
+    public async Task StopAsync_WhenTheProcessKeepsOneCoreBusy_ShouldSampleAbout100Percent()
+    {
+        // Arrange - a known load: one core, all the time. 100 % is one full core, whatever the machine has.
+        using var busy = OneBusyCore.Start();
+        var samplingInterval = TimeSpan.FromMilliseconds(100);
+        System.CreateProcessMonitoring(samplingInterval);
+        var progress = new ProgressRecorder<ProcessMonitorProgress>();
+        await System.ProcessMonitoring.StartAsync(busy.ProcessId, progress.Report);
+
+        // Act - about 2 s of samples
+        await progress.WaitUntilAsync(received => ProcessMonitorProgressQueries.CountSamples(received) >= 20, TimeSpan.FromSeconds(10));
+        await System.ProcessMonitoring.StopAsync();
+
+        // Assert
+        Asserting.That(System.ProcessMonitoring).HasSampledAnAverageCpuOf(expectedPercent: 100, tolerance: 10);
+    }
+
+    [Fact]
+    public async Task ReadCpuTime_WhenTheProcessKeepsOneCoreBusy_ShouldGrowAsFastAsTheClock()
+    {
+        // Arrange - a known load: one core, all the time
+        using var busy = OneBusyCore.Start();
+        System.CreateProcessMonitoring();
+        System.ProcessMonitoring.ReadCpuTime(busy.ProcessId);
+        var clock = Stopwatch.StartNew();
+
+        // Act
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        System.ProcessMonitoring.ReadCpuTime(busy.ProcessId);
+        var wallTime = clock.Elapsed;
+
+        // Assert - one CPU second per second, give or take 10 %
+        Asserting.That(System.ProcessMonitoring).HasReadACpuTimeGrowingAt(expectedRatio: 1, wallTime, tolerance: 0.1);
+    }
 }

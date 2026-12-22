@@ -165,6 +165,43 @@ public static class ProcessMonitoringAssertions
         return assertingThat;
     }
 
+    /// <summary>
+    /// Asserts that the samples of the last stop average <paramref name="expectedPercent"/> CPU, give or take
+    /// <paramref name="tolerance"/> percentage points.
+    /// </summary>
+    /// <returns>The asserting instance for fluent chaining.</returns>
+    public static AssertingThat<ProcessMonitoring> HasSampledAnAverageCpuOf(
+        this AssertingThat<ProcessMonitoring> assertingThat,
+        double expectedPercent,
+        double tolerance)
+    {
+        var samples = assertingThat.InstanceToAssert.Samples;
+        Assert.NotEmpty(samples);
+        var average = samples.Average(sample => sample.CpuPercent.Value);
+        Assert.InRange(average, expectedPercent - tolerance, expectedPercent + tolerance);
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that between the last two CPU time reads the CPU time grew <paramref name="expectedRatio"/> times as fast
+    /// as <paramref name="wallTime"/>, the time that passed between them, give or take <paramref name="tolerance"/>.
+    /// </summary>
+    /// <returns>The asserting instance for fluent chaining.</returns>
+    public static AssertingThat<ProcessMonitoring> HasReadACpuTimeGrowingAt(
+        this AssertingThat<ProcessMonitoring> assertingThat,
+        double expectedRatio,
+        TimeSpan wallTime,
+        double tolerance)
+    {
+        var reads = assertingThat.InstanceToAssert.CpuTimes;
+        Assert.True(reads.Count >= 2, $"Expected two CPU time reads, but found {reads.Count}");
+        var before = Assert.IsType<Result<TimeSpan, string>.Success>(reads[^2]).Value;
+        var after = Assert.IsType<Result<TimeSpan, string>.Success>(reads[^1]).Value;
+        var ratio = (after - before) / wallTime;
+        Assert.InRange(ratio, expectedRatio - tolerance, expectedRatio + tolerance);
+        return assertingThat;
+    }
+
     /// <summary>Asserts that the last CPU time read is a failure that names <paramref name="processId"/>.</summary>
     /// <returns>The asserting instance for fluent chaining.</returns>
     public static AssertingThat<ProcessMonitoring> HasFailedToReadTheCpuTimeOf(

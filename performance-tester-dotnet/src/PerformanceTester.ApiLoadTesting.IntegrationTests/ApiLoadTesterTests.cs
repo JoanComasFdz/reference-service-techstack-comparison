@@ -131,4 +131,36 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
         var loadTest = LoadTest.Against(server, seconds: 30, virtualUsers: 1, failureLimit: 3).Writing();
         await Asserting.That(System.ApiLoadTesting.Tester).IsAbortedWithFailedRequests(loadTest, expectedReason: "consecutive failures");
     }
+
+    [Fact]
+    public async Task RunAsync_WhenTheServerFailsSomeReads_ShouldCountTheReadsAndFailuresTheServerCounted()
+    {
+        await using var server = new FakeReferenceService();
+        server.HasStoredAnEvent();
+        server.FailsEveryNthApiCall(4);
+        await server.IsRunningAsync();
+        var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 2, failureLimit: 0);
+        await Asserting.That(System.ApiLoadTesting.Tester).CountsTheReadsTheServerReceived(loadTest, server);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenWriting_ShouldCountTheWritesTheServerConfirmed()
+    {
+        await using var server = new FakeReferenceService();
+        await server.IsRunningAsync();
+        var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 2).Writing();
+        await Asserting.That(System.ApiLoadTesting.Tester).CountsTheWritesTheServerConfirmed(loadTest, server);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenTheServerTakesToAnswer_ShouldMeasureAtLeastItsDelay()
+    {
+        var delay = TimeSpan.FromMilliseconds(20);
+        await using var server = new FakeReferenceService();
+        server.HasStoredAnEvent();
+        server.TakesToAnswerReads(delay);
+        await server.IsRunningAsync();
+        var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 1);
+        await Asserting.That(System.ApiLoadTesting.Tester).MeasuresAtLeastTheServerDelay(loadTest, delay, overhead: TimeSpan.FromMilliseconds(20));
+    }
 }
