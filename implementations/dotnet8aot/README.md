@@ -1,6 +1,6 @@
 # .NET 8 Native AOT reference service
 
-The [`dotnet8`](../dotnet8) service compiled ahead of time to a native executable: ASP.NET Core 8 minimal API (`net8.0`), Npgsql 8.0.9 and RabbitMQ.Client 7.3.1. The event types come from [`dotnet8.events`](../dotnet8.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service).
+The [`dotnet8`](../dotnet8) service compiled ahead of time to a native executable: ASP.NET Core 8 minimal API (`net8.0`), Npgsql 8.0.9 and RabbitMQ.Client 7.3.1. The event types come from [`dotnet.events`](../dotnet.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service).
 
 How it differs from `dotnet8`, so that it compiles with Native AOT:
 

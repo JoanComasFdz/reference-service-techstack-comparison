@@ -59,7 +59,7 @@ It installs every toolchain (through [mise](https://mise.jdx.dev)), verifies the
 | <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white"> | Python + SQLAlchemy | CPython | 8099 | [`python`](implementations/python/) |
 | <img alt="Rust" src="https://img.shields.io/badge/Rust-B7410E?logo=rust&logoColor=white"> | Rust + Actix Web + SeaORM | Native | 8100 | [`rust`](implementations/rust/) |
 
-The .NET services use EF Core, except the Native AOT ones, which use raw SQL. The Java services use Hibernate. Shared event models live in `implementations/dotnet<v>.events`, `java21.events` and `java25.events`. Without `--native`, the GraalVM services run as JARs on the JVM.
+The .NET services use EF Core, except the Native AOT ones, which use raw SQL. The Java services use Hibernate. Shared event models live in `implementations/dotnet.events` (one library for every .NET version), `java21.events` and `java25.events`. Without `--native`, the GraalVM services run as JARs on the JVM.
 
 ## Results
 

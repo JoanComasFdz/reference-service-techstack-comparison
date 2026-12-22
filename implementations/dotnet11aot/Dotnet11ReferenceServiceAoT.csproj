@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\dotnet11.events\Dotnet11.Events.csproj" />
+    <ProjectReference Include="..\dotnet.events\Dotnet.Events.csproj" />
   </ItemGroup>
 
 </Project>

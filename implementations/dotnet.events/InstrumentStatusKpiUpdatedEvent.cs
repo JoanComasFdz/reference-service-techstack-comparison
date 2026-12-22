@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Dotnet9.Events;
+namespace Dotnet.Events;
 
 /// <summary>
 /// Event representing a KPI update for instrument status.
@@ -11,7 +11,7 @@ public class InstrumentStatusKpiUpdatedEvent : CloudEvent
     /// <summary>
     /// Creates a new InstrumentStatusKpiUpdatedEvent with the specified data.
     /// </summary>
-    /// <param name="source">The source of the event (e.g., "urn:uuid:dotnet9")</param>
+    /// <param name="source">The source of the event (e.g., "urn:uuid:dotnet10aot")</param>
     /// <param name="deviceId">The unique identifier of the device</param>
     /// <param name="currentStatus">The current status of the instrument</param>
     public InstrumentStatusKpiUpdatedEvent(string source, string deviceId, string currentStatus)

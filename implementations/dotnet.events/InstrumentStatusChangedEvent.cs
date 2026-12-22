@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Dotnet11.Events;
+namespace Dotnet.Events;
 
 /// <summary>
 /// Event representing a change in instrument status.

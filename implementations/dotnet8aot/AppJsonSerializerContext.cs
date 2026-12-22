@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using Dotnet8.Events;
+using Dotnet.Events;
 
 namespace Dotnet8ReferenceServiceAoT;
 

@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
-using Dotnet10.Events;
+using Dotnet.Events;
 
 namespace Dotnet10ReferenceService;
 
