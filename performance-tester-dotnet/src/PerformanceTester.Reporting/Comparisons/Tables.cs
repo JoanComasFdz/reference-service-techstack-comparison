@@ -9,7 +9,7 @@ internal static class Tables
     /// <summary>
     /// The service, marked "(aborted)" when its read or write API test was cut short, "(errors)" when it failed too
     /// many requests (<see cref="RunMetrics.HasTooManyErrors"/>), "(not stored)" when its stored rows don't match its
-    /// work (<see cref="RunMetrics.HasStorageMismatch"/>), "(incomplete monitoring)" when a monitor didn't sample the whole
+    /// work (<see cref="RunMetrics.HasStorageMismatch"/>), "(incomplete monitoring)" when the service or system monitor didn't sample the whole
     /// measured window (<see cref="RunMetrics.HasIncompleteMonitoring"/>), or "(other settings)" when it isn't comparable with the
     /// other runs (<see cref="RunMetrics.IsComparable"/>).
     /// </summary>

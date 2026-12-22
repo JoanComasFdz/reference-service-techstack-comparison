@@ -517,8 +517,8 @@
   warmup) have no margin: they share a place only when they are equal (within 0.1&nbsp;% of the larger). The margin
   covers the noise inside a run, not what changes from one run to the next. A run whose API test was aborted is marked “(aborted)”, and one whose read or write API
   test failed more than 0.1&nbsp;% of its requests “(errors)”, one whose service didn't store one row per event or per
-  successful write “(not stored)” (<code>StoredWork</code>), one whose monitors stopped early or took no sample for more
-  than 5&nbsp;s of the measured window “(incomplete monitoring)” (<code>MonitorGaps</code>), and one measured with other settings, on another machine or
+  successful write “(not stored)” (<code>StoredWork</code>), one whose service or machine monitor stopped early or took no sample
+  for more than 5&nbsp;s of the measured window “(incomplete monitoring)” (<code>MonitorGaps</code>), and one measured with other settings, on another machine or
   by another build of the tester than the largest group of runs “(other settings)” (<code>Comparability</code>): none
   gets a medal or a highlight, and each comes last, with a warning that says why. Change the values and margins:
 </p>
