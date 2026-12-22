@@ -11,6 +11,7 @@ namespace PerformanceTester.Orchestration.IntegrationTests;
 /// - Consumer timeout (no warmup events received)
 /// - Partial warmup completion (warmup succeeds, test phase times out)
 /// - API failures during warmup (non-fatal, should continue)
+/// - API calls that get no answer during warmup (fatal after 10 in a row)
 /// - Database clear failures during warmup (fatal, should abort)
 /// </summary>
 /// <remarks>
@@ -165,6 +166,41 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
             {
                 Directory.Delete(resultsFolder, recursive: true);
             }
+        }
+    }
+
+    /// <summary>
+    /// A service that stops answering its read API fails the warmup after 10 calls in a row get nothing within 2 s,
+    /// instead of stalling it for 100 s a call.
+    /// </summary>
+    [Fact]
+    public async Task RunTestAsync_WhenTheServiceDoesNotAnswerWarmupApiCalls_ShouldFailInWarmup()
+    {
+        var testPort = System.ReferenceService.Port;
+        System.ReferenceService.HangsOnReads();
+        await System.ReferenceService.IsRunningAsync();
+
+        var config = new TestConfigurationBuilder()
+            .WithServicePort(testPort)
+            .WithWarmupEventCount(5)
+            .WithWarmupApiCallCount(50)
+            .WithEventCount(10)  // Won't reach this
+            .WithApiDuration(TimeSpan.FromSeconds(3))  // Won't reach this
+            .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
+            .Build();
+
+        try
+        {
+            var run = System.Orchestration.RunTestAsync(config);
+
+            var failure = await Asserting.That(run).FailsIn(TestPhase.Warmup);
+            Asserting.That(failure).MentionsAnyOf("no answer");
+
+            Output.WriteLine($"Failure message: {failure.Message}");
+        }
+        finally
+        {
+            await System.ReferenceService.DiesAsync();
         }
     }
 

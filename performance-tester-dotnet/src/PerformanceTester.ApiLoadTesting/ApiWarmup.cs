@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
 
 namespace PerformanceTester.ApiLoadTesting;
 
@@ -7,9 +8,11 @@ namespace PerformanceTester.ApiLoadTesting;
 /// Warms an API up before it is measured: calls it a number of times, one call at a time, without k6. Unmeasured.
 /// </summary>
 /// <remarks>
-/// A call that fails (a status other than success, a connection error, a timeout) is logged and counted, never thrown:
-/// the load test measures failures, the warmup only has to run the code paths. One <see cref="HttpClient"/> serves
-/// every call, so connections are reused like k6's.
+/// A call that fails (a status other than success, a connection error, no answer within <see cref="CallTimeout"/>) is
+/// logged and counted, never thrown: the load test measures failures, the warmup only has to run the code paths. But a
+/// service that stops answering at all can't be warmed up or measured: after <see cref="MaxUnansweredInARow"/> calls in
+/// a row got no answer, the batch stops and fails. One <see cref="HttpClient"/> serves every call, so connections are
+/// reused like k6's.
 /// </remarks>
 public sealed class ApiWarmup : IDisposable
 {
@@ -19,7 +22,13 @@ public sealed class ApiWarmup : IDisposable
         {"specversion":"1.0","id":"warmup","source":"urn:uuid:dotnet-performance-tester","type":"instrument.status.changed","time":"2025-01-01T00:00:00.000Z","datacontenttype":"application/json","dataschema":"https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json","data":{"deviceId":"DEVICE-001","previousStatus":"IDLE","currentStatus":"RUNNING","timestamp":"2025-01-01T00:00:00.000Z"}}
         """;
 
-    private readonly HttpClient _client = new();
+    /// <summary>How long one warmup call waits for its answer.</summary>
+    public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(2);
+
+    /// <summary>After this many calls in a row without an answer, a batch stops and fails.</summary>
+    public const int MaxUnansweredInARow = 10;
+
+    private readonly HttpClient _client = new() { Timeout = CallTimeout };
     private readonly ILogger<ApiWarmup> _logger;
 
     internal ApiWarmup(ILogger<ApiWarmup> logger)
@@ -31,16 +40,21 @@ public sealed class ApiWarmup : IDisposable
     /// Sends <paramref name="request"/> <paramref name="count"/> times, one call at a time: <c>GET</c> for a read,
     /// <c>POST</c> of one fixed event for a write.
     /// </summary>
-    /// <returns>How many of the calls failed.</returns>
+    /// <returns>
+    /// How many of the calls failed; or a failure, once <see cref="MaxUnansweredInARow"/> calls in a row got no answer
+    /// (the rest of the batch isn't sent).
+    /// </returns>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
-    public async Task<int> CallAsync(LoadRequest request, int count, CancellationToken cancellationToken)
+    public async Task<Result<int, string>> CallAsync(LoadRequest request, int count, CancellationToken cancellationToken)
     {
         var name = request.Match(read => "API", write => "write API");
         var failed = 0;
-        for (var call = 1; call <= count; call++)
+        var unansweredInARow = 0;
+        for (var call = 1; call <= count && unansweredInARow < MaxUnansweredInARow; call++)
         {
-            var answered = await CallOnceAsync(request, name, call, cancellationToken);
-            failed += answered ? 0 : 1;
+            var answer = await CallOnceAsync(request, name, call, cancellationToken);
+            failed += answer is Answer.Succeeded ? 0 : 1;
+            unansweredInARow = answer is Answer.None ? unansweredInARow + 1 : 0;
         }
 
         if (failed > 0)
@@ -48,13 +62,15 @@ public sealed class ApiWarmup : IDisposable
             _logger.LogWarning("Warmup: {Failed} {Api} calls of the batch failed", failed, name);
         }
 
-        return failed;
+        return unansweredInARow < MaxUnansweredInARow
+            ? new Result<int, string>.Success(failed)
+            : new Result<int, string>.Failure($"{unansweredInARow} {name} calls in a row got no answer within {CallTimeout.TotalSeconds:F0} s");
     }
 
     /// <inheritdoc/>
     public void Dispose() => _client.Dispose();
 
-    private async Task<bool> CallOnceAsync(LoadRequest request, string name, int call, CancellationToken cancellationToken)
+    private async Task<Answer> CallOnceAsync(LoadRequest request, string name, int call, CancellationToken cancellationToken)
     {
         try
         {
@@ -64,18 +80,18 @@ public sealed class ApiWarmup : IDisposable
                 _logger.LogWarning("Warmup {Api} call {Index} failed with status {StatusCode}", name, call, response.StatusCode);
             }
 
-            return response.IsSuccessStatusCode;
+            return response.IsSuccessStatusCode ? Answer.Succeeded : Answer.Failed;
         }
         catch (HttpRequestException ex)
         {
             _logger.LogWarning(ex, "Warmup {Api} call {Index} failed", name, call);
-            return false;
+            return Answer.None;
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             // HttpClient reports its own timeout as a cancellation; the caller's cancellation still propagates.
             _logger.LogWarning(ex, "Warmup {Api} call {Index} timed out", name, call);
-            return false;
+            return Answer.None;
         }
     }
 
@@ -89,5 +105,18 @@ public sealed class ApiWarmup : IDisposable
 
         using var content = new StringContent(WriteBody, Encoding.UTF8, "application/json");
         return await _client.PostAsync(url, content, cancellationToken);
+    }
+
+    /// <summary>How the service answered one call.</summary>
+    private enum Answer
+    {
+        /// <summary>A success status.</summary>
+        Succeeded,
+
+        /// <summary>Another status: the service answered, with an error.</summary>
+        Failed,
+
+        /// <summary>No answer: the connection failed or the call timed out.</summary>
+        None,
     }
 }

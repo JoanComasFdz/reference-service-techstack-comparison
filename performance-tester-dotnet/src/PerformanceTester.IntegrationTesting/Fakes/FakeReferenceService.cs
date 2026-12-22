@@ -55,6 +55,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
     private TimeSpan _answerDelay = TimeSpan.Zero;
     private bool _failsEveryRead;
     private int _failsEveryNthRead;
+    private bool _hangsOnReads;
     private bool _failsEveryWrite;
     private bool _writesWithoutId;
     private bool _answersWithoutStoring;
@@ -104,6 +105,9 @@ public sealed class FakeReferenceService : IAsyncDisposable
 
     /// <summary>Every read answers 500.</summary>
     public void FailsEveryApiCall() => _failsEveryRead = true;
+
+    /// <summary>No read is ever answered: each waits until the client gives up or the service dies.</summary>
+    public void HangsOnReads() => _hangsOnReads = true;
 
     /// <summary>Every <paramref name="n"/>th read answers 500; the others 200.</summary>
     public void FailsEveryNthApiCall(int n)
@@ -305,12 +309,33 @@ public sealed class FakeReferenceService : IAsyncDisposable
         return app;
     }
 
-    private IResult Read()
+    private async Task<IResult> Read(CancellationToken requestAborted)
     {
         Interlocked.Increment(ref _requestsReceived);
+        if (_hangsOnReads)
+        {
+            return await HangAsync(requestAborted);
+        }
+
         var read = Interlocked.Increment(ref _readsReceived);
         var fails = _failsEveryRead || (_failsEveryNthRead > 0 && read % _failsEveryNthRead == 0);
         return fails ? Failure() : Results.Text(ReadBody, "application/json");
+    }
+
+    /// <summary>Waits until the client gives up (<paramref name="requestAborted"/>) or the service dies; then answers 503, which nobody reads.</summary>
+    private async Task<IResult> HangAsync(CancellationToken requestAborted)
+    {
+        using var hanging = CancellationTokenSource.CreateLinkedTokenSource(requestAborted, _stopping.Token);
+        try
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, hanging.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The client gave up, or the service is dying: nothing is left to answer.
+        }
+
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
     private async Task<IResult> Write()
