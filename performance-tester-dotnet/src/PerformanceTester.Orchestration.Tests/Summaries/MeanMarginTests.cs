@@ -1,6 +1,6 @@
-using PerformanceTester.Reporting.Summaries;
+using PerformanceTester.Orchestration.Summaries;
 
-namespace PerformanceTester.Reporting.Tests.Summaries;
+namespace PerformanceTester.Orchestration.Tests.Summaries;
 
 public sealed class MeanMarginTests
 {

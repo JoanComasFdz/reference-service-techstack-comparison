@@ -7,8 +7,8 @@ namespace PerformanceTester.Reporting.Files;
 
 /// <summary>
 /// A test's report file, <c>test-report-{timestamp}-{service}.json</c>: the whole <see cref="TestReport"/>, samples
-/// included, as one snake_case JSON, with values rounded half to even. Nothing in it is
-/// computed: the comparison and the chart summarise the samples themselves. Reports written before this format, as a
+/// included, as one snake_case JSON, with values rounded half to even. Nothing is computed here: the summary the
+/// comparison and the chart read (<see cref="TestReport.Summary"/>) was computed when the test ended. Reports written before this format, as a
 /// main file and seven supplementary files, are read by <see cref="LegacyReportFiles"/>.
 /// </summary>
 internal static class ReportFiles

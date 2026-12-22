@@ -147,4 +147,33 @@ public static class ProcessMonitoringAssertions
 
         return assertingThat;
     }
+
+    /// <summary>
+    /// Asserts that the last two CPU time reads succeeded, and that the second is at least
+    /// <paramref name="minimumGrowth"/> more than the first.
+    /// </summary>
+    /// <returns>The asserting instance for fluent chaining.</returns>
+    public static AssertingThat<ProcessMonitoring> HasReadAGrowingCpuTime(
+        this AssertingThat<ProcessMonitoring> assertingThat,
+        TimeSpan minimumGrowth)
+    {
+        var reads = assertingThat.InstanceToAssert.CpuTimes;
+        Assert.True(reads.Count >= 2, $"Expected two CPU time reads, but found {reads.Count}");
+        var before = Assert.IsType<Result<TimeSpan, string>.Success>(reads[^2]).Value;
+        var after = Assert.IsType<Result<TimeSpan, string>.Success>(reads[^1]).Value;
+        Assert.True(after - before >= minimumGrowth, $"Expected the CPU time to grow by {minimumGrowth}, but it grew by {after - before}");
+        return assertingThat;
+    }
+
+    /// <summary>Asserts that the last CPU time read is a failure that names <paramref name="processId"/>.</summary>
+    /// <returns>The asserting instance for fluent chaining.</returns>
+    public static AssertingThat<ProcessMonitoring> HasFailedToReadTheCpuTimeOf(
+        this AssertingThat<ProcessMonitoring> assertingThat,
+        ProcessId processId)
+    {
+        var failure = Assert.IsType<Result<TimeSpan, string>.Failure>(assertingThat.InstanceToAssert.CpuTimes[^1]);
+        var pid = processId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains(pid, failure.Error, StringComparison.Ordinal);
+        return assertingThat;
+    }
 }

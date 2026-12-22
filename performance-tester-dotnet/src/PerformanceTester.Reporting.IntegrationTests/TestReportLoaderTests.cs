@@ -137,13 +137,13 @@ public sealed class TestReportLoaderTests : IntegrationTest
 
     /// <summary>
     /// A report written before it was one file (as the runs in <c>results/</c>) still loads whole: the checked-in
-    /// legacy files are what the tester wrote for <see cref="GoldenReports.OneRun"/>.
+    /// legacy files are what the tester wrote for <see cref="GoldenReports.LegacyOneRun"/>.
     /// </summary>
     [Fact]
     public async Task LoadFromFolderAsync_WhenTheReportIsLegacy_ShouldReadItWhole()
     {
         var directory = System.FileSystem.CreateLegacyReportDirectory("one-run");
-        var original = GoldenReports.OneRun();
+        var original = GoldenReports.LegacyOneRun();
 
         try
         {
@@ -170,7 +170,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         var parent = System.FileSystem.CreateTempDirectory("loader-dot-json");
         var renamed = Path.Combine(parent, "runs.json");
         Directory.Move(directory, renamed);
-        var original = GoldenReports.OneRun();
+        var original = GoldenReports.LegacyOneRun();
 
         try
         {
@@ -220,7 +220,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
             File.Delete(path);
         }
 
-        var original = GoldenReports.OneRun();
+        var original = GoldenReports.LegacyOneRun();
         var expected = original with
         {
             WriteApiThroughputSamples = [],

@@ -1,4 +1,4 @@
-namespace PerformanceTester.Reporting.Summaries;
+namespace PerformanceTester.Orchestration.Summaries;
 
 /// <summary>
 /// Whether a measured phase was still warming up: how much slower its start was than its second half.

@@ -1,5 +1,4 @@
 using System.Globalization;
-using PerformanceTester.Reporting.Summaries;
 
 namespace PerformanceTester.Reporting.Charts;
 

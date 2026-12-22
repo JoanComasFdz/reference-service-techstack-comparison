@@ -1,6 +1,7 @@
-using PerformanceTester.Reporting.Files;
+using MathNet.Numerics.Statistics;
+using PerformanceTester.Reporting;
 
-namespace PerformanceTester.Reporting.Summaries;
+namespace PerformanceTester.Orchestration.Summaries;
 
 /// <summary>
 /// The statistics of a report's series: sample standard deviation (N-1), CV% = stdDev / mean * 100, a min that
@@ -11,7 +12,7 @@ internal static class SampleStatistics
     /// <summary>
     /// Calculates average (mean) of values.
     /// Returns NaN if collection is empty: nothing was measured, which is not the same as 0, and must not win a
-    /// "lower is better" medal (<see cref="Comparisons.Medals"/> skips NaN).
+    /// "lower is better" medal (the comparison skips NaN).
     /// </summary>
     public static double CalculateAverage(IEnumerable<double> values)
     {

@@ -388,10 +388,14 @@
 <!-- ============================================================ -->
 <h2>6. The series' summaries</h2>
 <p>
-  <code>SampleStatistics</code> summarises each series of throughput samples around the average the test measured
-  and stored in the report's results (<code>Throughputs</code>): the consumed events over the time from the start of
-  publishing to the last event, and each API test's successful requests from the first to the last. The average is
-  not computed again from the samples, so the number a comparison ranks is the number in the run's report. The
+  The report's <code>summary</code> holds each series' figures, computed once when the test ended (Orchestration's
+  <code>Summaries/RunSummaries</code>, with <code>SampleStatistics</code>), and Reporting only reads them
+  (<code>Summaries/StoredSummary</code>). Each throughput is summarised around the average the test measured and stored
+  in the report's results: the consumed events over the time from the start of publishing to the last event, and each
+  API test's successful requests from the first to the last. Nothing is computed again from the samples at comparison
+  time, so the number a comparison ranks is the number in the run's report. The CPU per event and per call is the CPU
+  time the service's process used between the start and the end of the phase (<code>cpu_seconds</code>, read from the
+  operating system), divided by the work: exact, not estimated from the samples. The
   minimum leaves zeros out (the first samples, before anything arrived, would always win). Peak, minimum, standard
   deviation and the coefficient of variation (the standard deviation as a share of the mean rate) describe the
   windows' rates; the response time is 1000 / average. Edit the stored average and the rates, each
@@ -461,7 +465,8 @@
 </p>
 <p>
   Everything in the file is decided by pure code. <code>Metrics.Measure</code> turns each report into a
-  <code>RunMetrics</code>: its throughput summaries and the averages and peaks of its samples. The tables are
+  <code>RunMetrics</code>: the summary the report stores (throughput, CPU per unit of work, averages and peaks of CPU
+  and memory), computed once when the test ended. The tables are
   <em>data</em> (<code>Tables</code>): their columns, which columns are ranked and which way, and how the rows are
   sorted. <code>MarkdownTable.Lines</code> writes any of them. <code>ComparisonMarkdown.Lines</code> puts the
   sections together, as <code>Line</code>s: values that hold no line break, because a name with one would split a
@@ -504,7 +509,7 @@
 <p>
   Each ranked column gets its own podium: its first three <em>places</em>, the highest first for throughput, the lowest
   first for resources and response time (<code>Medals.HighestFirst</code>, <code>Medals.LowestFirst</code>). A run's
-  average comes with a margin (<code>MeanMargin</code>): the 95&nbsp;% interval of that average from the run's own
+  average comes with a margin, stored in the summary (Orchestration's <code>MeanMargin</code>): the 95&nbsp;% interval of that average from the run's own
   samples, where neighbouring samples that move together count as fewer independent ones (lag-1 autocorrelation). The best
   value opens the first place. Each next value shares its place when the gap to the place's <em>first</em> value is
   within the noise of both, √(m₁² + m₂²), and opens the next place otherwise. So a 1&nbsp;% gap between two runs
@@ -579,9 +584,8 @@
   <tr><td><code>Files/ReportText.cs</code></td><td><span class="pill pure">pure</span></td><td>Cleans the text of a report read back: control characters become spaces.</td></tr>
   <tr><td><code>ValueObjects/ReportsToCompare.cs</code></td><td><span class="pill data">data</span></td><td>The reports to compare: <code>Parse</code> fails when there is none, so the comparison never gets an empty list.</td></tr>
   <tr><td><code>Comparisons/RunMetrics.cs</code>, <code>Table.cs</code>, <code>Column.cs</code>, <code>Podium.cs</code></td><td><span class="pill data">data</span></td><td>A run's numbers; a table; a column (a union: shown as it is, or ranked); the best three values.</td></tr>
-  <tr><td><code>Summaries/SampleStatistics.cs</code></td><td><span class="pill pure">pure</span></td><td>Averages, deviations, percentiles, the series' summaries (<code>ThroughputSummary</code>, <code>ResourceSummary</code>).</td></tr>
-  <tr><td><code>Summaries/Throughputs.cs</code></td><td><span class="pill pure">pure</span></td><td>The three throughput summaries of a report, each around the average its results store.</td></tr>
-  <tr><td><code>Summaries/MeanMargin.cs</code></td><td><span class="pill pure">pure</span></td><td>The 95 % margin of a run's average from its own samples (Student's t, lag-1 autocorrelation, per-phase segments).</td></tr>
+  <tr><td><code>Summaries/StoredSummary.cs</code></td><td><span class="pill pure">pure</span></td><td>The summary a report stores; for a report from before it, one with only the stored throughput averages.</td></tr>
+  <tr><td><code>RunSummary.cs</code>, <code>ThroughputSummary.cs</code>, <code>ResourceUse.cs</code>, <code>ResourceSummary.cs</code>, <code>CpuPerWork.cs</code></td><td><span class="pill data">data</span></td><td>The report's summary: what the comparison ranks and the chart shows, computed when the test ended.</td></tr>
 </table>
 </div>
 <p class="hint">The pure code has unit tests in <code>PerformanceTester.Reporting.Tests</code>; the integration tests write and read real files and check each one against checked-in golden files.</p>
@@ -783,7 +787,7 @@
   const CH_STEPS = ["ch-report", "ch-content", "ch-chart", "ch-draw", "ch-png", "ch-file"];
   const CH_TEXT = {
     "ch-report": "The report as Orchestration built it, or as TestReportLoader read it back.",
-    "ch-content": "Pure: series, legends (SampleStatistics), averages, phase lines and labels, title.",
+    "ch-content": "Pure: series, legends and averages (from the report's summary), phase lines and labels, title.",
     "ch-chart": "Data: nothing drawn yet. This is what the unit tests check.",
     "ch-draw": "Five new ScottPlot plots; the same time range on all, 10% headroom on the top one.",
     "ch-png": "Rendered and stacked, top to bottom: 2400 × 2550 px.",
@@ -889,7 +893,7 @@
   ];
   const CM_TEXT = {
     "cm-reports": "The loader read three reports from the folder (each with its samples).",
-    "cm-measure": "Metrics.Measure, once per report: summaries of the throughput, averages and peaks of CPU and memory.",
+    "cm-measure": "Metrics.Measure, once per report: reads the summary the report stores (throughput, CPU per unit of work, averages and peaks of CPU and memory); nothing is computed again.",
     "cm-runs": "Three RunMetrics, in the order the reports were read.",
     "cm-lines": "ComparisonMarkdown.Lines: each table sorts the runs its own way, ranks its columns, awards medals.",
     "cm-write": "The shell reads the clock (Generated:) and the .NET version, then writes every line.",

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using JoanComasFdz.AssertingThat;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
@@ -180,5 +181,42 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         // Assert - the loop the start began has ended
         Assert.IsAssignableFrom<OperationCanceledException>(exception);
         await progress.WaitUntilAsync(ProcessMonitorProgressQueries.HasStopped);
+    }
+
+    [Fact]
+    public void ReadCpuTime_AroundWork_ShouldGrowByAtLeastTheCpuTheWorkUsed()
+    {
+        // Arrange
+        var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
+        System.CreateProcessMonitoring();
+        System.ProcessMonitoring.ReadCpuTime(currentProcessId);
+
+        // Act - keep one core busy for 200 ms of wall time, which is at least ~100 ms of CPU on any machine
+        var busy = Stopwatch.StartNew();
+        var sum = 0.0;
+        while (busy.ElapsedMilliseconds < 200)
+        {
+            sum += Math.Sqrt(busy.ElapsedTicks);
+        }
+
+        System.ProcessMonitoring.ReadCpuTime(currentProcessId);
+
+        // Assert
+        Assert.True(sum > 0);
+        Asserting.That(System.ProcessMonitoring).HasReadAGrowingCpuTime(TimeSpan.FromMilliseconds(100));
+    }
+
+    [Fact]
+    public void ReadCpuTime_WhenTheProcessDoesNotExist_ShouldFailNamingIt()
+    {
+        // Arrange - No process has this ID: Linux caps PIDs far below int.MaxValue, Windows uses multiples of 4.
+        var missingProcessId = ProcessId.Parse(int.MaxValue).OrThrow();
+        System.CreateProcessMonitoring();
+
+        // Act
+        System.ProcessMonitoring.ReadCpuTime(missingProcessId);
+
+        // Assert
+        Asserting.That(System.ProcessMonitoring).HasFailedToReadTheCpuTimeOf(missingProcessId);
     }
 }

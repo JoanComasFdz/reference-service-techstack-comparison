@@ -48,6 +48,12 @@ public sealed record TestReport
     /// </summary>
     public required TestResults Results { get; init; }
 
+    /// <summary>
+    /// The figures computed from the run's measurements when the test ended: what the comparison ranks and the chart
+    /// shows. Null in a report written before they were stored; such a report shows only its stored throughputs.
+    /// </summary>
+    public RunSummary? Summary { get; init; }
+
     // Sample Data Collections (from Phase 2 monitoring)
 
     /// <summary>

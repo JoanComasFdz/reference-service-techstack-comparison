@@ -22,13 +22,14 @@ public sealed class ReportFilesTests
     }
 
     [Fact]
-    public void Write_ShouldWriteTheWholeReportAndNothingComputed()
+    public void Write_ShouldWriteTheWholeReportWithTheSummaryTheTestComputed()
     {
-        // The samples are in the file; no summary or sampling interval: the comparison and the chart compute them.
+        // The samples are in the file, and the summary computed from them when the test ended: the comparison and the
+        // chart read it.
         string[] expected =
         [
             "test_date", "total_runtime_seconds", "phase_timestamps", "monitored_process", "system", "configuration",
-            "results", "events_throughput_samples", "api_throughput_samples", "write_api_throughput_samples",
+            "results", "summary", "events_throughput_samples", "api_throughput_samples", "write_api_throughput_samples",
             "process_resource_samples", "system_resource_samples", "rabbit_mq_resource_samples",
             "rabbit_mq_container_info", "postgres_resource_samples", "postgres_container_info",
         ];
@@ -38,6 +39,24 @@ public sealed class ReportFilesTests
         var names = Parse(file).EnumerateObject().Select(property => property.Name).Order();
         var expectedNames = expected.Order();
         Assert.Equal(expectedNames, names);
+    }
+
+    [Fact]
+    public void Write_ShouldRoundTheCpuTimesAndKeepTheSummaryAsComputed()
+    {
+        var report = Reports.WithSamples();
+        var consume = report.Results.Phase2Consume with { CpuSeconds = 0.78868 };
+        var api = report.Results.Phase3Api with { CpuSeconds = 1.23456 };
+        var results = report.Results with { Phase2Consume = consume, Phase3Api = api };
+        var measured = report with { Results = results };
+
+        var file = ReportFiles.Write(measured);
+        var root = Parse(file);
+        var cpu = root.GetProperty("summary").GetProperty("cpu");
+        Assert.Equal(0.789, root.GetProperty("results").GetProperty("phase2_consume").GetProperty("cpu_seconds").GetDouble());
+        Assert.Equal(1.235, root.GetProperty("results").GetProperty("phase3_api").GetProperty("cpu_seconds").GetDouble());
+        Assert.Equal(7.89, cpu.GetProperty("ms_per_event").GetDouble());
+        Assert.False(cpu.TryGetProperty("ms_per_call", out _));
     }
 
     [Fact]
@@ -128,6 +147,7 @@ public sealed class ReportFilesTests
             RabbitMqContainerInfo = null,
             PostgresResourceSamples = [],
             PostgresContainerInfo = null,
+            Summary = Reports.Summary,
         };
 
         var read = Read(file);

@@ -10,8 +10,6 @@ global using System.Text.Json;
 global using System.Text.Json.Serialization;
 global using System.Threading;
 global using System.Threading.Tasks;
-// MathNet.Numerics
-global using MathNet.Numerics.Statistics;
 global using PerformanceTester.Infrastructure;
 // ScottPlot
 global using ScottPlot;

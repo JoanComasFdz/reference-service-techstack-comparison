@@ -9,6 +9,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="performance-tester" />
     <InternalsVisibleTo Include="PerformanceTester.Orchestration.Tests" />
+    <InternalsVisibleTo Include="PerformanceTester.Reporting.IntegrationTests" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,6 +29,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>compile; runtime; build; native; contentfiles; analyzers</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
     <PackageReference Include="Serilog" Version="4.4.2" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
   </ItemGroup>

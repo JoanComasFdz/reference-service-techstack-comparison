@@ -42,9 +42,9 @@ public sealed class MarkdownTableTests
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 30, cpu: 10);
         var pythonReport = Runs.Of("python", runtime: 30, cpu: 10);
-        var goRates = Runs.WithEventRates(goReport, 95, 105, 95, 105, 95, 105);
-        var rustRates = Runs.WithEventRates(rustReport, 93, 103, 93, 103, 93, 103);
-        var pythonRates = Runs.WithEventRates(pythonReport, 55, 65, 55, 65, 55, 65);
+        var goRates = Runs.WithEventsAverage(goReport, average: 100, margin: 5.25);
+        var rustRates = Runs.WithEventsAverage(rustReport, average: 98, margin: 5.25);
+        var pythonRates = Runs.WithEventsAverage(pythonReport, average: 60, margin: 5.25);
         IReadOnlyList<RunMetrics> runs =
         [
             Metrics.Measure(goRates),
@@ -233,10 +233,10 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheEvents_ShouldShowHowMuchSlowerTheStartWas()
+    public void Lines_ForTheEvents_ShouldShowTheStoredRamp()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
-        var ramping = Runs.WithEventRates(goReport, 300, 400, 400, 400, 400, 400, 400, 400, 400, 400);
+        var ramping = Runs.WithEventsRamp(goReport, 25);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(ramping)];
 
         var lines = MarkdownTable.Lines(Tables.Events, runs);
@@ -378,7 +378,8 @@ public sealed class MarkdownTableTests
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 5);
-        var unmeasuredReport = Runs.Of("unmeasured", runtime: 40, cpu: 1) with { ProcessResourceSamples = [] };
+        var unmeasuredRun = Runs.Of("unmeasured", runtime: 40, cpu: 1);
+        var unmeasuredReport = Runs.Unmeasured(unmeasuredRun);
         IReadOnlyList<RunMetrics> runs =
         [
             Metrics.Measure(unmeasuredReport),

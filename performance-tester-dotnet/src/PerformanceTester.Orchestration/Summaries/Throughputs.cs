@@ -1,4 +1,6 @@
-namespace PerformanceTester.Reporting.Summaries;
+using PerformanceTester.Reporting;
+
+namespace PerformanceTester.Orchestration.Summaries;
 
 /// <summary>
 /// The summaries of a report's three throughput series. Each average is the throughput the run measured and stored

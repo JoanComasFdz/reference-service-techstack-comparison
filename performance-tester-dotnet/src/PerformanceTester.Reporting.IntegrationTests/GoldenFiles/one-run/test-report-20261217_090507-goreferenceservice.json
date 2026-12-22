@@ -68,7 +68,8 @@
     },
     "phase2_consume": {
       "duration_seconds": 4,
-      "throughput_events_per_sec": 250
+      "throughput_events_per_sec": 250,
+      "cpu_seconds": 4.494
     },
     "phase3_api": {
       "duration_seconds": 30.123,
@@ -81,7 +82,8 @@
       "avg_response_time_ms": 0.816,
       "p95_response_time_ms": 1.345,
       "p99_response_time_ms": 2.14,
-      "was_aborted": false
+      "was_aborted": false,
+      "cpu_seconds": 13.706
     },
     "phase4_write_api": {
       "duration_seconds": 30,
@@ -94,7 +96,117 @@
       "avg_response_time_ms": 3.25,
       "p95_response_time_ms": 6.5,
       "p99_response_time_ms": 9.75,
-      "was_aborted": false
+      "was_aborted": false,
+      "cpu_seconds": 18
+    }
+  },
+  "summary": {
+    "events": {
+      "avg_rate": 250,
+      "peak_rate": 260.5,
+      "min_rate": 240.13,
+      "std_dev_rate": 125.38,
+      "cv_rate": 66.8,
+      "avg_response_time_ms": 4,
+      "total_samples": 4,
+      "total_count": 375,
+      "margin": 199.51
+    },
+    "api": {
+      "avg_rate": 995.92,
+      "peak_rate": 1010.25,
+      "min_rate": 980.4,
+      "std_dev_rate": 14.93,
+      "cv_rate": 1.5,
+      "avg_response_time_ms": 1.004,
+      "total_samples": 3,
+      "total_count": 2985,
+      "margin": 37.08
+    },
+    "write_api": {
+      "avg_rate": 299.99,
+      "peak_rate": 305.12,
+      "min_rate": 295.5,
+      "std_dev_rate": 6.8,
+      "cv_rate": 2.3,
+      "avg_response_time_ms": 3.333,
+      "total_samples": 2,
+      "total_count": 600,
+      "margin": 0
+    },
+    "successful_requests_margin": 1115.84,
+    "write_api_successful_requests_margin": 0,
+    "cpu": {
+      "events_percent": 112.35,
+      "api_percent": 45.5,
+      "ms_per_event": 4.494,
+      "ms_per_event_margin": 0,
+      "ms_per_call": 0.4573,
+      "ms_per_call_margin": 0
+    },
+    "service": {
+      "cpu": {
+        "avg": 72.62,
+        "min": 45.5,
+        "max": 112.35,
+        "mode": 112,
+        "unit": "%"
+      },
+      "memory": {
+        "avg": 49.29,
+        "min": 40.12,
+        "max": 55,
+        "mode": 55,
+        "unit": "MiB"
+      }
+    },
+    "system": {
+      "cpu": {
+        "avg": 35.71,
+        "min": 30,
+        "max": 42.13,
+        "mode": 42,
+        "unit": "%"
+      },
+      "memory": {
+        "avg": 8050.04,
+        "min": 8000.12,
+        "max": 8100,
+        "mode": 8100,
+        "unit": "MiB"
+      }
+    },
+    "rabbit_mq": {
+      "cpu": {
+        "avg": 10.43,
+        "min": 8.5,
+        "max": 12.35,
+        "mode": 12,
+        "unit": "%"
+      },
+      "memory": {
+        "avg": 141.88,
+        "min": 141.25,
+        "max": 142.5,
+        "mode": 142,
+        "unit": "MiB"
+      }
+    },
+    "postgres": {
+      "cpu": {
+        "avg": 3.62,
+        "min": 2.5,
+        "max": 4.75,
+        "mode": 5,
+        "unit": "%"
+      },
+      "memory": {
+        "avg": 60.56,
+        "min": 60.13,
+        "max": 61,
+        "mode": 61,
+        "unit": "MiB"
+      }
     }
   },
   "events_throughput_samples": [

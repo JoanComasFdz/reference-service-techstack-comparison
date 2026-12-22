@@ -26,6 +26,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PerformanceTester.Reporting\PerformanceTester.Reporting.csproj" />
+    <!-- The summary the test stores in a report (Orchestration's RunSummaries), so the reports compared are the ones a run writes -->
+    <ProjectReference Include="..\PerformanceTester.Orchestration\PerformanceTester.Orchestration.csproj" />
     <ProjectReference Include="..\PerformanceTester.IntegrationTesting\PerformanceTester.IntegrationTesting.csproj" />
   </ItemGroup>
 

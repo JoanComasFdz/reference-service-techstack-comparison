@@ -24,9 +24,6 @@
       <IncludeAssets>compile; runtime; build; native; contentfiles; analyzers</IncludeAssets>
     </PackageReference>
 
-    <!-- Statistics -->
-    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
-
     <!-- Charting (SkiaSharp managed transitively via ScottPlot) -->
     <PackageReference Include="ScottPlot" Version="5.1.59" />
   </ItemGroup>

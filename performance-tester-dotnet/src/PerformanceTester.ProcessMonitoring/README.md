@@ -22,9 +22,15 @@ var started = await monitor.StartAsync(processId, progress => { /* ProcessMonito
 var recording = started.OrThrow();
 // ... the measured work ...
 var metrics = await recording.StopAsync();   // IReadOnlyList<ProcessMetrics>, oldest first
+
+var cpuTime = monitor.ReadCpuTime(processId);
+// Result<TimeSpan, string>: the CPU time the process has used so far, all cores together; a failure when it doesn't
+// exist, exited or can't be read
 ```
 
 A recording is one measured window: each `StartAsync` starts a new one, so there is no second start to guard against. Cancelling `ct` while waiting for the first sample stops the recording and throws `OperationCanceledException`. A recording also ends on its own when the process exits, or when the process cannot be read at the start (for example, access denied), and `StopAsync` then returns what it sampled until then. A read that fails later is logged and skipped. `Recording<T>` is the shared kernel's (`PerformanceTester.Infrastructure`); `await using` it to stop it when the work ends some other way.
+
+`ReadCpuTime` reads the process's total CPU time once (`Process.TotalProcessorTime`, in 10 ms ticks on Linux), outside any recording. Two reads around a piece of work give the CPU time it used, exactly: Orchestration reads it at the start and the end of each measured phase, for the CPU time per event and per call. The samples' CPU % only estimates that, from windows of 500 ms that don't line up with the phases.
 
 ## Progress
 

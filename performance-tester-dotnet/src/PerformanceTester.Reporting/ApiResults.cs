@@ -74,4 +74,10 @@ public sealed record ApiResults
     /// successful write should be one row. Null for the read API test, and in a report written before it was recorded.
     /// </summary>
     public int? RowsStored { get; init; }
+
+    /// <summary>
+    /// The CPU time the service's process used from the start of the API test to its end, in seconds (all cores
+    /// together), read from the operating system at both ends. Null in a report written before it was recorded.
+    /// </summary>
+    public double? CpuSeconds { get; init; }
 }

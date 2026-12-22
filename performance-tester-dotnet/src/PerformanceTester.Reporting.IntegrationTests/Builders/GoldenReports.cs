@@ -1,8 +1,11 @@
+using PerformanceTester.Orchestration.Summaries;
+
 namespace PerformanceTester.Reporting.IntegrationTests.Builders;
 
 /// <summary>
 /// The fixed reports the golden files are written from. Every field the report files hold is set, already rounded as
-/// the files keep it, so a report read back from them equals the one written.
+/// the files keep it, so a report read back from them equals the one written; the summary is the one the test computes
+/// from them (<see cref="RunSummaries"/>).
 /// </summary>
 internal static class GoldenReports
 {
@@ -69,6 +72,7 @@ internal static class GoldenReports
         AvgResponseTimeMs = 0.816,
         P95ResponseTimeMs = 1.345,
         P99ResponseTimeMs = 2.14,
+        CpuSeconds = 13.706,
     };
 
     private static readonly ApiResults WriteApi = new()
@@ -83,13 +87,14 @@ internal static class GoldenReports
         AvgResponseTimeMs = 3.25,
         P95ResponseTimeMs = 6.5,
         P99ResponseTimeMs = 9.75,
+        CpuSeconds = 18,
     };
 
     private static readonly TestResults Results = new()
     {
         Phase0Warmup = Warmup,
         Phase1Publish = new PublishResults { DurationSeconds = 0.5, ThroughputEventsPerSec = 2001.96 },
-        Phase2Consume = new ConsumeResults { DurationSeconds = 4.0, ThroughputEventsPerSec = 250.0 },
+        Phase2Consume = new ConsumeResults { DurationSeconds = 4.0, ThroughputEventsPerSec = 250.0, CpuSeconds = 4.494 },
         Phase3Api = Api,
         Phase4WriteApi = WriteApi,
     };
@@ -98,7 +103,27 @@ internal static class GoldenReports
     /// One run of the Go service with every phase, the warmup and both containers. The first resource samples come
     /// before the event test starts, so they are written but not summarised.
     /// </summary>
-    public static TestReport OneRun() => new()
+    public static TestReport OneRun()
+    {
+        var measured = Measured();
+        return Summarised(measured);
+    }
+
+    /// <summary>
+    /// <see cref="OneRun"/> as a tester from before the CPU times and the summary wrote it: the legacy report files hold
+    /// this.
+    /// </summary>
+    public static TestReport LegacyOneRun()
+    {
+        var measured = Measured();
+        var consume = measured.Results.Phase2Consume with { CpuSeconds = null };
+        var api = measured.Results.Phase3Api with { CpuSeconds = null };
+        var writeApi = measured.Results.Phase4WriteApi! with { CpuSeconds = null };
+        var results = measured.Results with { Phase2Consume = consume, Phase3Api = api, Phase4WriteApi = writeApi };
+        return measured with { Results = results };
+    }
+
+    private static TestReport Measured() => new()
     {
         TestDate = TestDate,
         TotalRuntimeSeconds = 72.346,
@@ -158,19 +183,30 @@ internal static class GoldenReports
     /// </summary>
     public static IReadOnlyList<TestReport> ThreeRuns()
     {
-        var go = OneRun();
+        var go = Measured();
         var rust = Slower(go, "rustReferenceService", 8093, minutesLater: 1, factor: 0.8);
         var java = Slower(go, "java21ReferenceService", 8081, minutesLater: 2, factor: 0.6);
         var abortedApi = java.Results.Phase3Api with { WasAborted = true, AbortReason = "Aborting: 5 consecutive failures detected" };
         var javaResults = java.Results with { Phase3Api = abortedApi };
         var abortedJava = java with { Results = javaResults };
-        return [go, rust, abortedJava];
+        return [Summarised(go), Summarised(rust), Summarised(abortedJava)];
+    }
+
+    /// <summary><paramref name="report"/> with the summary the test stores for it.</summary>
+    private static TestReport Summarised(TestReport report)
+    {
+        var summary = RunSummaries.Of(report);
+        return report with { Summary = summary };
     }
 
     private static TestReport Slower(TestReport report, string name, int port, int minutesLater, double factor)
     {
         var results = report.Results;
-        var consume = results.Phase2Consume with { ThroughputEventsPerSec = results.Phase2Consume.ThroughputEventsPerSec * factor };
+        var consume = results.Phase2Consume with
+        {
+            ThroughputEventsPerSec = results.Phase2Consume.ThroughputEventsPerSec * factor,
+            CpuSeconds = results.Phase2Consume.CpuSeconds / factor,
+        };
         var totalRequests = (int)(results.Phase3Api.TotalRequests * factor);
         var errors = (int)(results.Phase3Api.ErrorCount * factor);
         var api = results.Phase3Api with
@@ -179,6 +215,7 @@ internal static class GoldenReports
             SuccessCount = totalRequests - errors,
             ErrorCount = errors,
             ThroughputCallsPerSec = results.Phase3Api.ThroughputCallsPerSec * factor,
+            CpuSeconds = results.Phase3Api.CpuSeconds / factor,
         };
         var slowerResults = results with { Phase2Consume = consume, Phase3Api = api };
         var process = report.MonitoredProcess with { Name = name, Port = port };

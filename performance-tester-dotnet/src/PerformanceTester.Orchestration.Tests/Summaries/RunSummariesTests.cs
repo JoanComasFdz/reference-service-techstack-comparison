@@ -1,0 +1,131 @@
+using PerformanceTester.Orchestration.Summaries;
+
+namespace PerformanceTester.Orchestration.Tests.Summaries;
+
+public sealed class RunSummariesTests
+{
+    [Fact]
+    public void Of_ShouldDivideTheServicesCpuTimeByItsWork()
+    {
+        // 0.5 s of CPU in the 4.87655 s event test (100 events) and 6 s in the 30 s API test (2,999 successful calls).
+        // The samples (12.5 % and 20 %) would estimate the event test at 0.79 s: the CPU time is what counts.
+        var measured = Reports.WithSamples();
+        var report = Reports.WithCpuTime(measured, eventsCpuSeconds: 0.5, apiCpuSeconds: 6);
+
+        var summary = RunSummaries.Of(report);
+        Assert.Equal(5, summary.Cpu.MsPerEvent);
+        Assert.Equal(2.0007, summary.Cpu.MsPerCall); // 6,000 ms / 2,999, rounded to 4 decimals
+        Assert.Equal(10.25, summary.Cpu.EventsPercent); // 0.5 s / 4.87655 s, rounded to 2 decimals
+        Assert.Equal(20, summary.Cpu.ApiPercent);
+    }
+
+    [Fact]
+    public void Of_WithoutCpuTime_ShouldLeaveTheCpuPerUnitOfWorkUnmeasured()
+    {
+        var report = Reports.WithSamples();
+
+        var summary = RunSummaries.Of(report);
+        Assert.Null(summary.Cpu.MsPerEvent);
+        Assert.Null(summary.Cpu.MsPerCall);
+        Assert.Null(summary.Cpu.EventsPercent);
+        Assert.Equal(0, summary.Cpu.MsPerEventMargin);
+    }
+
+    [Fact]
+    public void Of_ShouldGiveTheCpuPerEventTheRelativeMarginOfThePhasesCpuSamples()
+    {
+        // Samples at 10 % and 30 % in turn: their mean, 20 %, is ±x % of itself; 5 ms an event gets the same share.
+        var measured = Reports.WithSamples();
+        var sampled = Reports.WithServiceCpu(measured, 10, 30, 10, 30, 10, 30, 10, 30);
+        var report = Reports.WithCpuTime(sampled, eventsCpuSeconds: 0.5, apiCpuSeconds: 6);
+        double[] eventsSamples = [10, 30, 10, 30, 10, 30, 10, 30];
+        var share = MeanMargin.Of(eventsSamples) / 20;
+
+        var summary = RunSummaries.Of(report);
+        Assert.True(share > 0);
+        var expected = Math.Round(share * 5, 4);
+        Assert.Equal(expected, summary.Cpu.MsPerEventMargin);
+        Assert.Equal(0, summary.Cpu.MsPerCallMargin); // no sample in the API test
+    }
+
+    [Fact]
+    public void Of_ShouldSummariseTheResourcesOverTheMeasuredWindow()
+    {
+        var report = Reports.WithSamples();
+
+        var summary = RunSummaries.Of(report);
+        var serviceCpu = Assert.IsType<Reporting.ResourceSummary>(summary.Service.Cpu);
+        var serviceMemory = Assert.IsType<Reporting.ResourceSummary>(summary.Service.Memory);
+        var systemCpu = Assert.IsType<Reporting.ResourceSummary>(summary.System.Cpu);
+        var systemMemory = Assert.IsType<Reporting.ResourceSummary>(summary.System.Memory);
+        Assert.Equal(16.25, serviceCpu.Avg);
+        Assert.Equal(20, serviceCpu.Max);
+        Assert.Equal(41, serviceMemory.Max);
+        Assert.Equal(35, systemCpu.Avg);
+        Assert.Equal(8050, systemMemory.Avg);
+    }
+
+    [Fact]
+    public void Of_WithoutSamples_ShouldLeaveTheResourcesUnmeasured()
+    {
+        var report = Reports.WithSamples() with { ProcessResourceSamples = [], SystemResourceSamples = [] };
+
+        var summary = RunSummaries.Of(report);
+        Assert.Null(summary.Service.Cpu);
+        Assert.Null(summary.Service.Memory);
+        Assert.Null(summary.System.Cpu);
+        Assert.Null(summary.RabbitMq.Cpu);
+        Assert.Null(summary.Postgres.Memory);
+    }
+
+    [Fact]
+    public void Of_ShouldKeepTheThroughputTheTestMeasuredAndDescribeItsSamples()
+    {
+        var report = Reports.WithSamples();
+
+        var summary = RunSummaries.Of(report);
+        Assert.Equal(50, summary.Events.AvgRate); // the stored average, not the samples' 25
+        Assert.Equal(50, summary.Events.PeakRate);
+        Assert.Equal(100, summary.Api.AvgRate);
+        Assert.Equal(120, summary.Api.PeakRate);
+        Assert.Equal(0, summary.WriteApi.AvgRate);
+    }
+
+    [Fact]
+    public void Of_ShouldStoreEachThroughputsMarginAndRamp()
+    {
+        var measured = Reports.WithSamples();
+        var report = Reports.WithEventRates(measured, 300, 400, 400, 400, 400, 400, 400, 400, 400, 400);
+
+        var summary = RunSummaries.Of(report);
+        Assert.Equal(25, summary.Events.RampPercent);
+        Assert.True(summary.Events.Margin > 0);
+        Assert.Null(summary.Api.RampPercent); // two samples: too few
+        Assert.Equal(0, summary.Api.Margin);
+    }
+
+    [Fact]
+    public void Of_ShouldGiveTheSuccessfulRequestsTheRelativeMarginOfTheirRate()
+    {
+        var measured = Reports.WithSamples();
+        double[] rates = [95, 105, 95, 105, 95, 105];
+        IReadOnlyList<Reporting.ThroughputMetricSample> samples =
+        [
+            .. rates.Select((rate, index) => new Reporting.ThroughputMetricSample
+            {
+                Timestamp = measured.TestDate.AddSeconds(index),
+                ElapsedSeconds = 11 + index,
+                Rate = rate,
+                CumulativeCount = (int)rate * (index + 1),
+            }),
+        ];
+        var report = measured with { ApiThroughputSamples = samples };
+        var margin = MeanMargin.Of(rates);
+        var storedMargin = Math.Round(margin, 2);
+        var expected = Math.Round(storedMargin / 100 * 2999, 2);
+
+        var summary = RunSummaries.Of(report);
+        Assert.Equal(storedMargin, summary.Api.Margin);
+        Assert.Equal(expected, summary.SuccessfulRequestsMargin);
+    }
+}
