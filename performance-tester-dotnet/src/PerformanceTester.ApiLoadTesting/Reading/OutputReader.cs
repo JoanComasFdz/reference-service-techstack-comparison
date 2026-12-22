@@ -4,7 +4,8 @@ namespace PerformanceTester.ApiLoadTesting.Reading;
 
 /// <summary>
 /// Decides what to do with each line of k6's output while it runs: keep the measurements the summary needs, count the
-/// requests, and report progress at most every <see cref="ProgressInterval"/>.
+/// requests, count and log the lines that couldn't be read, and report progress at most every
+/// <see cref="ProgressInterval"/>.
 /// </summary>
 internal static class OutputReader
 {
@@ -19,8 +20,8 @@ internal static class OutputReader
     public static ReadingStep Decide(ReadingState state, string line, DateTimeOffset now)
     {
         var parsed = K6Output.ParseLine(line);
-        var counted = parsed.Match(point => Count(state, point.Value), skipped => state);
-        var kept = parsed.Match(point => Keep(point.Value), skipped => NothingToKeep);
+        var counted = parsed.Match(point => Count(state, point.Value), skipped => CountUnreadable(state, skipped.Error));
+        var kept = parsed.Match(point => Keep(point.Value), skipped => LogUnreadable(skipped.Error));
         return now - counted.LastReport >= ProgressInterval
             ? Report(counted, kept, now)
             : new ReadingStep(counted, kept);
@@ -32,6 +33,24 @@ internal static class OutputReader
             : state with { Requests = state.Requests.Next(), Failed = state.Failed.Next() },
         requestTimed => state,
         virtualUsersSampled => state);
+
+    private static ReadingState CountUnreadable(ReadingState state, ParseLineError error) =>
+        UnreadableLine(error) is null ? state : state with { Unreadable = state.Unreadable.Next() };
+
+    private static IReadOnlyList<ReadingAction> LogUnreadable(ParseLineError error) =>
+        UnreadableLine(error) is { } line ? [new ReadingAction.LogUnreadable(line)] : NothingToKeep;
+
+    /// <summary>
+    /// The line when <paramref name="error"/> says it was meant to be read but couldn't be: it isn't JSON, or it is a
+    /// point without a time or a number. k6 writes nothing else to its output, so such a line is a measurement lost,
+    /// perhaps a request. Null for the lines skipped on purpose.
+    /// </summary>
+    private static string? UnreadableLine(ParseLineError error) => error.Match<string?>(
+        emptyLine => null,
+        invalidJson => invalidJson.Line,
+        notAPoint => null,
+        irrelevantMetric => null,
+        malformedPoint => malformedPoint.Line);
 
     private static IReadOnlyList<ReadingAction> Keep(K6Point point) => [new ReadingAction.KeepPoint(point)];
 

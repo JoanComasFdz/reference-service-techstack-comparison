@@ -202,13 +202,18 @@ public sealed class ApiLoadTester
             CreateNoWindow = true,
         };
         startInfo.ArgumentList.Add("run");
+        // The data shares stdout with k6's own console output: its banner, its end-of-test summary and its progress
+        // line, rewritten once a second, which cut JSON lines in two and lost a few points every run (a request among
+        // them). Quiet and without a summary, k6 writes only the data there.
+        startInfo.ArgumentList.Add("--quiet");
+        startInfo.ArgumentList.Add("--summary-mode=disabled");
         startInfo.ArgumentList.Add("--out");
         startInfo.ArgumentList.Add("json=-");
         startInfo.ArgumentList.Add(scriptFile.FullName);
         // k6 reports its usage to Grafana by default: a benchmark run sends nothing anywhere but the service.
         startInfo.Environment["K6_NO_USAGE_REPORT"] = "true";
         using var process = new Process { StartInfo = startInfo };
-        _logger.LogInformation("Starting k6: k6 run --out json=- {ScriptPath}", scriptFile.FullName);
+        _logger.LogInformation("Starting k6: k6 run --quiet --summary-mode=disabled --out json=- {ScriptPath}", scriptFile.FullName);
         process.Start();
         var startedAt = RunClock.UtcNow;
         try
@@ -228,6 +233,7 @@ public sealed class ApiLoadTester
             }
 
             await process.WaitForExitAsync(CancellationToken.None);
+            LogUnreadable(state.Unreadable);
             var endedAt = RunClock.UtcNow;
             var errorText = await errorOutput;
             cancellationToken.ThrowIfCancellationRequested();
@@ -236,7 +242,7 @@ public sealed class ApiLoadTester
             reportProgress(finished);
             var outcome = K6Exit.Interpret(process.ExitCode, errorText);
             var testDuration = endedAt - startedAt;
-            return outcome.Select(ended => LoadTestSummary.Summarize(points, startedAt, testDuration, ended));
+            return outcome.Select(ended => LoadTestSummary.Summarize(points, startedAt, testDuration, ended) with { UnreadableLines = state.Unreadable });
         }
         finally
         {
@@ -245,13 +251,24 @@ public sealed class ApiLoadTester
         }
     }
 
-    private static void CarryOut(IReadOnlyList<ReadingAction> actions, List<K6Point> points, Action<ApiLoadTesterProgress> reportProgress)
+    private void CarryOut(IReadOnlyList<ReadingAction> actions, List<K6Point> points, Action<ApiLoadTesterProgress> reportProgress)
     {
         foreach (var action in actions)
         {
             action.Match(
                 keepPoint => points.Add(keepPoint.Point),
-                report => reportProgress(report.Progress));
+                report => reportProgress(report.Progress),
+                logUnreadable => _logger.LogDebug("Unreadable k6 output line: {Line}", logUnreadable.Line));
+        }
+    }
+
+    private void LogUnreadable(LineCount unreadable)
+    {
+        if (unreadable.Value > 0)
+        {
+            _logger.LogWarning(
+                "{UnreadableLines} lines of k6's output couldn't be read: their measurements, perhaps requests, are missing from the results",
+                unreadable.Value);
         }
     }
 

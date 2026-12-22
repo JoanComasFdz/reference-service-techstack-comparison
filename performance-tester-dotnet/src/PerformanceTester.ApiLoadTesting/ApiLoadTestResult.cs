@@ -24,4 +24,11 @@ public sealed record ApiLoadTestResult(
     ResponseTimeMs P99RequestDurationMs,
     RequestsPerSecond RequestsPerSecond,
     IReadOnlyCollection<ApiThroughputSample> ThroughputSamples,
-    ApiLoadTestOutcome Outcome);
+    ApiLoadTestOutcome Outcome)
+{
+    /// <summary>
+    /// The lines of k6's output that looked like measurements but couldn't be read: each lost a point, perhaps a
+    /// request, so the counts above may be short by as many. Zero in a sound run.
+    /// </summary>
+    public LineCount UnreadableLines { get; init; } = LineCount.Zero;
+}

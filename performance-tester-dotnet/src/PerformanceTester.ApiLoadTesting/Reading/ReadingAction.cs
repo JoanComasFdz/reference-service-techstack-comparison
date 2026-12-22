@@ -14,4 +14,7 @@ internal partial record ReadingAction
 
     /// <summary>Send <paramref name="Progress"/> to the caller's progress callback.</summary>
     partial record Report(ApiLoadTesterProgress Progress);
+
+    /// <summary>Log <paramref name="Line"/>, which looked like a measurement but couldn't be read.</summary>
+    partial record LogUnreadable(string Line);
 }
