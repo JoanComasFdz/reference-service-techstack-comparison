@@ -18,6 +18,7 @@ using PerformanceTester.Orchestration.Warmup;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.Setup;
+using PerformanceTester.Setup.ValueObjects;
 using PerformanceTester.SystemMonitoring;
 using Serilog.Context;
 
@@ -417,10 +418,9 @@ public sealed class Orchestrator
     // ---- Event test ----
 
     /// <summary>
-    /// Pauses (<see cref="SettleTime"/>), so the warmup's last work is done; starts the monitors' recordings (process,
-    /// system, Docker) into <paramref name="recordings"/>, then publishes the
-    /// events while the service consumes them: the measured part. The throughput samples of the warmup are cleared
-    /// first.
+    /// The event test: pauses (<see cref="SettleTime"/>), so the warmup's last work is done; starts the monitors'
+    /// recordings into <paramref name="recordings"/>; publishes the events while the service consumes them, inside the
+    /// measured window (<see cref="InMeasuredWindowAsync{T}"/>); then counts the rows the service stored.
     /// </summary>
     private async Task<Result<EventTestOutput, string>> EventTestAsync(
         ProcessId processId,
@@ -429,53 +429,73 @@ public sealed class Orchestrator
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        await SettleAsync("event test", cancellationToken);
-        _logger.LogInformation("Starting event throughput test with {Count} events", config.EventCount);
-        _eventConsumer.ClearSamples();
-        _logger.LogInformation("Starting process monitoring for PID {ProcessId}...", processId.Value);
-        var processRecording = await _processMonitor.StartAsync(processId, recordings.Stops.Report, cancellationToken)
-            .MapError(error => $"Process monitoring failed: {error}");
-        processRecording.Tap(recordings.Add);
-        return await processRecording.BindAsync(_ => StartSystemMonitoringAsync(processId, recordings, config, reportProgress, cancellationToken));
+        var tested = from settled in SettleAsync("event test", cancellationToken)
+                     from recording in StartRecordingsAsync(processId, recordings, config, cancellationToken)
+                     from events in InMeasuredWindowAsync(processId, () => PublishAndTrackAsync(config, reportProgress, cancellationToken))
+                     from rows in CountStoredEventsAsync(config, cancellationToken)
+                     select new EventTestOutput(events.Output, events.Start, events.End, events.CpuTime, rows);
+        var measured = await tested;
+        measured.Tap(output => LogEventTest(output, config));
+        return measured;
     }
 
-    private async Task<Result<EventTestOutput, string>> StartSystemMonitoringAsync(
+    /// <summary>
+    /// Clears the warmup's throughput samples, then starts the process, system and Docker monitors' recordings, in that
+    /// order, into <paramref name="recordings"/>.
+    /// </summary>
+    /// <returns>A failure when a monitor stopped before its first sample.</returns>
+    private Task<Result<Unit, string>> StartRecordingsAsync(
         ProcessId processId,
         MonitorRecordings recordings,
         TestConfiguration config,
-        Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Starting event throughput test with {Count} events", config.EventCount);
+        _eventConsumer.ClearSamples();
+        return from process in StartProcessRecordingAsync(processId, recordings, cancellationToken)
+               from system in StartSystemRecordingAsync(recordings, cancellationToken)
+               from docker in StartDockerRecordingAsync(recordings, cancellationToken)
+               select Unit.Value;
+    }
+
+    private async Task<Result<Unit, string>> StartProcessRecordingAsync(
+        ProcessId processId,
+        MonitorRecordings recordings,
+        CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Starting process monitoring for PID {ProcessId}...", processId.Value);
+        var started = await _processMonitor.StartAsync(processId, recordings.Stops.Report, cancellationToken)
+            .MapError(error => $"Process monitoring failed: {error}");
+        started.Tap(recordings.Add);
+        return started.Select(_ => Unit.Value);
+    }
+
+    private async Task<Result<Unit, string>> StartSystemRecordingAsync(MonitorRecordings recordings, CancellationToken cancellationToken)
     {
         _logger.LogInformation(
             "Starting system-wide monitoring (CPU: {CpuCount} cores, WSL2: {IsWsl2})...",
             _systemMonitor.CpuCount,
             _systemMonitor.IsWsl2);
-        var systemRecording = await _systemMonitor.StartAsync(recordings.Stops.Report, cancellationToken)
+        var started = await _systemMonitor.StartAsync(recordings.Stops.Report, cancellationToken)
             .MapError(error => $"System monitoring failed: {error}");
-        systemRecording.Tap(recordings.Add);
-        return await systemRecording.BindAsync(_ => StartDockerMonitoringAsync(processId, recordings, config, reportProgress, cancellationToken));
+        started.Tap(recordings.Add);
+        return started.Select(_ => Unit.Value);
     }
 
-    private async Task<Result<EventTestOutput, string>> StartDockerMonitoringAsync(
-        ProcessId processId,
-        MonitorRecordings recordings,
-        TestConfiguration config,
-        Action<TestRunProgress> reportProgress,
-        CancellationToken cancellationToken)
+    private async Task<Result<Unit, string>> StartDockerRecordingAsync(MonitorRecordings recordings, CancellationToken cancellationToken)
     {
         _logger.LogInformation("Starting Docker container monitors...");
-        var dockerRecording = await _dockerMonitor.StartAsync(recordings.Stops.Report, cancellationToken)
+        var started = await _dockerMonitor.StartAsync(recordings.Stops.Report, cancellationToken)
             .MapError(error => $"Docker monitoring failed: {error}");
-        dockerRecording.Tap(recordings.Add);
-        return await dockerRecording.BindAsync(_ => MeasureEventsAsync(processId, config, reportProgress, cancellationToken));
+        started.Tap(recordings.Add);
+        return started.Select(_ => Unit.Value);
     }
 
     /// <summary>
-    /// Publishes the events while the service consumes them, and reads the service's CPU time right before and right
-    /// after: the CPU the event test used, exactly.
+    /// Publishes the events while the service consumes them: publishing and consuming run at the same time, and a failed
+    /// publish stops the wait at once (<see cref="PublishWhileTracking"/>).
     /// </summary>
-    private async Task<Result<EventTestOutput, string>> MeasureEventsAsync(
-        ProcessId processId,
+    private Task<Result<PublishMetrics, string>> PublishAndTrackAsync(
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
@@ -494,52 +514,18 @@ public sealed class Orchestrator
             }
         }
 
-        var cpuAtStart = ReadServiceCpuTime(processId);
-        var measured = await cpuAtStart.BindAsync(startCpu => PublishWhileTrackingAsync(processId, startCpu, config, RelayEventProgress, cancellationToken));
-        measured.Tap(output => LogEventTest(output, config));
-        return measured;
-    }
-
-    private async Task<Result<EventTestOutput, string>> PublishWhileTrackingAsync(
-        ProcessId processId,
-        TimeSpan cpuAtStart,
-        TestConfiguration config,
-        Action<EventConsumerProgress> relayEventProgress,
-        CancellationToken cancellationToken)
-    {
-        // Publishing and consuming run at the same time: the service consumes while the events arrive.
-        var start = RunClock.UtcNow.UtcDateTime;
-        var published = await PublishWhileTracking.RunAsync(
-            trackingToken => _eventConsumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout.Value, relayEventProgress, trackingToken),
+        return PublishWhileTracking.RunAsync(
+            trackingToken => _eventConsumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout.Value, RelayEventProgress, trackingToken),
             () => _eventPublisher.PublishEventsAsync(config.EventCount, cancellationToken),
             cancellationToken);
-        var end = RunClock.UtcNow.UtcDateTime;
-        var cpuAtEnd = ReadServiceCpuTime(processId);
-        var measured = from metrics in published
-                       from endCpu in cpuAtEnd
-                       select (Metrics: metrics, CpuTime: endCpu - cpuAtStart);
-        return await measured.BindAsync(events => CountStoredEventsAsync(events.Metrics, start, end, events.CpuTime, config, cancellationToken));
     }
-
-    /// <summary>The CPU time the service has used so far (<see cref="ProcessMonitor.ReadCpuTime"/>).</summary>
-    private Result<TimeSpan, string> ReadServiceCpuTime(ProcessId processId) =>
-        _processMonitor.ReadCpuTime(processId).MapError(error => $"Couldn't read the service's CPU time: {error}");
 
     /// <summary>
     /// Counts the rows the service stored in the event test, which started from an empty database: one per event when
     /// it did the work it answered for. A count that doesn't match is recorded, not a failure: the report shows it.
     /// </summary>
-    private async Task<Result<EventTestOutput, string>> CountStoredEventsAsync(
-        PublishMetrics metrics,
-        DateTime start,
-        DateTime end,
-        TimeSpan cpuTime,
-        TestConfiguration config,
-        CancellationToken cancellationToken)
-    {
-        var stored = await _rowCounter.CountAsync(config.DatabaseName, cancellationToken);
-        return stored.Select(rows => new EventTestOutput(metrics, start, end, cpuTime, rows));
-    }
+    private Task<Result<RowCount, string>> CountStoredEventsAsync(TestConfiguration config, CancellationToken cancellationToken) =>
+        _rowCounter.CountAsync(config.DatabaseName, cancellationToken);
 
     private void LogEventTest(EventTestOutput output, TestConfiguration config)
     {
@@ -566,21 +552,29 @@ public sealed class Orchestrator
 
     // ---- API test ----
 
-    /// <summary>The read API test: after the pause (<see cref="SettleTime"/>), k6 calls <c>GET /kpi</c>.</summary>
+    /// <summary>
+    /// The read API test: pauses (<see cref="SettleTime"/>), then k6 calls <c>GET /kpi</c> inside the measured window
+    /// (<see cref="InMeasuredWindowAsync{T}"/>).
+    /// </summary>
     private async Task<Result<ApiTestOutput, string>> ApiTestAsync(
         ProcessId processId,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        await SettleAsync("API test", cancellationToken);
-        return await LoadApiAsync(processId, config, config.ApiUrl, url => new LoadRequest.Read(url), "API test", reportProgress, cancellationToken);
+        var request = new LoadRequest.Read(config.ApiUrl);
+        var tested = from settled in SettleAsync("API test", cancellationToken)
+                     from api in InMeasuredWindowAsync(processId, () => LoadApiAsync(request, "API test", config, reportProgress, cancellationToken))
+                     select new ApiTestOutput(api.Output, api.Start, api.End, api.CpuTime);
+        var measured = await tested;
+        measured.Tap(output => LogApiTest("API test", output));
+        return measured;
     }
 
     /// <summary>
     /// The write API test: clears the database, so every service's test starts from an empty table, pauses
-    /// (<see cref="SettleTime"/>), then k6 posts events to <c>/instrument-status</c>, then the rows the service stored are
-    /// counted.
+    /// (<see cref="SettleTime"/>), then k6 posts events to <c>/instrument-status</c> inside the measured window
+    /// (<see cref="InMeasuredWindowAsync{T}"/>), then the rows the service stored are counted.
     /// </summary>
     private async Task<Result<WriteApiTestOutput, string>> WriteApiTestAsync(
         ProcessId processId,
@@ -588,18 +582,21 @@ public sealed class Orchestrator
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        var loaded = from cleared in ClearDatabaseAsync(config, "Failed to clear database before the write API test", cancellationToken)
+        var request = new LoadRequest.Write(config.WriteApiUrl);
+        var tested = from cleared in ClearDatabaseAsync(config, "Failed to clear database before the write API test", cancellationToken)
                      from settled in SettleAsync("write API test", cancellationToken)
-                     from api in LoadApiAsync(processId, config, config.WriteApiUrl, url => new LoadRequest.Write(url), "Write API test", reportProgress, cancellationToken)
+                     from api in InMeasuredWindowAsync(processId, () => LoadApiAsync(request, "Write API test", config, reportProgress, cancellationToken))
                      from rows in _rowCounter.CountAsync(config.DatabaseName, cancellationToken)
-                     select new WriteApiTestOutput(api, rows);
-        var written = await loaded;
+                     let output = new ApiTestOutput(api.Output, api.Start, api.End, api.CpuTime)
+                     select new WriteApiTestOutput(output, rows);
+        var written = await tested;
         written.Tap(LogWriteApiTest);
         return written;
     }
 
     private void LogWriteApiTest(WriteApiTestOutput output)
     {
+        LogApiTest("Write API test", output.Api);
         var successful = output.Api.Result.TotalRequests.Value - output.Api.Result.FailedRequests.Value;
         _logger.LogInformation(
             "Write API test: the service stored {Rows} rows for {Successful} successful writes",
@@ -618,16 +615,11 @@ public sealed class Orchestrator
         return new Result<Unit, string>.Success(Unit.Value);
     }
 
-    /// <summary>
-    /// Runs k6 against <paramref name="url"/>, and reads the service's CPU time right before and right after. The script
-    /// goes to the results folder.
-    /// </summary>
-    private async Task<Result<ApiTestOutput, string>> LoadApiAsync(
-        ProcessId processId,
-        TestConfiguration config,
-        TargetUrl url,
-        Func<TargetUrl, LoadRequest> toRequest,
+    /// <summary>Runs k6 with <paramref name="request"/>. The script goes to the results folder.</summary>
+    private async Task<Result<ApiLoadTestResult, string>> LoadApiAsync(
+        LoadRequest request,
         string name,
+        TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
@@ -636,23 +628,7 @@ public sealed class Orchestrator
             name,
             config.Api.Duration.TotalSeconds,
             config.Api.Workers);
-        var request = toRequest(url);
         var scriptDirectory = new DirectoryInfo(config.ResultsFolder.Value);
-        var cpuAtStart = ReadServiceCpuTime(processId);
-        return await cpuAtStart.BindAsync(startCpu => RunK6Async(processId, startCpu, request, scriptDirectory, name, config, reportProgress, cancellationToken));
-    }
-
-    private async Task<Result<ApiTestOutput, string>> RunK6Async(
-        ProcessId processId,
-        TimeSpan cpuAtStart,
-        LoadRequest request,
-        DirectoryInfo scriptDirectory,
-        string name,
-        TestConfiguration config,
-        Action<TestRunProgress> reportProgress,
-        CancellationToken cancellationToken)
-    {
-        var start = RunClock.UtcNow.UtcDateTime;
         var run = await _apiLoadTester.RunAsync(
             request,
             config.Api.LoadDuration,
@@ -661,14 +637,7 @@ public sealed class Orchestrator
             scriptDirectory,
             progress => RunProgress.FromApi(progress).Tap(reportProgress),
             cancellationToken);
-        var end = RunClock.UtcNow.UtcDateTime;
-        var cpuAtEnd = ReadServiceCpuTime(processId);
-        var tested = run.MapError(error => $"{name} failed: {error}");
-        var measured = from result in tested
-                       from endCpu in cpuAtEnd
-                       select new ApiTestOutput(result, start, end, endCpu - cpuAtStart);
-        measured.Tap(output => LogApiTest(name, output));
-        return measured;
+        return run.MapError(error => $"{name} failed: {error}");
     }
 
     private void LogApiTest(string name, ApiTestOutput output)
@@ -688,6 +657,32 @@ public sealed class Orchestrator
             result.P99RequestDurationMs.Value);
         _logger.LogInformation("{Name}: the service used {CpuSeconds:F3}s of CPU", name, output.CpuTime.TotalSeconds);
     }
+
+    // ---- Measured window ----
+
+    /// <summary>
+    /// The measured window, the same for every measured phase: reads the service's CPU time
+    /// (<see cref="ProcessMonitor.ReadCpuTime"/>), starts the clock, does <paramref name="work"/>, stops the clock, and
+    /// reads the CPU time again. The difference is the CPU the phase used, exactly.
+    /// </summary>
+    /// <returns>What the work produced, with its window and CPU time; or the first failure: the first CPU read, the work,
+    /// then the second CPU read.</returns>
+    private async Task<Result<Measured<T>, string>> InMeasuredWindowAsync<T>(ProcessId processId, Func<Task<Result<T, string>>> work)
+    {
+        var cpuAtStart = ReadServiceCpuTime(processId);
+        var start = RunClock.UtcNow.UtcDateTime;
+        var done = await cpuAtStart.BindAsync(_ => work());
+        var end = RunClock.UtcNow.UtcDateTime;
+        var cpuAtEnd = ReadServiceCpuTime(processId);
+        return from startCpu in cpuAtStart
+               from output in done
+               from endCpu in cpuAtEnd
+               select new Measured<T>(output, start, end, endCpu - startCpu);
+    }
+
+    /// <summary>The CPU time the service has used so far (<see cref="ProcessMonitor.ReadCpuTime"/>).</summary>
+    private Result<TimeSpan, string> ReadServiceCpuTime(ProcessId processId) =>
+        _processMonitor.ReadCpuTime(processId).MapError(error => $"Couldn't read the service's CPU time: {error}");
 
     // ---- Teardown ----
 
