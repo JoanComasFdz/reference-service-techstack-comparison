@@ -3,25 +3,43 @@ using PerformanceTester.Reporting;
 namespace PerformanceTester.Orchestration.Summaries;
 
 /// <summary>
-/// The part of a run whose resource samples the summaries cover: from the start of the event test to the end of the
-/// last API test (the write API test, when the run has one). The monitors start about a second before the events are
-/// published, while the later monitors wait for their first samples, and the service is idle then; averaging those
+/// The part of a run whose resource samples the summaries cover: the measured phases, from the start of the event test
+/// to the end of the last API test (the write API test, when the run has one), without the pauses between them. The
+/// monitors start about a second before the events are published, while the later monitors wait for their first
+/// samples, and the service is idle then and in the pauses (<see cref="Orchestrator.SettleTime"/>); averaging those
 /// samples in would pull every average down. Reports written before the monitors stopped at the end of the write API
 /// test also hold idle samples after it.
 /// </summary>
 internal static class MeasuredWindow
 {
     /// <summary>
-    /// The samples of <paramref name="samples"/> taken inside <paramref name="report"/>'s measured window, by
-    /// <paramref name="elapsedSeconds"/>. All of them when none is inside: a report without phase times still has a
-    /// summary.
+    /// The samples of <paramref name="samples"/> taken inside <paramref name="report"/>'s measured phases, by
+    /// <paramref name="elapsedSeconds"/>, whose whole interval lies inside them: a sample's CPU covers the time since the
+    /// sample before it, so the first sample after a pause, whose interval starts in the pause, is left out. All of them
+    /// when none is inside: a report without phase times still has a summary.
     /// </summary>
     public static IReadOnlyList<T> Samples<T>(TestReport report, IReadOnlyList<T> samples, Func<T, double> elapsedSeconds)
     {
-        var start = Start(report);
-        var end = End(report);
-        var inside = samples.Where(sample => elapsedSeconds(sample) >= start && elapsedSeconds(sample) <= end).ToList();
+        var phases = Phases(report);
+        var inside = Inside(samples, elapsedSeconds, phases);
         return inside.Count == 0 ? samples : inside;
+    }
+
+    /// <summary>
+    /// The samples of <paramref name="samples"/> whose interval, from the sample before (when there is one) to them,
+    /// lies inside one of <paramref name="windows"/>, by <paramref name="elapsedSeconds"/>. Windows that overlap or touch
+    /// count as one: a sample whose interval crosses from one phase into the next, with no pause between, stays.
+    /// </summary>
+    public static IReadOnlyList<T> Inside<T>(IReadOnlyList<T> samples, Func<T, double> elapsedSeconds, IEnumerable<(double Start, double End)> windows)
+    {
+        var merged = Merged(windows);
+        var ordered = samples.OrderBy(elapsedSeconds).ToList();
+        var previous = ordered.Select(elapsedSeconds).Prepend(double.NaN);
+        return ordered
+            .Zip(previous, (sample, before) => (Sample: sample, At: elapsedSeconds(sample), Before: before))
+            .Where(sample => merged.Any(window => Covers(window, sample.At, sample.Before)))
+            .Select(sample => sample.Sample)
+            .ToList();
     }
 
     /// <summary>When <paramref name="report"/>'s measured window starts, in seconds since the run started: the event test.</summary>
@@ -29,4 +47,44 @@ internal static class MeasuredWindow
 
     /// <summary>When it ends: the end of the write API test, or of the read API test in a run without one.</summary>
     public static double End(TestReport report) => report.PhaseTimestamps.Phase4End ?? report.PhaseTimestamps.Phase3End;
+
+    /// <summary>
+    /// The measured phases of <paramref name="report"/>: the event test (publishing and consuming), the read API test,
+    /// and the write API test when the run has one.
+    /// </summary>
+    public static IEnumerable<(double Start, double End)> Phases(TestReport report)
+    {
+        var phases = report.PhaseTimestamps;
+        yield return (Math.Min(phases.Phase1Start, phases.Phase2Start), Math.Max(phases.Phase1End, phases.Phase2End));
+        yield return (phases.Phase3Start, phases.Phase3End);
+        if (phases is { Phase4Start: { } writeStart, Phase4End: { } writeEnd })
+        {
+            yield return (writeStart, writeEnd);
+        }
+    }
+
+    /// <summary>
+    /// Whether a sample taken at <paramref name="at"/> lies in <paramref name="window"/> with its interval: the sample
+    /// before it, at <paramref name="before"/>, too. The first sample (NaN before it) needs only its own time inside.
+    /// </summary>
+    private static bool Covers((double Start, double End) window, double at, double before) =>
+        at >= window.Start && at <= window.End && (double.IsNaN(before) || before >= window.Start);
+
+    private static List<(double Start, double End)> Merged(IEnumerable<(double Start, double End)> windows)
+    {
+        var merged = new List<(double Start, double End)>();
+        foreach (var window in windows.OrderBy(window => window.Start))
+        {
+            if (merged.Count > 0 && window.Start <= merged[^1].End)
+            {
+                merged[^1] = (merged[^1].Start, Math.Max(merged[^1].End, window.End));
+            }
+            else
+            {
+                merged.Add(window);
+            }
+        }
+
+        return merged;
+    }
 }

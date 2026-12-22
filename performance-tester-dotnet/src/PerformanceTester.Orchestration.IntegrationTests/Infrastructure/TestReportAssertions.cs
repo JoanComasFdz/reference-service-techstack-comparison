@@ -284,6 +284,20 @@ public static class TestReportAssertions
     }
 
     /// <summary>
+    /// Asserts that the run paused (<see cref="Orchestrator.SettleTime"/>) between the event test and the read API test,
+    /// and between the read and the write API test.
+    /// </summary>
+    public static AssertingThat<TestReport> PausedBetweenThePhases(this AssertingThat<TestReport> assertingThat)
+    {
+        var phases = assertingThat.InstanceToAssert.PhaseTimestamps;
+        var settle = Orchestrator.SettleTime.TotalSeconds;
+        var writeStart = Assert.IsType<double>(phases.Phase4Start);
+        Assert.True(phases.Phase3Start - phases.Phase2End >= settle, "The read API test should start after the pause");
+        Assert.True(writeStart - phases.Phase3End >= settle, "The write API test should start after the pause");
+        return assertingThat;
+    }
+
+    /// <summary>
     /// Asserts that the report records that the service stored nothing: no row after the event test or the write test.
     /// </summary>
     public static AssertingThat<TestReport> RecordsThatNothingWasStored(this AssertingThat<TestReport> assertingThat)

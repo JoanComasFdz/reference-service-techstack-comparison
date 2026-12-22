@@ -41,6 +41,13 @@ public sealed class Orchestrator
     private static readonly TimeSpan ServiceDiscoveryTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan QueueRecoveryDelay = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>
+    /// How long the run pauses before each measured phase (the event test, the read API test, the write API test), so
+    /// the work of the phase before (garbage collection, flushing, the database clearing) doesn't land in the next
+    /// one's CPU time and throughput. The same for every service; the pause isn't measured.
+    /// </summary>
+    public static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(2);
+
     private readonly ServiceDiscovery _serviceDiscovery;
     private readonly DatabaseCleaner _databaseCleaner;
     private readonly RowCounter _rowCounter;
@@ -410,7 +417,8 @@ public sealed class Orchestrator
     // ---- Event test ----
 
     /// <summary>
-    /// Starts the monitors' recordings (process, system, Docker) into <paramref name="recordings"/>, then publishes the
+    /// Pauses (<see cref="SettleTime"/>), so the warmup's last work is done; starts the monitors' recordings (process,
+    /// system, Docker) into <paramref name="recordings"/>, then publishes the
     /// events while the service consumes them: the measured part. The throughput samples of the warmup are cleared
     /// first.
     /// </summary>
@@ -421,6 +429,7 @@ public sealed class Orchestrator
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
+        await SettleAsync("event test", cancellationToken);
         _logger.LogInformation("Starting event throughput test with {Count} events", config.EventCount);
         _eventConsumer.ClearSamples();
         _logger.LogInformation("Starting process monitoring for PID {ProcessId}...", processId.Value);
@@ -557,17 +566,21 @@ public sealed class Orchestrator
 
     // ---- API test ----
 
-    /// <summary>The read API test: k6 calls <c>GET /kpi</c>.</summary>
-    private Task<Result<ApiTestOutput, string>> ApiTestAsync(
+    /// <summary>The read API test: after the pause (<see cref="SettleTime"/>), k6 calls <c>GET /kpi</c>.</summary>
+    private async Task<Result<ApiTestOutput, string>> ApiTestAsync(
         ProcessId processId,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
-        CancellationToken cancellationToken) =>
-        LoadApiAsync(processId, config, config.ApiUrl, url => new LoadRequest.Read(url), "API test", reportProgress, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        await SettleAsync("API test", cancellationToken);
+        return await LoadApiAsync(processId, config, config.ApiUrl, url => new LoadRequest.Read(url), "API test", reportProgress, cancellationToken);
+    }
 
     /// <summary>
-    /// The write API test: clears the database, so every service's test starts from an empty table, then k6 posts
-    /// events to <c>/instrument-status</c>, then the rows the service stored are counted.
+    /// The write API test: clears the database, so every service's test starts from an empty table, pauses
+    /// (<see cref="SettleTime"/>), then k6 posts events to <c>/instrument-status</c>, then the rows the service stored are
+    /// counted.
     /// </summary>
     private async Task<Result<WriteApiTestOutput, string>> WriteApiTestAsync(
         ProcessId processId,
@@ -576,6 +589,7 @@ public sealed class Orchestrator
         CancellationToken cancellationToken)
     {
         var loaded = from cleared in ClearDatabaseAsync(config, "Failed to clear database before the write API test", cancellationToken)
+                     from settled in SettleAsync("write API test", cancellationToken)
                      from api in LoadApiAsync(processId, config, config.WriteApiUrl, url => new LoadRequest.Write(url), "Write API test", reportProgress, cancellationToken)
                      from rows in _rowCounter.CountAsync(config.DatabaseName, cancellationToken)
                      select new WriteApiTestOutput(api, rows);
@@ -591,6 +605,17 @@ public sealed class Orchestrator
             "Write API test: the service stored {Rows} rows for {Successful} successful writes",
             output.StoredRows,
             successful);
+    }
+
+    /// <summary>
+    /// Waits <see cref="SettleTime"/> before <paramref name="phase"/>, so the service finishes the work of the phase
+    /// before.
+    /// </summary>
+    private async Task<Result<Unit, string>> SettleAsync(string phase, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Pausing {Seconds:F1}s before the {Phase}", SettleTime.TotalSeconds, phase);
+        await Task.Delay(SettleTime, cancellationToken);
+        return new Result<Unit, string>.Success(Unit.Value);
     }
 
     /// <summary>

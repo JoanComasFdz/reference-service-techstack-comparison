@@ -95,12 +95,13 @@ internal static class RunSummaries
 
     /// <summary>
     /// The margin of the mean of the service's CPU samples taken from <paramref name="start"/> to
-    /// <paramref name="end"/>, as a share of that mean; 0 when it can't be estimated.
+    /// <paramref name="end"/> whose interval lies inside too (<see cref="MeasuredWindow.Inside"/>), as a share of that
+    /// mean; 0 when it can't be estimated.
     /// </summary>
     private static double RelativeMargin(TestReport report, double start, double end)
     {
-        var samples = report.ProcessResourceSamples
-            .Where(sample => sample.ElapsedSeconds >= start && sample.ElapsedSeconds <= end)
+        (double Start, double End)[] phase = [(start, end)];
+        var samples = MeasuredWindow.Inside(report.ProcessResourceSamples, sample => sample.ElapsedSeconds, phase)
             .Select(sample => sample.CpuPercent)
             .ToList();
         var margin = MeanMargin.Of(samples);
