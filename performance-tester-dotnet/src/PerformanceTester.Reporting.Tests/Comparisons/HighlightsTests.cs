@@ -53,7 +53,8 @@ public sealed class HighlightsTests
     public void Lines_WhenARunHasNoProcessSamples_ShouldNotGiveItTheLowestCpuOrMemory()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
-        var unmeasuredReport = Runs.Of("unmeasured", runtime: 20, cpu: 1) with { ProcessResourceSamples = [] };
+        var unmeasuredRun = Runs.Of("unmeasured", runtime: 20, cpu: 1);
+        var unmeasuredReport = Runs.Unmeasured(unmeasuredRun);
         IReadOnlyList<RunMetrics> runs =
         [
             Metrics.Measure(unmeasuredReport),
@@ -112,7 +113,8 @@ public sealed class HighlightsTests
     [Fact]
     public void Lines_WhenNoRunHasProcessSamples_ShouldSayNotMeasured()
     {
-        var unmeasuredReport = Runs.Of("unmeasured", runtime: 20, cpu: 1) with { ProcessResourceSamples = [] };
+        var unmeasuredRun = Runs.Of("unmeasured", runtime: 20, cpu: 1);
+        var unmeasuredReport = Runs.Unmeasured(unmeasuredRun);
         var run = Metrics.Measure(unmeasuredReport);
         IReadOnlyList<RunMetrics> runs = [run];
 

@@ -147,6 +147,8 @@
 <p>
   The slice follows the <em>functional core, imperative shell</em> idea. <code>ProcessMonitor</code> is the shell:
   <code>StartAsync</code> starts a recording whose loop talks to the operating system, keeps the samples and reports progress; stopping the recording returns the samples.
+  <code>ReadCpuTime</code> reads the process's total CPU time once, outside any recording: Orchestration reads it at the
+  start and the end of each measured phase, so the difference is exactly the CPU the phase used.
   Every decision is a pure static function that the shell calls with values: what to do after each observation
   (<code>Sampler</code>), the CPU percentage (<code>CpuUsage</code>) and the service name (<code>ServiceName</code>).
 </p>

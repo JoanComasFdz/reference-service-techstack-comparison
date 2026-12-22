@@ -1,11 +1,12 @@
 using System.Text.Json.Serialization;
 
-namespace PerformanceTester.Reporting.Summaries;
+namespace PerformanceTester.Reporting;
 
 /// <summary>
-/// Statistical summary of a resource metric (CPU or memory).
+/// Statistical summary of a resource metric (CPU or memory) over the run's measured window: from the start of the
+/// event test to the end of the last API test.
 /// </summary>
-internal sealed record ResourceSummary
+public sealed record ResourceSummary
 {
     /// <summary>
     /// Average value.

@@ -1,12 +1,12 @@
 using System.Text.Json.Serialization;
 
-namespace PerformanceTester.Reporting.Summaries;
+namespace PerformanceTester.Reporting;
 
 /// <summary>
-/// Statistical summary of throughput metrics.
-/// Used for internal calculation output and chart data loading.
+/// The summary of one throughput series (consumed events, read API calls or write API calls), as the test computed it:
+/// the average the test measured, and the peak, minimum and spread of its samples' rates.
 /// </summary>
-internal sealed record ThroughputSummary
+public sealed record ThroughputSummary
 {
     /// <summary>
     /// Average throughput rate.
@@ -47,4 +47,16 @@ internal sealed record ThroughputSummary
     /// Total cumulative count (sum of all events/calls).
     /// </summary>
     public required int TotalCount { get; init; }
+
+    /// <summary>
+    /// How far <see cref="AvgRate"/> could be off from the run's own samples, in its unit: the half-width of the 95 %
+    /// confidence interval of the samples' mean. 0 when it can't be estimated (too few samples).
+    /// </summary>
+    public double Margin { get; init; }
+
+    /// <summary>
+    /// How much slower the first 10 % of the samples were than their second half, in percent of the second half:
+    /// above about 5 % the service was still warming up during the phase. Null with fewer than 10 samples.
+    /// </summary>
+    public double? RampPercent { get; init; }
 }

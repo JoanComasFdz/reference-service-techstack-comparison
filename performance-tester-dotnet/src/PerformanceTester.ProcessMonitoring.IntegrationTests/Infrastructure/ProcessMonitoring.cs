@@ -34,6 +34,11 @@ public sealed class ProcessMonitoring : IDisposable
 
     private readonly List<IReadOnlyList<ProcessMetrics>> _stops = [];
 
+    /// <summary>What each <see cref="ReadCpuTime"/> returned, oldest first.</summary>
+    public IReadOnlyList<Result<TimeSpan, string>> CpuTimes => _cpuTimes;
+
+    private readonly List<Result<TimeSpan, string>> _cpuTimes = [];
+
     public ProcessMonitoring(
         TimeSpan? samplingInterval = null,
         ITestOutputHelper? output = null)
@@ -62,6 +67,13 @@ public sealed class ProcessMonitoring : IDisposable
         var recording = Started.OrThrow();
         var samples = await recording.StopAsync();
         _stops.Add(samples);
+    }
+
+    /// <summary>Reads the CPU time of <paramref name="processId"/> with the production monitor.</summary>
+    public void ReadCpuTime(ProcessId processId)
+    {
+        var read = Monitor.ReadCpuTime(processId);
+        _cpuTimes.Add(read);
     }
 
     public void Dispose()

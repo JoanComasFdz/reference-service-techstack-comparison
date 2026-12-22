@@ -5,18 +5,55 @@ using PerformanceTester.Reporting.ValueObjects;
 namespace PerformanceTester.Reporting.Tests.Comparisons;
 
 /// <summary>
-/// Reports to compare: the report with samples, under another service's name, runtime and CPU.
+/// Reports to compare: the report with samples, under another service's name and runtime, and the figures its summary
+/// stores (<see cref="RunSummary"/>) changed as each test needs.
 /// </summary>
 internal static class Runs
 {
+    /// <summary>
+    /// The report of <paramref name="service"/>, whose process ran at <paramref name="cpu"/> % (average and peak)
+    /// through its event test, and has no CPU time for its API test.
+    /// </summary>
     public static TestReport Of(string service, double runtime, double cpu)
     {
         var report = Reports.WithSamples();
         var process = report.MonitoredProcess with { Name = service };
-        IReadOnlyList<ProcessResourceSample> samples = [.. report.ProcessResourceSamples.Select(sample => sample with { CpuPercent = cpu })];
         var consume = report.Results.Phase2Consume with { EventsStored = report.Configuration.NumEvents };
         var results = report.Results with { Phase2Consume = consume };
-        return report with { MonitoredProcess = process, TotalRuntimeSeconds = runtime, ProcessResourceSamples = samples, Results = results };
+        var named = report with { MonitoredProcess = process, TotalRuntimeSeconds = runtime, Results = results };
+        var serviceCpu = Reports.Summary.Service.Cpu! with { Avg = cpu, Max = cpu };
+        var use = Reports.Summary.Service with { Cpu = serviceCpu };
+        var summary = Reports.Summary with { Service = use };
+        var summarised = named with { Summary = summary };
+        return WithCpuFigures(summarised, cpu, null);
+    }
+
+    /// <summary><paramref name="report"/>, its service not measured: no CPU or memory, and no CPU time.</summary>
+    public static TestReport Unmeasured(TestReport report)
+    {
+        var summary = report.Summary! with { Service = new ResourceUse(), Cpu = new CpuPerWork() };
+        return report with { Summary = summary };
+    }
+
+    /// <summary>
+    /// <paramref name="report"/>, its events at <paramref name="average"/> events per second ± <paramref name="margin"/>,
+    /// as its event test measured them.
+    /// </summary>
+    public static TestReport WithEventsAverage(TestReport report, double average, double margin)
+    {
+        var consume = report.Results.Phase2Consume with { ThroughputEventsPerSec = average };
+        var results = report.Results with { Phase2Consume = consume };
+        var events = report.Summary!.Events with { AvgRate = average, Margin = margin };
+        var summary = report.Summary with { Events = events };
+        return report with { Results = results, Summary = summary };
+    }
+
+    /// <summary><paramref name="report"/>, its event test's start <paramref name="ramp"/> % slower than its second half.</summary>
+    public static TestReport WithEventsRamp(TestReport report, double ramp)
+    {
+        var events = report.Summary!.Events with { RampPercent = ramp };
+        var summary = report.Summary with { Events = events };
+        return report with { Summary = summary };
     }
 
     /// <summary><paramref name="report"/> with <paramref name="stored"/> rows stored in its event test.</summary>
@@ -59,37 +96,68 @@ internal static class Runs
             ThroughputCallsPerSec = rate,
         };
         var results = report.Results with { Phase4WriteApi = writeApi };
-        var first = report.TestDate.AddSeconds(42);
-        var second = report.TestDate.AddSeconds(43);
-        IReadOnlyList<ThroughputMetricSample> samples =
-        [
-            new ThroughputMetricSample { Timestamp = first, ElapsedSeconds = 42, Rate = rate, CumulativeCount = requests / 2 },
-            new ThroughputMetricSample { Timestamp = second, ElapsedSeconds = 43, Rate = rate, CumulativeCount = requests },
-        ];
-        return report with { Results = results, WriteApiThroughputSamples = samples };
+        var writeSummary = new ThroughputSummary
+        {
+            AvgRate = rate,
+            PeakRate = rate,
+            MinRate = rate,
+            StdDevRate = 0,
+            CvRate = 0,
+            AvgResponseTimeMs = 1000 / rate,
+            TotalSamples = 2,
+            TotalCount = requests,
+        };
+        var summary = report.Summary! with { WriteApi = writeSummary };
+        return report with { Results = results, Summary = summary };
     }
 
     /// <summary>
-    /// <paramref name="report"/> with one process sample in the event test (6 s) at <paramref name="eventsCpu"/> and
-    /// one in the API test (20 s) at <paramref name="apiCpu"/>.
+    /// <paramref name="report"/>, its service at <paramref name="eventsCpu"/> % through the event test and
+    /// <paramref name="apiCpu"/> % through the API test (averaging both, peaking at the higher), and the CPU time per
+    /// event and per call that gives (<see cref="WithCpuFigures"/>).
     /// </summary>
     public static TestReport WithPhaseCpu(TestReport report, double eventsCpu, double apiCpu)
     {
-        var template = report.ProcessResourceSamples[0];
-        var duringEvents = template with { ElapsedSeconds = 6, CpuPercent = eventsCpu };
-        var duringApi = template with { ElapsedSeconds = 20, CpuPercent = apiCpu };
-        return report with { ProcessResourceSamples = [duringEvents, duringApi] };
+        var average = (eventsCpu + apiCpu) / 2;
+        var peak = Math.Max(eventsCpu, apiCpu);
+        var serviceCpu = report.Summary!.Service.Cpu! with { Avg = average, Max = peak };
+        var use = report.Summary.Service with { Cpu = serviceCpu };
+        var summary = report.Summary with { Service = use };
+        var withUse = report with { Summary = summary };
+        return WithCpuFigures(withUse, eventsCpu, apiCpu);
     }
 
     /// <summary>
     /// <paramref name="report"/> with its event test <paramref name="seconds"/> long: it consumed the same events
-    /// sooner.
+    /// sooner, at the same CPU %, so with less CPU time per event.
     /// </summary>
     public static TestReport WithEventTestOf(TestReport report, double seconds)
     {
         var end = report.PhaseTimestamps.Phase2Start + seconds;
         var phases = report.PhaseTimestamps with { Phase2End = end };
-        return report with { PhaseTimestamps = phases };
+        var shorter = report with { PhaseTimestamps = phases };
+        return WithCpuFigures(shorter, report.Summary!.Cpu.EventsPercent, report.Summary.Cpu.ApiPercent);
+    }
+
+    /// <summary>
+    /// <paramref name="report"/>, its CPU figures as the test stores them for a service at <paramref name="eventsCpu"/> %
+    /// of a core through the whole event test and <paramref name="apiCpu"/> % through the whole API test: CPU time =
+    /// percent × the phase's duration, per event and per successful call. Null where the phase has no CPU time.
+    /// </summary>
+    private static TestReport WithCpuFigures(TestReport report, double? eventsCpu, double? apiCpu)
+    {
+        var phases = report.PhaseTimestamps;
+        var eventsSeconds = phases.Phase2End - phases.Phase2Start;
+        var apiSeconds = phases.Phase3End - phases.Phase3Start;
+        var cpu = report.Summary!.Cpu with
+        {
+            EventsPercent = eventsCpu,
+            ApiPercent = apiCpu,
+            MsPerEvent = eventsCpu / 100 * eventsSeconds * 1000 / report.Configuration.NumEvents,
+            MsPerCall = apiCpu / 100 * apiSeconds * 1000 / report.Results.Phase3Api.SuccessCount,
+        };
+        var summary = report.Summary with { Cpu = cpu };
+        return report with { Summary = summary };
     }
 
     /// <summary>
@@ -105,7 +173,8 @@ internal static class Runs
             ErrorCount = failed,
         };
         var results = report.Results with { Phase3Api = api };
-        return report with { Results = results };
+        var counted = report with { Results = results };
+        return WithCpuFigures(counted, report.Summary!.Cpu.EventsPercent, report.Summary.Cpu.ApiPercent);
     }
 
     /// <summary><paramref name="report"/> with a recorded warmup of 78.75 s, its read API part not steady.</summary>
@@ -126,28 +195,6 @@ internal static class Runs
         };
         var results = report.Results with { Phase0Warmup = warmup };
         return report with { Results = results };
-    }
-
-    /// <summary>
-    /// <paramref name="report"/> with event rates <paramref name="rates"/>, one sample a second, and their mean as the
-    /// throughput its event test measured.
-    /// </summary>
-    public static TestReport WithEventRates(TestReport report, params double[] rates)
-    {
-        IReadOnlyList<ThroughputMetricSample> samples =
-        [
-            .. rates.Select((rate, index) => new ThroughputMetricSample
-            {
-                Timestamp = report.TestDate.AddSeconds(index),
-                ElapsedSeconds = index,
-                Rate = rate,
-                CumulativeCount = (int)rate * (index + 1),
-            }),
-        ];
-        var average = rates.Average();
-        var consume = report.Results.Phase2Consume with { ThroughputEventsPerSec = average };
-        var results = report.Results with { Phase2Consume = consume };
-        return report with { EventsThroughputSamples = samples, Results = results };
     }
 
     /// <summary><paramref name="report"/> with its read API test aborted for <paramref name="reason"/>.</summary>

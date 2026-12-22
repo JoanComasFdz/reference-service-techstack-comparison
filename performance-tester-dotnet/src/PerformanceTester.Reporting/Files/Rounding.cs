@@ -2,7 +2,7 @@ namespace PerformanceTester.Reporting.Files;
 
 /// <summary>
 /// A report rounded half to even: seconds to 3 decimals, rates, CPU and
-/// memory to 2, percentages of requests to 1. Built with <c>with</c>, so every field the rounding doesn't touch is
+/// memory to 2, percentages of requests to 1. The summary was rounded where it was computed, at the end of the test. Built with <c>with</c>, so every field the rounding doesn't touch is
 /// kept: the warmup and an API test's abort are written as they were measured.
 /// </summary>
 internal static class Rounding
@@ -45,6 +45,7 @@ internal static class Rounding
         {
             DurationSeconds = Math.Round(results.Phase2Consume.DurationSeconds, 3),
             ThroughputEventsPerSec = Math.Round(results.Phase2Consume.ThroughputEventsPerSec, 2),
+            CpuSeconds = RoundedOrNull(results.Phase2Consume.CpuSeconds, 3),
         },
         Phase3Api = Api(results.Phase3Api),
         Phase4WriteApi = results.Phase4WriteApi is { } writeApi ? Api(writeApi) : null,
@@ -66,6 +67,7 @@ internal static class Rounding
         AvgResponseTimeMs = RoundedOrNull(api.AvgResponseTimeMs, 3),
         P95ResponseTimeMs = RoundedOrNull(api.P95ResponseTimeMs, 3),
         P99ResponseTimeMs = RoundedOrNull(api.P99ResponseTimeMs, 3),
+        CpuSeconds = RoundedOrNull(api.CpuSeconds, 3),
     };
 
     private static ThroughputMetricSample Throughput(ThroughputMetricSample sample) => sample with

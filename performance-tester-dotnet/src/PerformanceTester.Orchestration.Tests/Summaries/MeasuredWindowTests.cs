@@ -1,7 +1,7 @@
-using PerformanceTester.Reporting.Summaries;
-using PerformanceTester.Reporting.Tests.Files;
+using PerformanceTester.Orchestration.Summaries;
+using PerformanceTester.Reporting;
 
-namespace PerformanceTester.Reporting.Tests.Summaries;
+namespace PerformanceTester.Orchestration.Tests.Summaries;
 
 public sealed class MeasuredWindowTests
 {

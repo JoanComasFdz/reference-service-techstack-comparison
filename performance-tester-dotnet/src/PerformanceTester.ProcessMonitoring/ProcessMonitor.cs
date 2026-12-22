@@ -16,6 +16,7 @@ namespace PerformanceTester.ProcessMonitoring;
 /// <remarks>
 /// <see cref="StartAsync"/> starts a recording of one process; stopping the recording returns its samples. The
 /// recording also ends on its own when the process exits or can't be read, and keeps what it sampled until then.
+/// <see cref="ReadCpuTime"/> reads the process's total CPU time once, for the CPU a phase used between two reads.
 /// </remarks>
 public sealed class ProcessMonitor
 {
@@ -61,6 +62,21 @@ public sealed class ProcessMonitor
             success => _logger.LogInformation("First sample collected for PID {ProcessId}", processId),
             failure => _logger.LogError("Process monitoring failed for PID {ProcessId}: {Error}", processId, failure.Error));
         return started;
+    }
+
+    /// <summary>
+    /// The CPU time <paramref name="processId"/> has used since it started, all cores together, as the operating system
+    /// counts it (in 10 ms ticks on Linux). The difference between two reads is the CPU time the process used between
+    /// them: exact, where an average of the samples' CPU percentages is only an estimate.
+    /// </summary>
+    /// <returns>The CPU time; or a failure when the process doesn't exist, has exited or can't be read.</returns>
+    public Result<TimeSpan, string> ReadCpuTime(ProcessId processId)
+    {
+        var read = ReadTotalProcessorTime(processId);
+        read.Match(
+            success => _logger.LogDebug("PID {ProcessId} has used {CpuSeconds} s of CPU", processId, success.Value.TotalSeconds),
+            failure => _logger.LogError("Couldn't read the CPU time of PID {ProcessId}: {Error}", processId, failure.Error));
+        return read;
     }
 
     /// <summary>
@@ -215,6 +231,31 @@ public sealed class ProcessMonitor
         catch (Win32Exception ex)
         {
             return new Observation.Unreadable(ex);
+        }
+    }
+
+    /// <summary>
+    /// Reads the process's CPU time. The failures the operating system can report become values, here, once.
+    /// </summary>
+    private static Result<TimeSpan, string> ReadTotalProcessorTime(ProcessId processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId.Value);
+            return new Result<TimeSpan, string>.Success(process.TotalProcessorTime);
+        }
+        catch (ArgumentException)
+        {
+            return new Result<TimeSpan, string>.Failure($"process {processId} not found");
+        }
+        catch (InvalidOperationException)
+        {
+            // Thrown when the process exits before its CPU time is read.
+            return new Result<TimeSpan, string>.Failure($"process {processId} has exited");
+        }
+        catch (Win32Exception ex)
+        {
+            return new Result<TimeSpan, string>.Failure($"process {processId} can't be read: {ex.Message}");
         }
     }
 

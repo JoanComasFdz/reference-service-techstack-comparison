@@ -399,7 +399,11 @@
 <p>
   <code>TestReportContent.Build</code> is pure: the run's result, the configuration, the samples and the machine go in,
   and the <code>TestReport</code> comes out, with every time in seconds since the run started. Phase 1 is publishing,
-  phase 2 consuming (they start together), phase 3 the API test. Drag the run's times:
+  phase 2 consuming (they start together), phase 3 the API test. It also computes the report's <code>summary</code>
+  once (<code>Summaries/RunSummaries</code>): every figure the comparison ranks and the chart shows, from the samples
+  and from the CPU time the service used in each phase, which the Orchestrator reads from the operating system right
+  before and right after it (exact, where the 500&nbsp;ms samples only estimate it). Reporting only reads it. Drag the
+  run's times:
 </p>
 <div class="panel">
   <div class="slider"><label for="rp-warm">Warmup takes (s)</label><input type="range" id="rp-warm" min="1" max="20" value="4"><span id="rp-warm-v"></span></div>
@@ -450,6 +454,7 @@
   <tr><td><code>Progress/RunProgress.cs</code></td><td><span class="pill pure">pure</span></td><td>The slices' progress into the run's, throttled.</td></tr>
   <tr><td><code>Progress/EventProgressStep.cs</code></td><td><span class="pill data">data</span></td><td>The last report, and what to report now.</td></tr>
   <tr><td><code>Results/TestReportContent.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Build</code>: the report; <code>DurationText</code>, <code>Percentage</code>.</td></tr>
+  <tr><td><code>Summaries/RunSummaries.cs</code>, <code>Throughputs.cs</code>, <code>SampleStatistics.cs</code>, <code>MeanMargin.cs</code>, <code>Ramp.cs</code>, <code>MeasuredWindow.cs</code></td><td><span class="pill pure">pure</span></td><td>The report's summary, computed once: throughputs with their peaks, spread, margins and ramps; CPU per phase, per event and per call from the CPU times; CPU and memory over the measured window.</td></tr>
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td>The configuration's value objects, each with <code>Parse</code>.</td></tr>
 </table>
 </div>

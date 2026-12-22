@@ -1,13 +1,12 @@
-using PerformanceTester.Reporting.Summaries;
-
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
-/// What the comparison ranks for one run: its report, the summaries of its throughput, and the averages and peaks of
-/// the service's and the machine's resources. A series without a sample counts as zero. The service's CPU is also
-/// split by phase, and turned into the CPU time it spent per event and per API call (NaN when there is nothing to
-/// divide by). Each throughput's ramp says whether the service was still warming up during that phase (see
-/// <see cref="Ramp"/>). <see cref="Margins"/> says how far each ranked average could be off.
+/// What the comparison ranks for one run, as its report stores it (<see cref="RunSummary"/>): its report, the
+/// summaries of its throughput, and the averages and peaks of the service's and the machine's resources (NaN when not
+/// measured). The service's CPU is also given per phase, and as the CPU time it spent per event and per API call (NaN
+/// when there is nothing to divide by). Each throughput's ramp says whether the service was still warming up during
+/// that phase (<see cref="ThroughputSummary.RampPercent"/>). <see cref="Margins"/> says how far each ranked average
+/// could be off.
 /// </summary>
 /// <remarks>
 /// A run whose read or write API test was aborted (<see cref="WasAborted"/>) is shown but not ranked: its numbers are

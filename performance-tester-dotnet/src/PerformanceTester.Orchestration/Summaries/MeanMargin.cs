@@ -1,6 +1,6 @@
 using MathNet.Numerics.Distributions;
 
-namespace PerformanceTester.Reporting.Summaries;
+namespace PerformanceTester.Orchestration.Summaries;
 
 /// <summary>
 /// How far a run's average could be off from its own samples: the half-width of the 95 % confidence interval of their

@@ -172,9 +172,9 @@ internal static class Tables
 
     private static readonly IReadOnlyList<string> CpuNotes =
     [
-        "*CPU ms/event and CPU ms/call: the CPU time the service spent per event consumed and per successful API call. They compare the cost of the work, whatever its rate, so they are the ones ranked.",
+        "*CPU ms/event and CPU ms/call: the CPU time the service spent per event consumed and per successful API call, read from the operating system at the start and the end of each test. They compare the cost of the work, whatever its rate, so they are the ones ranked.",
         "**Avg CPU % and Peak CPU %: not ranked. 100 % is one core. The API tests run for a fixed time, and a faster service answers more requests in it, so it spends more CPU per second: a lower CPU % can mean a slower service, not a cheaper one.",
-        "***Events CPU % and API CPU %: the average during the event test and during the API test, not ranked for the same reason. Avg CPU % covers both, so a service that finishes the events sooner has more of the API test in it.",
+        "***Events CPU % and API CPU %: that CPU time over the event test's and the API test's duration, not ranked for the same reason. Avg CPU % covers both, so a service that finishes the events sooner has more of the API test in it.",
     ];
 
     /// <summary>

@@ -145,9 +145,9 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .AwardsTo("### Event Processing Throughput", "dotnet9ReferenceService", "2000.00 ±2.3% 🥇")
                 .AwardsTo("### Event Processing Throughput", "goReferenceService", "1500.00 ±2.0% 🥈")
                 .AwardsTo("### Event Processing Throughput", "rustReferenceService", "1000.00 ±2.1% 🥉")
-                .AwardsTo("### Process CPU Usage", "goReferenceService", "0.051 ±9.3% 🥇")
-                .AwardsTo("### Process CPU Usage", "dotnet9ReferenceService", "0.063 ±7.4% 🥈")
-                .AwardsTo("### Process CPU Usage", "rustReferenceService", "0.075 ±6.2% 🥉")
+                .AwardsTo("### Process CPU Usage", "goReferenceService", "0.050 ±9.2% 🥇")
+                .AwardsTo("### Process CPU Usage", "dotnet9ReferenceService", "0.062 ±7.5% 🥈")
+                .AwardsTo("### Process CPU Usage", "rustReferenceService", "0.075 ±6.3% 🥉")
                 .AwardsTo("### Process Memory Usage", "dotnet9ReferenceService", "80.00 🥇")
                 .AwardsTo("### Process Memory Usage", "rustReferenceService", "100.00 🥈")
                 .AwardsTo("### Process Memory Usage", "goReferenceService", "200.00 🥉");
@@ -205,7 +205,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .AwardsTimes("### Process Memory Usage", "🥇", 6)
                 .AwardsTimes("### Process Memory Usage", "🥈", 0)
                 .AwardsTimes("### Process Memory Usage", "🥉", 0)
-                .Awards("### Process CPU Usage", "0.063 ±7.4% 🥇", "0.075 ±6.2% 🥈", "0.088 ±5.3% 🥉");
+                .Awards("### Process CPU Usage", "0.062 ±7.5% 🥇", "0.075 ±6.3% 🥈", "0.087 ±5.4% 🥉");
         }
         finally
         {
@@ -357,8 +357,8 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .Highlights(
                     "**Fastest Event Processing:** goReferenceService - 2000.00 events/s",
                     "**Fastest API Throughput:** dotnet9ReferenceService - 200.00 calls/s",
-                    "**Lowest CPU per Event:** rustReferenceService - 0.038 ms",
-                    "**Lowest CPU per API Call:** rustReferenceService - 0.101 ms",
+                    "**Lowest CPU per Event:** rustReferenceService - 0.037 ms",
+                    "**Lowest CPU per API Call:** rustReferenceService - 0.100 ms",
                     "**Lowest Peak Memory Usage:** goReferenceService - 91.00 MiB")
                 .DoesNotHighlight("Most Stable");
         }

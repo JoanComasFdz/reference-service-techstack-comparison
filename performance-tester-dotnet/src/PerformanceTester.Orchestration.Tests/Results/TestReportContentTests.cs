@@ -86,17 +86,20 @@ public sealed class TestReportContentTests
         var eventTestStart = Start.AddSeconds(5);
         var eventTestEnd = Start.AddSeconds(10);
         var storedEvents = RowCount.Parse(998).OrThrow();
-        var eventTest = new EventTestOutput(publishMetrics, eventTestStart, eventTestEnd, storedEvents);
+        var eventsCpu = TimeSpan.FromSeconds(2.5);
+        var eventTest = new EventTestOutput(publishMetrics, eventTestStart, eventTestEnd, eventsCpu, storedEvents);
         var apiDuration = TimeSpan.FromSeconds(90);
         var apiResult = ApiResult(totalRequests, apiDuration, failedRequests, (3, 5, 9), 100, outcome);
         var apiTestStart = Start.AddSeconds(11);
         var apiTestEnd = Start.AddSeconds(101);
-        var apiTest = new ApiTestOutput(apiResult, apiTestStart, apiTestEnd);
+        var apiCpu = TimeSpan.FromSeconds(9);
+        var apiTest = new ApiTestOutput(apiResult, apiTestStart, apiTestEnd, apiCpu);
         var completed = new ApiLoadTestOutcome.Completed();
         var writeApiResult = ApiResult(4500, apiDuration, 2, (6, 10, 18), 50, completed);
         var writeApiTestStart = Start.AddSeconds(102);
         var writeApiTestEnd = Start.AddSeconds(192);
-        var writeApi = new ApiTestOutput(writeApiResult, writeApiTestStart, writeApiTestEnd);
+        var writeApiCpu = TimeSpan.FromSeconds(4.5);
+        var writeApi = new ApiTestOutput(writeApiResult, writeApiTestStart, writeApiTestEnd, writeApiCpu);
         var storedWrites = RowCount.Parse(4499).OrThrow();
         var writeApiTest = new WriteApiTestOutput(writeApi, storedWrites);
         var samples = new MonitorSamples([], [], []);
@@ -215,6 +218,24 @@ public sealed class TestReportContentTests
         Assert.Equal(4499, report.Results.Phase4WriteApi?.RowsStored);
         Assert.Null(report.Results.Phase3Api.RowsStored);
         Assert.Matches(@"^\d+\.\d+\.\d+", report.TesterVersion);
+    }
+
+    [Fact]
+    public void Build_ShouldStoreTheServicesCpuTimeAndTheCpuPerUnitOfWork()
+    {
+        // 2.5 s of CPU in the 5 s event test (1,000 events) and 9 s in the 90 s read API test (9,000 successful calls).
+        var completed = new ApiLoadTestOutcome.Completed();
+        var run = Run(completed, totalRequests: 9000, failedRequests: 0);
+
+        var report = Build(run, [], []);
+        var cpu = Assert.IsType<RunSummary>(report.Summary).Cpu;
+        Assert.Equal(2.5, report.Results.Phase2Consume.CpuSeconds);
+        Assert.Equal(9, report.Results.Phase3Api.CpuSeconds);
+        Assert.Equal(4.5, report.Results.Phase4WriteApi?.CpuSeconds);
+        Assert.Equal(50, cpu.EventsPercent);
+        Assert.Equal(10, cpu.ApiPercent);
+        Assert.Equal(2.5, cpu.MsPerEvent);
+        Assert.Equal(1, cpu.MsPerCall);
     }
 
     [Fact]

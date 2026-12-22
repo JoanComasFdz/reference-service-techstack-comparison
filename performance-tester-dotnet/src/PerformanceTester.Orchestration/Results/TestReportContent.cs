@@ -6,6 +6,7 @@ using PerformanceTester.EventPublishing;
 using PerformanceTester.Infrastructure.Messaging;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.Run;
+using PerformanceTester.Orchestration.Summaries;
 using PerformanceTester.Orchestration.ValueObjects;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
@@ -14,8 +15,8 @@ using PerformanceTester.SystemMonitoring;
 namespace PerformanceTester.Orchestration.Results;
 
 /// <summary>
-/// The report's content, from what the run measured and the samples the monitors collected. Times become seconds since
-/// the run started.
+/// The report's content, from what the run measured and the samples the monitors collected, with the figures the
+/// comparison ranks computed once from them (<see cref="RunSummaries"/>). Times become seconds since the run started.
 /// </summary>
 internal static class TestReportContent
 {
@@ -48,7 +49,7 @@ internal static class TestReportContent
         var configuration = ConfigurationOf(config);
         var results = ResultsOf(run, config);
         var systemInfo = SystemInfoOf(machine);
-        return new TestReport
+        var measured = new TestReport
         {
             TestDate = start,
             TotalRuntimeSeconds = totalDuration.TotalSeconds,
@@ -68,6 +69,8 @@ internal static class TestReportContent
             RabbitMqContainerInfo = ContainerInfoOf(config.RabbitMqContainerName, rabbitMqMetrics),
             PostgresContainerInfo = ContainerInfoOf(config.PostgresContainerName, postgresMetrics),
         };
+        var summary = RunSummaries.Of(measured);
+        return measured with { Summary = summary };
     }
 
     /// <summary>
@@ -138,9 +141,10 @@ internal static class TestReportContent
             DurationSeconds = consumeDuration.TotalSeconds,
             ThroughputEventsPerSec = config.EventCount.Value / consumeDuration.TotalSeconds,
             EventsStored = run.EventTest.StoredRows.Value,
+            CpuSeconds = run.EventTest.CpuTime.TotalSeconds,
         };
-        var api = ApiResultsOf(run.ApiTest.Result);
-        var writeApi = ApiResultsOf(run.WriteApiTest.Api.Result) with { RowsStored = run.WriteApiTest.StoredRows.Value };
+        var api = ApiResultsOf(run.ApiTest);
+        var writeApi = ApiResultsOf(run.WriteApiTest.Api) with { RowsStored = run.WriteApiTest.StoredRows.Value };
         return new TestResults
         {
             Phase0Warmup = WarmupResultsOf(run.Warmup, config.WarmupMode),
@@ -165,8 +169,9 @@ internal static class TestReportContent
         WriteApiSeconds = warmup.WriteApiCalls.Duration.TotalSeconds,
     };
 
-    private static ApiResults ApiResultsOf(ApiLoadTestResult result)
+    private static ApiResults ApiResultsOf(ApiTestOutput output)
     {
+        var result = output.Result;
         var total = result.TotalRequests.Value;
         var failed = result.FailedRequests.Value;
         var successes = total - failed;
@@ -187,6 +192,7 @@ internal static class TestReportContent
             P99ResponseTimeMs = result.P99RequestDurationMs.Value,
             WasAborted = result.Outcome is ApiLoadTestOutcome.Aborted,
             AbortReason = abortReason,
+            CpuSeconds = output.CpuTime.TotalSeconds,
         };
     }
 

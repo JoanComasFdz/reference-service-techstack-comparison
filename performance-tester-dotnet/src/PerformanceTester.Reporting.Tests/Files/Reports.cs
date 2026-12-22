@@ -25,7 +25,7 @@ internal static class Reports
     };
 
     private static readonly PublishResults Publish = new() { DurationSeconds = 2.34567, ThroughputEventsPerSec = 42.6789 };
-    private static readonly ConsumeResults Consume = new() { DurationSeconds = 4.9, ThroughputEventsPerSec = 50.0004 };
+    private static readonly ConsumeResults Consume = new() { DurationSeconds = 4.9, ThroughputEventsPerSec = 50.0004, CpuSeconds = 0.789 };
     private static readonly ApiResults Api = new()
     {
         DurationSeconds = 30.0004,
@@ -42,7 +42,79 @@ internal static class Reports
 
     private static readonly TestResults Results = new() { Phase1Publish = Publish, Phase2Consume = Consume, Phase3Api = Api };
 
-    /// <summary>A report with two samples in each series.</summary>
+    private static readonly ThroughputSummary NoThroughput = new()
+    {
+        AvgRate = 0,
+        PeakRate = 0,
+        MinRate = 0,
+        StdDevRate = 0,
+        CvRate = 0,
+        AvgResponseTimeMs = 0,
+        TotalSamples = 0,
+        TotalCount = 0,
+    };
+
+    /// <summary>
+    /// The summary the test stores for <see cref="WithSamples"/>: its samples' statistics over the measured window, and
+    /// the CPU of 0.789 s in its 4.877 s event test (the API test has no CPU time).
+    /// </summary>
+    public static readonly RunSummary Summary = new()
+    {
+        Events = new ThroughputSummary
+        {
+            AvgRate = 50,
+            PeakRate = 50.13,
+            MinRate = 50.13,
+            StdDevRate = 35.44,
+            CvRate = 141.4,
+            AvgResponseTimeMs = 20,
+            TotalSamples = 2,
+            TotalCount = 50,
+        },
+        Api = new ThroughputSummary
+        {
+            AvgRate = 120,
+            PeakRate = 120,
+            MinRate = 100,
+            StdDevRate = 14.14,
+            CvRate = 12.9,
+            AvgResponseTimeMs = 8.334,
+            TotalSamples = 2,
+            TotalCount = 220,
+        },
+        WriteApi = NoThroughput,
+        SuccessfulRequestsMargin = 0,
+        WriteApiSuccessfulRequestsMargin = 0,
+        Cpu = new CpuPerWork { EventsPercent = 16.18, MsPerEvent = 7.89 },
+        Service = new ResourceUse
+        {
+            Cpu = new ResourceSummary { Avg = 16.17, Min = 12.35, Max = 20, Mode = 20, Unit = "%" },
+            Memory = new ResourceSummary { Avg = 40.56, Min = 40.12, Max = 41, Mode = 41, Unit = "MiB" },
+        },
+        System = new ResourceUse
+        {
+            Cpu = new ResourceSummary { Avg = 35, Min = 30, Max = 40, Mode = 40, Unit = "%" },
+            Memory = new ResourceSummary { Avg = 8050, Min = 8000, Max = 8100, Mode = 8100, Unit = "MiB" },
+        },
+        RabbitMq = new ResourceUse(),
+        Postgres = new ResourceUse(),
+    };
+
+    private static readonly RunSummary RoundedSummary = Summary with
+    {
+        RabbitMq = new ResourceUse
+        {
+            Cpu = new ResourceSummary { Avg = 8.5, Min = 8.5, Max = 8.5, Mode = 8, Unit = "%" },
+            Memory = new ResourceSummary { Avg = 141.25, Min = 141.25, Max = 141.25, Mode = 141, Unit = "MiB" },
+        },
+        Postgres = new ResourceUse
+        {
+            Cpu = new ResourceSummary { Avg = 2.5, Min = 2.5, Max = 2.5, Mode = 2, Unit = "%" },
+            Memory = new ResourceSummary { Avg = 60.13, Min = 60.13, Max = 60.13, Mode = 60, Unit = "MiB" },
+        },
+    };
+
+    /// <summary>A report with two samples in each series, and the summary the test stores for them.</summary>
     public static TestReport WithSamples()
     {
         var first = TestDate.AddSeconds(6);
@@ -56,6 +128,7 @@ internal static class Reports
             System = Machine,
             Configuration = Configuration,
             Results = Results,
+            Summary = Summary,
             EventsThroughputSamples =
             [
                 new ThroughputMetricSample { Timestamp = first, ElapsedSeconds = 6, Rate = 0, CumulativeCount = 0 },
@@ -142,6 +215,7 @@ internal static class Reports
             RabbitMqContainerInfo = new ContainerInfo { Name = "rabbit", Id = "3f2a9c1d8e7b" },
             PostgresResourceSamples = [new ContainerResourceSample { Timestamp = second, ElapsedSeconds = 7, CpuPercent = 2.5, MemoryMb = 60.13 }],
             PostgresContainerInfo = new ContainerInfo { Name = "postgres", Id = "9b8a7c6d5e4f" },
+            Summary = RoundedSummary,
         };
     }
 }

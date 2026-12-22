@@ -1,3 +1,5 @@
+using PerformanceTester.Orchestration.Summaries;
+
 namespace PerformanceTester.Reporting.IntegrationTests.Builders;
 
 /// <summary>
@@ -157,20 +159,24 @@ public class TestReportBuilder
         var rabbitmqSamples = _rabbitmqResourceSamples ?? containerSamples;
         var postgresSamples = _postgresResourceSamples ?? containerSamples;
 
-        return new TestReport
+        var phases = _phaseTimestamps ?? new PhaseTimestamps
+        {
+            Phase1Start = 0.0,
+            Phase1End = 5.0,
+            Phase2Start = 5.0,
+            Phase2End = 40.0,
+            Phase3Start = 40.0,
+            Phase3End = _runtime
+        };
+        // The service at its average CPU through every phase.
+        var eventsCpuSeconds = _avgCpu / 100 * (phases.Phase2End - phases.Phase2Start);
+        var apiCpuSeconds = _avgCpu / 100 * (phases.Phase3End - phases.Phase3Start);
+        var report = new TestReport
         {
             TestDate = _testDate,
             TotalRuntimeSeconds = _runtime,
 
-            PhaseTimestamps = _phaseTimestamps ?? new PhaseTimestamps
-            {
-                Phase1Start = 0.0,
-                Phase1End = 5.0,
-                Phase2Start = 5.0,
-                Phase2End = 40.0,
-                Phase3Start = 40.0,
-                Phase3End = _runtime
-            },
+            PhaseTimestamps = phases,
 
             MonitoredProcess = new MonitoredProcess
             {
@@ -203,7 +209,8 @@ public class TestReportBuilder
                 Phase2Consume = new ConsumeResults
                 {
                     DurationSeconds = 35.0,
-                    ThroughputEventsPerSec = _eventsThroughput
+                    ThroughputEventsPerSec = _eventsThroughput,
+                    CpuSeconds = eventsCpuSeconds
                 },
                 Phase3Api = new ApiResults
                 {
@@ -213,7 +220,8 @@ public class TestReportBuilder
                     SuccessCount = 3000,
                     SuccessPercentage = 100.0,
                     ErrorCount = 0,
-                    ErrorPercentage = 0.0
+                    ErrorPercentage = 0.0,
+                    CpuSeconds = apiCpuSeconds
                 }
             },
 
@@ -224,5 +232,8 @@ public class TestReportBuilder
             RabbitMqResourceSamples = rabbitmqSamples,
             PostgresResourceSamples = postgresSamples
         };
+        // The summary the test stores, from the report as built.
+        var summary = RunSummaries.Of(report);
+        return report with { Summary = summary };
     }
 }
