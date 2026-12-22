@@ -165,9 +165,9 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 
 | # | Process | Avg System CPU % | Peak System CPU % | Avg System Memory (MiB) |
 |---|---------|------------------|-------------------|-------------------------|
-| 1 | goReferenceService | 35.71 | 42.13 | 8050.04 |
-| 2 | rustReferenceService | 35.71 | 42.13 | 8050.04 |
-| 3 | java21ReferenceService (aborted) | 35.71 | 42.13 | 8050.04 |
+| 1 | goReferenceService | 36.06 | 42.13 | 8050.06 |
+| 2 | rustReferenceService | 36.06 | 42.13 | 8050.06 |
+| 3 | java21ReferenceService (aborted) | 36.06 | 42.13 | 8050.06 |
 
 *The whole machine during each run, as context: the service is only part of it (the host's other processes, and under WSL2 the memory the VM holds), so these are not ranked.
 

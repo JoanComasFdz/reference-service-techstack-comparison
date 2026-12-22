@@ -455,7 +455,7 @@
   <tr><td><code>Progress/RunProgress.cs</code></td><td><span class="pill pure">pure</span></td><td>The slices' progress into the run's, throttled.</td></tr>
   <tr><td><code>Progress/EventProgressStep.cs</code></td><td><span class="pill data">data</span></td><td>The last report, and what to report now.</td></tr>
   <tr><td><code>Results/TestReportContent.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Build</code>: the report; <code>DurationText</code>, <code>Percentage</code>.</td></tr>
-  <tr><td><code>Summaries/RunSummaries.cs</code>, <code>Throughputs.cs</code>, <code>SampleStatistics.cs</code>, <code>MeanMargin.cs</code>, <code>Ramp.cs</code>, <code>MeasuredWindow.cs</code>, <code>Coverage.cs</code></td><td><span class="pill pure">pure</span></td><td>The report's summary, computed once: throughputs with their peaks, spread, margins and ramps; CPU per phase, per event and per call from the CPU times; CPU and memory over the measured window. And its monitoring coverage: each monitor's samples in the window, its longest gap, and why it stopped on its own (<code>Run/MonitorStops.cs</code>).</td></tr>
+  <tr><td><code>Summaries/RunSummaries.cs</code>, <code>Throughputs.cs</code>, <code>SampleStatistics.cs</code>, <code>MeanMargin.cs</code>, <code>Ramp.cs</code>, <code>MeasuredWindow.cs</code>, <code>Coverage.cs</code></td><td><span class="pill pure">pure</span></td><td>The report's summary, computed once: throughputs with their peaks, spread, margins and ramps; CPU per phase, per event and per call from the CPU times; CPU and memory over the measured phases, without the pauses between them. And its monitoring coverage: each monitor's samples in the window, its longest gap, and why it stopped on its own (<code>Run/MonitorStops.cs</code>).</td></tr>
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td>The configuration's value objects, each with <code>Parse</code>.</td></tr>
 </table>
 </div>
@@ -618,6 +618,7 @@
     },
     EventTest: {
       steps: [
+        "Pause for <code>Orchestrator.SettleTime</code> (2 s), so the warmup's last work (garbage collection, flushing, the clearing) is done.",
         "<code>EventConsumer.ClearSamples</code>: drop the warmup's throughput samples.",
         "<code>ProcessMonitor.StartAsync</code> for the service's process, then <code>SystemMonitor.StartAsync</code>, then <code>DockerMonitor.StartAsync</code>. Each returns its recording once it has its first sample (kept in <code>MonitorRecordings</code>), or a failure that fails the phase when it stopped without one.",
         "Start tracking and publishing at the same time: the service consumes while the events arrive.",
@@ -627,6 +628,7 @@
     },
     ApiTest: {
       steps: [
+        "Pause for <code>SettleTime</code>, so the event test's leftover work doesn't land in this test's CPU time and throughput. The monitors keep recording; the summaries leave the pause out.",
         "<code>ApiLoadTester.RunAsync</code>: k6 against <code>/kpi</code>, its script written to the results folder.",
         "An abort after consecutive failures is a result, not a failure: reported as <code>PhaseFailed</code>, and the run goes on.",
       ],
@@ -634,7 +636,7 @@
     },
     WriteApiTest: {
       steps: [
-        "Clear the database, so every service's write test starts from an empty table.",
+        "Clear the database, so every service's write test starts from an empty table, then pause for <code>SettleTime</code>.",
         "<code>ApiLoadTester.RunAsync</code> with a <code>LoadRequest.Write</code>: k6 posts a new <code>instrument.status.changed</code> event to <code>/instrument-status</code> in a loop, for the same duration and workers, and expects <code>201</code> with the new id.",
         "Its result goes into the report apart from the read test (<code>Phase4WriteApi</code>); an abort is handled as in ApiTest.",
       ],
