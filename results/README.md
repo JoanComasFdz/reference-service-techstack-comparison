@@ -13,7 +13,7 @@ Run [`run.sh`](../run.sh) from the repository root. It has no options:
 It installs and verifies the tools ([`setup-environment.sh`](../scripts/infrastructure/setup/setup-environment.sh) `--non-interactive`, which can edit `~/.bashrc` / `~/.zshrc`), then runs [`run-all-tests.sh`](../scripts/tools/testing/run-all-tests.sh) with the official parameters:
 
 - 20,000 events
-- 120 s API load test, 1 worker
+- 120 s API test, 1 worker
 - GraalVM services built as native executables (`--native`)
 - every service, one after another
 

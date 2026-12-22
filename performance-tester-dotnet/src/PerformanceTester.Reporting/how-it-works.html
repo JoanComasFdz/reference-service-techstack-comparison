@@ -459,8 +459,10 @@
   The CLI's <code>compare</code> command reads every report in a results folder with <code>TestReportLoader</code>,
   and parses them into a <code>ReportsToCompare</code>, which can't be empty: a folder without reports is told apart
   there, once, and the CLI warns that there is nothing to compare. Then it asks <code>ComparisonReportGenerator</code> to write their Markdown comparison next to them, as
-  <code>test-report-{latest run's date}-summary.md</code>. It has
-  the machine and the runs (not ranked), the tables that rank the runs with medals, and the highlights. A run whose
+  <code>test-report-{latest run's date}-summary.md</code>. It opens with what it compares (a baseline: one event and
+  one API call at a time, framework defaults, trade-offs rather than a winner), then has
+  the machine and the runs (not ranked), the runs side by side (At a Glance: each measure with the place it took in its
+  own table, no medals of its own), the tables that rank the runs with medals, and the highlights. A run whose
   API test was aborted, or failed more than 0.1&nbsp;% of its requests, is flagged, and gets no medal and no highlight.
 </p>
 <p>
@@ -542,14 +544,15 @@
 <table>
   <tr><th>Table</th><th>Rows sorted by</th><th>Ranked columns</th></tr>
   <tr><td>Test Runs Overview</td><td>runtime, lowest first</td><td>Runtime ↓ (the date, events, API duration and workers are shown as they are)</td></tr>
+  <tr><td>At a Glance</td><td>service name</td><td>none of its own: events/s, read and write calls/s, CPU ms/event and ms/call, peak memory and warmup, each with the place it took in its own table (#1, runs within noise sharing a place)</td></tr>
   <tr><td>Event Processing Throughput</td><td>average, highest first</td><td>Avg ↑, Peak ↑, Min ↑ (zeros left out); Std Dev and CV% shown, not ranked</td></tr>
-  <tr><td>API Throughput</td><td>average, highest first</td><td>Successful Requests ↑, Error % ↓, Avg ↑, Peak ↑, Min ↑, Avg Response Time ↓, P95 ↓, P99 ↓ (measured by k6, of the successful requests only); Errors, Std Dev and CV% shown, not ranked</td></tr>
-  <tr><td>Write API Throughput</td><td>average, highest first</td><td>Successful Requests ↑, Error % ↓, Avg ↑, Peak ↑, Min ↑, Avg Response Time ↓, P95 ↓, P99 ↓ (only the runs that have a write API test; the table is left out when none has)</td></tr>
+  <tr><td>API Throughput</td><td>average, highest first</td><td>Error % ↓, Avg ↑, P95 ↓, P99 ↓ (measured by k6, of the successful requests only); Successful Requests, Errors, Peak, Min, Std Dev, CV% and Avg Response Time shown, not ranked: with one worker, calls per second, the average response time and the request count are one result</td></tr>
+  <tr><td>Write API Throughput</td><td>average, highest first</td><td>Error % ↓, Avg ↑, P95 ↓, P99 ↓, the same as the API table (only the runs that have a write API test; the table is left out when none has)</td></tr>
   <tr><td>Process CPU Usage</td><td>CPU ms/event, lowest first</td><td>CPU ms/event ↓, CPU ms/call ↓ (the CPU time per event consumed and per successful read call); Avg, Peak, Events and API CPU % shown, not ranked</td></tr>
   <tr><td>Process Memory Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
   <tr><td>System-Wide Metrics</td><td>run order</td><td>none: the machine's Avg CPU, Peak CPU and Avg Memory are shown as context, because they measure the whole machine, not the service</td></tr>
 </table>
-<p class="hint">↑ higher is better, ↓ lower is better. Std Dev and CV% show whether a service runs steadily or in bursts; they get no medal and no highlight, because a slower service varies less. CPU % gets none either: the API tests run for a fixed time and a faster service answers more requests in it, so it spends more CPU a second; the CPU time per unit of work is ranked instead. The highlights then name the best run on five measures (event and API throughput, CPU time per event and per API call, peak memory), and on the write API's throughput when a run has a write test, with the runs that share its gold named as tied.</p>
+<p class="hint">↑ higher is better, ↓ lower is better. Std Dev and CV% show whether a service runs steadily or in bursts; they get no medal and no highlight, because a slower service varies less. CPU % gets none either: the API tests run for a fixed time and a faster service answers more requests in it, so it spends more CPU a second; the CPU time per unit of work is ranked instead. The highlights then name the best run on five measures (event and API throughput, CPU time per event and per API call, peak memory), on the write API's throughput when a run has a write test, and on the warmup's time to steady state when a run recorded it, with the runs that share its gold named as tied.</p>
 </div>
 <div class="note">
   Numbers and dates are the same on every machine: a German one doesn't write <code>100,00</code>, and a Thai one
@@ -578,7 +581,7 @@
   <tr><td><code>Charts/Chart.cs</code>, <code>Panel.cs</code>, <code>Series.cs</code>, <code>AxisLabel.cs</code>, <code>PhaseLine.cs</code>, <code>PhaseLabel.cs</code>, <code>ResourceColors.cs</code>, <code>YAxis.cs</code>, the configuration</td><td><span class="pill data">data</span></td><td>The chart's content, and its look (sizes, fonts, colours).</td></tr>
   <tr><td><code>ComparisonReportGenerator.cs</code></td><td><span class="pill shell">shell</span></td><td>Reads the clock and the .NET version, gets the lines and the file name, writes the file; a file that can't be written is a <code>Result</code> failure.</td></tr>
   <tr><td><code>Comparisons/ComparisonMarkdown.cs</code></td><td><span class="pill pure">pure</span></td><td>The comparison's lines, section by section, and its file name.</td></tr>
-  <tr><td><code>Comparisons/Metrics.cs</code>, <code>TestEnvironment.cs</code>, <code>Highlights.cs</code></td><td><span class="pill pure">pure</span></td><td>A run's numbers; the machine and runs section; the best run on four measures, and on the write API's throughput.</td></tr>
+  <tr><td><code>Comparisons/Metrics.cs</code>, <code>TestEnvironment.cs</code>, <code>AtAGlance.cs</code>, <code>Highlights.cs</code></td><td><span class="pill pure">pure</span></td><td>A run's numbers; the machine and runs section; the runs side by side with their places; the best run on five measures, and on the write API's throughput and the warmup.</td></tr>
   <tr><td><code>Comparisons/Tables.cs</code>, <code>MarkdownTable.cs</code>, <code>Medals.cs</code>, <code>Formatting.cs</code></td><td><span class="pill pure">pure</span></td><td>The tables as data; writing a table; the podium and its medals; numbers, dates and durations in the invariant culture.</td></tr>
   <tr><td><code>ValueObjects/FilePath.cs</code>, <code>Line.cs</code></td><td><span class="pill data">data</span></td><td>A file the slice wrote (the chart, the comparison); one line of text, without a line break.</td></tr>
   <tr><td><code>ValueObjects/ResultsOutputFolder.cs</code>, <code>ResultsSourceFolder.cs</code>, <code>FolderPath.cs</code>, <code>ExistingFolderPath.cs</code></td><td><span class="pill data">data</span></td><td>The folder a report is written to; the folder reports are read from, which must exist; their bases.</td></tr>
@@ -903,7 +906,7 @@
   function cmExcerpt(upTo) {
     const lines = [];
     if (upTo >= 3) {
-      lines.push("# Test Results Comparison Report", "", "**Generated:** 2026-12-18 07:00:01", "", "## Test Environment", "…");
+      lines.push("# Baseline Comparison Report", "", "**Generated:** 2026-12-18 07:00:01", "", "## What This Compares", "", "**A baseline, not a race.** …", "", "## Test Environment", "…");
     }
     if (upTo >= 3) {
       const sorted = [...CM_RUNS].sort((a, b) => a.runtime - b.runtime);

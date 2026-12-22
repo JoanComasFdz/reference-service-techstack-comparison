@@ -45,10 +45,10 @@ internal static class TestOutput
         // are partial, so it exits with its own code.
         var limit = config.MaxConsecutiveApiFailures.Value;
         IReadOnlyList<ConsoleLine> readAborted = measured.Report.Results.Phase3Api.WasAborted
-            ? [ConsoleLines.Warning($"API load test aborted after {limit} consecutive failed requests")]
+            ? [ConsoleLines.Warning($"API test aborted after {limit} consecutive failed requests")]
             : [];
         IReadOnlyList<ConsoleLine> writeAborted = measured.Report.Results.Phase4WriteApi?.WasAborted == true
-            ? [ConsoleLines.Warning($"Write API load test aborted after {limit} consecutive failed requests")]
+            ? [ConsoleLines.Warning($"Write API test aborted after {limit} consecutive failed requests")]
             : [];
         IReadOnlyList<ConsoleLine> aborted = [.. readAborted, .. writeAborted];
         var saved = ConsoleLines.Success($"Reports saved to: {config.ResultsFolder.Value}");

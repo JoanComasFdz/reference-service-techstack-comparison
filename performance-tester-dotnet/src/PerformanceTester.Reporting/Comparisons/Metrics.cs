@@ -18,8 +18,6 @@ internal static class Metrics
             summary.Events.Margin,
             summary.Api.Margin,
             summary.WriteApi.Margin,
-            summary.SuccessfulRequestsMargin,
-            summary.WriteApiSuccessfulRequestsMargin,
             cpu.MsPerEventMargin,
             cpu.MsPerCallMargin);
         var averageCpu = Average(summary.Service.Cpu);

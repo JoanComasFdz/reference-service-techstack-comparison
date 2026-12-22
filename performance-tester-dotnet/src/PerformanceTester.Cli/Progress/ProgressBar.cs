@@ -43,12 +43,12 @@ internal static class ProgressBar
     }
 
     /// <summary>
-    /// <c>  API Load Testing: ██████████░░░░░░░░░░  15.0/30.0s (1523 req)</c>, in the invariant culture.
+    /// <c>  API Testing: ██████████░░░░░░░░░░  15.0/30.0s (1523 req)</c>, in the invariant culture.
     /// </summary>
     public static string RequestLine(double elapsedSeconds, double durationSeconds, int requests)
     {
         var counts = string.Create(CultureInfo.InvariantCulture, $"{elapsedSeconds:F1}/{durationSeconds:F1}s ({requests} req)");
-        return Line("API Load Testing", elapsedSeconds, durationSeconds, counts);
+        return Line("API Testing", elapsedSeconds, durationSeconds, counts);
     }
 
     /// <summary>

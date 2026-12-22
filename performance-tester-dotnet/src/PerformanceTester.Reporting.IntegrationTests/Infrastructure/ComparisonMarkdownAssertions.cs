@@ -15,9 +15,11 @@ public static class ComparisonMarkdownAssertions
     {
         string[] headers =
         [
-            "# Test Results Comparison Report",
+            "# Baseline Comparison Report",
+            "## What This Compares",
             "## Test Environment",
             "## Test Runs Overview (sorted by Runtime - not ranked)",
+            "## At a Glance (sorted by service - each value with its place in its own table)",
             "## Throughput Comparison",
             "### Event Processing Throughput (sorted by Avg - higher is better)",
             "### API Throughput (sorted by Avg - higher is better)",

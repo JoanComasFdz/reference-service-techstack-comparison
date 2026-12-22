@@ -563,7 +563,7 @@ public sealed class Orchestrator
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken) =>
-        LoadApiAsync(processId, config, config.ApiUrl, url => new LoadRequest.Read(url), "API load test", reportProgress, cancellationToken);
+        LoadApiAsync(processId, config, config.ApiUrl, url => new LoadRequest.Read(url), "API test", reportProgress, cancellationToken);
 
     /// <summary>
     /// The write API test: clears the database, so every service's test starts from an empty table, then k6 posts
@@ -576,7 +576,7 @@ public sealed class Orchestrator
         CancellationToken cancellationToken)
     {
         var loaded = from cleared in ClearDatabaseAsync(config, "Failed to clear database before the write API test", cancellationToken)
-                     from api in LoadApiAsync(processId, config, config.WriteApiUrl, url => new LoadRequest.Write(url), "Write API load test", reportProgress, cancellationToken)
+                     from api in LoadApiAsync(processId, config, config.WriteApiUrl, url => new LoadRequest.Write(url), "Write API test", reportProgress, cancellationToken)
                      from rows in _rowCounter.CountAsync(config.DatabaseName, cancellationToken)
                      select new WriteApiTestOutput(api, rows);
         var written = await loaded;
@@ -588,7 +588,7 @@ public sealed class Orchestrator
     {
         var successful = output.Api.Result.TotalRequests.Value - output.Api.Result.FailedRequests.Value;
         _logger.LogInformation(
-            "Write API load test: the service stored {Rows} rows for {Successful} successful writes",
+            "Write API test: the service stored {Rows} rows for {Successful} successful writes",
             output.StoredRows,
             successful);
     }

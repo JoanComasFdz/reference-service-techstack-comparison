@@ -6,7 +6,8 @@ using Line = PerformanceTester.Reporting.ValueObjects.Line;
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
-/// The Markdown comparison of several runs: the machine and the runs, then the tables ranking them (the write API's only when a run has a write test) with medals, then the
+/// The Markdown comparison of several runs: what it compares, the machine and the runs, the runs side by side
+/// (<see cref="AtAGlance"/>), then the tables ranking them (the write API's only when a run has a write test) with medals, then the
 /// highlights. Nothing is written here.
 /// </summary>
 internal static class ComparisonMarkdown
@@ -28,6 +29,26 @@ internal static class ComparisonMarkdown
         "**Medals and noise:** a value marked ± is a run's average, with the 95 % interval of that average from the run's own samples (neighbouring samples that move together count as fewer). A run shares a place's medal when its gap to that place's best run is within the noise of both (their intervals combined, √(a² + b²)). Values without ± (peaks, minimums, response times, memory, warmup) are single values, and share a medal only when they are the same. The interval covers the noise inside a run, not what changes from one run to the next.",
         string.Empty,
     ];
+
+    /// <summary>
+    /// What the comparison is for, below its heading: a baseline of trade-offs, and the settings that make one. A
+    /// report pasted on its own still says what it measures.
+    /// </summary>
+    private static IReadOnlyList<string> PurposeLines(TestReport reference)
+    {
+        var workers = reference.Configuration.ApiConcurrentWorkers;
+        IReadOnlyList<string> beyond = workers == 1
+            ? []
+            : [$"**⚠️ Beyond the baseline:** these runs used {Formatting.Count(workers)} API workers, not 1, so calls per second and response times no longer measure one client's round trip. Don't compare them with 1-worker runs.", string.Empty];
+        return
+        [
+            "## What This Compares",
+            string.Empty,
+            "**A baseline, not a race.** Every service does the same work on its framework's defaults: it consumes events one at a time and stores each one, and one API client waits for each answer before sending the next call. The tables show what each stack delivers and what it costs before anyone tunes it, so its trade-offs can be weighed: speed (events and calls per second), CPU (time per event and per call), memory, and warmup (how long a JIT runtime needs to reach full speed, which matters for short bursts). No stack wins every measure. It doesn't measure how much load a stack can take, how far it can be tuned, or many clients and parallel processing. Deviations from the common setup are in each service's README.",
+            string.Empty,
+            .. beyond,
+        ];
+    }
 
     /// <summary>The comparison's lines, the same in every culture, each without a line break.</summary>
     /// <param name="reports">The runs compared.</param>
@@ -54,12 +75,15 @@ internal static class ComparisonMarkdown
         var memory = MarkdownTable.Lines(Tables.Memory, runs);
         var systemWide = MarkdownTable.Lines(Tables.SystemWide, runs);
         var highlights = Highlights.Lines(runs);
+        var purpose = PurposeLines(reference);
+        var atAGlance = AtAGlance.Lines(runs);
         IReadOnlyList<string> texts =
         [
-            "# Test Results Comparison Report",
+            "# Baseline Comparison Report",
             string.Empty,
             $"**Generated:** {generated}",
             string.Empty,
+            .. purpose,
             .. environment,
             .. overview,
             .. aborted,
@@ -68,6 +92,7 @@ internal static class ComparisonMarkdown
             .. incompleteMonitoring,
             .. otherSettings,
             .. MedalsNote,
+            .. atAGlance,
             "## Throughput Comparison",
             string.Empty,
             .. events,

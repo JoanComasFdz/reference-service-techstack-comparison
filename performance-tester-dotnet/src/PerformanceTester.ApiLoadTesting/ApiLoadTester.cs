@@ -59,7 +59,7 @@ public sealed class ApiLoadTester
         CancellationToken cancellationToken = default)
     {
         _logger.LogInformation(
-            "=== Starting API load test: {Method} {Url}, duration: {Duration}, VUs: {VUs}, maxConsecutiveFailures: {MaxFailures} ===",
+            "=== Starting API test: {Method} {Url}, duration: {Duration}, VUs: {VUs}, maxConsecutiveFailures: {MaxFailures} ===",
             request.Method,
             request.Target,
             duration,
@@ -314,5 +314,5 @@ public sealed class ApiLoadTester
             result.FailedRequests,
             reason);
 
-    private void LogFailed(string reason) => _logger.LogError("API load test failed: {Reason}", reason);
+    private void LogFailed(string reason) => _logger.LogError("API test failed: {Reason}", reason);
 }

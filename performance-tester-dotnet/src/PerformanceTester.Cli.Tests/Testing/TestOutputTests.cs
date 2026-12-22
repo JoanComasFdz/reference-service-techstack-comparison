@@ -83,7 +83,7 @@ public sealed class TestOutputTests
         var measured = new TestOutcome.Measured(report);
         IReadOnlyList<string> expected =
         [
-            "{Yellow:[WARN] Write API load test aborted after 3 consecutive failed requests}",
+            "{Yellow:[WARN] Write API test aborted after 3 consecutive failed requests}",
             "{Green:[OK] Reports saved to: ./test-results}",
         ];
 
@@ -103,7 +103,7 @@ public sealed class TestOutputTests
         var measured = new TestOutcome.Measured(report);
         IReadOnlyList<string> expected =
         [
-            "{Yellow:[WARN] API load test aborted after 3 consecutive failed requests}",
+            "{Yellow:[WARN] API test aborted after 3 consecutive failed requests}",
             "{Green:[OK] Reports saved to: ./test-results}",
         ];
 

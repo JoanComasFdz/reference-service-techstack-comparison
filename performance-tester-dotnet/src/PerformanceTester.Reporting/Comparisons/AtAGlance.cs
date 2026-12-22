@@ -1,0 +1,74 @@
+namespace PerformanceTester.Reporting.Comparisons;
+
+/// <summary>
+/// The comparison's "At a Glance" table: one row per run, with the measures a reader weighs against each other (speed,
+/// CPU, memory, warmup), each with the place it took in its own ranked table. It awards no medal of its own: it puts the
+/// trade-offs side by side, so the rows are sorted by service name, not by any one measure.
+/// </summary>
+internal static class AtAGlance
+{
+    private static readonly IReadOnlyList<string> Notes =
+    [
+        "Each value is the one its own table ranks, with the place it took there: #1 is the best, and runs within each other's noise share a place, so the places run 1, 1, 2. A run that isn't ranked (marked in its name) shows its value without a place. No stack wins every column: the table shows what each one gives up for what it gets.",
+    ];
+
+    /// <summary>The section's lines.</summary>
+    /// <param name="runs">The runs compared, at least one.</param>
+    public static IReadOnlyList<string> Lines(IReadOnlyList<RunMetrics> runs)
+    {
+        IReadOnlyList<Column> columns =
+        [
+            Tables.Process,
+            Placed(runs, "Events/s", run => run.Events.AvgRate, run => run.Margins.EventsRate, Medals.HighestFirst, 2),
+            Placed(runs, "Read calls/s", run => run.Api.AvgRate, run => run.Margins.ApiRate, Medals.HighestFirst, 2),
+            Placed(runs, "Write calls/s", run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.HighestFirst, 2),
+            Placed(runs, "CPU ms/event", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.LowestFirst, 3),
+            Placed(runs, "CPU ms/call", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.LowestFirst, 3),
+            Placed(runs, "Peak Memory (MiB)", run => run.PeakMemory, _ => 0, Medals.LowestFirst, 2),
+            Placed(runs, "Warmup (s)", run => run.WarmupSeconds, _ => 0, Medals.LowestFirst, 2),
+        ];
+        var table = new Table(
+            "## At a Glance (sorted by service - each value with its place in its own table)",
+            columns,
+            ordered => ordered.OrderBy(run => run.Report.MonitoredProcess.Name, StringComparer.Ordinal),
+            Notes);
+        return MarkdownTable.Lines(table, runs);
+    }
+
+    /// <summary>
+    /// A plain column whose cells are <paramref name="measure"/> with <paramref name="decimals"/> decimals and the place
+    /// the run takes on the podium <paramref name="rank"/> builds from the ranked runs: <c>522.82 #1</c>.
+    /// </summary>
+    private static Column.Plain Placed(
+        IReadOnlyList<RunMetrics> runs,
+        string header,
+        Func<RunMetrics, double> measure,
+        Func<RunMetrics, double> margin,
+        Func<IEnumerable<Estimate>, Podium> rank,
+        int decimals)
+    {
+        var ranked = runs.Where(run => run.IsRanked).Select(run => Estimated(run, measure, margin));
+        var podium = rank(ranked);
+        return new Column.Plain(header, run => Cell(run, measure, margin, podium, decimals));
+    }
+
+    private static string Cell(RunMetrics run, Func<RunMetrics, double> measure, Func<RunMetrics, double> margin, Podium podium, int decimals)
+    {
+        var estimate = Estimated(run, measure, margin);
+        var text = Formatting.Number(estimate.Value, decimals);
+        if (!run.IsRanked)
+        {
+            return text;
+        }
+
+        var place = podium.Placings.Where(placing => placing.Estimate == estimate).Select(placing => placing.Place + 1).FirstOrDefault();
+        return place == 0 ? text : $"{text} #{Formatting.Count(place)}";
+    }
+
+    private static Estimate Estimated(RunMetrics run, Func<RunMetrics, double> measure, Func<RunMetrics, double> margin)
+    {
+        var value = measure(run);
+        var spread = margin(run);
+        return new Estimate(value, spread);
+    }
+}

@@ -141,7 +141,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
         var folder = await ResultsFolder.ReadAsync();
         var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
         Asserting.That(messages)
-            .ShowsTheWarning("API load test aborted after 3 consecutive failed requests")
+            .ShowsTheWarning("API test aborted after 3 consecutive failed requests")
             .ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}");
         Asserting.That(folder).HasTheReportsOfOneTestRun();
         var partial = new ExitStatus.Partial();

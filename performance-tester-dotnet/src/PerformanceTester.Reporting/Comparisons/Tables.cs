@@ -1,7 +1,7 @@
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
-/// The comparison's eight tables: which columns each one shows, which of them are ranked and which way, and how its
+/// The comparison's eight tables (and <see cref="AtAGlance"/>, built from the runs): which columns each one shows, which of them are ranked and which way, and how its
 /// rows are sorted. <see cref="MarkdownTable"/> writes them.
 /// </summary>
 internal static class Tables
@@ -13,7 +13,7 @@ internal static class Tables
     /// measured window (<see cref="RunMetrics.HasIncompleteMonitoring"/>), or "(other settings)" when it isn't comparable with the
     /// other runs (<see cref="RunMetrics.IsComparable"/>).
     /// </summary>
-    private static readonly Column Process = new Column.Plain("Process", ProcessName);
+    public static readonly Column Process = new Column.Plain("Process", ProcessName);
 
     private static readonly IReadOnlyList<string> NoNotes = [];
 
@@ -36,7 +36,8 @@ internal static class Tables
 
     private static readonly IReadOnlyList<string> ApiNotes =
     [
-        "*Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.",
+        "Avg (calls/s) is ranked; Successful Requests, Peak and Min (calls/s) and Avg Response Time are not. With one worker, each call starts when the previous one has answered, so calls per second is one second divided by the average response time, and the successful requests are that rate times the test's duration: one result, written several ways, that wins one medal. P95 and P99 are ranked: they show the slowest calls, which the average hides.",
+        "*Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Not ranked: P99 already shows the slow end.",
         "**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.",
         "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.",
         "Successful Requests, Avg, Peak and Min (calls/s) and the response times count the successful requests only: a failed request, such as a 500 or a 404, is the cheapest answer a server can give. Reports written before this counted every request.",
@@ -66,7 +67,7 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> WarmupColumns =
     [
         Process,
-        new Column.Ranked("Total (s)*", run => WarmupSeconds(run.Report.Results.Phase0Warmup), Exact, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Total (s)*", run => run.WarmupSeconds, Exact, TwoDecimals, Medals.LowestFirst),
         new Column.Plain("Events**", run => EventsAmount(run.Report.Results.Phase0Warmup)),
         new Column.Plain("Events (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.EventsSeconds ?? double.NaN)),
         new Column.Plain("Read Calls**", run => ApiAmount(run.Report.Results.Phase0Warmup)),
@@ -88,7 +89,7 @@ internal static class Tables
     public static readonly Table Warmup = new(
         "### Warmup: Time to Steady State (sorted by Total - lower is better)",
         WarmupColumns,
-        runs => LowestFirst(runs, run => WarmupSeconds(run.Report.Results.Phase0Warmup)),
+        runs => LowestFirst(runs, run => run.WarmupSeconds),
         WarmupNotes);
 
     private static readonly IReadOnlyList<Column> EventsColumns =
@@ -112,15 +113,15 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> ApiColumns =
     [
         Process,
-        new Column.Ranked("Successful Requests", run => run.Report.Results.Phase3Api.SuccessCount, run => run.Margins.SuccessfulRequests, WholeNumber, Medals.HighestFirst),
+        new Column.Plain("Successful Requests", run => Formatting.Count(run.Report.Results.Phase3Api.SuccessCount)),
         new Column.Plain("Errors", run => Formatting.Count(run.Report.Results.Phase3Api.ErrorCount)),
         new Column.Ranked("Error %", run => run.ApiErrorPercent, Exact, TwoDecimals, Medals.LowestFirst),
         new Column.Ranked("Avg (calls/s)", run => run.Api.AvgRate, run => run.Margins.ApiRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Peak (calls/s)", run => run.Api.PeakRate, Exact, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Min (calls/s)*", run => run.Api.MinRate, Exact, TwoDecimals, Medals.HighestFirst),
+        new Column.Plain("Peak (calls/s)", run => TwoDecimals(run.Api.PeakRate)),
+        new Column.Plain("Min (calls/s)*", run => TwoDecimals(run.Api.MinRate)),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.Api.StdDevRate)),
         new Column.Plain("CV%***", run => OneDecimal(run.Api.CvRate)),
-        new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase3Api.AvgResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
+        new Column.Plain("Avg Response Time (ms)****", run => ThreeDecimals(run.Report.Results.Phase3Api.AvgResponseTimeMs ?? double.NaN)),
         new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
         new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
         new Column.Plain("Ramp %†", run => OneDecimal(run.ApiRamp)),
@@ -136,15 +137,15 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> WriteApiColumns =
     [
         Process,
-        new Column.Ranked("Successful Requests", run => run.Report.Results.Phase4WriteApi?.SuccessCount ?? 0, run => run.Margins.WriteApiSuccessfulRequests, WholeNumber, Medals.HighestFirst),
+        new Column.Plain("Successful Requests", run => Formatting.Count(run.Report.Results.Phase4WriteApi?.SuccessCount ?? 0)),
         new Column.Plain("Errors", run => Formatting.Count(run.Report.Results.Phase4WriteApi?.ErrorCount ?? 0)),
         new Column.Ranked("Error %", run => run.WriteApiErrorPercent, Exact, TwoDecimals, Medals.LowestFirst),
         new Column.Ranked("Avg (calls/s)", run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Peak (calls/s)", run => run.WriteApi.PeakRate, Exact, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Min (calls/s)*", run => run.WriteApi.MinRate, Exact, TwoDecimals, Medals.HighestFirst),
+        new Column.Plain("Peak (calls/s)", run => TwoDecimals(run.WriteApi.PeakRate)),
+        new Column.Plain("Min (calls/s)*", run => TwoDecimals(run.WriteApi.MinRate)),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.WriteApi.StdDevRate)),
         new Column.Plain("CV%***", run => OneDecimal(run.WriteApi.CvRate)),
-        new Column.Ranked("Avg Response Time (ms)****", run => run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
+        new Column.Plain("Avg Response Time (ms)****", run => ThreeDecimals(run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs ?? double.NaN)),
         new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
         new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
         new Column.Plain("Ramp %†", run => OneDecimal(run.WriteApiRamp)),
@@ -268,9 +269,6 @@ internal static class Tables
     private static string EventsStored(RunMetrics run) =>
         run.Report.Results.Phase2Consume.EventsStored is { } stored ? Formatting.Count(stored) : "N/A";
 
-    private static double WarmupSeconds(WarmupResults? warmup) =>
-        warmup is null ? double.NaN : warmup.EventsSeconds + warmup.ApiSeconds + warmup.WriteApiSeconds;
-
     private static string EventsAmount(WarmupResults? warmup) => warmup is null ? "N/A" : Marked(warmup.Events, warmup.EventsSteady);
 
     private static string ApiAmount(WarmupResults? warmup) => warmup is null ? "N/A" : Marked(warmup.ApiCalls, warmup.ApiSteady);
@@ -285,5 +283,4 @@ internal static class Tables
 
     private static string ThreeDecimals(double value) => Formatting.Number(value, 3);
 
-    private static string WholeNumber(double value) => Formatting.Count((int)value);
 }
