@@ -16,6 +16,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     public async Task RunAsync_WhenTheServerAnswers_ShouldCompleteWithoutFailedRequests()
     {
         await using var server = new FakeReferenceService();
+        server.HasStoredAnEvent();
         await server.IsRunningAsync();
         var loadTest = LoadTest.Against(server, seconds: 5, virtualUsers: 1);
         await Asserting.That(System.ApiLoadTesting.Tester).CompletesWithoutFailedRequests(loadTest);
@@ -25,6 +26,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     public async Task RunAsync_WithTenVirtualUsers_ShouldMakeRequests()
     {
         await using var server = new FakeReferenceService();
+        server.HasStoredAnEvent();
         await server.IsRunningAsync();
         var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 10);
         await Asserting.That(System.ApiLoadTesting.Tester).CompletesWithAtLeastRequests(loadTest, minimumRequests: 5);
@@ -34,9 +36,20 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     public async Task RunAsync_WhenTheServerAnswers_ShouldRecordThroughputSamples()
     {
         await using var server = new FakeReferenceService();
+        server.HasStoredAnEvent();
         await server.IsRunningAsync();
         var loadTest = LoadTest.Against(server, seconds: 5, virtualUsers: 2);
         await Asserting.That(System.ApiLoadTesting.Tester).RecordsThroughputSamples(loadTest);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenTheServerHasStoredNothingYet_ShouldCountEveryReadAsFailed()
+    {
+        // A real service answers 404 to a read until it has stored an event.
+        await using var server = new FakeReferenceService();
+        await server.IsRunningAsync();
+        var loadTest = LoadTest.Against(server, seconds: 2, virtualUsers: 1, failureLimit: 0);
+        await Asserting.That(System.ApiLoadTesting.Tester).CompletesWithEveryRequestFailed(loadTest);
     }
 
     [Fact]
@@ -79,6 +92,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     public async Task RunAsync_ShouldReportTheRunInOrder()
     {
         await using var server = new FakeReferenceService();
+        server.HasStoredAnEvent();
         await server.IsRunningAsync();
         var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 1);
         var progress = new ProgressRecorder<ApiLoadTesterProgress>();
@@ -91,6 +105,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     public async Task RunAsync_WhenCancelled_ShouldStopK6AndThrow()
     {
         await using var server = new FakeReferenceService();
+        server.HasStoredAnEvent();
         await server.IsRunningAsync();
         var loadTest = LoadTest.Against(server, seconds: 30, virtualUsers: 1);
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(3));

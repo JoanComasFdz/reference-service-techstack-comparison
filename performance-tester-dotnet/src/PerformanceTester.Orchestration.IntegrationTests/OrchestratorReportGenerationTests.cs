@@ -98,6 +98,43 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public async Task RunTestAsync_WhenTheServicePublishesSomeAnswersTwice_ShouldRecordFewerRowsThanEvents()
+    {
+        // Every 10th answer published twice: 91 events answered make the 100 answers the tester waits for, and the
+        // service answers no more. No warmup events, so the count starts at the event test.
+        System.ReferenceService.PublishesEveryNthAnswerTwice(10);
+        System.ReferenceService.AnswersOnlyTheFirstEvents(91);
+        await System.ReferenceService.IsRunningAsync();
+        var tempPath = Path.GetTempPath();
+        var runId = Guid.NewGuid();
+        var resultsFolder = Path.Combine(tempPath, $"test-results-{runId:N}");
+        try
+        {
+            var config = new TestConfigurationBuilder()
+                .WithEventCount(100)
+                .WithWarmupEventCount(0)
+                .WithApiWorkers(1)
+                .WithApiDuration(TimeSpan.FromSeconds(2))
+                .WithServicePort(System.ReferenceService.Port)
+                .WithResultsFolder(resultsFolder)
+                .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
+                .Build();
+
+            var run = System.Orchestration.RunTestAsync(config);
+            var report = await Asserting.That(run).Succeeds();
+            Asserting.That(report).RecordsFewerRowsThanEvents(rows: 91);
+        }
+        finally
+        {
+            await System.ReferenceService.DiesAsync();
+            if (Directory.Exists(resultsFolder))
+            {
+                Directory.Delete(resultsFolder, recursive: true);
+            }
+        }
+    }
+
     /// <summary>
     /// Test 4.3: Verifies that RunTestAsync throws a clear error when results folder is invalid.
     /// Invalid paths (non-existent readonly paths) should result in IOException,

@@ -106,6 +106,17 @@ public static class ApiLoadTestingAssertions
     }
 
     /// <summary>
+    /// Asserts that the load test runs for its whole duration and that every request it made failed.
+    /// </summary>
+    public static async Task CompletesWithEveryRequestFailed(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest)
+    {
+        var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
+        Assert.IsType<ApiLoadTestOutcome.Completed>(result.Outcome);
+        Assert.True(result.TotalRequests > 0, "Expected requests");
+        Assert.Equal(result.TotalRequests, result.FailedRequests);
+    }
+
+    /// <summary>
     /// Asserts that the load test fails with a reason containing <paramref name="expectedReason"/>.
     /// </summary>
     public static async Task FailsWith(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest, string expectedReason)
