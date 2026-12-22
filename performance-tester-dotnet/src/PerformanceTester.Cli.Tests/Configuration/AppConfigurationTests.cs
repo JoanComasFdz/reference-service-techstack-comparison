@@ -1,4 +1,3 @@
-using Npgsql;
 using PerformanceTester.Cli.Configuration;
 using PerformanceTester.Functional;
 
@@ -12,15 +11,20 @@ public sealed class AppConfigurationTests
         var values = new Dictionary<string, string>();
 
         var configuration = AppConfiguration.Parse(values).OrThrow();
-        Assert.Equal("Host=localhost;Port=5432;Database=postgres;Username=admin;Password=admin", configuration.PostgresConnectionString.Value);
+        var postgres = configuration.Postgres;
+        Assert.Equal("localhost", postgres.Host.Value);
+        Assert.Equal(5432, postgres.Port.Value);
+        Assert.Equal("postgres", postgres.Database.Value);
+        Assert.Equal("admin", postgres.Username.Value);
+        Assert.Equal("admin", postgres.Password.Value);
         Assert.Equal("amqp://admin:admin@localhost:5672", configuration.RabbitMqConnectionString.Value);
         Assert.Equal(15672, configuration.RabbitMqManagementPort.Value);
-        Assert.Equal("performancetest-rabbitmq", configuration.RabbitMqContainerName.Value);
-        Assert.Equal("performancetest-postgres", configuration.PostgresContainerName.Value);
+        Assert.Equal("performancetest-rabbitmq", configuration.Containers.RabbitMq);
+        Assert.Equal("performancetest-postgres", configuration.Containers.Postgres);
     }
 
     [Fact]
-    public void Parse_WhenValuesAreConfigured_ShouldBuildTheConnectionStringsFromThem()
+    public void Parse_WhenValuesAreConfigured_ShouldTakeThem()
     {
         var values = new Dictionary<string, string>
         {
@@ -36,10 +40,13 @@ public sealed class AppConfigurationTests
         };
 
         var configuration = AppConfiguration.Parse(values).OrThrow();
-        Assert.Equal("Host=db;Port=6543;Database=metrics;Username=admin;Password=admin", configuration.PostgresConnectionString.Value);
+        var postgres = configuration.Postgres;
+        Assert.Equal("db", postgres.Host.Value);
+        Assert.Equal(6543, postgres.Port.Value);
+        Assert.Equal("metrics", postgres.Database.Value);
         Assert.Equal("amqp://user%40site:p%3Ass%2Fword@broker:5672/test%20vhost", configuration.RabbitMqConnectionString.Value);
         Assert.Equal(25672, configuration.RabbitMqManagementPort.Value);
-        Assert.Equal("my-rabbit", configuration.RabbitMqContainerName.Value);
+        Assert.Equal("my-rabbit", configuration.Containers.RabbitMq);
     }
 
     [Fact]
@@ -49,9 +56,8 @@ public sealed class AppConfigurationTests
         var values = new Dictionary<string, string> { ["POSTGRES_PASSWORD"] = password };
 
         var configuration = AppConfiguration.Parse(values).OrThrow();
-        var parsed = new NpgsqlConnectionStringBuilder(configuration.PostgresConnectionString.Value);
-        Assert.Equal(password, parsed.Password);
-        Assert.Equal("localhost", parsed.Host);
+        Assert.Equal(password, configuration.Postgres.Password.Value);
+        Assert.Equal("localhost", configuration.Postgres.Host.Value);
     }
 
     [Theory]

@@ -26,7 +26,7 @@ public static class TestRunProgressQueries
         received.Any(progress => progress.Match(
             started => false,
             consumed => false,
-            counted => counted.Requests.Value > 0,
+            counted => counted.Requests > 0,
             completed => false,
             failed => false));
 

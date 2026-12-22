@@ -29,7 +29,7 @@ internal static class ProgressBar
         progress.Match(
             started => ForPhase(started.Phase),
             consumed => Events(consumed.Received.Value, consumed.Expected.Value),
-            counted => Requests(counted.Elapsed.TotalSeconds, counted.Duration.Value.TotalSeconds, counted.Requests.Value),
+            counted => Requests(counted.Elapsed.TotalSeconds, counted.Duration.TotalSeconds, counted.Requests),
             completed => ForPhase(completed.Phase),
             failed => ForPhase(failed.Phase));
 

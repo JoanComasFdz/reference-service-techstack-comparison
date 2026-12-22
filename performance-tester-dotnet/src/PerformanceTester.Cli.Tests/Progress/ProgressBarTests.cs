@@ -49,10 +49,8 @@ public sealed class ProgressBarTests
     public void For_WhenRequestsAreCounted_ShouldShowTheTimeAndTheRequests()
     {
         var thirtySeconds = TimeSpan.FromSeconds(30);
-        var duration = LoadDuration.Parse(thirtySeconds).OrThrow();
-        var requests = RequestCount.Parse(1523).OrThrow();
         var elapsed = TimeSpan.FromSeconds(15.04);
-        var counted = new TestRunProgress.ApiRequestsCounted(elapsed, duration, requests);
+        var counted = new TestRunProgress.ApiRequestsCounted(elapsed, thirtySeconds, 1523);
         var line = new ScreenCommand.ShowProgress("  API Testing: ██████████░░░░░░░░░░  15.0/30.0s (1523 req)");
         var expected = new Option<ScreenCommand>.Some(line);
 

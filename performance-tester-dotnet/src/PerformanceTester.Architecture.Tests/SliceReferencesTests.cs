@@ -15,6 +15,60 @@ public sealed class SliceReferencesTests
     }
 
     [Fact]
+    public void NoProductionProjectSeesAProjectTheSlicesRuleDoesNotAllowThroughAnother()
+    {
+        var projects = ProjectFiles.UnderSrc();
+
+        var references = SliceReferences.SeenIndirectly(projects);
+        var listed = string.Join(Environment.NewLine, references);
+        Assert.True(
+            references.Count == 0,
+            $"These projects see, through a reference's own references, projects the Slices rule doesn't allow them; set <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences> (docs/coding-guidelines/project-rules.md#slices):{Environment.NewLine}{listed}");
+    }
+
+    [Fact]
+    public void AProjectThatPassesReferencesOnShowsWhatItSeesThroughThem()
+    {
+        var cli = References("PerformanceTester.Orchestration");
+        var orchestration = References("PerformanceTester.Setup", "PerformanceTester.Reporting");
+        var setup = References("PerformanceTester.Infrastructure");
+        IReadOnlyList<ProjectFile> projects =
+        [
+            new ProjectFile("PerformanceTester.Cli/PerformanceTester.Cli.csproj", cli),
+            new ProjectFile("PerformanceTester.Orchestration/PerformanceTester.Orchestration.csproj", orchestration),
+            new ProjectFile("PerformanceTester.Setup/PerformanceTester.Setup.csproj", setup),
+        ];
+        IReadOnlyList<string> expected = ["PerformanceTester.Cli → PerformanceTester.Setup"];
+
+        var references = SliceReferences.SeenIndirectly(projects);
+        Assert.Equal(expected, references);
+    }
+
+    [Fact]
+    public void AProjectThatDisablesTransitiveReferencesSeesOnlyWhatItLists()
+    {
+        const string cli = """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+              </PropertyGroup>
+              <ItemGroup>
+                <ProjectReference Include="..\PerformanceTester.Orchestration\PerformanceTester.Orchestration.csproj" />
+              </ItemGroup>
+            </Project>
+            """;
+        var orchestration = References("PerformanceTester.Setup");
+        IReadOnlyList<ProjectFile> projects =
+        [
+            new ProjectFile("PerformanceTester.Cli/PerformanceTester.Cli.csproj", cli),
+            new ProjectFile("PerformanceTester.Orchestration/PerformanceTester.Orchestration.csproj", orchestration),
+        ];
+
+        var references = SliceReferences.SeenIndirectly(projects);
+        Assert.Empty(references);
+    }
+
+    [Fact]
     public void ADataCollectionSliceMayReferenceFunctionalAndInfrastructure()
     {
         const string xml = """
@@ -151,5 +205,13 @@ public sealed class SliceReferencesTests
 
         var references = SliceReferences.NotAllowed(projects);
         Assert.Empty(references);
+    }
+
+    /// <summary>A project file that references <paramref name="names"/>.</summary>
+    private static string References(params string[] names)
+    {
+        var items = names.Select(name => $"    <ProjectReference Include=\"..\\{name}\\{name}.csproj\" />");
+        var lines = string.Join(Environment.NewLine, items);
+        return $"<Project Sdk=\"Microsoft.NET.Sdk\">{Environment.NewLine}  <ItemGroup>{Environment.NewLine}{lines}{Environment.NewLine}  </ItemGroup>{Environment.NewLine}</Project>";
     }
 }

@@ -68,11 +68,11 @@ internal static class TestReportContent
             SystemResourceSamples = systemMetrics.Select(metrics => SystemSample(metrics, start)).ToList(),
             RabbitMqResourceSamples = rabbitMqMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
             PostgresResourceSamples = postgresMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
-            RabbitMqContainerInfo = ContainerInfoOf(config.RabbitMqContainerName, rabbitMqMetrics),
-            PostgresContainerInfo = ContainerInfoOf(config.PostgresContainerName, postgresMetrics),
+            RabbitMqContainerInfo = ContainerInfoOf(config.Containers.RabbitMqName, rabbitMqMetrics),
+            PostgresContainerInfo = ContainerInfoOf(config.Containers.PostgresName, postgresMetrics),
         };
         var summary = RunSummaries.Of(measured);
-        var monitoring = Coverage.Of(measured, run.Samples.Stops, config.RabbitMqContainerName.Value, config.PostgresContainerName.Value);
+        var monitoring = Coverage.Of(measured, run.Samples.Stops, config.Containers.RabbitMq, config.Containers.Postgres);
         return measured with { Summary = summary, Monitoring = monitoring };
     }
 
@@ -116,12 +116,12 @@ internal static class TestReportContent
 
     private static ReportConfiguration ConfigurationOf(TestConfiguration config)
     {
-        var apiDuration = DurationText.Format(config.ApiDuration.Value);
+        var apiDuration = DurationText.Format(config.Api.Duration);
         return new ReportConfiguration
         {
             NumEvents = config.EventCount.Value,
             ApiDuration = apiDuration,
-            ApiConcurrentWorkers = config.ApiWorkers.Value,
+            ApiConcurrentWorkers = config.Api.Workers,
             RabbitmqExchange = ReferenceServiceExchange.Name,
             ConsumerQueue = EventConsumer.DefaultQueueName,
             ApiEndpoint = config.ApiUrl.Value,

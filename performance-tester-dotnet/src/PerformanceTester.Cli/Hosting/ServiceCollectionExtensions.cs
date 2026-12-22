@@ -18,11 +18,10 @@ internal static class ServiceCollectionExtensions
     public static IServiceCollection AddTestRunner(this IServiceCollection services, TestRequest request)
     {
         services.AddOrchestration(
-            postgresConnectionString: request.Configuration.PostgresConnectionString,
+            postgres: request.Configuration.Postgres,
             rabbitMqConnectionString: request.Configuration.RabbitMqConnectionString,
             rabbitMqManagementPort: request.Configuration.RabbitMqManagementPort,
-            rabbitMqContainerName: request.Test.RabbitMqContainerName,
-            postgresContainerName: request.Test.PostgresContainerName);
+            containers: request.Test.Containers);
         services.AddSingleton<TestRunner>();
         return services;
     }

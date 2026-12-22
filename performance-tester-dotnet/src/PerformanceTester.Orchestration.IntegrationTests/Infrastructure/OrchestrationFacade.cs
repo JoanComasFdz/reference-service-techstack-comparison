@@ -1,12 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using PerformanceTester.DockerMonitoring.ValueObjects;
+using Npgsql;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Logging;
 using PerformanceTester.Reporting;
-using PerformanceTester.Setup.ValueObjects;
 using Xunit.Abstractions;
 
 namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
@@ -23,8 +22,7 @@ public sealed class OrchestrationFacade : IDisposable
         string postgresConnectionString,
         string rabbitMqConnectionString,
         int rabbitMqManagementPort,
-        RabbitMqContainerName rabbitMqContainerName,
-        PostgresContainerName postgresContainerName,
+        MonitoredContainers containers,
         ITestOutputHelper? output)
     {
         output?.WriteLine("[ORCH] Creating Orchestration IHost...");
@@ -45,15 +43,14 @@ public sealed class OrchestrationFacade : IDisposable
 
         // Single call registers ALL dependencies (Phases 1-3)
         output?.WriteLine("[ORCH] Registering services (AddOrchestration)...");
-        var postgres = PostgresConnectionString.Parse(postgresConnectionString).OrThrow();
+        var postgres = PostgresServerOf(postgresConnectionString);
         var rabbitMq = RabbitMqConnectionString.Parse(rabbitMqConnectionString).OrThrow();
         var managementPort = Port.Parse(rabbitMqManagementPort).OrThrow();
         builder.Services.AddOrchestration(
-            postgresConnectionString: postgres,
+            postgres: postgres,
             rabbitMqConnectionString: rabbitMq,
             rabbitMqManagementPort: managementPort,
-            rabbitMqContainerName: rabbitMqContainerName,
-            postgresContainerName: postgresContainerName);
+            containers: containers);
         output?.WriteLine("[ORCH] ✓ Services registered");
 
         output?.WriteLine("[ORCH] Building IHost...");
@@ -84,5 +81,19 @@ public sealed class OrchestrationFacade : IDisposable
     {
         // Never started: nothing in it is hosted. The Orchestrator disconnected what it connected, in Teardown.
         _host?.Dispose();
+    }
+
+    /// <summary>The server <paramref name="connectionString"/> (the test container's) points at.</summary>
+    private static PostgresServer PostgresServerOf(string connectionString)
+    {
+        var parts = new NpgsqlConnectionStringBuilder(connectionString);
+        var server =
+            from host in HostName.Parse(parts.Host ?? string.Empty)
+            from port in Port.Parse(parts.Port)
+            from database in DatabaseName.Parse(parts.Database ?? "postgres")
+            from username in Username.Parse(parts.Username ?? string.Empty)
+            from password in Password.Parse(parts.Password ?? string.Empty)
+            select new PostgresServer(host, port, database, username, password);
+        return server.OrThrow();
     }
 }

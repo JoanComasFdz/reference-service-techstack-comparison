@@ -73,7 +73,7 @@ public sealed class RunProgressTests
         var failed = RequestCount.Parse(3).OrThrow();
         var elapsed = TimeSpan.FromSeconds(12.5);
         var counted = new ApiLoadTesterProgress.RequestsCounted(elapsed, duration, requests, failed);
-        var expected = new TestRunProgress.ApiRequestsCounted(elapsed, duration, requests);
+        var expected = new TestRunProgress.ApiRequestsCounted(elapsed, TimeSpan.FromSeconds(30), 4210);
 
         var report = RunProgress.FromApi(counted);
         var some = Assert.IsType<Option<TestRunProgress>.Some>(report);

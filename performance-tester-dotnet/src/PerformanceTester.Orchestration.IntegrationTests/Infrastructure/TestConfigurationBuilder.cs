@@ -1,5 +1,3 @@
-using PerformanceTester.ApiLoadTesting.ValueObjects;
-using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.ValueObjects;
@@ -113,34 +111,29 @@ public class TestConfigurationBuilder
     {
         var inactivityTimeoutText = Seconds(_inactivityTimeout);
         var warmupInactivityTimeoutText = Seconds(_warmupInactivityTimeout);
+        var apiDurationText = DurationText.Format(_apiDuration);
+        var api = ApiSettings.Parse(apiDurationText, _apiWorkers, _maxConsecutiveApiFailures).OrThrow();
+        var containers = MonitoredContainers.Parse(_rabbitMqContainerName, _postgresContainerName).OrThrow();
         var configuration =
             from eventCount in EventCount.Parse(_eventCount)
-            from apiDuration in LoadDuration.Parse(_apiDuration)
-            from apiWorkers in VirtualUsers.Parse(_apiWorkers)
             from servicePort in Port.Parse(_servicePort)
             from warmupEventCount in WarmupEventsCount.Parse(_warmupEventCount)
             from warmupApiCallCount in WarmupApiCallsCount.Parse(_warmupApiCallCount)
             from databaseName in DatabaseName.Parse(_databaseName)
             from resultsFolder in ResultsOutputFolder.Parse(_resultsFolder)
-            from rabbitMqContainerName in RabbitMqContainerName.Parse(_rabbitMqContainerName)
-            from postgresContainerName in PostgresContainerName.Parse(_postgresContainerName)
             from inactivityTimeout in InactivityTimeout.Parse(inactivityTimeoutText)
             from warmupInactivityTimeout in InactivityTimeout.Parse(warmupInactivityTimeoutText)
-            from maxConsecutiveApiFailures in ConsecutiveFailureLimit.Parse(_maxConsecutiveApiFailures)
             select new TestConfiguration(
                 eventCount,
-                apiDuration,
-                apiWorkers,
+                api,
                 servicePort,
                 warmupEventCount,
                 warmupApiCallCount,
                 databaseName,
                 resultsFolder,
-                rabbitMqContainerName,
-                postgresContainerName,
+                containers,
                 inactivityTimeout,
-                warmupInactivityTimeout,
-                maxConsecutiveApiFailures);
+                warmupInactivityTimeout);
         return configuration.OrThrow();
     }
 
