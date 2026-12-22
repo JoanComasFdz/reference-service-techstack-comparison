@@ -73,6 +73,30 @@ public sealed class MedalsTests
     }
 
     [Fact]
+    public void LowestFirst_WithTinyValuesWithoutMargins_ShouldGiveEachItsOwnPlace()
+    {
+        // CPU ms per call: 0.0108 is 7 % above 0.0101, so it takes silver, not a second gold.
+        IReadOnlyList<Estimate> estimates = [Exact(0.0200), Exact(0.0150), Exact(0.0108), Exact(0.0101)];
+        int[] expected = [0, 1, 2, 3];
+
+        var podium = Medals.LowestFirst(estimates);
+        var places = podium.Placings.Select(placing => placing.Place);
+        Assert.Equal(expected, places);
+    }
+
+    [Fact]
+    public void HighestFirst_WithValuesWithin0Point1PercentWithoutMargins_ShouldShareThePlace()
+    {
+        // 10000 and 9995 differ by 0.05 % of the larger; 9980 by 0.2 %.
+        IReadOnlyList<Estimate> estimates = [Exact(9980), Exact(9995), Exact(10000)];
+        int[] expected = [0, 0, 1];
+
+        var podium = Medals.HighestFirst(estimates);
+        var places = podium.Placings.Select(placing => placing.Place);
+        Assert.Equal(expected, places);
+    }
+
+    [Fact]
     public void HighestFirst_ShouldLeaveOutMissingValues()
     {
         IReadOnlyList<Estimate> estimates = [Exact(double.NaN), Exact(3)];
