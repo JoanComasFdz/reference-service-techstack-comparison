@@ -68,6 +68,18 @@ public sealed class MeasuredWindowTests
     }
 
     [Fact]
+    public void Samples_WhenNoIntervalIsInside_ShouldKeepThoseTakenInside()
+    {
+        // Each sample's interval starts before its phase: samples further apart than the phases are long.
+        var report = Reports.WithSamples();
+        double[] elapsed = [2, 6, 12, 45];
+        double[] expected = [6, 12];
+
+        var measured = MeasuredWindow.Samples(report, elapsed, seconds => seconds);
+        Assert.Equal(expected, measured);
+    }
+
+    [Fact]
     public void Samples_WhenNoneIsInsideTheWindow_ShouldKeepThemAll()
     {
         var report = Reports.WithSamples();

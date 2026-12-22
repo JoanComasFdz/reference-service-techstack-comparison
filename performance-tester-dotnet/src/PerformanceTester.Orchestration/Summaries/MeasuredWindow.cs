@@ -15,14 +15,16 @@ internal static class MeasuredWindow
     /// <summary>
     /// The samples of <paramref name="samples"/> taken inside <paramref name="report"/>'s measured phases, by
     /// <paramref name="elapsedSeconds"/>, whose whole interval lies inside them: a sample's CPU covers the time since the
-    /// sample before it, so the first sample after a pause, whose interval starts in the pause, is left out. All of them
-    /// when none is inside: a report without phase times still has a summary.
+    /// sample before it, so the first sample after a pause, whose interval starts in the pause, is left out. When none
+    /// is inside with its interval (samples further apart than the phases are long), those taken inside; all of them when
+    /// none is: a report without phase times still has a summary.
     /// </summary>
     public static IReadOnlyList<T> Samples<T>(TestReport report, IReadOnlyList<T> samples, Func<T, double> elapsedSeconds)
     {
-        var phases = Phases(report);
+        var phases = Phases(report).ToList();
         var inside = Inside(samples, elapsedSeconds, phases);
-        return inside.Count == 0 ? samples : inside;
+        var takenInside = inside.Count == 0 ? TakenInside(samples, elapsedSeconds, phases) : inside;
+        return takenInside.Count == 0 ? samples : takenInside;
     }
 
     /// <summary>
@@ -41,6 +43,10 @@ internal static class MeasuredWindow
             .Select(sample => sample.Sample)
             .ToList();
     }
+
+    /// <summary>The samples of <paramref name="samples"/> taken inside one of <paramref name="windows"/>, whatever their interval.</summary>
+    private static List<T> TakenInside<T>(IReadOnlyList<T> samples, Func<T, double> elapsedSeconds, IReadOnlyList<(double Start, double End)> windows) =>
+        samples.Where(sample => windows.Any(window => elapsedSeconds(sample) >= window.Start && elapsedSeconds(sample) <= window.End)).ToList();
 
     /// <summary>When <paramref name="report"/>'s measured window starts, in seconds since the run started: the event test.</summary>
     public static double Start(TestReport report) => report.PhaseTimestamps.Phase1Start;
