@@ -52,6 +52,24 @@ public sealed class RecordedK6OutputTests
         return (state, points);
     }
 
+    /// <summary>The same, with the lines <see cref="K6OutputLines"/> keeps from the file's bytes, as the tester reads k6's output.</summary>
+    private static async Task<(ReadingState State, IReadOnlyList<K6Point> Points)> ReadAsBytes()
+    {
+        await using var file = File.OpenRead(Output);
+        await using var gzip = new GZipStream(file, CompressionMode.Decompress);
+        var state = ReadingState.StartingAt(ReadAt, TwoSeconds);
+        var points = new List<K6Point>();
+        await foreach (var line in K6OutputLines.ReadAsync(gzip))
+        {
+            var step = OutputReader.Decide(state, line, ReadAt);
+            state = step.Next;
+            var kept = step.Actions.OfType<ReadingAction.KeepPoint>().Select(keep => keep.Point);
+            points.AddRange(kept);
+        }
+
+        return (state, points);
+    }
+
     private static ApiLoadTestResult Summarize()
     {
         var (_, points) = Read();
@@ -87,6 +105,16 @@ public sealed class RecordedK6OutputTests
         var (state, _) = Read();
         Assert.Equal(RequestsTheServerReceived / 5, k6Failed);
         Assert.Equal(k6Failed, state.Failed.Value);
+    }
+
+    [Fact]
+    public async Task ReadAsBytes_ShouldKeepWhatReadingEveryLineKept()
+    {
+        var (expectedState, expectedPoints) = Read();
+
+        var (state, points) = await ReadAsBytes();
+        Assert.Equal(expectedState, state);
+        Assert.Equal(expectedPoints, points);
     }
 
     [Fact]
