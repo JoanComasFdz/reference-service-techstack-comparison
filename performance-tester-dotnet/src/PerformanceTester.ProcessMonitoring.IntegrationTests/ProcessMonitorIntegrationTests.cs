@@ -191,12 +191,20 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         System.CreateProcessMonitoring();
         System.ProcessMonitoring.ReadCpuTime(currentProcessId);
 
-        // Act - keep one core busy for 200 ms of wall time, which is at least ~100 ms of CPU on any machine
+        // Act - stay busy until the process has used 100 ms of CPU, checked independently of the monitor.
+        // A fixed stretch of wall time isn't enough: a shared CI runner can give the thread less than half of it.
+        using var self = Process.GetCurrentProcess();
+        var cpuAtStart = self.TotalProcessorTime;
         var busy = Stopwatch.StartNew();
         var sum = 0.0;
-        while (busy.ElapsedMilliseconds < 200)
+        while (self.TotalProcessorTime - cpuAtStart < TimeSpan.FromMilliseconds(100) && busy.Elapsed < TimeSpan.FromSeconds(30))
         {
-            sum += Math.Sqrt(busy.ElapsedTicks);
+            for (var i = 0; i < 10_000; i++)
+            {
+                sum += Math.Sqrt(busy.ElapsedTicks);
+            }
+
+            self.Refresh();
         }
 
         System.ProcessMonitoring.ReadCpuTime(currentProcessId);
