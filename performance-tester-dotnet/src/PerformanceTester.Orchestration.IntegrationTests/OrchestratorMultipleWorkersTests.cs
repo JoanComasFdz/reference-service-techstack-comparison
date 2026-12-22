@@ -17,94 +17,53 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
     : IntegrationTest(output)
 {
     /// <summary>
-    /// Test 3.2: Verifies that configuring 2 API workers increases request count.
-    /// With 2 workers over 5 seconds, expect at least 100 requests (10 req/s per worker conservative estimate).
+    /// Test 3.2: Verifies that API workers run side by side. Each read takes the fake at least 20 ms, so one worker can't
+    /// exceed 50 calls/s, and five workers must serve more than twice the calls/s of one.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WithTwoApiWorkers_ShouldIncreaseRequestCount()
+    public async Task RunTestAsync_WithFiveApiWorkers_ShouldServeMoreThanTwiceTheCallsPerSecondOfOne()
     {
         // Arrange
-        var testPort = System.ReferenceService.Port;
-        const int eventCount = 100;
-        const int warmupEventCount = 10;
-
-        var config = new TestConfigurationBuilder()
-            .WithEventCount(eventCount)
-            .WithWarmupEventCount(warmupEventCount)
-            .WithApiWorkers(2)
-            .WithApiDuration(TimeSpan.FromSeconds(5))
-            .WithServicePort(testPort)
-            .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
-            .Build();
+        var readDelay = TimeSpan.FromMilliseconds(20);
+        System.ReferenceService.TakesToAnswerReads(readDelay);
 
         try
         {
             await System.ReferenceService.IsRunningAsync();
 
             // Act
-            var run = System.Orchestration.RunTestAsync(config);
-            var report = await Asserting.That(run).Succeeds();
+            var oneWorkerConfig = WithApiWorkers(1);
+            var oneWorkerRun = System.Orchestration.RunTestAsync(oneWorkerConfig);
+            var oneWorker = await Asserting.That(oneWorkerRun).Succeeds();
+            var fiveWorkersConfig = WithApiWorkers(5);
+            var fiveWorkersRun = System.Orchestration.RunTestAsync(fiveWorkersConfig);
+            var fiveWorkers = await Asserting.That(fiveWorkersRun).Succeeds();
 
-            // Assert - Test completes all phases successfully
-            // With 2 workers at 5s duration, expect at least 100 requests
-            // (Conservative: 10 req/s per worker x 2 workers x 5s = 100)
-            Asserting.That(report)
-                .CompletedAllPhases()
-                .MadeAtLeastApiRequests(100)
-                .HasFullApiSuccessRate();
-
-            Output.WriteLine($"API test with 2 workers completed: {report.Results.Phase3Api.TotalRequests} total requests");
-            Output.WriteLine($"Throughput: {report.Results.Phase3Api.ThroughputCallsPerSec:F2} req/sec");
+            // Assert
+            var oneWorkerCallsPerSecond = oneWorker.Results.Phase3Api.ThroughputCallsPerSec;
+            Output.WriteLine($"1 worker: {oneWorkerCallsPerSecond:F2} calls/s, 5 workers: {fiveWorkers.Results.Phase3Api.ThroughputCallsPerSec:F2} calls/s");
+            var oneWorkerMaximum = 1 / readDelay.TotalSeconds;
+            var fiveWorkersMinimum = 2 * oneWorkerCallsPerSecond;
+            Asserting.That(oneWorker)
+                .HasFullApiSuccessRate()
+                .ServedApiCallsPerSecondOfAtMost(oneWorkerMaximum);
+            Asserting.That(fiveWorkers)
+                .HasFullApiSuccessRate()
+                .ServedApiCallsPerSecondAbove(fiveWorkersMinimum);
         }
         finally
         {
             await System.ReferenceService.DiesAsync();
         }
-    }
 
-    /// <summary>
-    /// Test 3.3: Verifies that configuring 5 API workers scales proportionally.
-    /// With 5 workers over 5 seconds, expect at least 250 requests (10 req/s per worker conservative estimate).
-    /// </summary>
-    [Fact]
-    public async Task RunTestAsync_WithFiveApiWorkers_ShouldScaleProportionally()
-    {
-        // Arrange
-        var testPort = System.ReferenceService.Port;
-        const int eventCount = 100;
-        const int warmupEventCount = 10;
-
-        var config = new TestConfigurationBuilder()
-            .WithEventCount(eventCount)
-            .WithWarmupEventCount(warmupEventCount)
-            .WithApiWorkers(5)
-            .WithApiDuration(TimeSpan.FromSeconds(5))
-            .WithServicePort(testPort)
+        TestConfiguration WithApiWorkers(int workers) => new TestConfigurationBuilder()
+            .WithEventCount(50)
+            .WithWarmupEventCount(5)
+            .WithApiWorkers(workers)
+            .WithApiDuration(TimeSpan.FromSeconds(3))
+            .WithServicePort(System.ReferenceService.Port)
             .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
             .Build();
-
-        try
-        {
-            await System.ReferenceService.IsRunningAsync();
-
-            // Act
-            var run = System.Orchestration.RunTestAsync(config);
-            var report = await Asserting.That(run).Succeeds();
-
-            // Assert - Test completes successfully
-            // With 5 workers at 5s duration, expect at least 250 requests
-            // (Conservative: 10 req/s per worker x 5 workers x 5s = 250)
-            Asserting.That(report)
-                .CompletedAllPhases()
-                .MadeAtLeastApiRequests(250);
-
-            Output.WriteLine($"API test with 5 workers completed: {report.Results.Phase3Api.TotalRequests} total requests");
-            Output.WriteLine($"Throughput: {report.Results.Phase3Api.ThroughputCallsPerSec:F2} req/sec");
-        }
-        finally
-        {
-            await System.ReferenceService.DiesAsync();
-        }
     }
 
     /// <summary>
