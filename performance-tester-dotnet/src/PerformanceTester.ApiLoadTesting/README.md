@@ -58,6 +58,6 @@ k6's usage report to Grafana is turned off (`K6_NO_USAGE_REPORT`). Its error out
 | `K6/` | Pure: `K6Script` (the script), `K6Output` (a JSON line into a `K6Point` or a `ParseLineError`), `K6Exit` (the exit code and the abort reason). `K6Point` and `ParseLineError` are unions. |
 | `Reading/` | The output reader: `OutputReader` (pure: `Decide` for one line), `ReadingState`, `ReadingStep`, `ReadingAction` (union: keep a point, report progress, log an unreadable line). |
 | `Summary/` | `LoadTestSummary` (pure: the points into the result). |
-| `ValueObjects/` | `TargetUrl`, `LoadDuration`, `VirtualUsers`, `ConsecutiveFailureLimit`, `RequestCount`, and the measured `RequestsPerSecond`, `ResponseTimeMs`, `ActiveVirtualUsers`. |
+| `ValueObjects/` | `TargetUrl`, `LoadDuration`, `VirtualUsers`, `ConsecutiveFailureLimit`, `RequestCount`, `LineCount`, and the measured `RequestsPerSecond`, `ResponseTimeMs`, `ActiveVirtualUsers`. |
 
 The pure code is unit-tested in `PerformanceTester.ApiLoadTesting.Tests`. Integration tests (`PerformanceTester.ApiLoadTesting.IntegrationTests`) run the real k6, and `ApiWarmup`, against a local Kestrel server.
