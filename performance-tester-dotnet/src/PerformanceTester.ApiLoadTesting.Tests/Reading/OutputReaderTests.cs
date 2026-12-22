@@ -60,6 +60,31 @@ public sealed class OutputReaderTests
         Assert.Empty(step.Actions);
     }
 
+    [Theory]
+    [InlineData("""{"metric":"http_reqs","type":"Point","data":{"time":"2026-12""")]
+    [InlineData("""running (00m01.0s), 1/1 VUs, 120 complete and 0 interrupted iterations""")]
+    [InlineData("""{"metric":"http_reqs","type":"Point","data":{"value":1}}""")]
+    public void Decide_WhenALineCannotBeRead_ShouldCountAndLogIt(string line)
+    {
+        var expectedState = Starting with { Unreadable = Starting.Unreadable.Next() };
+        IReadOnlyList<ReadingAction> expectedActions = [new ReadingAction.LogUnreadable(line)];
+
+        var step = OutputReader.Decide(Starting, line, SoonAfter);
+        Assert.Equal(expectedState, step.Next);
+        Assert.Equal(expectedActions, step.Actions);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("""{"type":"Metric","data":{"name":"http_reqs","type":"counter"},"metric":"http_reqs"}""")]
+    [InlineData("""{"metric":"http_req_waiting","type":"Point","data":{"time":"2026-12""")]
+    public void Decide_WhenALineIsSkippedOnPurpose_ShouldNotCountItAsUnreadable(string line)
+    {
+        var step = OutputReader.Decide(Starting, line, SoonAfter);
+        Assert.Equal(Starting, step.Next);
+        Assert.Empty(step.Actions);
+    }
+
     [Fact]
     public void Decide_WhenTheIntervalHasPassed_ShouldReportTheCountsAndRememberWhen()
     {

@@ -279,7 +279,7 @@
 
   <rect class="box-os" x="790" y="40" width="200" height="170" rx="8"></rect>
   <text x="890" y="66" text-anchor="middle" style="font-weight:700">k6 process</text>
-  <text x="890" y="88" text-anchor="middle" class="small">k6 run --out json=- script.js</text>
+  <text x="890" y="88" text-anchor="middle" class="small">k6 run -q --summary-mode=disabled --out json=- script.js</text>
   <text x="890" y="112" text-anchor="middle" class="small">virtual users call the URL</text>
   <text x="890" y="146" text-anchor="middle" class="small">stdout: a JSON line</text>
   <text x="890" y="160" text-anchor="middle" class="small">per measurement</text>
@@ -515,7 +515,7 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
   <tr><td><code>K6/K6Exit.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Interpret</code>: the exit code into an outcome or a failure; <code>AbortReason</code>.</td></tr>
   <tr><td><code>K6/K6Point.cs</code>, <code>ParseLineError.cs</code></td><td><span class="pill data">data</span></td><td>The four measurements used; why a line gave none.</td></tr>
   <tr><td><code>Reading/OutputReader.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: one line into the next state and the actions.</td></tr>
-  <tr><td><code>Reading/ReadingState.cs</code>, <code>ReadingStep.cs</code>, <code>ReadingAction.cs</code></td><td><span class="pill data">data</span></td><td>The counts and the last report; what <code>Decide</code> returns; keep a point or report progress.</td></tr>
+  <tr><td><code>Reading/ReadingState.cs</code>, <code>ReadingStep.cs</code>, <code>ReadingAction.cs</code></td><td><span class="pill data">data</span></td><td>The counts (requests, failed, unreadable lines) and the last report; what <code>Decide</code> returns; keep a point, report progress or log an unreadable line.</td></tr>
   <tr><td><code>Summary/LoadTestSummary.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Summarize</code>: counts, response times, throughput samples.</td></tr>
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>TargetUrl</code>, <code>LoadDuration</code>, <code>VirtualUsers</code>, <code>ConsecutiveFailureLimit</code>, <code>RequestCount</code>, and the measured <code>RequestsPerSecond</code>, <code>ResponseTimeMs</code>, <code>ActiveVirtualUsers</code>.</td></tr>
   <tr><td><code>ApiLoadTestResult.cs</code>, <code>ApiThroughputSample.cs</code>, <code>ApiLoadTestOutcome.cs</code>, <code>ApiLoadTesterProgress.cs</code></td><td><span class="pill data">data</span></td><td>The result, its samples, how the run ended, the progress union.</td></tr>
@@ -541,7 +541,7 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
   function parseLine(line) {
     if (!line.trim()) { return { error: "EmptyLine" }; }
     let root;
-    try { root = JSON.parse(line); } catch { return { error: `InvalidJson("${line}")` }; }
+    try { root = JSON.parse(line); } catch { return { error: `InvalidJson("${line}")`, unreadable: true }; }
     const str = name => root && typeof root === "object" && !Array.isArray(root) && typeof root[name] === "string" ? root[name] : "";
     const type = str("type");
     if (type !== "Point") { return { error: `NotAPoint("${type}")` }; }
@@ -549,7 +549,7 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
     if (!USED.includes(metric)) { return { error: `IrrelevantMetric("${metric}")` }; }
     const data = root.data;
     const time = data && typeof data.time === "string" ? new Date(data.time) : null;
-    if (!time || isNaN(time) || typeof data.value !== "number") { return { error: "MalformedPoint(line)" }; }
+    if (!time || isNaN(time) || typeof data.value !== "number") { return { error: "MalformedPoint(line)", unreadable: true }; }
     const value = data.value;
     const at = data.time;
     // No expected_response tag: not a success.
@@ -571,6 +571,11 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
       if (parsed.point.kind === "RequestMade") { next.requests++; }
       if (parsed.point.kind === "RequestMade" && !parsed.point.ok) { next.failed++; }
       actions.push({ kind: "KeepPoint", point: parsed.point });
+    }
+    // Not JSON, or a point without a time or a number: a measurement lost, counted and logged.
+    if (parsed.unreadable) {
+      next.unreadable++;
+      actions.push({ kind: "LogUnreadable", line });
     }
     if (now - next.lastReport >= PROGRESS_INTERVAL) {
       actions.push({ kind: "Report", elapsed: now - next.startedAt, requests: next.requests, failed: next.failed });
@@ -734,14 +739,14 @@ export default function() {
     $("rd-state").innerHTML =
       `<b>k6 clock</b><code>${(reader.t / 1000).toFixed(2)} s of ${SIM_DURATION / 1000} s</code>` +
       `<b>Requests</b><code>${s.requests}</code><b>Failed</b><code>${s.failed}</code>` +
-      `<b>LastReport</b><code>${(s.lastReport / 1000).toFixed(2)} s</code>` +
+      `<b>LastReport</b><code>${(s.lastReport / 1000).toFixed(2)} s</code><b>Unreadable</b><code>${s.unreadable}</code>` +
       `<b>Lines read</b><code>${reader.linesRead}</code><b>Points kept</b><code>${reader.kept}</code>` +
       `<b>Last actions</b><code>${esc(lastAction)}</code>`;
   }
   function resetReader() {
     clearInterval(reader.timer);
     Object.assign(reader, { timer: null, queue: [], t: 0, kept: 0, linesRead: 0, nextRequest: 0, nextVus: 1000, finished: false });
-    reader.state = { startedAt: 0, lastReport: 0, requests: 0, failed: 0 };
+    reader.state = { startedAt: 0, lastReport: 0, requests: 0, failed: 0, unreadable: 0 };
     $("rd-lines").innerHTML = "";
     $("rd-log").innerHTML = '<div class="ev">TestStarted(10s)</div>';
     showReaderState("–");
@@ -769,6 +774,7 @@ export default function() {
     const names = [];
     for (const action of actions) {
       if (action.kind === "KeepPoint") { reader.kept++; names.push("KeepPoint"); }
+      if (action.kind === "LogUnreadable") { names.push("LogUnreadable"); }
       if (action.kind === "Report") {
         names.push("Report");
         $("rd-lines").insertAdjacentHTML("beforeend", `<div class="rep">↳ Report(RequestsCounted)</div>`);

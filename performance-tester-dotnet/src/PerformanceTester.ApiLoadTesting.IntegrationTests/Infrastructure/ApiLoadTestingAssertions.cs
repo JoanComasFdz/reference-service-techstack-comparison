@@ -35,7 +35,7 @@ public static class ApiLoadTestingAssertions
     private static readonly TimeSpan InFlightRequestAllowance = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
-    /// Asserts that the load test runs for its whole duration (its requests, from the first to the last, span nearly all of it, without k6's start-up and shutdown), makes requests and none fails, with plausible metrics.
+    /// Asserts that the load test runs for its whole duration (its requests, from the first to the last, span nearly all of it, without k6's start-up and shutdown), makes requests and none fails, with plausible metrics, and every line of k6's output was read.
     /// </summary>
     public static async Task CompletesWithoutFailedRequests(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest)
     {
@@ -43,6 +43,8 @@ public static class ApiLoadTestingAssertions
         Assert.IsType<ApiLoadTestOutcome.Completed>(result.Outcome);
         Assert.True(result.TotalRequests > 0, "Expected requests to be made");
         Assert.Equal(RequestCount.Zero, result.FailedRequests);
+        // k6's console output, written to the same stream as the data, cut a line about once a second.
+        Assert.Equal(LineCount.Zero, result.UnreadableLines);
         var nearlyAll = loadTest.Duration.Value * 0.9;
         // k6 lets the request in flight when the duration ends finish, so the last one can end a few ms past it.
         var plusTheLastRequest = loadTest.Duration.Value + InFlightRequestAllowance;
