@@ -31,7 +31,7 @@ internal sealed class TestCommand : Command
     private readonly TextOption _apiDuration = new("--api-duration", "-d")
     {
         DefaultValueFactory = _ => "30s",
-        Description = "API load test duration (e.g., 30s, 5m, 2h)"
+        Description = "API test duration (e.g., 30s, 5m, 2h)"
     };
 
     private readonly NumberOption _apiWorkers = new("--api-workers", "-w")

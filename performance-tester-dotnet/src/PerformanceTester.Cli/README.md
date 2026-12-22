@@ -70,7 +70,7 @@ Only `test` checks these values; `compare` ignores them. An `appsettings.json` t
 | `0` | The command did what it was asked. |
 | `1` | An option, the configuration or the folder was rejected; the comparison couldn't read the reports or write its file; there was nothing to compare; System.CommandLine reported a parse error or an unexpected exception. |
 | `3` | A phase of the test run failed: `[ERROR] <Phase> failed: <reason>`. |
-| `4` | The test run finished and saved its reports, but the API or write API load test was aborted after `--max-api-failures` consecutive failed requests: `[WARN] API load test aborted after …`. Its API numbers are partial; the reports record the abort and `compare` ranks the run last. |
+| `4` | The test run finished and saved its reports, but the API or write API test was aborted after `--max-api-failures` consecutive failed requests: `[WARN] API test aborted after …`. Its API numbers are partial; the reports record the abort and `compare` ranks the run last. |
 | `130` | Ctrl+C (or SIGTERM). The run stops, disconnects in Teardown and prints `[WARN] Test cancelled by user`; it has up to 30 s for that (`Program.CancellationGrace`, System.CommandLine's default of 2 s cut it off) before the process ends anyway. |
 
 Everything the CLI prints (numbers, durations, rates, percentages) is in the invariant culture, whatever the machine's, and so is the log, on the console and in the log file (`logs/performance-tester-<date>.log`). The help and System.CommandLine's own messages are in English on every machine: `Main` sets the UI culture to the invariant culture, which System.CommandLine would otherwise follow (`Optionen:` on a German machine).

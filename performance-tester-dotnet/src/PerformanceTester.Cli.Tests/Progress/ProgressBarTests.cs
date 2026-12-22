@@ -53,7 +53,7 @@ public sealed class ProgressBarTests
         var requests = RequestCount.Parse(1523).OrThrow();
         var elapsed = TimeSpan.FromSeconds(15.04);
         var counted = new TestRunProgress.ApiRequestsCounted(elapsed, duration, requests);
-        var line = new ScreenCommand.ShowProgress("  API Load Testing: ██████████░░░░░░░░░░  15.0/30.0s (1523 req)");
+        var line = new ScreenCommand.ShowProgress("  API Testing: ██████████░░░░░░░░░░  15.0/30.0s (1523 req)");
         var expected = new Option<ScreenCommand>.Some(line);
 
         var command = ProgressBar.For(counted);
@@ -103,7 +103,7 @@ public sealed class ProgressBarTests
     [Fact]
     public void RequestLine_UnderAGermanCulture_ShouldStillUseAPointForDecimals()
     {
-        var expected = "  API Load Testing: █████░░░░░░░░░░░░░░░  2.5/10.0s (12345 req)";
+        var expected = "  API Testing: █████░░░░░░░░░░░░░░░  2.5/10.0s (12345 req)";
 
         var line = Cultures.Under(Cultures.German, () => ProgressBar.RequestLine(2.5, 10, 12345));
         Assert.Equal(expected, line);

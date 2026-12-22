@@ -52,7 +52,7 @@ Master test automation script for performance test services.
 
 OPTIONS:
     -e, --events NUM        Number of events to publish/consume (default: 10000)
-    -d, --duration TIME     API load test duration (e.g., 5s, 1m, 2h) (default: 30s)
+    -d, --duration TIME     API test duration (e.g., 5s, 1m, 2h) (default: 30s)
     -w, --workers NUM       Number of concurrent API workers (default: 1, the baseline;
                             runs with more aren't ranked against 1-worker runs)
     -n, --native            Build GraalVM services as native executables (default: jar mode)
@@ -292,7 +292,7 @@ run_test() {
 
     delete_queue "$queue_name" || true
     if [ "$partial" = true ]; then
-        log_warn "$service_name: API load test aborted, its API numbers are partial (log: $log_file)"
+        log_warn "$service_name: API test aborted, its API numbers are partial (log: $log_file)"
         PARTIAL_SERVICES+=("$service_name")
         echo ""
         return 0
@@ -451,7 +451,7 @@ main() {
     fi
 
     if [ ${#PARTIAL_SERVICES[@]} -gt 0 ]; then
-        log_warn "${#PARTIAL_SERVICES[@]} partial run(s), API load test aborted:"
+        log_warn "${#PARTIAL_SERVICES[@]} partial run(s), API test aborted:"
         local partial
         for partial in "${PARTIAL_SERVICES[@]}"; do
             log_warn "  - $partial"

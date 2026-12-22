@@ -2,7 +2,8 @@ namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
 /// The comparison's "Performance Highlights": the best run on five measures (event and API throughput, the CPU time per
-/// event and per API call, and peak memory), and on the write API's throughput when a run has a write test. Runs within
+/// event and per API call, and peak memory), on the write API's throughput when a run has a write test, and on the
+/// warmup's time to steady state when a run recorded its warmup. Runs within
 /// the noise of the best one share its medal (<see cref="Medals"/>), so the line names them as tied. Stability (CV%) is
 /// not a highlight: a slower service varies less, so "most stable" rewarded the slowest one. Nor is CPU %, for the same
 /// reason: a fixed-duration test gives a faster service more work, so its CPU % is higher.
@@ -24,6 +25,7 @@ internal static class Highlights
         var cheapestCalls = Best(runs, run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.LowestFirst, "Lowest CPU per API Call", Milliseconds);
         var lowestMemory = Best(runs, run => run.PeakMemory, _ => 0, Medals.LowestFirst, "Lowest Peak Memory Usage", Mebibytes);
         var writeApi = FastestWriteApi(runs);
+        var warmup = ShortestWarmup(runs);
         return
         [
             "## Performance Highlights",
@@ -34,6 +36,7 @@ internal static class Highlights
             cheapestEvents,
             cheapestCalls,
             lowestMemory,
+            .. warmup,
             string.Empty,
         ];
     }
@@ -48,6 +51,18 @@ internal static class Highlights
 
         var fastest = Best(written, run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.HighestFirst, "Fastest Write API Throughput", CallsPerSecond);
         return [fastest];
+    }
+
+    private static IReadOnlyList<string> ShortestWarmup(IReadOnlyList<RunMetrics> runs)
+    {
+        var warmedUp = runs.Where(run => run.Report.Results.Phase0Warmup is not null).ToList();
+        if (warmedUp.Count == 0)
+        {
+            return [];
+        }
+
+        var shortest = Best(warmedUp, run => run.WarmupSeconds, _ => 0, Medals.LowestFirst, "Shortest Warmup", Seconds);
+        return [shortest];
     }
 
     /// <summary>
@@ -109,6 +124,8 @@ internal static class Highlights
     private static string CallsPerSecond(double value) => $"{Formatting.Number(value, 2)} calls/s";
 
     private static string Milliseconds(double value) => $"{Formatting.Number(value, 3)} ms";
+
+    private static string Seconds(double value) => $"{Formatting.Number(value, 2)} s";
 
     private static string Mebibytes(double value) => $"{Formatting.Number(value, 2)} MiB";
 }

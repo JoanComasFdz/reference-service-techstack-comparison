@@ -28,9 +28,11 @@ public sealed class ComparisonMarkdownTests
         var reports = Runs.ToCompare(go);
         string[] expected =
         [
-            "# Test Results Comparison Report",
+            "# Baseline Comparison Report",
+            "## What This Compares",
             "## Test Environment",
             "## Test Runs Overview (sorted by Runtime - not ranked)",
+            "## At a Glance (sorted by service - each value with its place in its own table)",
             "## Throughput Comparison",
             "### Event Processing Throughput (sorted by Avg - higher is better)",
             "### API Throughput (sorted by Avg - higher is better)",
@@ -220,5 +222,29 @@ public sealed class ComparisonMarkdownTests
         var reports = Runs.ToCompare(broken);
 
         Assert.Throws<InvalidOperationException>(() => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
+    }
+
+    [Fact]
+    public void Lines_ShouldSayWhatTheComparisonIsForBelowTheHeading()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var reports = Runs.ToCompare(go);
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        Assert.Equal("## What This Compares", lines[4]);
+        Assert.StartsWith("**A baseline, not a race.**", lines[6], StringComparison.Ordinal);
+        Assert.DoesNotContain(lines, line => line.StartsWith("**⚠️ Beyond the baseline:**", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Lines_WhenTheRunsUsedSeveralWorkers_ShouldSayTheyGoBeyondTheBaseline()
+    {
+        var goRun = Runs.Of("go", runtime: 30, cpu: 10);
+        var configuration = goRun.Configuration with { ApiConcurrentWorkers = 4 };
+        var go = goRun with { Configuration = configuration };
+        var reports = Runs.ToCompare(go);
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        Assert.Contains(lines, line => line.StartsWith("**⚠️ Beyond the baseline:** these runs used 4 API workers, not 1", StringComparison.Ordinal));
     }
 }

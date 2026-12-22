@@ -44,6 +44,13 @@ internal sealed record RunMetrics(
     /// </summary>
     public const double MaxErrorPercent = 0.1;
 
+    /// <summary>
+    /// How long the warmup took to reach a steady rate, its events, read calls and write calls together; NaN in a
+    /// report from before the warmup was recorded.
+    /// </summary>
+    public double WarmupSeconds =>
+        Report.Results.Phase0Warmup is { } warmup ? warmup.EventsSeconds + warmup.ApiSeconds + warmup.WriteApiSeconds : double.NaN;
+
     /// <summary>Whether the run's read or write API test was aborted, so its numbers are partial.</summary>
     public bool WasAborted =>
         Report.Results.Phase3Api.WasAborted || Report.Results.Phase4WriteApi?.WasAborted == true;

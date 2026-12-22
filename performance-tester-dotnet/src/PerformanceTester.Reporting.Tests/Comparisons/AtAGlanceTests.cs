@@ -1,0 +1,47 @@
+using PerformanceTester.Reporting.Comparisons;
+
+namespace PerformanceTester.Reporting.Tests.Comparisons;
+
+public sealed class AtAGlanceTests
+{
+    [Fact]
+    public void Lines_ShouldListTheRunsByNameWithTheirPlaceOnEachMeasure()
+    {
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
+        var rustEvents = Runs.WithEventsAverage(rustReport, average: 400, margin: 0);
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var goEvents = Runs.WithEventsAverage(goReport, average: 500, margin: 0);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rustEvents), Metrics.Measure(goEvents)];
+
+        var lines = AtAGlance.Lines(runs);
+        Assert.Equal("## At a Glance (sorted by service - each value with its place in its own table)", lines[0]);
+        Assert.Equal("| # | Process | Events/s | Read calls/s | Write calls/s | CPU ms/event | CPU ms/call | Peak Memory (MiB) | Warmup (s) |", lines[2]);
+        Assert.StartsWith("| 1 | go | 500.00 #1 | ", lines[4], StringComparison.Ordinal);
+        Assert.StartsWith("| 2 | rust | 400.00 #2 | ", lines[5], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Lines_WhenARunIsNotRanked_ShouldShowItsValueWithoutAPlace()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var goEvents = Runs.WithEventsAverage(goReport, average: 500, margin: 0);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
+        var rustEvents = Runs.WithEventsAverage(rustReport, average: 900, margin: 0);
+        var rustAborted = Runs.Aborted(rustEvents, "Aborting: 5 consecutive failures detected");
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goEvents), Metrics.Measure(rustAborted)];
+
+        var lines = AtAGlance.Lines(runs);
+        Assert.StartsWith("| 1 | go | 500.00 #1 | ", lines[4], StringComparison.Ordinal);
+        Assert.StartsWith("| 2 | rust (aborted) | 900.00 | ", lines[5], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Lines_WhenARunHasNoWarmupOrWriteTest_ShouldShowNotMeasured()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go)];
+
+        var lines = AtAGlance.Lines(runs);
+        Assert.EndsWith(" | N/A |", lines[4], StringComparison.Ordinal);
+    }
+}

@@ -115,8 +115,8 @@ public sealed class MarkdownTableTests
         ];
         string[] expectedTimes =
         [
-            "0.500 🥇 | 0.900 🥇 | 1.200 🥇 |",
-            "0.600 🥈 | 1.000 🥈 | 1.500 🥈 |",
+            "0.500 | 0.900 🥇 | 1.200 🥇 |",
+            "0.600 | 1.000 🥈 | 1.500 🥈 |",
             "N/A | N/A | N/A |",
         ];
 
@@ -258,7 +258,7 @@ public sealed class MarkdownTableTests
         ];
         string[] expectedTimes =
         [
-            "0.500 🥇 | 0.900 🥇 | 1.200 🥇 |",
+            "0.500 | 0.900 🥇 | 1.200 🥇 |",
             "0.100 | 0.200 | 0.300 |",
         ];
 
@@ -280,7 +280,7 @@ public sealed class MarkdownTableTests
 
         var lines = MarkdownTable.Lines(Tables.Api, runs);
         Assert.StartsWith("| # | Process | Successful Requests | Errors | Error % | Avg (calls/s) |", lines[2]);
-        Assert.StartsWith("| 1 | go | 2997 🥇 | 3 | 0.10 🥇 | ", lines[4]);
+        Assert.StartsWith("| 1 | go | 2997 | 3 | 0.10 🥇 | ", lines[4]);
     }
 
     [Fact]
@@ -299,7 +299,7 @@ public sealed class MarkdownTableTests
         ];
 
         var api = MarkdownTable.Lines(Tables.Api, runs);
-        Assert.StartsWith("| 1 | go | 2999 🥇 | 1 | 0.03 🥇 | ", api[4]);
+        Assert.StartsWith("| 1 | go | 2999 | 1 | 0.03 🥇 | ", api[4]);
         Assert.StartsWith("| 2 | rust (errors) | 1650 | 1350 | 45.00 | ", api[5]);
         Assert.DoesNotContain("🥇", api[5]);
         var cpu = MarkdownTable.Lines(Tables.Cpu, runs);
@@ -316,7 +316,7 @@ public sealed class MarkdownTableTests
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go)];
 
         var lines = MarkdownTable.Lines(Tables.Api, runs);
-        Assert.StartsWith("| 1 | go | 999 🥇 | 1 | 0.10 🥇 | ", lines[4]);
+        Assert.StartsWith("| 1 | go | 999 | 1 | 0.10 🥇 | ", lines[4]);
     }
 
     [Fact]
@@ -356,7 +356,7 @@ public sealed class MarkdownTableTests
         ];
 
         var lines = MarkdownTable.Lines(Tables.WriteApi, runs);
-        Assert.StartsWith("| 1 | go | 600 🥇 | ", lines[4]);
+        Assert.StartsWith("| 1 | go | 600 | 0 | 0.00 🥇 | 300.00 🥇 | ", lines[4]);
         Assert.StartsWith("| 2 | rust (aborted) | 900 | ", lines[5]);
     }
 

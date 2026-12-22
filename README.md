@@ -37,7 +37,7 @@ With Docker running:
 git clone https://github.com/JoanComasFdz/reference-service-techstack-comparison.git && cd reference-service-techstack-comparison && ./run.sh
 ```
 
-It installs every toolchain (through [mise](https://mise.jdx.dev)), verifies the installation, then builds and benchmarks every service with 20,000 events, a 120-second API load test and GraalVM native executables, and writes a comparison of the results. Results go to `test-results-<timestamp>/`, the log to `logs/run-all-setup-test.log`. While mise installs the tools, the console shows one line per tool; `./run.sh --mise-output steps` shows each install step instead (one tool at a time), and `full` shows mise's own progress block.
+It installs every toolchain (through [mise](https://mise.jdx.dev)), verifies the installation, then builds and benchmarks every service with 20,000 events, a 120-second API test and GraalVM native executables, and writes a comparison of the results. Results go to `test-results-<timestamp>/`, the log to `logs/run-all-setup-test.log`. While mise installs the tools, the console shows one line per tool; `./run.sh --mise-output steps` shows each install step instead (one tool at a time), and `full` shows mise's own progress block.
 
 `run.sh` and the setup scripts install tools and edit `~/.bashrc` / `~/.zshrc`. To benchmark with tools you already have, see [Running the benchmark](#running-the-benchmark).
 
@@ -65,7 +65,7 @@ The .NET services use EF Core, except the Native AOT ones, which use raw SQL. Th
 
 [`results/`](results/) holds one early run, from 18 December 2026, made before the tester fixes merged since then; the next full run is the first to quote. [results/README.md](results/README.md) says how to run an official benchmark and submit one.
 
-A comparison is a Markdown report, `test-report-<timestamp>-summary.md`: the test machine, then the runs and their runtime, tables that rank every complete run (event, API and write API throughput, the service's CPU and memory) with medals for the top three places (runs whose averages are within each other's noise share a medal; a run whose API test was aborted is flagged and gets none), the machine's CPU and memory as unranked context, and the best run on four measures. [The comparison](performance-tester-dotnet/src/PerformanceTester.Reporting/README.md#the-comparison) describes it in full.
+A comparison is a Markdown report, `test-report-<timestamp>-summary.md`: what it compares, the test machine, the runs and their runtime, an at-a-glance table that puts each service's speed, CPU, memory and warmup side by side with the place it took on each, tables that rank every complete run (event, API and write API throughput, warmup time, the service's CPU and memory) with medals for the top three places (runs whose averages are within each other's noise share a medal; a run whose API test was aborted is flagged and gets none), the machine's CPU and memory as unranked context, and the best run on each measure. [The comparison](performance-tester-dotnet/src/PerformanceTester.Reporting/README.md#the-comparison) describes it in full.
 
 Each run also draws a chart of everything it sampled:
 

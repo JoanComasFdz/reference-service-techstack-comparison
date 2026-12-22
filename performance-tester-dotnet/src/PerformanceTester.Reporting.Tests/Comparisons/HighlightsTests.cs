@@ -123,4 +123,26 @@ public sealed class HighlightsTests
         Assert.Contains("- **Lowest CPU per API Call:** not measured", lines);
         Assert.Contains("- **Lowest Peak Memory Usage:** not measured", lines);
     }
+
+    [Fact]
+    public void Lines_WhenARunRecordedItsWarmup_ShouldNameTheShortestWarmup()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var goWarmedUp = Runs.WithWarmup(goReport);
+        var oldReport = Runs.Of("old", runtime: 20, cpu: 10);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goWarmedUp), Metrics.Measure(oldReport)];
+
+        var lines = Highlights.Lines(runs);
+        Assert.Contains("- **Shortest Warmup:** go - 78.75 s", lines);
+    }
+
+    [Fact]
+    public void Lines_WhenNoRunRecordedItsWarmup_ShouldLeaveTheWarmupOut()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go)];
+
+        var lines = Highlights.Lines(runs);
+        Assert.DoesNotContain(lines, line => line.Contains("Shortest Warmup", StringComparison.Ordinal));
+    }
 }
