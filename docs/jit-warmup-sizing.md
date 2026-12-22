@@ -1,5 +1,7 @@
 # How much warmup a JIT service needs, and how to make it deterministic
 
+Warmup time is a baseline measure in its own right: a JIT stack doesn't run at full speed until it has warmed up, which matters when the work comes in short bursts. The comparison ranks it in its warmup table.
+
 Data: the committed run [`results/intel-core-ultra9-285hx-64gb-nvme-windows11-wsl2/test-results-20261218_224103/`](../results/intel-core-ultra9-285hx-64gb-nvme-windows11-wsl2/test-results-20261218_224103/) (20,000 events, 2 min API, 1 VU). Warmup in that run: 200 events, 10 read calls, 10 write calls (the tester then capped it at 10,000 events and 1,000 calls).
 
 ## 1. What the run shows

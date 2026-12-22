@@ -1,7 +1,7 @@
 <h1 align="center">Reference service: tech stack performance comparison</h1>
 
 <p align="center">
-  The same small event-driven microservice, written 19 times in 6 languages, and benchmarked under identical load.
+  The same small event-driven microservice, written 19 times in 6 languages, and benchmarked on the same work, as a baseline.
 </p>
 
 <p align="center">
@@ -12,6 +12,17 @@
 </p>
 
 Each implementation uses its framework's defaults and idiomatic patterns, so the comparison shows how each stack performs out of the box, not how far it can be tuned.
+
+## What this comparison is for
+
+**A baseline, not a race.** Every stack does the same real-world work on its framework's defaults: the service consumes events one at a time and stores each one, and one client calls its API, waiting for each answer before sending the next. The comparison shows what each stack delivers and what it costs before anyone tunes it, so developers and architects can weigh the trade-offs:
+
+- **Speed:** events processed per second, and API calls per second (with one client, one divided by how long a call takes).
+- **CPU:** the CPU time each event and each call costs.
+- **Memory:** the service's RAM.
+- **Warmup:** how long the service needs to reach its full speed. A JIT runtime starts slower, which matters when the work comes in short bursts.
+
+No stack wins every measure: the comparison shows what you give up for what you get. It does not measure how much load a stack can take, how far it can be tuned, or how it behaves with many clients or parallel processing. Where a stack can't follow the common setup, its README records the deviation; Bun, for example, can't separate prefetch from parallelism, so it runs with [prefetch 1](implementations/bun/README.md#deviations).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
@@ -52,7 +63,7 @@ The .NET services use EF Core, except the Native AOT ones, which use raw SQL. Th
 
 ## Results
 
-No official results are published in [`results/`](results/) yet; [results/README.md](results/README.md) says how to run an official benchmark and submit one.
+[`results/`](results/) holds one early run, from 18 December 2026, made before the tester fixes merged since then; the next full run is the first to quote. [results/README.md](results/README.md) says how to run an official benchmark and submit one.
 
 A comparison is a Markdown report, `test-report-<timestamp>-summary.md`: the test machine, then the runs and their runtime, tables that rank every complete run (event, API and write API throughput, the service's CPU and memory) with medals for the top three places (runs whose averages are within each other's noise share a medal; a run whose API test was aborted is flagged and gets none), the machine's CPU and memory as unranked context, and the best run on four measures. [The comparison](performance-tester-dotnet/src/PerformanceTester.Reporting/README.md#the-comparison) describes it in full.
 
@@ -87,13 +98,13 @@ The rules every implementation follows to keep the comparison fair, and the allo
 The [performance tester](performance-tester-dotnet/README.md) runs each service through:
 
 1. **Warmup:** events, then calls to each API, in batches until the rate stops improving (at most 30,000 events and 60,000 calls to each API by default), not measured. Every service gets the same rule, and the comparison ranks how long each took to reach a steady rate; see [how much warmup a JIT service needs](docs/jit-warmup-sizing.md).
-2. **Event test:** publishes N events as fast as RabbitMQ accepts them and waits until the service has published N `instrumentstatus.kpi.updated` events back. Reports publish and consume throughput.
-3. **API test:** k6 calls `GET /kpi` for a set duration. Reports throughput, success rate and response times (average, p95, p99).
+2. **Event test:** publishes N events as fast as RabbitMQ accepts them and waits until the service has published N `instrumentstatus.kpi.updated` events back. The service processes them one at a time, so this is the fastest one consumer goes on that stack. Reports publish and consume throughput.
+3. **API test:** k6 calls `GET /kpi` for a set duration, with one worker that sends each call when the previous one has answered, so the service waits for the client. Reports throughput, success rate and response times (average, p95, p99).
 4. **Write API test:** k6 posts events to `POST /instrument-status` for the same duration. Reports the same measures as the API test.
 
 Throughout, it samples the service process (CPU, memory, threads), the PostgreSQL and RabbitMQ containers, and the machine. Each run writes a JSON report, per-metric JSON files and a chart; `compare` turns a folder of runs into one Markdown comparison.
 
-The goal is to compare each stack's latency, CPU, memory and total runtime under the same, modest load, not to find how much load a stack can take before it breaks. The API tests use one k6 worker, so calls per second is one divided by the round-trip time of a call, and no service runs near its limit. It does not measure maximum capacity, tuned production configurations, batching, caching, connection-pool tuning or horizontal scaling.
+What the numbers are for is in [What this comparison is for](#what-this-comparison-is-for). Beyond what it lists, it does not measure tuned production configurations, batching, caching, connection-pool tuning or horizontal scaling. `--workers` above 1 goes beyond the baseline, and the comparison doesn't rank such runs against 1-worker runs.
 
 ### How the tester works
 
