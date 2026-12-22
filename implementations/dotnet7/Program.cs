@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Dotnet7ReferenceService;
-using Dotnet7.Events;
+using Dotnet.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 

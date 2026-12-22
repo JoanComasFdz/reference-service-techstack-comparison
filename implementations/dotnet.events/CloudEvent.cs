@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Dotnet7.Events;
+namespace Dotnet.Events;
 
 /// <summary>
 /// Base class for CloudEvents representing events in the event catalog.

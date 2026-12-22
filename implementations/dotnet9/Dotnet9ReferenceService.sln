@@ -5,7 +5,7 @@ VisualStudioVersion = 17.14.36408.4
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dotnet9ReferenceService", "Dotnet9ReferenceService.csproj", "{74A14420-5D0A-4816-2ADE-F8C411C60243}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dotnet9.Events", "..\dotnet9.events\Dotnet9.Events.csproj", "{E2D327AE-F232-6972-3D80-267CE9BB5EB1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dotnet.Events", "..\dotnet.events\Dotnet.Events.csproj", "{E2D327AE-F232-6972-3D80-267CE9BB5EB1}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

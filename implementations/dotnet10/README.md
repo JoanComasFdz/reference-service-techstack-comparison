@@ -1,6 +1,6 @@
 # .NET 10 reference service
 
-ASP.NET Core 10 minimal API (`net10.0`) with Entity Framework Core (Npgsql.EntityFrameworkCore.PostgreSQL 10.0.4) and RabbitMQ.Client 7.3.1. The event types come from [`dotnet10.events`](../dotnet10.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation.
+ASP.NET Core 10 minimal API (`net10.0`) with Entity Framework Core (Npgsql.EntityFrameworkCore.PostgreSQL 10.0.4) and RabbitMQ.Client 7.3.1. The event types come from [`dotnet.events`](../dotnet.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation.
 
 The Native AOT variant of this service is [`dotnet10aot`](../dotnet10aot).
 

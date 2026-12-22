@@ -77,7 +77,7 @@ class DecideTests(unittest.TestCase):
         self.assertEqual("full", mode)
 
     def test_other_implementations_skip(self):
-        mode, _, _ = selector.decide(["implementations/dotnet9.events/Events.cs", "README.md"])
+        mode, _, _ = selector.decide(["implementations/dotnet.events/Events.cs", "README.md"])
 
         self.assertEqual("skip", mode)
 

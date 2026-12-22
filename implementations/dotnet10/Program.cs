@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Dotnet10ReferenceService;
-using Dotnet10.Events;
+using Dotnet.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 

@@ -1,6 +1,6 @@
 using Npgsql;
 using Dotnet9ReferenceServiceAoT;
-using Dotnet9.Events;
+using Dotnet.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 

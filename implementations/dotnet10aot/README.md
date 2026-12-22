@@ -1,6 +1,6 @@
 # .NET 10 Native AOT reference service
 
-The [`dotnet10`](../dotnet10) service compiled ahead of time to a native executable: ASP.NET Core 10 minimal API (`net10.0`), Npgsql 10.0.4 and RabbitMQ.Client 7.3.1. The event types come from [`dotnet10.events`](../dotnet10.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service).
+The [`dotnet10`](../dotnet10) service compiled ahead of time to a native executable: ASP.NET Core 10 minimal API (`net10.0`), Npgsql 10.0.4 and RabbitMQ.Client 7.3.1. The event types come from [`dotnet.events`](../dotnet.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service).
 
 How it differs from `dotnet10`, so that it compiles with Native AOT:
 
