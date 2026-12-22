@@ -1,3 +1,4 @@
+using System.Text;
 using PerformanceTester.ApiLoadTesting.K6;
 using PerformanceTester.Functional;
 
@@ -144,5 +145,32 @@ public sealed class K6OutputTests
 
         var error = Skipped("[1, 2]");
         Assert.Equal(expected, error);
+    }
+
+    [Theory]
+    [InlineData("http_req_waiting", true)]
+    [InlineData("http_req_failed", true)]
+    [InlineData("checks", true)]
+    [InlineData("http_reqs", false)]
+    [InlineData("http_req_duration", false)]
+    [InlineData("vus", false)]
+    public void IsUnusedPoint_ShouldGoByTheMetricsName(string metric, bool unused)
+    {
+        var line = Point(metric, "1");
+        var bytes = Encoding.UTF8.GetBytes(line);
+        var isUnused = K6Output.IsUnusedPoint(bytes);
+        Assert.Equal(unused, isUnused);
+    }
+
+    [Theory]
+    [InlineData("""{"type":"Metric","data":{"name":"http_req_waiting"},"metric":"http_req_waiting"}""")]
+    [InlineData("not json")]
+    [InlineData("""{"metric":"http_req_waiting""")]
+    [InlineData("")]
+    public void IsUnusedPoint_WhenTheLineDoesntStartLikeAPoint_ShouldLeaveItToParseLine(string line)
+    {
+        var bytes = Encoding.UTF8.GetBytes(line);
+        var isUnused = K6Output.IsUnusedPoint(bytes);
+        Assert.False(isUnused);
     }
 }

@@ -12,11 +12,30 @@ namespace PerformanceTester.ApiLoadTesting.K6;
 /// k6 writes 14 points per request and the load test uses 2 of them: <c>http_reqs</c> and <c>http_req_duration</c>,
 /// whose <c>expected_response</c> tag says whether the request succeeded, so <c>http_req_failed</c> isn't needed. A point's line starts with its metric's name, so
 /// the others are skipped by that name, without parsing their JSON: parsing every line cost the tester about a third
-/// of a core at 6,000 requests a second, CPU taken from the machine the service runs on.
+/// of a core at 6,000 requests a second, CPU taken from the machine the service runs on. <see cref="IsUnusedPoint"/>
+/// checks the name on the bytes k6 wrote, so <see cref="K6OutputLines"/> drops those lines before they become strings.
 /// </remarks>
 internal static class K6Output
 {
     private const string PointPrefix = "{\"metric\":\"";
+
+    private static ReadOnlySpan<byte> PointPrefixBytes => "{\"metric\":\""u8;
+
+    /// <summary>
+    /// Whether <paramref name="line"/>, in the UTF-8 k6 writes, is a point of a metric the load test doesn't use, by its
+    /// first bytes. Any other line, even one that isn't JSON, is for <see cref="ParseLine"/> to read.
+    /// </summary>
+    public static bool IsUnusedPoint(ReadOnlySpan<byte> line)
+    {
+        if (!line.StartsWith(PointPrefixBytes))
+        {
+            return false;
+        }
+
+        var name = line[PointPrefixBytes.Length..];
+        var nameLength = name.IndexOf((byte)'"');
+        return nameLength >= 0 && !IsUsed(name[..nameLength]);
+    }
 
     /// <summary>
     /// The measurement on <paramref name="line"/>, or why there is none.
@@ -96,6 +115,9 @@ internal static class K6Output
     }
 
     private static bool IsUsed(string metric) => metric is "http_reqs" or "http_req_duration" or "vus";
+
+    private static bool IsUsed(ReadOnlySpan<byte> metric) =>
+        metric.SequenceEqual("http_reqs"u8) || metric.SequenceEqual("http_req_duration"u8) || metric.SequenceEqual("vus"u8);
 
     /// <summary>
     /// Whether the point's <c>expected_response</c> tag is <c>true</c>. Without the tag the request doesn't count as a

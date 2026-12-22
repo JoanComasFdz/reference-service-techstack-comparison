@@ -183,7 +183,8 @@ public sealed class ApiLoadTester
     }
 
     /// <summary>
-    /// Runs k6 and reads its output line by line while it runs; each line goes through <see cref="OutputReader.Decide"/>.
+    /// Runs k6 and reads its output line by line while it runs; each line <see cref="K6OutputLines"/> keeps goes through
+    /// <see cref="OutputReader.Decide"/>.
     /// Cancelling kills k6, which ends its output; then <see cref="OperationCanceledException"/> is thrown. k6 is
     /// killed too if anything else ends the run early.
     /// </summary>
@@ -224,7 +225,7 @@ public sealed class ApiLoadTester
             var errorOutput = ReadErrorOutputAsync(process.StandardError);
             var points = new List<K6Point>();
             var state = ReadingState.StartingAt(startedAt, duration);
-            while (await process.StandardOutput.ReadLineAsync() is { } line)
+            await foreach (var line in K6OutputLines.ReadAsync(process.StandardOutput.BaseStream))
             {
                 var now = RunClock.UtcNow;
                 var step = OutputReader.Decide(state, line, now);
