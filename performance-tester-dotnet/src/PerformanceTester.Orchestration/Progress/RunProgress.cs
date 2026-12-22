@@ -51,7 +51,7 @@ internal static class RunProgress
 
     private static Option<TestRunProgress> Counted(ApiLoadTesterProgress.RequestsCounted counted)
     {
-        var requests = new TestRunProgress.ApiRequestsCounted(counted.Elapsed, counted.Duration, counted.Requests);
+        var requests = new TestRunProgress.ApiRequestsCounted(counted.Elapsed, counted.Duration.Value, counted.Requests.Value);
         return new Option<TestRunProgress>.Some(requests);
     }
 }

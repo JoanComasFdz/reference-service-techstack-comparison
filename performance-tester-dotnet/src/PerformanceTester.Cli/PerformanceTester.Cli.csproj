@@ -6,6 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>performance-tester</AssemblyName>
+    <!-- The CLI sees only the projects listed below, never the slices Orchestration composes
+         (docs/coding-guidelines/project-rules.md#slices). -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
     <RootNamespace>PerformanceTester.Cli</RootNamespace>
   </PropertyGroup>
 
@@ -36,6 +39,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PerformanceTester.Functional\PerformanceTester.Functional.csproj" />
+    <ProjectReference Include="..\PerformanceTester.Infrastructure\PerformanceTester.Infrastructure.csproj" />
     <ProjectReference Include="..\PerformanceTester.Orchestration\PerformanceTester.Orchestration.csproj" />
     <ProjectReference Include="..\PerformanceTester.Reporting\PerformanceTester.Reporting.csproj" />
   </ItemGroup>

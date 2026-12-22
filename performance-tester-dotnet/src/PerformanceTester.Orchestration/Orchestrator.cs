@@ -172,8 +172,8 @@ public sealed class Orchestrator
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        var apiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting API test for {config.ApiDuration.Value.TotalSeconds}s");
-        var writeApiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting write API test for {config.ApiDuration.Value.TotalSeconds}s");
+        var apiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting API test for {config.Api.Duration.TotalSeconds}s");
+        var writeApiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting write API test for {config.Api.Duration.TotalSeconds}s");
         await using var recordings = new MonitorRecordings();
         var measured = from eventTest in PhaseAsync(
                            TestPhase.EventTest,
@@ -634,8 +634,8 @@ public sealed class Orchestrator
         _logger.LogInformation(
             "Starting {Name} for {Duration}s with {Workers} worker(s)",
             name,
-            config.ApiDuration.Value.TotalSeconds,
-            config.ApiWorkers);
+            config.Api.Duration.TotalSeconds,
+            config.Api.Workers);
         var request = toRequest(url);
         var scriptDirectory = new DirectoryInfo(config.ResultsFolder.Value);
         var cpuAtStart = ReadServiceCpuTime(processId);
@@ -655,9 +655,9 @@ public sealed class Orchestrator
         var start = RunClock.UtcNow.UtcDateTime;
         var run = await _apiLoadTester.RunAsync(
             request,
-            config.ApiDuration,
-            config.ApiWorkers,
-            config.MaxConsecutiveApiFailures,
+            config.Api.LoadDuration,
+            config.Api.VirtualUsers,
+            config.Api.FailureLimit,
             scriptDirectory,
             progress => RunProgress.FromApi(progress).Tap(reportProgress),
             cancellationToken);
@@ -721,8 +721,8 @@ public sealed class Orchestrator
         var throughputSamples = _eventConsumer.GetThroughputSamples();
         var processMetrics = run.Samples.Process;
         var systemMetrics = run.Samples.System;
-        var rabbitMqMetrics = run.Samples.OfContainer(config.RabbitMqContainerName);
-        var postgresMetrics = run.Samples.OfContainer(config.PostgresContainerName);
+        var rabbitMqMetrics = run.Samples.OfContainer(config.Containers.RabbitMqName);
+        var postgresMetrics = run.Samples.OfContainer(config.Containers.PostgresName);
         _logger.LogInformation(
             "Metrics collected: {Throughput} throughput samples, {Process} process samples, {System} system samples, " +
             "{RabbitMQ} RabbitMQ samples, {Postgres} PostgreSQL samples",

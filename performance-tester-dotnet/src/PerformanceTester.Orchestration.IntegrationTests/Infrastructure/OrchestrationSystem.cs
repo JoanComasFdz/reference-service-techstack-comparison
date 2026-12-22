@@ -1,5 +1,4 @@
 using Npgsql;
-using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.IntegrationTesting;
 using PerformanceTester.IntegrationTesting.Fakes;
@@ -51,14 +50,12 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
 
         // Initialize orchestration facade (creates IHost with all services)
         base.Output?.WriteLine("[INIT] Creating Orchestration (IHost)...");
-        var rabbitMqContainerName = RabbitMqContainerName.Parse("performance-tester-rabbitmq").OrThrow();
-        var postgresContainerName = PostgresContainerName.Parse("performance-tester-postgres").OrThrow();
+        var containers = MonitoredContainers.Parse("performance-tester-rabbitmq", "performance-tester-postgres").OrThrow();
         this.Orchestration = new OrchestrationFacade(
             postgresConnectionString: base.PostgreSQL.ConnectionString,
             rabbitMqConnectionString: base.RabbitMQ.ConnectionString,
             rabbitMqManagementPort: base.RabbitMQ.ManagementPort,
-            rabbitMqContainerName: rabbitMqContainerName,
-            postgresContainerName: postgresContainerName,
+            containers: containers,
             output: base.Output);
         base.Output?.WriteLine("[INIT] ✓ Orchestration (IHost) created");
 
@@ -83,14 +80,12 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
     /// </summary>
     public OrchestrationFacade OrchestrationWithUnreachableRabbitMq()
     {
-        var rabbitMqContainerName = RabbitMqContainerName.Parse("performance-tester-rabbitmq").OrThrow();
-        var postgresContainerName = PostgresContainerName.Parse("performance-tester-postgres").OrThrow();
+        var containers = MonitoredContainers.Parse("performance-tester-rabbitmq", "performance-tester-postgres").OrThrow();
         return new OrchestrationFacade(
             postgresConnectionString: base.PostgreSQL.ConnectionString,
             rabbitMqConnectionString: "amqp://admin:admin@localhost:1",
             rabbitMqManagementPort: base.RabbitMQ.ManagementPort,
-            rabbitMqContainerName: rabbitMqContainerName,
-            postgresContainerName: postgresContainerName,
+            containers: containers,
             output: base.Output);
     }
 

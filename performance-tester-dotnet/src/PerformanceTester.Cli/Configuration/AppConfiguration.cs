@@ -1,25 +1,22 @@
-using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Text;
 using PerformanceTester.Infrastructure.ValueObjects;
-using PerformanceTester.Setup.ValueObjects;
+using PerformanceTester.Orchestration;
 
 namespace PerformanceTester.Cli.Configuration;
 
 /// <summary>
 /// Where the test command finds RabbitMQ and PostgreSQL, and the containers it monitors when no option names them.
 /// </summary>
-/// <param name="PostgresConnectionString">PostgreSQL connection string.</param>
+/// <param name="Postgres">The PostgreSQL server.</param>
 /// <param name="RabbitMqConnectionString">RabbitMQ connection string (AMQP URI).</param>
 /// <param name="RabbitMqManagementPort">RabbitMQ Management API port, on the same host (Setup purges the queues through it).</param>
-/// <param name="RabbitMqContainerName">RabbitMQ Docker container to monitor, unless <c>--rabbitmq-container</c> names one.</param>
-/// <param name="PostgresContainerName">PostgreSQL Docker container to monitor, unless <c>--postgres-container</c> names one.</param>
+/// <param name="Containers">The Docker containers to monitor, unless <c>--rabbitmq-container</c> or <c>--postgres-container</c> names another.</param>
 internal sealed record AppConfiguration(
-    PostgresConnectionString PostgresConnectionString,
+    PostgresServer Postgres,
     RabbitMqConnectionString RabbitMqConnectionString,
     Port RabbitMqManagementPort,
-    RabbitMqContainerName RabbitMqContainerName,
-    PostgresContainerName PostgresContainerName)
+    MonitoredContainers Containers)
 {
     /// <summary>
     /// Parses the configuration's <paramref name="values"/> (keys without the <c>PERFTEST_</c> prefix, for example
@@ -33,26 +30,24 @@ internal sealed record AppConfiguration(
     /// <returns>The configuration, or every value that isn't valid and why: PostgreSQL's, then RabbitMQ's, then the containers.</returns>
     public static Result<AppConfiguration, IReadOnlyList<string>> Parse(IReadOnlyDictionary<string, string> values)
     {
-        var postgres = Postgres(values);
+        var postgres = PostgresServerOf(values);
         var rabbitMq = RabbitMq(values);
         var managementPortText = Text(values, "RABBITMQ_MANAGEMENT_PORT", "15672");
         var managementPort = Port.Parse(managementPortText).MapError(One);
         var rabbitMqContainerText = Text(values, "RABBITMQ_CONTAINER", "performancetest-rabbitmq");
         var postgresContainerText = Text(values, "POSTGRES_CONTAINER", "performancetest-postgres");
-        var rabbitMqContainer = RabbitMqContainerName.Parse(rabbitMqContainerText).MapError(One);
-        var postgresContainer = PostgresContainerName.Parse(postgresContainerText).MapError(One);
+        var containers = MonitoredContainers.Parse(rabbitMqContainerText, postgresContainerText);
         var configuration = Validation.Combine(
             postgres,
             rabbitMq,
             managementPort,
-            rabbitMqContainer,
-            postgresContainer,
-            (pg, rmq, management, rmqContainer, pgContainer) => new AppConfiguration(pg, rmq, management, rmqContainer, pgContainer));
+            containers,
+            (pg, rmq, management, monitored) => new AppConfiguration(pg, rmq, management, monitored));
         return configuration.MapError(Validation.Flatten);
     }
 
-    /// <summary>The PostgreSQL connection string, or every value of it that isn't valid.</summary>
-    private static Result<PostgresConnectionString, IReadOnlyList<string>> Postgres(IReadOnlyDictionary<string, string> values)
+    /// <summary>The PostgreSQL server, or every value of it that isn't valid.</summary>
+    private static Result<PostgresServer, IReadOnlyList<string>> PostgresServerOf(IReadOnlyDictionary<string, string> values)
     {
         var hostText = Text(values, "POSTGRES_HOST", "localhost");
         var portText = Text(values, "POSTGRES_PORT", "5432");
@@ -70,7 +65,7 @@ internal sealed record AppConfiguration(
             user,
             password,
             database,
-            (h, p, u, pw, db) => PostgresConnectionString.From(h, p, db, u, pw));
+            (h, p, u, pw, db) => new PostgresServer(h, p, db, u, pw));
     }
 
     /// <summary>The RabbitMQ AMQP URI, or every value of it that isn't valid.</summary>

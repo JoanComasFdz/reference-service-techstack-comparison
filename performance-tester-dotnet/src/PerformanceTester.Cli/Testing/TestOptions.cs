@@ -1,6 +1,4 @@
-using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.Cli.Configuration;
-using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration;
@@ -17,7 +15,8 @@ internal static class TestOptions
     private const string DatabaseRequired = "--database is required: the PostgreSQL database of the service under test (for example go_db)";
 
     /// <summary>
-    /// The configuration and every option, each into its value object. The options don't depend on each other, so
+    /// The configuration and every option, each into its value object (the API's and the containers' through
+    /// Orchestration, which parses them into the slices' own). The options don't depend on each other, so
     /// every one is checked, and the failure lists every reason: the configuration's first (each prefixed
     /// "Configuration error: "), then the options'. A container option that wasn't typed
     /// takes the configuration's container; a database that wasn't typed is a failure.
@@ -28,9 +27,9 @@ internal static class TestOptions
     {
         var app = configuration.MapError(ConfigurationErrors);
         var service = Service(typed);
-        var api = Api(typed);
+        var api = ApiSettings.Parse(typed.ApiDuration, typed.ApiWorkers, typed.MaxApiFailures);
         var warmup = Warmup(typed);
-        var containers = Containers(typed);
+        var containers = ContainerOverrides.Parse(typed.RabbitMqContainer, typed.PostgresContainer);
         var request = Validation.Combine(app, service, api, warmup, containers, Request);
         return request.MapError(Validation.Flatten);
     }
@@ -57,24 +56,6 @@ internal static class TestOptions
             (e, p, d, r, i) => new ServiceOptions(e, p, d, r, i));
     }
 
-    /// <summary>The API load tests, read and write: parsed into the load tester's own value objects.</summary>
-    private static Result<ApiOptions, IReadOnlyList<string>> Api(TestOptionValues typed)
-    {
-        var duration = ApiDuration(typed.ApiDuration);
-        var workers = VirtualUsers.Parse(typed.ApiWorkers);
-        var failureLimit = ConsecutiveFailureLimit.Parse(typed.MaxApiFailures);
-        return Validation.Combine(duration, workers, failureLimit, (d, w, f) => new ApiOptions(d, w, f));
-    }
-
-    /// <summary>
-    /// <c>--api-duration</c>: a duration as typed (<see cref="DurationText"/>) that k6 can run, so <c>0s</c> fails
-    /// here, before anything runs.
-    /// </summary>
-    private static Result<LoadDuration, string> ApiDuration(string typed) =>
-        from time in DurationText.Parse(typed, "API duration")
-        from duration in LoadDuration.Parse(time).MapError(_ => $"Invalid API duration: '{typed}' is too short")
-        select duration;
-
     private static Result<WarmupOptions, IReadOnlyList<string>> Warmup(TestOptionValues typed)
     {
         var events = WarmupEventsCount.Parse(typed.WarmupEvents);
@@ -83,47 +64,26 @@ internal static class TestOptions
         return Validation.Combine(events, apiCalls, inactivityTimeout, (e, a, i) => new WarmupOptions(e, a, i, typed.WarmupFixed));
     }
 
-    /// <summary>The containers the options name; none where an option wasn't typed.</summary>
-    private static Result<ContainerOptions, IReadOnlyList<string>> Containers(TestOptionValues typed)
-    {
-        var rabbitMq = Typed(typed.RabbitMqContainer, RabbitMqContainerName.Parse);
-        var postgres = Typed(typed.PostgresContainer, PostgresContainerName.Parse);
-        return Validation.Combine(rabbitMq, postgres, (r, p) => new ContainerOptions(r, p));
-    }
-
-    /// <summary>The value <paramref name="parse"/> makes of the typed text, or none when nothing was typed.</summary>
-    private static Result<Option<T>, string> Typed<T>(Option<string> typed, Func<string, Result<T, string>> parse)
-    {
-        Option<T> notTyped = new Option<T>.None();
-        return typed.Match(
-            some => parse(some.Value).Select(value => (Option<T>)new Option<T>.Some(value)),
-            none => new Result<Option<T>, string>.Success(notTyped));
-    }
-
     private static TestRequest Request(
         AppConfiguration app,
         ServiceOptions service,
-        ApiOptions api,
+        ApiSettings api,
         WarmupOptions warmup,
-        ContainerOptions containers)
+        ContainerOverrides containers)
     {
-        var rabbitMqContainer = containers.RabbitMq.ValueOr(app.RabbitMqContainerName);
-        var postgresContainer = containers.Postgres.ValueOr(app.PostgresContainerName);
+        var monitored = app.Containers.With(containers);
         var warmupMode = warmup.Fixed ? WarmupMode.Fixed : WarmupMode.UntilSteady;
         var test = new TestConfiguration(
             service.Events,
-            api.Duration,
-            api.Workers,
+            api,
             service.Port,
             warmup.Events,
             warmup.ApiCalls,
             service.Database,
             service.ResultsFolder,
-            rabbitMqContainer,
-            postgresContainer,
+            monitored,
             service.InactivityTimeout,
             warmup.InactivityTimeout,
-            api.FailureLimit,
             warmupMode);
         return new TestRequest(app, test);
     }
@@ -135,13 +95,9 @@ internal static class TestOptions
         ResultsOutputFolder ResultsFolder,
         InactivityTimeout InactivityTimeout);
 
-    private sealed record ApiOptions(LoadDuration Duration, VirtualUsers Workers, ConsecutiveFailureLimit FailureLimit);
-
     private sealed record WarmupOptions(
         WarmupEventsCount Events,
         WarmupApiCallsCount ApiCalls,
         InactivityTimeout InactivityTimeout,
         bool Fixed);
-
-    private sealed record ContainerOptions(Option<RabbitMqContainerName> RabbitMq, Option<PostgresContainerName> Postgres);
 }

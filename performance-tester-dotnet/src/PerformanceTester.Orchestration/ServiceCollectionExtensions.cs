@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.DockerMonitoring;
-using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Infrastructure.ValueObjects;
@@ -23,11 +22,10 @@ public static class ServiceCollectionExtensions
     /// Registers <see cref="Orchestrator"/> as a singleton, and every slice it composes.
     /// </summary>
     /// <param name="services">Service collection</param>
-    /// <param name="postgresConnectionString">PostgreSQL connection string</param>
+    /// <param name="postgres">The PostgreSQL server; its connection string is built here.</param>
     /// <param name="rabbitMqConnectionString">RabbitMQ connection string</param>
     /// <param name="rabbitMqManagementPort">RabbitMQ Management API port, on the connection string's host (Setup purges the queues through it).</param>
-    /// <param name="rabbitMqContainerName">RabbitMQ container name for monitoring.</param>
-    /// <param name="postgresContainerName">PostgreSQL container name for monitoring.</param>
+    /// <param name="containers">The RabbitMQ and PostgreSQL containers to monitor.</param>
     /// <returns>The service collection for chaining.</returns>
     /// <remarks>
     /// <para>
@@ -47,12 +45,13 @@ public static class ServiceCollectionExtensions
     /// </remarks>
     public static IServiceCollection AddOrchestration(
         this IServiceCollection services,
-        PostgresConnectionString postgresConnectionString,
+        PostgresServer postgres,
         RabbitMqConnectionString rabbitMqConnectionString,
         Port rabbitMqManagementPort,
-        RabbitMqContainerName rabbitMqContainerName,
-        PostgresContainerName postgresContainerName)
+        MonitoredContainers containers)
     {
+        var postgresConnectionString = PostgresConnectionString.From(postgres.Host, postgres.Port, postgres.Database, postgres.Username, postgres.Password);
+
         // Setup
         services.AddSetup(
             postgresConnectionString: postgresConnectionString,
@@ -64,7 +63,7 @@ public static class ServiceCollectionExtensions
         services.AddEventConsuming(rabbitMqConnectionString);
 
         // Docker monitoring: one monitor per container
-        services.AddDockerMonitoring(rabbitMqContainerName, postgresContainerName);
+        services.AddDockerMonitoring(containers.RabbitMqName, containers.PostgresName);
 
         services.AddApiLoadTesting();
 

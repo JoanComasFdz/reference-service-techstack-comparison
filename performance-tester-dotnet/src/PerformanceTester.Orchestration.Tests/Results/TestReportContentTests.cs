@@ -50,7 +50,9 @@ public sealed class TestReportContentTests
         var timeout = InactivityTimeout.Parse("120s").OrThrow();
         var warmupTimeout = InactivityTimeout.Parse("30s").OrThrow();
         var limit = ConsecutiveFailureLimit.Parse(3).OrThrow();
-        return new TestConfiguration(eventCount, apiDuration, workers, port, warmupEvents, warmupCalls, database, folder, rabbitMq, postgres, timeout, warmupTimeout, limit);
+        var api = new ApiSettings(apiDuration, workers, limit);
+        var containers = new MonitoredContainers(rabbitMq, postgres);
+        return new TestConfiguration(eventCount, api, port, warmupEvents, warmupCalls, database, folder, containers, timeout, warmupTimeout);
     }
 
     private static ApiLoadTestResult ApiResult(

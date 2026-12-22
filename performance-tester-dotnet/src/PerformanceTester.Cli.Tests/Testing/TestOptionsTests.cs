@@ -14,7 +14,7 @@ public sealed class TestOptionsTests
     {
         var request = TestOptions.Parse(Configuration, Settings.Defaults).OrThrow();
         Assert.Equal(10000, request.Test.EventCount.Value);
-        Assert.Equal(TimeSpan.FromSeconds(30), request.Test.ApiDuration.Value);
+        Assert.Equal(TimeSpan.FromSeconds(30), request.Test.Api.Duration);
         Assert.Equal(8080, request.Test.ServicePort.Value);
         Assert.Equal("./test-results", request.Test.ResultsFolder.Value);
         Assert.Equal(TimeSpan.FromMinutes(2), request.Test.InactivityTimeout.Value);
@@ -25,8 +25,7 @@ public sealed class TestOptionsTests
     public void Parse_WhenNoContainerOptionIsTyped_ShouldMonitorTheConfiguredContainers()
     {
         var request = TestOptions.Parse(Configuration, Settings.Defaults).OrThrow();
-        Assert.Equal(Settings.App.RabbitMqContainerName, request.Test.RabbitMqContainerName);
-        Assert.Equal(Settings.App.PostgresContainerName, request.Test.PostgresContainerName);
+        Assert.Equal(Settings.App.Containers, request.Test.Containers);
     }
 
     [Fact]
@@ -36,7 +35,7 @@ public sealed class TestOptionsTests
         var typed = Settings.Defaults with { PostgresContainer = container };
 
         var request = TestOptions.Parse(Configuration, typed).OrThrow();
-        Assert.Equal("other-postgres", request.Test.PostgresContainerName.Value);
+        Assert.Equal("other-postgres", request.Test.Containers.Postgres);
     }
 
     [Fact]
@@ -177,7 +176,7 @@ public sealed class TestOptionsTests
         var typed = Settings.Defaults with { ApiWorkers = 1000, WarmupEvents = 100000, WarmupApiCalls = 200000 };
 
         var request = TestOptions.Parse(Configuration, typed).OrThrow();
-        Assert.Equal(1000, request.Test.ApiWorkers.Value);
+        Assert.Equal(1000, request.Test.Api.Workers);
         Assert.Equal(100000, request.Test.WarmupEventCount.Value);
         Assert.Equal(200000, request.Test.WarmupApiCallCount.Value);
     }

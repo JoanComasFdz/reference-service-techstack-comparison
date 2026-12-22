@@ -15,8 +15,8 @@ internal static class ConfigurationTable
     {
         var invariant = CultureInfo.InvariantCulture;
         var events = config.EventCount.Value.ToString("N0", invariant);
-        var apiDuration = DurationText.Format(config.ApiDuration.Value);
-        var apiWorkers = config.ApiWorkers.Value.ToString(invariant);
+        var apiDuration = DurationText.Format(config.Api.Duration);
+        var apiWorkers = config.Api.Workers.ToString(invariant);
         var port = config.ServicePort.Value.ToString(invariant);
         var warmupEvents = config.WarmupEventCount.Value.ToString("N0", invariant);
         var warmupApiCalls = config.WarmupApiCallCount.Value.ToString("N0", invariant);

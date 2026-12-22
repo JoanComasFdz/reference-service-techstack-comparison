@@ -43,7 +43,7 @@ internal static class TestOutput
         var heading = ConsoleLines.Heading("Test Results");
         // The run still completes when an API test is aborted (its reports record the abort), but its API numbers
         // are partial, so it exits with its own code.
-        var limit = config.MaxConsecutiveApiFailures.Value;
+        var limit = config.Api.MaxConsecutiveFailures;
         IReadOnlyList<ConsoleLine> readAborted = measured.Report.Results.Phase3Api.WasAborted
             ? [ConsoleLines.Warning($"API test aborted after {limit} consecutive failed requests")]
             : [];
