@@ -60,6 +60,12 @@ Do B, and add a check from C as a guard: after each measured phase compare the f
 - The report records the warmup in `results.phase0_warmup`: for events, read calls and write calls, how many ran, how long they took, whether the rate was steady, each batch's time, and the time the part lost before full speed. The comparison adds a Ramp % column (first 10 % against the second half) to each throughput table.
 - What the comparison ranks is the time lost, not how long the warmup ran (the "Warmup: Time Lost Before Full Speed" table, the "Least Time Lost to Warmup" highlight and the At a Glance column). Every service runs at least 12 batches of each part before the rule can call it steady, so the time the warmup ran is mostly that fixed work divided by the service's speed: on 21 Dec, five identical runs of Go and of Rust took 23 to 38 s and won all three medals on noise. The time lost is each part's batch times minus the time the same work takes at full speed (the median rate of its last 6 batches), with a 95 % margin from how much those 6 batches vary; runs within each other's margin share a medal. A service at full speed from the first call loses about 0 s, however fast it is; a JIT runtime loses what a short burst of work would pay too. A part that reached its limit before it was steady (marked `!`) has a lower bound.
 
+  For one part with batches i = 1..n, each of n_i units taking t_i seconds, full speed R the median of n_i / t_i over the last 6 batches, and s the standard deviation of t_i − n_i / R over those 6 batches:
+
+  $$\text{lost} = \sum_{i=1}^{n} t_i - \frac{\sum_{i=1}^{n} n_i}{R} \qquad \text{margin} = t_{0.975,\,5} \cdot s \cdot \sqrt{n}$$
+
+  The ranked figure adds the three parts' time lost (events, read calls, write calls) and combines their margins as √(m₁² + m₂² + m₃²). t₀.₉₇₅,₅ ≈ 2.571 is Student's t for 6 batches. Code: `performance-tester-dotnet/src/PerformanceTester.Orchestration/Warmup/WarmupCost.cs`.
+
 Why long windows: a rule that compares 3 batches with the 3 before stopped Spring Boot JVM at about 4,500 events, during a plateau of its stepwise curve (Java 25 sits at ~314 events/s from 2,000 to 5,000 events, then climbs to ~410). Replayed on the 2026-12-18 samples, the chosen rule stops:
 
 | | Events | API calls |
