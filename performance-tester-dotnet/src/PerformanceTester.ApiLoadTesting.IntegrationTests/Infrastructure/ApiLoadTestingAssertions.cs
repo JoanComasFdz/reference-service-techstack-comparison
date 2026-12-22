@@ -57,6 +57,55 @@ public static class ApiLoadTestingAssertions
     }
 
     /// <summary>
+    /// Asserts that the load test counts the reads <paramref name="server"/> received and the ones it failed: as many,
+    /// or fewer by at most one per virtual user (a read still in flight when k6 stops isn't counted by k6, nor its failure).
+    /// </summary>
+    public static async Task CountsTheReadsTheServerReceived(
+        this AssertingThat<ApiLoadTester> assertingThat,
+        LoadTest loadTest,
+        FakeReferenceService server)
+    {
+        var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
+        var inFlight = loadTest.VirtualUsers.Value;
+        Assert.True(result.FailedRequests > 0, "Expected the server to fail some reads");
+        Assert.InRange(server.ReadsReceived, result.TotalRequests.Value, result.TotalRequests.Value + inFlight);
+        Assert.InRange(server.ReadsFailed, result.FailedRequests.Value, result.FailedRequests.Value + inFlight);
+    }
+
+    /// <summary>
+    /// Asserts that the load test counts as successful the writes <paramref name="server"/> confirmed: as many, or fewer
+    /// by at most one per virtual user (in flight when k6 stopped), and none failed.
+    /// </summary>
+    public static async Task CountsTheWritesTheServerConfirmed(
+        this AssertingThat<ApiLoadTester> assertingThat,
+        LoadTest loadTest,
+        FakeReferenceService server)
+    {
+        var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
+        var inFlight = loadTest.VirtualUsers.Value;
+        var successful = result.TotalRequests.Value - result.FailedRequests.Value;
+        Assert.Equal(RequestCount.Zero, result.FailedRequests);
+        Assert.InRange(server.WritesConfirmed, successful, successful + inFlight);
+    }
+
+    /// <summary>
+    /// Asserts that the response times k6 measured are at least <paramref name="serverDelay"/>, the time the server
+    /// waited before each answer, and no more than <paramref name="overhead"/> above it on average.
+    /// </summary>
+    public static async Task MeasuresAtLeastTheServerDelay(
+        this AssertingThat<ApiLoadTester> assertingThat,
+        LoadTest loadTest,
+        TimeSpan serverDelay,
+        TimeSpan overhead)
+    {
+        var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
+        var delayMs = serverDelay.TotalMilliseconds;
+        var mostMs = delayMs + overhead.TotalMilliseconds;
+        Assert.InRange(result.AverageRequestDurationMs.Value, delayMs, mostMs);
+        Assert.True(result.P95RequestDurationMs.Value >= delayMs, $"Expected p95 of at least {delayMs} ms, got {result.P95RequestDurationMs}");
+    }
+
+    /// <summary>
     /// Asserts that the load test completes with at least <paramref name="minimumRequests"/> requests.
     /// </summary>
     public static async Task CompletesWithAtLeastRequests(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest, int minimumRequests)

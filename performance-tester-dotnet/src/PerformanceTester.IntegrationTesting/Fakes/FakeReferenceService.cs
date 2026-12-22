@@ -77,6 +77,10 @@ public sealed class FakeReferenceService : IAsyncDisposable
     private int _writesStored;
     private int _rowsStored;
     private int _requestsReceived;
+    private int _readsFailed;
+    private int _answersPublished;
+    private readonly Lock _answering = new();
+    private readonly List<AnsweredEvent> _answered = [];
 
     /// <param name="output">Where it logs what it does, if anywhere.</param>
     /// <param name="rabbitMqConnectionString">Its broker, with the vhost; none: it serves HTTP only.</param>
@@ -112,6 +116,33 @@ public sealed class FakeReferenceService : IAsyncDisposable
 
     /// <summary>How many HTTP requests it has received, health checks left out.</summary>
     public int RequestsReceived => Volatile.Read(ref _requestsReceived);
+
+    /// <summary>How many reads it has received, failed ones included.</summary>
+    public int ReadsReceived => Volatile.Read(ref _readsReceived);
+
+    /// <summary>How many reads it has answered 500 (<see cref="FailsEveryApiCall"/>, <see cref="FailsEveryNthApiCall"/>).</summary>
+    public int ReadsFailed => Volatile.Read(ref _readsFailed);
+
+    /// <summary>How many writes it has confirmed with 201 and an id.</summary>
+    public int WritesConfirmed => Volatile.Read(ref _writesStored);
+
+    /// <summary>How many input events it has received, warmup events included.</summary>
+    public int EventsReceived => Volatile.Read(ref _eventsReceived);
+
+    /// <summary>How many answers it has published (twice for some events, given <see cref="PublishesEveryNthAnswerTwice"/>).</summary>
+    public int AnswersPublished => Volatile.Read(ref _answersPublished);
+
+    /// <summary>Every event it answered, in the order it answered them: when it received it and when it had published its answer.</summary>
+    public IReadOnlyList<AnsweredEvent> Answered
+    {
+        get
+        {
+            lock (_answering)
+            {
+                return [.. _answered];
+            }
+        }
+    }
 
     /// <summary>Every HTTP connection a client opened or closed, in order.</summary>
     public ProgressRecorder<ConnectionEvent> Connections { get; } = new();
@@ -306,6 +337,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
 
         if (received <= _eventsToAnswer)
         {
+            var receivedAt = DateTimeOffset.UtcNow;
             try
             {
                 var delay = _answerDelay + SlowStart(received);
@@ -321,6 +353,13 @@ public sealed class FakeReferenceService : IAsyncDisposable
             for (var publish = 0; publish < publishes; publish++)
             {
                 await PublishKpiAsync(channel);
+                Interlocked.Increment(ref _answersPublished);
+            }
+
+            var answered = new AnsweredEvent(receivedAt, DateTimeOffset.UtcNow);
+            lock (_answering)
+            {
+                _answered.Add(answered);
             }
         }
 
@@ -403,6 +442,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
         var fails = _failsEveryRead || (_failsEveryNthRead > 0 && read % _failsEveryNthRead == 0);
         if (fails)
         {
+            Interlocked.Increment(ref _readsFailed);
             return Failure();
         }
 
