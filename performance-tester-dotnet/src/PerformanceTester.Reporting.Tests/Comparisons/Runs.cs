@@ -189,8 +189,11 @@ internal static class Runs
         return WithCpuFigures(counted, report.Summary!.Cpu.EventsPercent, report.Summary.Cpu.ApiPercent);
     }
 
-    /// <summary><paramref name="report"/> with a recorded warmup of 78.75 s, its read API part not steady.</summary>
-    public static TestReport WithWarmup(TestReport report)
+    /// <summary>
+    /// <paramref name="report"/> with a recorded warmup that ran 78.75 s, its read API part not steady, and lost
+    /// <paramref name="eventsLost"/> + 0.50 + 0.25 s before full speed, ± 0.5 s (√(0.3² + 0.4² + 0²)).
+    /// </summary>
+    public static TestReport WithWarmup(TestReport report, double eventsLost = 1.25)
     {
         var warmup = new WarmupResults
         {
@@ -204,6 +207,12 @@ internal static class Runs
             WriteApiCalls = 12000,
             WriteApiSteady = true,
             WriteApiSeconds = 20,
+            EventsLostSeconds = eventsLost,
+            EventsLostMarginSeconds = 0.3,
+            ApiLostSeconds = 0.5,
+            ApiLostMarginSeconds = 0.4,
+            WriteApiLostSeconds = 0.25,
+            WriteApiLostMarginSeconds = 0,
         };
         var results = report.Results with { Phase0Warmup = warmup };
         return report with { Results = results };

@@ -24,11 +24,10 @@ internal static class WarmupBatcher
 
     private static BatchStep AfterBatch(WarmupPlan plan, BatchState state, int size, TimeSpan took)
     {
-        var seconds = Math.Max(took.TotalSeconds, double.Epsilon);
-        var rate = size / seconds;
-        IReadOnlyList<double> rates = [.. state.Rates, rate];
+        var batch = new WarmupBatch(size, took);
+        IReadOnlyList<WarmupBatch> batches = [.. state.Batches, batch];
         var elapsed = state.Elapsed + took;
-        var next = new BatchState(state.Done + size, rates, elapsed);
+        var next = new BatchState(state.Done + size, batches, elapsed);
         return Next(plan, next);
     }
 
@@ -48,7 +47,7 @@ internal static class WarmupBatcher
 
     private static BatchStep Stop(BatchState state, bool steady)
     {
-        var amount = new WarmupAmount(state.Done, steady, state.Elapsed);
+        var amount = new WarmupAmount(state.Done, steady, state.Elapsed, state.Batches);
         var outcome = new Result<WarmupAmount, string>.Success(amount);
         return new BatchStep.Stopped(outcome);
     }

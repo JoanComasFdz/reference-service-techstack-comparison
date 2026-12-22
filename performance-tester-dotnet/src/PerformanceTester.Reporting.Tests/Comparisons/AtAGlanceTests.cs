@@ -15,7 +15,7 @@ public sealed class AtAGlanceTests
 
         var lines = AtAGlance.Lines(runs);
         Assert.Equal("## At a Glance (sorted by service - each value with its place in its own table)", lines[0]);
-        Assert.Equal("| # | Process | Events/s | Read calls/s | Write calls/s | CPU ms/event | CPU ms/call | Peak Memory (MiB) | Warmup (s) |", lines[2]);
+        Assert.Equal("| # | Process | Events/s | Read calls/s | Write calls/s | CPU ms/event | CPU ms/call | Peak Memory (MiB) | Warmup lost (s) |", lines[2]);
         Assert.StartsWith("| 1 | go | 500.00 #1 | ", lines[4], StringComparison.Ordinal);
         Assert.StartsWith("| 2 | rust | 400.00 #2 | ", lines[5], StringComparison.Ordinal);
     }

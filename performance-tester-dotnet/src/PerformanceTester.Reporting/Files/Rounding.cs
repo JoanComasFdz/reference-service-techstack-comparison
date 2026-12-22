@@ -56,7 +56,19 @@ internal static class Rounding
         EventsSeconds = Math.Round(warmup.EventsSeconds, 3),
         ApiSeconds = Math.Round(warmup.ApiSeconds, 3),
         WriteApiSeconds = Math.Round(warmup.WriteApiSeconds, 3),
+        EventsLostSeconds = RoundedOrNull(warmup.EventsLostSeconds, 3),
+        EventsLostMarginSeconds = RoundedOrNull(warmup.EventsLostMarginSeconds, 3),
+        EventsBatches = Batches(warmup.EventsBatches),
+        ApiLostSeconds = RoundedOrNull(warmup.ApiLostSeconds, 3),
+        ApiLostMarginSeconds = RoundedOrNull(warmup.ApiLostMarginSeconds, 3),
+        ApiBatches = Batches(warmup.ApiBatches),
+        WriteApiLostSeconds = RoundedOrNull(warmup.WriteApiLostSeconds, 3),
+        WriteApiLostMarginSeconds = RoundedOrNull(warmup.WriteApiLostMarginSeconds, 3),
+        WriteApiBatches = Batches(warmup.WriteApiBatches),
     };
+
+    private static IReadOnlyList<WarmupBatchResult>? Batches(IReadOnlyList<WarmupBatchResult>? batches) =>
+        batches?.Select(batch => batch with { Seconds = Math.Round(batch.Seconds, 4) }).ToList();
 
     private static ApiResults Api(ApiResults api) => api with
     {

@@ -221,15 +221,49 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheWarmup_ShouldShowEachPartsTimeAndMarkThePartThatWasNotSteady()
+    public void Lines_ForTheWarmup_ShouldRankTheTimeLostWithItsMarginAndMarkThePartThatWasNotSteady()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var warmedUp = Runs.WithWarmup(goReport);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(warmedUp)];
 
         var lines = MarkdownTable.Lines(Tables.Warmup, runs);
-        Assert.Equal("| # | Process | Total (s)* | Events** | Events (s) | Read Calls** | Read (s) | Write Calls** | Write (s) |", lines[2]);
-        Assert.Equal("| 1 | go | 78.75 🥇 | 6000 | 13.50 | 60000! | 45.25 | 12000 | 20.00 |", lines[4]);
+        Assert.Equal("| # | Process | Lost (s)* | Events Lost (s) | Read Lost (s) | Write Lost (s) | Ran (s)** | Events*** | Read Calls*** | Write Calls*** |", lines[2]);
+        Assert.Equal("| 1 | go | 2.00 ±0.50 🥇 | 1.25 | 0.50 | 0.25 | 78.75 | 6000 | 60000! | 12000 |", lines[4]);
+    }
+
+    [Fact]
+    public void Lines_ForTheWarmup_WhenTheTimeLostIsWithinTheNoise_ShouldShareTheMedal()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var go = Runs.WithWarmup(goReport, eventsLost: 0.1);
+        var rustReport = Runs.Of("rust", runtime: 30, cpu: 10);
+        var rust = Runs.WithWarmup(rustReport, eventsLost: 0.4);
+        var javaReport = Runs.Of("java", runtime: 30, cpu: 10);
+        var java = Runs.WithWarmup(javaReport, eventsLost: 12);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(java), Metrics.Measure(rust), Metrics.Measure(go)];
+
+        var lines = MarkdownTable.Lines(Tables.Warmup, runs);
+        Assert.StartsWith("| 1 | go | 0.85 ±0.50 🥇 |", lines[4], StringComparison.Ordinal);
+        Assert.StartsWith("| 2 | rust | 1.15 ±0.50 🥇 |", lines[5], StringComparison.Ordinal);
+        Assert.StartsWith("| 3 | java | 12.75 ±0.50 🥈 |", lines[6], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Lines_ForTheWarmup_WhenTheTimeLostWasNotRecorded_ShouldShowNotMeasuredLast()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var go = Runs.WithWarmup(goReport);
+        var oldReport = Runs.Of("old", runtime: 30, cpu: 10);
+        var oldWarmedUp = Runs.WithWarmup(oldReport);
+        var oldWarmup = oldWarmedUp.Results.Phase0Warmup! with { EventsLostSeconds = null, EventsLostMarginSeconds = null };
+        var oldResults = oldWarmedUp.Results with { Phase0Warmup = oldWarmup };
+        var old = oldWarmedUp with { Results = oldResults };
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(old), Metrics.Measure(go)];
+
+        var lines = MarkdownTable.Lines(Tables.Warmup, runs);
+        Assert.StartsWith("| 1 | go | 2.00 ±0.50 🥇 |", lines[4], StringComparison.Ordinal);
+        Assert.StartsWith("| 2 | old | N/A | N/A | 0.50 | 0.25 | 78.75 |", lines[5], StringComparison.Ordinal);
     }
 
     [Fact]

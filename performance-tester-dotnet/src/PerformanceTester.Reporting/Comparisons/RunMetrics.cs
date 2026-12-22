@@ -51,6 +51,24 @@ internal sealed record RunMetrics(
     public double WarmupSeconds =>
         Report.Results.Phase0Warmup is { } warmup ? warmup.EventsSeconds + warmup.ApiSeconds + warmup.WriteApiSeconds : double.NaN;
 
+    /// <summary>
+    /// The seconds the warmup lost because the service wasn't yet at full speed, its events, read calls and write calls
+    /// together (<see cref="WarmupResults"/>); NaN when a part's time lost wasn't recorded.
+    /// </summary>
+    public double WarmupLostSeconds =>
+        Report.Results.Phase0Warmup is { EventsLostSeconds: { } events, ApiLostSeconds: { } api, WriteApiLostSeconds: { } write }
+            ? events + api + write
+            : double.NaN;
+
+    /// <summary>
+    /// The 95 % margin of <see cref="WarmupLostSeconds"/>: the parts' margins combined, √(a² + b² + c²); 0 when not
+    /// recorded.
+    /// </summary>
+    public double WarmupLostMarginSeconds =>
+        Report.Results.Phase0Warmup is { EventsLostMarginSeconds: { } events, ApiLostMarginSeconds: { } api, WriteApiLostMarginSeconds: { } write }
+            ? Math.Sqrt((events * events) + (api * api) + (write * write))
+            : 0;
+
     /// <summary>Whether the run's read or write API test was aborted, so its numbers are partial.</summary>
     public bool WasAborted =>
         Report.Results.Phase3Api.WasAborted || Report.Results.Phase4WriteApi?.WasAborted == true;

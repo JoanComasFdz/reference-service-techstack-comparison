@@ -212,6 +212,44 @@ public sealed class ReportFilesTests
     }
 
     [Fact]
+    public void Read_ShouldReadBackTheWarmupsTimeLostAndItsBatchesRounded()
+    {
+        var withSamples = Reports.WithSamples();
+        var warmup = new WarmupResults
+        {
+            Mode = "until-steady",
+            Events = 1000,
+            EventsSteady = false,
+            EventsSeconds = 2.2,
+            ApiCalls = 0,
+            ApiSteady = false,
+            ApiSeconds = 0,
+            WriteApiCalls = 0,
+            WriteApiSteady = false,
+            WriteApiSeconds = 0,
+            EventsLostSeconds = 0.41234,
+            EventsLostMarginSeconds = 0.25049,
+            EventsBatches = [new() { Units = 500, Seconds = 1.23456 }, new() { Units = 500, Seconds = 0.98765 }],
+            ApiLostSeconds = null,
+            ApiLostMarginSeconds = null,
+            ApiBatches = [],
+        };
+        var results = withSamples.Results with { Phase0Warmup = warmup };
+        var report = withSamples with { Results = results };
+        var file = ReportFiles.Write(report);
+        IReadOnlyList<WarmupBatchResult> expectedBatches = [new() { Units = 500, Seconds = 1.2346 }, new() { Units = 500, Seconds = 0.9877 }];
+
+        var read = Read(file);
+        var loaded = Assert.IsType<Result<TestReport, string>.Success>(read).Value.Results.Phase0Warmup!;
+        Assert.Equal(0.412, loaded.EventsLostSeconds);
+        Assert.Equal(0.25, loaded.EventsLostMarginSeconds);
+        Assert.Equal(expectedBatches, loaded.EventsBatches);
+        Assert.Null(loaded.ApiLostSeconds);
+        Assert.Empty(loaded.ApiBatches!);
+        Assert.Null(loaded.WriteApiBatches);
+    }
+
+    [Fact]
     public void Read_WhenTheReportHasNoWarmup_ShouldHaveNone()
     {
         var report = Reports.WithSamples();

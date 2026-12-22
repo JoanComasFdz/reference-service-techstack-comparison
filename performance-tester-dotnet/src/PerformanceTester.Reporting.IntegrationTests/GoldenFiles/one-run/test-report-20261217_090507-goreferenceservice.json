@@ -60,7 +60,79 @@
       "api_seconds": 8.5,
       "write_api_calls": 2000,
       "write_api_steady": true,
-      "write_api_seconds": 4
+      "write_api_seconds": 4,
+      "events_lost_seconds": 0.25,
+      "events_lost_margin_seconds": 0.3,
+      "events_batches": [
+        {
+          "units": 500,
+          "seconds": 2.5
+        },
+        {
+          "units": 500,
+          "seconds": 1.7
+        },
+        {
+          "units": 500,
+          "seconds": 1.6
+        },
+        {
+          "units": 500,
+          "seconds": 1.646
+        },
+        {
+          "units": 500,
+          "seconds": 1.6
+        },
+        {
+          "units": 500,
+          "seconds": 1.65
+        },
+        {
+          "units": 500,
+          "seconds": 1.65
+        }
+      ],
+      "api_lost_seconds": 0.1,
+      "api_lost_margin_seconds": 0.2,
+      "api_batches": [
+        {
+          "units": 1000,
+          "seconds": 2
+        },
+        {
+          "units": 1000,
+          "seconds": 1.3
+        },
+        {
+          "units": 1000,
+          "seconds": 1.3
+        },
+        {
+          "units": 1000,
+          "seconds": 1.3
+        },
+        {
+          "units": 1000,
+          "seconds": 1.3
+        },
+        {
+          "units": 1000,
+          "seconds": 1.3
+        }
+      ],
+      "write_api_lost_seconds": 0.05,
+      "write_api_lost_margin_seconds": 0.1,
+      "write_api_batches": [
+        {
+          "units": 1000,
+          "seconds": 2
+        },
+        {
+          "units": 1000,
+          "seconds": 2
+        }
+      ]
     },
     "phase1_publish": {
       "duration_seconds": 0.5,

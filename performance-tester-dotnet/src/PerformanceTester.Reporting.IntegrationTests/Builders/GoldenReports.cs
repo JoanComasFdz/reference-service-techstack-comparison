@@ -58,7 +58,19 @@ internal static class GoldenReports
         WriteApiCalls = 2000,
         WriteApiSteady = true,
         WriteApiSeconds = 4,
+        EventsLostSeconds = 0.25,
+        EventsLostMarginSeconds = 0.3,
+        EventsBatches = Batches(500, 2.5, 1.7, 1.6, 1.646, 1.6, 1.65, 1.65),
+        ApiLostSeconds = 0.1,
+        ApiLostMarginSeconds = 0.2,
+        ApiBatches = Batches(1000, 2, 1.3, 1.3, 1.3, 1.3, 1.3),
+        WriteApiLostSeconds = 0.05,
+        WriteApiLostMarginSeconds = 0.1,
+        WriteApiBatches = Batches(1000, 2, 2),
     };
+
+    private static IReadOnlyList<WarmupBatchResult> Batches(int units, params double[] seconds) =>
+        [.. seconds.Select(took => new WarmupBatchResult { Units = units, Seconds = took })];
 
     private static readonly ApiResults Api = new()
     {
@@ -110,7 +122,7 @@ internal static class GoldenReports
     }
 
     /// <summary>
-    /// <see cref="OneRun"/> as a tester from before the CPU times and the summary wrote it: the legacy report files hold
+    /// <see cref="OneRun"/> as a tester from before the CPU times, the warmup's batches and time lost, and the summary wrote it: the legacy report files hold
     /// this.
     /// </summary>
     public static TestReport LegacyOneRun()
@@ -119,7 +131,19 @@ internal static class GoldenReports
         var consume = measured.Results.Phase2Consume with { CpuSeconds = null };
         var api = measured.Results.Phase3Api with { CpuSeconds = null };
         var writeApi = measured.Results.Phase4WriteApi! with { CpuSeconds = null };
-        var results = measured.Results with { Phase2Consume = consume, Phase3Api = api, Phase4WriteApi = writeApi };
+        var warmup = measured.Results.Phase0Warmup! with
+        {
+            EventsLostSeconds = null,
+            EventsLostMarginSeconds = null,
+            EventsBatches = null,
+            ApiLostSeconds = null,
+            ApiLostMarginSeconds = null,
+            ApiBatches = null,
+            WriteApiLostSeconds = null,
+            WriteApiLostMarginSeconds = null,
+            WriteApiBatches = null,
+        };
+        var results = measured.Results with { Phase0Warmup = warmup, Phase2Consume = consume, Phase3Api = api, Phase4WriteApi = writeApi };
         return measured with { Results = results };
     }
 
@@ -217,7 +241,15 @@ internal static class GoldenReports
             ThroughputCallsPerSec = results.Phase3Api.ThroughputCallsPerSec * factor,
             CpuSeconds = results.Phase3Api.CpuSeconds / factor,
         };
-        var slowerResults = results with { Phase2Consume = consume, Phase3Api = api };
+        // A slower runtime also loses more of its warmup: the square of the factor, so only the slowest wins less.
+        var warmupFactor = factor * factor;
+        var warmup = results.Phase0Warmup! with
+        {
+            EventsLostSeconds = results.Phase0Warmup.EventsLostSeconds / warmupFactor,
+            ApiLostSeconds = results.Phase0Warmup.ApiLostSeconds / warmupFactor,
+            WriteApiLostSeconds = results.Phase0Warmup.WriteApiLostSeconds / warmupFactor,
+        };
+        var slowerResults = results with { Phase0Warmup = warmup, Phase2Consume = consume, Phase3Api = api };
         var process = report.MonitoredProcess with { Name = name, Port = port };
         var events = report.EventsThroughputSamples.Select(sample => Scaled(sample, factor)).ToArray();
         var apiSamples = report.ApiThroughputSamples.Select(sample => Scaled(sample, factor)).ToArray();
