@@ -333,6 +333,36 @@ public static class TestReportAssertions
     }
 
     /// <summary>
+    /// Asserts that the report records <paramref name="rows"/> rows stored after the event test, fewer than its events:
+    /// the service answered more than it stored.
+    /// </summary>
+    public static AssertingThat<TestReport> RecordsFewerRowsThanEvents(this AssertingThat<TestReport> assertingThat, int rows)
+    {
+        var report = assertingThat.InstanceToAssert;
+        Assert.True(rows < report.Configuration.NumEvents, "The test should store fewer rows than events");
+        Assert.Equal(rows, report.Results.Phase2Consume.EventsStored);
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that the events warmup didn't stop at the first check of its rate (two windows of six 500-event batches:
+    /// 6,000 events), but ran until the rate was steady, and that it counted at least <paramref name="lostSeconds"/>
+    /// lost before full speed, beyond its margin.
+    /// </summary>
+    public static AssertingThat<TestReport> WarmedUpEventsUntilSteady(this AssertingThat<TestReport> assertingThat, double lostSeconds)
+    {
+        var warmup = Assert.IsType<WarmupResults>(assertingThat.InstanceToAssert.Results.Phase0Warmup);
+        const int firstCheck = 6000;
+        Assert.True(warmup.EventsSteady, "The events warmup should end steady");
+        Assert.True(warmup.Events > firstCheck, $"The events warmup should run past the first check ({firstCheck} events), but ran {warmup.Events}");
+        var lost = Assert.IsType<double>(warmup.EventsLostSeconds);
+        var margin = Assert.IsType<double>(warmup.EventsLostMarginSeconds);
+        Assert.True(lost >= lostSeconds, $"The warmup should count at least {lostSeconds} s lost, but counted {lost:F2} s");
+        Assert.True(lost > margin, $"The time lost ({lost:F2} s) should be beyond its margin ({margin:F2} s)");
+        return assertingThat;
+    }
+
+    /// <summary>
     /// Asserts that every API request succeeded.
     /// </summary>
     public static AssertingThat<TestReport> HasFullApiSuccessRate(

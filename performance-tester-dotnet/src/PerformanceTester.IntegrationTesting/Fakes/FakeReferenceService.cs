@@ -22,8 +22,15 @@ namespace PerformanceTester.IntegrationTesting.Fakes;
 /// while it runs, any other <c>GET</c> is a read (<c>/kpi</c>), any <c>POST</c> a write that answers 201 with the next
 /// <c>{"id": n}</c>. Given a PostgreSQL server, it stores one row per event it answers and per write it confirms in
 /// <see cref="Table"/> of <see cref="Database"/>, as the real services do, so the tester's row count can be checked.
-/// Its Given methods say how it misbehaves; call them before or while it runs.
+/// Like a real service, a read answers 404 until it has stored something: given PostgreSQL, each read selects the
+/// latest row, so a read after the database is cleared answers 404 again (<see cref="HasStoredAnEvent"/> starts it
+/// with one row). Its Given methods say how it misbehaves; call them before or while it runs.
 /// </summary>
+/// <remarks>
+/// It still differs from a real service in ways the tester can't see, and that no test relies on: it runs in the
+/// tester's process (sharing its CPU and garbage collector), and it answers in the order the events arrive, which is
+/// all the tester counts.
+/// </remarks>
 public sealed class FakeReferenceService : IAsyncDisposable
 {
     /// <summary>The queue it consumes its input events from, in the vhost of its connection string.</summary>
@@ -60,10 +67,15 @@ public sealed class FakeReferenceService : IAsyncDisposable
     private bool _failsEveryWrite;
     private bool _writesWithoutId;
     private bool _answersWithoutStoring;
+    private bool _storesAnEventAtStart;
+    private int _publishesTwiceEveryNth;
+    private TimeSpan _slowestAnswer = TimeSpan.Zero;
+    private int _slowEvents;
 
     private int _eventsReceived;
     private int _readsReceived;
     private int _writesStored;
+    private int _rowsStored;
     private int _requestsReceived;
 
     /// <param name="output">Where it logs what it does, if anywhere.</param>
@@ -126,6 +138,36 @@ public sealed class FakeReferenceService : IAsyncDisposable
     /// <summary>It answers events and confirms writes without storing them: its database stays empty.</summary>
     public void AnswersWithoutStoring() => _answersWithoutStoring = true;
 
+    /// <summary>
+    /// It starts with one event stored, as a service is after the event test: its reads answer 200 from the first one
+    /// (until the database is cleared).
+    /// </summary>
+    public void HasStoredAnEvent() => _storesAnEventAtStart = true;
+
+    /// <summary>
+    /// It publishes its answer to every <paramref name="n"/>th event it answers twice, and stores it once: the tester
+    /// receives more answers than the work the service did.
+    /// </summary>
+    public void PublishesEveryNthAnswerTwice(int n)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(n, 1);
+        _publishesTwiceEveryNth = n;
+    }
+
+    /// <summary>
+    /// It starts slowly, as a JIT runtime does: it waits <paramref name="firstAnswer"/> before it answers its first
+    /// event, a little less before each next one, and nothing more from its <paramref name="events"/>th event on. The
+    /// time it loses is about <paramref name="events"/> × <paramref name="firstAnswer"/> / 2 (more: a wait is never
+    /// shorter than the timer's resolution).
+    /// </summary>
+    public void StartsSlowly(TimeSpan firstAnswer, int events)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(firstAnswer, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThan(events, 1);
+        _slowestAnswer = firstAnswer;
+        _slowEvents = events;
+    }
+
     /// <summary>It answers the first <paramref name="count"/> events, then no more: it hangs (0: it never answers).</summary>
     public void AnswersOnlyTheFirstEvents(int count)
     {
@@ -166,6 +208,11 @@ public sealed class FakeReferenceService : IAsyncDisposable
         {
             await using var create = _postgres.CreateCommand($"CREATE TABLE IF NOT EXISTS {Table} (id SERIAL PRIMARY KEY, device_id TEXT NOT NULL)");
             await create.ExecuteNonQueryAsync();
+        }
+
+        if (_storesAnEventAtStart)
+        {
+            await StoreAsync();
         }
 
         if (_rabbitMqConnectionString is not null)
@@ -261,7 +308,8 @@ public sealed class FakeReferenceService : IAsyncDisposable
         {
             try
             {
-                await Task.Delay(_answerDelay, _stopping.Token);
+                var delay = _answerDelay + SlowStart(received);
+                await Task.Delay(delay, _stopping.Token);
             }
             catch (OperationCanceledException)
             {
@@ -269,13 +317,34 @@ public sealed class FakeReferenceService : IAsyncDisposable
             }
 
             await StoreAsync();
-            var kpi = KpiEvent();
-            var body = _formatter.EncodeStructuredModeMessage(kpi, out var contentType);
-            var properties = new BasicProperties { ContentType = contentType.ToString(), DeliveryMode = DeliveryModes.Persistent };
-            await channel.BasicPublishAsync(Exchange, OutputRoutingKey, mandatory: false, properties, body);
+            var publishes = _publishesTwiceEveryNth > 0 && received % _publishesTwiceEveryNth == 0 ? 2 : 1;
+            for (var publish = 0; publish < publishes; publish++)
+            {
+                await PublishKpiAsync(channel);
+            }
         }
 
         await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false);
+    }
+
+    /// <summary>How much longer than at full speed it takes to answer its <paramref name="received"/>th event (<see cref="StartsSlowly"/>).</summary>
+    private TimeSpan SlowStart(int received)
+    {
+        if (received >= _slowEvents)
+        {
+            return TimeSpan.Zero;
+        }
+
+        var left = (double)(_slowEvents - received) / _slowEvents;
+        return _slowestAnswer * left;
+    }
+
+    private async Task PublishKpiAsync(IChannel channel)
+    {
+        var kpi = KpiEvent();
+        var body = _formatter.EncodeStructuredModeMessage(kpi, out var contentType);
+        var properties = new BasicProperties { ContentType = contentType.ToString(), DeliveryMode = DeliveryModes.Persistent };
+        await channel.BasicPublishAsync(Exchange, OutputRoutingKey, mandatory: false, properties, body);
     }
 
     private static CloudEvent KpiEvent()
@@ -332,7 +401,29 @@ public sealed class FakeReferenceService : IAsyncDisposable
 
         var read = Interlocked.Increment(ref _readsReceived);
         var fails = _failsEveryRead || (_failsEveryNthRead > 0 && read % _failsEveryNthRead == 0);
-        return fails ? Failure() : Results.Text(ReadBody, "application/json");
+        if (fails)
+        {
+            return Failure();
+        }
+
+        var stored = await HasStoredAnyAsync(requestAborted);
+        return stored ? Results.Text(ReadBody, "application/json") : Results.NotFound();
+    }
+
+    /// <summary>
+    /// Whether a read finds something to answer, as a real service's latest-status query: given PostgreSQL, whether its
+    /// table has a row now (the tester clears it between phases); otherwise, whether it stored anything since it started.
+    /// </summary>
+    private async Task<bool> HasStoredAnyAsync(CancellationToken requestAborted)
+    {
+        if (_postgres is null)
+        {
+            return Volatile.Read(ref _rowsStored) > 0;
+        }
+
+        await using var latest = _postgres.CreateCommand($"SELECT id, device_id FROM {Table} ORDER BY id DESC LIMIT 1");
+        await using var row = await latest.ExecuteReaderAsync(requestAborted);
+        return await row.ReadAsync(requestAborted);
     }
 
     /// <summary>Waits until the client gives up (<paramref name="requestAborted"/>) or the service dies; then answers 503, which nobody reads.</summary>
@@ -372,7 +463,13 @@ public sealed class FakeReferenceService : IAsyncDisposable
     /// <summary>Stores one row, as a real service stores each event it answers and each write it confirms.</summary>
     private async Task StoreAsync()
     {
-        if (_postgres is null || _answersWithoutStoring)
+        if (_answersWithoutStoring)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _rowsStored);
+        if (_postgres is null)
         {
             return;
         }

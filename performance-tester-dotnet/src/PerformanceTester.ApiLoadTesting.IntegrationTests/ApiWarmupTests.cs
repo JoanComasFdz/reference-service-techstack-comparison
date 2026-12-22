@@ -16,10 +16,22 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     public async Task CallAsync_WhenTheServerAnswersReads_ShouldCallItEveryTimeWithoutFailures()
     {
         await using var server = new FakeReferenceService();
+        server.HasStoredAnEvent();
         await server.IsRunningAsync();
         var url = Url(server.BaseUrl);
         var request = new LoadRequest.Read(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CallsWithoutFailures(request, count: 5, server);
+    }
+
+    [Fact]
+    public async Task CallAsync_WhenTheServerHasStoredNothingYet_ShouldCountEveryReadAsFailed()
+    {
+        // A real service answers 404 to a read until it has stored an event: answered, so the batch doesn't fail.
+        await using var server = new FakeReferenceService();
+        await server.IsRunningAsync();
+        var url = Url(server.BaseUrl);
+        var request = new LoadRequest.Read(url);
+        await Asserting.That(System.ApiLoadTesting.Warmup).CountsEveryCallAsFailed(request, count: 3);
     }
 
     [Fact]
