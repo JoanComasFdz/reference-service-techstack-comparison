@@ -228,7 +228,9 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         Asserting.That(System.ProcessMonitoring).HasFailedToReadTheCpuTimeOf(missingProcessId);
     }
 
+    // A known load only while nothing else competes for the cores: CI runs these alone (Category=KnownLoad).
     [Fact]
+    [Trait("Category", "KnownLoad")]
     public async Task StopAsync_WhenTheProcessKeepsOneCoreBusy_ShouldSampleAbout100Percent()
     {
         // Arrange - a known load: one core, all the time. 100 % is one full core, whatever the machine has.
@@ -246,7 +248,9 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         Asserting.That(System.ProcessMonitoring).HasSampledAnAverageCpuOf(expectedPercent: 100, tolerance: 10);
     }
 
+    // A known load only while nothing else competes for the cores: CI runs these alone (Category=KnownLoad).
     [Fact]
+    [Trait("Category", "KnownLoad")]
     public async Task ReadCpuTime_WhenTheProcessKeepsOneCoreBusy_ShouldGrowAsFastAsTheClock()
     {
         // Arrange - a known load: one core, all the time

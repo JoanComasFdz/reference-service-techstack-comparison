@@ -65,6 +65,7 @@ not `Asserting.That(rowCount).HasRows()`. The same goes for a slice (`Asserting.
 - A test never relies on a clean start: it sets up what it needs first. What only that test uses is deleted after it (its vhost in `VhostIsolatedSystem`, the E2E tests' folder in `BaseE2E.DisposeAsync`, Reporting's temporary folders); data in the shared containers stays for inspection.
 - Each test gets a new `System`, so a new host and DI container.
 - Each project's `xunit.runner.json` sets `maxParallelThreads` to 1, so its tests run one at a time; no extra collection is needed to serialise tests that clear every queue.
+- Tests that check a known CPU load (a child process keeping one core busy) carry `[Trait("Category", "KnownLoad")]`: they hold only while nothing else competes for the cores (other test assemblies starting at the same moment are enough to fail them), so CI runs their project alone after the others, and so should you when the whole suite fails them: `dotnet test src/PerformanceTester.ProcessMonitoring.IntegrationTests --filter "Category=KnownLoad"`.
 
 ## Golden files
 
