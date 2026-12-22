@@ -158,6 +158,23 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
+    public void Lines_WhenAMonitorStoppedEarly_ShouldNameItAndGiveItNoMedal()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var exitedRun = Runs.Of("rust", runtime: 2, cpu: 1);
+        var rust = Runs.WithServiceCoverage(exitedRun, samples: 12, largestGap: 29.5, stopReason: "the process exited");
+        var reports = Runs.ToCompare(go, rust);
+
+        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Runs with incomplete monitoring:** a monitor stopped early or took no sample for more than 5 s", StringComparison.Ordinal));
+        Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
+        Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
+        Assert.Equal("- rust: service process monitoring stopped early (the process exited), after 12 samples; longest gap 29.5 s", lines[warning + 2]);
+        Assert.Contains("| 1 | go | 50.00 🥇 | 50.13 🥇 | 50.13 🥇 | 35.44 | 141.4 | N/A |", lines);
+        Assert.Contains("| 2 | rust (incomplete monitoring) | 50.00 | 50.13 | 50.13 | 35.44 | 141.4 | N/A |", lines);
+    }
+
+    [Fact]
     public void Lines_WhenARunHadOtherSettings_ShouldNameWhatDiffersAndDescribeTheOthersMachine()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);

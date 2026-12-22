@@ -64,6 +64,18 @@ internal static class Runs
         return report with { Results = results };
     }
 
+    /// <summary>
+    /// <paramref name="report"/>, its process monitor with this coverage of the measured window, and the other monitors
+    /// with full coverage.
+    /// </summary>
+    public static TestReport WithServiceCoverage(TestReport report, int samples, double largestGap, string? stopReason)
+    {
+        var full = new MonitorCoverage { Samples = 60, LargestGapSeconds = 0.5 };
+        var service = new MonitorCoverage { Samples = samples, LargestGapSeconds = largestGap, StopReason = stopReason };
+        var monitoring = new MonitoringCoverage { Service = service, System = full, RabbitMq = full, Postgres = full };
+        return report with { Monitoring = monitoring };
+    }
+
     /// <summary><paramref name="report"/>, its write API test with <paramref name="stored"/> rows stored.</summary>
     public static TestReport WithWritesStored(TestReport report, int stored)
     {

@@ -63,6 +63,7 @@ public sealed class OrchestratorCompleteWorkflowTests(ITestOutputHelper output)
                 .ConsumedWhilePublishing()
                 .ServedEveryApiRequest()
                 .MonitoredEveryResource()
+                .MonitoredTheWholeWindow()
                 .DescribesTheSystem()
                 .RanForAtLeast(TimeSpan.FromSeconds(10))
                 .CompletedAllPhases();

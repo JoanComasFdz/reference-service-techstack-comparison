@@ -11,10 +11,12 @@ namespace PerformanceTester.Orchestration.Run;
 /// <param name="Process">The service's process.</param>
 /// <param name="System">The whole machine.</param>
 /// <param name="Docker">Every monitored container; <see cref="OfContainer"/> picks one.</param>
+/// <param name="Stops">Why a monitor stopped on its own, before it was stopped.</param>
 internal sealed record MonitorSamples(
     IReadOnlyList<ProcessMetrics> Process,
     IReadOnlyList<SystemMetrics> System,
-    IReadOnlyList<DockerMetrics> Docker)
+    IReadOnlyList<DockerMetrics> Docker,
+    MonitorStops Stops)
 {
     /// <summary>The samples of the container named <paramref name="containerName"/>, oldest first.</summary>
     public IReadOnlyList<DockerMetrics> OfContainer(NonEmptyString containerName) =>

@@ -18,9 +18,15 @@ internal static class MeasuredWindow
     /// </summary>
     public static IReadOnlyList<T> Samples<T>(TestReport report, IReadOnlyList<T> samples, Func<T, double> elapsedSeconds)
     {
-        var start = report.PhaseTimestamps.Phase1Start;
-        var end = report.PhaseTimestamps.Phase4End ?? report.PhaseTimestamps.Phase3End;
+        var start = Start(report);
+        var end = End(report);
         var inside = samples.Where(sample => elapsedSeconds(sample) >= start && elapsedSeconds(sample) <= end).ToList();
         return inside.Count == 0 ? samples : inside;
     }
+
+    /// <summary>When <paramref name="report"/>'s measured window starts, in seconds since the run started: the event test.</summary>
+    public static double Start(TestReport report) => report.PhaseTimestamps.Phase1Start;
+
+    /// <summary>When it ends: the end of the write API test, or of the read API test in a run without one.</summary>
+    public static double End(TestReport report) => report.PhaseTimestamps.Phase4End ?? report.PhaseTimestamps.Phase3End;
 }

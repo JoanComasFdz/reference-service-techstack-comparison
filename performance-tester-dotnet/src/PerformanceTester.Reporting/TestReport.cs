@@ -54,6 +54,12 @@ public sealed record TestReport
     /// </summary>
     public RunSummary? Summary { get; init; }
 
+    /// <summary>
+    /// How completely each monitor sampled the measured window, computed when the test ended. Null in a report written
+    /// before it was recorded; such a report isn't checked.
+    /// </summary>
+    public MonitoringCoverage? Monitoring { get; init; }
+
     // Sample Data Collections (from Phase 2 monitoring)
 
     /// <summary>

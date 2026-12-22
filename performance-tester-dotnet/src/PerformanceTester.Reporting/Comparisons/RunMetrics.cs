@@ -12,7 +12,8 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// A run whose read or write API test was aborted (<see cref="WasAborted"/>) is shown but not ranked: its numbers are
 /// partial. Nor is a run whose read or write API test failed more than <see cref="MaxErrorPercent"/> of its requests
 /// (<see cref="HasTooManyErrors"/>): a failing service isn't a fast one. Nor is a run whose service didn't store the
-/// work it answered for (<see cref="HasStorageMismatch"/>), or one measured with other settings, on another machine or
+/// work it answered for (<see cref="HasStorageMismatch"/>), one whose monitors didn't sample the whole measured window
+/// (<see cref="HasIncompleteMonitoring"/>), or one measured with other settings, on another machine or
 /// by another tester than the others (<see cref="IsComparable"/>, set by <see cref="Comparability.Mark"/>). See
 /// <see cref="IsRanked"/>.
 /// </remarks>
@@ -69,11 +70,17 @@ internal sealed record RunMetrics(
     /// <summary>Whether the service's stored rows don't match the events it answered or the writes it confirmed.</summary>
     public bool HasStorageMismatch => StorageMismatches.Count > 0;
 
+    /// <summary>What each monitor that didn't sample the whole measured window missed (<see cref="MonitorGaps"/>); empty when none.</summary>
+    public IReadOnlyList<string> MonitoringGaps => MonitorGaps.Incomplete(Report);
+
+    /// <summary>Whether a monitor stopped early or left part of the measured window without a sample.</summary>
+    public bool HasIncompleteMonitoring => MonitoringGaps.Count > 0;
+
     /// <summary>
     /// Whether the run takes part in the medals, podiums and highlights: not aborted, not failing too many requests,
-    /// its work stored, and comparable with the other runs. It is shown either way.
+    /// its work stored, fully monitored, and comparable with the other runs. It is shown either way.
     /// </summary>
-    public bool IsRanked => !WasAborted && !HasTooManyErrors && !HasStorageMismatch && IsComparable;
+    public bool IsRanked => !WasAborted && !HasTooManyErrors && !HasStorageMismatch && !HasIncompleteMonitoring && IsComparable;
 
     /// <summary>
     /// The read API test's failed requests as a percentage of its requests, from the counts: the report's

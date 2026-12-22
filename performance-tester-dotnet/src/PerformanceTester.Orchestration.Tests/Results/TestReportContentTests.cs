@@ -102,7 +102,8 @@ public sealed class TestReportContentTests
         var writeApi = new ApiTestOutput(writeApiResult, writeApiTestStart, writeApiTestEnd, writeApiCpu);
         var storedWrites = RowCount.Parse(4499).OrThrow();
         var writeApiTest = new WriteApiTestOutput(writeApi, storedWrites);
-        var samples = new MonitorSamples([], [], []);
+        var stops = new MonitorStops();
+        var samples = new MonitorSamples([], [], [], stops);
         return new RunResult(Guid.Empty, Start, processId, warmup, eventTest, apiTest, writeApiTest, samples);
     }
 
