@@ -8,7 +8,7 @@ The services must stay comparable. A change to one service's behaviour or config
 
 - Use the framework's defaults and idiomatic patterns: no tuning, no batching (one message, one `INSERT`), no caching.
 - No explicit transactions: one `INSERT` is atomic on its own, and transaction handling differs between frameworks. The exceptions are Python, where SQLAlchemy needs `commit()` / `rollback()`, and Quarkus, where Panache's `persist` needs `@Transactional`.
-- RabbitMQ prefetch 50, so the broker is not the bottleneck. The exception is Bun (1): amqplib runs every prefetched message's callback at once.
+- RabbitMQ prefetch 50, so the broker is not the bottleneck. Each service still processes one message at a time: prefetch only keeps the next ones ready. The exception is Bun (1): amqplib runs every prefetched message's callback at once.
 - Acknowledge each message manually, after its row is stored.
 - `POST /instrument-status` validates the event, stores it with the same single `INSERT`, and publishes nothing; it answers `201` with `{"id": n}`, or `400` for malformed JSON or an empty or missing `deviceId`, `previousStatus` or `currentStatus`.
 - Read every connection setting from environment variables, with defaults that match `scripts/infrastructure/docker-compose.yml` (user and password `admin`, host `localhost`), and list them in the service's `.env.example`. Use the names the framework expects (`Postgres__Host` in .NET, `DB_HOST` in Go, `DATABASE_URL` in Rust); `run-all-tests.sh` sets each of them.

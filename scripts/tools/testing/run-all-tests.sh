@@ -53,7 +53,8 @@ Master test automation script for performance test services.
 OPTIONS:
     -e, --events NUM        Number of events to publish/consume (default: 10000)
     -d, --duration TIME     API load test duration (e.g., 5s, 1m, 2h) (default: 30s)
-    -w, --workers NUM       Number of concurrent API workers (default: 1)
+    -w, --workers NUM       Number of concurrent API workers (default: 1, the baseline;
+                            runs with more aren't ranked against 1-worker runs)
     -n, --native            Build GraalVM services as native executables (default: jar mode)
                             Note: Native builds take ~10 minutes but provide better benchmarks
     -r, --results-folder    Folder to save test results (default: ./performance-tester-dotnet/test-results)
@@ -66,7 +67,7 @@ EXAMPLES:
     # Quick test with 100 events and 5 second API test
     $0 --events 100 --duration 5s
 
-    # Heavy load test with 50000 events, 2 minute API test, 4 workers
+    # Beyond the baseline: 50000 events, 2 minute API test, 4 workers (not comparable with 1-worker runs)
     $0 -e 50000 -d 2m -w 4
 
     # Full native build for accurate GraalVM benchmarks (takes longer)
