@@ -36,9 +36,14 @@ internal sealed class DockerStatsClient : IDisposable
     }
 
     /// <summary>
-    /// Resolves <paramref name="containerName"/> to the ID of the running container with that name. Asks Docker every
-    /// time, so a container restarted under a new ID is found.
+    /// Resolves <paramref name="containerName"/> to the ID of the running container with exactly that name. Asks Docker
+    /// every time, so a container restarted under a new ID is found.
     /// </summary>
+    /// <remarks>
+    /// Docker's <c>name</c> filter matches any part of a name (<c>perftest-pg</c> also lists
+    /// <c>perftest-pg-exporter</c>, newest first), so the list is narrowed to the container whose name is exactly
+    /// <paramref name="containerName"/>.
+    /// </remarks>
     public async Task<Result<ContainerId, string>> GetContainerIdAsync(NonEmptyString containerName, CancellationToken ct)
     {
         var nameFilter = new Dictionary<string, bool> { [containerName.Value] = true };
@@ -51,13 +56,14 @@ internal sealed class DockerStatsClient : IDisposable
         try
         {
             var containers = await _client.Containers.ListContainersAsync(parameters, ct);
-            if (containers.Count == 0)
+            var named = containers.FirstOrDefault(container => HasName(container, containerName));
+            if (named is null)
             {
                 return new Result<ContainerId, string>.Failure($"Container '{containerName}' not found");
             }
 
             // Docker never lists a container without an ID.
-            var containerId = ContainerId.Parse(containers[0].ID).OrThrow();
+            var containerId = ContainerId.Parse(named.ID).OrThrow();
             return new Result<ContainerId, string>.Success(containerId);
         }
         catch (Exception ex) when (IsDockerUnreachable(ex))
@@ -108,6 +114,14 @@ internal sealed class DockerStatsClient : IDisposable
 
     /// <inheritdoc/>
     public void Dispose() => _client.Dispose();
+
+    /// <summary>Whether <paramref name="container"/> is named <paramref name="containerName"/>: Docker lists each name with a leading <c>/</c>.</summary>
+    private static bool HasName(ContainerListResponse container, NonEmptyString containerName)
+    {
+        var listed = $"/{containerName.Value}";
+        var names = container.Names ?? [];
+        return names.Contains(listed, StringComparer.Ordinal);
+    }
 
     /// <summary>
     /// Whether <paramref name="ex"/> is one of the errors Docker.DotNet reports when the daemon or the container

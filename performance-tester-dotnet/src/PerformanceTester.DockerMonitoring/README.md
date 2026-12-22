@@ -28,7 +28,7 @@ var metrics = await recording.StopAsync();   // IReadOnlyList<DockerMetrics>: ev
 var ofRabbitMq = metrics.Where(sample => sample.ContainerName.Value == rabbitMq.Value);
 ```
 
-Each `StartAsync` starts a new recording (`Recording<T>`, from `PerformanceTester.Infrastructure`); cancelling `ct` while waiting for the first samples stops it and throws `OperationCanceledException`. Each container is monitored independently: a container that is not found stops its own monitor (reported as `Failed`), not the other.
+Each `StartAsync` starts a new recording (`Recording<T>`, from `PerformanceTester.Infrastructure`); cancelling `ct` while waiting for the first samples stops it and throws `OperationCanceledException`. Each container is monitored independently: a container that is not found stops its own monitor (reported as `Failed`), not the other. A container is found by its exact name: Docker's `name` filter also lists containers whose name only contains it (`perftest-pg-exporter` for `perftest-pg`), so `DockerStatsClient` keeps the one whose name is exactly the one asked for.
 
 ## Reconnecting
 
