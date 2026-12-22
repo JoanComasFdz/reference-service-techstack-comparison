@@ -70,14 +70,28 @@ public sealed class TestReportContentTests
         return new ApiLoadTestResult(requests, duration, failed, average, p95, p99, rate, [], outcome);
     }
 
+    // A slow first batch, then 11 at full speed (500 events/s): 2.5 s lost, no noise to give a margin.
+    private static readonly IReadOnlyList<WarmupBatch> WarmupEventBatches = EventBatches();
+
+    private static IReadOnlyList<WarmupBatch> EventBatches()
+    {
+        var slow = new WarmupBatch(500, TimeSpan.FromSeconds(3.5));
+        var fullSpeed = new WarmupBatch(500, TimeSpan.FromSeconds(1));
+        var steady = Enumerable.Repeat(fullSpeed, 11);
+        return [slow, .. steady];
+    }
+
+    // Too few batches to tell what full speed is.
+    private static readonly IReadOnlyList<WarmupBatch> WarmupApiBatches = [new(1000, TimeSpan.FromSeconds(2)), new(1000, TimeSpan.FromSeconds(1))];
+
     private static RunResult Run(ApiLoadTestOutcome outcome, int totalRequests, int failedRequests)
     {
         var processId = ProcessId.Parse(4242).OrThrow();
         var warmupStart = Start.AddSeconds(1);
         var warmupEnd = Start.AddSeconds(4);
-        var warmupEvents = new WarmupAmount(6000, true, TimeSpan.FromSeconds(13.5));
-        var warmupApiCalls = new WarmupAmount(60000, false, TimeSpan.FromSeconds(45.25));
-        var warmupWriteApiCalls = new WarmupAmount(12000, true, TimeSpan.FromSeconds(20));
+        var warmupEvents = new WarmupAmount(6000, true, TimeSpan.FromSeconds(13.5), WarmupEventBatches);
+        var warmupApiCalls = new WarmupAmount(60000, false, TimeSpan.FromSeconds(45.25), WarmupApiBatches);
+        var warmupWriteApiCalls = new WarmupAmount(12000, true, TimeSpan.FromSeconds(20), []);
         var warmup = new WarmupOutput(warmupStart, warmupEnd, warmupEvents, warmupApiCalls, warmupWriteApiCalls);
         var published = EventCount.Parse(1000).OrThrow();
         var publishDuration = TimeSpan.FromSeconds(2);
@@ -172,7 +186,7 @@ public sealed class TestReportContentTests
     }
 
     [Fact]
-    public void Build_ShouldRecordHowMuchTheWarmupDidHowLongItTookAndWhetherItWasSteady()
+    public void Build_ShouldRecordHowMuchTheWarmupDidHowLongItTookWhetherItWasSteadyAndTheTimeItLost()
     {
         var completed = new ApiLoadTestOutcome.Completed();
         var run = Run(completed, totalRequests: 9000, failedRequests: 0);
@@ -188,10 +202,21 @@ public sealed class TestReportContentTests
             WriteApiCalls = 12000,
             WriteApiSteady = true,
             WriteApiSeconds = 20,
+            EventsLostSeconds = 2.5,
+            EventsLostMarginSeconds = 0,
+            ApiLostSeconds = null,
+            ApiLostMarginSeconds = null,
+            WriteApiLostSeconds = 0,
+            WriteApiLostMarginSeconds = 0,
         };
+        IReadOnlyList<WarmupBatchResult> expectedApiBatches = [new() { Units = 1000, Seconds = 2 }, new() { Units = 1000, Seconds = 1 }];
 
         var report = Build(run, [], []);
-        Assert.Equal(expected, report.Results.Phase0Warmup);
+        var warmup = report.Results.Phase0Warmup!;
+        Assert.Equal(expected, warmup with { EventsBatches = null, ApiBatches = null, WriteApiBatches = null });
+        Assert.Equal(12, warmup.EventsBatches!.Count);
+        Assert.Equal(expectedApiBatches, warmup.ApiBatches);
+        Assert.Empty(warmup.WriteApiBatches!);
     }
 
     [Fact]

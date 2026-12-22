@@ -22,7 +22,7 @@ internal static class Tables
 
     private static readonly IReadOnlyList<string> RunsNotes =
     [
-        "*Runtime: not ranked. It includes the warmup, which a JIT runtime needs longer for and which the warmup table already ranks.",
+        "*Runtime: not ranked. It includes the warmup, which a JIT runtime needs longer for; the warmup table ranks the time it lost before full speed.",
         "**Events Stored: the rows in the service's database after the event test, which started empty: one per event when the service stored every event it answered. N/A for reports written before they were counted.",
     ];
 
@@ -67,29 +67,31 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> WarmupColumns =
     [
         Process,
-        new Column.Ranked("Total (s)*", run => run.WarmupSeconds, Exact, TwoDecimals, Medals.LowestFirst),
-        new Column.Plain("Events**", run => EventsAmount(run.Report.Results.Phase0Warmup)),
-        new Column.Plain("Events (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.EventsSeconds ?? double.NaN)),
-        new Column.Plain("Read Calls**", run => ApiAmount(run.Report.Results.Phase0Warmup)),
-        new Column.Plain("Read (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.ApiSeconds ?? double.NaN)),
-        new Column.Plain("Write Calls**", run => WriteApiAmount(run.Report.Results.Phase0Warmup)),
-        new Column.Plain("Write (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.WriteApiSeconds ?? double.NaN)),
+        new Column.Ranked("Lost (s)*", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true),
+        new Column.Plain("Events Lost (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.EventsLostSeconds ?? double.NaN)),
+        new Column.Plain("Read Lost (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.ApiLostSeconds ?? double.NaN)),
+        new Column.Plain("Write Lost (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.WriteApiLostSeconds ?? double.NaN)),
+        new Column.Plain("Ran (s)**", run => TwoDecimals(run.WarmupSeconds)),
+        new Column.Plain("Events***", run => EventsAmount(run.Report.Results.Phase0Warmup)),
+        new Column.Plain("Read Calls***", run => ApiAmount(run.Report.Results.Phase0Warmup)),
+        new Column.Plain("Write Calls***", run => WriteApiAmount(run.Report.Results.Phase0Warmup)),
     ];
 
     private static readonly IReadOnlyList<string> WarmupNotes =
     [
-        "*Total (s): how long the warmup took until each part's rate was steady: events, then read API calls, then write API calls. A JIT runtime needs longer than a native one; this is the time it pays before it runs at full speed.",
-        "**A count marked ! wasn't steady yet: that part of the warmup reached its limit first, so its time is a lower bound.",
+        "*Lost (s): the seconds the warmup lost because the service wasn't yet at full speed, its events, read calls and write calls together: the time each part's batches took minus the time the same work takes at full speed (the median rate of its last 6 batches). A service at full speed from the first call loses about 0 s, however fast it is; a JIT runtime loses the time it pays before it runs at full speed, which a short burst of work pays too. ± is the 95 % margin from how much the last batches vary; runs within each other's margin share a medal. N/A for reports written before it was recorded, or when a part ran too few batches to tell.",
+        "**Ran (s): how long the warmup ran, not ranked: every service runs at least 12 batches of each part before its rate can be called steady, so this is mostly that fixed work divided by the service's speed.",
+        "***A count marked ! wasn't steady yet: that part reached its limit first, so full speed wasn't reached and its time lost is a lower bound.",
     ];
 
     /// <summary>
-    /// How long each run's warmup took to reach a steady rate, and how much it did, shortest first. Only runs whose
-    /// report recorded the warmup are in it.
+    /// How many seconds each run's warmup lost before the service ran at full speed, and how much it did, least first.
+    /// Only runs whose report recorded the warmup are in it.
     /// </summary>
     public static readonly Table Warmup = new(
-        "### Warmup: Time to Steady State (sorted by Total - lower is better)",
+        "### Warmup: Time Lost Before Full Speed (sorted by Lost - lower is better)",
         WarmupColumns,
-        runs => LowestFirst(runs, run => run.WarmupSeconds),
+        runs => LowestFirst(runs, run => run.WarmupLostSeconds),
         WarmupNotes);
 
     private static readonly IReadOnlyList<Column> EventsColumns =

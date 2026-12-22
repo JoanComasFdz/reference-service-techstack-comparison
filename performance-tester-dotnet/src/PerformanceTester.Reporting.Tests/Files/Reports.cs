@@ -185,6 +185,12 @@ internal static class Reports
             WriteApiCalls = 2000,
             WriteApiSteady = true,
             WriteApiSeconds = 4,
+            EventsLostSeconds = 0.412,
+            EventsLostMarginSeconds = 0.25,
+            ApiLostSeconds = null,
+            ApiLostMarginSeconds = null,
+            WriteApiLostSeconds = 0,
+            WriteApiLostMarginSeconds = 0,
         };
         var results = new TestResults { Phase0Warmup = warmup, Phase1Publish = publish, Phase2Consume = consume, Phase3Api = api, Phase4WriteApi = writeApi };
         return report with

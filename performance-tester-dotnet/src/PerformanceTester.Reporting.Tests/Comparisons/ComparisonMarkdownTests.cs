@@ -78,11 +78,11 @@ public sealed class ComparisonMarkdownTests
         var reports = Runs.ToCompare(go, old);
 
         var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
-        var heading = lines.IndexOf("### Warmup: Time to Steady State (sorted by Total - lower is better)");
+        var heading = lines.IndexOf("### Warmup: Time Lost Before Full Speed (sorted by Lost - lower is better)");
         Assert.True(heading > lines.IndexOf("### API Throughput (sorted by Avg - higher is better)"));
         var rows = lines.Skip(heading + 4).TakeWhile(line => line.StartsWith('|')).ToList();
         Assert.Single(rows);
-        Assert.StartsWith("| 1 | go | 78.75 ", rows[0]);
+        Assert.StartsWith("| 1 | go | 2.00 ", rows[0]);
     }
 
     [Fact]

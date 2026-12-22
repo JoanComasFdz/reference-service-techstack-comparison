@@ -62,10 +62,18 @@ internal static class MarkdownTable
         return new Estimate(value, margin);
     }
 
-    /// <summary>The value, and its margin in percent of it when it has one: <c>1608.45 ±2.3%</c>.</summary>
+    /// <summary>
+    /// The value, and its margin when it has one: in percent of it, <c>1608.45 ±2.3%</c>, or in its unit,
+    /// <c>0.12 ±0.85</c> (<see cref="Column.Ranked.AbsoluteMargin"/>).
+    /// </summary>
     private static string Text(Column.Ranked column, Estimate estimate)
     {
         var value = column.Text(estimate.Value);
+        if (column.AbsoluteMargin)
+        {
+            return estimate.Margin > 0 && double.IsFinite(estimate.Value) ? $"{value} ±{column.Text(estimate.Margin)}" : value;
+        }
+
         var percent = estimate.Margin / Math.Abs(estimate.Value) * 100;
         if (estimate.Margin <= 0 || !double.IsFinite(percent))
         {

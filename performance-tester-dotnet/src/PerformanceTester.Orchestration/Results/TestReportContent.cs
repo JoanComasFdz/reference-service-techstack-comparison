@@ -8,6 +8,7 @@ using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.Run;
 using PerformanceTester.Orchestration.Summaries;
 using PerformanceTester.Orchestration.ValueObjects;
+using PerformanceTester.Orchestration.Warmup;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.SystemMonitoring;
@@ -157,19 +158,37 @@ internal static class TestReportContent
         };
     }
 
-    private static WarmupResults WarmupResultsOf(WarmupOutput warmup, WarmupMode mode) => new()
+    private static WarmupResults WarmupResultsOf(WarmupOutput warmup, WarmupMode mode)
     {
-        Mode = mode is WarmupMode.Fixed ? "fixed" : "until-steady",
-        Events = warmup.Events.Count,
-        EventsSteady = warmup.Events.Steady,
-        EventsSeconds = warmup.Events.Duration.TotalSeconds,
-        ApiCalls = warmup.ApiCalls.Count,
-        ApiSteady = warmup.ApiCalls.Steady,
-        ApiSeconds = warmup.ApiCalls.Duration.TotalSeconds,
-        WriteApiCalls = warmup.WriteApiCalls.Count,
-        WriteApiSteady = warmup.WriteApiCalls.Steady,
-        WriteApiSeconds = warmup.WriteApiCalls.Duration.TotalSeconds,
-    };
+        var eventsLost = WarmupCost.Of(warmup.Events.Batches);
+        var apiLost = WarmupCost.Of(warmup.ApiCalls.Batches);
+        var writeApiLost = WarmupCost.Of(warmup.WriteApiCalls.Batches);
+        return new WarmupResults
+        {
+            Mode = mode is WarmupMode.Fixed ? "fixed" : "until-steady",
+            Events = warmup.Events.Count,
+            EventsSteady = warmup.Events.Steady,
+            EventsSeconds = warmup.Events.Duration.TotalSeconds,
+            ApiCalls = warmup.ApiCalls.Count,
+            ApiSteady = warmup.ApiCalls.Steady,
+            ApiSeconds = warmup.ApiCalls.Duration.TotalSeconds,
+            WriteApiCalls = warmup.WriteApiCalls.Count,
+            WriteApiSteady = warmup.WriteApiCalls.Steady,
+            WriteApiSeconds = warmup.WriteApiCalls.Duration.TotalSeconds,
+            EventsLostSeconds = eventsLost?.LostSeconds,
+            EventsLostMarginSeconds = eventsLost?.MarginSeconds,
+            EventsBatches = BatchesOf(warmup.Events),
+            ApiLostSeconds = apiLost?.LostSeconds,
+            ApiLostMarginSeconds = apiLost?.MarginSeconds,
+            ApiBatches = BatchesOf(warmup.ApiCalls),
+            WriteApiLostSeconds = writeApiLost?.LostSeconds,
+            WriteApiLostMarginSeconds = writeApiLost?.MarginSeconds,
+            WriteApiBatches = BatchesOf(warmup.WriteApiCalls),
+        };
+    }
+
+    private static IReadOnlyList<WarmupBatchResult> BatchesOf(WarmupAmount amount) =>
+        [.. amount.Batches.Select(batch => new WarmupBatchResult { Units = batch.Size, Seconds = batch.Took.TotalSeconds })];
 
     private static ApiResults ApiResultsOf(ApiTestOutput output)
     {

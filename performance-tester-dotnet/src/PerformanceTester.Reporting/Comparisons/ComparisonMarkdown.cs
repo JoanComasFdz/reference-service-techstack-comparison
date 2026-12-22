@@ -26,7 +26,7 @@ internal static class ComparisonMarkdown
     /// <summary>How the medals treat noise, above the first ranked table.</summary>
     private static readonly IReadOnlyList<string> MedalsNote =
     [
-        "**Medals and noise:** a value marked ± is a run's average, with the 95 % interval of that average from the run's own samples (neighbouring samples that move together count as fewer). A run shares a place's medal when its gap to that place's best run is within the noise of both (their intervals combined, √(a² + b²)). Values without ± (peaks, minimums, response times, memory, warmup) are single values, and share a medal only when they are the same. The interval covers the noise inside a run, not what changes from one run to the next.",
+        "**Medals and noise:** a value marked ± is a run's average, with the 95 % interval of that average from the run's own samples (neighbouring samples that move together count as fewer); the warmup's time lost carries its interval in seconds. A run shares a place's medal when its gap to that place's best run is within the noise of both (their intervals combined, √(a² + b²)). Values without ± (peaks, minimums, response times, memory) are single values, and share a medal only when they are the same. The interval covers the noise inside a run, not what changes from one run to the next.",
         string.Empty,
     ];
 

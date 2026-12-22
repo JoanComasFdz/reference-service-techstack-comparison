@@ -125,7 +125,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenARunRecordedItsWarmup_ShouldNameTheShortestWarmup()
+    public void Lines_WhenARunRecordedItsWarmup_ShouldNameTheRunThatLostTheLeastTime()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var goWarmedUp = Runs.WithWarmup(goReport);
@@ -133,7 +133,7 @@ public sealed class HighlightsTests
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goWarmedUp), Metrics.Measure(oldReport)];
 
         var lines = Highlights.Lines(runs);
-        Assert.Contains("- **Shortest Warmup:** go - 78.75 s", lines);
+        Assert.Contains("- **Least Time Lost to Warmup:** go - 2.00 s", lines);
     }
 
     [Fact]
@@ -143,6 +143,6 @@ public sealed class HighlightsTests
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go)];
 
         var lines = Highlights.Lines(runs);
-        Assert.DoesNotContain(lines, line => line.Contains("Shortest Warmup", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("Warmup", StringComparison.Ordinal));
     }
 }

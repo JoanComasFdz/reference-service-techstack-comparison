@@ -37,7 +37,7 @@
 | 2 | 2026-12-17 09:06:07 | rustReferenceService | 72.35 | 1000 | N/A | 30s | 1 |
 | 3 | 2026-12-17 09:07:07 | java21ReferenceService (aborted) | 72.35 | 1000 | N/A | 30s | 1 |
 
-*Runtime: not ranked. It includes the warmup, which a JIT runtime needs longer for and which the warmup table already ranks.
+*Runtime: not ranked. It includes the warmup, which a JIT runtime needs longer for; the warmup table ranks the time it lost before full speed.
 
 **Events Stored: the rows in the service's database after the event test, which started empty: one per event when the service stored every event it answered. N/A for reports written before they were counted.
 
@@ -45,15 +45,15 @@
 
 - java21ReferenceService: read API test aborted (Aborting: 5 consecutive failures detected)
 
-**Medals and noise:** a value marked ± is a run's average, with the 95 % interval of that average from the run's own samples (neighbouring samples that move together count as fewer). A run shares a place's medal when its gap to that place's best run is within the noise of both (their intervals combined, √(a² + b²)). Values without ± (peaks, minimums, response times, memory, warmup) are single values, and share a medal only when they are the same. The interval covers the noise inside a run, not what changes from one run to the next.
+**Medals and noise:** a value marked ± is a run's average, with the 95 % interval of that average from the run's own samples (neighbouring samples that move together count as fewer); the warmup's time lost carries its interval in seconds. A run shares a place's medal when its gap to that place's best run is within the noise of both (their intervals combined, √(a² + b²)). Values without ± (peaks, minimums, response times, memory) are single values, and share a medal only when they are the same. The interval covers the noise inside a run, not what changes from one run to the next.
 
 ## At a Glance (sorted by service - each value with its place in its own table)
 
-| # | Process | Events/s | Read calls/s | Write calls/s | CPU ms/event | CPU ms/call | Peak Memory (MiB) | Warmup (s) |
-|---|---------|----------|--------------|---------------|--------------|-------------|-------------------|------------|
-| 1 | goReferenceService | 250.00 #1 | 995.92 #1 | 299.99 #1 | 4.494 #1 | 0.457 #1 | 55.00 #1 | 24.85 #1 |
-| 2 | java21ReferenceService (aborted) | 150.00 | 597.55 | 299.99 | 7.490 | 1.270 | 91.67 | 24.85 |
-| 3 | rustReferenceService | 200.00 #1 | 796.74 #2 | 299.99 #1 | 5.617 #2 | 0.715 #2 | 68.75 #2 | 24.85 #1 |
+| # | Process | Events/s | Read calls/s | Write calls/s | CPU ms/event | CPU ms/call | Peak Memory (MiB) | Warmup lost (s) |
+|---|---------|----------|--------------|---------------|--------------|-------------|-------------------|-----------------|
+| 1 | goReferenceService | 250.00 #1 | 995.92 #1 | 299.99 #1 | 4.494 #1 | 0.457 #1 | 55.00 #1 | 0.40 #1 |
+| 2 | java21ReferenceService (aborted) | 150.00 | 597.55 | 299.99 | 7.490 | 1.270 | 91.67 | 1.11 |
+| 3 | rustReferenceService | 200.00 #1 | 796.74 #2 | 299.99 #1 | 5.617 #2 | 0.715 #2 | 68.75 #2 | 0.62 #1 |
 
 Each value is the one its own table ranks, with the place it took there: #1 is the best, and runs within each other's noise share a place, so the places run 1, 1, 2. A run that isn't ranked (marked in its name) shows its value without a place. No stack wins every column: the table shows what each one gives up for what it gets.
 
@@ -123,17 +123,19 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 
 †Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.
 
-### Warmup: Time to Steady State (sorted by Total - lower is better)
+### Warmup: Time Lost Before Full Speed (sorted by Lost - lower is better)
 
-| # | Process | Total (s)* | Events** | Events (s) | Read Calls** | Read (s) | Write Calls** | Write (s) |
-|---|---------|------------|----------|------------|--------------|----------|---------------|-----------|
-| 1 | goReferenceService | 24.85 🥇 | 3500 | 12.35 | 6000! | 8.50 | 2000 | 4.00 |
-| 2 | rustReferenceService | 24.85 🥇 | 3500 | 12.35 | 6000! | 8.50 | 2000 | 4.00 |
-| 3 | java21ReferenceService (aborted) | 24.85 | 3500 | 12.35 | 6000! | 8.50 | 2000 | 4.00 |
+| # | Process | Lost (s)* | Events Lost (s) | Read Lost (s) | Write Lost (s) | Ran (s)** | Events*** | Read Calls*** | Write Calls*** |
+|---|---------|-----------|-----------------|---------------|----------------|-----------|-----------|---------------|----------------|
+| 1 | goReferenceService | 0.40 ±0.37 🥇 | 0.25 | 0.10 | 0.05 | 24.85 | 3500 | 6000! | 2000 |
+| 2 | rustReferenceService | 0.62 ±0.37 🥇 | 0.39 | 0.16 | 0.08 | 24.85 | 3500 | 6000! | 2000 |
+| 3 | java21ReferenceService (aborted) | 1.11 ±0.37 | 0.69 | 0.28 | 0.14 | 24.85 | 3500 | 6000! | 2000 |
 
-*Total (s): how long the warmup took until each part's rate was steady: events, then read API calls, then write API calls. A JIT runtime needs longer than a native one; this is the time it pays before it runs at full speed.
+*Lost (s): the seconds the warmup lost because the service wasn't yet at full speed, its events, read calls and write calls together: the time each part's batches took minus the time the same work takes at full speed (the median rate of its last 6 batches). A service at full speed from the first call loses about 0 s, however fast it is; a JIT runtime loses the time it pays before it runs at full speed, which a short burst of work pays too. ± is the 95 % margin from how much the last batches vary; runs within each other's margin share a medal. N/A for reports written before it was recorded, or when a part ran too few batches to tell.
 
-**A count marked ! wasn't steady yet: that part of the warmup reached its limit first, so its time is a lower bound.
+**Ran (s): how long the warmup ran, not ranked: every service runs at least 12 batches of each part before its rate can be called steady, so this is mostly that fixed work divided by the service's speed.
+
+***A count marked ! wasn't steady yet: that part reached its limit first, so full speed wasn't reached and its time lost is a lower bound.
 
 ## Resource Usage Comparison
 
@@ -177,5 +179,5 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 - **Lowest CPU per Event:** goReferenceService - 4.494 ms
 - **Lowest CPU per API Call:** goReferenceService - 0.457 ms
 - **Lowest Peak Memory Usage:** goReferenceService - 55.00 MiB
-- **Shortest Warmup:** goReferenceService - 24.85 s (tied with rustReferenceService: within noise)
+- **Least Time Lost to Warmup:** goReferenceService - 0.40 s (tied with rustReferenceService: within noise)
 

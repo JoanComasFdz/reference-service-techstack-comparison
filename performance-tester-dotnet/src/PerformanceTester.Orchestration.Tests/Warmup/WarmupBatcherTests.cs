@@ -8,6 +8,9 @@ public sealed class WarmupBatcherTests
 {
     private static readonly TimeSpan OneSecond = TimeSpan.FromSeconds(1);
 
+    // The batches compared separately: a list compares by reference in a record's equality.
+    private static readonly IReadOnlyList<WarmupBatch> NoBatches = [];
+
     /// <summary>Runs <paramref name="plan"/> to the end, each batch taking <paramref name="took"/> of its size.</summary>
     private static BatchStep RunToEnd(WarmupPlan plan, Func<int, Result<TimeSpan, string>> took)
     {
@@ -25,10 +28,14 @@ public sealed class WarmupBatcherTests
 
     private static BatchStep Stopped(int count, bool steady, TimeSpan took)
     {
-        var amount = new WarmupAmount(count, steady, took);
+        var amount = new WarmupAmount(count, steady, took, NoBatches);
         var outcome = new Result<WarmupAmount, string>.Success(amount);
         return new BatchStep.Stopped(outcome);
     }
+
+    // The step with its batches left out, to compare with Stopped.
+    private static BatchStep WithoutBatches(BatchStep step) =>
+        step.Match<BatchStep>(run => run, stopped => new BatchStep.Stopped(stopped.Outcome.Select(amount => amount with { Batches = NoBatches })));
 
     [Fact]
     public void Start_WhenTheLimitIsZero_ShouldStopAtOnce()
@@ -37,7 +44,8 @@ public sealed class WarmupBatcherTests
         var expected = Stopped(0, steady: false, TimeSpan.Zero);
 
         var step = WarmupBatcher.Start(plan);
-        Assert.Equal(expected, step);
+        var stopped = WithoutBatches(step);
+        Assert.Equal(expected, stopped);
     }
 
     [Fact]
@@ -47,7 +55,8 @@ public sealed class WarmupBatcherTests
         var expected = Stopped(6000, steady: true, TimeSpan.FromSeconds(12));
 
         var step = RunToEnd(plan, Steady);
-        Assert.Equal(expected, step);
+        var stopped = WithoutBatches(step);
+        Assert.Equal(expected, stopped);
     }
 
     [Fact]
@@ -57,7 +66,8 @@ public sealed class WarmupBatcherTests
         var expected = Stopped(10000, steady: true, TimeSpan.FromSeconds(20));
 
         var step = RunToEnd(plan, Steady);
-        Assert.Equal(expected, step);
+        var stopped = WithoutBatches(step);
+        Assert.Equal(expected, stopped);
     }
 
     [Fact]
@@ -65,11 +75,11 @@ public sealed class WarmupBatcherTests
     {
         var plan = new WarmupPlan(10000, 500, WarmupMode.UntilSteady);
         var batches = 0;
-        var expected = new WarmupAmount(10000, false, TimeSpan.Zero);
+        var expected = new WarmupAmount(10000, false, TimeSpan.Zero, NoBatches);
 
         var step = RunToEnd(plan, size => Faster(ref batches));
         var amount = Amount(step);
-        Assert.Equal(expected, amount with { Duration = TimeSpan.Zero });
+        Assert.Equal(expected, amount with { Duration = TimeSpan.Zero, Batches = NoBatches });
     }
 
     [Fact]
@@ -81,8 +91,21 @@ public sealed class WarmupBatcherTests
         IReadOnlyList<int> expectedSizes = [500, 500, 200];
 
         var step = RunToEnd(plan, size => Recorded(sizes, size));
-        Assert.Equal(expected, step);
+        var stopped = WithoutBatches(step);
+        Assert.Equal(expected, stopped);
         Assert.Equal(expectedSizes, sizes);
+    }
+
+    [Fact]
+    public void Decide_ShouldKeepEachBatchOldestFirst()
+    {
+        var plan = new WarmupPlan(1200, 500, WarmupMode.UntilSteady);
+        var sizes = new List<int>();
+        IReadOnlyList<WarmupBatch> expected = [new(500, OneSecond), new(500, OneSecond), new(200, OneSecond)];
+
+        var step = RunToEnd(plan, size => Recorded(sizes, size));
+        var amount = Amount(step);
+        Assert.Equal(expected, amount.Batches);
     }
 
     [Fact]
