@@ -22,6 +22,13 @@ namespace PerformanceTester.Cli;
 /// </remarks>
 public static class Program
 {
+    /// <summary>
+    /// How long a command may take to finish after Ctrl+C (or SIGTERM) before the process ends anyway. Long enough for
+    /// a test run's Teardown (disconnecting RabbitMQ) and its "cancelled" lines; System.CommandLine's default of 2 s
+    /// cut them off.
+    /// </summary>
+    private static readonly TimeSpan CancellationGrace = TimeSpan.FromSeconds(30);
+
     public static async Task<int> Main(string[] args)
     {
         // English on every machine: System.CommandLine would otherwise translate its own help headings and messages
@@ -63,7 +70,8 @@ public static class Program
         rootCommand.Subcommands.Add(test);
         rootCommand.Subcommands.Add(compare);
         var parsed = rootCommand.Parse(args);
-        return parsed.InvokeAsync();
+        var invocation = new InvocationConfiguration { ProcessTerminationTimeout = CancellationGrace };
+        return parsed.InvokeAsync(invocation);
     }
 
     /// <summary>

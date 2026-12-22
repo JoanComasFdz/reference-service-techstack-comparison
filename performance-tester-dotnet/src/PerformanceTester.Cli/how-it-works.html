@@ -328,7 +328,7 @@
     <tr><td><code>TestOutcome.Measured</code></td><td>the results table, <code>[OK] Reports saved to: …</code></td><td>0</td></tr>
     <tr><td><code>TestOutcome.Measured</code>, an API test aborted</td><td>the results table, <code>[WARN] API load test aborted after 3 consecutive failed requests</code> (or <code>Write API</code>), <code>[OK] Reports saved to: …</code>; the reports record the abort and its API numbers are partial</td><td>4</td></tr>
     <tr><td><code>TestOutcome.Failed</code></td><td><code>[ERROR] Setup failed: No process found listening on port 8094</code> (the phase, and why)</td><td>3</td></tr>
-    <tr><td><code>TestOutcome.Cancelled</code></td><td><code>[WARN] Test cancelled by user</code> (Ctrl+C)</td><td>130</td></tr>
+    <tr><td><code>TestOutcome.Cancelled</code></td><td><code>[WARN] Test cancelled by user</code> (Ctrl+C or SIGTERM; Teardown and these lines get up to 30 s, <code>Program.CancellationGrace</code>)</td><td>130</td></tr>
     <tr><td>an option or the configuration rejected</td><td><code>[ERROR] Port must be between 1 and 65535 (got: 70000)</code>; nothing ran</td><td>1</td></tr>
     <tr><td><code>CompareOutcome.Saved</code></td><td><code>Loaded 3 test report(s)</code>, <code>[OK] Comparison report saved to: …</code></td><td>0</td></tr>
     <tr><td><code>CompareOutcome.Unwritable</code> / <code>Unreadable</code></td><td><code>[ERROR] Error writing the comparison: …</code> / <code>[ERROR] Error reading the reports: …</code></td><td>1</td></tr>

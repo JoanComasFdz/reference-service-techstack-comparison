@@ -514,8 +514,8 @@
   value opens the first place. Each next value shares its place when the gap to the place's <em>first</em> value is
   within the noise of both, √(m₁² + m₂²), and opens the next place otherwise. So a 1&nbsp;% gap between two runs
   that are each ±2.5&nbsp;% wins no medal over the other. Single values (peaks, minimums, response times, memory,
-  warmup) have no margin: they share a place only when they are equal (within 0.001). The margin covers the noise inside
-  a run, not what changes from one run to the next. A run whose API test was aborted is marked “(aborted)”, and one whose read or write API
+  warmup) have no margin: they share a place only when they are equal (within 0.1&nbsp;% of the larger). The margin
+  covers the noise inside a run, not what changes from one run to the next. A run whose API test was aborted is marked “(aborted)”, and one whose read or write API
   test failed more than 0.1&nbsp;% of its requests “(errors)”, one whose service didn't store one row per event or per
   successful write “(not stored)” (<code>StoredWork</code>), and one measured with other settings, on another machine or
   by another build of the tester than the largest group of runs “(other settings)” (<code>Comparability</code>): none

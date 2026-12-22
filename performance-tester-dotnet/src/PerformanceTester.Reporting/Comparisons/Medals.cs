@@ -5,12 +5,13 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// next value, best first, shares that place when its gap to the place's first value is within the 95 % margin of that
 /// difference (the two margins combined: √(m₁² + m₂²)), and opens the next place when it isn't. So a gap smaller than
 /// the noise of the two runs wins no medal over the other, and values without a margin share a place only when they
-/// are the same.
+/// are the same, to within 0.1 % of the larger: a relative tolerance, so tiny values (CPU ms per call, sub-millisecond
+/// latencies) that differ by more than that never share one.
 /// </summary>
 internal static class Medals
 {
-    /// <summary>Values this close (beyond their noise) still share a place.</summary>
-    private const double Tolerance = 0.001;
+    /// <summary>Values this close (beyond their noise), as a fraction of the larger one, still share a place.</summary>
+    private const double RelativeTolerance = 0.001;
 
     private static readonly IReadOnlyList<string> Symbols = ["🥇", "🥈", "🥉"];
 
@@ -67,7 +68,10 @@ internal static class Medals
     {
         var gap = Math.Abs(first.Value - second.Value);
         var noise = Math.Sqrt((first.Margin * first.Margin) + (second.Margin * second.Margin));
-        return gap <= noise + Tolerance;
+        var firstSize = Math.Abs(first.Value);
+        var secondSize = Math.Abs(second.Value);
+        var tolerance = RelativeTolerance * Math.Max(firstSize, secondSize);
+        return gap <= noise + tolerance;
     }
 
     private static bool IsKnown(Estimate estimate) => !double.IsNaN(estimate.Value);

@@ -82,6 +82,23 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
+    public async Task DockerMonitor_WhenANameIsOnlyPartOfARunningContainersName_ShouldNotMeasureThatContainer()
+    {
+        // Docker's name filter matches "performance-tester-postgr" inside "performance-tester-postgres".
+        var progress = new ProgressRecorder<DockerMonitorProgress>();
+        var partialRabbitMq = RabbitMqContainerName.Parse("performance-tester-rabbit").OrThrow();
+        var partialPostgres = PostgresContainerName.Parse("performance-tester-postgr").OrThrow();
+        System.UseMonitorFor(partialRabbitMq, partialPostgres);
+
+        await System.StartMonitoringAsync(progress.Report);
+        await System.StopMonitoringAsync();
+
+        Asserting.That(System).HasFailedToStartFor(partialRabbitMq);
+        Asserting.That(System).HasNotCollectedMetricsFor(partialRabbitMq);
+        Asserting.That(System).HasNotCollectedMetricsFor(partialPostgres);
+    }
+
+    [Fact]
     public async Task DockerMonitor_ShouldCalculateCpuPercent_WithinReasonableBounds()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();

@@ -1,4 +1,5 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.Functional;
 using PerformanceTester.IntegrationTesting.Fakes;
 
 namespace PerformanceTester.ApiLoadTesting.IntegrationTests.Infrastructure;
@@ -14,19 +15,35 @@ public static class ApiWarmupAssertions
     /// </summary>
     public static async Task CallsWithoutFailures(this AssertingThat<ApiWarmup> assertingThat, LoadRequest request, int count, FakeReferenceService server)
     {
-        var failed = await assertingThat.InstanceToAssert.CallAsync(request, count, CancellationToken.None);
-        Assert.Equal(0, failed);
+        var called = await assertingThat.InstanceToAssert.CallAsync(request, count, CancellationToken.None);
+        var failed = Assert.IsType<Result<int, string>.Success>(called);
+        Assert.Equal(0, failed.Value);
         Assert.Equal(count, server.RequestsReceived);
     }
 
     /// <summary>
     /// Asserts that <paramref name="count"/> calls of <paramref name="request"/> are all counted as failed, without
-    /// throwing.
+    /// failing the batch or throwing.
     /// </summary>
     public static async Task CountsEveryCallAsFailed(this AssertingThat<ApiWarmup> assertingThat, LoadRequest request, int count)
     {
-        var failed = await assertingThat.InstanceToAssert.CallAsync(request, count, CancellationToken.None);
-        Assert.Equal(count, failed);
+        var called = await assertingThat.InstanceToAssert.CallAsync(request, count, CancellationToken.None);
+        var failed = Assert.IsType<Result<int, string>.Success>(called);
+        Assert.Equal(count, failed.Value);
+    }
+
+    /// <summary>
+    /// Asserts that a batch of <paramref name="count"/> calls of <paramref name="request"/> fails once
+    /// <see cref="ApiWarmup.MaxUnansweredInARow"/> calls in a row got no answer, without sending the rest, and returns
+    /// the failure's reason.
+    /// </summary>
+    public static async Task<string> FailsAfterTooManyUnansweredCalls(this AssertingThat<ApiWarmup> assertingThat, LoadRequest request, int count)
+    {
+        var called = await assertingThat.InstanceToAssert.CallAsync(request, count, CancellationToken.None);
+        var failure = Assert.IsType<Result<int, string>.Failure>(called);
+        Assert.Contains($"{ApiWarmup.MaxUnansweredInARow} ", failure.Error, StringComparison.Ordinal);
+        Assert.Contains("no answer", failure.Error, StringComparison.Ordinal);
+        return failure.Error;
     }
 
     /// <summary>Asserts that calling with a cancelled token throws instead of counting the calls as failed.</summary>

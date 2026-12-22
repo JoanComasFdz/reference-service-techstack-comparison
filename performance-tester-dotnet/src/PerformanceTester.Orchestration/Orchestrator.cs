@@ -389,20 +389,22 @@ public sealed class Orchestrator
         return warmedUp.Select(_ => Unit.Value);
     }
 
-    /// <summary>Calls the read API <paramref name="size"/> times. A failed call doesn't fail the warmup.</summary>
+    /// <summary>Calls the read API <paramref name="size"/> times. A failed call doesn't fail the warmup; a
+    /// service that stops answering does (<see cref="ApiWarmup.MaxUnansweredInARow"/>).</summary>
     private async Task<Result<Unit, string>> CallApiAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
     {
         var request = new LoadRequest.Read(config.ApiUrl);
-        await _apiWarmup.CallAsync(request, size, cancellationToken);
-        return new Result<Unit, string>.Success(Unit.Value);
+        var called = await _apiWarmup.CallAsync(request, size, cancellationToken);
+        return called.Select(_ => Unit.Value).MapError(error => $"Warmup: {error}");
     }
 
-    /// <summary>Posts <paramref name="size"/> events to the write API. A failed call doesn't fail the warmup.</summary>
+    /// <summary>Posts <paramref name="size"/> events to the write API. A failed call doesn't fail the warmup; a
+    /// service that stops answering does (<see cref="ApiWarmup.MaxUnansweredInARow"/>).</summary>
     private async Task<Result<Unit, string>> CallWriteApiAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
     {
         var request = new LoadRequest.Write(config.WriteApiUrl);
-        await _apiWarmup.CallAsync(request, size, cancellationToken);
-        return new Result<Unit, string>.Success(Unit.Value);
+        var called = await _apiWarmup.CallAsync(request, size, cancellationToken);
+        return called.Select(_ => Unit.Value).MapError(error => $"Warmup: {error}");
     }
 
     // ---- Event test ----

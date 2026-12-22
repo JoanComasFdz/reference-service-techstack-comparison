@@ -267,7 +267,7 @@
 <div class="panel">
 <table>
   <tr><th>State</th><th>Effect (gather)</th><th>Observation union</th></tr>
-  <tr><td><code>Starting</code></td><td>Resolve the container name to an ID.</td><td><code>Resolution</code>: Resolved, NotFound, Cancelled</td></tr>
+  <tr><td><code>Starting</code></td><td>Resolve the container name to an ID: the container with exactly that name, not one whose name only contains it.</td><td><code>Resolution</code>: Resolved, NotFound, Cancelled</td></tr>
   <tr><td><code>Connecting</code></td><td>Open the stats stream and read its first valid push.</td><td><code>StreamRead</code>: Received, Dropped, Cancelled</td></tr>
   <tr><td><code>Streaming</code></td><td>Read the next push from the open stream.</td><td><code>StreamRead</code>: Received, Dropped, Cancelled</td></tr>
   <tr><td><code>Reconnecting</code></td><td>Wait the backoff, then resolve the container again by name.</td><td><code>Resolution</code>: Resolved, NotFound, Cancelled</td></tr>

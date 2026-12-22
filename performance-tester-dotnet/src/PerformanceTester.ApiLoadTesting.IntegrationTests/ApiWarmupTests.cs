@@ -53,6 +53,29 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     }
 
     [Fact]
+    public async Task CallAsync_WhenNothingListensForTooManyCallsInARow_ShouldFailTheBatch()
+    {
+        var url = Url("http://localhost:9014/");
+        var request = new LoadRequest.Read(url);
+        var count = ApiWarmup.MaxUnansweredInARow + 5;
+        await Asserting.That(System.ApiLoadTesting.Warmup).FailsAfterTooManyUnansweredCalls(request, count);
+    }
+
+    [Fact]
+    public async Task CallAsync_WhenTheServerHangs_ShouldTimeOutEachCallAndFailTheBatch()
+    {
+        // Each call gives up after ApiWarmup.CallTimeout (2 s), so the batch fails after about 20 s, not count × 100 s.
+        await using var server = new FakeReferenceService();
+        server.HangsOnReads();
+        await server.IsRunningAsync();
+        var url = Url(server.BaseUrl);
+        var request = new LoadRequest.Read(url);
+        var count = ApiWarmup.MaxUnansweredInARow + 5;
+        await Asserting.That(System.ApiLoadTesting.Warmup).FailsAfterTooManyUnansweredCalls(request, count);
+        Assert.Equal(ApiWarmup.MaxUnansweredInARow, server.RequestsReceived);
+    }
+
+    [Fact]
     public async Task CallAsync_WhenCancelled_ShouldThrow()
     {
         await using var server = new FakeReferenceService();
