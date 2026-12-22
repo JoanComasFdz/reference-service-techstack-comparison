@@ -53,6 +53,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
     private int _eventsToAnswer = int.MaxValue;
     private int _eventsToLive = int.MaxValue;
     private TimeSpan _answerDelay = TimeSpan.Zero;
+    private TimeSpan _readDelay = TimeSpan.Zero;
     private bool _failsEveryRead;
     private int _failsEveryNthRead;
     private bool _hangsOnReads;
@@ -137,6 +138,13 @@ public sealed class FakeReferenceService : IAsyncDisposable
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(delay, TimeSpan.Zero);
         _answerDelay = delay;
+    }
+
+    /// <summary>It waits <paramref name="delay"/> before it answers each read; reads wait side by side, so N clients get N times the reads.</summary>
+    public void TakesToAnswerReads(TimeSpan delay)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(delay, TimeSpan.Zero);
+        _readDelay = delay;
     }
 
     /// <summary>On its <paramref name="count"/>th event it dies: it stops consuming and listening, as a crashed process.</summary>
@@ -315,6 +323,11 @@ public sealed class FakeReferenceService : IAsyncDisposable
         if (_hangsOnReads)
         {
             return await HangAsync(requestAborted);
+        }
+
+        if (_readDelay > TimeSpan.Zero)
+        {
+            await Task.Delay(_readDelay, requestAborted);
         }
 
         var read = Interlocked.Increment(ref _readsReceived);

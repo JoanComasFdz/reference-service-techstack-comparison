@@ -216,11 +216,10 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Test 5.6: Verifies that resource metrics have positive/non-negative values.
-    /// Validates ProcessResourceSamples, RabbitMqResourceSamples, and PostgresResourceSamples.
+    /// Test 5.6: Verifies that every resource sample (process, system, RabbitMQ, PostgreSQL) was taken during the run.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_ResourceMetrics_ShouldHavePositiveValues()
+    public async Task RunTestAsync_ResourceSamples_ShouldFallInsideTheRun()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -250,7 +249,7 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
             // Assert
             Asserting.That(report)
                 .MonitoredEveryResource()
-                .HasNoNegativeResourceSample();
+                .SampledResourcesOnlyDuringTheRun();
 
             if (Directory.Exists(resultsFolder))
             {

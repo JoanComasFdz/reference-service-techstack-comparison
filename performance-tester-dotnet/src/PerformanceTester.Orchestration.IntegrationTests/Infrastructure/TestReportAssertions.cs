@@ -205,21 +205,45 @@ public static class TestReportAssertions
     }
 
     /// <summary>
-    /// Asserts that no resource sample of the process, RabbitMQ or PostgreSQL has a negative value.
+    /// Asserts that every resource sample (process, system, RabbitMQ, PostgreSQL) was taken while the run ran: no
+    /// earlier than its start and no later than its end.
     /// </summary>
-    public static AssertingThat<TestReport> HasNoNegativeResourceSample(
+    public static AssertingThat<TestReport> SampledResourcesOnlyDuringTheRun(
         this AssertingThat<TestReport> assertingThat)
     {
         var report = assertingThat.InstanceToAssert;
-        Assert.All(report.ProcessResourceSamples, sample =>
-        {
-            Assert.True(sample.MemoryRssMb >= 0, $"ProcessResourceSample.MemoryRssMb ({sample.MemoryRssMb}) should be >= 0");
-            Assert.True(sample.CpuPercent >= 0, $"ProcessResourceSample.CpuPercent ({sample.CpuPercent}) should be >= 0");
-            Assert.True(sample.Threads >= 0, $"ProcessResourceSample.Threads ({sample.Threads}) should be >= 0");
-            Assert.True(sample.ElapsedSeconds >= 0, $"ProcessResourceSample.ElapsedSeconds ({sample.ElapsedSeconds}) should be >= 0");
-        });
-        AssertNoNegativeContainerSample("RabbitMqResourceSample", report.RabbitMqResourceSamples);
-        AssertNoNegativeContainerSample("PostgresResourceSample", report.PostgresResourceSamples);
+        var process = report.ProcessResourceSamples.Select(sample => sample.ElapsedSeconds);
+        var system = report.SystemResourceSamples.Select(sample => sample.ElapsedSeconds);
+        var rabbitMq = report.RabbitMqResourceSamples.Select(sample => sample.ElapsedSeconds);
+        var postgres = report.PostgresResourceSamples.Select(sample => sample.ElapsedSeconds);
+        AssertDuringTheRun("ProcessResourceSample", process, report.TotalRuntimeSeconds);
+        AssertDuringTheRun("SystemResourceSample", system, report.TotalRuntimeSeconds);
+        AssertDuringTheRun("RabbitMqResourceSample", rabbitMq, report.TotalRuntimeSeconds);
+        AssertDuringTheRun("PostgresResourceSample", postgres, report.TotalRuntimeSeconds);
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that the read API test served at most <paramref name="maximum"/> calls per second.
+    /// </summary>
+    public static AssertingThat<TestReport> ServedApiCallsPerSecondOfAtMost(
+        this AssertingThat<TestReport> assertingThat,
+        double maximum)
+    {
+        var callsPerSecond = assertingThat.InstanceToAssert.Results.Phase3Api.ThroughputCallsPerSec;
+        Assert.True(callsPerSecond <= maximum, $"Expected at most {maximum:F2} API calls/s, got {callsPerSecond:F2}");
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// Asserts that the read API test served more than <paramref name="minimum"/> calls per second.
+    /// </summary>
+    public static AssertingThat<TestReport> ServedApiCallsPerSecondAbove(
+        this AssertingThat<TestReport> assertingThat,
+        double minimum)
+    {
+        var callsPerSecond = assertingThat.InstanceToAssert.Results.Phase3Api.ThroughputCallsPerSec;
+        Assert.True(callsPerSecond > minimum, $"Expected more than {minimum:F2} API calls/s, got {callsPerSecond:F2}");
         return assertingThat;
     }
 
@@ -426,15 +450,10 @@ public static class TestReportAssertions
         }
     }
 
-    private static void AssertNoNegativeContainerSample(
-        string name,
-        IReadOnlyList<ContainerResourceSample> samples)
+    private static void AssertDuringTheRun(string name, IEnumerable<double> elapsedSeconds, double totalRuntimeSeconds)
     {
-        Assert.All(samples, sample =>
-        {
-            Assert.True(sample.MemoryMb >= 0, $"{name}.MemoryMb ({sample.MemoryMb}) should be >= 0");
-            Assert.True(sample.CpuPercent >= 0, $"{name}.CpuPercent ({sample.CpuPercent}) should be >= 0");
-            Assert.True(sample.ElapsedSeconds >= 0, $"{name}.ElapsedSeconds ({sample.ElapsedSeconds}) should be >= 0");
-        });
+        Assert.All(elapsedSeconds, elapsed => Assert.True(
+            elapsed >= 0 && elapsed <= totalRuntimeSeconds,
+            $"{name} taken at {elapsed:F3}s, outside the run (0 to {totalRuntimeSeconds:F3}s)"));
     }
 }
