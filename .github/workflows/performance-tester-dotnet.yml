@@ -5,7 +5,8 @@
 # Only what a change can affect is built: .github/scripts/select-dotnet-projects.py reads the changed files and
 #   - skips everything when nothing under the tester changed (folders this workflow doesn't build),
 #   - runs only Architecture.Tests when only the tester's documents changed (every source file they name must exist),
-#   - builds and tests only the changed projects and the projects that depend on them,
+#   - builds and tests only the changed projects and the projects that depend on them (a file inside a project's
+#     folder is the project's, a document too when the project file names it, such as a golden report),
 #   - builds everything when a shared input changed (this workflow, global.json, .editorconfig, the solution).
 # The job itself always runs, so the required build-and-test check always reports.
 name: performance-tester-dotnet
@@ -16,7 +17,7 @@ on:
     paths:
       - performance-tester-dotnet/**
       - .github/workflows/performance-tester-dotnet.yml
-      - .github/scripts/select-dotnet-projects.py
+      - .github/scripts/**
   # Every pull request, unfiltered and into any branch (stacked PRs too): main requires this check, and a
   # path-filtered workflow that doesn't run leaves a required check pending forever.
   pull_request:
@@ -47,6 +48,10 @@ jobs:
         with:
           fetch-depth: 0 # the selection step diffs against the pull request's base or the previous push
 
+      - name: Test the selection script
+        working-directory: ${{ github.workspace }}
+        run: python3 -I -m unittest discover -s .github/scripts -p '*_test.py' -v
+
       - name: Select what to build
         id: select
         working-directory: ${{ github.workspace }}
@@ -58,9 +63,8 @@ jobs:
           # Build everything for manual runs, for a branch's first push, and when the base can't be found
           # (for example after a force-push): never skip work because the diff is unknown.
           if [ "$EVENT_NAME" != "workflow_dispatch" ] && [ -n "$BASE_SHA" ] \
-            && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ] \
-            && changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA"); then
-            echo "$changed" | python3 -I .github/scripts/select-dotnet-projects.py
+            && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            python3 -I .github/scripts/select-dotnet-projects.py --diff "$BASE_SHA" "$HEAD_SHA"
           else
             python3 -I .github/scripts/select-dotnet-projects.py --all
           fi

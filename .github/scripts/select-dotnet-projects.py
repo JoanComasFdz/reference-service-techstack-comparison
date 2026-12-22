@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decides what the performance-tester-dotnet workflow builds and tests, from the files a change touches.
 
-Reads changed paths (relative to the repository root, one per line) on stdin and prints:
+Reads changed paths (relative to the repository root, one per line) on stdin, or asks git for them with --diff, and prints:
 
     mode=skip      nothing the .NET build or the tester's documents read changed (folders this workflow doesn't build)
     mode=full      a shared input changed (workflow, global.json, .editorconfig, the solution, the analyzers) or a file it can't place
@@ -13,13 +13,20 @@ When GITHUB_OUTPUT is set, writes `mode`, `solution` and `e2e` (whether Performa
 workflow runs its scenarios in a step of their own) there, and a summary to GITHUB_STEP_SUMMARY.
 Exit code is 0 in all three modes; any doubt resolves to `full`.
 
-Usage: git diff --name-only BASE...HEAD | select-dotnet-projects.py
+A file inside a project's folder belongs to that project. A document there (a README, how-it-works.html) is only
+documentation when no item in the project file names it: a golden `.md` copied to the test output is test input.
+
+Usage: select-dotnet-projects.py --diff BASE HEAD  (git diff --no-renames BASE...HEAD; can't diff: builds everything)
+       git diff --name-only --no-renames BASE...HEAD | select-dotnet-projects.py
        select-dotnet-projects.py --all      (build everything: manual runs, or no base to compare with)
+
+Tests: python3 -I -m unittest discover -s .github/scripts -p '*_test.py'
 """
 
 import json
 import os
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
 from pathlib import PurePosixPath
@@ -63,6 +70,25 @@ def is_documentation(path: str) -> bool:
     return pure.suffix.lower() in DOC_SUFFIXES or pure.name in DOC_FILE_NAMES or "docs" in pure.parts[:-1]
 
 
+# Items that name packages, assemblies or properties, not files in the project's folder.
+NOT_FILE_ITEMS = {"ProjectReference", "PackageReference", "InternalsVisibleTo", "Using", "CompilerVisibleProperty"}
+
+
+def changed_files(base: str, head: str, repository: str = REPO_ROOT) -> list[str] | None:
+    """Paths `head` changed since it left `base`, or None when git can't tell.
+
+    --no-renames lists a moved file at both paths: with renames, `git mv a/f.cs b/f.cs` lists only b/f.cs, and the
+    projects that depended on a/ would be skipped.
+    """
+    result = subprocess.run(
+        ["git", "diff", "--name-only", "--no-renames", f"{base}...{head}"],
+        cwd=repository, capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        return None
+    return sorted({line.strip() for line in result.stdout.splitlines() if line.strip()})
+
+
 def solution_projects() -> list[str]:
     """Project paths listed in the solution, relative to the repository root, with forward slashes."""
     with open(os.path.join(REPO_ROOT, SOLUTION), encoding="utf-8-sig") as solution:
@@ -84,6 +110,34 @@ def project_references(project: str) -> list[str]:
         for element in tree.iter()
         if element.tag.endswith("ProjectReference") and "Include" in element.attrib
     ]
+
+
+def item_patterns(project: str) -> list[re.Pattern[str]]:
+    """The files the project's items name (Content, None, EmbeddedResource, AdditionalFiles...), as patterns over
+    repository-relative paths. Values with MSBuild properties or items in them are left out."""
+    tree = ElementTree.parse(os.path.join(REPO_ROOT, project))
+    folder = os.path.dirname(project)
+    patterns = []
+    for element in tree.iter():
+        if element.tag.rsplit("}", 1)[-1] in NOT_FILE_ITEMS:
+            continue
+        for attribute in ("Include", "Update"):
+            for value in element.attrib.get(attribute, "").split(";"):
+                value = value.strip().replace("\\", "/")
+                if value and "$(" not in value and "@(" not in value and "%(" not in value:
+                    patterns.append(glob_pattern(normalize(os.path.join(folder, value))))
+    return patterns
+
+
+def glob_pattern(glob: str) -> re.Pattern[str]:
+    """An MSBuild glob (`**` any folders, `*` and `?` within one) as a regular expression."""
+    parts = re.split(r"(\*\*/|\*\*|\*|\?)", glob)
+    wildcards = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
+    return re.compile("".join(wildcards.get(part, re.escape(part)) for part in parts) + r"\Z")
+
+
+def named_by_items(path: str, project: str) -> bool:
+    return any(pattern.match(path) for pattern in item_patterns(project))
 
 
 def dependency_graph(roots: list[str]) -> dict[str, list[str]]:
@@ -132,13 +186,13 @@ def decide(changed_paths: list[str]) -> tuple[str, list[str], list[str]]:
     for path in changed_paths:
         if path in SHARED_INPUTS or path.startswith(SHARED_PROJECT_FOLDERS):
             return "full", in_solution, [f"shared input changed: {path}"]
-        if is_documentation(path):
-            if path.startswith(f"{TESTER}/"):
-                tester_documents.append(path)
-            continue
         if path in IGNORED_UNDER_TESTER or path.startswith(IGNORED_TESTER_FOLDERS):
             continue
         project = owning_project(path, every_project)
+        if is_documentation(path) and (project is None or not named_by_items(path, project)):
+            if path.startswith(f"{TESTER}/"):
+                tester_documents.append(path)
+            continue
         if project is not None:
             changed_projects.add(project)
             continue
@@ -170,10 +224,18 @@ def write_filter(projects: list[str]) -> None:
 
 
 def main() -> None:
-    if "--all" in sys.argv[1:]:
-        mode, projects, reasons = "full", solution_projects(), ["asked to build everything"]
+    arguments = sys.argv[1:]
+    if arguments[:1] == ["--diff"] and len(arguments) == 3:
+        changed_paths = changed_files(arguments[1], arguments[2])
+    elif "--all" in arguments:
+        changed_paths = None
     else:
         changed_paths = sorted({line.strip() for line in sys.stdin if line.strip()})
+
+    if changed_paths is None:
+        reason = "asked to build everything" if "--all" in arguments else "git couldn't diff the change"
+        mode, projects, reasons = "full", solution_projects(), [reason]
+    else:
         mode, projects, reasons = decide(changed_paths)
 
     solution = ""
