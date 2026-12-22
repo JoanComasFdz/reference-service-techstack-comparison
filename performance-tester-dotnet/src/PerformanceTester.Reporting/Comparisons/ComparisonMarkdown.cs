@@ -168,7 +168,7 @@ internal static class ComparisonMarkdown
         var gaps = incomplete.SelectMany(run => Named(run, run.MonitoringGaps));
         return
         [
-            $"**⚠️ Runs with incomplete monitoring:** a monitor stopped early or took no sample for more than {maxGap} s of the measured window, so their resource averages and peaks cover only part of the run. They are shown, but get no medal and no highlight.",
+            $"**⚠️ Runs with incomplete monitoring:** the service's or the machine's monitor stopped early or took no sample for more than {maxGap} s of the measured window, so their resource averages and peaks cover only part of the run. They are shown, but get no medal and no highlight.",
             string.Empty,
             .. gaps,
             string.Empty,

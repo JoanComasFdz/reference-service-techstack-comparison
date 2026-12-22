@@ -45,4 +45,20 @@ public sealed class MonitorGapsTests
         var incomplete = MonitorGaps.Incomplete(report);
         Assert.Equal(expected, incomplete);
     }
+
+    [Fact]
+    public void Incomplete_WhenOnlyAContainerMonitorStoppedOrLeftAGap_ShouldBeNone()
+    {
+        // None of the containers' figures is ranked, so their gaps leave the ranking right.
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var covered = Runs.WithServiceCoverage(go, samples: 60, largestGap: 0.5, stopReason: null);
+        var monitoring = covered.Monitoring!;
+        var gaveUp = monitoring.RabbitMq with { StopReason = "Docker monitoring gave up: 10 attempts failed", LargestGapSeconds = 20 };
+        var gap = monitoring.Postgres with { LargestGapSeconds = 12 };
+        var containers = monitoring with { RabbitMq = gaveUp, Postgres = gap };
+        var report = covered with { Monitoring = containers };
+
+        var incomplete = MonitorGaps.Incomplete(report);
+        Assert.Empty(incomplete);
+    }
 }

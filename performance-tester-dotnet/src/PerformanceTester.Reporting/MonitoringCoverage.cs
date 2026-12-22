@@ -3,7 +3,7 @@ namespace PerformanceTester.Reporting;
 /// <summary>
 /// How completely each monitor sampled the run's measured window (<see cref="MonitorCoverage"/>), computed when the test
 /// ends. A monitor that stops early or skips part of the window leaves averages that look complete but aren't, so the
-/// comparison flags such a run and ranks it nowhere.
+/// comparison flags a run whose service or system monitor did so, and ranks it nowhere.
 /// </summary>
 public sealed record MonitoringCoverage
 {

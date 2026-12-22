@@ -70,10 +70,10 @@ internal sealed record RunMetrics(
     /// <summary>Whether the service's stored rows don't match the events it answered or the writes it confirmed.</summary>
     public bool HasStorageMismatch => StorageMismatches.Count > 0;
 
-    /// <summary>What each monitor that didn't sample the whole measured window missed (<see cref="MonitorGaps"/>); empty when none.</summary>
+    /// <summary>What the service or system monitor missed of the measured window (<see cref="MonitorGaps"/>); empty when nothing.</summary>
     public IReadOnlyList<string> MonitoringGaps => MonitorGaps.Incomplete(Report);
 
-    /// <summary>Whether a monitor stopped early or left part of the measured window without a sample.</summary>
+    /// <summary>Whether the service or system monitor stopped early or left part of the measured window without a sample.</summary>
     public bool HasIncompleteMonitoring => MonitoringGaps.Count > 0;
 
     /// <summary>

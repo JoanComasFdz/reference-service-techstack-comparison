@@ -1,10 +1,12 @@
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
-/// Whether every monitor sampled the whole measured window (<see cref="MonitoringCoverage"/>). A monitor that stopped on
-/// its own (the process exited, the machine or a container couldn't be read) or left a stretch of more than
-/// <see cref="MaxGapSeconds"/> without a sample leaves averages and peaks that look complete but cover only part of the
-/// run. A report written before the coverage was recorded has nothing to check.
+/// Whether the monitors behind the ranked figures, the service's process and the machine, sampled the whole measured
+/// window (<see cref="MonitoringCoverage"/>). A monitor that stopped on its own (the process exited, the machine couldn't
+/// be read) or left a stretch of more than <see cref="MaxGapSeconds"/> without a sample leaves averages and peaks that
+/// look complete but cover only part of the run. The RabbitMQ and PostgreSQL monitors aren't checked: the comparison
+/// ranks none of their figures, so a gap there leaves the ranking right. A report written before the coverage was
+/// recorded has nothing to check.
 /// </summary>
 internal static class MonitorGaps
 {
@@ -15,7 +17,9 @@ internal static class MonitorGaps
     /// </summary>
     public const double MaxGapSeconds = 5;
 
-    /// <summary>What each incomplete monitor missed, one sentence each; nothing when every monitor covered the window.</summary>
+    /// <summary>
+    /// What the service or system monitor missed, one sentence each; nothing when both covered the window.
+    /// </summary>
     public static IReadOnlyList<string> Incomplete(TestReport report)
     {
         if (report.Monitoring is not { } monitoring)
@@ -27,8 +31,6 @@ internal static class MonitorGaps
         [
             Gap("service process", monitoring.Service),
             Gap("system", monitoring.System),
-            Gap("RabbitMQ container", monitoring.RabbitMq),
-            Gap("PostgreSQL container", monitoring.Postgres),
         ];
         return gaps.SelectMany(gap => gap).ToList();
     }

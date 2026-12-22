@@ -166,7 +166,7 @@ public sealed class ComparisonMarkdownTests
         var reports = Runs.ToCompare(go, rust);
 
         var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
-        var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Runs with incomplete monitoring:** a monitor stopped early or took no sample for more than 5 s", StringComparison.Ordinal));
+        var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Runs with incomplete monitoring:** the service's or the machine's monitor stopped early or took no sample for more than 5 s", StringComparison.Ordinal));
         Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
         Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
         Assert.Equal("- rust: service process monitoring stopped early (the process exited), after 12 samples; longest gap 29.5 s", lines[warning + 2]);
