@@ -424,7 +424,7 @@ public sealed class Orchestrator
         _logger.LogInformation("Starting event throughput test with {Count} events", config.EventCount);
         _eventConsumer.ClearSamples();
         _logger.LogInformation("Starting process monitoring for PID {ProcessId}...", processId.Value);
-        var processRecording = await _processMonitor.StartAsync(processId, _ => { }, cancellationToken)
+        var processRecording = await _processMonitor.StartAsync(processId, recordings.Stops.Report, cancellationToken)
             .MapError(error => $"Process monitoring failed: {error}");
         processRecording.Tap(recordings.Add);
         return await processRecording.BindAsync(_ => StartSystemMonitoringAsync(processId, recordings, config, reportProgress, cancellationToken));
@@ -441,7 +441,7 @@ public sealed class Orchestrator
             "Starting system-wide monitoring (CPU: {CpuCount} cores, WSL2: {IsWsl2})...",
             _systemMonitor.CpuCount,
             _systemMonitor.IsWsl2);
-        var systemRecording = await _systemMonitor.StartAsync(_ => { }, cancellationToken)
+        var systemRecording = await _systemMonitor.StartAsync(recordings.Stops.Report, cancellationToken)
             .MapError(error => $"System monitoring failed: {error}");
         systemRecording.Tap(recordings.Add);
         return await systemRecording.BindAsync(_ => StartDockerMonitoringAsync(processId, recordings, config, reportProgress, cancellationToken));
@@ -455,7 +455,7 @@ public sealed class Orchestrator
         CancellationToken cancellationToken)
     {
         _logger.LogInformation("Starting Docker container monitors...");
-        var dockerRecording = await _dockerMonitor.StartAsync(_ => { }, cancellationToken)
+        var dockerRecording = await _dockerMonitor.StartAsync(recordings.Stops.Report, cancellationToken)
             .MapError(error => $"Docker monitoring failed: {error}");
         dockerRecording.Tap(recordings.Add);
         return await dockerRecording.BindAsync(_ => MeasureEventsAsync(processId, config, reportProgress, cancellationToken));

@@ -17,6 +17,9 @@ internal sealed class MonitorRecordings : IAsyncDisposable
     private Option<Recording<IReadOnlyList<SystemMetrics>>> _system = new Option<Recording<IReadOnlyList<SystemMetrics>>>.None();
     private Option<Recording<IReadOnlyList<DockerMetrics>>> _docker = new Option<Recording<IReadOnlyList<DockerMetrics>>>.None();
 
+    /// <summary>Why a monitor stopped on its own: give its progress to <see cref="MonitorStops.Report(ProcessMonitorProgress)"/>.</summary>
+    public MonitorStops Stops { get; } = new();
+
     /// <summary>Keeps the process monitor's recording.</summary>
     public void Add(Recording<IReadOnlyList<ProcessMetrics>> process) =>
         _process = new Option<Recording<IReadOnlyList<ProcessMetrics>>>.Some(process);
@@ -29,13 +32,16 @@ internal sealed class MonitorRecordings : IAsyncDisposable
     public void Add(Recording<IReadOnlyList<DockerMetrics>> docker) =>
         _docker = new Option<Recording<IReadOnlyList<DockerMetrics>>>.Some(docker);
 
-    /// <summary>Stops every recording and returns what each recorded; one that never started recorded nothing.</summary>
+    /// <summary>
+    /// Stops every recording and returns what each recorded, and why any stopped on its own; one that never started
+    /// recorded nothing.
+    /// </summary>
     public async Task<MonitorSamples> StopAsync()
     {
         var process = await StopAsync(_process);
         var system = await StopAsync(_system);
         var docker = await StopAsync(_docker);
-        return new MonitorSamples(process, system, docker);
+        return new MonitorSamples(process, system, docker, Stops);
     }
 
     /// <summary>Stops every recording that still runs, without its samples.</summary>

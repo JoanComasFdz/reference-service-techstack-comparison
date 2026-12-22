@@ -265,6 +265,25 @@ public static class TestReportAssertions
     }
 
     /// <summary>
+    /// Asserts that every monitor sampled the whole measured window: each has samples in it, none stopped on its own, and
+    /// none left more than 5 s without a sample (what the comparison tolerates).
+    /// </summary>
+    public static AssertingThat<TestReport> MonitoredTheWholeWindow(this AssertingThat<TestReport> assertingThat)
+    {
+        var report = assertingThat.InstanceToAssert;
+        var monitoring = Assert.IsType<MonitoringCoverage>(report.Monitoring);
+        MonitorCoverage[] monitors = [monitoring.Service, monitoring.System, monitoring.RabbitMq, monitoring.Postgres];
+        foreach (var coverage in monitors)
+        {
+            Assert.True(coverage.Samples > 0, "Every monitor should have sampled the measured window");
+            Assert.Null(coverage.StopReason);
+            Assert.InRange(coverage.LargestGapSeconds, 0, 5);
+        }
+
+        return assertingThat;
+    }
+
+    /// <summary>
     /// Asserts that the report records that the service stored nothing: no row after the event test or the write test.
     /// </summary>
     public static AssertingThat<TestReport> RecordsThatNothingWasStored(this AssertingThat<TestReport> assertingThat)

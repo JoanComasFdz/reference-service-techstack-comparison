@@ -16,7 +16,8 @@ namespace PerformanceTester.Orchestration.Results;
 
 /// <summary>
 /// The report's content, from what the run measured and the samples the monitors collected, with the figures the
-/// comparison ranks computed once from them (<see cref="RunSummaries"/>). Times become seconds since the run started.
+/// comparison ranks computed once from them (<see cref="RunSummaries"/>), and how completely each monitor sampled the
+/// run (<see cref="Coverage"/>). Times become seconds since the run started.
 /// </summary>
 internal static class TestReportContent
 {
@@ -70,7 +71,8 @@ internal static class TestReportContent
             PostgresContainerInfo = ContainerInfoOf(config.PostgresContainerName, postgresMetrics),
         };
         var summary = RunSummaries.Of(measured);
-        return measured with { Summary = summary };
+        var monitoring = Coverage.Of(measured, run.Samples.Stops, config.RabbitMqContainerName.Value, config.PostgresContainerName.Value);
+        return measured with { Summary = summary, Monitoring = monitoring };
     }
 
     /// <summary>

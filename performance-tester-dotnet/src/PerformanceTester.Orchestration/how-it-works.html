@@ -454,7 +454,7 @@
   <tr><td><code>Progress/RunProgress.cs</code></td><td><span class="pill pure">pure</span></td><td>The slices' progress into the run's, throttled.</td></tr>
   <tr><td><code>Progress/EventProgressStep.cs</code></td><td><span class="pill data">data</span></td><td>The last report, and what to report now.</td></tr>
   <tr><td><code>Results/TestReportContent.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Build</code>: the report; <code>DurationText</code>, <code>Percentage</code>.</td></tr>
-  <tr><td><code>Summaries/RunSummaries.cs</code>, <code>Throughputs.cs</code>, <code>SampleStatistics.cs</code>, <code>MeanMargin.cs</code>, <code>Ramp.cs</code>, <code>MeasuredWindow.cs</code></td><td><span class="pill pure">pure</span></td><td>The report's summary, computed once: throughputs with their peaks, spread, margins and ramps; CPU per phase, per event and per call from the CPU times; CPU and memory over the measured window.</td></tr>
+  <tr><td><code>Summaries/RunSummaries.cs</code>, <code>Throughputs.cs</code>, <code>SampleStatistics.cs</code>, <code>MeanMargin.cs</code>, <code>Ramp.cs</code>, <code>MeasuredWindow.cs</code>, <code>Coverage.cs</code></td><td><span class="pill pure">pure</span></td><td>The report's summary, computed once: throughputs with their peaks, spread, margins and ramps; CPU per phase, per event and per call from the CPU times; CPU and memory over the measured window. And its monitoring coverage: each monitor's samples in the window, its longest gap, and why it stopped on its own (<code>Run/MonitorStops.cs</code>).</td></tr>
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td>The configuration's value objects, each with <code>Parse</code>.</td></tr>
 </table>
 </div>

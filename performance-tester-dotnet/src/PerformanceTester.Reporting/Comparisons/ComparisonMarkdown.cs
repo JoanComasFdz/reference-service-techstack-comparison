@@ -44,6 +44,7 @@ internal static class ComparisonMarkdown
         var aborted = AbortedLines(runs);
         var failing = FailingLines(runs);
         var notStored = NotStoredLines(runs);
+        var incompleteMonitoring = IncompleteMonitoringLines(runs);
         var otherSettings = OtherSettingsLines(runs);
         var warmup = WarmupLines(runs);
         var events = MarkdownTable.Lines(Tables.Events, runs);
@@ -64,6 +65,7 @@ internal static class ComparisonMarkdown
             .. aborted,
             .. failing,
             .. notStored,
+            .. incompleteMonitoring,
             .. otherSettings,
             .. MedalsNote,
             "## Throughput Comparison",
@@ -146,6 +148,29 @@ internal static class ComparisonMarkdown
             "**⚠️ Runs whose stored rows don't match their work:** each event the service answers and each write it confirms is one row in its database, which the tester empties before each phase. A service that answers without storing, or stores twice, does less or other work than the rest. They are shown, but get no medal and no highlight.",
             string.Empty,
             .. mismatches,
+            string.Empty,
+        ];
+    }
+
+    /// <summary>
+    /// A warning that names each run whose monitors didn't sample the whole measured window, and what each missed;
+    /// nothing when every run was fully monitored. These runs are shown in the tables, but get no medal and no highlight.
+    /// </summary>
+    private static IReadOnlyList<string> IncompleteMonitoringLines(IReadOnlyList<RunMetrics> runs)
+    {
+        var incomplete = runs.Where(run => run.HasIncompleteMonitoring).ToList();
+        if (incomplete.Count == 0)
+        {
+            return [];
+        }
+
+        var maxGap = Formatting.Number(MonitorGaps.MaxGapSeconds, 0);
+        var gaps = incomplete.SelectMany(run => Named(run, run.MonitoringGaps));
+        return
+        [
+            $"**⚠️ Runs with incomplete monitoring:** a monitor stopped early or took no sample for more than {maxGap} s of the measured window, so their resource averages and peaks cover only part of the run. They are shown, but get no medal and no highlight.",
+            string.Empty,
+            .. gaps,
             string.Empty,
         ];
     }
