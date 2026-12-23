@@ -2,7 +2,8 @@ namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
 /// The comparison's "Performance Highlights": the best run on five measures (event and API throughput, the CPU time per
-/// event and per API call, and peak memory), on the write API's throughput when a run has a write test, and on the
+/// event and per API call, and peak memory), on the write API's throughput and CPU time per write call when a run has a
+/// write test, and on the
 /// time the warmup lost before full speed when a run recorded it. Runs within
 /// the noise of the best one share its medal (<see cref="Medals"/>), so the line names them as tied. Stability (CV%) is
 /// not a highlight: a slower service varies less, so "most stable" rewarded the slowest one. Nor is CPU %, for the same
@@ -25,6 +26,7 @@ internal static class Highlights
         var cheapestCalls = Best(runs, run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.LowestFirst, "Lowest CPU per API Call", Milliseconds);
         var lowestMemory = Best(runs, run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.LowestFirst, "Lowest Peak Memory Usage", Mebibytes);
         var writeApi = FastestWriteApi(runs);
+        var cheapestWrites = CheapestWrites(runs);
         var warmup = LeastWarmupLost(runs);
         return
         [
@@ -35,6 +37,7 @@ internal static class Highlights
             .. writeApi,
             cheapestEvents,
             cheapestCalls,
+            .. cheapestWrites,
             lowestMemory,
             .. warmup,
             string.Empty,
@@ -51,6 +54,18 @@ internal static class Highlights
 
         var fastest = Best(written, run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.HighestFirst, "Fastest Write API Throughput", CallsPerSecond);
         return [fastest];
+    }
+
+    private static IReadOnlyList<string> CheapestWrites(IReadOnlyList<RunMetrics> runs)
+    {
+        var written = runs.Where(run => run.Report.Results.Phase4WriteApi is not null).ToList();
+        if (written.Count == 0)
+        {
+            return [];
+        }
+
+        var cheapest = Best(written, run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, Medals.LowestFirst, "Lowest CPU per Write Call", Milliseconds);
+        return [cheapest];
     }
 
     private static IReadOnlyList<string> LeastWarmupLost(IReadOnlyList<RunMetrics> runs)

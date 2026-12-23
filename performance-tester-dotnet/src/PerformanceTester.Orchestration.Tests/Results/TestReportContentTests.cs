@@ -305,6 +305,7 @@ public sealed class TestReportContentTests
         var report = Build(run, [], []);
         Assert.Equal("unknown", report.MonitoredProcess.Name);
         Assert.Equal(4242, report.MonitoredProcess.Pid);
+        Assert.Equal(ProcessMonitor.CpuTimeResolution.TotalMilliseconds, report.MonitoredProcess.CpuTimeResolutionMs);
         Assert.Equal(expected, report.RabbitMqContainerInfo);
     }
 }

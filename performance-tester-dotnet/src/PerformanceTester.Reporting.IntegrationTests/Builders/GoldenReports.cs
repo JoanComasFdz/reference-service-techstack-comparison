@@ -122,7 +122,7 @@ internal static class GoldenReports
     }
 
     /// <summary>
-    /// <see cref="OneRun"/> as a tester from before the CPU times, the warmup's batches and time lost, and the summary wrote it: the legacy report files hold
+    /// <see cref="OneRun"/> as a tester from before the CPU times (and their clock's step), the warmup's batches and time lost, and the summary wrote it: the legacy report files hold
     /// this.
     /// </summary>
     public static TestReport LegacyOneRun()
@@ -145,7 +145,8 @@ internal static class GoldenReports
             WriteApiBatches = null,
         };
         var results = measured.Results with { Phase0Warmup = warmup, Phase2Consume = consume, Phase3Api = api, Phase4WriteApi = writeApi };
-        return measured with { Results = results };
+        var process = measured.MonitoredProcess with { CpuTimeResolutionMs = null };
+        return measured with { MonitoredProcess = process, Results = results };
     }
 
     private static TestReport Measured() => new()
@@ -153,7 +154,7 @@ internal static class GoldenReports
         TestDate = TestDate,
         TotalRuntimeSeconds = 72.346,
         PhaseTimestamps = Phases,
-        MonitoredProcess = new MonitoredProcess { Name = "goReferenceService", Pid = 4242, Port = 8094 },
+        MonitoredProcess = new MonitoredProcess { Name = "goReferenceService", Pid = 4242, Port = 8094, CpuTimeResolutionMs = 10 },
         System = Machine,
         Configuration = Configuration,
         Results = Results,
@@ -253,7 +254,8 @@ internal static class GoldenReports
             ApiLostSeconds = results.Phase0Warmup.ApiLostSeconds / warmupFactor,
             WriteApiLostSeconds = results.Phase0Warmup.WriteApiLostSeconds / warmupFactor,
         };
-        var slowerResults = results with { Phase0Warmup = warmup, Phase2Consume = consume, Phase3Api = api };
+        var writeApi = results.Phase4WriteApi! with { CpuSeconds = results.Phase4WriteApi.CpuSeconds / factor };
+        var slowerResults = results with { Phase0Warmup = warmup, Phase2Consume = consume, Phase3Api = api, Phase4WriteApi = writeApi };
         var process = report.MonitoredProcess with { Name = name, Port = port };
         var events = report.EventsThroughputSamples.Select(sample => Scaled(sample, factor)).ToArray();
         var apiSamples = report.ApiThroughputSamples.Select(sample => Scaled(sample, factor)).ToArray();

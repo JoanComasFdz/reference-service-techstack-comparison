@@ -101,7 +101,10 @@ internal static class TestReportContent
         };
     }
 
-    /// <summary>The service: its name from the first process sample ("unknown" without one), its PID and port.</summary>
+    /// <summary>
+    /// The service: its name from the first process sample ("unknown" without one), its PID and port, and the step its
+    /// CPU time was counted in.
+    /// </summary>
     private static MonitoredProcess MonitoredProcessOf(RunResult run, TestConfiguration config, IReadOnlyCollection<ProcessMetrics> processMetrics)
     {
         var name = processMetrics.FirstOrDefault()?.ProcessName.Value ?? "unknown";
@@ -110,6 +113,7 @@ internal static class TestReportContent
             Name = name,
             Pid = run.ServiceProcessId.Value,
             Port = config.ServicePort.Value,
+            CpuTimeResolutionMs = ProcessMonitor.CpuTimeResolution.TotalMilliseconds,
         };
     }
 

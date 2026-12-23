@@ -1,9 +1,9 @@
 namespace PerformanceTester.Reporting;
 
 /// <summary>
-/// The service's CPU in the event test and the read API test, from the CPU time its process used between the start
-/// and the end of each (<see cref="ConsumeResults.CpuSeconds"/>, <see cref="ApiResults.CpuSeconds"/>): exact, not
-/// estimated from samples. Each value is null when there is nothing to divide by, or the report has no CPU time.
+/// The service's CPU in the event test, the read API test and the write API test, from the CPU time its process used
+/// between the start and the end of each (<see cref="ConsumeResults.CpuSeconds"/>, <see cref="ApiResults.CpuSeconds"/>):
+/// exact, not estimated from samples. Each value is null when there is nothing to divide by, or the report has no CPU time.
 /// </summary>
 public sealed record CpuPerWork
 {
@@ -28,4 +28,16 @@ public sealed record CpuPerWork
 
     /// <summary>The margin of <see cref="MsPerCall"/>, as <see cref="MsPerEventMargin"/>.</summary>
     public double? MsPerCallMargin { get; init; }
+
+    /// <summary>
+    /// The write API test's CPU time over its duration, in percent (100 % is one core); null in a run without a write
+    /// test.
+    /// </summary>
+    public double? WriteApiPercent { get; init; }
+
+    /// <summary>The write API test's CPU time per successful request, in milliseconds; null in a run without a write test.</summary>
+    public double? MsPerWrite { get; init; }
+
+    /// <summary>The margin of <see cref="MsPerWrite"/>, as <see cref="MsPerEventMargin"/>.</summary>
+    public double? MsPerWriteMargin { get; init; }
 }

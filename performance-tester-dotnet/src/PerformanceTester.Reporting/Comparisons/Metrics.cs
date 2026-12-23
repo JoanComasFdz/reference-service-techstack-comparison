@@ -19,7 +19,8 @@ internal static class Metrics
             summary.Api.Margin ?? double.NaN,
             summary.WriteApi.Margin ?? double.NaN,
             cpu.MsPerEventMargin ?? double.NaN,
-            cpu.MsPerCallMargin ?? double.NaN);
+            cpu.MsPerCallMargin ?? double.NaN,
+            cpu.MsPerWriteMargin ?? double.NaN);
         var averageCpu = Average(summary.Service.Cpu);
         var peakCpu = Peak(summary.Service.Cpu);
         var averageMemory = Average(summary.Service.Memory);
@@ -43,6 +44,8 @@ internal static class Metrics
             cpu.ApiPercent ?? double.NaN,
             cpu.MsPerEvent ?? double.NaN,
             cpu.MsPerCall ?? double.NaN,
+            cpu.WriteApiPercent ?? double.NaN,
+            cpu.MsPerWrite ?? double.NaN,
             summary.Events.RampPercent ?? double.NaN,
             summary.Api.RampPercent ?? double.NaN,
             summary.WriteApi.RampPercent ?? double.NaN,

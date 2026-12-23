@@ -3,8 +3,8 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// <summary>
 /// What the comparison ranks for one run, as its report stores it (<see cref="RunSummary"/>): its report, the
 /// summaries of its throughput, and the averages and peaks of the service's and the machine's resources (NaN when not
-/// measured). The service's CPU is also given per phase, and as the CPU time it spent per event and per API call (NaN
-/// when there is nothing to divide by). Each throughput's ramp says whether the service was still warming up during
+/// measured). The service's CPU is also given per phase, and as the CPU time it spent per event, per read call and per
+/// write call (NaN when there is nothing to divide by, or no write test). Each throughput's ramp says whether the service was still warming up during
 /// that phase (<see cref="ThroughputSummary.RampPercent"/>). <see cref="Margins"/> says how far each ranked average
 /// could be off.
 /// </summary>
@@ -33,6 +33,8 @@ internal sealed record RunMetrics(
     double ApiCpu,
     double CpuMsPerEvent,
     double CpuMsPerCall,
+    double WriteApiCpu,
+    double CpuMsPerWrite,
     double EventsRamp,
     double ApiRamp,
     double WriteApiRamp,

@@ -168,17 +168,19 @@ internal static class Tables
         Process,
         new Column.Ranked("CPU ms/event*", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, ThreeDecimals, Medals.LowestFirst),
         new Column.Ranked("CPU ms/call*", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("CPU ms/write*", run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, ThreeDecimals, Medals.LowestFirst),
         new Column.Plain("Avg CPU %**", run => TwoDecimals(run.AverageCpu)),
         new Column.Plain("Peak CPU %**", run => TwoDecimals(run.PeakCpu)),
         new Column.Plain("Events CPU %***", run => TwoDecimals(run.EventsCpu)),
         new Column.Plain("API CPU %***", run => TwoDecimals(run.ApiCpu)),
+        new Column.Plain("Write CPU %***", run => TwoDecimals(run.WriteApiCpu)),
     ];
 
     private static readonly IReadOnlyList<string> CpuNotes =
     [
-        "*CPU ms/event and CPU ms/call: the CPU time the service spent per event consumed and per successful API call, read from the operating system at the start and the end of each test. They compare the cost of the work, whatever its rate, so they are the ones ranked.",
+        "*CPU ms/event, CPU ms/call and CPU ms/write: the CPU time the service spent per event consumed, per successful read call (GET /kpi) and per successful write call (POST /instrument-status), read from the operating system at the start and the end of each test. They compare the cost of the work, whatever its rate, so they are the ones ranked. ± is the 95 % margin from how much the service's CPU moved during the test, plus the two steps of the operating system's CPU clock (10 ms on Linux) each test's CPU time can be off by, over its work: in a short test of a cheap service, that step alone can be most of it. N/A for CPU ms/write in a run without a write test, or a report from before it was recorded.",
         "**Avg CPU % and Peak CPU %: not ranked. 100 % is one core. The API tests run for a fixed time, and a faster service answers more requests in it, so it spends more CPU per second: a lower CPU % can mean a slower service, not a cheaper one.",
-        "***Events CPU % and API CPU %: that CPU time over the event test's and the API test's duration, not ranked for the same reason. Avg CPU % covers both, so a service that finishes the events sooner has more of the API test in it.",
+        "***Events CPU %, API CPU % and Write CPU %: that CPU time over the event test's, the read API test's and the write API test's duration, not ranked for the same reason. Avg CPU % covers all three, so a service that finishes the events sooner has more of the API tests in it.",
     ];
 
     /// <summary>

@@ -32,6 +32,31 @@ public sealed class HighlightsTests
     }
 
     [Fact]
+    public void Lines_WhenARunHasAWriteTest_ShouldNameTheRunWithTheLowestCpuPerWriteCall()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var goWrites = Runs.WithWriteTest(goReport, requests: 600, rate: 300);
+        var goCpu = Runs.WithWriteCpu(goWrites, msPerWrite: 0.5, margin: 0.02, percent: 15);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
+        var rustWrites = Runs.WithWriteTest(rustReport, requests: 900, rate: 450);
+        var rustCpu = Runs.WithWriteCpu(rustWrites, msPerWrite: 0.3, margin: 0.02, percent: 13.5);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goCpu), Metrics.Measure(rustCpu)];
+
+        var lines = Highlights.Lines(runs);
+        Assert.Contains("- **Lowest CPU per Write Call:** rust - 0.300 ms", lines);
+    }
+
+    [Fact]
+    public void Lines_WhenNoRunHasAWriteTest_ShouldLeaveTheWriteCpuOut()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goReport)];
+
+        var lines = Highlights.Lines(runs);
+        Assert.DoesNotContain(lines, line => line.StartsWith("- **Lowest CPU per Write Call:**", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Lines_WhenAFasterServiceUsesMoreCpuPercent_ShouldGiveItTheLowestCpuPerUnitOfWork()
     {
         // python spends less CPU a second, but dotnet does the events in 1 s and four times the calls: 4 ms an event
