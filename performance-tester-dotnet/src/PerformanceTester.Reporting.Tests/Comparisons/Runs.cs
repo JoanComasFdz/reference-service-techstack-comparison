@@ -229,10 +229,11 @@ internal static class Runs
     }
 
     /// <summary>
-    /// <paramref name="report"/> with a recorded warmup that ran 78.75 s, its read API part not steady, and lost
+    /// <paramref name="report"/> with a recorded warmup that ran 78.75 s, its read API part steady unless
+    /// <paramref name="apiSteady"/> says otherwise, and lost
     /// <paramref name="eventsLost"/> + 0.50 + 0.25 s before full speed, ± 0.5 s (√(0.3² + 0.4² + 0²)).
     /// </summary>
-    public static TestReport WithWarmup(TestReport report, double eventsLost = 1.25)
+    public static TestReport WithWarmup(TestReport report, double eventsLost = 1.25, bool apiSteady = true)
     {
         var warmup = new WarmupResults
         {
@@ -241,7 +242,7 @@ internal static class Runs
             EventsSteady = true,
             EventsSeconds = 13.5,
             ApiCalls = 60000,
-            ApiSteady = false,
+            ApiSteady = apiSteady,
             ApiSeconds = 45.25,
             WriteApiCalls = 12000,
             WriteApiSteady = true,

@@ -52,10 +52,10 @@
 | # | Process | Events/s | Read calls/s | Write calls/s | CPU ms/event | CPU ms/call | Peak Memory (MiB) | Warmup lost (s) |
 |---|---------|----------|--------------|---------------|--------------|-------------|-------------------|-----------------|
 | 1 | goReferenceService | 250.00 #1 | 995.92 #1 | 299.99 #1 | 4.494 #1 | 0.457 #1 | 55.00 #1 | 0.40 #1 |
-| 2 | java21ReferenceService (aborted) | 150.00 | 597.55 | 299.99 | 7.490 | 1.270 | 91.67 | 1.11 |
+| 2 | java21ReferenceService (aborted) | 150.00 | 597.55 | 299.99 | 7.490 | 1.270 | 91.67 | 1.11! |
 | 3 | rustReferenceService | 200.00 #1 | 796.74 #2 | 299.99 #1 | 5.617 #1 | 0.715 #1 | 68.75 #2 | 0.62 #1 |
 
-Each value is the one its own table ranks, with the place it took there: #1 is the best, and runs within each other's noise share a place, so the places run 1, 1, 2. A run that isn't ranked (marked in its name) shows its value without a place. No stack wins every column: the table shows what each one gives up for what it gets.
+Each value is the one its own table ranks, with the place it took there: #1 is the best, and runs within each other's noise share a place, so the places run 1, 1, 2. A run that isn't ranked (marked in its name) shows its value without a place, and so does a warmup lost marked !, which its table doesn't rank. No stack wins every column: the table shows what each one gives up for what it gets.
 
 ## Throughput Comparison
 
@@ -129,15 +129,17 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 
 | # | Process | Lost (s)* | Events Lost (s) | Read Lost (s) | Write Lost (s) | Ran (s)** | Events*** | Read Calls*** | Write Calls*** |
 |---|---------|-----------|-----------------|---------------|----------------|-----------|-----------|---------------|----------------|
-| 1 | goReferenceService | 0.40 ±0.37 🥇 | 0.25 | 0.10 | 0.05 | 24.85 | 3500 | 6000! | 2000 |
-| 2 | rustReferenceService | 0.62 ±0.37 🥇 | 0.39 | 0.16 | 0.08 | 24.85 | 3500 | 6000! | 2000 |
-| 3 | java21ReferenceService (aborted) | 1.11 ±0.37 | 0.69 | 0.28 | 0.14 | 24.85 | 3500 | 6000! | 2000 |
+| 1 | goReferenceService | 0.40 ±0.37 🥇 | 0.25 | 0.10 | 0.05 | 24.85 | 3500 | 6000 | 2000 |
+| 2 | rustReferenceService | 0.62 ±0.37 🥇 | 0.39 | 0.16 | 0.08 | 24.85 | 3500 | 6000 | 2000 |
+| 3 | java21ReferenceService (aborted) | 1.11 ±0.37! | 0.69 | 0.28 | 0.14 | 24.85 | 3500 | 6000! | 2000 |
 
 *Lost (s): the seconds the warmup lost because the service wasn't yet at full speed, its events, read calls and write calls together: the time each part's batches took minus the time the same work takes at full speed (the median rate of its last 6 batches). A service at full speed from the first call loses about 0 s, however fast it is; a JIT runtime loses the time it pays before it runs at full speed, which a short burst of work pays too. ± is the 95 % margin from how much the last batches vary; runs within each other's margin share a medal. N/A for reports written before it was recorded, or when a part ran too few batches to tell.
 
 **Ran (s): how long the warmup ran, not ranked: every service runs at least 12 batches of each part before its rate can be called steady, so this is mostly that fixed work divided by the service's speed.
 
 ***A count marked ! wasn't steady yet: that part reached its limit first, so full speed wasn't reached and its time lost is a lower bound.
+
+A Lost marked ! is shown but not ranked: a part wasn't steady (its time lost is a lower bound, so the service could have lost more), or a part's time lost is below zero beyond its margin (its last batches were slower than its first, so what it calls full speed isn't). Either would win the medal for the wrong reason.
 
 ## Resource Usage Comparison
 

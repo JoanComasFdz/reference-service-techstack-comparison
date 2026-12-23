@@ -9,7 +9,7 @@ internal static class AtAGlance
 {
     private static readonly IReadOnlyList<string> Notes =
     [
-        "Each value is the one its own table ranks, with the place it took there: #1 is the best, and runs within each other's noise share a place, so the places run 1, 1, 2. A run that isn't ranked (marked in its name) shows its value without a place. No stack wins every column: the table shows what each one gives up for what it gets.",
+        "Each value is the one its own table ranks, with the place it took there: #1 is the best, and runs within each other's noise share a place, so the places run 1, 1, 2. A run that isn't ranked (marked in its name) shows its value without a place, and so does a warmup lost marked !, which its table doesn't rank. No stack wins every column: the table shows what each one gives up for what it gets.",
     ];
 
     /// <summary>The section's lines.</summary>
@@ -25,7 +25,7 @@ internal static class AtAGlance
             Placed(runs, "CPU ms/event", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.LowestFirst, 3),
             Placed(runs, "CPU ms/call", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.LowestFirst, 3),
             Placed(runs, "Peak Memory (MiB)", run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.LowestFirst, 2),
-            Placed(runs, "Warmup lost (s)", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.LowestFirst, 2),
+            Placed(runs, "Warmup lost (s)", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.LowestFirst, 2, run => run.IsWarmupLostRanked),
         ];
         var table = new Table(
             "## At a Glance (sorted by service - each value with its place in its own table)",
@@ -37,7 +37,8 @@ internal static class AtAGlance
 
     /// <summary>
     /// A plain column whose cells are <paramref name="measure"/> with <paramref name="decimals"/> decimals and the place
-    /// the run takes on the podium <paramref name="rank"/> builds from the ranked runs: <c>522.82 #1</c>.
+    /// the run takes on the podium <paramref name="rank"/> builds from the ranked runs: <c>522.82 #1</c>. A run for
+    /// which <paramref name="ranks"/> is false (when given) takes no place, and its value is marked <c>!</c>.
     /// </summary>
     private static Column.Plain Placed(
         IReadOnlyList<RunMetrics> runs,
@@ -45,17 +46,30 @@ internal static class AtAGlance
         Func<RunMetrics, double> measure,
         Func<RunMetrics, double> margin,
         Func<IEnumerable<Estimate>, Podium> rank,
-        int decimals)
+        int decimals,
+        Func<RunMetrics, bool>? ranks = null)
     {
-        var ranked = runs.Where(run => run.IsRanked).Select(run => Estimated(run, measure, margin));
+        var fit = ranks ?? (_ => true);
+        var ranked = runs.Where(run => run.IsRanked && fit(run)).Select(run => Estimated(run, measure, margin));
         var podium = rank(ranked);
-        return new Column.Plain(header, run => Cell(run, measure, margin, podium, decimals));
+        return new Column.Plain(header, run => Cell(run, measure, margin, podium, decimals, fit));
     }
 
-    private static string Cell(RunMetrics run, Func<RunMetrics, double> measure, Func<RunMetrics, double> margin, Podium podium, int decimals)
+    private static string Cell(
+        RunMetrics run,
+        Func<RunMetrics, double> measure,
+        Func<RunMetrics, double> margin,
+        Podium podium,
+        int decimals,
+        Func<RunMetrics, bool> fit)
     {
         var estimate = Estimated(run, measure, margin);
         var text = Formatting.Number(estimate.Value, decimals);
+        if (!fit(run))
+        {
+            return double.IsFinite(estimate.Value) ? $"{text}!" : text;
+        }
+
         if (!run.IsRanked)
         {
             return text;

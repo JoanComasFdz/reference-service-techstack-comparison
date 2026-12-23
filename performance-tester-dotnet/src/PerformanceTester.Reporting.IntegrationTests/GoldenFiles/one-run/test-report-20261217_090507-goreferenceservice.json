@@ -56,7 +56,7 @@
       "events_steady": true,
       "events_seconds": 12.346,
       "api_calls": 6000,
-      "api_steady": false,
+      "api_steady": true,
       "api_seconds": 8.5,
       "write_api_calls": 2000,
       "write_api_steady": true,

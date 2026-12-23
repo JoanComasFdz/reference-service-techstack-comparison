@@ -64,7 +64,7 @@ Do B, and add a check from C as a guard: after each measured phase compare the f
 
   $$\text{lost} = \sum_{i=1}^{n} t_i - \frac{\sum_{i=1}^{n} n_i}{R} \qquad \text{margin} = t_{0.975,\,5} \cdot s \cdot \sqrt{n}$$
 
-  The ranked figure adds the three parts' time lost (events, read calls, write calls) and combines their margins as √(m₁² + m₂² + m₃²). t₀.₉₇₅,₅ ≈ 2.571 is Student's t for 6 batches. Code: `performance-tester-dotnet/src/PerformanceTester.Orchestration/Warmup/WarmupCost.cs`.
+  The ranked figure adds the three parts' time lost (events, read calls, write calls) and combines their margins as √(m₁² + m₂² + m₃²). t₀.₉₇₅,₅ ≈ 2.571 is Student's t for 6 batches. It is ranked only when all three parts were steady and none lost less than zero beyond its margin: a part stopped at its limit gives a lower bound, and a part whose last batches were slower than its first gives a negative figure; both are shown marked `!`, not ranked. Code: `performance-tester-dotnet/src/PerformanceTester.Orchestration/Warmup/WarmupCost.cs`.
 
 Why long windows: a rule that compares 3 batches with the 3 before stopped Spring Boot JVM at about 4,500 events, during a plateau of its stepwise curve (Java 25 sits at ~314 events/s from 2,000 to 5,000 events, then climbs to ~410). Replayed on the 2026-12-18 samples, the chosen rule stops:
 

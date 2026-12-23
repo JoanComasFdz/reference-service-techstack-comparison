@@ -137,6 +137,31 @@ public sealed class HighlightsTests
     }
 
     [Fact]
+    public void Lines_WhenARunsWarmupWasNotSteady_ShouldNotGiveItTheWarmupHighlight()
+    {
+        // Rust lost 0.85 s, but its read part wasn't steady: a lower bound, so Go's 2.00 s takes the highlight.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var go = Runs.WithWarmup(goReport);
+        var rustReport = Runs.Of("rust", runtime: 30, cpu: 10);
+        var rust = Runs.WithWarmup(rustReport, eventsLost: 0.1, apiSteady: false);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rust), Metrics.Measure(go)];
+
+        var lines = Highlights.Lines(runs);
+        Assert.Contains("- **Least Time Lost to Warmup:** go - 2.00 s", lines);
+    }
+
+    [Fact]
+    public void Lines_WhenNoRunsWarmupWasSteady_ShouldSaySoInsteadOfNamingOne()
+    {
+        var rustReport = Runs.Of("rust", runtime: 30, cpu: 10);
+        var rust = Runs.WithWarmup(rustReport, apiSteady: false);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rust)];
+
+        var lines = Highlights.Lines(runs);
+        Assert.Contains("- **Least Time Lost to Warmup:** not ranked (no run's warmup was steady in every part)", lines);
+    }
+
+    [Fact]
     public void Lines_WhenNoRunRecordedItsWarmup_ShouldLeaveTheWarmupOut()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);

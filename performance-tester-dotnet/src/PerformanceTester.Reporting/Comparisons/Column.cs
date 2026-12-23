@@ -17,7 +17,9 @@ internal partial record Column
     /// values. A column of counted values (an error percentage) has no margin: <see cref="Tables"/>' <c>Exact</c>; a single
     /// sample (a peak or a minimum window) is not ranked at all. The
     /// margin is written in percent of the value, or, with <paramref name="AbsoluteMargin"/>, in the value's unit with
-    /// <paramref name="Text"/>: for values that can be near zero, where a percentage means nothing.
+    /// <paramref name="Text"/>: for values that can be near zero, where a percentage means nothing. A run for which
+    /// <paramref name="Ranks"/> is false (when given) shows its value marked <c>!</c>, takes no place and gets no medal:
+    /// its value is there, but isn't fit to rank (a warmup that wasn't steady).
     /// </summary>
     partial record Ranked(
         string Header,
@@ -25,5 +27,6 @@ internal partial record Column
         Func<RunMetrics, double> Margin,
         Func<double, string> Text,
         Func<IEnumerable<Estimate>, Podium> Rank,
-        bool AbsoluteMargin = false);
+        bool AbsoluteMargin = false,
+        Func<RunMetrics, bool>? Ranks = null);
 }
