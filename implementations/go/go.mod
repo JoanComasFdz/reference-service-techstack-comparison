@@ -1,8 +1,8 @@
 module github.com/joancomasfdz/performancetest/go-service
 
-go 1.23.0
+go 1.27.0
 
-toolchain go1.23.12
+toolchain go1.27.5
 
 require (
 	github.com/google/uuid v1.6.0
