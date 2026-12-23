@@ -85,8 +85,10 @@ public partial record Option
         unlisted => unlisted.Value);
 
     /// <summary>What the user types for this option.</summary>
-    public IEnumerable<string> ToArguments() =>
-        ToShownValue() is { } value ? [ToName(), Unformatted(value)] : [ToName()];
+    public IEnumerable<string> ToArguments()
+    {
+        return ToShownValue() is { } value ? [ToName(), Unformatted(value)] : [ToName()];
+    }
 
     private static RabbitMqContainer ReadRabbitMqContainer(string shown)
     {

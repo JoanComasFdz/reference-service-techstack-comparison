@@ -12,8 +12,10 @@ public sealed class OutputReaderTests
     private static readonly ReadingState Starting = ReadingState.StartingAt(Start, ThirtySeconds);
     private static readonly DateTimeOffset SoonAfter = Start.AddMilliseconds(100);
 
-    private static string Line(string metric, string value, string expectedResponse = "true") =>
-        $$$$"""{"metric":"{{{{metric}}}}","type":"Point","data":{"time":"2026-12-17T12:00:00.1Z","value":{{{{value}}}},"tags":{"expected_response":"{{{{expectedResponse}}}}"}}}""";
+    private static string Line(string metric, string value, string expectedResponse = "true")
+    {
+        return $$$$"""{"metric":"{{{{metric}}}}","type":"Point","data":{"time":"2026-12-17T12:00:00.1Z","value":{{{{value}}}},"tags":{"expected_response":"{{{{expectedResponse}}}}"}}}""";
+    }
 
     private static RequestCount Count(int value) => RequestCount.Parse(value).OrThrow();
 

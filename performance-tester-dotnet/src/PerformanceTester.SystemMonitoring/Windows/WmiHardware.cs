@@ -73,8 +73,10 @@ internal static class WmiHardware
         };
     }
 
-    private static int Whole(string text, int otherwise) =>
-        int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : otherwise;
+    private static int Whole(string text, int otherwise)
+    {
+        return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : otherwise;
+    }
 
     private static MachineDisk ToDiskInfo(WmiDiskDrive drive)
     {

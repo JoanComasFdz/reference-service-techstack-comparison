@@ -3,25 +3,30 @@ namespace PerformanceTester.Cli.E2E.Infrastructure.Shell;
 public static class MessagesSnapshotAssertions
 {
     public static AssertingThat<MessagesSnapshot> ShowsTheSuccess(
-        this AssertingThat<MessagesSnapshot> assertingThat, string expected) =>
+        this AssertingThat<MessagesSnapshot> assertingThat,
+        string expected) =>
         Shows(assertingThat, "[OK]", assertingThat.InstanceToAssert.Successes, expected);
 
     public static AssertingThat<MessagesSnapshot> ShowsTheWarning(
-        this AssertingThat<MessagesSnapshot> assertingThat, string expected) =>
+        this AssertingThat<MessagesSnapshot> assertingThat,
+        string expected) =>
         Shows(assertingThat, "[WARN]", assertingThat.InstanceToAssert.Warnings, expected);
 
     public static AssertingThat<MessagesSnapshot> ShowsTheError(
-        this AssertingThat<MessagesSnapshot> assertingThat, string expected) =>
+        this AssertingThat<MessagesSnapshot> assertingThat,
+        string expected) =>
         Shows(assertingThat, "[ERROR]", assertingThat.InstanceToAssert.Errors, expected);
 
     /// <summary>An [OK] line that starts with <paramref name="expected"/>: the rest is the CLI's detail.</summary>
     public static AssertingThat<MessagesSnapshot> ShowsASuccessStartingWith(
-        this AssertingThat<MessagesSnapshot> assertingThat, string expected) =>
+        this AssertingThat<MessagesSnapshot> assertingThat,
+        string expected) =>
         ShowsOneStartingWith(assertingThat, "[OK]", assertingThat.InstanceToAssert.Successes, expected);
 
     /// <summary>An [ERROR] line that starts with <paramref name="expected"/>: the rest is the CLI's detail.</summary>
     public static AssertingThat<MessagesSnapshot> ShowsAnErrorStartingWith(
-        this AssertingThat<MessagesSnapshot> assertingThat, string expected) =>
+        this AssertingThat<MessagesSnapshot> assertingThat,
+        string expected) =>
         ShowsOneStartingWith(assertingThat, "[ERROR]", assertingThat.InstanceToAssert.Errors, expected);
 
     /// <summary>Nothing but the CLI's own message: no log error, no exception.</summary>
@@ -35,7 +40,10 @@ public static class MessagesSnapshotAssertions
     }
 
     private static AssertingThat<MessagesSnapshot> Shows(
-        AssertingThat<MessagesSnapshot> assertingThat, string tag, IReadOnlyList<string> shown, string expected)
+        AssertingThat<MessagesSnapshot> assertingThat,
+        string tag,
+        IReadOnlyList<string> shown,
+        string expected)
     {
         Assert.True(
             shown.Contains(expected),
@@ -44,7 +52,10 @@ public static class MessagesSnapshotAssertions
     }
 
     private static AssertingThat<MessagesSnapshot> ShowsOneStartingWith(
-        AssertingThat<MessagesSnapshot> assertingThat, string tag, IReadOnlyList<string> shown, string expected)
+        AssertingThat<MessagesSnapshot> assertingThat,
+        string tag,
+        IReadOnlyList<string> shown,
+        string expected)
     {
         Assert.True(
             shown.Any(line => line.StartsWith(expected, StringComparison.Ordinal)),

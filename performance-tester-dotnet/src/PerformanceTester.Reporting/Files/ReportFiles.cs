@@ -35,10 +35,12 @@ internal static class ReportFiles
     /// <summary>
     /// Whether <paramref name="fileName"/> is a report, not one of the supplementary files next to a legacy one.
     /// </summary>
-    public static bool IsReport(string fileName) =>
-        fileName.StartsWith("test-report-", StringComparison.Ordinal)
+    public static bool IsReport(string fileName)
+    {
+        return fileName.StartsWith("test-report-", StringComparison.Ordinal)
         && fileName.EndsWith(".json", StringComparison.Ordinal)
         && !LegacyReportFiles.IsSupplementary(fileName);
+    }
 
     /// <summary>
     /// The file for <paramref name="report"/>, rounded.

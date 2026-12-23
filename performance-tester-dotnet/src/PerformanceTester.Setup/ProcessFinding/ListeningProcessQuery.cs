@@ -71,12 +71,14 @@ internal partial record ListeningProcessQuery
     }
 
     // The text comes from another program: it may not be a number, or not a valid process ID.
-    private static Option<ProcessId> ToProcessId(string text) =>
-        int.TryParse(text, out var number)
+    private static Option<ProcessId> ToProcessId(string text)
+    {
+        return int.TryParse(text, out var number)
             ? ProcessId.Parse(number).Match<Option<ProcessId>>(
                 valid => new Option<ProcessId>.Some(valid.Value),
                 invalid => new Option<ProcessId>.None())
             : new Option<ProcessId>.None();
+    }
 
     [GeneratedRegex(@"pid=(\d+)")]
     private static partial Regex PidPattern();

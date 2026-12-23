@@ -116,17 +116,21 @@ internal static class K6Output
 
     private static bool IsUsed(string metric) => metric is "http_reqs" or "http_req_duration" or "vus";
 
-    private static bool IsUsed(ReadOnlySpan<byte> metric) =>
-        metric.SequenceEqual("http_reqs"u8) || metric.SequenceEqual("http_req_duration"u8) || metric.SequenceEqual("vus"u8);
+    private static bool IsUsed(ReadOnlySpan<byte> metric)
+    {
+        return metric.SequenceEqual("http_reqs"u8) || metric.SequenceEqual("http_req_duration"u8) || metric.SequenceEqual("vus"u8);
+    }
 
     /// <summary>
     /// Whether the point's <c>expected_response</c> tag is <c>true</c>. Without the tag the request doesn't count as a
     /// success: a script that lost it shows every request failed, rather than every failure succeeded.
     /// </summary>
-    private static bool Succeeded(JsonElement data) =>
-        data.TryGetProperty("tags", out var tags)
+    private static bool Succeeded(JsonElement data)
+    {
+        return data.TryGetProperty("tags", out var tags)
             && tags.ValueKind == JsonValueKind.Object
             && StringProperty(tags, "expected_response") == "true";
+    }
 
     private static K6Point ToPoint(string metric, DateTimeOffset time, double value, bool succeeded) => metric switch
     {
@@ -136,10 +140,12 @@ internal static class K6Output
         _ => new K6Point.VirtualUsersSampled(time, (int)value),
     };
 
-    private static string StringProperty(JsonElement element, string name) =>
-        element.ValueKind == JsonValueKind.Object
+    private static string StringProperty(JsonElement element, string name)
+    {
+        return element.ValueKind == JsonValueKind.Object
             && element.TryGetProperty(name, out var property)
             && property.ValueKind == JsonValueKind.String
             ? property.GetString() ?? string.Empty
             : string.Empty;
+    }
 }

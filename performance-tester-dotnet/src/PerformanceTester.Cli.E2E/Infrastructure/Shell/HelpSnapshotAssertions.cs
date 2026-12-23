@@ -3,7 +3,8 @@ namespace PerformanceTester.Cli.E2E.Infrastructure.Shell;
 public static class HelpSnapshotAssertions
 {
     public static AssertingThat<HelpSnapshot> ListsTheCommands(
-        this AssertingThat<HelpSnapshot> assertingThat, params Command[] expected)
+        this AssertingThat<HelpSnapshot> assertingThat,
+        params Command[] expected)
     {
         var shown = assertingThat.InstanceToAssert.Commands;
         Assert.True(
@@ -14,7 +15,8 @@ public static class HelpSnapshotAssertions
 
     /// <summary>Each option is listed, with the value it carries as its default.</summary>
     public static AssertingThat<HelpSnapshot> ListsTheOptionsWithTheirDefaults(
-        this AssertingThat<HelpSnapshot> assertingThat, params Option[] expected)
+        this AssertingThat<HelpSnapshot> assertingThat,
+        params Option[] expected)
     {
         var shown = assertingThat.InstanceToAssert.Options;
         var missing = expected.Where(option => !shown.Contains(option)).ToList();
@@ -25,7 +27,8 @@ public static class HelpSnapshotAssertions
     }
 
     public static AssertingThat<HelpSnapshot> Describes(
-        this AssertingThat<HelpSnapshot> assertingThat, string expected)
+        this AssertingThat<HelpSnapshot> assertingThat,
+        string expected)
     {
         var shown = assertingThat.InstanceToAssert.Description;
         Assert.True(shown == expected, $"The help describes the tool as \"{shown}\", but \"{expected}\" was expected.");

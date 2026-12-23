@@ -69,10 +69,12 @@ internal static class ReportText
         ConsumeEventType = ControlCharacters.Clean(configuration.ConsumeEventType),
     };
 
-    private static ContainerInfo? Container(ContainerInfo? container) =>
-        container is null
+    private static ContainerInfo? Container(ContainerInfo? container)
+    {
+        return container is null
             ? null
             : container with { Name = ControlCharacters.Clean(container.Name), Id = ControlCharacters.Clean(container.Id) };
+    }
 
     /// <summary>A text the file may leave out (<c>null</c> at this JSON boundary), cleaned when it is there.</summary>
     private static string? Optional(string? text) => text is null ? null : ControlCharacters.Clean(text);

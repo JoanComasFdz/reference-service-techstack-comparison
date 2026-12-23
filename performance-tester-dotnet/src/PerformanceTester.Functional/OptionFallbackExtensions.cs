@@ -12,6 +12,8 @@ public static class OptionFallbackExtensions
     /// var container = typed.RabbitMq.ValueOr(app.RabbitMqContainerName);
     /// </code>
     /// </summary>
-    public static T ValueOr<T>(this Option<T> option, T fallback) =>
-        option is Option<T>.Some some ? some.Value : fallback;
+    public static T ValueOr<T>(this Option<T> option, T fallback)
+    {
+        return option is Option<T>.Some some ? some.Value : fallback;
+    }
 }

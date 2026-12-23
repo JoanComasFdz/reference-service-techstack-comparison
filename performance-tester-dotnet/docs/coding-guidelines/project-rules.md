@@ -54,9 +54,9 @@ Code reads top to bottom, so an argument that computes something gets its own li
 ## Formatting
 
 - **Always braces,** guard clauses included. (checked)
-- **A blank line after every `}`,** except before another `}`, `else`, `catch` or `finally`.
-- **Parameters wrap all or nothing:** all on one line, or one per line.
-- **An expression body starts on the line of `=>`;** otherwise write a block body. A member that only forwards to another call may break after `=>`.
+- **A blank line after a block,** before the next statement. (checked)
+- **Parameters wrap all or nothing:** all on one line, or one per line. (checked)
+- **An expression body starts on the line of `=>`;** otherwise write a block body. A body that only forwards to a call or a constructor, or is a collection or a query, may start on the next line. (checked)
 - **`dotnet format --verify-no-changes` passes.** (checked)
 
 ## Culture and time
@@ -81,6 +81,8 @@ None of these is suppressed or baselined: fix the code.
 | One type per file, named after it | StyleCop SA1402, SA1649; PT0002 for `partial` types |
 | A folder is a namespace | IDE0130 |
 | Braces | `csharp_prefer_braces = true:warning` |
+| A blank line after a block | IDE2003 |
+| Wrapping, expression bodies | PT0003 |
 | Slice references, transitive references | `Architecture.Tests`: `SliceReferences` |
 | Infrastructure references no package | `Architecture.Tests`: `KernelPackages` |
 | Tests mirror folders; no test project references another | `Architecture.Tests`: `TestFolders`, `TestProjectReferences` |

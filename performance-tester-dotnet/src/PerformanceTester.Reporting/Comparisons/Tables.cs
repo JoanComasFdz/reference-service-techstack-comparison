@@ -277,8 +277,10 @@ internal static class Tables
     }
 
     /// <summary>The rows the service stored in the event test; "N/A" in a report from before they were counted.</summary>
-    private static string EventsStored(RunMetrics run) =>
-        run.Report.Results.Phase2Consume.EventsStored is { } stored ? Formatting.Count(stored) : "N/A";
+    private static string EventsStored(RunMetrics run)
+    {
+        return run.Report.Results.Phase2Consume.EventsStored is { } stored ? Formatting.Count(stored) : "N/A";
+    }
 
     private static string EventsAmount(WarmupResults? warmup) => warmup is null ? "N/A" : Marked(warmup.Events, warmup.EventsSteady);
 

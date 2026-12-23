@@ -11,10 +11,12 @@ internal static class Formatting
     /// <paramref name="value"/> with <paramref name="decimals"/> digits after the point; "N/A" when it isn't a number
     /// or is infinite.
     /// </summary>
-    public static string Number(double value, int decimals) =>
-        double.IsNaN(value) || double.IsInfinity(value)
+    public static string Number(double value, int decimals)
+    {
+        return double.IsNaN(value) || double.IsInfinity(value)
             ? "N/A"
             : value.ToString($"F{decimals}", CultureInfo.InvariantCulture);
+    }
 
     /// <summary>A whole number, without separators.</summary>
     public static string Count(int value) => value.ToString(CultureInfo.InvariantCulture);

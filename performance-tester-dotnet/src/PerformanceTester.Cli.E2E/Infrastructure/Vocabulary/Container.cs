@@ -26,6 +26,8 @@ public partial record Container
 
     private static readonly Container[] s_known = [new TheTestRabbitMq(), new TheTestPostgres(), new Missing()];
 
-    public static Container Read(string shown) =>
-        s_known.FirstOrDefault(container => container.ToShownText() == shown) ?? new Unlisted(shown);
+    public static Container Read(string shown)
+    {
+        return s_known.FirstOrDefault(container => container.ToShownText() == shown) ?? new Unlisted(shown);
+    }
 }

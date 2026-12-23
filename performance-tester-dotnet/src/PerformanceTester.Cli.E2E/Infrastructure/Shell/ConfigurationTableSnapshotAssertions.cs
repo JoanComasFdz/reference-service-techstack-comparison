@@ -3,7 +3,8 @@ namespace PerformanceTester.Cli.E2E.Infrastructure.Shell;
 public static class ConfigurationTableSnapshotAssertions
 {
     public static AssertingThat<ConfigurationTableSnapshot> ShowsTheSettings(
-        this AssertingThat<ConfigurationTableSnapshot> assertingThat, params Option[] expected)
+        this AssertingThat<ConfigurationTableSnapshot> assertingThat,
+        params Option[] expected)
     {
         var shown = assertingThat.InstanceToAssert.Settings;
         foreach (var setting in expected)

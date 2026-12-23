@@ -22,6 +22,8 @@ public partial record Command
     private static readonly Command[] s_known = [new Test(), new Compare()];
 
     /// <summary>The command the CLI shows as <paramref name="shown"/>; derived from <see cref="ToShownText"/>.</summary>
-    public static Command Read(string shown) =>
-        s_known.FirstOrDefault(command => command.ToShownText() == shown) ?? new Unlisted(shown);
+    public static Command Read(string shown)
+    {
+        return s_known.FirstOrDefault(command => command.ToShownText() == shown) ?? new Unlisted(shown);
+    }
 }

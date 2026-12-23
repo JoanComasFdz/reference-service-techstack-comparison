@@ -54,14 +54,16 @@ internal static class DockerStats
     /// Docker's own time is used because the time a push is received depends on when the tester gets to it,
     /// not when the container was measured. Docker sends the field in UTC; a value without a kind is taken as UTC.
     /// </remarks>
-    public static DateTime SampledAt(ContainerStatsResponse stats, DateTime receivedAt) =>
-        stats.Read.Kind switch
+    public static DateTime SampledAt(ContainerStatsResponse stats, DateTime receivedAt)
+    {
+        return stats.Read.Kind switch
         {
             _ when stats.Read == default => receivedAt,
             DateTimeKind.Utc => stats.Read,
             DateTimeKind.Local => stats.Read.ToUniversalTime(),
             _ => DateTime.SpecifyKind(stats.Read, DateTimeKind.Utc),
         };
+    }
 
     /// <summary>
     /// Memory the container uses, in bytes: <paramref name="usage"/> minus the inactive page cache, the file pages the

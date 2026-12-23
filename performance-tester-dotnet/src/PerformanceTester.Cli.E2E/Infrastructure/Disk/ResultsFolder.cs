@@ -47,8 +47,10 @@ public sealed class ResultsFolder
         return Task.FromResult(snapshot);
     }
 
-    private IEnumerable<string> Reports() =>
-        Directory.Exists(Path) ? Directory.GetFiles(Path, "test-report-*.json") : [];
+    private IEnumerable<string> Reports()
+    {
+        return Directory.Exists(Path) ? Directory.GetFiles(Path, "test-report-*.json") : [];
+    }
 
     /// <summary>The containers the reports say were monitored: RabbitMQ's and PostgreSQL's.</summary>
     public async Task<ContainerMetricsSnapshot> ReadContainerMetricsAsync()

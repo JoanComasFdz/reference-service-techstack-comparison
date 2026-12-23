@@ -179,6 +179,8 @@ public static class Validation
         groups.SelectMany(group => group).ToList();
 
     /// <summary>The failure of <paramref name="result"/>, if it is one.</summary>
-    private static IEnumerable<TError> Errors<T, TError>(Result<T, TError> result) =>
-        result is Result<T, TError>.Failure failure ? [failure.Error] : [];
+    private static IEnumerable<TError> Errors<T, TError>(Result<T, TError> result)
+    {
+        return result is Result<T, TError>.Failure failure ? [failure.Error] : [];
+    }
 }

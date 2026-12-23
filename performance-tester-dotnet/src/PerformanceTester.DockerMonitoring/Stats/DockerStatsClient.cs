@@ -127,8 +127,10 @@ internal sealed class DockerStatsClient : IDisposable
     /// Whether <paramref name="ex"/> is one of the errors Docker.DotNet reports when the daemon or the container
     /// can't be reached. Anything else is a bug and propagates.
     /// </summary>
-    public static bool IsDockerUnreachable(Exception ex) =>
-        ex is DockerApiException or HttpRequestException or IOException or SocketException or TimeoutException;
+    public static bool IsDockerUnreachable(Exception ex)
+    {
+        return ex is DockerApiException or HttpRequestException or IOException or SocketException or TimeoutException;
+    }
 
     /// <summary>
     /// Docker.DotNet reports stream pushes through an <see cref="IProgress{T}"/> callback; a channel turns them into

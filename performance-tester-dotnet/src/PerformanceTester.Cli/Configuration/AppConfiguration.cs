@@ -91,8 +91,10 @@ internal sealed record AppConfiguration(
     private static IReadOnlyList<string> One(string error) => [error];
 
     /// <summary>The value of <paramref name="key"/>, cleaned, or <paramref name="fallback"/> when it is missing.</summary>
-    private static string Text(IReadOnlyDictionary<string, string> values, string key, string fallback) =>
-        values.TryGetValue(key, out var value) ? ControlCharacters.Clean(value) : fallback;
+    private static string Text(IReadOnlyDictionary<string, string> values, string key, string fallback)
+    {
+        return values.TryGetValue(key, out var value) ? ControlCharacters.Clean(value) : fallback;
+    }
 
     /// <summary>The value of <paramref name="key"/> as it is, or <paramref name="fallback"/> when it is missing.</summary>
     private static string Secret(IReadOnlyDictionary<string, string> values, string key, string fallback) =>

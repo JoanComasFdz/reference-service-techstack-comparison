@@ -64,26 +64,41 @@ internal sealed record RunMetrics(
     /// How long the warmup took to reach a steady rate, its events, read calls and write calls together; NaN in a
     /// report from before the warmup was recorded.
     /// </summary>
-    public double WarmupSeconds =>
-        Report.Results.Phase0Warmup is { } warmup ? warmup.EventsSeconds + warmup.ApiSeconds + warmup.WriteApiSeconds : double.NaN;
+    public double WarmupSeconds
+    {
+        get
+        {
+            return Report.Results.Phase0Warmup is { } warmup ? warmup.EventsSeconds + warmup.ApiSeconds + warmup.WriteApiSeconds : double.NaN;
+        }
+    }
 
     /// <summary>
     /// The seconds the warmup lost because the service wasn't yet at full speed, its events, read calls and write calls
     /// together (<see cref="WarmupResults"/>); NaN when a part's time lost wasn't recorded.
     /// </summary>
-    public double WarmupLostSeconds =>
-        Report.Results.Phase0Warmup is { EventsLostSeconds: { } events, ApiLostSeconds: { } api, WriteApiLostSeconds: { } write }
-            ? events + api + write
-            : double.NaN;
+    public double WarmupLostSeconds
+    {
+        get
+        {
+            return Report.Results.Phase0Warmup is { EventsLostSeconds: { } events, ApiLostSeconds: { } api, WriteApiLostSeconds: { } write }
+                ? events + api + write
+                : double.NaN;
+        }
+    }
 
     /// <summary>
     /// The 95 % margin of <see cref="WarmupLostSeconds"/>: the parts' margins combined, √(a² + b² + c²); 0 when not
     /// recorded.
     /// </summary>
-    public double WarmupLostMarginSeconds =>
-        Report.Results.Phase0Warmup is { EventsLostMarginSeconds: { } events, ApiLostMarginSeconds: { } api, WriteApiLostMarginSeconds: { } write }
-            ? Math.Sqrt((events * events) + (api * api) + (write * write))
-            : 0;
+    public double WarmupLostMarginSeconds
+    {
+        get
+        {
+            return Report.Results.Phase0Warmup is { EventsLostMarginSeconds: { } events, ApiLostMarginSeconds: { } api, WriteApiLostMarginSeconds: { } write }
+                ? Math.Sqrt((events * events) + (api * api) + (write * write))
+                : 0;
+        }
+    }
 
     /// <summary>
     /// Whether <see cref="WarmupLostSeconds"/> can be ranked: recorded, every part steady, and no part's time lost
@@ -92,30 +107,45 @@ internal sealed record RunMetrics(
     /// grew, say) has a full speed that isn't one, so its time lost goes negative. Either would win the medal for the
     /// wrong reason. The value is still shown.
     /// </summary>
-    public bool IsWarmupLostRanked =>
-        Report.Results.Phase0Warmup is
+    public bool IsWarmupLostRanked
+    {
+        get
         {
-            EventsSteady: true,
-            ApiSteady: true,
-            WriteApiSteady: true,
-            EventsLostSeconds: { } events,
-            ApiLostSeconds: { } api,
-            WriteApiLostSeconds: { } write,
-        } warmup
-        && !IsBelowZero(events, warmup.EventsLostMarginSeconds)
-        && !IsBelowZero(api, warmup.ApiLostMarginSeconds)
-        && !IsBelowZero(write, warmup.WriteApiLostMarginSeconds);
+            return Report.Results.Phase0Warmup is
+            {
+                EventsSteady: true,
+                ApiSteady: true,
+                WriteApiSteady: true,
+                EventsLostSeconds: { } events,
+                ApiLostSeconds: { } api,
+                WriteApiLostSeconds: { } write,
+            } warmup
+                && !IsBelowZero(events, warmup.EventsLostMarginSeconds)
+                && !IsBelowZero(api, warmup.ApiLostMarginSeconds)
+                && !IsBelowZero(write, warmup.WriteApiLostMarginSeconds);
+        }
+    }
 
     /// <summary>Whether the run's read or write API test was aborted, so its numbers are partial.</summary>
-    public bool WasAborted =>
-        Report.Results.Phase3Api.WasAborted || Report.Results.Phase4WriteApi?.WasAborted == true;
+    public bool WasAborted
+    {
+        get
+        {
+            return Report.Results.Phase3Api.WasAborted || Report.Results.Phase4WriteApi?.WasAborted == true;
+        }
+    }
 
     /// <summary>
     /// Whether the run's read or write API test failed more than <see cref="MaxErrorPercent"/> of its requests.
     /// </summary>
-    public bool HasTooManyErrors =>
-        ErrorPercent(Report.Results.Phase3Api) > MaxErrorPercent
-        || (Report.Results.Phase4WriteApi is { } write && ErrorPercent(write) > MaxErrorPercent);
+    public bool HasTooManyErrors
+    {
+        get
+        {
+            return ErrorPercent(Report.Results.Phase3Api) > MaxErrorPercent
+                || (Report.Results.Phase4WriteApi is { } write && ErrorPercent(write) > MaxErrorPercent);
+        }
+    }
 
     /// <summary>
     /// What differs between this run and the reference group of runs (<see cref="Comparability"/>), one
@@ -151,13 +181,20 @@ internal sealed record RunMetrics(
     public double ApiErrorPercent => ErrorPercent(Report.Results.Phase3Api);
 
     /// <summary>The write API test's failed requests as a percentage of its requests; NaN without a write test.</summary>
-    public double WriteApiErrorPercent =>
-        Report.Results.Phase4WriteApi is { } write ? ErrorPercent(write) : double.NaN;
+    public double WriteApiErrorPercent
+    {
+        get
+        {
+            return Report.Results.Phase4WriteApi is { } write ? ErrorPercent(write) : double.NaN;
+        }
+    }
 
     /// <summary>Whether <paramref name="lost"/> is below zero by more than its <paramref name="margin"/>.</summary>
     private static bool IsBelowZero(double lost, double? margin) => lost + (margin ?? 0) < 0;
 
     /// <summary>The failed requests as a percentage of the requests; zero with no request.</summary>
-    public static double ErrorPercent(ApiResults api) =>
-        api.TotalRequests > 0 ? api.ErrorCount * 100.0 / api.TotalRequests : 0;
+    public static double ErrorPercent(ApiResults api)
+    {
+        return api.TotalRequests > 0 ? api.ErrorCount * 100.0 / api.TotalRequests : 0;
+    }
 }

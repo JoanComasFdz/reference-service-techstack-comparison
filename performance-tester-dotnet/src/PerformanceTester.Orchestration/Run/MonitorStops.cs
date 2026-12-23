@@ -67,8 +67,10 @@ internal sealed class MonitorStops
 
     private void Keep(string key, string reason) => _reasons.TryAdd(key, reason);
 
-    private Option<string> Reason(string key) =>
-        _reasons.TryGetValue(key, out var reason)
+    private Option<string> Reason(string key)
+    {
+        return _reasons.TryGetValue(key, out var reason)
             ? new Option<string>.Some(reason)
             : new Option<string>.None();
+    }
 }

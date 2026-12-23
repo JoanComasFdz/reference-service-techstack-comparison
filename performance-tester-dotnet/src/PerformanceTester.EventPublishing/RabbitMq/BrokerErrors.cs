@@ -13,10 +13,12 @@ internal static class BrokerErrors
     /// Whether <paramref name="exception"/> means the broker couldn't be reached (including refused credentials), or
     /// the connection or channel was closed by the broker or the network.
     /// </summary>
-    public static bool IsExpected(Exception exception) =>
-        exception is BrokerUnreachableException
+    public static bool IsExpected(Exception exception)
+    {
+        return exception is BrokerUnreachableException
             or OperationInterruptedException
             or AlreadyClosedException
             or IOException
             or SocketException;
+    }
 }
