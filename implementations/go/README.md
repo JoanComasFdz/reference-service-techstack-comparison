@@ -4,6 +4,8 @@ Go 1.23 with `net/http` and gorilla/mux 1.8.1 for HTTP, GORM 1.31.2 (`gorm.io/dr
 
 On startup GORM's `AutoMigrate` creates the table `go_instrument_status`. It adds missing columns but doesn't change or drop existing ones.
 
+GORM wraps each write in a transaction by default (`SkipDefaultTransaction` is false), so an insert sends `BEGIN`, `INSERT`, `COMMIT`. That default stays, as the [common rules](../README.md#rules-for-every-service) ask.
+
 ## Configuration
 
 Environment variables, with the defaults in `config.go` (`.env.example` lists them):

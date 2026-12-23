@@ -7,7 +7,7 @@ Every service implements the [reference service specification](../README.md#refe
 The services must stay comparable. A change to one service's behaviour or configuration applies to all of them, or is recorded as a deviation in that service's README.
 
 - Use the framework's defaults and idiomatic patterns: no tuning, no batching (one message, one `INSERT`), no caching.
-- No explicit transactions: one `INSERT` is atomic on its own, and transaction handling differs between frameworks. The exceptions are Python, where SQLAlchemy needs `commit()` / `rollback()`, and Quarkus, where Panache's `persist` needs `@Transactional`.
+- No explicit transactions in the code: one `INSERT` is atomic on its own. Where the framework wraps a write in a transaction by default (GORM, Spring Data's `save()`), that default stays; [what each service sends](#what-each-service-sends) shows which do. The exceptions in the code are Python, where SQLAlchemy needs `commit()` / `rollback()`, and Quarkus, where Panache's `persist` needs `@Transactional`.
 - RabbitMQ prefetch 50, so the broker is not the bottleneck. Each service still processes one message at a time: prefetch only keeps the next ones ready. The exception is Bun (1): amqplib runs every prefetched message's callback at once.
 - Acknowledge each message manually, after its row is stored.
 - Publish the `instrumentstatus.kpi.updated` event as a transient message (not persistent) with content type `application/json`, and don't wait for a publisher confirm.
@@ -18,3 +18,28 @@ The services must stay comparable. A change to one service's behaviour or config
 - Builds have no warnings.
 
 These rules are for a fair comparison, not for production: a real service that writes to a database and publishes a message would need an outbox or a transaction around both.
+
+## What each service sends
+
+Measured on 22 and 23 December 2026 with PostgreSQL's `log_statement=all`, after a warm-up, one operation of each kind. Services of the same family that weren't run (other .NET versions, Java 25) send the same, from the same code.
+
+| Service | Per event and per `POST /instrument-status` | `GET /kpi` |
+|---|---|---|
+| Rust (SeaORM), Bun (Prisma) | `INSERT … RETURNING` | `SELECT` |
+| .NET JIT (EF Core), .NET Native AOT (Npgsql) | `DISCARD ALL` and `INSERT`, in one round trip | `DISCARD ALL` and `SELECT`, in one round trip |
+| Go (GORM) | `BEGIN`, `INSERT`, `COMMIT` | `SELECT` |
+| Quarkus (Panache), Spring Boot JVM and native (Spring Data JPA) | `BEGIN`, `INSERT`, `COMMIT`; pgjdbc sends `BEGIN` with the `INSERT`, so 2 round trips | `SELECT` |
+| Python (SQLAlchemy) | `BEGIN`, `INSERT`, `COMMIT` | `BEGIN`, `SELECT`, `ROLLBACK` |
+
+Every write commits once, so every service flushes PostgreSQL's WAL once per event; the differences are round trips and server work. Spring's HikariCP also sends an empty validity check when a connection has been idle for more than 500 ms, which doesn't happen under load. Every service publishes the KPI event the same way, as the rules above say.
+
+## Runtimes and memory
+
+The services keep their runtime's defaults, so the memory and warmup numbers depend on them:
+
+- Java on the JVM runs on the GraalVM CE JDK (`.mise.toml`: `graalvm-jdk-21.0.2` and `graalvm-jdk-25.0.2`), so its top-tier JIT compiler is Graal, not HotSpot's C2. The JVM caps its heap at a quarter of the machine's RAM.
+- GraalVM CE native executables (Quarkus, Spring Boot native) use the Serial GC; G1 is only in Oracle GraalVM.
+- .NET uses Server GC, the ASP.NET Core default. From .NET 9 it adapts the heap to the load (DATAS), which explains part of the memory gap between .NET 8 and .NET 9 and later.
+- Go keeps its GC defaults (`GOGC=100`, no memory limit).
+- .NET JIT against Native AOT also changes the data layer: EF Core in `dotnet<v>`, raw SQL through Npgsql in `dotnet<v>aot`, which also sets `InvariantGlobalization`. Their gap isn't only the runtime's.
+- The JVM, Go and .NET size their heaps from the machine's RAM, so the memory numbers are only comparable between runs on machines with the same RAM.

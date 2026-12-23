@@ -2,7 +2,7 @@
 
 Python 3.13 with FastAPI 0.168.1 on uvicorn 0.58.0, SQLAlchemy 2 over psycopg 3 for PostgreSQL, and pika 1.5.2 for RabbitMQ (versions in `requirements.txt`). The RabbitMQ consumer runs on a background thread with a pika `BlockingConnection`. `GET /kpi` and `POST /instrument-status` are plain `def`s, so FastAPI runs them in its thread pool: SQLAlchemy's calls block, and would block the event loop in an `async def`. `POST /instrument-status` validates its body with a Pydantic model; FastAPI answers an invalid body with `422`, so an exception handler turns it into the `400` the specification asks for. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service), with one deviation.
 
-**Explicit commit.** A SQLAlchemy session doesn't auto-commit, so the service calls `commit()` after each insert (and `rollback()` on failure). It is the only service with an explicit transaction.
+**Explicit commit.** A SQLAlchemy session doesn't auto-commit, so the service calls `commit()` after each insert (and `rollback()` on failure). Quarkus also writes in an explicit transaction (`@Transactional`), and Go and Spring get the same `BEGIN` / `COMMIT` from their framework's defaults ([what each service sends](../README.md#what-each-service-sends)). Reads also run in a transaction, which SQLAlchemy ends with `ROLLBACK`, its default.
 
 On startup `create_all` creates the table `python_instrument_status` if it is missing.
 
