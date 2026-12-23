@@ -329,6 +329,12 @@
   When the recording stops, the tick is cancelled and the loop stops: a read right after the last one would measure almost
   no time, and the reports leave out the samples after the test anyway.
 </p>
+<p>
+  A read that fails is skipped and logged: the state keeps its CPU baseline, so the next read that works measures the
+  longer interval, as the process sampler does. One blip (a stray error line, a slow query) doesn't stop monitoring and
+  so doesn't cost the run its medals. Three failed reads in a row (<code>FailedReads.Limit</code>) are an outage:
+  monitoring stops. A real gap still shows: Orchestration's coverage check flags samples more than 5&nbsp;s apart.
+</p>
 <div class="panel">
 <svg viewBox="0 0 1000 220" role="img" aria-label="Sampler state machine">
   <g class="state-sm" id="sm-starting"><rect class="box-data" x="20" y="80" width="180" height="64" rx="10"></rect><text x="110" y="108" text-anchor="middle" style="font-weight:700">Starting</text><text x="110" y="127" text-anchor="middle" class="small">read now: baseline</text></g>
@@ -338,7 +344,7 @@
   <path class="edge" d="M370,80 C370,30 430,30 430,78" marker-end="url(#arrow)"></path><text x="400" y="26" text-anchor="middle" class="small">Read: record a sample</text>
   <path class="edge" d="M500,112 L848,112" marker-end="url(#arrow)"></path><text x="674" y="104" text-anchor="middle" class="small">Cancelled: the recording stops</text>
   <path class="edge" d="M110,144 C110,205 915,205 915,146" marker-end="url(#arrow)"></path>
-  <text x="500" y="214" text-anchor="middle" class="small">Unreadable (Failed), Cancelled (from Starting)</text>
+  <text x="500" y="214" text-anchor="middle" class="small">3rd Unreadable in a row (Failed), Cancelled (from Starting); a 1st or 2nd Unreadable keeps the state</text>
 </svg>
 </div>
 <p>Click a cell to see what <code>Decide</code> returns:</p>
@@ -407,14 +413,14 @@
   <tr><td><code>MonitoringRequested</code></td><td></td><td>When <code>StartAsync</code> is called.</td></tr>
   <tr><td><code>FirstSampleCollected</code></td><td>Count</td><td>Once, before the first <code>SampleCollected</code>; <code>StartAsync</code> returns the recording.</td></tr>
   <tr><td><code>SampleCollected</code></td><td>Count</td><td>For every sample.</td></tr>
-  <tr><td><code>Failed</code></td><td>Reason</td><td>The system couldn't be read; monitoring stopped. Before the first sample, <code>StartAsync</code> returns this reason as a failure.</td></tr>
+  <tr><td><code>Failed</code></td><td>Reason</td><td>The system couldn't be read three times in a row; monitoring stopped. Before the first sample, <code>StartAsync</code> returns this reason as a failure.</td></tr>
   <tr><td><code>MonitoringStopped</code></td><td>Count</td><td>Always last, whatever the reason.</td></tr>
 </table>
 </div>
 <div class="note">
   <strong>Failures are values.</strong> A read that fails doesn't throw out of the loop, which would end the recording
-  with an error: monitoring stops by itself, reports <code>Failed</code>, and the caller gets the
-  reason. A <code>/proc/stat</code> read that fails is a failure too, never a silent 0&nbsp;% CPU.
+  with an error: it is skipped and logged, and after three in a row monitoring stops by itself, reports
+  <code>Failed</code>, and the caller gets the reason. A <code>/proc/stat</code> read that fails is a failure too, never a silent 0&nbsp;% CPU.
 </div>
 
 <!-- ============================================================ -->
@@ -644,23 +650,33 @@
 
   // ---- Section 3: decision table ----
   const Read = { kind: "read" }, Unreadable = { kind: "unreadable" }, Cancelled = { kind: "cancelled" };
+  const limit = 3;
+  const skipOrStop = (state, keep, released) => {
+    const failed = state.failed + 1;
+    return failed >= limit
+      ? { stop: true, actions: ["LogReadFailed", "Report Failed(reason)", released ? "FailFirstSample(reason)  (no effect once released)" : "FailFirstSample(reason)"], to: "stop" }
+      : { keep: keep(failed), actions: [`LogReadSkipped(reason, ${failed})`], to: state.kind };
+  };
   const decide = (state, obs) => {
     if (state.kind === "starting") {
-      return obs.kind === "read" ? { keep: "Sampling(PreviousCpu = baseline, Count = 0)", actions: [], to: "sampling" }
-        : obs.kind === "unreadable" ? { stop: true, actions: ["LogReadFailed", "Report Failed(reason)", "FailFirstSample(reason)"], to: "stop" }
+      return obs.kind === "read" ? { keep: "Sampling(PreviousCpu = baseline, Count = 0, FailedInARow = 0)", actions: [], to: "sampling" }
+        : obs.kind === "unreadable" ? skipOrStop(state, failed => `Starting(FailedInARow = ${failed})`, false)
         : { stop: true, actions: [], to: "stop" };
     }
     if (state.kind === "sampling") {
       const count = state.count + 1;
-      return obs.kind === "read" ? { keep: `Sampling(PreviousCpu = this reading, Count = ${count})`, actions: count === 1 ? ["RecordSample", "Report FirstSampleCollected(1)", "Report SampleCollected(1)", "SignalFirstSample"] : ["RecordSample", `Report SampleCollected(${count})`], to: "sampling" }
-        : obs.kind === "unreadable" ? { stop: true, actions: ["LogReadFailed", "Report Failed(reason)", "FailFirstSample(reason)  (no effect once released)"], to: "stop" }
+      const since = state.failed > 0 ? "the last read that worked" : "the previous reading";
+      return obs.kind === "read" ? { keep: `Sampling(PreviousCpu = this reading, Count = ${count}, FailedInARow = 0)`, actions: count === 1 ? [`RecordSample (CPU since ${since})`, "Report FirstSampleCollected(1)", "Report SampleCollected(1)", "SignalFirstSample"] : [`RecordSample (CPU since ${since})`, `Report SampleCollected(${count})`], to: "sampling" }
+        : obs.kind === "unreadable" ? skipOrStop(state, failed => `Sampling(PreviousCpu unchanged, Count = ${state.count}, FailedInARow = ${failed})`, state.count > 0)
         : { stop: true, actions: [], to: "stop" };
     }
   };
   const rows = [
-    { label: "Starting", state: { kind: "starting" } },
-    { label: "Sampling (0 samples)", state: { kind: "sampling", count: 0 } },
-    { label: "Sampling (12 samples)", state: { kind: "sampling", count: 12 } },
+    { label: "Starting", state: { kind: "starting", failed: 0 } },
+    { label: "Starting (2 failed reads in a row)", state: { kind: "starting", failed: 2 } },
+    { label: "Sampling (0 samples)", state: { kind: "sampling", count: 0, failed: 0 } },
+    { label: "Sampling (12 samples)", state: { kind: "sampling", count: 12, failed: 0 } },
+    { label: "Sampling (12 samples, 2 failed reads in a row)", state: { kind: "sampling", count: 12, failed: 2 } },
   ];
   const highlight = to => ["starting", "sampling", "stop"].forEach(k => $("sm-" + k).classList.toggle("on", k === to));
   const dt = $("dt");

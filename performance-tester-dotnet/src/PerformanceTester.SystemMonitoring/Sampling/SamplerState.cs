@@ -14,10 +14,12 @@ namespace PerformanceTester.SystemMonitoring.Sampling;
 internal partial record SamplerState
 {
     /// <summary>Nothing read yet. Effect: read the system immediately, to get the baseline.</summary>
-    partial record Starting;
+    /// <param name="FailedInARow">The reads that failed since the last one that worked.</param>
+    partial record Starting(FailedReads FailedInARow);
 
     /// <summary>Effect: wait for the next tick, then read the system.</summary>
     /// <param name="PreviousCpu">The counters the next CPU percentage is measured from; none on Windows.</param>
     /// <param name="Count">Samples collected so far.</param>
-    partial record Sampling(Option<CpuCounters> PreviousCpu, SampleCount Count);
+    /// <param name="FailedInARow">The reads that failed since the last one that worked.</param>
+    partial record Sampling(Option<CpuCounters> PreviousCpu, SampleCount Count, FailedReads FailedInARow);
 }
