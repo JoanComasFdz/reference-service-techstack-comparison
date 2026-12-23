@@ -8,7 +8,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="PerformanceTester.Orchestration.Tests" />
-    <InternalsVisibleTo Include="PerformanceTester.Reporting.IntegrationTests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,4 +1,4 @@
-using PerformanceTester.Orchestration.Summaries;
+using PerformanceTester.Reporting.Summaries;
 
 namespace PerformanceTester.Reporting.IntegrationTests.Builders;
 

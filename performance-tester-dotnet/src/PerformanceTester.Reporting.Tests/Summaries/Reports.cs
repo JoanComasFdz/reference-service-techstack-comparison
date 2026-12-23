@@ -1,6 +1,5 @@
-using PerformanceTester.Reporting;
 
-namespace PerformanceTester.Orchestration.Tests.Summaries;
+namespace PerformanceTester.Reporting.Tests.Summaries;
 
 /// <summary>
 /// Reports to summarise, as the test builds them before their summary: the event test from 5.12345 s to 10 s (100

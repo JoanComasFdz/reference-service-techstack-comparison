@@ -1,6 +1,5 @@
-using PerformanceTester.Reporting;
 
-namespace PerformanceTester.Orchestration.Summaries;
+namespace PerformanceTester.Reporting.Summaries;
 
 /// <summary>
 /// The figures the comparison ranks and the chart shows, computed once from what the run measured, when the test ends

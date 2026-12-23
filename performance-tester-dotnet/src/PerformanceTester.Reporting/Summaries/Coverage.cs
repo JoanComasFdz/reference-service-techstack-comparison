@@ -1,29 +1,25 @@
 using PerformanceTester.Functional;
-using PerformanceTester.Orchestration.Run;
-using PerformanceTester.Reporting;
 
-namespace PerformanceTester.Orchestration.Summaries;
+namespace PerformanceTester.Reporting.Summaries;
 
 /// <summary>
 /// How completely each monitor sampled the run's measured window (<see cref="MeasuredWindow"/>), computed once when the
-/// test ends, from the report's samples and why a monitor stopped on its own (<see cref="MonitorStops"/>). Gaps are
+/// test ends, from the report's samples and why a monitor stopped on its own (<see cref="MonitorStopReasons"/>). Gaps are
 /// rounded to 2 decimals. The comparison decides from it whether the run is ranked.
 /// </summary>
 internal static class Coverage
 {
     /// <summary>The coverage of the process, system and both container monitors in <paramref name="report"/>.</summary>
-    public static MonitoringCoverage Of(TestReport report, MonitorStops stops, string rabbitMqContainerName, string postgresContainerName)
+    public static MonitoringCoverage Of(TestReport report, MonitorStopReasons stops)
     {
         var serviceTimes = report.ProcessResourceSamples.Select(sample => sample.ElapsedSeconds);
         var service = Of(report, serviceTimes, stops.Service);
         var systemTimes = report.SystemResourceSamples.Select(sample => sample.ElapsedSeconds);
         var system = Of(report, systemTimes, stops.System);
         var rabbitMqTimes = report.RabbitMqResourceSamples.Select(sample => sample.ElapsedSeconds);
-        var rabbitMqStop = stops.Container(rabbitMqContainerName);
-        var rabbitMq = Of(report, rabbitMqTimes, rabbitMqStop);
+        var rabbitMq = Of(report, rabbitMqTimes, stops.RabbitMq);
         var postgresTimes = report.PostgresResourceSamples.Select(sample => sample.ElapsedSeconds);
-        var postgresStop = stops.Container(postgresContainerName);
-        var postgres = Of(report, postgresTimes, postgresStop);
+        var postgres = Of(report, postgresTimes, stops.Postgres);
         return new MonitoringCoverage { Service = service, System = system, RabbitMq = rabbitMq, Postgres = postgres };
     }
 

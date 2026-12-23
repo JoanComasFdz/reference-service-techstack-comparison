@@ -333,7 +333,7 @@
   A read that fails is skipped and logged: the state keeps its CPU baseline, so the next read that works measures the
   longer interval, as the process sampler does. One blip (a stray error line, a slow query) doesn't stop monitoring and
   so doesn't cost the run its medals. Three failed reads in a row (<code>FailedReads.Limit</code>) are an outage:
-  monitoring stops. A real gap still shows: Orchestration's coverage check flags samples more than 5&nbsp;s apart.
+  monitoring stops. A real gap still shows: the report's monitoring coverage (Reporting's <code>Summaries/Coverage</code>) flags samples more than 5&nbsp;s apart.
 </p>
 <div class="panel">
 <svg viewBox="0 0 1000 220" role="img" aria-label="Sampler state machine">
