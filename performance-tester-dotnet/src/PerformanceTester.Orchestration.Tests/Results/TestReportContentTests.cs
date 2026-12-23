@@ -185,6 +185,8 @@ public sealed class TestReportContentTests
         Assert.Equal("90s", report.Configuration.ApiDuration);
         Assert.Equal("http://localhost:8094/kpi", report.Configuration.ApiEndpoint);
         Assert.Equal("http://localhost:8094/instrument-status", report.Configuration.WriteApiEndpoint);
+        Assert.Equal(50, report.Configuration.WarmupEvents);
+        Assert.Equal(10, report.Configuration.WarmupApiCalls);
     }
 
     [Fact]
@@ -208,8 +210,8 @@ public sealed class TestReportContentTests
             EventsLostMarginSeconds = 0,
             ApiLostSeconds = null,
             ApiLostMarginSeconds = null,
-            WriteApiLostSeconds = 0,
-            WriteApiLostMarginSeconds = 0,
+            WriteApiLostSeconds = null,
+            WriteApiLostMarginSeconds = null,
         };
         IReadOnlyList<WarmupBatchResult> expectedApiBatches = [new() { Units = 1000, Seconds = 2 }, new() { Units = 1000, Seconds = 1 }];
 
