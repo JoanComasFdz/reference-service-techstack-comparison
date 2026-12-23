@@ -55,10 +55,16 @@ internal static class Highlights
 
     private static IReadOnlyList<string> LeastWarmupLost(IReadOnlyList<RunMetrics> runs)
     {
-        var warmedUp = runs.Where(run => !double.IsNaN(run.WarmupLostSeconds)).ToList();
-        if (warmedUp.Count == 0)
+        var recorded = runs.Where(run => !double.IsNaN(run.WarmupLostSeconds)).ToList();
+        if (recorded.Count == 0)
         {
             return [];
+        }
+
+        var warmedUp = recorded.Where(run => run.IsWarmupLostRanked).ToList();
+        if (warmedUp.Count == 0)
+        {
+            return ["- **Least Time Lost to Warmup:** not ranked (no run's warmup was steady in every part)"];
         }
 
         var least = Best(warmedUp, run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.LowestFirst, "Least Time Lost to Warmup", Seconds);

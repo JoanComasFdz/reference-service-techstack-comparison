@@ -36,6 +36,20 @@ public sealed class AtAGlanceTests
     }
 
     [Fact]
+    public void Lines_WhenARunsWarmupWasNotSteady_ShouldMarkItsTimeLostAndGiveItNoPlace()
+    {
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var go = Runs.WithWarmup(goReport);
+        var rustReport = Runs.Of("rust", runtime: 30, cpu: 10);
+        var rust = Runs.WithWarmup(rustReport, eventsLost: 0.1, apiSteady: false);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go), Metrics.Measure(rust)];
+
+        var lines = AtAGlance.Lines(runs);
+        Assert.EndsWith(" | 2.00 #1 |", lines[4], StringComparison.Ordinal);
+        Assert.EndsWith(" | 0.85! |", lines[5], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Lines_WhenARunHasNoWarmupOrWriteTest_ShouldShowNotMeasured()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);

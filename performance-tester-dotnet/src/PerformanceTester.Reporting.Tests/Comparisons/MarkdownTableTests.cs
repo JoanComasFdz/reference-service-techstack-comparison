@@ -288,7 +288,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheWarmup_ShouldRankTheTimeLostWithItsMarginAndMarkThePartThatWasNotSteady()
+    public void Lines_ForTheWarmup_ShouldRankTheTimeLostWithItsMargin()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var warmedUp = Runs.WithWarmup(goReport);
@@ -296,7 +296,39 @@ public sealed class MarkdownTableTests
 
         var lines = MarkdownTable.Lines(Tables.Warmup, runs);
         Assert.Equal("| # | Process | Lost (s)* | Events Lost (s) | Read Lost (s) | Write Lost (s) | Ran (s)** | Events*** | Read Calls*** | Write Calls*** |", lines[2]);
-        Assert.Equal("| 1 | go | 2.00 ±0.50 🥇 | 1.25 | 0.50 | 0.25 | 78.75 | 6000 | 60000! | 12000 |", lines[4]);
+        Assert.Equal("| 1 | go | 2.00 ±0.50 🥇 | 1.25 | 0.50 | 0.25 | 78.75 | 6000 | 60000 | 12000 |", lines[4]);
+    }
+
+    [Fact]
+    public void Lines_ForTheWarmup_WhenAPartWasNotSteady_ShouldMarkItAndNotRankItsLowerBound()
+    {
+        // Rust's read warmup stopped at its limit before it was steady: its 0.85 s lost is a lower bound, so it can't
+        // beat Go's 2.00 s, measured to full speed.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var go = Runs.WithWarmup(goReport);
+        var rustReport = Runs.Of("rust", runtime: 30, cpu: 10);
+        var rust = Runs.WithWarmup(rustReport, eventsLost: 0.1, apiSteady: false);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rust), Metrics.Measure(go)];
+
+        var lines = MarkdownTable.Lines(Tables.Warmup, runs);
+        Assert.StartsWith("| 1 | rust | 0.85 ±0.50! | 0.10 | 0.50 | 0.25 | 78.75 | 6000 | 60000! | 12000 |", lines[4], StringComparison.Ordinal);
+        Assert.StartsWith("| 2 | go | 2.00 ±0.50 🥇 |", lines[5], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Lines_ForTheWarmup_WhenAPartLostLessThanZeroBeyondItsMargin_ShouldMarkItAndNotRankIt()
+    {
+        // Rust's events lost -3 s ± 0.3: its last batches were slower than its first, so its full speed isn't one.
+        // -2.25 s would win; it is shown, not ranked. -0.2 s ± 0.3 is noise around zero, and still ranked.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var go = Runs.WithWarmup(goReport, eventsLost: -0.2);
+        var rustReport = Runs.Of("rust", runtime: 30, cpu: 10);
+        var rust = Runs.WithWarmup(rustReport, eventsLost: -3);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rust), Metrics.Measure(go)];
+
+        var lines = MarkdownTable.Lines(Tables.Warmup, runs);
+        Assert.StartsWith("| 1 | rust | -2.25 ±0.50! |", lines[4], StringComparison.Ordinal);
+        Assert.StartsWith("| 2 | go | 0.55 ±0.50 🥇 |", lines[5], StringComparison.Ordinal);
     }
 
     [Fact]

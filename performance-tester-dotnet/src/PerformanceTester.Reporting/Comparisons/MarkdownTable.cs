@@ -43,7 +43,7 @@ internal static class MarkdownTable
 
     private static IReadOnlyList<string> RankedCells(Column.Ranked column, IReadOnlyList<RunMetrics> runs)
     {
-        var complete = runs.Where(run => run.IsRanked).Select(run => Estimated(column, run));
+        var complete = runs.Where(run => run.IsRanked && RanksIn(column, run)).Select(run => Estimated(column, run));
         var podium = column.Rank(complete);
         return runs.Select(run => RankedCell(column, run, podium)).ToList();
     }
@@ -52,8 +52,16 @@ internal static class MarkdownTable
     {
         var estimate = Estimated(column, run);
         var text = Text(column, estimate);
+        if (!RanksIn(column, run))
+        {
+            return double.IsFinite(estimate.Value) ? $"{text}!" : text;
+        }
+
         return run.IsRanked ? Medals.Award(text, estimate, podium) : text;
     }
+
+    /// <summary>Whether <paramref name="column"/> ranks <paramref name="run"/>'s value (<see cref="Column.Ranked.Ranks"/>).</summary>
+    private static bool RanksIn(Column.Ranked column, RunMetrics run) => column.Ranks?.Invoke(run) ?? true;
 
     private static Estimate Estimated(Column.Ranked column, RunMetrics run)
     {

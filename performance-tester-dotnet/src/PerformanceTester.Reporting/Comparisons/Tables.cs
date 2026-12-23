@@ -66,7 +66,7 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> WarmupColumns =
     [
         Process,
-        new Column.Ranked("Lost (s)*", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true),
+        new Column.Ranked("Lost (s)*", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true, Ranks: run => run.IsWarmupLostRanked),
         new Column.Plain("Events Lost (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.EventsLostSeconds ?? double.NaN)),
         new Column.Plain("Read Lost (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.ApiLostSeconds ?? double.NaN)),
         new Column.Plain("Write Lost (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.WriteApiLostSeconds ?? double.NaN)),
@@ -81,6 +81,7 @@ internal static class Tables
         "*Lost (s): the seconds the warmup lost because the service wasn't yet at full speed, its events, read calls and write calls together: the time each part's batches took minus the time the same work takes at full speed (the median rate of its last 6 batches). A service at full speed from the first call loses about 0 s, however fast it is; a JIT runtime loses the time it pays before it runs at full speed, which a short burst of work pays too. ± is the 95 % margin from how much the last batches vary; runs within each other's margin share a medal. N/A for reports written before it was recorded, or when a part ran too few batches to tell.",
         "**Ran (s): how long the warmup ran, not ranked: every service runs at least 12 batches of each part before its rate can be called steady, so this is mostly that fixed work divided by the service's speed.",
         "***A count marked ! wasn't steady yet: that part reached its limit first, so full speed wasn't reached and its time lost is a lower bound.",
+        "A Lost marked ! is shown but not ranked: a part wasn't steady (its time lost is a lower bound, so the service could have lost more), or a part's time lost is below zero beyond its margin (its last batches were slower than its first, so what it calls full speed isn't). Either would win the medal for the wrong reason.",
     ];
 
     /// <summary>

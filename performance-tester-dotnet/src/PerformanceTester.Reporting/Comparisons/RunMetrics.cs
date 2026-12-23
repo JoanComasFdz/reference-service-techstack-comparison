@@ -83,6 +83,27 @@ internal sealed record RunMetrics(
             ? Math.Sqrt((events * events) + (api * api) + (write * write))
             : 0;
 
+    /// <summary>
+    /// Whether <see cref="WarmupLostSeconds"/> can be ranked: recorded, every part steady, and no part's time lost
+    /// below zero beyond its margin. A part that stopped at its limit before it was steady never reached full speed,
+    /// so its time lost is only a lower bound; and a part whose last batches were slower than its first (its table
+    /// grew, say) has a full speed that isn't one, so its time lost goes negative. Either would win the medal for the
+    /// wrong reason. The value is still shown.
+    /// </summary>
+    public bool IsWarmupLostRanked =>
+        Report.Results.Phase0Warmup is
+        {
+            EventsSteady: true,
+            ApiSteady: true,
+            WriteApiSteady: true,
+            EventsLostSeconds: { } events,
+            ApiLostSeconds: { } api,
+            WriteApiLostSeconds: { } write,
+        } warmup
+        && !IsBelowZero(events, warmup.EventsLostMarginSeconds)
+        && !IsBelowZero(api, warmup.ApiLostMarginSeconds)
+        && !IsBelowZero(write, warmup.WriteApiLostMarginSeconds);
+
     /// <summary>Whether the run's read or write API test was aborted, so its numbers are partial.</summary>
     public bool WasAborted =>
         Report.Results.Phase3Api.WasAborted || Report.Results.Phase4WriteApi?.WasAborted == true;
@@ -130,6 +151,9 @@ internal sealed record RunMetrics(
     /// <summary>The write API test's failed requests as a percentage of its requests; NaN without a write test.</summary>
     public double WriteApiErrorPercent =>
         Report.Results.Phase4WriteApi is { } write ? ErrorPercent(write) : double.NaN;
+
+    /// <summary>Whether <paramref name="lost"/> is below zero by more than its <paramref name="margin"/>.</summary>
+    private static bool IsBelowZero(double lost, double? margin) => lost + (margin ?? 0) < 0;
 
     /// <summary>The failed requests as a percentage of the requests; zero with no request.</summary>
     public static double ErrorPercent(ApiResults api) =>

@@ -53,7 +53,7 @@ internal static class GoldenReports
         EventsSteady = true,
         EventsSeconds = 12.346,
         ApiCalls = 6000,
-        ApiSteady = false,
+        ApiSteady = true,
         ApiSeconds = 8.5,
         WriteApiCalls = 2000,
         WriteApiSteady = true,
@@ -133,6 +133,7 @@ internal static class GoldenReports
         var writeApi = measured.Results.Phase4WriteApi! with { CpuSeconds = null };
         var warmup = measured.Results.Phase0Warmup! with
         {
+            ApiSteady = false, // as the checked-in legacy file has it
             EventsLostSeconds = null,
             EventsLostMarginSeconds = null,
             EventsBatches = null,
@@ -203,7 +204,8 @@ internal static class GoldenReports
 
     /// <summary>
     /// Three runs to compare: the Go run, a Rust run a minute later at 80 % of its rates and counts and 125 % of its
-    /// CPU and memory, and a Java run a minute after that at 60 % and about 167 %, whose API test was aborted.
+    /// CPU and memory, and a Java run a minute after that at 60 % and about 167 %, whose API test was aborted and whose
+    /// read warmup wasn't steady.
     /// </summary>
     public static IReadOnlyList<TestReport> ThreeRuns()
     {
@@ -211,7 +213,9 @@ internal static class GoldenReports
         var rust = Slower(go, "rustReferenceService", 8093, minutesLater: 1, factor: 0.8);
         var java = Slower(go, "java21ReferenceService", 8081, minutesLater: 2, factor: 0.6);
         var abortedApi = java.Results.Phase3Api with { WasAborted = true, AbortReason = "Aborting: 5 consecutive failures detected" };
-        var javaResults = java.Results with { Phase3Api = abortedApi };
+        // Its read warmup also stopped at its limit before it was steady: a count marked !, a time lost not ranked.
+        var unsteadyWarmup = java.Results.Phase0Warmup! with { ApiSteady = false };
+        var javaResults = java.Results with { Phase3Api = abortedApi, Phase0Warmup = unsteadyWarmup };
         var abortedJava = java with { Results = javaResults };
         return [Summarised(go), Summarised(rust), Summarised(abortedJava)];
     }
