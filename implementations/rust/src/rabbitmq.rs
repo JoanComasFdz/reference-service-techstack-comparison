@@ -88,9 +88,8 @@ pub async fn publish_message(channel: &Channel, routing_key: &str, message: &str
             routing_key,
             BasicPublishOptions::default(),
             message.as_bytes(),
-            BasicProperties::default()
-                .with_content_type("application/json".into())
-                .with_delivery_mode(2), // persistent
+            // Transient (not persistent), no publisher confirm, JSON content type: the rule every service follows.
+            BasicProperties::default().with_content_type("application/json".into()),
         )
         .await?
         .await?;

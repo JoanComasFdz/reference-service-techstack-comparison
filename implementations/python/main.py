@@ -31,6 +31,8 @@ EXCHANGE_NAME = "referenceservice.comparison"
 QUEUE_NAME = "pythonFastAPI"
 ROUTING_KEY_STATUS_CHANGED = "instrument.status.changed"
 ROUTING_KEY_KPI_UPDATED = "instrumentstatus.kpi.updated"
+# The KPI publish rule every service follows: transient (not persistent), no publisher confirm, JSON content type.
+KPI_PROPERTIES = pika.BasicProperties(content_type='application/json')
 
 # RabbitMQ configuration from environment variables
 RABBITMQ_HOST = os.getenv('RABBITMQ_HOST', 'localhost')
@@ -158,7 +160,8 @@ def publish_kpi_event(device_id: str, current_status: str) -> None:
         rabbitmq_channel.basic_publish(
             exchange=EXCHANGE_NAME,
             routing_key=ROUTING_KEY_KPI_UPDATED,
-            body=message_body.encode('utf-8')
+            body=message_body.encode('utf-8'),
+            properties=KPI_PROPERTIES
         )
 
     except Exception as e:

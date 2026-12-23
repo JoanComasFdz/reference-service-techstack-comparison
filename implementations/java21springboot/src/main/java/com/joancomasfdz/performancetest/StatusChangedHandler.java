@@ -5,6 +5,7 @@ import com.joancomasfdz.java21.events.InstrumentStatusChangedEvent;
 import com.joancomasfdz.java21.events.InstrumentStatusKpiUpdatedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.AmqpHeaders;
@@ -106,10 +107,15 @@ public class StatusChangedHandler {
             );
 
             // Publish to exchange
+            // Transient, like every service: Spring AMQP publishes persistent messages by default.
             rabbitTemplate.convertAndSend(
                     RabbitConfig.EXCHANGE_NAME,
                     RabbitConfig.ROUTING_KEY_KPI_UPDATED,
-                    kpiEvent
+                    kpiEvent,
+                    message -> {
+                        message.getMessageProperties().setDeliveryMode(MessageDeliveryMode.NON_PERSISTENT);
+                        return message;
+                    }
             );
         } catch (Exception e) {
             log.error("Error publishing KPI event", e);
