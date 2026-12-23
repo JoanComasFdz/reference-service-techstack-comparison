@@ -3,7 +3,6 @@ package com.joancomasfdz.performancetest;
 import jakarta.persistence.*;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 
@@ -155,11 +154,8 @@ interface InstrumentStatusRepository extends JpaRepository<InstrumentStatus, Int
 
     /**
      * Finds the most recent instrument status record based on timestamp.
-     * This method uses a read-only transaction for optimized query performance,
-     * as it does not modify the entity state or require change tracking.
      *
      * @return the latest instrument status record, or null if no records exist
      */
-    @Transactional(readOnly = true)
     InstrumentStatus findFirstByOrderByTimestampDesc();
 }
