@@ -51,7 +51,7 @@ The call returns its own samples when it reaches the target; the consumer keeps 
 | `EventConsumerProgress.cs`, `EventThroughputSample.cs` | Public data: the progress events, and one throughput sample. |
 | `ServiceCollectionExtensions.cs` | `AddEventConsuming(connectionString, queueName)`. |
 | `Tracking/` | `EventTracking` (pure: the call, its samples, and what `Decide` decides at each tick), `Tick` (record: the count and the last event's time, read at a tick), `TrackingDecision` (union: waiting, reached, timed out), `TargetSignal` (wakes the loop at the target). |
-| `RabbitMq/` | `Subscription` (routing key, prefetch). The exchange name (`ReferenceServiceExchange`) and the connection-and-channel owner (`ChannelConnection`) come from `PerformanceTester.Infrastructure`, shared with EventPublishing. |
+| `RabbitMq/` | `Subscription` (routing key, prefetch), `BrokerErrors` (pure: which RabbitMQ.Client and network exceptions mean the connection closed, turned into failures; the same list as EventPublishing's, which it can't share). The exchange name (`ReferenceServiceExchange`) and the connection-and-channel owner (`ChannelConnection`) come from `PerformanceTester.Infrastructure`, shared with EventPublishing. |
 | `ValueObjects/` | `QueueName`. `RabbitMqConnectionString` and `EventCount` come from `PerformanceTester.Infrastructure`. |
 
 The pure code is unit-tested in `PerformanceTester.EventConsuming.Tests`. Integration tests (`PerformanceTester.EventConsuming.IntegrationTests`) consume from a Testcontainers RabbitMQ, publishing with the production EventPublisher.

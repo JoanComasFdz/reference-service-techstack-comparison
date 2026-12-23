@@ -74,7 +74,7 @@ public sealed class EventConsumer
             _logger.LogError(ex, "EventConsumer can't reach RabbitMQ");
             return new Result<Unit, string>.Failure($"RabbitMQ can't be reached: {ex.Message}");
         }
-        catch (Exception ex) when (IsClosed(ex))
+        catch (Exception ex) when (BrokerErrors.IsClosed(ex))
         {
             _logger.LogError(ex, "RabbitMQ closed the EventConsumer's connection while it subscribed");
             return new Result<Unit, string>.Failure($"RabbitMQ closed the connection: {ex.Message}");
@@ -242,7 +242,7 @@ public sealed class EventConsumer
         {
             await channel.BasicAckAsync(deliveryTag, multiple: false);
         }
-        catch (Exception ex) when (IsClosed(ex))
+        catch (Exception ex) when (BrokerErrors.IsClosed(ex))
         {
             // The channel closed while disconnecting; the broker redelivers unacknowledged events to the next consumer.
             _logger.LogDebug(ex, "Could not acknowledge an event: the channel is closed");
@@ -310,7 +310,7 @@ public sealed class EventConsumer
             await open.Channel.CloseAsync();
             await open.Connection.CloseAsync();
         }
-        catch (Exception ex) when (IsClosed(ex))
+        catch (Exception ex) when (BrokerErrors.IsClosed(ex))
         {
             // The broker or the network closed it first: there is nothing left to close.
             _logger.LogWarning(ex, "RabbitMQ connection was already closed");
@@ -321,19 +321,5 @@ public sealed class EventConsumer
         }
 
         _logger.LogInformation("✓ EventConsumer disconnected");
-    }
-
-    /// <summary>
-    /// Whether <paramref name="exception"/> is how RabbitMQ.Client reports a channel or connection that is already
-    /// closed, by the broker or the network.
-    /// </summary>
-    /// <remarks>
-    /// EventPublishing's <c>BrokerErrors.IsExpected</c> lists the same RabbitMQ.Client exceptions for the publisher. The
-    /// slices can't share the list (the kernel references no package, and slices don't reference each other): change
-    /// both together.
-    /// </remarks>
-    private static bool IsClosed(Exception exception)
-    {
-        return exception is OperationInterruptedException or AlreadyClosedException or IOException;
     }
 }
