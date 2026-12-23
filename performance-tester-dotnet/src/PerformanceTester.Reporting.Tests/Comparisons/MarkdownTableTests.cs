@@ -59,6 +59,27 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
+    public void Lines_ForTheEvents_WhenAMarginIsUnknown_ShouldShowItAsUnknownAndShareTheMedal()
+    {
+        // An event test too short to estimate its noise (a few 500 ms windows): its 100 events/s shows ±?, not as
+        // exact, and the 60 events/s run shares its gold instead of losing to it on a gap nobody can size.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var pythonReport = Runs.Of("python", runtime: 30, cpu: 10);
+        var goRates = Runs.WithEventsAverage(goReport, average: 100, margin: 5.25);
+        var goShort = Runs.WithUnknownMargins(goRates);
+        var pythonRates = Runs.WithEventsAverage(pythonReport, average: 60, margin: 5.25);
+        IReadOnlyList<RunMetrics> runs =
+        [
+            Metrics.Measure(goShort),
+            Metrics.Measure(pythonRates),
+        ];
+
+        var lines = MarkdownTable.Lines(Tables.Events, runs);
+        Assert.StartsWith("| 1 | go | 100.00 ±? 🥇 |", lines[4]);
+        Assert.Matches(@"^\| 2 \| python \| 60\.00 ±[0-9.]+% 🥇 \|", lines[5]);
+    }
+
+    [Fact]
     public void Lines_ForTheRuns_ShouldSortByRuntimeWithoutMedals()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);

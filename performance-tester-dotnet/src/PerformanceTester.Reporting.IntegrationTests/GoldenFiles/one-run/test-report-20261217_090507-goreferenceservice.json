@@ -203,18 +203,14 @@
       "cv_rate": 2.3,
       "avg_response_time_ms": 3.333,
       "total_samples": 2,
-      "total_count": 600,
-      "margin": 0
+      "total_count": 600
     },
     "successful_requests_margin": 1115.84,
-    "write_api_successful_requests_margin": 0,
     "cpu": {
       "events_percent": 112.35,
       "api_percent": 45.5,
       "ms_per_event": 4.494,
-      "ms_per_event_margin": 0,
-      "ms_per_call": 0.4573,
-      "ms_per_call_margin": 0
+      "ms_per_call": 0.4573
     },
     "service": {
       "cpu": {

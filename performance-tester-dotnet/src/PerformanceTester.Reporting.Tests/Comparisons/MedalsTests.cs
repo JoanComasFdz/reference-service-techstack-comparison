@@ -133,5 +133,35 @@ public sealed class MedalsTests
         Assert.Equal("39.9", awarded);
     }
 
+    [Fact]
+    public void HighestFirst_WhenTheLeadersMarginIsUnknown_ShouldShareItsPlaceHoweverLargeTheGap()
+    {
+        // 1000 events/s from a 2-window event test, its noise unknown: 600 can't be told apart from it.
+        var leader = new Estimate(1000, double.NaN);
+        var far = new Estimate(600, 5);
+        IReadOnlyList<Estimate> estimates = [far, leader];
+        int[] expected = [0, 0];
+
+        var podium = Medals.HighestFirst(estimates);
+        var places = podium.Placings.Select(placing => placing.Place);
+        Assert.Equal(expected, places);
+    }
+
+    [Fact]
+    public void LowestFirst_WhenAFollowersMarginIsUnknown_ShouldShareThePlaceButNotWidenItForTheNext()
+    {
+        // 2 has an unknown margin, so it shares 1's place; 3 is compared with 1, the place's first value, and its gap
+        // of 2 is beyond their noise, √(0.5² + 0.5²) ≈ 0.71, so it opens the next place.
+        var first = new Estimate(1, 0.5);
+        var unknown = new Estimate(2, double.NaN);
+        var third = new Estimate(3, 0.5);
+        IReadOnlyList<Estimate> estimates = [third, unknown, first];
+        int[] expected = [0, 0, 1];
+
+        var podium = Medals.LowestFirst(estimates);
+        var places = podium.Placings.Select(placing => placing.Place);
+        Assert.Equal(expected, places);
+    }
+
     private static Estimate Exact(double value) => new(value, 0);
 }

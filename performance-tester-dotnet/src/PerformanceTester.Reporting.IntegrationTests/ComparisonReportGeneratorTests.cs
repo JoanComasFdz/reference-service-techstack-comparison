@@ -158,6 +158,58 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         }
     }
 
+    [Theory]
+    [InlineData(2)] // an event test of two 500 ms windows: too few samples
+    [InlineData(30)] // a run still ramping up: its samples move together and count as fewer than two
+    public async Task GenerateComparisonReport_WhenAnEventMarginCantBeEstimated_ShouldShowItAsUnknownAndShareTheMedal(int windows)
+    {
+        // Arrange: the faster run's events per second rise from 1,600 to 2,400 over its windows (2,000 on average);
+        // the slower one's vary around 1,000. Without a margin for the faster one, the gap can't be told from noise.
+        var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
+        var testDate = new DateTime(2025, 1, 13, 14, 25, 30);
+        var rising = Enumerable.Range(0, windows)
+            .Select(index => new ThroughputMetricSample
+            {
+                Timestamp = testDate.AddSeconds(index * 0.5),
+                ElapsedSeconds = index * 0.5,
+                Rate = 1600 + (800.0 * index / (windows - 1)),
+                CumulativeCount = (index + 1) * 1000,
+            })
+            .ToList();
+        var reports = new[]
+        {
+            new TestReportBuilder()
+                .WithProcessName("rampingService")
+                .WithTestDate(testDate)
+                .WithEventsThroughput(2000.0)
+                .WithEventsThroughputSamples(rising)
+                .Build(),
+            new TestReportBuilder()
+                .WithProcessName("steadyService")
+                .WithTestDate(testDate)
+                .WithEventsThroughput(1000.0)
+                .Build(),
+        };
+
+        try
+        {
+            // Act
+            var folder = System.FileSystem.SourceFolder(tempDir);
+            var toCompare = reports.ToCompare();
+            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var comparison = await Asserting.That(writing).WritesAComparison();
+
+            // Assert
+            Asserting.That(comparison)
+                .AwardsTo("### Event Processing Throughput", "rampingService", "2000.00 ±? 🥇")
+                .AwardsTo("### Event Processing Throughput", "steadyService", "1000.00 ±2.1% 🥇");
+        }
+        finally
+        {
+            System.FileSystem.CleanupTempDirectory(tempDir);
+        }
+    }
+
     [Fact]
     public async Task GenerateComparisonReport_WithIdenticalValues_AwardsOnlyOneMedal()
     {

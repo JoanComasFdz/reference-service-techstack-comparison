@@ -67,8 +67,9 @@ internal static class Highlights
 
     /// <summary>
     /// The highlight line for the best run on <paramref name="measure"/> ± <paramref name="margin"/>, among the runs
-    /// that have a value (not NaN), with the runs that share its place (<paramref name="rank"/>) named as tied. The value is
-    /// written with <paramref name="text"/>.
+    /// that have a value (not NaN), with the runs that share its place (<paramref name="rank"/>) named as tied: "within
+    /// noise", or "noise unknown" when one of them has no margin (NaN, <see cref="Medals"/>). The value is written with
+    /// <paramref name="text"/>.
     /// </summary>
     private static string Best(
         IReadOnlyList<RunMetrics> runs,
@@ -96,7 +97,9 @@ internal static class Highlights
         var bestValue = measure(best);
         var value = text(bestValue);
         var tied = winners.Skip(1).Select(run => run.Report.MonitoredProcess.Name).ToList();
-        var ties = tied.Count == 0 ? string.Empty : $" (tied with {string.Join(", ", tied)}: within noise)";
+        var unknown = winners.Any(run => HasUnknownMargin(run, margin));
+        var reason = unknown ? "noise unknown" : "within noise";
+        var ties = tied.Count == 0 ? string.Empty : $" (tied with {string.Join(", ", tied)}: {reason})";
         return $"- **{title}:** {best.Report.MonitoredProcess.Name} - {value}{ties}";
     }
 
@@ -111,6 +114,12 @@ internal static class Highlights
         var value = measure(run);
         var spread = margin(run);
         return new Estimate(value, spread);
+    }
+
+    private static bool HasUnknownMargin(RunMetrics run, Func<RunMetrics, double> margin)
+    {
+        var spread = margin(run);
+        return double.IsNaN(spread);
     }
 
     private static bool IsMeasured(RunMetrics run, Func<RunMetrics, double> measure)

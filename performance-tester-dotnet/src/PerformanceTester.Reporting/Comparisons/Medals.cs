@@ -4,9 +4,11 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// The medals of a ranked column: 🥇, 🥈 and 🥉 for its first three places. The best value opens the first place; each
 /// next value, best first, shares that place when its gap to the place's first value is within the 95 % margin of that
 /// difference (the two margins combined: √(m₁² + m₂²)), and opens the next place when it isn't. So a gap smaller than
-/// the noise of the two runs wins no medal over the other, and values without a margin share a place only when they
-/// are the same, to within 0.1 % of the larger: a relative tolerance, so tiny values (CPU ms per call, sub-millisecond
-/// latencies) that differ by more than that never share one.
+/// the noise of the two runs wins no medal over the other, and values without a margin (exact: a margin of 0) share a
+/// place only when they are the same, to within 0.1 % of the larger: a relative tolerance, so tiny values (CPU ms per
+/// call, sub-millisecond latencies) that differ by more than that never share one. A value whose margin is unknown
+/// (NaN: too few samples to estimate it) always shares the place: the gap can't be told from noise, however large it
+/// looks.
 /// </summary>
 internal static class Medals
 {
@@ -63,9 +65,17 @@ internal static class Medals
         return [.. placed, placing];
     }
 
-    /// <summary>Whether the gap between <paramref name="first"/> and <paramref name="second"/> is within the noise of both.</summary>
+    /// <summary>
+    /// Whether the gap between <paramref name="first"/> and <paramref name="second"/> is within the noise of both;
+    /// always when either's noise is unknown.
+    /// </summary>
     private static bool WithinNoise(Estimate first, Estimate second)
     {
+        if (double.IsNaN(first.Margin) || double.IsNaN(second.Margin))
+        {
+            return true;
+        }
+
         var gap = Math.Abs(first.Value - second.Value);
         var noise = Math.Sqrt((first.Margin * first.Margin) + (second.Margin * second.Margin));
         var firstSize = Math.Abs(first.Value);

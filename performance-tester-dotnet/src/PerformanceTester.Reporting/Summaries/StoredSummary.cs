@@ -2,7 +2,8 @@ namespace PerformanceTester.Reporting.Summaries;
 
 /// <summary>
 /// The figures a report stores (<see cref="TestReport.Summary"/>). A report written before they were stored has only
-/// its throughputs' averages (<see cref="TestResults"/>): everything else in its summary is not measured.
+/// its throughputs' averages (<see cref="TestResults"/>): everything else in its summary is not measured, and their
+/// margins are unknown.
 /// </summary>
 internal static class StoredSummary
 {
@@ -22,8 +23,6 @@ internal static class StoredSummary
             Events = events,
             Api = api,
             WriteApi = writeApi,
-            SuccessfulRequestsMargin = 0,
-            WriteApiSuccessfulRequestsMargin = 0,
             Cpu = new CpuPerWork(),
             Service = NotMeasured,
             System = NotMeasured,

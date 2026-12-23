@@ -28,7 +28,7 @@ public sealed class RunSummariesTests
         Assert.Null(summary.Cpu.MsPerEvent);
         Assert.Null(summary.Cpu.MsPerCall);
         Assert.Null(summary.Cpu.EventsPercent);
-        Assert.Equal(0, summary.Cpu.MsPerEventMargin);
+        Assert.Null(summary.Cpu.MsPerEventMargin);
     }
 
     [Fact]
@@ -39,13 +39,14 @@ public sealed class RunSummariesTests
         var sampled = Reports.WithServiceCpu(measured, 10, 30, 10, 30, 10, 30, 10, 30);
         var report = Reports.WithCpuTime(sampled, eventsCpuSeconds: 0.5, apiCpuSeconds: 6);
         double[] eventsSamples = [10, 30, 10, 30, 10, 30, 10, 30];
-        var share = MeanMargin.Of(eventsSamples) / 20;
+        var eventsMargin = MeanMargin.Of(eventsSamples);
+        var share = Assert.NotNull(eventsMargin) / 20;
 
         var summary = RunSummaries.Of(report);
         Assert.True(share > 0);
         var expected = Math.Round(share * 5, 4);
         Assert.Equal(expected, summary.Cpu.MsPerEventMargin);
-        Assert.Equal(0, summary.Cpu.MsPerCallMargin); // no sample in the API test
+        Assert.Null(summary.Cpu.MsPerCallMargin); // no sample in the API test: unknown, not 0
     }
 
     [Fact]
@@ -101,7 +102,7 @@ public sealed class RunSummariesTests
         Assert.Equal(25, summary.Events.RampPercent);
         Assert.True(summary.Events.Margin > 0);
         Assert.Null(summary.Api.RampPercent); // two samples: too few
-        Assert.Equal(0, summary.Api.Margin);
+        Assert.Null(summary.Api.Margin); // too few to estimate: unknown, not 0
     }
 
     [Fact]
@@ -121,7 +122,8 @@ public sealed class RunSummariesTests
         ];
         var report = measured with { ApiThroughputSamples = samples };
         var margin = MeanMargin.Of(rates);
-        var storedMargin = Math.Round(margin, 2);
+        var known = Assert.NotNull(margin);
+        var storedMargin = Math.Round(known, 2);
         var expected = Math.Round(storedMargin / 100 * 2999, 2);
 
         var summary = RunSummaries.Of(report);
