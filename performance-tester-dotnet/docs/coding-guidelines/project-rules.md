@@ -4,14 +4,13 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 
 ## Exceptions to the baseline
 
-- **A process that only moves forward is a `Result` railway, not a state machine.** When every step either hands over to the next or ends the process, compose the steps with `Bind`, or a LINQ query when a later step needs an earlier one's output. A `finally` may still clean up. A process that can go back, repeat or wait for outside events stays a state machine.
-- **Absence is `Option<T>`** (`PerformanceTester.Functional`), not `T?`. `T?` stays at framework boundaries, where an API returns or expects `null`; convert where the value enters the slice's own code.
+- **Absence is `Option<T>`** (`PerformanceTester.Functional`), not `T?`. `T?` stays at framework boundaries, where an API returns or expects `null`; convert where the value enters the slice's own code. Reporting's plain-number types are the report file's shape, so they keep `T?` for an unknown number, as the JSON's `null`.
 - **E2E scenarios may pass several arguments on one continuation line,** so the call reads like the command a user types ([E2E rules](../../src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md)).
 - **`PerformanceTester.Analyzers` follows Roslyn's conventions** (visitor classes, `switch` over syntax kinds), not the data and pure-function rules: Roslyn's API shapes that code.
 
 ## Duplication
 
-- **No two places change for the same reason.** Code that only looks alike but would change for different reasons stays apart. Orchestration's step-by-step code may repeat.
+- **Orchestration's step-by-step code may repeat.** The baseline's sharing rule applies everywhere else.
 
 ## Loops
 
@@ -30,20 +29,21 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 - **No back doors.** A value derived from a valid one comes from an operation that can't fail (`SampleCount.Zero`, `count.Next()`). A value whose source guarantees the rule is `Parse(…).OrThrow()`, with a comment that says why it can't fail; tests build values the same way. Input that can be invalid is parsed and its `Result` composed.
 - **A pure function that builds a value object may be a static method on it** (`ServiceName.FromCommandLine`).
 - **`ToString()` returns the underlying value;** unwrap `.Value` only where a primitive-typed API needs it.
-- **Identical validation is shared through a family:** a non-sealed base record with a `protected` constructor and `protected static Parse<T>`, and one `sealed record` per concept, when the concepts could be swapped by mistake.
+- **Identical validation is shared through a family:** a non-sealed base record with a `protected` constructor and `protected static Parse<T>`, and one `sealed record` per concept, when the concepts could be swapped by mistake. The base is `abstract` and never a parameter type: code that works with any member takes a sealed type of its own, which each member converts to.
 - **A trivial value object has no unit test;** test only complex parsing.
 
 ## Shell classes
 
 - **Don't null-check what DI provides.**
 - **Return early** with guard clauses.
-- **Cancellation is a value inside a monitor or a loop:** wrap each framework wait once, where it is called (`ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing)`, `AwaitCancellationAsNoneAsync()`), and return what was gathered. A fault is rethrown.
+- **Cancellation follows the baseline:** a long-running loop ends normally, one-shot work lets the exception propagate. The test is whether anyone uses what was done so far: a monitor's samples are used, half a tracked event count isn't (`EventConsumer.TrackEventsAsync` throws).
+- **A loop wraps each framework wait once,** where it is called (`ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing)`, `AwaitCancellationAsNoneAsync()`), and returns what was gathered. A fault is rethrown.
 - **The run's cancellation throws** `OperationCanceledException`, documented with `<exception>`; only the CLI catches it, to report the command as cancelled.
 - **The one catch-all** fails whoever waits on the work (a `TaskCompletionSource`) and rethrows.
 
 ## Arguments
 
-Code reads top to bottom, so an argument that computes something gets its own line first, in tests too. This widens the baseline's "a pure call gets its own line".
+Code reads top to bottom, so an argument that computes something gets its own line first, in tests too. This widens the baseline's "gather, decide and act never share a line".
 
 - **No construction, call result, built collection or value that changes on every read (`Guid.NewGuid()`, `RunClock.UtcNow`, …) as an argument,** nor any of them under an operator in an argument. Name it first. (checked: PT0001, whose README lists what it allows)
 - **Allowed:** fluent chains as statements, lambdas, simple expressions, text for people, `TimeSpan.From…` with literals, xUnit `Assert` arguments, builders' fluent expressions, a returned construction, attribute and indexer arguments.
