@@ -127,9 +127,12 @@ def save_instrument_status(device_id: str, previous_status: str, current_status:
                 timestamp=datetime.now(timezone.utc)
             )
             db.add(status)
+            # flush() sends the INSERT ... RETURNING, which fills in the id; reading it after commit() would
+            # re-read the row in a second transaction.
+            db.flush()
+            status_id = status.id
             db.commit()
-            db.refresh(status)
-            return status.id
+            return status_id
         except Exception as e:
             logger.error(f"Error saving to database: {e}")
             db.rollback()
