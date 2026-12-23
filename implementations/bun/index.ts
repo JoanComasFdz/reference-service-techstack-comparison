@@ -72,7 +72,7 @@ const prisma = new PrismaClient({ datasourceUrl: DATABASE_URL });
 let httpServer: ReturnType<typeof Bun.serve> | null = null;
 
 // RabbitMQ setup
-async function initializeRabbitMQ(): Promise<amqp.ConfirmChannel> {
+async function initializeRabbitMQ(): Promise<amqp.Channel> {
   console.log("Connecting to RabbitMQ...");
   const connection = await amqp.connect({
     protocol: "amqp",
@@ -82,7 +82,7 @@ async function initializeRabbitMQ(): Promise<amqp.ConfirmChannel> {
     password: RABBITMQ_PASSWORD,
   });
 
-  const channel = await connection.createConfirmChannel();
+  const channel = await connection.createChannel();
 
   // Declare exchange
   await channel.assertExchange(EXCHANGE_NAME, "topic", {
@@ -130,20 +130,18 @@ function createKpiEvent(deviceId: string, currentStatus: string): InstrumentStat
 }
 
 // Publish KPI event
-async function publishKpiEvent(channel: amqp.ConfirmChannel, deviceId: string, currentStatus: string): Promise<void> {
+// Fire and forget, as in every service: no publisher confirm.
+function publishKpiEvent(channel: amqp.Channel, deviceId: string, currentStatus: string): void {
   const kpiEvent = createKpiEvent(deviceId, currentStatus);
   const messageBuffer = Buffer.from(JSON.stringify(kpiEvent));
 
   channel.publish(EXCHANGE_NAME, ROUTING_KEY_KPI_UPDATED, messageBuffer, {
     contentType: "application/json",
   });
-
-  // Wait for RabbitMQ to confirm the message was received
-  await channel.waitForConfirms();
 }
 
 // Process incoming message
-async function processMessage(channel: amqp.ConfirmChannel, message: amqp.ConsumeMessage): Promise<void> {
+async function processMessage(channel: amqp.Channel, message: amqp.ConsumeMessage): Promise<void> {
   const messageContent = message.content.toString();
   const event: InstrumentStatusChangedEvent = JSON.parse(messageContent);
 
@@ -161,12 +159,11 @@ async function processMessage(channel: amqp.ConfirmChannel, message: amqp.Consum
 
   console.log(`Saved instrument status to database with ID: ${savedStatus.id}`);
 
-  // Publish KPI event (waits for confirmation)
-  await publishKpiEvent(channel, deviceId, currentStatus);
+  publishKpiEvent(channel, deviceId, currentStatus);
 }
 
 // Start consuming messages
-async function startConsumer(channel: amqp.ConfirmChannel): Promise<void> {
+async function startConsumer(channel: amqp.Channel): Promise<void> {
   console.log(`Starting consumer for queue: ${QUEUE_NAME}`);
 
   await channel.consume(
