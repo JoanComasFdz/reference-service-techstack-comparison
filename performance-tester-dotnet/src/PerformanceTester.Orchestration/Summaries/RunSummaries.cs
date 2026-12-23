@@ -66,9 +66,10 @@ internal static class RunSummaries
     }
 
     /// <summary>
-    /// The CPU per phase and per unit of work, from the CPU time the service used in the event test and the read API
-    /// test. The margins take the relative margin of the mean of the CPU samples taken in each phase: the CPU time is
-    /// exact, the margin says how much the service's CPU moved inside the phase.
+    /// The CPU per phase and per unit of work, from the CPU time the service used in the event test, the read API test
+    /// and the write API test (when the run has one). The margins take the relative margin of the mean of the CPU samples taken in each phase: the CPU time is
+    /// exact, the margin says how much the service's CPU moved inside the phase. Each margin also adds the clock's
+    /// step (<see cref="TickMarginMs"/>).
     /// </summary>
     private static CpuPerWork Cpu(TestReport report)
     {
@@ -81,8 +82,11 @@ internal static class RunSummaries
         var msPerCall = MsPer(apiCpuSeconds, report.Results.Phase3Api.SuccessCount);
         var eventsMargin = RelativeMargin(report, phases.Phase2Start, phases.Phase2End);
         var apiMargin = RelativeMargin(report, phases.Phase3Start, phases.Phase3End);
-        var msPerEventMargin = eventsMargin * msPerEvent;
-        var msPerCallMargin = apiMargin * msPerCall;
+        var eventsTicks = TickMarginMs(report, report.Configuration.NumEvents);
+        var apiTicks = TickMarginMs(report, report.Results.Phase3Api.SuccessCount);
+        var msPerEventMargin = eventsMargin * msPerEvent + eventsTicks;
+        var msPerCallMargin = apiMargin * msPerCall + apiTicks;
+        var write = WriteCpu(report);
         return new CpuPerWork
         {
             EventsPercent = PercentOf(eventsCpuSeconds, eventsSeconds),
@@ -91,8 +95,42 @@ internal static class RunSummaries
             MsPerEventMargin = Rounded(msPerEventMargin, 4),
             MsPerCall = Rounded(msPerCall, 4),
             MsPerCallMargin = Rounded(msPerCallMargin, 4),
+            WriteApiPercent = write.Percent,
+            MsPerWrite = write.MsPer,
+            MsPerWriteMargin = write.MsPerMargin,
         };
     }
+
+    /// <summary>
+    /// The write API test's CPU, computed as the read API test's: over its duration, and per successful request with
+    /// its margin, rounded the same way; all null in a run without a write test.
+    /// </summary>
+    private static (double? Percent, double? MsPer, double? MsPerMargin) WriteCpu(TestReport report)
+    {
+        var phases = report.PhaseTimestamps;
+        if (report.Results.Phase4WriteApi is not { } writeApi || phases is not { Phase4Start: { } start, Phase4End: { } end })
+        {
+            return (null, null, null);
+        }
+
+        var msPerWrite = MsPer(writeApi.CpuSeconds, writeApi.SuccessCount);
+        var margin = RelativeMargin(report, start, end);
+        var ticks = TickMarginMs(report, writeApi.SuccessCount);
+        var msPerWriteMargin = margin * msPerWrite + ticks;
+        var percent = PercentOf(writeApi.CpuSeconds, end - start);
+        var roundedMsPerWrite = Rounded(msPerWrite, 4);
+        var roundedMargin = Rounded(msPerWriteMargin, 4);
+        return (percent, roundedMsPerWrite, roundedMargin);
+    }
+
+    /// <summary>
+    /// How far the CPU time per unit can be off because the operating system counts CPU time in steps
+    /// (<see cref="MonitoredProcess.CpuTimeResolutionMs"/>): a phase's CPU time is the difference of two reads, each up
+    /// to one step behind, so up to two steps over <paramref name="units"/>, in milliseconds. It is a bound, not noise,
+    /// so it is added to the noise margin rather than combined with it. 0 without a step or a unit.
+    /// </summary>
+    private static double TickMarginMs(TestReport report, int units) =>
+        report.MonitoredProcess.CpuTimeResolutionMs is { } step && units > 0 ? 2 * step / units : 0;
 
     /// <summary>
     /// The margin of the mean of the service's CPU samples taken from <paramref name="start"/> to

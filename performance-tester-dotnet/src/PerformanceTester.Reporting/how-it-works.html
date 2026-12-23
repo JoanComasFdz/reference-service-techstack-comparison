@@ -393,9 +393,11 @@
   (<code>Summaries/StoredSummary</code>). Each throughput is summarised around the average the test measured and stored
   in the report's results: the consumed events over the time from the start of publishing to the last event, and each
   API test's successful requests from the first to the last. Nothing is computed again from the samples at comparison
-  time, so the number a comparison ranks is the number in the run's report. The CPU per event and per call is the CPU
-  time the service's process used between the start and the end of the phase (<code>cpu_seconds</code>, read from the
-  operating system), divided by the work: exact, not estimated from the samples. The
+  time, so the number a comparison ranks is the number in the run's report. The CPU per event, per read call and per write
+  call is the CPU time the service's process used between the start and the end of the phase (<code>cpu_seconds</code>,
+  read from the operating system), divided by the work: exact, not estimated from the samples. Its margin is the
+  relative margin of the phase's CPU samples plus the two steps of the operating system's CPU clock the phase's CPU
+  time can be off by (<code>monitored_process.cpu_time_resolution_ms</code>, 10 ms on Linux), over the work. The
   minimum leaves zeros out (the first samples, before anything arrived, would always win). Peak, minimum, standard
   deviation and the coefficient of variation (the standard deviation as a share of the mean rate) describe the
   windows' rates; the response time is 1000 / average. Edit the stored average and the rates, each
@@ -544,11 +546,11 @@
 <table>
   <tr><th>Table</th><th>Rows sorted by</th><th>Ranked columns</th></tr>
   <tr><td>Test Runs Overview</td><td>runtime, lowest first</td><td>Runtime ↓ (the date, events, API duration and workers are shown as they are)</td></tr>
-  <tr><td>At a Glance</td><td>service name</td><td>none of its own: events/s, read and write calls/s, CPU ms/event and ms/call, peak memory and warmup, each with the place it took in its own table (#1, runs within noise sharing a place)</td></tr>
+  <tr><td>At a Glance</td><td>service name</td><td>none of its own: events/s, read and write calls/s, CPU ms/event, ms/call and ms/write, peak memory and warmup, each with the place it took in its own table (#1, runs within noise sharing a place)</td></tr>
   <tr><td>Event Processing Throughput</td><td>average, highest first</td><td>Avg ↑, Peak ↑, Min ↑ (zeros left out); Std Dev and CV% shown, not ranked</td></tr>
   <tr><td>API Throughput</td><td>average, highest first</td><td>Error % ↓, Avg ↑, P95 ↓, P99 ↓ (measured by k6, of the successful requests only); Successful Requests, Errors, Peak, Min, Std Dev, CV% and Avg Response Time shown, not ranked: with one worker, calls per second, the average response time and the request count are one result</td></tr>
   <tr><td>Write API Throughput</td><td>average, highest first</td><td>Error % ↓, Avg ↑, P95 ↓, P99 ↓, the same as the API table (only the runs that have a write API test; the table is left out when none has)</td></tr>
-  <tr><td>Process CPU Usage</td><td>CPU ms/event, lowest first</td><td>CPU ms/event ↓, CPU ms/call ↓ (the CPU time per event consumed and per successful read call); Avg, Peak, Events and API CPU % shown, not ranked</td></tr>
+  <tr><td>Process CPU Usage</td><td>CPU ms/event, lowest first</td><td>CPU ms/event ↓, CPU ms/call ↓, CPU ms/write ↓ (the CPU time per event consumed, per successful read call and per successful write call); Avg, Peak, Events, API and Write CPU % shown, not ranked</td></tr>
   <tr><td>Process Memory Usage</td><td>average, lowest first</td><td>Avg ↓, Peak ↓</td></tr>
   <tr><td>System-Wide Metrics</td><td>run order</td><td>none: the machine's Avg CPU, Peak CPU and Avg Memory are shown as context, because they measure the whole machine, not the service</td></tr>
 </table>

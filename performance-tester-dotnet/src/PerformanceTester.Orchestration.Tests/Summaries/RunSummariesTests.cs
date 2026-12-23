@@ -50,6 +50,61 @@ public sealed class RunSummariesTests
     }
 
     [Fact]
+    public void Of_ShouldDivideTheWriteTestsCpuTimeByItsSuccessfulCalls()
+    {
+        // 9 s of CPU in the 30 s write test (42 s to 72 s), 3,000 successful calls: 3 ms a write, 30 % of a core.
+        var measured = Reports.WithSamples();
+        var report = Reports.WithWriteTest(measured, successfulCalls: 3000, cpuSeconds: 9);
+
+        var summary = RunSummaries.Of(report);
+        Assert.Equal(3, summary.Cpu.MsPerWrite);
+        Assert.Equal(30, summary.Cpu.WriteApiPercent);
+        Assert.Null(summary.Cpu.MsPerWriteMargin); // no sample in the write test: unknown, not 0
+    }
+
+    [Fact]
+    public void Of_WithoutAWriteTest_ShouldLeaveTheWriteCpuUnmeasured()
+    {
+        var measured = Reports.WithSamples();
+        var report = Reports.WithCpuTime(measured, eventsCpuSeconds: 0.5, apiCpuSeconds: 6);
+
+        var summary = RunSummaries.Of(report);
+        Assert.Null(summary.Cpu.MsPerWrite);
+        Assert.Null(summary.Cpu.WriteApiPercent);
+        Assert.Null(summary.Cpu.MsPerWriteMargin);
+    }
+
+    [Fact]
+    public void Of_ShouldAddTwoStepsOfTheCpuClockOverTheWorkToTheCpuMargin()
+    {
+        // As above, with the CPU time counted in 10 ms steps: the event test's CPU time can be off by 20 ms, which over
+        // 100 events is 0.2 ms an event, added to the margin from the samples.
+        var measured = Reports.WithSamples();
+        var sampled = Reports.WithServiceCpu(measured, 10, 30, 10, 30, 10, 30, 10, 30);
+        var stepped = Reports.WithCpuClockStep(sampled, stepMs: 10);
+        var report = Reports.WithCpuTime(stepped, eventsCpuSeconds: 0.5, apiCpuSeconds: 6);
+        double[] eventsSamples = [10, 30, 10, 30, 10, 30, 10, 30];
+        var eventsMargin = MeanMargin.Of(eventsSamples);
+        var share = Assert.NotNull(eventsMargin) / 20;
+
+        var summary = RunSummaries.Of(report);
+        var expected = Math.Round((share * 5) + 0.2, 4);
+        Assert.Equal(expected, summary.Cpu.MsPerEventMargin);
+    }
+
+    [Fact]
+    public void Of_WhenTheCpuSamplesGiveNoMargin_ShouldKeepTheCpuMarginUnknownWhateverTheClockStep()
+    {
+        // The step bounds only the clock: without the noise, the margin is still unknown, not just the step.
+        var measured = Reports.WithSamples();
+        var stepped = Reports.WithCpuClockStep(measured, stepMs: 10);
+        var report = Reports.WithCpuTime(stepped, eventsCpuSeconds: 0.5, apiCpuSeconds: 6);
+
+        var summary = RunSummaries.Of(report);
+        Assert.Null(summary.Cpu.MsPerCallMargin);
+    }
+
+    [Fact]
     public void Of_ShouldSummariseTheResourcesOverTheMeasuredWindow()
     {
         var report = Reports.WithSamples();

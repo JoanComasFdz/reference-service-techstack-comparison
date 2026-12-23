@@ -206,12 +206,12 @@ public sealed class MarkdownTableTests
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go), Metrics.Measure(rust)];
         string[] expectedRows =
         [
-            "| 1 | rust | 4.877 🥇 | 2.501 🥇 | 17.50 | 25.00 | 10.00 | 25.00 |",
-            "| 2 | go | 9.753 🥈 | 5.002 🥈 | 35.00 | 50.00 | 20.00 | 50.00 |",
+            "| 1 | rust | 4.877 🥇 | 2.501 🥇 | N/A | 17.50 | 25.00 | 10.00 | 25.00 | N/A |",
+            "| 2 | go | 9.753 🥈 | 5.002 🥈 | N/A | 35.00 | 50.00 | 20.00 | 50.00 | N/A |",
         ];
 
         var lines = MarkdownTable.Lines(Tables.Cpu, runs);
-        Assert.Equal("| # | Process | CPU ms/event* | CPU ms/call* | Avg CPU %** | Peak CPU %** | Events CPU %*** | API CPU %*** |", lines[2]);
+        Assert.Equal("| # | Process | CPU ms/event* | CPU ms/call* | CPU ms/write* | Avg CPU %** | Peak CPU %** | Events CPU %*** | API CPU %*** | Write CPU %*** |", lines[2]);
         Assert.Equal(expectedRows, lines.Skip(4).Take(2));
     }
 
@@ -230,12 +230,36 @@ public sealed class MarkdownTableTests
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(python), Metrics.Measure(dotnet)];
         string[] expectedRows =
         [
-            "| 1 | dotnet | 4.000 🥇 | 2.000 🥇 | 60.00 | 80.00 | 40.00 | 80.00 |",
-            "| 2 | python | 9.753 🥈 | 5.002 🥈 | 35.00 | 50.00 | 20.00 | 50.00 |",
+            "| 1 | dotnet | 4.000 🥇 | 2.000 🥇 | N/A | 60.00 | 80.00 | 40.00 | 80.00 | N/A |",
+            "| 2 | python | 9.753 🥈 | 5.002 🥈 | N/A | 35.00 | 50.00 | 20.00 | 50.00 | N/A |",
         ];
 
         var lines = MarkdownTable.Lines(Tables.Cpu, runs);
         Assert.Equal(expectedRows, lines.Skip(4).Take(2));
+    }
+
+    [Fact]
+    public void Lines_ForTheCpu_ShouldRankTheCpuTimePerWriteCallWithItsMargin()
+    {
+        // go spends 0.5 ms ± 0.02 a write, rust 0.4 ms ± 0.02: apart beyond their noise, so rust takes the gold. java's
+        // 0.41 ms ± 0.02 is within rust's noise and shares it. Sorted by CPU ms/event, the same for all three here.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 0);
+        var rustReport = Runs.Of("rust", runtime: 20, cpu: 0);
+        var javaReport = Runs.Of("java", runtime: 40, cpu: 0);
+        var go = Runs.WithWriteCpu(goReport, msPerWrite: 0.5, margin: 0.02, percent: 15);
+        var rust = Runs.WithWriteCpu(rustReport, msPerWrite: 0.4, margin: 0.02, percent: 12);
+        var java = Runs.WithWriteCpu(javaReport, msPerWrite: 0.41, margin: 0.02, percent: 12.3);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go), Metrics.Measure(rust), Metrics.Measure(java)];
+
+        string[] expectedRows =
+        [
+            "| 1 | go | 0.000 🥇 | N/A | 0.500 ±4.0% 🥈 | 0.00 | 0.00 | 0.00 | N/A | 15.00 |",
+            "| 2 | rust | 0.000 🥇 | N/A | 0.400 ±5.0% 🥇 | 0.00 | 0.00 | 0.00 | N/A | 12.00 |",
+            "| 3 | java | 0.000 🥇 | N/A | 0.410 ±4.9% 🥇 | 0.00 | 0.00 | 0.00 | N/A | 12.30 |",
+        ];
+
+        var lines = MarkdownTable.Lines(Tables.Cpu, runs);
+        Assert.Equal(expectedRows, lines.Skip(4).Take(3));
     }
 
     [Fact]

@@ -49,11 +49,11 @@
 
 ## At a Glance (sorted by service - each value with its place in its own table)
 
-| # | Process | Events/s | Read calls/s | Write calls/s | CPU ms/event | CPU ms/call | Peak Memory (MiB) | Warmup lost (s) |
-|---|---------|----------|--------------|---------------|--------------|-------------|-------------------|-----------------|
-| 1 | goReferenceService | 250.00 #1 | 995.92 #1 | 299.99 #1 | 4.494 #1 | 0.457 #1 | 55.00 #1 | 0.40 #1 |
-| 2 | java21ReferenceService (aborted) | 150.00 | 597.55 | 299.99 | 7.490 | 1.270 | 91.67 | 1.11! |
-| 3 | rustReferenceService | 200.00 #1 | 796.74 #2 | 299.99 #1 | 5.617 #1 | 0.715 #1 | 68.75 #2 | 0.62 #1 |
+| # | Process | Events/s | Read calls/s | Write calls/s | CPU ms/event | CPU ms/call | CPU ms/write | Peak Memory (MiB) | Warmup lost (s) |
+|---|---------|----------|--------------|---------------|--------------|-------------|--------------|-------------------|-----------------|
+| 1 | goReferenceService | 250.00 #1 | 995.92 #1 | 299.99 #1 | 4.494 #1 | 0.457 #1 | 2.000 #1 | 55.00 #1 | 0.40 #1 |
+| 2 | java21ReferenceService (aborted) | 150.00 | 597.55 | 299.99 | 7.490 | 1.270 | 3.333 | 91.67 | 1.11! |
+| 3 | rustReferenceService | 200.00 #1 | 796.74 #2 | 299.99 #1 | 5.617 #1 | 0.715 #1 | 2.500 #1 | 68.75 #2 | 0.62 #1 |
 
 Each value is the one its own table ranks, with the place it took there: #1 is the best, and runs within each other's noise share a place, so the places run 1, 1, 2. A run that isn't ranked (marked in its name) shows its value without a place, and so does a warmup lost marked !, which its table doesn't rank. No stack wins every column: the table shows what each one gives up for what it gets.
 
@@ -145,17 +145,17 @@ A Lost marked ! is shown but not ranked: a part wasn't steady (its time lost is 
 
 ### Process CPU Usage (sorted by CPU ms/event - lower is better)
 
-| # | Process | CPU ms/event* | CPU ms/call* | Avg CPU %** | Peak CPU %** | Events CPU %*** | API CPU %*** |
-|---|---------|---------------|--------------|-------------|--------------|-----------------|--------------|
-| 1 | goReferenceService | 4.494 ±? 🥇 | 0.457 ±? 🥇 | 72.62 | 112.35 | 112.35 | 45.50 |
-| 2 | rustReferenceService | 5.617 ±? 🥇 | 0.715 ±? 🥇 | 90.77 | 140.44 | 140.44 | 56.88 |
-| 3 | java21ReferenceService (aborted) | 7.490 ±? | 1.270 ±? | 121.03 | 187.25 | 187.25 | 75.83 |
+| # | Process | CPU ms/event* | CPU ms/call* | CPU ms/write* | Avg CPU %** | Peak CPU %** | Events CPU %*** | API CPU %*** | Write CPU %*** |
+|---|---------|---------------|--------------|---------------|-------------|--------------|-----------------|--------------|----------------|
+| 1 | goReferenceService | 4.494 ±? 🥇 | 0.457 ±? 🥇 | 2.000 ±? 🥇 | 72.62 | 112.35 | 112.35 | 45.50 | 60.00 |
+| 2 | rustReferenceService | 5.617 ±? 🥇 | 0.715 ±? 🥇 | 2.500 ±? 🥇 | 90.77 | 140.44 | 140.44 | 56.88 | 75.00 |
+| 3 | java21ReferenceService (aborted) | 7.490 ±? | 1.270 ±? | 3.333 ±? | 121.03 | 187.25 | 187.25 | 75.83 | 100.00 |
 
-*CPU ms/event and CPU ms/call: the CPU time the service spent per event consumed and per successful API call, read from the operating system at the start and the end of each test. They compare the cost of the work, whatever its rate, so they are the ones ranked.
+*CPU ms/event, CPU ms/call and CPU ms/write: the CPU time the service spent per event consumed, per successful read call (GET /kpi) and per successful write call (POST /instrument-status), read from the operating system at the start and the end of each test. They compare the cost of the work, whatever its rate, so they are the ones ranked. ± is the 95 % margin from how much the service's CPU moved during the test, plus the two steps of the operating system's CPU clock (10 ms on Linux) each test's CPU time can be off by, over its work: in a short test of a cheap service, that step alone can be most of it. N/A for CPU ms/write in a run without a write test, or a report from before it was recorded.
 
 **Avg CPU % and Peak CPU %: not ranked. 100 % is one core. The API tests run for a fixed time, and a faster service answers more requests in it, so it spends more CPU per second: a lower CPU % can mean a slower service, not a cheaper one.
 
-***Events CPU % and API CPU %: that CPU time over the event test's and the API test's duration, not ranked for the same reason. Avg CPU % covers both, so a service that finishes the events sooner has more of the API test in it.
+***Events CPU %, API CPU % and Write CPU %: that CPU time over the event test's, the read API test's and the write API test's duration, not ranked for the same reason. Avg CPU % covers all three, so a service that finishes the events sooner has more of the API tests in it.
 
 ### Process Memory Usage (sorted by Avg - lower is better)
 
@@ -184,6 +184,7 @@ Memory is the service's resident memory (RSS), sampled every 500 ms. It is a lev
 - **Fastest Write API Throughput:** goReferenceService - 299.99 calls/s (tied with rustReferenceService: noise unknown)
 - **Lowest CPU per Event:** goReferenceService - 4.494 ms (tied with rustReferenceService: noise unknown)
 - **Lowest CPU per API Call:** goReferenceService - 0.457 ms (tied with rustReferenceService: noise unknown)
+- **Lowest CPU per Write Call:** goReferenceService - 2.000 ms (tied with rustReferenceService: noise unknown)
 - **Lowest Peak Memory Usage:** goReferenceService - 55.00 MiB
 - **Least Time Lost to Warmup:** goReferenceService - 0.40 s (tied with rustReferenceService: within noise)
 

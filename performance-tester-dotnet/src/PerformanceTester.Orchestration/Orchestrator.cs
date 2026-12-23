@@ -43,6 +43,12 @@ public sealed class Orchestrator
     private static readonly TimeSpan QueueRecoveryDelay = TimeSpan.FromMilliseconds(500);
 
     /// <summary>
+    /// The fewest steps of the CPU clock a phase's CPU time should span (<see cref="WarnIfFewCpuSteps"/>): at 100, the two
+    /// steps it can be off by are 2 % of it.
+    /// </summary>
+    private const double MinCpuSteps = 100;
+
+    /// <summary>
     /// How long the run pauses before each measured phase (the event test, the read API test, the write API test), so
     /// the work of the phase before (garbage collection, flushing, the database clearing) doesn't land in the next
     /// one's CPU time and throughput. The same for every service; the pause isn't measured.
@@ -542,6 +548,7 @@ public sealed class Orchestrator
             output.PublishMetrics.Duration.TotalSeconds,
             output.PublishMetrics.EventsPerSecond.Value);
         _logger.LogInformation("The service used {CpuSeconds:F3}s of CPU in the event test", output.CpuTime.TotalSeconds);
+        WarnIfFewCpuSteps("Event test", output.CpuTime);
         if (output.StoredRows.Value != config.EventCount.Value)
         {
             _logger.LogWarning(
@@ -657,6 +664,29 @@ public sealed class Orchestrator
             result.P95RequestDurationMs.Value,
             result.P99RequestDurationMs.Value);
         _logger.LogInformation("{Name}: the service used {CpuSeconds:F3}s of CPU", name, output.CpuTime.TotalSeconds);
+        WarnIfFewCpuSteps(name, output.CpuTime);
+    }
+
+    /// <summary>
+    /// Warns when a phase's CPU time spans fewer than <see cref="MinCpuSteps"/> steps of the operating system's CPU
+    /// clock (<see cref="ProcessMonitor.CpuTimeResolution"/>): the two steps it can be off by are then more than 2 % of
+    /// it. The CPU margins include them, so the run is still ranked fairly, but its CPU figures are coarse.
+    /// </summary>
+    private void WarnIfFewCpuSteps(string name, TimeSpan cpuTime)
+    {
+        var steps = cpuTime / ProcessMonitor.CpuTimeResolution;
+        if (steps >= MinCpuSteps)
+        {
+            return;
+        }
+
+        var share = 2 / steps * 100;
+        _logger.LogWarning(
+            "{Name}: the service's CPU time is only {Steps:F0} steps of the {Step} ms CPU clock, so its CPU per unit can be off by up to {Share:F1} %; run more events or a longer API test for finer CPU figures",
+            name,
+            steps,
+            ProcessMonitor.CpuTimeResolution.TotalMilliseconds,
+            share);
     }
 
     // ---- Measured window ----

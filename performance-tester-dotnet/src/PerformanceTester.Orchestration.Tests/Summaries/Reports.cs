@@ -94,6 +94,31 @@ internal static class Reports
         return report with { Results = results };
     }
 
+    /// <summary>
+    /// <paramref name="report"/> with a write API test from 42 s to 72 s: <paramref name="successfulCalls"/> successful
+    /// calls, and <paramref name="cpuSeconds"/> of the service's CPU.
+    /// </summary>
+    public static TestReport WithWriteTest(TestReport report, int successfulCalls, double cpuSeconds)
+    {
+        var writeApi = report.Results.Phase3Api with
+        {
+            TotalRequests = successfulCalls,
+            SuccessCount = successfulCalls,
+            ErrorCount = 0,
+            CpuSeconds = cpuSeconds,
+        };
+        var results = report.Results with { Phase4WriteApi = writeApi };
+        var phases = report.PhaseTimestamps with { Phase4Start = 42, Phase4End = 72 };
+        return report with { Results = results, PhaseTimestamps = phases };
+    }
+
+    /// <summary><paramref name="report"/> with its service's CPU time counted in steps of <paramref name="stepMs"/>.</summary>
+    public static TestReport WithCpuClockStep(TestReport report, double stepMs)
+    {
+        var process = report.MonitoredProcess with { CpuTimeResolutionMs = stepMs };
+        return report with { MonitoredProcess = process };
+    }
+
     /// <summary><paramref name="report"/> with event rates <paramref name="rates"/>, one sample a second from 5.5 s.</summary>
     public static TestReport WithEventRates(TestReport report, params double[] rates)
     {

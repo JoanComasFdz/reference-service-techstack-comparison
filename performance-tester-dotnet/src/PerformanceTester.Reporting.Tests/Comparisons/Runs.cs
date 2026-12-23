@@ -163,6 +163,17 @@ internal static class Runs
     }
 
     /// <summary>
+    /// <paramref name="report"/> with its write API test's CPU as the test stores it: <paramref name="msPerWrite"/> ms
+    /// ± <paramref name="margin"/> a successful write call, at <paramref name="percent"/> % of a core.
+    /// </summary>
+    public static TestReport WithWriteCpu(TestReport report, double msPerWrite, double margin, double percent)
+    {
+        var cpu = report.Summary!.Cpu with { MsPerWrite = msPerWrite, MsPerWriteMargin = margin, WriteApiPercent = percent };
+        var summary = report.Summary with { Cpu = cpu };
+        return report with { Summary = summary };
+    }
+
+    /// <summary>
     /// <paramref name="report"/>, its service at <paramref name="eventsCpu"/> % through the event test and
     /// <paramref name="apiCpu"/> % through the API test (averaging both, peaking at the higher), and the CPU time per
     /// event and per call that gives (<see cref="WithCpuFigures"/>).

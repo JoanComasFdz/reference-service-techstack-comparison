@@ -65,8 +65,15 @@ public sealed class ProcessMonitor
     }
 
     /// <summary>
+    /// The step <see cref="ReadCpuTime"/> counts in: Linux reports a process's CPU time in clock ticks of 10 ms (USER_HZ,
+    /// 100 a second, fixed for /proc), Windows updates it on each timer interrupt, 15.625 ms by default. A read can be
+    /// up to one step behind the CPU the process really used, so the difference of two reads can be off by up to two.
+    /// </summary>
+    public static TimeSpan CpuTimeResolution { get; } = OperatingSystem.IsWindows() ? TimeSpan.FromMilliseconds(15.625) : TimeSpan.FromMilliseconds(10);
+
+    /// <summary>
     /// The CPU time <paramref name="processId"/> has used since it started, all cores together, as the operating system
-    /// counts it (in 10 ms ticks on Linux). The difference between two reads is the CPU time the process used between
+    /// counts it (in steps of <see cref="CpuTimeResolution"/>). The difference between two reads is the CPU time the process used between
     /// them: exact, where an average of the samples' CPU percentages is only an estimate.
     /// </summary>
     /// <returns>The CPU time; or a failure when the process doesn't exist, has exited or can't be read.</returns>
