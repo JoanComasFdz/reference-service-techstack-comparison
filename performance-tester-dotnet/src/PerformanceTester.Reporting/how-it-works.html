@@ -388,8 +388,8 @@
 <!-- ============================================================ -->
 <h2>6. The series' summaries</h2>
 <p>
-  The report's <code>summary</code> holds each series' figures, computed once when the test ended (Orchestration's
-  <code>Summaries/RunSummaries</code>, with <code>SampleStatistics</code>), and Reporting only reads them
+  The report's <code>summary</code> holds each series' figures, computed once when the test ended (<code>Summaries/RunSummaries</code>, with
+  <code>SampleStatistics</code>, which Orchestration calls through <code>ReportSummaries.Complete</code>), and the comparison and the chart only read them
   (<code>Summaries/StoredSummary</code>). Each throughput is summarised around the average the test measured and stored
   in the report's results: the consumed events over the time from the start of publishing to the last event, and each
   API test's successful requests from the first to the last. Nothing is computed again from the samples at comparison
@@ -513,7 +513,7 @@
 <p>
   Each ranked column gets its own podium: its first three <em>places</em>, the highest first for throughput, the lowest
   first for resources and response time (<code>Medals.HighestFirst</code>, <code>Medals.LowestFirst</code>). A run's
-  average comes with a margin, stored in the summary (Orchestration's <code>MeanMargin</code>): the 95&nbsp;% interval of that average from the run's own
+  average comes with a margin, stored in the summary (<code>Summaries/MeanMargin</code>): the 95&nbsp;% interval of that average from the run's own
   samples, where neighbouring samples that move together count as fewer independent ones (lag-1 autocorrelation). The best
   value opens the first place. Each next value shares its place when the gap to the place's <em>first</em> value is
   within the noise of both, √(m₁² + m₂²), and opens the next place otherwise. So a 1&nbsp;% gap between two runs
@@ -590,6 +590,7 @@
   <tr><td><code>Files/ReportText.cs</code></td><td><span class="pill pure">pure</span></td><td>Cleans the text of a report read back: control characters become spaces.</td></tr>
   <tr><td><code>ValueObjects/ReportsToCompare.cs</code></td><td><span class="pill data">data</span></td><td>The reports to compare: <code>Parse</code> fails when there is none, so the comparison never gets an empty list.</td></tr>
   <tr><td><code>Comparisons/RunMetrics.cs</code>, <code>Table.cs</code>, <code>Column.cs</code>, <code>Podium.cs</code></td><td><span class="pill data">data</span></td><td>A run's numbers; a table; a column (a union: shown as it is, or ranked); the best three values.</td></tr>
+  <tr><td><code>ReportSummaries.cs</code>, <code>Summaries/RunSummaries.cs</code>, <code>Throughputs.cs</code>, <code>SampleStatistics.cs</code>, <code>MeanMargin.cs</code>, <code>Ramp.cs</code>, <code>MeasuredWindow.cs</code>, <code>Coverage.cs</code></td><td><span class="pill pure">pure</span></td><td>The report's summary, computed once when the test ends: throughputs with their peaks, spread, margins and ramps; CPU per phase, per event and per call from the CPU times; CPU and memory over the measured phases, without the pauses between them. And its monitoring coverage: each monitor's samples in the window, its longest gap, and why it stopped on its own (<code>MonitorStopReasons.cs</code>).</td></tr>
   <tr><td><code>Summaries/StoredSummary.cs</code></td><td><span class="pill pure">pure</span></td><td>The summary a report stores; for a report from before it, one with only the stored throughput averages.</td></tr>
   <tr><td><code>RunSummary.cs</code>, <code>ThroughputSummary.cs</code>, <code>ResourceUse.cs</code>, <code>ResourceSummary.cs</code>, <code>CpuPerWork.cs</code></td><td><span class="pill data">data</span></td><td>The report's summary: what the comparison ranks and the chart shows, computed when the test ended.</td></tr>
 </table>

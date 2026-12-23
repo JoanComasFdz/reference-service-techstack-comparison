@@ -1,6 +1,5 @@
-using PerformanceTester.Reporting;
 
-namespace PerformanceTester.Orchestration.Summaries;
+namespace PerformanceTester.Reporting.Summaries;
 
 /// <summary>
 /// The part of a run whose resource samples the summaries cover: the measured phases, from the start of the event test

@@ -1,6 +1,6 @@
-using PerformanceTester.Orchestration.Summaries;
+using PerformanceTester.Reporting.Summaries;
 
-namespace PerformanceTester.Orchestration.Tests.Summaries;
+namespace PerformanceTester.Reporting.Tests.Summaries;
 
 public sealed class RunSummariesTests
 {

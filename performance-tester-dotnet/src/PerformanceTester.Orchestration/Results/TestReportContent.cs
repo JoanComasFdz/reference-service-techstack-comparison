@@ -6,7 +6,6 @@ using PerformanceTester.EventPublishing;
 using PerformanceTester.Infrastructure.Messaging;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.Run;
-using PerformanceTester.Orchestration.Summaries;
 using PerformanceTester.Orchestration.ValueObjects;
 using PerformanceTester.Orchestration.Warmup;
 using PerformanceTester.ProcessMonitoring;
@@ -70,9 +69,11 @@ internal static class TestReportContent
             RabbitMqContainerInfo = ContainerInfoOf(config.Containers.RabbitMqName, rabbitMqMetrics),
             PostgresContainerInfo = ContainerInfoOf(config.Containers.PostgresName, postgresMetrics),
         };
-        var summary = RunSummaries.Of(measured);
-        var monitoring = Coverage.Of(measured, run.Samples.Stops, config.Containers.RabbitMq, config.Containers.Postgres);
-        return measured with { Summary = summary, Monitoring = monitoring };
+        var stops = run.Samples.Stops;
+        var rabbitMqStop = stops.Container(config.Containers.RabbitMq);
+        var postgresStop = stops.Container(config.Containers.Postgres);
+        var stopReasons = new MonitorStopReasons(stops.Service, stops.System, rabbitMqStop, postgresStop);
+        return ReportSummaries.Complete(measured, stopReasons);
     }
 
     /// <summary>

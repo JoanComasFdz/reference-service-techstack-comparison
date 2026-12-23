@@ -1,7 +1,6 @@
 using MathNet.Numerics.Statistics;
-using PerformanceTester.Reporting;
 
-namespace PerformanceTester.Orchestration.Summaries;
+namespace PerformanceTester.Reporting.Summaries;
 
 /// <summary>
 /// The statistics of a report's series: sample standard deviation (N-1), CV% = stdDev / mean * 100, a min that
