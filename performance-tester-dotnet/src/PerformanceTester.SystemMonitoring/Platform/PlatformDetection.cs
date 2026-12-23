@@ -27,12 +27,15 @@ internal static class PlatformDetection
     public static DetectedPlatform Detect(CommandRunner commands)
     {
         var wslVersion = DetectWslVersion();
-        var isWsl2 = WslKernel.IsWsl2(wslVersion);
-        var source = DetectSource(isWsl2, commands);
+        var source = DetectSource(wslVersion, commands);
         return new DetectedPlatform(source, wslVersion);
     }
 
-    private static SystemSource DetectSource(bool isWsl2, CommandRunner commands)
+    /// <summary>
+    /// <c>/proc</c> in a container and on Linux or WSL1; the Windows host, through PowerShell, on Windows and under WSL2
+    /// when PowerShell is found.
+    /// </summary>
+    private static SystemSource DetectSource(Option<string> wslVersion, CommandRunner commands)
     {
         if (IsContainer())
         {
@@ -46,6 +49,7 @@ internal static class PlatformDetection
             return new SystemSource.WindowsHost(powerShell);
         }
 
+        var isWsl2 = WslKernel.IsWsl2(wslVersion);
         return isWsl2
             ? FindPowerShell(commands).Match<SystemSource>(
                 found => new SystemSource.WindowsHost(found.Value),

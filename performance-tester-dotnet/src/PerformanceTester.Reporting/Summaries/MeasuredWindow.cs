@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 
 namespace PerformanceTester.Reporting.Summaries;
 
@@ -77,21 +78,24 @@ internal static class MeasuredWindow
         return at >= window.Start && at <= window.End && (double.IsNaN(before) || before >= window.Start);
     }
 
-    private static List<(double Start, double End)> Merged(IEnumerable<(double Start, double End)> windows)
+    /// <summary>The windows in start order, each one that overlaps the one before joined into it.</summary>
+    private static IReadOnlyList<(double Start, double End)> Merged(IEnumerable<(double Start, double End)> windows)
     {
-        var merged = new List<(double Start, double End)>();
-        foreach (var window in windows.OrderBy(window => window.Start))
+        var ordered = windows.OrderBy(window => window.Start);
+        return ordered.Aggregate(ImmutableList<(double Start, double End)>.Empty, JoinOrAppend);
+    }
+
+    private static ImmutableList<(double Start, double End)> JoinOrAppend(
+        ImmutableList<(double Start, double End)> merged,
+        (double Start, double End) window)
+    {
+        if (merged.IsEmpty || window.Start > merged[^1].End)
         {
-            if (merged.Count > 0 && window.Start <= merged[^1].End)
-            {
-                merged[^1] = (merged[^1].Start, Math.Max(merged[^1].End, window.End));
-            }
-            else
-            {
-                merged.Add(window);
-            }
+            return merged.Add(window);
         }
 
-        return merged;
+        var last = merged[^1];
+        var joined = (last.Start, Math.Max(last.End, window.End));
+        return merged.SetItem(merged.Count - 1, joined);
     }
 }
