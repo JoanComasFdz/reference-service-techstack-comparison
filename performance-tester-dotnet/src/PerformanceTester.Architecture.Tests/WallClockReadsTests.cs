@@ -15,6 +15,39 @@ public sealed class WallClockReadsTests
     }
 
     [Fact]
+    public void OnlyTheClockUsesAStopwatch()
+    {
+        var files = SourceFiles.UnderSrcWithText();
+
+        var unexpected = WallClockReads.UnexpectedStopwatches(files);
+        var listed = string.Join(Environment.NewLine, unexpected);
+        Assert.True(
+            unexpected.Count == 0,
+            $"Time a duration as the difference of two RunClock.UtcNow readings, the one clock for measurements (project-rules.md, Culture and time):{Environment.NewLine}{listed}");
+    }
+
+    [Theory]
+    [InlineData("var stopwatch = Stopwatch.StartNew();")]
+    [InlineData("var started = Stopwatch.GetTimestamp();")]
+    public void ASliceStartingAStopwatchIsListed(string line)
+    {
+        IReadOnlyList<(string Path, string Text)> files = [("PerformanceTester.EventPublishing/EventPublisher.cs", line)];
+        IReadOnlyList<string> expected = ["PerformanceTester.EventPublishing/EventPublisher.cs"];
+
+        var unexpected = WallClockReads.UnexpectedStopwatches(files);
+        Assert.Equal(expected, unexpected);
+    }
+
+    [Fact]
+    public void TheClockStartingAStopwatchIsNotListed()
+    {
+        IReadOnlyList<(string Path, string Text)> files = [(WallClockReads.Clock, "private static readonly long StartedTimestamp = Stopwatch.GetTimestamp();")];
+
+        var unexpected = WallClockReads.UnexpectedStopwatches(files);
+        Assert.Empty(unexpected);
+    }
+
+    [Fact]
     public void AnAllowedFileExists()
     {
         var missing = WallClockReads.Allowed.Where(path => !SourceFiles.Exists(path)).ToList();

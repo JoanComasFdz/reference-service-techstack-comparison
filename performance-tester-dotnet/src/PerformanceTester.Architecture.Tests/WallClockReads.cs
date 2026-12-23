@@ -6,7 +6,8 @@ namespace PerformanceTester.Architecture.Tests;
 /// The production files that read the system clock (<c>DateTime.Now</c>/<c>UtcNow</c>,
 /// <c>DateTimeOffset.Now</c>/<c>UtcNow</c>) without being allowed to. Measurements read
 /// <c>Infrastructure/Time/RunClock</c>, which a system clock step can't move, so a duration or a rate is always the
-/// time that passed. Only labels may read the system clock.
+/// time that passed. Only labels may read the system clock, and only the clock itself starts a <c>Stopwatch</c>: a
+/// duration is the difference of two <c>RunClock</c> readings, so every measurement reads one clock.
 /// </summary>
 internal static partial class WallClockReads
 {
@@ -33,6 +34,19 @@ internal static partial class WallClockReads
             .Select(file => file.Path)
             .ToList();
 
+    /// <summary>The clock itself, the one production file that may use <c>Stopwatch</c>.</summary>
+    public const string Clock = "PerformanceTester.Infrastructure/Time/RunClock.cs";
+
+    /// <summary>The production files in <paramref name="files"/> other than <see cref="Clock"/> that use <c>Stopwatch</c>.</summary>
+    /// <param name="files">Each file's path relative to <c>src/</c>, with '/', and its text.</param>
+    public static IReadOnlyList<string> UnexpectedStopwatches(IReadOnlyList<(string Path, string Text)> files) =>
+        files
+            .Where(file => IsProduction(file.Path))
+            .Where(file => file.Path != Clock)
+            .Where(file => StopwatchUse().IsMatch(file.Text))
+            .Select(file => file.Path)
+            .ToList();
+
     private static bool IsProduction(string path)
     {
         var project = path[..path.IndexOf('/')];
@@ -41,4 +55,7 @@ internal static partial class WallClockReads
 
     [GeneratedRegex(@"\bDateTime(Offset)?\.(Utc)?Now\b")]
     private static partial Regex SystemClock();
+
+    [GeneratedRegex(@"\bStopwatch\.(StartNew|GetTimestamp|GetElapsedTime)\b")]
+    private static partial Regex StopwatchUse();
 }

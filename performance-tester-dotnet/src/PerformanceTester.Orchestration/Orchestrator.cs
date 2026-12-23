@@ -9,6 +9,7 @@ using PerformanceTester.EventPublishing;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.Orchestration.Cpu;
 using PerformanceTester.Orchestration.Events;
 using PerformanceTester.Orchestration.Progress;
 using PerformanceTester.Orchestration.Results;
@@ -41,12 +42,6 @@ public sealed class Orchestrator
 {
     private static readonly TimeSpan ServiceDiscoveryTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan QueueRecoveryDelay = TimeSpan.FromMilliseconds(500);
-
-    /// <summary>
-    /// The fewest steps of the CPU clock a phase's CPU time should span (<see cref="WarnIfFewCpuSteps"/>): at 100, the two
-    /// steps it can be off by are 2 % of it.
-    /// </summary>
-    private const double MinCpuSteps = 100;
 
     /// <summary>
     /// How long the run pauses before each measured phase (the event test, the read API test, the write API test), so
@@ -356,9 +351,11 @@ public sealed class Orchestrator
         var start = RunClock.UtcNow.UtcDateTime;
         var eventsPlan = new WarmupPlan(config.WarmupEventCount.Value, SteadyRate.EventBatch, config.WarmupMode);
         var apiPlan = new WarmupPlan(config.WarmupApiCallCount.Value, SteadyRate.ApiCallBatch, config.WarmupMode);
+        var read = new LoadRequest.Read(config.ApiUrl);
+        var write = new LoadRequest.Write(config.WriteApiUrl);
         var warmedUp = from events in InBatchesAsync("events", eventsPlan, size => WarmupEventsAsync(config, size, cancellationToken))
-                       from apiCalls in InBatchesAsync("API calls", apiPlan, size => CallApiAsync(config, size, cancellationToken))
-                       from writeApiCalls in InBatchesAsync("write API calls", apiPlan, size => CallWriteApiAsync(config, size, cancellationToken))
+                       from apiCalls in InBatchesAsync("API calls", apiPlan, size => CallApiAsync(read, size, cancellationToken))
+                       from writeApiCalls in InBatchesAsync("write API calls", apiPlan, size => CallApiAsync(write, size, cancellationToken))
                        from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database during warmup", cancellationToken)
                        from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues during warmup", cancellationToken)
                        let end = RunClock.UtcNow.UtcDateTime
@@ -379,9 +376,10 @@ public sealed class Orchestrator
         var step = WarmupBatcher.Start(plan);
         while (step is BatchStep.RunBatch run)
         {
-            var stopwatch = Stopwatch.StartNew();
+            var started = RunClock.UtcNow;
             var ran = await batch(run.Size);
-            var took = ran.Select(_ => stopwatch.Elapsed);
+            var finished = RunClock.UtcNow;
+            var took = ran.Select(_ => finished - started);
             step = WarmupBatcher.Decide(plan, run.State, run.Size, took);
             _logger.LogInformation("Warmup: {Done} of up to {Limit} {What}", run.State.Done + run.Size, plan.Limit, what);
         }
@@ -404,20 +402,11 @@ public sealed class Orchestrator
         return warmedUp.Select(_ => Unit.Value);
     }
 
-    /// <summary>Calls the read API <paramref name="size"/> times. A failed call doesn't fail the warmup; a
-    /// service that stops answering does (<see cref="ApiWarmup.MaxUnansweredInARow"/>).</summary>
-    private async Task<Result<Unit, string>> CallApiAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
+    /// <summary>Makes <paramref name="request"/> <paramref name="size"/> times: reads the API or posts events to the
+    /// write API. A failed call doesn't fail the warmup; a service that stops answering does
+    /// (<see cref="ApiWarmup.MaxUnansweredInARow"/>).</summary>
+    private async Task<Result<Unit, string>> CallApiAsync(LoadRequest request, int size, CancellationToken cancellationToken)
     {
-        var request = new LoadRequest.Read(config.ApiUrl);
-        var called = await _apiWarmup.CallAsync(request, size, cancellationToken);
-        return called.Select(_ => Unit.Value).MapError(error => $"Warmup: {error}");
-    }
-
-    /// <summary>Posts <paramref name="size"/> events to the write API. A failed call doesn't fail the warmup; a
-    /// service that stops answering does (<see cref="ApiWarmup.MaxUnansweredInARow"/>).</summary>
-    private async Task<Result<Unit, string>> CallWriteApiAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
-    {
-        var request = new LoadRequest.Write(config.WriteApiUrl);
         var called = await _apiWarmup.CallAsync(request, size, cancellationToken);
         return called.Select(_ => Unit.Value).MapError(error => $"Warmup: {error}");
     }
@@ -549,7 +538,8 @@ public sealed class Orchestrator
             output.PublishMetrics.EventsPerSecond.Value);
         _logger.LogInformation("The service used {CpuSeconds:F3}s of CPU in the event test", output.CpuTime.TotalSeconds);
         WarnIfFewCpuSteps("Event test", output.CpuTime);
-        if (output.StoredRows.Value != config.EventCount.Value)
+        var complete = StoredEvents.IsComplete(output.StoredRows, config.EventCount);
+        if (!complete)
         {
             _logger.LogWarning(
                 "The service stored {Rows} rows for {Count} events: the comparison won't rank this run",
@@ -643,9 +633,15 @@ public sealed class Orchestrator
             config.Api.VirtualUsers,
             config.Api.FailureLimit,
             scriptDirectory,
-            progress => RunProgress.FromApi(progress).Tap(reportProgress),
+            progress => ReportApiProgress(progress, reportProgress),
             cancellationToken);
         return run.MapError(error => $"{name} failed: {error}");
+    }
+
+    private static void ReportApiProgress(ApiLoadTesterProgress progress, Action<TestRunProgress> reportProgress)
+    {
+        var reported = RunProgress.FromApi(progress);
+        reported.Tap(reportProgress);
     }
 
     private void LogApiTest(string name, ApiTestOutput output)
@@ -668,25 +664,23 @@ public sealed class Orchestrator
     }
 
     /// <summary>
-    /// Warns when a phase's CPU time spans fewer than <see cref="MinCpuSteps"/> steps of the operating system's CPU
-    /// clock (<see cref="ProcessMonitor.CpuTimeResolution"/>): the two steps it can be off by are then more than 2 % of
-    /// it. The CPU margins include them, so the run is still ranked fairly, but its CPU figures are coarse.
+    /// Warns when a phase's CPU time is coarse (<see cref="CpuClockSteps.FindCoarse"/>). The CPU margins include the
+    /// two steps it can be off by, so the run is still ranked fairly, but its CPU figures are coarse.
     /// </summary>
     private void WarnIfFewCpuSteps(string name, TimeSpan cpuTime)
     {
-        var steps = cpuTime / ProcessMonitor.CpuTimeResolution;
-        if (steps >= MinCpuSteps)
-        {
-            return;
-        }
+        var coarse = CpuClockSteps.FindCoarse(cpuTime, ProcessMonitor.CpuTimeResolution);
+        coarse.Tap(found => LogCoarseCpuTime(name, found));
+    }
 
-        var share = 2 / steps * 100;
+    private void LogCoarseCpuTime(string name, CoarseCpuTime coarse)
+    {
         _logger.LogWarning(
             "{Name}: the service's CPU time is only {Steps:F0} steps of the {Step} ms CPU clock, so its CPU per unit can be off by up to {Share:F1} %; run more events or a longer API test for finer CPU figures",
             name,
-            steps,
+            coarse.Steps,
             ProcessMonitor.CpuTimeResolution.TotalMilliseconds,
-            share);
+            coarse.ErrorPercent);
     }
 
     // ---- Measured window ----
