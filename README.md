@@ -102,7 +102,7 @@ The [performance tester](performance-tester-dotnet/README.md) runs each service 
 3. **API test:** k6 calls `GET /kpi` for a set duration, with one worker that sends each call when the previous one has answered, so the service waits for the client. Reports throughput, success rate and response times (average, p95, p99).
 4. **Write API test:** k6 posts events to `POST /instrument-status` for the same duration. Reports the same measures as the API test.
 
-Throughout, it samples the service process (CPU, memory, threads), the PostgreSQL and RabbitMQ containers, and the machine. Each run writes a JSON report, per-metric JSON files and a chart; `compare` turns a folder of runs into one Markdown comparison.
+Throughout, it samples the service process (CPU, memory, threads), the PostgreSQL and RabbitMQ containers, and the machine. Each run writes one JSON report (samples included) and a PNG chart; `compare` turns a folder of runs into one Markdown comparison.
 
 What the numbers are for is in [What this comparison is for](#what-this-comparison-is-for). Beyond what it lists, it does not measure tuned production configurations, batching, caching, connection-pool tuning or horizontal scaling. `--workers` above 1 goes beyond the baseline, and the comparison doesn't rank such runs against 1-worker runs.
 
