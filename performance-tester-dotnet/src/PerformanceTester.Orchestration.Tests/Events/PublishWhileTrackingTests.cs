@@ -5,8 +5,8 @@ namespace PerformanceTester.Orchestration.Tests.Events;
 
 public sealed class PublishWhileTrackingTests
 {
-    private static readonly Result<Unit, string> Consumed = new Result<Unit, string>.Success(Unit.Value);
-    private static readonly Result<Unit, string> TimedOut = new Result<Unit, string>.Failure("timed out");
+    private static readonly Result<string, string> Consumed = new Result<string, string>.Success("consumed");
+    private static readonly Result<string, string> TimedOut = new Result<string, string>.Failure("timed out");
     private static readonly Result<int, string> Published = new Result<int, string>.Success(42);
     private static readonly Result<int, string> PublishFailed = new Result<int, string>.Failure("broker gone");
 
@@ -14,7 +14,7 @@ public sealed class PublishWhileTrackingTests
     public async Task RunAsync_WhenPublishingFails_ShouldStopTheTrackingAndReturnThePublishFailure()
     {
         var trackingStopped = false;
-        async Task<Result<Unit, string>> TrackUntilStopped(CancellationToken token)
+        async Task<Result<string, string>> TrackUntilStopped(CancellationToken token)
         {
             // Only a stop ends this tracking: without one, the test hangs.
             await Task.Delay(Timeout.Infinite, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -26,9 +26,10 @@ public sealed class PublishWhileTrackingTests
         var run = await PublishWhileTracking.RunAsync(
             TrackUntilStopped,
             () => Task.FromResult(PublishFailed),
+            Combine,
             CancellationToken.None);
 
-        var failure = Assert.IsType<Result<int, string>.Failure>(run);
+        var failure = Assert.IsType<Result<string, string>.Failure>(run);
         Assert.Equal("broker gone", failure.Error);
         Assert.True(trackingStopped);
     }
@@ -37,16 +38,17 @@ public sealed class PublishWhileTrackingTests
     public async Task RunAsync_WhenPublishingThrows_ShouldStopTheTrackingAndRethrow()
     {
         var trackingStopped = false;
-        async Task<Result<Unit, string>> TrackUntilStopped(CancellationToken token)
+        async Task<Result<string, string>> TrackUntilStopped(CancellationToken token)
         {
             await Task.Delay(Timeout.Infinite, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             trackingStopped = token.IsCancellationRequested;
             return Consumed;
         }
 
-        var run = PublishWhileTracking.RunAsync<int>(
+        var run = PublishWhileTracking.RunAsync<int, string, string>(
             TrackUntilStopped,
             () => throw new InvalidOperationException("bug"),
+            Combine,
             CancellationToken.None);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => run);
@@ -54,10 +56,10 @@ public sealed class PublishWhileTrackingTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenBothSucceed_ShouldWaitForTheTrackingAndReturnWhatWasPublished()
+    public async Task RunAsync_WhenBothSucceed_ShouldWaitForTheTrackingAndCombineWhatBothReturned()
     {
         var trackingStopped = true;
-        async Task<Result<Unit, string>> TrackAWhile(CancellationToken token)
+        async Task<Result<string, string>> TrackAWhile(CancellationToken token)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(50), CancellationToken.None);
             trackingStopped = token.IsCancellationRequested;
@@ -67,10 +69,11 @@ public sealed class PublishWhileTrackingTests
         var run = await PublishWhileTracking.RunAsync(
             TrackAWhile,
             () => Task.FromResult(Published),
+            Combine,
             CancellationToken.None);
 
-        var success = Assert.IsType<Result<int, string>.Success>(run);
-        Assert.Equal(42, success.Value);
+        var success = Assert.IsType<Result<string, string>.Success>(run);
+        Assert.Equal("42 consumed", success.Value);
         Assert.False(trackingStopped);
     }
 
@@ -80,9 +83,10 @@ public sealed class PublishWhileTrackingTests
         var run = await PublishWhileTracking.RunAsync(
             _ => Task.FromResult(TimedOut),
             () => Task.FromResult(Published),
+            Combine,
             CancellationToken.None);
 
-        var failure = Assert.IsType<Result<int, string>.Failure>(run);
+        var failure = Assert.IsType<Result<string, string>.Failure>(run);
         Assert.Equal("timed out", failure.Error);
     }
 
@@ -91,7 +95,7 @@ public sealed class PublishWhileTrackingTests
     {
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
-        async Task<Result<Unit, string>> Track(CancellationToken token)
+        async Task<Result<string, string>> Track(CancellationToken token)
         {
             await Task.Delay(Timeout.Infinite, token);
             return Consumed;
@@ -103,6 +107,8 @@ public sealed class PublishWhileTrackingTests
             return Published;
         }
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => PublishWhileTracking.RunAsync(Track, Publish, cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => PublishWhileTracking.RunAsync(Track, Publish, Combine, cancelled.Token));
     }
+
+    private static string Combine(int published, string tracked) => $"{published} {tracked}";
 }

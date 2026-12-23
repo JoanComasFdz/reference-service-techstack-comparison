@@ -265,9 +265,9 @@
   <rect class="box-shell" x="790" y="40" width="200" height="110" rx="8"></rect>
   <text x="890" y="66" text-anchor="middle">Orchestration</text>
   <text x="890" y="88" text-anchor="middle" class="small">TrackEventsAsync (warmup,</text>
-  <text x="890" y="102" text-anchor="middle" class="small">event test), ClearSamples,</text>
-  <text x="890" y="116" text-anchor="middle" class="small">GetThroughputSamples</text>
-  <text x="890" y="130" text-anchor="middle" class="small">(reporting)</text>
+  <text x="890" y="102" text-anchor="middle" class="small">event test); the event</text>
+  <text x="890" y="116" text-anchor="middle" class="small">test's samples go to</text>
+  <text x="890" y="130" text-anchor="middle" class="small">the report</text>
 
   <path id="p-in" class="edge" d="M210,95 L288,95" marker-end="url(#arrow)"></path>
   <path id="p-call" class="edge" d="M788,95 L692,95" marker-end="url(#arrow)"></path>
@@ -287,8 +287,8 @@
 <ol>
   <li><strong>Connect.</strong> <code>ConnectAsync</code> connects, declares the exchange and the queue, binds them, and starts consuming, <em>before</em> it returns. So the queue is bound before anyone publishes, and no event is dropped for want of a queue. If RabbitMQ can't be reached, it returns a failure.</li>
   <li><strong>Consuming.</strong> Every event is counted and acknowledged. The service may publish before anyone tracks: those events count towards nothing.</li>
-  <li><strong>Tracking.</strong> Orchestration calls <code>TrackEventsAsync</code> twice: for the warmup, then for the measured test (after <code>ClearSamples</code> drops the warmup's samples). Each call counts and samples only the events that arrive while it runs, and adds its samples when it ends.</li>
-  <li><strong>Disconnect.</strong> <code>DisconnectAsync</code> closes the channel and the connection; the samples stay. Reporting then reads <code>GetThroughputSamples</code>. The consumer can connect again.</li>
+  <li><strong>Tracking.</strong> Orchestration calls <code>TrackEventsAsync</code> twice: for the warmup, then for the measured test. Each call counts and samples only the events that arrive while it runs, and returns its samples when it reaches the target. The consumer keeps none, so the warmup's samples can't leak into the measured test.</li>
+  <li><strong>Disconnect.</strong> <code>DisconnectAsync</code> closes the channel and the connection. The consumer can connect again.</li>
 </ol>
 
 <!-- ============================================================ -->

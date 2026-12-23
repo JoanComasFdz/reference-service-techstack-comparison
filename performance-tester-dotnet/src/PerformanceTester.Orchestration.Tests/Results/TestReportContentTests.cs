@@ -103,7 +103,7 @@ public sealed class TestReportContentTests
         var eventTestEnd = Start.AddSeconds(10);
         var storedEvents = RowCount.Parse(998).OrThrow();
         var eventsCpu = TimeSpan.FromSeconds(2.5);
-        var eventTest = new EventTestOutput(publishMetrics, eventTestStart, eventTestEnd, eventsCpu, storedEvents);
+        var eventTest = new EventTestOutput(publishMetrics, eventTestStart, eventTestEnd, eventsCpu, storedEvents, []);
         var apiDuration = TimeSpan.FromSeconds(90);
         var apiResult = ApiResult(totalRequests, apiDuration, failedRequests, (3, 5, 9), 100, outcome);
         var apiTestStart = Start.AddSeconds(11);
@@ -126,7 +126,7 @@ public sealed class TestReportContentTests
     private static TestReport Build(RunResult run, IReadOnlyCollection<ProcessMetrics> processMetrics, IReadOnlyCollection<DockerMetrics> rabbitMqMetrics)
     {
         var config = Config();
-        return TestReportContent.Build(run, config, [], processMetrics, [], rabbitMqMetrics, [], Machine);
+        return TestReportContent.Build(run, config, processMetrics, [], rabbitMqMetrics, [], Machine);
     }
 
     [Theory]

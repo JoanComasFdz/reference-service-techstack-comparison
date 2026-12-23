@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.EventConsuming.RabbitMq;
@@ -42,9 +41,6 @@ public sealed class EventConsumer
     private int _received;
     private long _lastEventTicks;
     private Option<TargetSignal> _target = new Option<TargetSignal>.None();
-
-    // Replaced whole, never changed in place: each tracking call adds its samples when it ends.
-    private ImmutableList<EventThroughputSample> _samples = [];
 
     private Option<ChannelConnection<IConnection, IChannel>> _connection = new Option<ChannelConnection<IConnection, IChannel>>.None();
 
@@ -105,12 +101,15 @@ public sealed class EventConsumer
     /// <paramref name="inactivityTimeout"/>. The timeout counts from the last event, so a slow service that keeps making
     /// progress isn't cut off. Counts only events that arrive after the call starts. The call samples the throughput
     /// every 500 ms from its own start, so its first sample doesn't span an idle gap before it, and the samples'
-    /// cumulative count starts from zero. The samples are added to <see cref="GetThroughputSamples"/> when it ends.
+    /// cumulative count starts from zero.
     /// </summary>
-    /// <returns>Success when the count is reached; a failure saying how many arrived when the timeout expired.</returns>
+    /// <returns>
+    /// Success with the call's throughput samples, oldest first, when the count is reached; a failure saying how many
+    /// arrived when the timeout expired.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">When <paramref name="inactivityTimeout"/> is negative.</exception>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
-    public async Task<Result<Unit, string>> TrackEventsAsync(
+    public async Task<Result<IReadOnlyList<EventThroughputSample>, string>> TrackEventsAsync(
         EventCount expectedCount,
         TimeSpan inactivityTimeout,
         Action<EventConsumerProgress> reportProgress,
@@ -144,21 +143,6 @@ public sealed class EventConsumer
             var untracked = new Option<TargetSignal>.None();
             Volatile.Write(ref _target, untracked);
         }
-    }
-
-    /// <summary>
-    /// The throughput samples of the tracking calls that ended since the consumer was created (or since
-    /// <see cref="ClearSamples"/>), oldest first.
-    /// </summary>
-    public IReadOnlyCollection<EventThroughputSample> GetThroughputSamples() => Volatile.Read(ref _samples);
-
-    /// <summary>
-    /// Discards the samples collected so far, for example the warmup's before the measured test.
-    /// </summary>
-    public void ClearSamples()
-    {
-        Volatile.Write(ref _samples, []);
-        _logger.LogDebug("Throughput samples cleared");
     }
 
     /// <summary>
@@ -232,30 +216,25 @@ public sealed class EventConsumer
         return received;
     }
 
-    private Result<Unit, string> Complete(TrackingDecision.Reached reached, Action<EventConsumerProgress> reportProgress)
+    private Result<IReadOnlyList<EventThroughputSample>, string> Complete(TrackingDecision.Reached reached, Action<EventConsumerProgress> reportProgress)
     {
         _logger.LogInformation("✓ Target count reached: {Current}/{Expected} events", reached.Received, reached.Final.Expected);
         // A count of received events is never negative.
         var received = EventCount.Parse(reached.Received).OrThrow();
         var progress = new EventConsumerProgress.TargetReached(received);
         reportProgress(progress);
-        AddSamples(reached.Final.Samples);
-        return new Result<Unit, string>.Success(Unit.Value);
+        return new Result<IReadOnlyList<EventThroughputSample>, string>.Success(reached.Final.Samples);
     }
 
-    private Result<Unit, string> Fail(TrackingDecision.TimedOut timedOut, Action<EventConsumerProgress> reportProgress)
+    private Result<IReadOnlyList<EventThroughputSample>, string> Fail(TrackingDecision.TimedOut timedOut, Action<EventConsumerProgress> reportProgress)
     {
         _logger.LogError("❌ {Reason}", timedOut.Reason);
         // A count of received events is never negative.
         var received = EventCount.Parse(timedOut.Received).OrThrow();
         var progress = new EventConsumerProgress.TimedOut(received, timedOut.Final.Expected);
         reportProgress(progress);
-        AddSamples(timedOut.Final.Samples);
-        return new Result<Unit, string>.Failure(timedOut.Reason);
+        return new Result<IReadOnlyList<EventThroughputSample>, string>.Failure(timedOut.Reason);
     }
-
-    private void AddSamples(ImmutableList<EventThroughputSample> samples) =>
-        ImmutableInterlocked.Update(ref _samples, current => current.AddRange(samples));
 
     private async Task AcknowledgeAsync(IChannel channel, ulong deliveryTag)
     {
@@ -358,8 +337,7 @@ public sealed class EventConsumer
             await open.DisposeAsync();
         }
 
-        var samples = Volatile.Read(ref _samples);
-        _logger.LogInformation("✓ EventConsumer disconnected: {Count} throughput samples", samples.Count);
+        _logger.LogInformation("✓ EventConsumer disconnected");
     }
 
     /// <summary>

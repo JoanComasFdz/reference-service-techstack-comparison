@@ -37,7 +37,6 @@ internal static class TestReportContent
     public static TestReport Build(
         RunResult run,
         TestConfiguration config,
-        IReadOnlyCollection<EventThroughputSample> throughputSamples,
         IReadOnlyCollection<ProcessMetrics> processMetrics,
         IReadOnlyCollection<SystemMetrics> systemMetrics,
         IReadOnlyCollection<DockerMetrics> rabbitMqMetrics,
@@ -61,7 +60,7 @@ internal static class TestReportContent
             Configuration = configuration,
             TesterVersion = TesterVersion,
             Results = results,
-            EventsThroughputSamples = throughputSamples.Select(sample => EventSample(sample, start)).ToList(),
+            EventsThroughputSamples = run.EventTest.ThroughputSamples.Select(sample => EventSample(sample, start)).ToList(),
             ApiThroughputSamples = run.ApiTest.Result.ThroughputSamples.Select(sample => ApiSample(sample, start)).ToList(),
             WriteApiThroughputSamples = run.WriteApiTest.Api.Result.ThroughputSamples.Select(sample => ApiSample(sample, start)).ToList(),
             ProcessResourceSamples = processMetrics.Select(metrics => ProcessSample(metrics, start)).ToList(),
