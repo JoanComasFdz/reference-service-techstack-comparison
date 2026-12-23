@@ -153,6 +153,33 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
+    public async Task RunAsync_WhenEveryFiftiethReadIsSlow_ShouldPutP99AmongTheSlowReadsAndP95AmongTheFastOnes()
+    {
+        // A known tail: 2 % of the reads take 50 ms more, the rest answer at once. With one client, P99 (the slowest
+        // 1 %) must be a slow read and P95 a fast one; a percentile computed over the wrong set, or ranked wrong, isn't.
+        var extra = TimeSpan.FromMilliseconds(50);
+        await using var server = new FakeReferenceService();
+        server.HasStoredAnEvent();
+        server.TakesLongerEveryNthRead(50, extra);
+        await server.IsRunningAsync();
+        var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 1);
+        await Asserting.That(System.ApiLoadTesting.Tester).PutsThePercentilesOnEachSideOfTheSlowReads(loadTest, extra, slowShare: 0.02);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenEveryTenthReadIsSlow_ShouldPutP95AndP99AmongTheSlowReads()
+    {
+        // 10 % of the reads are slow: both P95 and P99 fall among them.
+        var extra = TimeSpan.FromMilliseconds(50);
+        await using var server = new FakeReferenceService();
+        server.HasStoredAnEvent();
+        server.TakesLongerEveryNthRead(10, extra);
+        await server.IsRunningAsync();
+        var loadTest = LoadTest.Against(server, seconds: 3, virtualUsers: 1);
+        await Asserting.That(System.ApiLoadTesting.Tester).PutsThePercentilesOnEachSideOfTheSlowReads(loadTest, extra, slowShare: 0.1);
+    }
+
+    [Fact]
     public async Task RunAsync_WhenTheServerTakesToAnswer_ShouldMeasureAtLeastItsDelay()
     {
         var delay = TimeSpan.FromMilliseconds(20);

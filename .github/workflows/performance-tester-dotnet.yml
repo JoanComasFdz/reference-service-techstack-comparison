@@ -118,20 +118,24 @@ jobs:
           --logger "trx;LogFilePrefix=results"
           --results-directory ${{ github.workspace }}/test-results
 
-      # Only the project that holds them, when it was selected: the other test assemblies starting at the same time
-      # take the cores for a few seconds, which is all these tests measure.
+      # Only the projects that hold them, when selected, one after the other: the other test assemblies starting at the
+      # same time take the cores for a few seconds, which is all these tests measure.
       - name: Test known CPU loads
         if: ${{ !cancelled() && steps.select.outputs.mode != 'skip' }}
         env:
           SOLUTION: ${{ steps.select.outputs.solution }}
-          PROJECT: PerformanceTester.ProcessMonitoring.IntegrationTests
+          PROJECTS: PerformanceTester.ProcessMonitoring.IntegrationTests PerformanceTester.Orchestration.IntegrationTests
         run: |
-          if grep -q "$PROJECT" "$SOLUTION"; then
-            dotnet test "$PROJECT/$PROJECT.csproj" --no-build --configuration Release \
-              --filter "Category=KnownLoad" \
-              --logger "trx;LogFilePrefix=known-load" \
-              --results-directory ${{ github.workspace }}/test-results
-          fi
+          status=0
+          for project in $PROJECTS; do
+            if grep -q "$project" "$SOLUTION"; then
+              dotnet test "$project/$project.csproj" --no-build --configuration Release \
+                --filter "Category=KnownLoad" \
+                --logger "trx;LogFilePrefix=known-load-$project" \
+                --results-directory ${{ github.workspace }}/test-results || status=1
+            fi
+          done
+          exit $status
 
       - name: Test end to end
         if: ${{ !cancelled() && steps.select.outputs.e2e == 'true' }}

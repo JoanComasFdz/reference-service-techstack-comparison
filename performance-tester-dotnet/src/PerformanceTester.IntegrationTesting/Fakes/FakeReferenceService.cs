@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using CloudNative.CloudEvents;
@@ -61,6 +62,9 @@ public sealed class FakeReferenceService : IAsyncDisposable
     private int _eventsToLive = int.MaxValue;
     private TimeSpan _answerDelay = TimeSpan.Zero;
     private TimeSpan _readDelay = TimeSpan.Zero;
+    private int _slowEveryNthRead;
+    private TimeSpan _slowReadExtra = TimeSpan.Zero;
+    private TimeSpan _cpuPerEvent = TimeSpan.Zero;
     private bool _failsEveryRead;
     private int _failsEveryNthRead;
     private bool _hangsOnReads;
@@ -74,6 +78,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
 
     private int _eventsReceived;
     private int _readsReceived;
+    private int _readsStarted;
     private int _writesStored;
     private int _rowsStored;
     private int _requestsReceived;
@@ -220,6 +225,30 @@ public sealed class FakeReferenceService : IAsyncDisposable
         _readDelay = delay;
     }
 
+    /// <summary>
+    /// Every <paramref name="n"/>th read waits <paramref name="extra"/> longer before it answers: a known tail. With one
+    /// client, the share of slow reads is 1 / <paramref name="n"/>, so a percentile above 1 − 1 / <paramref name="n"/>
+    /// is a slow read and one below it a fast one.
+    /// </summary>
+    public void TakesLongerEveryNthRead(int n, TimeSpan extra)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(n, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(extra, TimeSpan.Zero);
+        _slowEveryNthRead = n;
+        _slowReadExtra = extra;
+    }
+
+    /// <summary>
+    /// It keeps a core busy for <paramref name="cpu"/> before it answers each event: a known CPU cost per event, on top
+    /// of the little its answer costs. Only while nothing else competes for the cores: it spins for that long on the
+    /// clock, so a core shared with other work gets less.
+    /// </summary>
+    public void BurnsCpuPerEvent(TimeSpan cpu)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(cpu, TimeSpan.Zero);
+        _cpuPerEvent = cpu;
+    }
+
     /// <summary>On its <paramref name="count"/>th event it dies: it stops consuming and listening, as a crashed process.</summary>
     public void DiesAfterEvents(int count)
     {
@@ -342,6 +371,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
             {
                 var delay = _answerDelay + SlowStart(received);
                 await Task.Delay(delay, _stopping.Token);
+                Burn(_cpuPerEvent);
             }
             catch (OperationCanceledException)
             {
@@ -364,6 +394,21 @@ public sealed class FakeReferenceService : IAsyncDisposable
         }
 
         await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false);
+    }
+
+    /// <summary>Keeps this thread busy for <paramref name="cpu"/> by the clock (<see cref="BurnsCpuPerEvent"/>).</summary>
+    private static void Burn(TimeSpan cpu)
+    {
+        if (cpu <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        var clock = Stopwatch.StartNew();
+        while (clock.Elapsed < cpu)
+        {
+            Thread.SpinWait(100);
+        }
     }
 
     /// <summary>How much longer than at full speed it takes to answer its <paramref name="received"/>th event (<see cref="StartsSlowly"/>).</summary>
@@ -433,9 +478,12 @@ public sealed class FakeReferenceService : IAsyncDisposable
             return await HangAsync(requestAborted);
         }
 
-        if (_readDelay > TimeSpan.Zero)
+        var started = Interlocked.Increment(ref _readsStarted);
+        var slow = _slowEveryNthRead > 0 && started % _slowEveryNthRead == 0;
+        var delay = slow ? _readDelay + _slowReadExtra : _readDelay;
+        if (delay > TimeSpan.Zero)
         {
-            await Task.Delay(_readDelay, requestAborted);
+            await Task.Delay(delay, requestAborted);
         }
 
         var read = Interlocked.Increment(ref _readsReceived);
