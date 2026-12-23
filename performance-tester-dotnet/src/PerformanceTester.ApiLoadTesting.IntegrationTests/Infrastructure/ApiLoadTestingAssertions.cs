@@ -106,6 +106,38 @@ public static class ApiLoadTestingAssertions
     }
 
     /// <summary>
+    /// Asserts that the percentiles k6 measured fall on the side of the slow reads they should: of P95 and P99, each one
+    /// above 1 − <paramref name="slowShare"/> is at least <paramref name="extra"/> (a slow read) and each one below it is
+    /// under it (a fast one). Every percentile's margin is known with this many requests.
+    /// </summary>
+    public static async Task PutsThePercentilesOnEachSideOfTheSlowReads(
+        this AssertingThat<ApiLoadTester> assertingThat,
+        LoadTest loadTest,
+        TimeSpan extra,
+        double slowShare)
+    {
+        var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
+        var extraMs = extra.TotalMilliseconds;
+        var fastest = 1 - slowShare;
+        (string Name, double Percentile, double Ms)[] percentiles =
+        [
+            ("P95", 0.95, result.P95RequestDurationMs.Value),
+            ("P99", 0.99, result.P99RequestDurationMs.Value),
+        ];
+        Assert.True(result.TotalRequests.Value >= 500, $"Expected enough reads for a tail of {slowShare:P0}, got {result.TotalRequests}");
+        foreach (var (name, percentile, ms) in percentiles)
+        {
+            var amongTheSlow = percentile > fastest;
+            var onTheRightSide = amongTheSlow ? ms >= extraMs : ms < extraMs;
+            var side = amongTheSlow ? "at least" : "under";
+            Assert.True(onTheRightSide, $"Expected {name} {side} {extraMs} ms with {slowShare:P0} of the reads slow, got {ms} ms");
+        }
+
+        Assert.NotNull(result.P95MarginMs);
+        Assert.NotNull(result.P99MarginMs);
+    }
+
+    /// <summary>
     /// Asserts that the load test completes with at least <paramref name="minimumRequests"/> requests.
     /// </summary>
     public static async Task CompletesWithAtLeastRequests(this AssertingThat<ApiLoadTester> assertingThat, LoadTest loadTest, int minimumRequests)
