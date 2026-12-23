@@ -55,8 +55,9 @@ public sealed class OrchestratorKnownCpuTests(ITestOutputHelper output)
             var report = await Asserting.That(run).Succeeds();
 
             // Assert - the burn, less what a busy machine took from the spin (10 %), plus at most the process's overhead
-            var msPerEvent = Assert.NotNull(report.Summary?.Cpu.MsPerEvent);
-            Assert.InRange(msPerEvent, BurnMs * 0.9, BurnMs * (1 + MostOverheadShare));
+            var minimumMs = BurnMs * 0.9;
+            var maximumMs = BurnMs * (1 + MostOverheadShare);
+            Asserting.That(report).SpentCpuPerEventBetween(minimumMs, maximumMs);
         }
         finally
         {
