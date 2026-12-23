@@ -1,6 +1,6 @@
 # Java 25 Spring Boot GraalVM reference service
 
-The [`java25springboot`](../java25springboot) service built for GraalVM Native Image: Spring Boot 3.5.16 (Java 25) with Spring Web, Spring Data JPA (Hibernate) over the PostgreSQL JDBC driver, and Spring AMQP, plus GraalVM's `native-maven-plugin` (versions in `pom.xml`). The event types come from [`java25.events`](../java25.events). It runs as a native executable for benchmarks, or as a JAR on the JVM for quick runs. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation.
+The [`java25springboot`](../java25springboot) service built for GraalVM Native Image: Spring Boot 4.2.1 (Java 25) with Spring Web MVC, Spring Data JPA (Hibernate) over the PostgreSQL JDBC driver, and Spring AMQP, plus GraalVM's `native-maven-plugin` (versions in `pom.xml`). The event types come from [`java25.events`](../java25.events). It runs as a native executable for benchmarks, or as a JAR on the JVM for quick runs. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation.
 
 How it differs from `java25springboot`:
 

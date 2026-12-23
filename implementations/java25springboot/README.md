@@ -1,6 +1,6 @@
 # Java 25 Spring Boot reference service
 
-Spring Boot 3.5.16 on the JVM (Java 25): Spring Web, Spring Data JPA (Hibernate) with the PostgreSQL JDBC driver, and Spring AMQP (versions in `pom.xml`). The event types come from [`java25.events`](../java25.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation. The listener acknowledges each message manually after the row is stored.
+Spring Boot 4.2.1 on the JVM (Java 25): Spring Web MVC, Spring Data JPA (Hibernate) with the PostgreSQL JDBC driver, and Spring AMQP (versions in `pom.xml`). The event types come from [`java25.events`](../java25.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation. The listener acknowledges each message manually after the row is stored.
 
 On startup Hibernate (`ddl-auto: update`) creates the table `java25springboot_instrument_status`. It adds missing columns but doesn't change or drop existing ones.
 

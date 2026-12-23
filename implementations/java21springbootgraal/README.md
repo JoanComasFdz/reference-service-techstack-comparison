@@ -1,6 +1,8 @@
 # Java 21 Spring Boot GraalVM reference service
 
-The [`java21springboot`](../java21springboot) service built for GraalVM Native Image: Spring Boot 3.5.16 (Java 21) with Spring Web, Spring Data JPA (Hibernate) over the PostgreSQL JDBC driver, and Spring AMQP, plus GraalVM's `native-maven-plugin` (versions in `pom.xml`). The event types come from [`java21.events`](../java21.events). It runs as a native executable for benchmarks, or as a JAR on the JVM for quick runs. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation.
+The [`java21springboot`](../java21springboot) service built for GraalVM Native Image: Spring Boot 3.5.16 (Java 21) with Spring Web, Spring Data JPA (Hibernate) over the PostgreSQL JDBC driver, and Spring AMQP, plus GraalVM's `native-maven-plugin` (versions in `pom.xml`). The event types come from [`java21.events`](../java21.events). It runs as a native executable for benchmarks, or as a JAR on the JVM for quick runs. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) with one deviation.
+
+**Spring Boot 3.5, not 4.** The Java 25 Spring services run Spring Boot 4.2.1. Spring Boot 4 builds native executables only with GraalVM 25 or later, so a Java 21 native executable can't be built with it: GraalVM 25 would compile it against Java 25's class library. Both Java 21 Spring services stay on 3.5.16, the last open-source 3.5 release (its open-source support ended on 30 June 2026), so that the Java 21 JVM and native services still differ only in JIT against AOT. Compare them with the Java 25 Spring services knowing that the framework version differs too.
 
 How it differs from `java21springboot`:
 
