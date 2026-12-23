@@ -39,10 +39,10 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
         var tracking = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
 
         await System.PublishEvents(eventCount);
-        await Asserting.That(tracking).Succeeds();
+        var samples = await Asserting.That(tracking).Succeeds();
 
         await System.EventConsuming.StopAsync();
-        Asserting.That(System.EventConsuming.Consumer).HasValidThroughputSamples();
+        Asserting.That(samples).AreValidThroughputSamples();
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task GetThroughputSamples_WhenTrackingAgainAfterAnIdleGap_ShouldMeasureFromTheNewCallOnly()
+    public async Task TrackEventsAsync_WhenTrackingAgainAfterAnIdleGap_ShouldReturnSamplesOfTheNewCallOnly()
     {
         // A warmup run, then an idle gap, then the measured run: what the Orchestrator does. The measured run's first
         // sample must not span the gap (it used to report one event over the gap, about 0.1 events/s).
@@ -119,20 +119,19 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
         var warmup = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
         await System.PublishEvents(eventCount);
         await Asserting.That(warmup).Succeeds();
-        System.EventConsuming.Consumer.ClearSamples();
         await Task.Delay(TimeSpan.FromSeconds(3));
 
         var trackingStartedAt = DateTimeOffset.UtcNow;
         var measured = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
         await System.PublishEvents(eventCount);
-        await Asserting.That(measured).Succeeds();
+        var samples = await Asserting.That(measured).Succeeds();
 
-        Asserting.That(System.EventConsuming.Consumer).MeasuredOnlyTheTrackingCall(trackingStartedAt, eventCount);
+        Asserting.That(samples).MeasuredOnlyTheTrackingCall(trackingStartedAt, eventCount);
         await System.EventConsuming.StopAsync();
     }
 
     [Fact]
-    public async Task GetThroughputSamples_AfterConsuming_ShouldReturnValidSamples()
+    public async Task TrackEventsAsync_AfterConsuming_ShouldReturnValidSamples()
     {
         var eventCount = EventCount.Parse(200).OrThrow();
         await StartConsumingAsync();
@@ -142,11 +141,11 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
 
         await System.PublishEvents(eventCount);
         await progress.WaitUntilAsync(EventConsumerProgressQueries.HasReported<EventConsumerProgress.TargetReached>, TimeSpan.FromSeconds(30));
-        await Asserting.That(tracking).Succeeds();
+        var samples = await Asserting.That(tracking).Succeeds();
 
         await System.EventConsuming.StopAsync();
         Asserting.That(progress).ReportedStartedThenReached();
-        Asserting.That(System.EventConsuming.Consumer).HasValidThroughputSamples();
+        Asserting.That(samples).AreValidThroughputSamples();
     }
 
     [Fact]
@@ -184,9 +183,14 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
         var queueName = GenerateQueueName();
         System.CreateEventConsuming(queueName);
 
-        await System.EventConsuming.StopAsync();
-        await System.EventConsuming.StopAsync();
+        async Task DisconnectTwiceAsync()
+        {
+            await System.EventConsuming.StopAsync();
+            await System.EventConsuming.StopAsync();
+        }
 
-        Asserting.That(System.EventConsuming.Consumer).HasNoThroughputSamples();
+        var thrown = await Record.ExceptionAsync(DisconnectTwiceAsync);
+
+        Assert.Null(thrown);
     }
 }

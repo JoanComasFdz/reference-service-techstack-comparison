@@ -16,11 +16,10 @@ builder.Services.AddEventConsuming(rabbitMqConnectionString); // a RabbitMqConne
 var consumer = builder.Build().Services.GetRequiredService<EventConsumer>();
 var connected = await consumer.ConnectAsync(ct);   // Result<Unit, string>: connected, queue bound, consuming; or why not
 var tracked = await consumer.TrackEventsAsync(count, inactivityTimeout, progress => { /* EventConsumerProgress */ }, ct);
-// Result<Unit, string>: success when count events arrived; a failure when none arrived for inactivityTimeout
+// Result<IReadOnlyList<EventThroughputSample>, string>: the call's throughput samples, oldest first, when count
+// events arrived; a failure when none arrived for inactivityTimeout
 
 await consumer.DisconnectAsync();      // safe when not connected; it can connect again after
-var samples = consumer.GetThroughputSamples();   // IReadOnlyCollection<EventThroughputSample>, oldest first
-consumer.ClearSamples();               // e.g. to drop the warmup's before the measured test
 ```
 
 - `AddEventConsuming` throws `ArgumentException` for a connection string that isn't an `amqp://` or `amqps://` URI, or an empty queue name.
@@ -38,7 +37,7 @@ consumer.ClearSamples();               // e.g. to drop the warmup's before the m
 
 Each `TrackEventsAsync` call samples its own events from its own start. A window starts at the last sample (or at the start of the call) and is closed into an `EventThroughputSample` at the first tick at least 500 ms after it started that has new events: timestamp, events per second over the window, and the total since the call started. A window with no events keeps growing. The last, partial window is sampled when the target is reached, so even a run shorter than 500 ms has a sample. When that window is shorter than 500 ms and an earlier sample exists, it joins that sample's window: one sample over both replaces it, so a burst delivered within a millisecond can't set the peak. Each window starts at the previous sample, so the samples cover the run without gaps.
 
-The call adds its samples to `GetThroughputSamples` when it ends (reached or timed out). Starting from the call matters: otherwise the first sample of the measured test would close a window that opened at the end of the warmup, and report one event over the idle seconds between them (about 0.1 events/s).
+The call returns its own samples when it reaches the target; the consumer keeps none, so one call's samples can't leak into another's. Starting from the call matters: otherwise the first sample of the measured test would close a window that opened at the end of the warmup, and report one event over the idle seconds between them (about 0.1 events/s).
 
 ## Progress
 

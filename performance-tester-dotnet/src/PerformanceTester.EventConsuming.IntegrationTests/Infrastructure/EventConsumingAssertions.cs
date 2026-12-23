@@ -12,11 +12,12 @@ namespace PerformanceTester.EventConsuming.IntegrationTests.Infrastructure;
 public static class EventConsumingAssertions
 {
     /// <summary>
-    /// Asserts that throughput samples were collected, each with a positive cumulative count.
+    /// Asserts that a tracking call returned throughput samples, each with a positive cumulative count.
     /// </summary>
-    public static AssertingThat<EventConsumer> HasValidThroughputSamples(this AssertingThat<EventConsumer> assertingThat)
+    public static AssertingThat<IReadOnlyList<EventThroughputSample>> AreValidThroughputSamples(
+        this AssertingThat<IReadOnlyList<EventThroughputSample>> assertingThat)
     {
-        var samples = assertingThat.InstanceToAssert.GetThroughputSamples();
+        var samples = assertingThat.InstanceToAssert;
         Assert.NotEmpty(samples);
         foreach (var sample in samples)
         {
@@ -27,26 +28,16 @@ public static class EventConsumingAssertions
     }
 
     /// <summary>
-    /// Asserts that no throughput sample was collected.
-    /// </summary>
-    public static AssertingThat<EventConsumer> HasNoThroughputSamples(this AssertingThat<EventConsumer> assertingThat)
-    {
-        var samples = assertingThat.InstanceToAssert.GetThroughputSamples();
-        Assert.Empty(samples);
-        return assertingThat;
-    }
-
-    /// <summary>
     /// Asserts that the samples cover only the tracking call that started at <paramref name="trackingStartedAt"/>:
     /// the cumulative count ends at <paramref name="expectedCount"/>, not counting earlier calls, and the first
     /// sample's window started no earlier than the call, so its rate is at least its events over the time since then.
     /// </summary>
-    public static AssertingThat<EventConsumer> MeasuredOnlyTheTrackingCall(
-        this AssertingThat<EventConsumer> assertingThat,
+    public static AssertingThat<IReadOnlyList<EventThroughputSample>> MeasuredOnlyTheTrackingCall(
+        this AssertingThat<IReadOnlyList<EventThroughputSample>> assertingThat,
         DateTimeOffset trackingStartedAt,
         EventCount expectedCount)
     {
-        var samples = assertingThat.InstanceToAssert.GetThroughputSamples();
+        var samples = assertingThat.InstanceToAssert;
         Assert.NotEmpty(samples);
         var first = samples.First();
         var last = samples.Last();
@@ -74,11 +65,13 @@ public static class EventConsumingAssertions
     /// <summary>
     /// Asserts that the tracking outcome is a success.
     /// </summary>
-    public static async Task Succeeds(this AssertingThat<Task<Result<Unit, string>>> assertingThat)
+    /// <returns>The tracking call's throughput samples, oldest first.</returns>
+    public static async Task<IReadOnlyList<EventThroughputSample>> Succeeds(
+        this AssertingThat<Task<Result<IReadOnlyList<EventThroughputSample>, string>>> assertingThat)
     {
         var outcome = await assertingThat.InstanceToAssert;
-        outcome.Match(
-            success => Unit.Value,
+        return outcome.Match(
+            success => success.Value,
             failure => throw new Xunit.Sdk.XunitException($"Expected tracking to succeed, but: {failure.Error}"));
     }
 
@@ -93,7 +86,7 @@ public static class EventConsumingAssertions
         int expectedReceivedCount)
     {
         var tracked = await assertingThat.InstanceToAssert.TrackEventsAsync(expectedCount, inactivityTimeout, _ => { });
-        var failure = Assert.IsType<Result<Unit, string>.Failure>(tracked);
+        var failure = Assert.IsType<Result<IReadOnlyList<EventThroughputSample>, string>.Failure>(tracked);
         Assert.Contains("Inactivity timeout expired", failure.Error);
         Assert.Contains($"{expectedReceivedCount}/{expectedCount}", failure.Error);
     }

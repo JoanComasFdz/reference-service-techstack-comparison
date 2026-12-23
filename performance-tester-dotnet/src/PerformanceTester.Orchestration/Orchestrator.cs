@@ -393,6 +393,7 @@ public sealed class Orchestrator
         var warmedUp = await PublishWhileTracking.RunAsync(
             trackingToken => _eventConsumer.TrackEventsAsync(count, config.WarmupInactivityTimeout.Value, _ => { }, trackingToken),
             () => _eventPublisher.PublishEventsAsync(count, cancellationToken).MapError(error => $"Warmup: {error}"),
+            (_, _) => Unit.Value,
             cancellationToken);
         return warmedUp.Select(_ => Unit.Value);
     }
@@ -433,15 +434,15 @@ public sealed class Orchestrator
                      from recording in StartRecordingsAsync(processId, recordings, config, cancellationToken)
                      from events in InMeasuredWindowAsync(processId, () => PublishAndTrackAsync(config, reportProgress, cancellationToken))
                      from rows in CountStoredEventsAsync(config, cancellationToken)
-                     select new EventTestOutput(events.Output, events.Start, events.End, events.CpuTime, rows);
+                     let consumed = events.Output
+                     select new EventTestOutput(consumed.Published, events.Start, events.End, events.CpuTime, rows, consumed.ThroughputSamples);
         var measured = await tested;
         measured.Tap(output => LogEventTest(output, config));
         return measured;
     }
 
     /// <summary>
-    /// Clears the warmup's throughput samples, then starts the process, system and Docker monitors' recordings, in that
-    /// order, into <paramref name="recordings"/>.
+    /// Starts the process, system and Docker monitors' recordings, in that order, into <paramref name="recordings"/>.
     /// </summary>
     /// <returns>A failure when a monitor stopped before its first sample.</returns>
     private Task<Result<Unit, string>> StartRecordingsAsync(
@@ -451,7 +452,6 @@ public sealed class Orchestrator
         CancellationToken cancellationToken)
     {
         _logger.LogInformation("Starting event throughput test with {Count} events", config.EventCount);
-        _eventConsumer.ClearSamples();
         return from process in StartProcessRecordingAsync(processId, recordings, cancellationToken)
                from system in StartSystemRecordingAsync(recordings, cancellationToken)
                from docker in StartDockerRecordingAsync(recordings, cancellationToken)
@@ -495,7 +495,7 @@ public sealed class Orchestrator
     /// Publishes the events while the service consumes them: publishing and consuming run at the same time, and a failed
     /// publish stops the wait at once (<see cref="PublishWhileTracking"/>).
     /// </summary>
-    private Task<Result<PublishMetrics, string>> PublishAndTrackAsync(
+    private Task<Result<ConsumedEvents, string>> PublishAndTrackAsync(
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
@@ -517,6 +517,7 @@ public sealed class Orchestrator
         return PublishWhileTracking.RunAsync(
             trackingToken => _eventConsumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout.Value, RelayEventProgress, trackingToken),
             () => _eventPublisher.PublishEventsAsync(config.EventCount, cancellationToken),
+            (published, samples) => new ConsumedEvents(published, samples),
             cancellationToken);
     }
 
@@ -713,7 +714,7 @@ public sealed class Orchestrator
     /// </summary>
     private async Task<Result<TestReport, string>> ReportAsync(RunResult run, TestConfiguration config, CancellationToken cancellationToken)
     {
-        var throughputSamples = _eventConsumer.GetThroughputSamples();
+        var throughputSamples = run.EventTest.ThroughputSamples;
         var processMetrics = run.Samples.Process;
         var systemMetrics = run.Samples.System;
         var rabbitMqMetrics = run.Samples.OfContainer(config.Containers.RabbitMqName);
@@ -727,7 +728,7 @@ public sealed class Orchestrator
             rabbitMqMetrics.Count,
             postgresMetrics.Count);
         var machine = await _machineDetector.GetMachineAsync();
-        var report = TestReportContent.Build(run, config, throughputSamples, processMetrics, systemMetrics, rabbitMqMetrics, postgresMetrics, machine);
+        var report = TestReportContent.Build(run, config, processMetrics, systemMetrics, rabbitMqMetrics, postgresMetrics, machine);
         return await WriteReportAsync(report, config, cancellationToken);
     }
 

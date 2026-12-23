@@ -620,10 +620,9 @@
     EventTest: {
       steps: [
         "Pause for <code>Orchestrator.SettleTime</code> (2 s), so the warmup's last work (garbage collection, flushing, the clearing) is done.",
-        "<code>EventConsumer.ClearSamples</code>: drop the warmup's throughput samples.",
         "<code>ProcessMonitor.StartAsync</code> for the service's process, then <code>SystemMonitor.StartAsync</code>, then <code>DockerMonitor.StartAsync</code>. Each returns its recording once it has its first sample (kept in <code>MonitorRecordings</code>), or a failure that fails the phase when it stopped without one.",
         "Start tracking and publishing at the same time: the service consumes while the events arrive.",
-        "Wait for both (<code>PublishWhileTracking</code>). A failed publish stops the tracking at once and is the phase's failure; otherwise the consumer's (an inactivity timeout, with how many arrived).",
+        "Wait for both (<code>PublishWhileTracking</code>). A failed publish stops the tracking at once and is the phase's failure; otherwise the consumer's (an inactivity timeout, with how many arrived). On success the tracking's throughput samples go into the event test's output, for the report.",
       ],
       note: "The measured times start just before publishing, after the monitors have started, so the charts line up with the test. The window is <code>InMeasuredWindowAsync</code>, the same for the three measured phases: read the service's CPU time, start the clock, do the work, stop the clock, read the CPU time again.",
     },

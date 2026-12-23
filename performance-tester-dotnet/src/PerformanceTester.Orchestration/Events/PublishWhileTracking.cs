@@ -13,18 +13,22 @@ internal static class PublishWhileTracking
     /// Starts <paramref name="track"/> (with a token that stops it when publishing fails), then runs
     /// <paramref name="publish"/>.
     /// </summary>
-    /// <returns>What publishing returned; or the publish's failure, else the tracking's.</returns>
+    /// <returns>
+    /// What <paramref name="combine"/> makes of what publishing and tracking returned; or the publish's failure, else
+    /// the tracking's.
+    /// </returns>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
-    public static async Task<Result<T, string>> RunAsync<T>(
-        Func<CancellationToken, Task<Result<Unit, string>>> track,
-        Func<Task<Result<T, string>>> publish,
+    public static async Task<Result<TResult, string>> RunAsync<TPublished, TTracked, TResult>(
+        Func<CancellationToken, Task<Result<TTracked, string>>> track,
+        Func<Task<Result<TPublished, string>>> publish,
+        Func<TPublished, TTracked, TResult> combine,
         CancellationToken cancellationToken)
     {
         using var stopTracking = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var tracking = track(stopTracking.Token);
         var publishing = StartAsync(publish);
         await ((Task)publishing).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        var publishFailed = !publishing.IsCompletedSuccessfully || publishing.Result is Result<T, string>.Failure;
+        var publishFailed = !publishing.IsCompletedSuccessfully || publishing.Result is Result<TPublished, string>.Failure;
         if (publishFailed)
         {
             await stopTracking.CancelAsync();
@@ -32,15 +36,18 @@ internal static class PublishWhileTracking
 
         await ((Task)tracking).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         var published = await publishing;
-        return await published.BindAsync(value => TrackedAsync(tracking, value));
+        return await published.BindAsync(value => TrackedAsync(tracking, value, combine));
     }
 
     /// <summary>Runs <paramref name="publish"/> so that even an exception it throws before its first await lands in the task.</summary>
     private static async Task<Result<T, string>> StartAsync<T>(Func<Task<Result<T, string>>> publish) => await publish();
 
-    private static async Task<Result<T, string>> TrackedAsync<T>(Task<Result<Unit, string>> tracking, T published)
+    private static async Task<Result<TResult, string>> TrackedAsync<TPublished, TTracked, TResult>(
+        Task<Result<TTracked, string>> tracking,
+        TPublished published,
+        Func<TPublished, TTracked, TResult> combine)
     {
         var consumed = await tracking;
-        return consumed.Select(_ => published);
+        return consumed.Select(tracked => combine(published, tracked));
     }
 }
