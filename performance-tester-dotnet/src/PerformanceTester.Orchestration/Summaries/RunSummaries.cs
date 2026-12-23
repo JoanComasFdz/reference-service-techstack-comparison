@@ -5,7 +5,8 @@ namespace PerformanceTester.Orchestration.Summaries;
 /// <summary>
 /// The figures the comparison ranks and the chart shows, computed once from what the run measured, when the test ends
 /// (<see cref="RunSummary"/>), and rounded half to even as the report keeps them: margins of rates and counts to 2
-/// decimals, CPU percentages to 2, CPU milliseconds and their margins to 4, ramps to 1 (rates, CPU and memory are rounded
+/// decimals, CPU percentages to 2, CPU milliseconds and their margins to 4, ramps to 1; a margin that can't be estimated
+/// is null, not 0 (<see cref="MeanMargin"/>) (rates, CPU and memory are rounded
 /// to 2 by <see cref="SampleStatistics"/>). The report stores them; nothing reads the samples again to rank.
 /// </summary>
 internal static class RunSummaries
@@ -25,10 +26,10 @@ internal static class RunSummaries
         var writeApi = Throughput(report.WriteApiThroughputSamples, writeApiAverage);
         var successfulRequests = report.Results.Phase3Api.SuccessCount;
         var successfulRequestsScaled = Scaled(api.Margin, api.AvgRate, successfulRequests);
-        var successfulRequestsMargin = Math.Round(successfulRequestsScaled, 2);
+        var successfulRequestsMargin = Rounded(successfulRequestsScaled, 2);
         var writeApiSuccessfulRequests = report.Results.Phase4WriteApi?.SuccessCount ?? 0;
         var writeApiSuccessfulRequestsScaled = Scaled(writeApi.Margin, writeApi.AvgRate, writeApiSuccessfulRequests);
-        var writeApiSuccessfulRequestsMargin = Math.Round(writeApiSuccessfulRequestsScaled, 2);
+        var writeApiSuccessfulRequestsMargin = Rounded(writeApiSuccessfulRequestsScaled, 2);
         var cpu = Cpu(report);
         var serviceSamples = MeasuredWindow.Samples(report, report.ProcessResourceSamples, sample => sample.ElapsedSeconds);
         var service = Use(serviceSamples, sample => sample.CpuPercent, sample => sample.MemoryRssMb);
@@ -59,7 +60,7 @@ internal static class RunSummaries
         var rates = samples.Select(sample => sample.Rate).ToList();
         var margin = MeanMargin.Of(rates);
         var ramp = Ramp.Percent(rates);
-        var roundedMargin = Math.Round(margin, 2);
+        var roundedMargin = Rounded(margin, 2);
         var roundedRamp = Math.Round(ramp, 1);
         return summary with { Margin = roundedMargin, RampPercent = double.IsNaN(ramp) ? null : roundedRamp };
     }
@@ -80,25 +81,25 @@ internal static class RunSummaries
         var msPerCall = MsPer(apiCpuSeconds, report.Results.Phase3Api.SuccessCount);
         var eventsMargin = RelativeMargin(report, phases.Phase2Start, phases.Phase2End);
         var apiMargin = RelativeMargin(report, phases.Phase3Start, phases.Phase3End);
-        var msPerEventMargin = eventsMargin * (msPerEvent ?? 0);
-        var msPerCallMargin = apiMargin * (msPerCall ?? 0);
+        var msPerEventMargin = eventsMargin * msPerEvent;
+        var msPerCallMargin = apiMargin * msPerCall;
         return new CpuPerWork
         {
             EventsPercent = PercentOf(eventsCpuSeconds, eventsSeconds),
             ApiPercent = PercentOf(apiCpuSeconds, apiSeconds),
             MsPerEvent = Rounded(msPerEvent, 4),
-            MsPerEventMargin = Math.Round(msPerEventMargin, 4),
+            MsPerEventMargin = Rounded(msPerEventMargin, 4),
             MsPerCall = Rounded(msPerCall, 4),
-            MsPerCallMargin = Math.Round(msPerCallMargin, 4),
+            MsPerCallMargin = Rounded(msPerCallMargin, 4),
         };
     }
 
     /// <summary>
     /// The margin of the mean of the service's CPU samples taken from <paramref name="start"/> to
     /// <paramref name="end"/> whose interval lies inside too (<see cref="MeasuredWindow.Inside"/>), as a share of that
-    /// mean; 0 when it can't be estimated.
+    /// mean; null when it can't be estimated.
     /// </summary>
-    private static double RelativeMargin(TestReport report, double start, double end)
+    private static double? RelativeMargin(TestReport report, double start, double end)
     {
         (double Start, double End)[] phase = [(start, end)];
         var samples = MeasuredWindow.Inside(report.ProcessResourceSamples, sample => sample.ElapsedSeconds, phase)
@@ -111,11 +112,16 @@ internal static class RunSummaries
 
     /// <summary>
     /// <paramref name="margin"/> of <paramref name="value"/>, as the same share of <paramref name="derived"/>, a value
-    /// computed in proportion to it; 0 when either is zero or not measured.
+    /// computed in proportion to it; null when the margin is unknown, 0 when the value is zero or not measured.
     /// </summary>
-    private static double Scaled(double margin, double value, double derived)
+    private static double? Scaled(double? margin, double value, double derived)
     {
-        var scaled = margin / value * derived;
+        if (margin is not { } known)
+        {
+            return null;
+        }
+
+        var scaled = known / value * derived;
         return double.IsFinite(scaled) ? Math.Abs(scaled) : 0;
     }
 

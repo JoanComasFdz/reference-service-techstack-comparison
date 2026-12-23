@@ -64,11 +64,16 @@ internal static class MarkdownTable
 
     /// <summary>
     /// The value, and its margin when it has one: in percent of it, <c>1608.45 ±2.3%</c>, or in its unit,
-    /// <c>0.12 ±0.85</c> (<see cref="Column.Ranked.AbsoluteMargin"/>).
+    /// <c>0.12 ±0.85</c> (<see cref="Column.Ranked.AbsoluteMargin"/>); <c>1608.45 ±?</c> when the margin is unknown.
     /// </summary>
     private static string Text(Column.Ranked column, Estimate estimate)
     {
         var value = column.Text(estimate.Value);
+        if (double.IsNaN(estimate.Margin))
+        {
+            return double.IsFinite(estimate.Value) ? $"{value} ±?" : value;
+        }
+
         if (column.AbsoluteMargin)
         {
             return estimate.Margin > 0 && double.IsFinite(estimate.Value) ? $"{value} ±{column.Text(estimate.Margin)}" : value;

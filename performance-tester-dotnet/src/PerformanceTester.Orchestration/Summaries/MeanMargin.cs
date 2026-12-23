@@ -17,14 +17,16 @@ internal static class MeanMargin
     private const int MinimumSamples = 3;
 
     /// <summary>
-    /// The margin of the mean of <paramref name="samples"/> (oldest first), in their unit; 0 when it can't be
-    /// estimated: fewer than 3 samples, fewer than 2 independent ones, or samples that never vary.
+    /// The margin of the mean of <paramref name="samples"/> (oldest first), in their unit; 0 when they never vary;
+    /// null when it can't be estimated: fewer than 3 samples, or fewer than 2 independent ones (a series that is still
+    /// ramping up moves together so much that it counts as about one). Null is not 0: the noise is unknown, not zero, so
+    /// such a value can't win a place over another (<c>Medals</c>).
     /// </summary>
-    public static double Of(IReadOnlyList<double> samples)
+    public static double? Of(IReadOnlyList<double> samples)
     {
         if (samples.Count < MinimumSamples)
         {
-            return 0;
+            return null;
         }
 
         var mean = samples.Average();
@@ -40,7 +42,7 @@ internal static class MeanMargin
         var independent = samples.Count * (1 - autocorrelation) / (1 + autocorrelation);
         if (independent < 2)
         {
-            return 0;
+            return null;
         }
 
         var standardDeviation = Math.Sqrt(squares / (samples.Count - 1));

@@ -45,7 +45,7 @@
 
 - java21ReferenceService: read API test aborted (Aborting: 5 consecutive failures detected)
 
-**Medals and noise:** a value marked ± is a run's average, with the 95 % interval of that average from the run's own samples (neighbouring samples that move together count as fewer); the warmup's time lost carries its interval in seconds. A run shares a place's medal when its gap to that place's best run is within the noise of both (their intervals combined, √(a² + b²)). Values without ± (peaks, minimums, response times, memory) are single values, and share a medal only when they are the same. The interval covers the noise inside a run, not what changes from one run to the next.
+**Medals and noise:** a value marked ± is a run's average, with the 95 % interval of that average from the run's own samples (neighbouring samples that move together count as fewer); the warmup's time lost carries its interval in seconds. A run shares a place's medal when its gap to that place's best run is within the noise of both (their intervals combined, √(a² + b²)). A value marked ±? has too few samples (or too few independent ones, as in a run still ramping up, or an event test of a few seconds) to estimate its noise: it shares the place of the run it is compared with, however large the gap looks, so a longer test is what tells them apart. Values without ± (peaks, minimums, response times, memory) are single values, and share a medal only when they are the same. The interval covers the noise inside a run, not what changes from one run to the next.
 
 ## At a Glance (sorted by service - each value with its place in its own table)
 
@@ -53,7 +53,7 @@
 |---|---------|----------|--------------|---------------|--------------|-------------|-------------------|-----------------|
 | 1 | goReferenceService | 250.00 #1 | 995.92 #1 | 299.99 #1 | 4.494 #1 | 0.457 #1 | 55.00 #1 | 0.40 #1 |
 | 2 | java21ReferenceService (aborted) | 150.00 | 597.55 | 299.99 | 7.490 | 1.270 | 91.67 | 1.11 |
-| 3 | rustReferenceService | 200.00 #1 | 796.74 #2 | 299.99 #1 | 5.617 #2 | 0.715 #2 | 68.75 #2 | 0.62 #1 |
+| 3 | rustReferenceService | 200.00 #1 | 796.74 #2 | 299.99 #1 | 5.617 #1 | 0.715 #1 | 68.75 #2 | 0.62 #1 |
 
 Each value is the one its own table ranks, with the place it took there: #1 is the best, and runs within each other's noise share a place, so the places run 1, 1, 2. A run that isn't ranked (marked in its name) shows its value without a place. No stack wins every column: the table shows what each one gives up for what it gets.
 
@@ -103,9 +103,9 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 
 | # | Process | Successful Requests | Errors | Error % | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
 |---|---------|---------------------|--------|---------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
-| 1 | goReferenceService | 9000 | 0 | 0.00 🥇 | 299.99 🥇 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 🥇 | 9.750 🥇 | N/A |
-| 2 | rustReferenceService | 9000 | 0 | 0.00 🥇 | 299.99 🥇 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 🥇 | 9.750 🥇 | N/A |
-| 3 | java21ReferenceService (aborted) | 9000 | 0 | 0.00 | 299.99 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 | 9.750 | N/A |
+| 1 | goReferenceService | 9000 | 0 | 0.00 🥇 | 299.99 ±? 🥇 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 🥇 | 9.750 🥇 | N/A |
+| 2 | rustReferenceService | 9000 | 0 | 0.00 🥇 | 299.99 ±? 🥇 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 🥇 | 9.750 🥇 | N/A |
+| 3 | java21ReferenceService (aborted) | 9000 | 0 | 0.00 | 299.99 ±? | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 | 9.750 | N/A |
 
 Avg (calls/s) is ranked; Successful Requests, Peak and Min (calls/s) and Avg Response Time are not. With one worker, each call starts when the previous one has answered, so calls per second is one second divided by the average response time, and the successful requests are that rate times the test's duration: one result, written several ways, that wins one medal. P95 and P99 are ranked: they show the slowest calls, which the average hides.
 
@@ -143,9 +143,9 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 
 | # | Process | CPU ms/event* | CPU ms/call* | Avg CPU %** | Peak CPU %** | Events CPU %*** | API CPU %*** |
 |---|---------|---------------|--------------|-------------|--------------|-----------------|--------------|
-| 1 | goReferenceService | 4.494 🥇 | 0.457 🥇 | 72.62 | 112.35 | 112.35 | 45.50 |
-| 2 | rustReferenceService | 5.617 🥈 | 0.715 🥈 | 90.77 | 140.44 | 140.44 | 56.88 |
-| 3 | java21ReferenceService (aborted) | 7.490 | 1.270 | 121.03 | 187.25 | 187.25 | 75.83 |
+| 1 | goReferenceService | 4.494 ±? 🥇 | 0.457 ±? 🥇 | 72.62 | 112.35 | 112.35 | 45.50 |
+| 2 | rustReferenceService | 5.617 ±? 🥇 | 0.715 ±? 🥇 | 90.77 | 140.44 | 140.44 | 56.88 |
+| 3 | java21ReferenceService (aborted) | 7.490 ±? | 1.270 ±? | 121.03 | 187.25 | 187.25 | 75.83 |
 
 *CPU ms/event and CPU ms/call: the CPU time the service spent per event consumed and per successful API call, read from the operating system at the start and the end of each test. They compare the cost of the work, whatever its rate, so they are the ones ranked.
 
@@ -175,9 +175,9 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 
 - **Fastest Event Processing:** goReferenceService - 250.00 events/s (tied with rustReferenceService: within noise)
 - **Fastest API Throughput:** goReferenceService - 995.92 calls/s
-- **Fastest Write API Throughput:** goReferenceService - 299.99 calls/s (tied with rustReferenceService: within noise)
-- **Lowest CPU per Event:** goReferenceService - 4.494 ms
-- **Lowest CPU per API Call:** goReferenceService - 0.457 ms
+- **Fastest Write API Throughput:** goReferenceService - 299.99 calls/s (tied with rustReferenceService: noise unknown)
+- **Lowest CPU per Event:** goReferenceService - 4.494 ms (tied with rustReferenceService: noise unknown)
+- **Lowest CPU per API Call:** goReferenceService - 0.457 ms (tied with rustReferenceService: noise unknown)
 - **Lowest Peak Memory Usage:** goReferenceService - 55.00 MiB
 - **Least Time Lost to Warmup:** goReferenceService - 0.40 s (tied with rustReferenceService: within noise)
 

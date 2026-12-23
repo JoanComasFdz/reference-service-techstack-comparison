@@ -12,7 +12,8 @@ public sealed class MeanMarginTests
         double[] samples = [9, 11, 9, 11];
 
         var margin = MeanMargin.Of(samples);
-        Assert.Equal(1.837, margin, 3);
+        var known = Assert.NotNull(margin);
+        Assert.Equal(1.837, known, 3);
     }
 
     [Fact]
@@ -23,16 +24,48 @@ public sealed class MeanMarginTests
 
         var independent = MeanMargin.Of(alternating);
         var together = MeanMargin.Of(trending);
-        Assert.True(together > independent * 1.5, $"{together} should be well above {independent}");
+        var knownIndependent = Assert.NotNull(independent);
+        var knownTogether = Assert.NotNull(together);
+        Assert.True(knownTogether > knownIndependent * 1.5, $"{knownTogether} should be well above {knownIndependent}");
     }
 
     [Theory]
     [InlineData(new double[] { })]
     [InlineData(new double[] { 5, 7 })]
-    [InlineData(new double[] { 5, 5, 5, 5 })]
-    public void Of_WhenItCantBeEstimated_ShouldBeZero(double[] samples)
+    public void Of_WithTooFewSamples_ShouldBeUnknownNotZero(double[] samples)
     {
         var margin = MeanMargin.Of(samples);
+        Assert.Null(margin);
+    }
+
+    [Fact]
+    public void Of_WithSamplesThatNeverVary_ShouldBeZero()
+    {
+        double[] samples = [5, 5, 5, 5];
+
+        var margin = MeanMargin.Of(samples);
         Assert.Equal(0, margin);
+    }
+
+    [Fact]
+    public void Of_WithARunStillRampingUp_ShouldBeUnknownNotZero()
+    {
+        // 30 samples rising from 800 to 1,000 events/s move together so much (lag-1 autocorrelation about 0.9) that
+        // they count as fewer than 2 independent ones: the noise can't be estimated, which is not "no noise".
+        var ramping = Enumerable.Range(0, 30).Select(index => 800 + (200.0 * index / 29)).ToList();
+
+        var margin = MeanMargin.Of(ramping);
+        Assert.Null(margin);
+    }
+
+    [Fact]
+    public void Of_WithASteadyRunOfTheSameMean_ShouldBeKnown()
+    {
+        // The same mean as the ramp above, 900, with samples that vary around it instead of rising.
+        var steady = Enumerable.Range(0, 30).Select(index => index % 2 == 0 ? 880.0 : 920.0).ToList();
+
+        var margin = MeanMargin.Of(steady);
+        var known = Assert.NotNull(margin);
+        Assert.True(known > 0);
     }
 }

@@ -17,12 +17,12 @@ public sealed record RunSummary
 
     /// <summary>
     /// How far the read API test's count of successful requests could be off: the same share of it as the margin of
-    /// its rate (<see cref="ThroughputSummary.Margin"/>).
+    /// its rate (<see cref="ThroughputSummary.Margin"/>); null when that is unknown.
     /// </summary>
-    public required double SuccessfulRequestsMargin { get; init; }
+    public double? SuccessfulRequestsMargin { get; init; }
 
     /// <summary>The same for the write API test.</summary>
-    public required double WriteApiSuccessfulRequestsMargin { get; init; }
+    public double? WriteApiSuccessfulRequestsMargin { get; init; }
 
     /// <summary>The service's CPU time per phase and per unit of work.</summary>
     public required CpuPerWork Cpu { get; init; }

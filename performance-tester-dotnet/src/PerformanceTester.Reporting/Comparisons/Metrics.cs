@@ -15,11 +15,11 @@ internal static class Metrics
         var summary = StoredSummary.Of(report);
         var cpu = summary.Cpu;
         var margins = new RunMargins(
-            summary.Events.Margin,
-            summary.Api.Margin,
-            summary.WriteApi.Margin,
-            cpu.MsPerEventMargin,
-            cpu.MsPerCallMargin);
+            summary.Events.Margin ?? double.NaN,
+            summary.Api.Margin ?? double.NaN,
+            summary.WriteApi.Margin ?? double.NaN,
+            cpu.MsPerEventMargin ?? double.NaN,
+            cpu.MsPerCallMargin ?? double.NaN);
         var averageCpu = Average(summary.Service.Cpu);
         var peakCpu = Peak(summary.Service.Cpu);
         var averageMemory = Average(summary.Service.Memory);

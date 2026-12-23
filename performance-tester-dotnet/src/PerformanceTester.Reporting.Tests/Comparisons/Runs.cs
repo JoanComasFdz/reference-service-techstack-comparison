@@ -12,7 +12,8 @@ internal static class Runs
 {
     /// <summary>
     /// The report of <paramref name="service"/>, whose process ran at <paramref name="cpu"/> % (average and peak)
-    /// through its event test, and has no CPU time for its API test.
+    /// through its event test, and has no CPU time for its API test. Its margins are 0 (exact), so a test sets the ones
+    /// it needs (<see cref="WithEventsAverage"/>, <see cref="WithUnknownMargins"/>).
     /// </summary>
     public static TestReport Of(string service, double runtime, double cpu)
     {
@@ -23,7 +24,11 @@ internal static class Runs
         var named = report with { MonitoredProcess = process, TotalRuntimeSeconds = runtime, Results = results };
         var serviceCpu = Reports.Summary.Service.Cpu! with { Avg = cpu, Max = cpu };
         var use = Reports.Summary.Service with { Cpu = serviceCpu };
-        var summary = Reports.Summary with { Service = use };
+        var events = Reports.Summary.Events with { Margin = 0 };
+        var api = Reports.Summary.Api with { Margin = 0 };
+        var writeApi = Reports.Summary.WriteApi with { Margin = 0 };
+        var exact = Reports.Summary.Cpu with { MsPerEventMargin = 0, MsPerCallMargin = 0 };
+        var summary = Reports.Summary with { Service = use, Events = events, Api = api, WriteApi = writeApi, Cpu = exact };
         var summarised = named with { Summary = summary };
         return WithCpuFigures(summarised, cpu, null);
     }
@@ -46,6 +51,18 @@ internal static class Runs
         var events = report.Summary!.Events with { AvgRate = average, Margin = margin };
         var summary = report.Summary with { Events = events };
         return report with { Results = results, Summary = summary };
+    }
+
+    /// <summary>
+    /// <paramref name="report"/>, the margins of its event test unknown (null, as the test stores them when there were
+    /// too few samples to estimate them): its events per second and its CPU time per event.
+    /// </summary>
+    public static TestReport WithUnknownMargins(TestReport report)
+    {
+        var events = report.Summary!.Events with { Margin = null };
+        var cpu = report.Summary.Cpu with { MsPerEventMargin = null };
+        var summary = report.Summary with { Events = events, Cpu = cpu };
+        return report with { Summary = summary };
     }
 
     /// <summary><paramref name="report"/>, its event test's start <paramref name="ramp"/> % slower than its second half.</summary>
@@ -118,6 +135,7 @@ internal static class Runs
             AvgResponseTimeMs = 1000 / rate,
             TotalSamples = 2,
             TotalCount = requests,
+            Margin = 0,
         };
         var summary = report.Summary! with { WriteApi = writeSummary };
         return report with { Results = results, Summary = summary };

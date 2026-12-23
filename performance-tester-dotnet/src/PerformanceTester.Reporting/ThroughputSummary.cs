@@ -50,9 +50,11 @@ public sealed record ThroughputSummary
 
     /// <summary>
     /// How far <see cref="AvgRate"/> could be off from the run's own samples, in its unit: the half-width of the 95 %
-    /// confidence interval of the samples' mean. 0 when it can't be estimated (too few samples).
+    /// confidence interval of the samples' mean. Null when it can't be estimated (too few samples, or too few
+    /// independent ones), and in reports written before margins were stored: the noise is unknown, not zero. Reports
+    /// written before unknown margins were stored as null have 0 for both.
     /// </summary>
-    public double Margin { get; init; }
+    public double? Margin { get; init; }
 
     /// <summary>
     /// How much slower the first 10 % of the samples were than their second half, in percent of the second half:
