@@ -55,7 +55,7 @@ public static class ComparisonMarkdownAssertions
     {
         string[] footnotes =
         [
-            "*Min (events/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.",
+            "*Min (events/s): Lowest throughput recorded during testing (excludes zero values).",
             "**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.",
             "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.",
         ];

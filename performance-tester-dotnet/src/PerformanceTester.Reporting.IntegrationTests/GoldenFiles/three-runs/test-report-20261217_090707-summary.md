@@ -45,7 +45,7 @@
 
 - java21ReferenceService: read API test aborted (Aborting: 5 consecutive failures detected)
 
-**Medals and noise:** a value marked ± is a run's average, with the 95 % interval of that average from the run's own samples (neighbouring samples that move together count as fewer); the warmup's time lost carries its interval in seconds. A run shares a place's medal when its gap to that place's best run is within the noise of both (their intervals combined, √(a² + b²)). A value marked ±? has too few samples (or too few independent ones, as in a run still ramping up, or an event test of a few seconds) to estimate its noise: it shares the place of the run it is compared with, however large the gap looks, so a longer test is what tells them apart. Values without ± (peaks, minimums, response times, memory) are single values, and share a medal only when they are the same. The interval covers the noise inside a run, not what changes from one run to the next.
+**Medals and noise:** a value marked ± is a run's average, with the 95 % interval of that average from the run's own samples (neighbouring samples that move together count as fewer); the warmup's time lost carries its interval in seconds. A run shares a place's medal when its gap to that place's best run is within the noise of both (their intervals combined, √(a² + b²)). A value marked ±? has too few samples (or too few independent ones, as in a run still ramping up, or an event test of a few seconds) to estimate its noise: it shares the place of the run it is compared with, however large the gap looks, so a longer test is what tells them apart. P95 and P99 carry ± in milliseconds, the 95 % interval of the percentile from the run's own requests; memory carries ±3.0%, the spread seen between identical runs, since its samples give no interval. Peaks and minimums of a throughput are one 500 ms window each, so they are shown, not ranked; error % is counted, so exact. The interval covers the noise inside a run, not what changes from one run to the next.
 
 ## At a Glance (sorted by service - each value with its place in its own table)
 
@@ -63,11 +63,13 @@ Each value is the one its own table ranks, with the place it took there: #1 is t
 
 | # | Process | Avg (events/s) | Peak (events/s) | Min (events/s)* | Std Dev** | CV%*** | Ramp %† |
 |---|---------|----------------|-----------------|-----------------|-----------|--------|---------|
-| 1 | goReferenceService | 250.00 ±79.8% 🥇 | 260.50 🥇 | 240.13 🥇 | 125.38 | 66.8 | N/A |
-| 2 | rustReferenceService | 200.00 ±79.8% 🥇 | 208.40 🥈 | 192.10 🥈 | 100.30 | 66.8 | N/A |
+| 1 | goReferenceService | 250.00 ±79.8% 🥇 | 260.50 | 240.13 | 125.38 | 66.8 | N/A |
+| 2 | rustReferenceService | 200.00 ±79.8% 🥇 | 208.40 | 192.10 | 100.30 | 66.8 | N/A |
 | 3 | java21ReferenceService (aborted) | 150.00 ±79.8% | 156.30 | 144.08 | 75.23 | 66.8 | N/A |
 
-*Min (events/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.
+Avg (events/s) is ranked; Peak and Min are not: each is one 500 ms window, a single sample with no margin, so a medal on it would rank one lucky or unlucky half-second.
+
+*Min (events/s): Lowest throughput recorded during testing (excludes zero values).
 
 **Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.
 
@@ -79,9 +81,9 @@ Each value is the one its own table ranks, with the place it took there: #1 is t
 
 | # | Process | Successful Requests | Errors | Error % | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
 |---|---------|---------------------|--------|---------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
-| 1 | goReferenceService | 29970 | 30 | 0.10 🥇 | 995.92 ±3.7% 🥇 | 1010.25 | 980.40 | 14.93 | 1.5 | 0.816 | 1.345 🥇 | 2.140 🥇 | N/A |
-| 2 | rustReferenceService | 23976 | 24 | 0.10 🥇 | 796.74 ±3.7% 🥈 | 808.20 | 784.32 | 11.94 | 1.5 | 0.816 | 1.345 🥇 | 2.140 🥇 | N/A |
-| 3 | java21ReferenceService (aborted) | 17982 | 18 | 0.10 | 597.55 ±3.7% | 606.15 | 588.24 | 8.96 | 1.5 | 0.816 | 1.345 | 2.140 | N/A |
+| 1 | goReferenceService | 29970 | 30 | 0.10 🥇 | 995.92 ±3.7% 🥇 | 1010.25 | 980.40 | 14.93 | 1.5 | 0.82 | 1.34 ±? 🥇 | 2.14 ±? 🥇 | N/A |
+| 2 | rustReferenceService | 23976 | 24 | 0.10 🥇 | 796.74 ±3.7% 🥈 | 808.20 | 784.32 | 11.94 | 1.5 | 0.82 | 1.34 ±? 🥇 | 2.14 ±? 🥇 | N/A |
+| 3 | java21ReferenceService (aborted) | 17982 | 18 | 0.10 | 597.55 ±3.7% | 606.15 | 588.24 | 8.96 | 1.5 | 0.82 | 1.34 ±? | 2.14 ±? | N/A |
 
 Avg (calls/s) is ranked; Successful Requests, Peak and Min (calls/s) and Avg Response Time are not. With one worker, each call starts when the previous one has answered, so calls per second is one second divided by the average response time, and the successful requests are that rate times the test's duration: one result, written several ways, that wins one medal. P95 and P99 are ranked: they show the slowest calls, which the average hides.
 
@@ -95,7 +97,7 @@ Successful Requests, Avg, Peak and Min (calls/s) and the response times count th
 
 Errors and Error %: the failed requests (an unexpected status, or no answer), and their share of all requests, which is ranked: runs of different lengths make different counts. A run with more than 0.1 % failed requests gets no medal: the service was failing, not just slow.
 
-****Response times as k6 measured them, per request. N/A for reports written before they were recorded.
+****Response times as k6 measured them, per request, kept to 0.01 ms. N/A for reports written before they were recorded. P95 and P99 carry ± in ms: the 95 % interval of the percentile from the run's own requests (its order statistics), at least 0.01 ms; ±? when there were too few requests to bound it (or in a report from before it was recorded), and then it shares its place.
 
 †Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.
 
@@ -103,9 +105,9 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 
 | # | Process | Successful Requests | Errors | Error % | Avg (calls/s) | Peak (calls/s) | Min (calls/s)* | Std Dev** | CV%*** | Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |
 |---|---------|---------------------|--------|---------|---------------|----------------|----------------|-----------|--------|----------------------------|----------|----------|---------|
-| 1 | goReferenceService | 9000 | 0 | 0.00 🥇 | 299.99 ±? 🥇 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 🥇 | 9.750 🥇 | N/A |
-| 2 | rustReferenceService | 9000 | 0 | 0.00 🥇 | 299.99 ±? 🥇 | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 🥇 | 9.750 🥇 | N/A |
-| 3 | java21ReferenceService (aborted) | 9000 | 0 | 0.00 | 299.99 ±? | 305.12 | 295.50 | 6.80 | 2.3 | 3.250 | 6.500 | 9.750 | N/A |
+| 1 | goReferenceService | 9000 | 0 | 0.00 🥇 | 299.99 ±? 🥇 | 305.12 | 295.50 | 6.80 | 2.3 | 3.25 | 6.50 ±? 🥇 | 9.75 ±? 🥇 | N/A |
+| 2 | rustReferenceService | 9000 | 0 | 0.00 🥇 | 299.99 ±? 🥇 | 305.12 | 295.50 | 6.80 | 2.3 | 3.25 | 6.50 ±? 🥇 | 9.75 ±? 🥇 | N/A |
+| 3 | java21ReferenceService (aborted) | 9000 | 0 | 0.00 | 299.99 ±? | 305.12 | 295.50 | 6.80 | 2.3 | 3.25 | 6.50 ±? | 9.75 ±? | N/A |
 
 Avg (calls/s) is ranked; Successful Requests, Peak and Min (calls/s) and Avg Response Time are not. With one worker, each call starts when the previous one has answered, so calls per second is one second divided by the average response time, and the successful requests are that rate times the test's duration: one result, written several ways, that wins one medal. P95 and P99 are ranked: they show the slowest calls, which the average hides.
 
@@ -119,7 +121,7 @@ Successful Requests, Avg, Peak and Min (calls/s) and the response times count th
 
 Errors and Error %: the failed requests (an unexpected status, or no answer), and their share of all requests, which is ranked: runs of different lengths make different counts. A run with more than 0.1 % failed requests gets no medal: the service was failing, not just slow.
 
-****Response times as k6 measured them, per request. N/A for reports written before they were recorded.
+****Response times as k6 measured them, per request, kept to 0.01 ms. N/A for reports written before they were recorded. P95 and P99 carry ± in ms: the 95 % interval of the percentile from the run's own requests (its order statistics), at least 0.01 ms; ±? when there were too few requests to bound it (or in a report from before it was recorded), and then it shares its place.
 
 †Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.
 
@@ -157,9 +159,11 @@ Errors and Error %: the failed requests (an unexpected status, or no answer), an
 
 | # | Process | Avg Memory (MiB) | Peak Memory (MiB) |
 |---|---------|------------------|-------------------|
-| 1 | goReferenceService | 49.29 🥇 | 55.00 🥇 |
-| 2 | rustReferenceService | 61.61 🥈 | 68.75 🥈 |
-| 3 | java21ReferenceService (aborted) | 82.15 | 91.67 |
+| 1 | goReferenceService | 49.29 ±3.0% 🥇 | 55.00 ±3.0% 🥇 |
+| 2 | rustReferenceService | 61.61 ±3.0% 🥈 | 68.75 ±3.0% 🥈 |
+| 3 | java21ReferenceService (aborted) | 82.15 ±3.0% | 91.67 ±3.0% |
+
+Memory is the service's resident memory (RSS), sampled every 500 ms. It is a level, not a noisy average, so its samples give no interval; ±3.0% is the spread seen between identical runs of one service (up to 3.7 % in peak memory over five runs), so runs that close share a medal.
 
 ### System-Wide Metrics* (in run order - not ranked)
 

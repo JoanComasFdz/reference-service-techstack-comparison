@@ -155,7 +155,7 @@ public sealed class ComparisonMarkdownTests
         Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
         Assert.Equal("- rust: 60 rows stored for 100 events", lines[warning + 2]);
         Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust (not stored) | 2.00 | 100 | 60 | 30s | 1 |", lines);
-        Assert.Contains("| 1 | go | 50.00 🥇 | 50.13 🥇 | 50.13 🥇 | 35.44 | 141.4 | N/A |", lines);
+        Assert.Contains("| 1 | go | 50.00 🥇 | 50.13 | 50.13 | 35.44 | 141.4 | N/A |", lines);
         Assert.Contains("| 2 | rust (not stored) | 50.00 | 50.13 | 50.13 | 35.44 | 141.4 | N/A |", lines);
     }
 
@@ -172,7 +172,7 @@ public sealed class ComparisonMarkdownTests
         Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
         Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
         Assert.Equal("- rust: service process monitoring stopped early (the process exited), after 12 samples; longest gap 29.5 s", lines[warning + 2]);
-        Assert.Contains("| 1 | go | 50.00 🥇 | 50.13 🥇 | 50.13 🥇 | 35.44 | 141.4 | N/A |", lines);
+        Assert.Contains("| 1 | go | 50.00 🥇 | 50.13 | 50.13 | 35.44 | 141.4 | N/A |", lines);
         Assert.Contains("| 2 | rust (incomplete monitoring) | 50.00 | 50.13 | 50.13 | 35.44 | 141.4 | N/A |", lines);
     }
 

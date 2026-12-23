@@ -23,7 +23,7 @@ internal static class Highlights
         var fastestApi = Best(runs, run => run.Api.AvgRate, run => run.Margins.ApiRate, Medals.HighestFirst, "Fastest API Throughput", CallsPerSecond);
         var cheapestEvents = Best(runs, run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.LowestFirst, "Lowest CPU per Event", Milliseconds);
         var cheapestCalls = Best(runs, run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.LowestFirst, "Lowest CPU per API Call", Milliseconds);
-        var lowestMemory = Best(runs, run => run.PeakMemory, _ => 0, Medals.LowestFirst, "Lowest Peak Memory Usage", Mebibytes);
+        var lowestMemory = Best(runs, run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.LowestFirst, "Lowest Peak Memory Usage", Mebibytes);
         var writeApi = FastestWriteApi(runs);
         var warmup = LeastWarmupLost(runs);
         return

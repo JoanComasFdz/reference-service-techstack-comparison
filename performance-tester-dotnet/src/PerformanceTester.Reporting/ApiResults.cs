@@ -60,6 +60,16 @@ public sealed record ApiResults
     public double? P99ResponseTimeMs { get; init; }
 
     /// <summary>
+    /// How far <see cref="P95ResponseTimeMs"/> could be off from the run's own requests: the larger distance from it
+    /// to an end of the distribution-free 95 % interval of the percentile, in milliseconds, at least 0.01. Null when there were too few
+    /// requests to bound it, and in a report written before it was recorded.
+    /// </summary>
+    public double? P95MarginMs { get; init; }
+
+    /// <summary>The same for <see cref="P99ResponseTimeMs"/>.</summary>
+    public double? P99MarginMs { get; init; }
+
+    /// <summary>
     /// True if API load test was aborted early due to consecutive failures.
     /// </summary>
     public bool WasAborted { get; init; } = false;

@@ -149,6 +149,46 @@ public sealed class LoadTestSummaryTests
     }
 
     [Fact]
+    public void Summarize_ShouldBoundEachPercentileByItsOrderStatistics()
+    {
+        // 1 ms to 1,000 ms. P95 is the 950th: ranks 950 ∓ 1.96 × √(950 × 0.05) ≈ 950 ∓ 13.5 give the 936th and 964th
+        // times, 14 ms either side. P99 is the 990th: 990 ∓ 6.2 give the 983rd and 997th, 7 ms either side.
+        var points = Enumerable.Range(1, 1000).SelectMany(milliseconds => Requests(1, atMs: 0, milliseconds)).ToList();
+
+        var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
+        var p95Margin = Assert.IsType<ResponseTimeMs>(result.P95MarginMs);
+        var p99Margin = Assert.IsType<ResponseTimeMs>(result.P99MarginMs);
+        Assert.Equal(14, p95Margin.Value);
+        Assert.Equal(7, p99Margin.Value);
+    }
+
+    [Fact]
+    public void Summarize_WhenTooFewRequestsToBoundThe99thPercentile_ShouldLeaveItsMarginUnknown()
+    {
+        // 100 requests: the 99th percentile's interval would reach the 101st time. The 95th's runs from the 90th to the
+        // 100th, 5 ms either side.
+        var points = Enumerable.Range(1, 100).SelectMany(milliseconds => Requests(1, atMs: 0, milliseconds)).ToList();
+
+        var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
+        var p95Margin = Assert.IsType<ResponseTimeMs>(result.P95MarginMs);
+        Assert.Equal(5, p95Margin.Value);
+        Assert.Null(result.P99MarginMs);
+    }
+
+    [Fact]
+    public void Summarize_WhenEveryRequestTookTheSameTime_ShouldGiveThePercentilesTheTimesResolution()
+    {
+        // Times are kept to 0.01 ms, so a percentile is never known closer than that.
+        var points = Requests(1000, atMs: 0, milliseconds: 0.5).ToList();
+
+        var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
+        var p95Margin = Assert.IsType<ResponseTimeMs>(result.P95MarginMs);
+        var p99Margin = Assert.IsType<ResponseTimeMs>(result.P99MarginMs);
+        Assert.Equal(0.01, p95Margin.Value);
+        Assert.Equal(0.01, p99Margin.Value);
+    }
+
+    [Fact]
     public void Summarize_WhenFewRequests_ShouldTakeTheSlowestAsTheHighPercentiles()
     {
         List<K6Point> points = [.. Requests(1, atMs: 0, milliseconds: 2.004), .. Requests(1, atMs: 0, milliseconds: 9.876)];

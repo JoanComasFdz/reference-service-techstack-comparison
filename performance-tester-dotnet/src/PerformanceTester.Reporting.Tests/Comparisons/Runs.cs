@@ -101,10 +101,31 @@ internal static class Runs
         return report with { Results = results };
     }
 
-    /// <summary><paramref name="report"/> with the API response times k6 measured; null for a report that predates them.</summary>
-    public static TestReport WithResponseTimes(TestReport report, double? average, double? p95, double? p99)
+    /// <summary><paramref name="report"/>, its service at <paramref name="mebibytes"/> of memory, average and peak.</summary>
+    public static TestReport WithMemory(TestReport report, double mebibytes)
     {
-        var api = report.Results.Phase3Api with { AvgResponseTimeMs = average, P95ResponseTimeMs = p95, P99ResponseTimeMs = p99 };
+        var memory = report.Summary!.Service.Memory! with { Avg = mebibytes, Max = mebibytes };
+        var use = report.Summary.Service with { Memory = memory };
+        var summary = report.Summary with { Service = use };
+        return report with { Summary = summary };
+    }
+
+    /// <summary>
+    /// <paramref name="report"/> with the API response times k6 measured, each percentile ± <paramref name="margin"/>
+    /// ms; null for a report that predates them.
+    /// </summary>
+    public static TestReport WithResponseTimes(TestReport report, double? average, double? p95, double? p99, double margin = 0.01)
+    {
+        double? p95Margin = p95 is null ? null : margin;
+        double? p99Margin = p99 is null ? null : margin;
+        var api = report.Results.Phase3Api with
+        {
+            AvgResponseTimeMs = average,
+            P95ResponseTimeMs = p95,
+            P99ResponseTimeMs = p99,
+            P95MarginMs = p95Margin,
+            P99MarginMs = p99Margin,
+        };
         var results = report.Results with { Phase3Api = api };
         return report with { Results = results };
     }

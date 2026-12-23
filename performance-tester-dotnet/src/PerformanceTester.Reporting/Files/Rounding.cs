@@ -79,6 +79,8 @@ internal static class Rounding
         AvgResponseTimeMs = RoundedOrNull(api.AvgResponseTimeMs, 3),
         P95ResponseTimeMs = RoundedOrNull(api.P95ResponseTimeMs, 3),
         P99ResponseTimeMs = RoundedOrNull(api.P99ResponseTimeMs, 3),
+        P95MarginMs = RoundedOrNull(api.P95MarginMs, 3),
+        P99MarginMs = RoundedOrNull(api.P99MarginMs, 3),
         CpuSeconds = RoundedOrNull(api.CpuSeconds, 3),
     };
 
