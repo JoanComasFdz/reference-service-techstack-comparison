@@ -111,7 +111,7 @@ public sealed class SystemMonitor
 
     private async Task<Observation> ReadAfterTickAsync(PeriodicTimer timer, PowerShellSession powerShell, CancellationToken stopping)
     {
-        var ticked = await timer.WaitForNextTickAsync(stopping).AsTask().AwaitAsOptionAsync();
+        var ticked = await timer.WaitForNextTickAsync(stopping).AsTask().AwaitCancellationAsNoneAsync();
         return ticked.ValueOr(false)
             ? await ReadAsync(powerShell, stopping)
             : new Observation.Cancelled();

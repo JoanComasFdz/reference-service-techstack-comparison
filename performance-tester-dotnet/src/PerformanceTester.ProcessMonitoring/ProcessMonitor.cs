@@ -199,7 +199,7 @@ public sealed class ProcessMonitor
     /// </summary>
     private static async Task<bool> WaitForTickAsync(PeriodicTimer timer, CancellationToken stopping)
     {
-        var tick = await timer.WaitForNextTickAsync(stopping).AsTask().AwaitAsOptionAsync();
+        var tick = await timer.WaitForNextTickAsync(stopping).AsTask().AwaitCancellationAsNoneAsync();
         return tick.ValueOr(false);
     }
 
