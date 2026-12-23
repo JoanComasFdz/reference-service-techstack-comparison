@@ -78,7 +78,7 @@ public sealed class SystemMonitor
         using (var timer = new PeriodicTimer(_samplingInterval.Value))
         {
             await using var powerShell = new PowerShellSession(WindowsQueries.SampleScript, _logger);
-            var starting = new SamplerState.Starting();
+            var starting = new SamplerState.Starting(FailedReads.None);
             SamplerStep step = new SamplerStep.KeepSampling(starting, []);
             while (step is SamplerStep.KeepSampling keepSampling)
             {
@@ -195,7 +195,8 @@ public sealed class SystemMonitor
                 report => reportProgress(report.Progress),
                 signal => Signal(signalFirstSample),
                 failFirstSample => Fail(signalFirstSample, failFirstSample.Reason),
-                logReadFailed => LogReadFailed(logReadFailed.Reason));
+                logReadFailed => LogReadFailed(logReadFailed.Reason),
+                logReadSkipped => LogReadSkipped(logReadSkipped.Reason, logReadSkipped.FailedInARow));
         }
     }
 
@@ -214,5 +215,14 @@ public sealed class SystemMonitor
     private void LogReadFailed(string reason)
     {
         _logger.LogError("SYSTEM MONITORING FAILED, stopping the system monitor: {Reason}", reason);
+    }
+
+    private void LogReadSkipped(string reason, FailedReads failedInARow)
+    {
+        _logger.LogWarning(
+            "System read failed ({FailedInARow} of {Limit} in a row), skipping it: {Reason}",
+            failedInARow,
+            FailedReads.Limit,
+            reason);
     }
 }

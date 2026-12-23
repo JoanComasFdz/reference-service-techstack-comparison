@@ -31,7 +31,22 @@ public sealed class SamplerTests
     private static SamplerState.Sampling SamplingAfter(int count)
     {
         var samples = SampleCount.Parse(count).OrThrow();
-        return new SamplerState.Sampling(BaselineCpu, samples);
+        return new SamplerState.Sampling(BaselineCpu, samples, FailedReads.None);
+    }
+
+    private static readonly FailedReads OneFailed = FailedReads.None.Next();
+    private static readonly FailedReads TwoFailed = OneFailed.Next();
+    private static readonly SamplerAction.LogReadSkipped FirstSkipped = new("Couldn't read /proc/stat: denied", OneFailed);
+
+    private static IReadOnlyList<SamplerAction> StoppedBecauseUnreadable()
+    {
+        var failed = new SystemMonitorProgress.Failed("Couldn't read /proc/stat: denied");
+        return
+        [
+            new SamplerAction.LogReadFailed("Couldn't read /proc/stat: denied"),
+            new SamplerAction.Report(failed),
+            new SamplerAction.FailFirstSample("Couldn't read /proc/stat: denied"),
+        ];
     }
 
     private static readonly Observation Unreadable = new Observation.Unreadable("Couldn't read /proc/stat: denied");
@@ -42,9 +57,9 @@ public sealed class SamplerTests
     [Fact]
     public void Decide_WhenStartingAndRead_ShouldSampleFromThisBaselineWithoutASample()
     {
-        var starting = new SamplerState.Starting();
+        var starting = new SamplerState.Starting(FailedReads.None);
         var read = ReadCounters(1000, 800, atMs: 0);
-        var expected = new SamplerState.Sampling(BaselineCpu, SampleCount.Zero);
+        var expected = new SamplerState.Sampling(BaselineCpu, SampleCount.Zero, FailedReads.None);
 
         var step = Sampler.Decide(starting, read);
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
@@ -53,26 +68,45 @@ public sealed class SamplerTests
     }
 
     [Fact]
-    public void Decide_WhenStartingAndUnreadable_ShouldStopAndFailTheCaller()
+    public void Decide_WhenStartingAndUnreadable_ShouldTryAgainAndLogIt()
     {
-        var starting = new SamplerState.Starting();
-        var failed = new SystemMonitorProgress.Failed("Couldn't read /proc/stat: denied");
-        IReadOnlyList<SamplerAction> expected =
-        [
-            new SamplerAction.LogReadFailed("Couldn't read /proc/stat: denied"),
-            new SamplerAction.Report(failed),
-            new SamplerAction.FailFirstSample("Couldn't read /proc/stat: denied"),
-        ];
+        var starting = new SamplerState.Starting(FailedReads.None);
+        var expectedState = new SamplerState.Starting(OneFailed);
+        IReadOnlyList<SamplerAction> expected = [FirstSkipped];
+
+        var step = Sampler.Decide(starting, Unreadable);
+        var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
+        Assert.Equal(expectedState, keep.State);
+        Assert.Equal(expected, keep.Actions);
+    }
+
+    [Fact]
+    public void Decide_WhenStartingAndTheThirdReadInARowIsUnreadable_ShouldStopAndFailTheCaller()
+    {
+        var starting = new SamplerState.Starting(TwoFailed);
 
         var step = Sampler.Decide(starting, Unreadable);
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
+        var expected = StoppedBecauseUnreadable();
         Assert.Equal(expected, stop.Actions);
+    }
+
+    [Fact]
+    public void Decide_WhenStartingAndReadAfterAFailedRead_ShouldSampleWithNoFailedReads()
+    {
+        var starting = new SamplerState.Starting(TwoFailed);
+        var read = ReadCounters(1000, 800, atMs: 0);
+        var expected = new SamplerState.Sampling(BaselineCpu, SampleCount.Zero, FailedReads.None);
+
+        var step = Sampler.Decide(starting, read);
+        var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
+        Assert.Equal(expected, keep.State);
     }
 
     [Fact]
     public void Decide_WhenStartingAndCancelled_ShouldStopWithoutActions()
     {
-        var starting = new SamplerState.Starting();
+        var starting = new SamplerState.Starting(FailedReads.None);
         var step = Sampler.Decide(starting, Cancelled);
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
         Assert.Empty(stop.Actions);
@@ -127,7 +161,7 @@ public sealed class SamplerTests
     public void Decide_WithAWindowsLoad_ShouldUseItAsTheCpuPercentage()
     {
         var noCounters = new Option<CpuCounters>.None();
-        var sampling = new SamplerState.Sampling(noCounters, SampleCount.Zero);
+        var sampling = new SamplerState.Sampling(noCounters, SampleCount.Zero, FailedReads.None);
         var read = ReadLoad(37.456, atMs: 1000);
         var step = Sampler.Decide(sampling, read);
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
@@ -138,12 +172,42 @@ public sealed class SamplerTests
     }
 
     [Fact]
-    public void Decide_WhenSamplingAndUnreadable_ShouldStop()
+    public void Decide_WhenSamplingAndUnreadable_ShouldKeepTheBaselineAndLogIt()
     {
         var sampling = SamplingAfter(5);
+        var expectedState = sampling with { FailedInARow = OneFailed };
+        IReadOnlyList<SamplerAction> expected = [FirstSkipped];
+
+        var step = Sampler.Decide(sampling, Unreadable);
+        var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
+        Assert.Equal(expectedState, keep.State);
+        Assert.Equal(expected, keep.Actions);
+    }
+
+    [Fact]
+    public void Decide_WhenSamplingAndTheThirdReadInARowIsUnreadable_ShouldStopAndReportIt()
+    {
+        var sampling = SamplingAfter(5) with { FailedInARow = TwoFailed };
+
         var step = Sampler.Decide(sampling, Unreadable);
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
-        Assert.Contains(stop.Actions, action => action is SamplerAction.Report { Progress: SystemMonitorProgress.Failed });
+        var expected = StoppedBecauseUnreadable();
+        Assert.Equal(expected, stop.Actions);
+    }
+
+    [Fact]
+    public void Decide_WhenReadAfterAFailedRead_ShouldMeasureTheCpuSinceTheLastReadThatWorked()
+    {
+        // The read at 500 ms failed: 1000 ticks since the baseline at 0 ms, 250 of them idle, give 75 % over 1 s.
+        var sampling = SamplingAfter(1) with { FailedInARow = OneFailed };
+        var read = ReadCounters(2000, 1050, atMs: 1000);
+
+        var step = Sampler.Decide(sampling, read);
+        var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
+        var recorded = Assert.IsType<SamplerAction.RecordSample>(keep.Actions[0]);
+        Assert.Equal(75.0, recorded.Metrics.CpuPercent.Value);
+        var next = Assert.IsType<SamplerState.Sampling>(keep.State);
+        Assert.Equal(FailedReads.None, next.FailedInARow);
     }
 
     [Fact]

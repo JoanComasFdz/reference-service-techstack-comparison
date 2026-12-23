@@ -14,7 +14,7 @@ namespace PerformanceTester.SystemMonitoring.Sampling;
 /// <listheader><term>State + observation</term><description>Step</description></listheader>
 /// <item><term>Starting + Read</term><description>Sample from now on, with this reading as the CPU baseline. No sample yet.</description></item>
 /// <item><term>Sampling + Read</term><description>Record a sample; the first one releases the caller.</description></item>
-/// <item><term>Starting or Sampling + Unreadable</term><description>Stop: the run can't be measured without system metrics. Fail the caller if it still waits.</description></item>
+/// <item><term>Starting or Sampling + Unreadable</term><description>Keep the state and log: the next read covers the longer interval. On the <see cref="FailedReads.Limit"/>th failed read in a row, stop: the system can't be read. Fail the caller if it still waits.</description></item>
 /// <item><term>Starting + Cancelled</term><description>Stop.</description></item>
 /// <item><term>Sampling + Cancelled</term><description>The host is stopping: stop.</description></item>
 /// </list>
@@ -24,7 +24,7 @@ internal static class Sampler
     /// <summary>Decides what follows <paramref name="observation"/> in <paramref name="state"/>.</summary>
     public static SamplerStep Decide(SamplerState state, Observation observation) =>
         state.Match(
-            starting => DecideStarting(observation),
+            starting => DecideStarting(starting, observation),
             sampling => DecideSampling(sampling, observation));
 
     /// <summary>
@@ -48,23 +48,52 @@ internal static class Sampler
         return new SystemMetrics(read.At, cpuPercent, used, total, percent);
     }
 
-    private static SamplerStep DecideStarting(Observation observation) =>
+    private static SamplerStep DecideStarting(SamplerState.Starting starting, Observation observation) =>
         observation.Match(
             read => StartFromBaseline(read),
-            unreadable => StopBecauseUnreadable(unreadable.Reason),
+            unreadable => StartingUnreadable(starting, unreadable.Reason),
             cancelled => StopWithoutActions());
 
     private static SamplerStep DecideSampling(SamplerState.Sampling sampling, Observation observation) =>
         observation.Match(
             read => KeepSamplingWithSample(sampling, read),
-            unreadable => StopBecauseUnreadable(unreadable.Reason),
+            unreadable => SamplingUnreadable(sampling, unreadable.Reason),
             cancelled => StopWithoutActions());
 
     private static SamplerStep StartFromBaseline(Observation.Read read)
     {
         var previousCpu = CountersOf(read.Cpu);
-        var sampling = new SamplerState.Sampling(previousCpu, SampleCount.Zero);
+        var sampling = new SamplerState.Sampling(previousCpu, SampleCount.Zero, FailedReads.None);
         return new SamplerStep.KeepSampling(sampling, []);
+    }
+
+    private static SamplerStep StartingUnreadable(SamplerState.Starting starting, string reason)
+    {
+        var failedInARow = starting.FailedInARow.Next();
+        var next = new SamplerState.Starting(failedInARow);
+        return SkipOrStop(next, failedInARow, reason);
+    }
+
+    private static SamplerStep SamplingUnreadable(SamplerState.Sampling sampling, string reason)
+    {
+        var failedInARow = sampling.FailedInARow.Next();
+        var next = sampling with { FailedInARow = failedInARow };
+        return SkipOrStop(next, failedInARow, reason);
+    }
+
+    /// <summary>
+    /// After a failed read: go on in <paramref name="next"/>, whose CPU baseline is the last read that worked,
+    /// unless <paramref name="failedInARow"/> has reached <see cref="FailedReads.Limit"/>.
+    /// </summary>
+    private static SamplerStep SkipOrStop(SamplerState next, FailedReads failedInARow, string reason)
+    {
+        if (failedInARow >= FailedReads.Limit)
+        {
+            return StopBecauseUnreadable(reason);
+        }
+
+        IReadOnlyList<SamplerAction> actions = [new SamplerAction.LogReadSkipped(reason, failedInARow)];
+        return new SamplerStep.KeepSampling(next, actions);
     }
 
     private static SamplerStep KeepSamplingWithSample(SamplerState.Sampling sampling, Observation.Read read)
@@ -72,7 +101,7 @@ internal static class Sampler
         var count = sampling.Count.Next();
         var metrics = ToMetrics(read, sampling.PreviousCpu);
         var previousCpu = CountersOf(read.Cpu);
-        var next = sampling with { PreviousCpu = previousCpu, Count = count };
+        var next = new SamplerState.Sampling(previousCpu, count, FailedReads.None);
         var actions = Recorded(metrics, count);
         return new SamplerStep.KeepSampling(next, actions);
     }
