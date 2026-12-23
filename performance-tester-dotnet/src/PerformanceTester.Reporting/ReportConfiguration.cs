@@ -23,6 +23,17 @@ public sealed record ReportConfiguration
     public required int ApiConcurrentWorkers { get; init; }
 
     /// <summary>
+    /// Most events the warmup could publish (<c>--warmup-events</c>). Null in a report from before it was recorded.
+    /// </summary>
+    public int? WarmupEvents { get; init; }
+
+    /// <summary>
+    /// Most calls the warmup could make to each API (<c>--warmup-api-calls</c>). Null in a report from before it was
+    /// recorded.
+    /// </summary>
+    public int? WarmupApiCalls { get; init; }
+
+    /// <summary>
     /// RabbitMQ exchange name for publishing.
     /// </summary>
     public required string RabbitmqExchange { get; init; }

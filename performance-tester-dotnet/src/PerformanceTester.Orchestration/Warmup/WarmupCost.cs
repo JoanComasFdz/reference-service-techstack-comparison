@@ -16,20 +16,13 @@ namespace PerformanceTester.Orchestration.Warmup;
 /// </remarks>
 internal sealed record WarmupCost(double LostSeconds, double MarginSeconds)
 {
-    /// <summary>A part that ran nothing lost nothing.</summary>
-    public static readonly WarmupCost None = new(0, 0);
-
     /// <summary>
-    /// The time lost over <paramref name="batches"/>, oldest first; null with fewer than two windows of batches (as
-    /// <see cref="SteadyRate.IsSteady"/>, too few to tell what full speed is), <see cref="None"/> with none.
+    /// The time lost over <paramref name="batches"/>, oldest first; null (not measured) with fewer than two windows of
+    /// batches (as <see cref="SteadyRate.IsSteady"/>, too few to tell what full speed is), and so with none: a part
+    /// that was skipped didn't lose 0 s, it never measured what the service pays before full speed.
     /// </summary>
     public static WarmupCost? Of(IReadOnlyList<WarmupBatch> batches)
     {
-        if (batches.Count == 0)
-        {
-            return None;
-        }
-
         if (batches.Count < 2 * SteadyRate.Window)
         {
             return null;

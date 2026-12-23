@@ -41,6 +41,48 @@ public sealed class ComparabilityTests
     }
 
     [Fact]
+    public void Mark_WhenARunUsedOtherWarmupLimits_ShouldNotRankIt()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var rust = Runs.Of("rust", runtime: 20, cpu: 10);
+        var skippedWarmup = Runs.Of("java", runtime: 25, cpu: 10);
+        var configuration = skippedWarmup.Configuration with { WarmupEvents = 0, WarmupApiCalls = 0 };
+        var java = skippedWarmup with { Configuration = configuration };
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(java), Metrics.Measure(go), Metrics.Measure(rust)];
+        string[] expected =
+        [
+            "warmup events 0 (the others 30000)",
+            "warmup API calls 0 (the others 60000)",
+        ];
+
+        var marked = Comparability.Mark(runs);
+        Assert.Equal(expected, marked[0].Differences);
+        Assert.False(marked[0].IsRanked);
+        Assert.True(marked[1].IsComparable);
+        Assert.True(marked[2].IsComparable);
+    }
+
+    [Fact]
+    public void Mark_WhenARunDidNotRecordItsWarmupLimits_ShouldNotRankIt()
+    {
+        var go = Runs.Of("go", runtime: 30, cpu: 10);
+        var rust = Runs.Of("rust", runtime: 20, cpu: 10);
+        var olderRun = Runs.Of("bun", runtime: 25, cpu: 10);
+        var configuration = olderRun.Configuration with { WarmupEvents = null, WarmupApiCalls = null };
+        var bun = olderRun with { Configuration = configuration };
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(bun), Metrics.Measure(go), Metrics.Measure(rust)];
+        string[] expected =
+        [
+            "warmup events not recorded (the others 30000)",
+            "warmup API calls not recorded (the others 60000)",
+        ];
+
+        var marked = Comparability.Mark(runs);
+        Assert.Equal(expected, marked[0].Differences);
+        Assert.False(marked[0].IsRanked);
+    }
+
+    [Fact]
     public void Mark_WhenTwoGroupsAreAsLarge_ShouldTakeTheOneWithTheLatestRun()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);

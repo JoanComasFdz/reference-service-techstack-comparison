@@ -122,6 +122,8 @@ internal static class TestReportContent
             NumEvents = config.EventCount.Value,
             ApiDuration = apiDuration,
             ApiConcurrentWorkers = config.Api.Workers,
+            WarmupEvents = config.WarmupEventCount.Value,
+            WarmupApiCalls = config.WarmupApiCallCount.Value,
             RabbitmqExchange = ReferenceServiceExchange.Name,
             ConsumerQueue = EventConsumer.DefaultQueueName,
             ApiEndpoint = config.ApiUrl.Value,

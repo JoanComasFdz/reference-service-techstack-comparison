@@ -17,6 +17,8 @@ internal static class Reports
         NumEvents = 100,
         ApiDuration = "30s",
         ApiConcurrentWorkers = 1,
+        WarmupEvents = 30000,
+        WarmupApiCalls = 60000,
         RabbitmqExchange = "referenceservice.comparison",
         ConsumerQueue = "instrument-status-changed",
         ApiEndpoint = "http://localhost:8094/kpi",

@@ -2,7 +2,7 @@ namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
 /// Which runs can be ranked against each other: those measured with the same settings (events, API duration, API
-/// workers, warmup mode), on the same machine (CPU, cores, memory, platform) and by the same tester (its commit). The
+/// workers, warmup mode and limits), on the same machine (CPU, cores, memory, platform) and by the same tester (its commit). The
 /// reference is the largest group of runs that share all of them, the one with the latest run on a tie. A run outside
 /// it is shown, but not ranked, with what differs (<see cref="RunMetrics.Differences"/>).
 /// </summary>
@@ -28,6 +28,8 @@ internal static class Comparability
         var events = Formatting.Count(configuration.NumEvents);
         var workers = Formatting.Count(configuration.ApiConcurrentWorkers);
         var warmup = report.Results.Phase0Warmup?.Mode ?? NotRecorded;
+        var warmupEvents = CountOrNotRecorded(configuration.WarmupEvents);
+        var warmupApiCalls = CountOrNotRecorded(configuration.WarmupApiCalls);
         var tester = TesterCommit(report.TesterVersion);
         var cores = Formatting.Count(system.Cpu.LogicalProcessors);
         var memory = Formatting.Number(system.Ram.TotalGb, 0);
@@ -38,6 +40,8 @@ internal static class Comparability
             new Setting("API duration", configuration.ApiDuration),
             new Setting("API workers", workers),
             new Setting("warmup", warmup),
+            new Setting("warmup events", warmupEvents),
+            new Setting("warmup API calls", warmupApiCalls),
             new Setting("tester", tester),
             new Setting("CPU", system.Cpu.Model),
             new Setting("cores", cores),
@@ -66,6 +70,8 @@ internal static class Comparability
         var commit = testerVersion[(plus + 1)..];
         return commit.Length > 7 ? commit[..7] : commit;
     }
+
+    private static string CountOrNotRecorded(int? count) => count is { } value ? Formatting.Count(value) : NotRecorded;
 
     /// <summary>The settings of the largest group of runs that share them all; of the latest run on a tie.</summary>
     private static IReadOnlyList<Setting> Reference(IReadOnlyList<RunMetrics> runs)

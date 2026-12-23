@@ -18,8 +18,10 @@ public sealed class WarmupCostTests
     {
         var batches = Batches(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
 
+        var expected = new WarmupCost(0, 0);
+
         var cost = WarmupCost.Of(batches);
-        Assert.Equal(WarmupCost.None, cost);
+        Assert.Equal(expected, cost);
     }
 
     [Fact]
@@ -56,9 +58,10 @@ public sealed class WarmupCostTests
     }
 
     [Fact]
-    public void Of_WithNoBatch_ShouldLoseNothing()
+    public void Of_WithNoBatch_ShouldBeUnknown()
     {
+        // A skipped warmup (--warmup-events 0 or --warmup-api-calls 0) measured nothing: it mustn't read as 0 s lost.
         var cost = WarmupCost.Of([]);
-        Assert.Equal(WarmupCost.None, cost);
+        Assert.Null(cost);
     }
 }
