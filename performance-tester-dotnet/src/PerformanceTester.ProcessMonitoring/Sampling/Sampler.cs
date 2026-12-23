@@ -19,6 +19,12 @@ namespace PerformanceTester.ProcessMonitoring.Sampling;
 /// <item><term>Sampling + Unreadable</term><description>Keep the same state; log. The next sample covers the longer interval.</description></item>
 /// <item><term>any + Cancelled</term><description>Stop; no actions.</description></item>
 /// </list>
+/// <para>
+/// Unlike SystemMonitoring, which stops after <c>FailedReads.Limit</c> failed reads in a row, sampling keeps going
+/// however many reads fail, on purpose: the process is still there (an exited one stops it), a missed read only widens
+/// the next sample's interval, and Reporting's <c>MonitorGaps</c> marks the run unranked when the gap passes 5 s. A
+/// limit would stop measuring a service that is merely slow to read.
+/// </para>
 /// </remarks>
 internal static class Sampler
 {

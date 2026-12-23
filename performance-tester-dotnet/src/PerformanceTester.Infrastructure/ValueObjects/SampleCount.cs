@@ -5,7 +5,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 /// <summary>
 /// How many samples a monitor has collected (process, system or container). Never negative.
 /// </summary>
-public sealed record SampleCount : NonNegativeInt
+public sealed record SampleCount : NonNegative<int>
 {
     private SampleCount(int value) : base(value) { }
 

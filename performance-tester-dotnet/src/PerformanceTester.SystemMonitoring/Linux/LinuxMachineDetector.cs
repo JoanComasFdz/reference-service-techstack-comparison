@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Commands;
+using PerformanceTester.Infrastructure.Files;
 using PerformanceTester.SystemMonitoring.Hardware;
 using PerformanceTester.SystemMonitoring.Platform;
 using PerformanceTester.SystemMonitoring.Reading;
@@ -136,7 +137,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
             var text = await File.ReadAllTextAsync(path);
             return new Result<string, string>.Success(text);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (FileErrors.IsExpected(ex))
         {
             return new Result<string, string>.Failure($"Couldn't read {path}: {ex.Message}");
         }

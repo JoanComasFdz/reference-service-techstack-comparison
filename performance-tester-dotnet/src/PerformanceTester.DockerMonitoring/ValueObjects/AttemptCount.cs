@@ -6,7 +6,7 @@ namespace PerformanceTester.DockerMonitoring.ValueObjects;
 /// <summary>
 /// How many connection attempts in a row have failed. Never negative.
 /// </summary>
-public sealed record AttemptCount : NonNegativeInt
+public sealed record AttemptCount : NonNegative<int>
 {
     private AttemptCount(int value) : base(value) { }
 

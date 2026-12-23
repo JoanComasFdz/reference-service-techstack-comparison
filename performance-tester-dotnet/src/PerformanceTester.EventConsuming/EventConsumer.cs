@@ -254,7 +254,7 @@ public sealed class EventConsumer
         _logger.LogInformation("EventConsumer connecting to RabbitMQ at {ConnectionString}", _connectionString);
         var factory = new ConnectionFactory { Uri = _connectionString.ToUri() };
         var connection = await factory.CreateConnectionAsync(cancellationToken);
-        var channel = await SubscribeOrCloseAsync(connection, cancellationToken);
+        var channel = await ChannelOpening.OpenOrCloseAsync(connection, SubscribeAsync, cancellationToken);
         var opened = new ChannelConnection<IConnection, IChannel>(connection, channel);
         _connection = new Option<ChannelConnection<IConnection, IChannel>>.Some(opened);
         _logger.LogInformation(
@@ -264,31 +264,14 @@ public sealed class EventConsumer
             Subscription.RoutingKey);
     }
 
-    /// <summary>
-    /// Opens the channel on <paramref name="connection"/> and starts consuming. If that fails or is cancelled, closes
-    /// the connection before the error propagates, so a half-open connection is never left behind.
-    /// </summary>
-    private async Task<IChannel> SubscribeOrCloseAsync(IConnection connection, CancellationToken cancellationToken)
-    {
-        var subscribing = SubscribeAsync(connection, cancellationToken);
-        await ((Task)subscribing).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        if (!subscribing.IsCompletedSuccessfully)
-        {
-            // Disposing the connection closes it, and any channel on it.
-            await connection.DisposeAsync();
-        }
-
-        return await subscribing;
-    }
-
     private async Task<IChannel> SubscribeAsync(IConnection connection, CancellationToken cancellationToken)
     {
         var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
         await channel.ExchangeDeclareAsync(
             exchange: ReferenceServiceExchange.Name,
-            type: ExchangeType.Topic,
-            durable: true,
-            autoDelete: false,
+            type: ReferenceServiceExchange.Type,
+            durable: ReferenceServiceExchange.Durable,
+            autoDelete: ReferenceServiceExchange.AutoDelete,
             arguments: null,
             cancellationToken: cancellationToken);
         await channel.QueueDeclareAsync(
@@ -344,6 +327,11 @@ public sealed class EventConsumer
     /// Whether <paramref name="exception"/> is how RabbitMQ.Client reports a channel or connection that is already
     /// closed, by the broker or the network.
     /// </summary>
+    /// <remarks>
+    /// EventPublishing's <c>BrokerErrors.IsExpected</c> lists the same RabbitMQ.Client exceptions for the publisher. The
+    /// slices can't share the list (the kernel references no package, and slices don't reference each other): change
+    /// both together.
+    /// </remarks>
     private static bool IsClosed(Exception exception)
     {
         return exception is OperationInterruptedException or AlreadyClosedException or IOException;

@@ -6,7 +6,7 @@ namespace PerformanceTester.ApiLoadTesting.ValueObjects;
 /// <summary>
 /// How many requests k6 has made, or how many of them failed. Never negative.
 /// </summary>
-public sealed record RequestCount : NonNegativeInt
+public sealed record RequestCount : NonNegative<int>
 {
     private RequestCount(int value) : base(value) { }
 

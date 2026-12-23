@@ -5,7 +5,7 @@ namespace PerformanceTester.SystemMonitoring.Sampling;
 /// <summary>
 /// How many reads in a row couldn't read the system. Never negative.
 /// </summary>
-internal sealed record FailedReads : NonNegativeInt
+internal sealed record FailedReads : NonNegative<int>
 {
     private FailedReads(int value) : base(value) { }
 

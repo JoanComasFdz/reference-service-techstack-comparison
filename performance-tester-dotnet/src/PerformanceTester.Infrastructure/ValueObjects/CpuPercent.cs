@@ -6,7 +6,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 /// Value object for CPU usage percentage (>= 0, can exceed 100% on multi-core systems).
 /// Shared by the monitoring slices (ProcessMonitoring, DockerMonitoring, SystemMonitoring).
 /// </summary>
-public sealed record CpuPercent : NonNegativeDouble
+public sealed record CpuPercent : NonNegative<double>
 {
     private CpuPercent(double value) : base(value) { }
 

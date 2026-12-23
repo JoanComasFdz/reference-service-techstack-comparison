@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Files;
 using PerformanceTester.Infrastructure.Recordings;
 using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Infrastructure.ValueObjects;
@@ -155,7 +156,7 @@ public sealed class SystemMonitor
             var text = await File.ReadAllTextAsync(path, cancellationToken);
             return new Result<string, string>.Success(text);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (FileErrors.IsExpected(ex))
         {
             return new Result<string, string>.Failure($"Couldn't read {path}: {ex.Message}");
         }

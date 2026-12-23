@@ -6,7 +6,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 /// Value object representing a non-negative count of events.
 /// Base type for all event count variants (e.g. WarmupEventsCount).
 /// </summary>
-public record EventCount : NonNegativeInt
+public record EventCount : NonNegative<int>
 {
     /// <summary>Constructor for derived records.</summary>
     protected EventCount(int value) : base(value) { }

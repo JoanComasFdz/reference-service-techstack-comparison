@@ -7,7 +7,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 /// <summary>
 /// Number of logical CPU cores. Must be at least 1.
 /// </summary>
-public sealed record CpuCount : NonNegativeInt
+public sealed record CpuCount : NonNegative<int>
 {
     private CpuCount(int value) : base(value) { }
 

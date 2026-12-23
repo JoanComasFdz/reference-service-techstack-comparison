@@ -7,6 +7,7 @@ using PerformanceTester.ApiLoadTesting.Reading;
 using PerformanceTester.ApiLoadTesting.Summary;
 using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Files;
 using PerformanceTester.Infrastructure.Time;
 
 namespace PerformanceTester.ApiLoadTesting;
@@ -164,7 +165,7 @@ public sealed class ApiLoadTester
             _logger.LogInformation("Generated k6 script: {ScriptPath}", scriptFile.FullName);
             return new Result<FileInfo, string>.Success(scriptFile);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (FileErrors.IsExpected(ex))
         {
             return new Result<FileInfo, string>.Failure($"Couldn't write the k6 script to {scriptFile.FullName}: {ex.Message}");
         }
@@ -176,7 +177,7 @@ public sealed class ApiLoadTester
         {
             scriptFile.Delete();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (FileErrors.IsExpected(ex))
         {
             _logger.LogWarning(ex, "Couldn't delete the k6 script: {ScriptPath}", scriptFile.FullName);
         }

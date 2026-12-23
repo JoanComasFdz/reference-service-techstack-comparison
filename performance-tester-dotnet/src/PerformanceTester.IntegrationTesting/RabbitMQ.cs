@@ -234,7 +234,6 @@ public class RabbitMQ(string ConnectionString, int ManagementPort) : IDisposable
         return _httpClient;
     }
 
-
     #region Vhost Management
 
     /// <summary>

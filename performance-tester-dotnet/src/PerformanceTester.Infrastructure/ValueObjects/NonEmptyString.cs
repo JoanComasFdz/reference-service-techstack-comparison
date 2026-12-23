@@ -6,7 +6,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 /// Base value object for non-empty string types.
 /// Derived types inherit validation and trimming via <see cref="Parse{T}"/>.
 /// </summary>
-public record NonEmptyString
+public abstract record NonEmptyString
 {
     /// <summary>The validated, trimmed string value.</summary>
     public string Value { get; }
@@ -22,7 +22,6 @@ public record NonEmptyString
 
     /// <summary>What <see cref="ToString"/> shows: the value, unless a derived record hides it.</summary>
     protected virtual string Shown => Value;
-
 
     /// <summary>
     /// The check shared by derived value objects' <c>Parse</c>.
