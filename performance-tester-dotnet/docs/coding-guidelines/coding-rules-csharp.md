@@ -9,8 +9,8 @@ The first five sections can be checked by reading the code. The last one can't, 
 ## Data
 
 - **Data is immutable records.** No setters, immutable collections all the way down; a change is a new value (`order with { Status = … }`). ([Axiom 3][A3])
-- **Business logic never mixes data and behavior.** Records hold data, functions hold behavior. Only code a framework shapes at the boundary mixes them: controllers, event subscriptions, background workers, UI handlers, ORM entities, DTOs. ([Axiom 2][A2])
-- **Name data with nouns, functions with verbs.** `Cart`, `CalculateTotal`, never `Total`. `Is`/`Has`/`Can` predicates and `ToX`/`FromX` conversions count as verbs. Exceptions: names a language or framework gives you (`ToString()`), and DSLs (`From`, `Where`, `Given`). ([Axiom 2][A2])
+- **Business logic never mixes data and behavior.** Records hold data, functions hold behavior. Only two kinds of code mix them: code a framework shapes (controllers, event subscriptions, background workers, UI handlers, ORM entities, DTOs), and shell classes that hold a resource (a connection, a cache). ([Axiom 2][A2])
+- **Name data with nouns, functions with verbs.** `Cart`, `CalculateTotal`, never `Total`. `Is`/`Has`/`Can` predicates and `ToX`/`FromX` conversions count as verbs. So does an `Of` factory on the type it builds, `Cart.Of(lines)`; one that can fail is `Parse`. Exceptions: names a language or framework gives you (`ToString()`), and DSLs (`From`, `Where`, `Given`). ([Axiom 2][A2])
 - **A primitive with rules is a value object, parsed where it enters.** A private constructor and a `Parse` that returns a `Result`. Code past the boundary takes the value object and never validates again. ([Axiom 19][A19])
 - **A value object is a `sealed record` with a private constructor.** Declare it without a positional parameter list, whose constructor would be public. ([Axiom 19][A19])
 - **Cases with different data are a discriminated union.** An `abstract record` parent, one `sealed record` per case, each with only its own fields. Never a status enum plus nullable fields. Constants without data stay an `enum`. ([Axiom 22][A22], [Axiom 23][A23])
@@ -28,23 +28,23 @@ The first five sections can be checked by reading the code. The last one can't, 
 ## Matching
 
 - **A union is matched with `Match` or `Handle`.** Each union declares them once; every consumer calls them. A `switch` stays only over a C# 15 `union` (with a `null` arm where it can be `default`), a type that was never closed (`object`, `T?`, `enum`), or where a catch-all case is a real decision ("any other event: no change"). ([Axiom 12][A12m])
-- **`Match` when every branch returns a value, `Handle` when every branch only acts.** ([Axiom 12][A12h])
-- **A pure call gets its own line, into a named value.** `var decision = Decide(…);` on one line, the match or the impure call on the next. Never `Decide(…).Handle(…)`, never `Save(Decide(…))`. ([Axiom 12][A12c])
+- **`Match` when every branch returns a value, `Handle` when every branch only acts.** A generator's overload that takes actions counts as `Handle`, such as Dunet's `void Match`. ([Axiom 12][A12h])
+- **Gather, decide and act never share a line.** A pure call goes into a named value, `var decision = Decide(…);`, and the match or the impure call follows on the next line. Never `Decide(…).Handle(…)`, `Save(Decide(…))` or `Decide(Load(…))`. ([Axiom 12][A12c])
 
 ## Failures
 
 - **Expected failures are returned, unexpected ones are thrown.** A failure that is a normal outcome is a `Result`; a bug or a broken invariant throws. Where you wrap an API that throws, catch its expected exceptions there, once, and return them as a `Result`. ([Axiom 17][A17l])
-- **`Result`s are composed, not checked.** `Map`, `Bind` and `MapError`, never nested `if (result.IsSuccess)`. Steps that can fail form a railway: the first failure skips the rest. ([Axiom 18][A18], [Axiom 20][A20])
+- **`Result`s are composed, not checked.** `Map`, `Bind` and `MapError`, never nested `if (result.IsSuccess)`. Steps that can fail form a railway: the first failure skips the rest. A process that only moves forward is a railway too, even when its steps are effects. ([Axiom 18][A18], [Axiom 20][A20])
 - **Independent validation errors are accumulated** with `Combine`, not stopped at the first. ([Axiom 21][A21])
 
 ## Core and shell
 
 - **A unit of work is one sandwich: gather, decide, act.** Impure reads, then pure calls, then impure writes, with no effect between the pure calls. ([Axiom 13][A13])
 - **The framework shapes the shell's entry points; these rules shape what runs inside them.** The shell is ordinary object-oriented code: classes, constructor injection, and state where state is needed. ([Axiom 13][A13])
-- **The shell lives in the entry point.** A controller or a subscription gathers, calls the core and acts, with no class around it. Share the pure decision, not the shell. Extract a use case only when entry points repeat the same unit of work: by default a static method that takes the dependencies and the request's values as parameters, never the framework's own types. A use case never calls another. ([Axiom 13][A13])
+- **The shell is all the code with effects; an entry point is only where the framework calls it.** Keep effects in the entry point until a part earns its own home: it holds state between calls, hides a system owned by others, names a query that is hard to read, is a library's API, or is a unit of work that several entry points repeat (a use case). That home is a static method that takes values and dependencies, never the framework's own types, or a concrete class when it holds state or many dependencies; it has no interface for a single implementation, each call to it is one gather or act step, and a use case never calls another. ([Axiom 13][A13])
 - **A decision about what should happen returns an action union;** the shell carries it out. ([Axiom 24][A24])
 - **A lifecycle with more than two states is a finite state machine:** a pure `Transition(state, command)` returning the event. A repeated command returns `NoChange`, not an error. ([Axiom 25][A25])
-- **A long-running process is a loop around `Transition`:** read the state, carry out its effect, wait for the event, transition, repeat. ([Axiom 27][A27])
+- **A long-running process is a loop around `Transition`:** read the state, carry out its effect, wait for the event, transition, repeat. Cancelling it ends the loop normally, with what it has done so far; a one-shot unit of work lets the cancellation exception propagate. ([Axiom 27][A27])
 - **A session's working memory is a context object, passed explicitly.** Owned by the shell, never seen by the core, never static, ambient or `AsyncLocal`. ([Axiom 26][A26])
 
 ## Judgment calls
@@ -53,7 +53,7 @@ These can't be checked from the code alone. Whoever writes the code, a person or
 
 - **One name per domain concept,** taken from the domain and used unchanged in code, tests and conversation. ([Axiom 0][A0])
 - **One reason to change per function.** ([Axiom 8][A8])
-- **Share only pure business rules, from the third repetition.** Orchestration may repeat. ([Axiom 8][A8])
+- **Share code that must change together, not code that looks alike.** If changing or fixing one copy and forgetting the other would be a mistake, share it at the second copy; wait for a third only while you can't tell. What passes this test is normally a pure rule: shell code stays where it is by default, and a technical helper or a whole unit of work is the exception. Copies that can't share code get a test that fails when one is forgotten, or at least a note at each. ([Axiom 8][A8])
 - **Prefer what the compiler checks** over meanings, positions and call order that only a convention carries. ([Axiom 9][A9])
 - **One round of gather, decide, act per unit of work.** A second round, for a read that depends on a decision, is a smell: try reading everything up front, or splitting the unit of work, before keeping it. ([Axiom 13][A13])
 - **Eliminate an error before you return it.** If a narrower type can make it impossible, it isn't an outcome. ([Axiom 17][A17l])

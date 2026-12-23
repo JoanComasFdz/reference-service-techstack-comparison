@@ -13,11 +13,12 @@ How performance-tester-dotnet is cut into projects, folders and files. It adds t
 
 ## Inside a slice
 
-- **A slice's boundary is its public concrete classes, one per job,** registered by its `AddXxx()` method and injected by consumers. They are the slice's shell: they gather, call pure code and act. A pure function that needs nothing injected may be public as a static method.
+- **A slice's boundary is its public concrete classes, one per job, or its public static methods.** A class holds state or many dependencies, is registered by its `AddXxx()` method and injected by consumers; a job that holds neither is a static method that takes its dependencies as parameters. Both are the slice's shell: they gather, call pure code and act. A pure function may be public as a static method too.
+- **Orchestration's `Orchestrator` is a class** although only the `test` command calls it: it runs the whole test with 15 dependencies, so the baseline's "each call is one gather or act step" doesn't fit it. Its steps follow the rules inside it.
 - **Every type is shell, pure code or data.** Shell: the framework's entry points and the public slice classes, ordinary classes with constructor injection and private state. Pure code: `static` classes named after what they hold (`CpuUsage`, `ServiceName`), no suffix. Data: records, value objects and unions.
 - **An interface exists only when there are several implementations** (`IMachineDetector`: Linux and Windows). Never to mock: tests run against real dependencies. No interface and no named delegate at the slice boundary.
 - **Work that runs between two calls returns a `Recording<T>`,** a live object the caller stops, never registered in DI.
-- **Dependencies are never bundled:** no records of functions, no `Dependencies` records or `BuildDependencies` factories, no dependencies in a context object, no `IServiceProvider` outside `ServiceCollectionExtensions`. A context object carries state, never dependencies.
+- **Dependencies are never bundled:** no records of functions, no `Dependencies` records or `BuildDependencies` factories, no dependencies in a context object, no `IServiceProvider` outside `ServiceCollectionExtensions` and the CLI's `CommandHost`, the composition root, which resolves the class a command calls. A context object carries state, never dependencies.
 - **No partial application to wire dependencies.** A stored function (in DI, a record or a field) never captures a dependency, mutable state, per-run configuration or a `CancellationToken`. Dependencies and state are a shell class's constructor parameters and fields; configuration fixed for the app's lifetime may be one too; per-call values are parameters of every call. A lambda used within one call may use its method's parameters.
 - **No "Module",** as a suffix or a concept.
 
