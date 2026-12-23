@@ -148,9 +148,9 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
                 .AwardsTo("### Process CPU Usage", "goReferenceService", "0.050 ±9.2% 🥇")
                 .AwardsTo("### Process CPU Usage", "dotnet9ReferenceService", "0.062 ±7.5% 🥈")
                 .AwardsTo("### Process CPU Usage", "rustReferenceService", "0.075 ±6.3% 🥉")
-                .AwardsTo("### Process Memory Usage", "dotnet9ReferenceService", "80.00 🥇")
-                .AwardsTo("### Process Memory Usage", "rustReferenceService", "100.00 🥈")
-                .AwardsTo("### Process Memory Usage", "goReferenceService", "200.00 🥉");
+                .AwardsTo("### Process Memory Usage", "dotnet9ReferenceService", "80.00 ±3.0% 🥇")
+                .AwardsTo("### Process Memory Usage", "rustReferenceService", "100.00 ±3.0% 🥈")
+                .AwardsTo("### Process Memory Usage", "goReferenceService", "200.00 ±3.0% 🥉");
         }
         finally
         {

@@ -24,10 +24,12 @@ public sealed class MarkdownTableTests
             "",
             "| # | Process | Avg Memory (MiB) | Peak Memory (MiB) |",
             "|---|---------|------------------|-------------------|",
-            "| 1 | go | 40.56 🥇 | 41.00 🥇 |",
-            "| 2 | rust | 40.56 🥇 | 41.00 🥇 |",
-            "| 3 | python | 40.56 🥇 | 41.00 🥇 |",
-            "| 4 | bun | 40.56 🥇 | 41.00 🥇 |",
+            "| 1 | go | 40.56 ±3.0% 🥇 | 41.00 ±3.0% 🥇 |",
+            "| 2 | rust | 40.56 ±3.0% 🥇 | 41.00 ±3.0% 🥇 |",
+            "| 3 | python | 40.56 ±3.0% 🥇 | 41.00 ±3.0% 🥇 |",
+            "| 4 | bun | 40.56 ±3.0% 🥇 | 41.00 ±3.0% 🥇 |",
+            "",
+            Tables.Memory.Notes[0],
             "",
         ];
 
@@ -77,6 +79,50 @@ public sealed class MarkdownTableTests
         var lines = MarkdownTable.Lines(Tables.Events, runs);
         Assert.StartsWith("| 1 | go | 100.00 ±? 🥇 |", lines[4]);
         Assert.Matches(@"^\| 2 \| python \| 60\.00 ±[0-9.]+% 🥇 \|", lines[5]);
+    }
+
+    [Fact]
+    public void Lines_ForTheEvents_ShouldNotRankThePeakOrTheMinimum()
+    {
+        // A peak or a minimum is one 500 ms window: shown, never given a medal.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goReport)];
+        var lines = MarkdownTable.Lines(Tables.Events, runs);
+        Assert.StartsWith("| 1 | go | 50.00 🥇 | 50.13 | 50.13 | ", lines[4]);
+    }
+
+    [Fact]
+    public void Lines_ForTheApi_WhenPercentilesAreOneStepApart_ShouldShareTheMedal()
+    {
+        // 0.12 against 0.13 ms is an 8 % gap, but one step of the 0.01 ms the times are kept to: within their margins.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 30, cpu: 10);
+        var goTimed = Runs.WithResponseTimes(goReport, average: 0.10, p95: 0.12, p99: 0.20);
+        var rustTimed = Runs.WithResponseTimes(rustReport, average: 0.11, p95: 0.13, p99: 0.30);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goTimed), Metrics.Measure(rustTimed)];
+
+        var lines = MarkdownTable.Lines(Tables.Api, runs);
+        Assert.Contains("| 0.12 ±0.01 🥇 | 0.20 ±0.01 🥇 |", lines[4]);
+        Assert.Contains("| 0.13 ±0.01 🥇 | 0.30 ±0.01 🥈 |", lines[5]);
+    }
+
+    [Fact]
+    public void Lines_ForTheMemory_ShouldShareTheMedalWithinTheSpreadBetweenRuns()
+    {
+        // Go at 20.93 MiB and Rust at 21.00 differ by less than two identical runs do; .NET at 44 MiB doesn't.
+        var goReport = Runs.Of("go", runtime: 30, cpu: 10);
+        var rustReport = Runs.Of("rust", runtime: 30, cpu: 10);
+        var dotnetReport = Runs.Of("dotnet", runtime: 30, cpu: 10);
+        var go = Runs.WithMemory(goReport, 20.93);
+        var rust = Runs.WithMemory(rustReport, 21.00);
+        var dotnet = Runs.WithMemory(dotnetReport, 44.00);
+        IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go), Metrics.Measure(rust), Metrics.Measure(dotnet)];
+
+        var lines = MarkdownTable.Lines(Tables.Memory, runs);
+        Assert.Equal("| 1 | go | 20.93 ±3.0% 🥇 | 20.93 ±3.0% 🥇 |", lines[4]);
+        Assert.Equal("| 2 | rust | 21.00 ±3.0% 🥇 | 21.00 ±3.0% 🥇 |", lines[5]);
+        Assert.Equal("| 3 | dotnet | 44.00 ±3.0% 🥈 | 44.00 ±3.0% 🥈 |", lines[6]);
     }
 
     [Fact]
@@ -136,8 +182,8 @@ public sealed class MarkdownTableTests
         ];
         string[] expectedTimes =
         [
-            "0.500 | 0.900 🥇 | 1.200 🥇 |",
-            "0.600 | 1.000 🥈 | 1.500 🥈 |",
+            "0.50 | 0.90 ±0.01 🥇 | 1.20 ±0.01 🥇 |",
+            "0.60 | 1.00 ±0.01 🥈 | 1.50 ±0.01 🥈 |",
             "N/A | N/A | N/A |",
         ];
 
@@ -313,8 +359,8 @@ public sealed class MarkdownTableTests
         ];
         string[] expectedTimes =
         [
-            "0.500 | 0.900 🥇 | 1.200 🥇 |",
-            "0.100 | 0.200 | 0.300 |",
+            "0.50 | 0.90 ±0.01 🥇 | 1.20 ±0.01 🥇 |",
+            "0.10 | 0.20 ±0.01 | 0.30 ±0.01 |",
         ];
 
         var lines = MarkdownTable.Lines(Tables.Api, runs);

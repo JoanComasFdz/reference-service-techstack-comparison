@@ -31,4 +31,15 @@ public sealed record ApiLoadTestResult(
     /// request, so the counts above may be short by as many. Zero in a sound run.
     /// </summary>
     public LineCount UnreadableLines { get; init; } = LineCount.Zero;
+
+    /// <summary>
+    /// How far <see cref="P95RequestDurationMs"/> could be off from this run's own requests: the larger distance from it
+    /// to an end of the distribution-free 95 % interval of the percentile, from the order statistics of the successful requests' times
+    /// (<see cref="Summary.LoadTestSummary"/>), never less than 0.01 ms, the resolution the times are kept with. Null
+    /// when there are too few requests to bound it.
+    /// </summary>
+    public ResponseTimeMs? P95MarginMs { get; init; }
+
+    /// <summary>The same for <see cref="P99RequestDurationMs"/>.</summary>
+    public ResponseTimeMs? P99MarginMs { get; init; }
 }

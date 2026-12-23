@@ -15,9 +15,7 @@ internal static class Tables
     /// </summary>
     public static readonly Column Process = new Column.Plain("Process", ProcessName);
 
-    private static readonly IReadOnlyList<string> NoNotes = [];
-
-    /// <summary>The margin of a single value, taken as exact: it shares a medal only with the same value.</summary>
+    /// <summary>The margin of a value counted, not sampled (an error percentage), taken as exact: it shares a medal only with the same value.</summary>
     private static readonly Func<RunMetrics, double> Exact = _ => 0;
 
     private static readonly IReadOnlyList<string> RunsNotes =
@@ -28,7 +26,8 @@ internal static class Tables
 
     private static readonly IReadOnlyList<string> EventsNotes =
     [
-        "*Min (events/s): Lowest throughput recorded during testing (excludes zero values). Higher values indicate better worst-case performance.",
+        "Avg (events/s) is ranked; Peak and Min are not: each is one 500 ms window, a single sample with no margin, so a medal on it would rank one lucky or unlucky half-second.",
+        "*Min (events/s): Lowest throughput recorded during testing (excludes zero values).",
         "**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.",
         "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.",
         "†Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.",
@@ -42,7 +41,7 @@ internal static class Tables
         "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.",
         "Successful Requests, Avg, Peak and Min (calls/s) and the response times count the successful requests only: a failed request, such as a 500 or a 404, is the cheapest answer a server can give. Reports written before this counted every request.",
         "Errors and Error %: the failed requests (an unexpected status, or no answer), and their share of all requests, which is ranked: runs of different lengths make different counts. A run with more than 0.1 % failed requests gets no medal: the service was failing, not just slow.",
-        "****Response times as k6 measured them, per request. N/A for reports written before they were recorded.",
+        "****Response times as k6 measured them, per request, kept to 0.01 ms. N/A for reports written before they were recorded. P95 and P99 carry ± in ms: the 95 % interval of the percentile from the run's own requests (its order statistics), at least 0.01 ms; ±? when there were too few requests to bound it (or in a report from before it was recorded), and then it shares its place.",
         "†Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.",
     ];
 
@@ -98,8 +97,8 @@ internal static class Tables
     [
         Process,
         new Column.Ranked("Avg (events/s)", run => run.Events.AvgRate, run => run.Margins.EventsRate, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Peak (events/s)", run => run.Events.PeakRate, Exact, TwoDecimals, Medals.HighestFirst),
-        new Column.Ranked("Min (events/s)*", run => run.Events.MinRate, Exact, TwoDecimals, Medals.HighestFirst),
+        new Column.Plain("Peak (events/s)", run => TwoDecimals(run.Events.PeakRate)),
+        new Column.Plain("Min (events/s)*", run => TwoDecimals(run.Events.MinRate)),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.Events.StdDevRate)),
         new Column.Plain("CV%***", run => OneDecimal(run.Events.CvRate)),
         new Column.Plain("Ramp %†", run => OneDecimal(run.EventsRamp)),
@@ -123,9 +122,9 @@ internal static class Tables
         new Column.Plain("Min (calls/s)*", run => TwoDecimals(run.Api.MinRate)),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.Api.StdDevRate)),
         new Column.Plain("CV%***", run => OneDecimal(run.Api.CvRate)),
-        new Column.Plain("Avg Response Time (ms)****", run => ThreeDecimals(run.Report.Results.Phase3Api.AvgResponseTimeMs ?? double.NaN)),
-        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
-        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
+        new Column.Plain("Avg Response Time (ms)****", run => TwoDecimals(run.Report.Results.Phase3Api.AvgResponseTimeMs ?? double.NaN)),
+        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase3Api.P95MarginMs ?? double.NaN, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true),
+        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase3Api.P99MarginMs ?? double.NaN, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true),
         new Column.Plain("Ramp %†", run => OneDecimal(run.ApiRamp)),
     ];
 
@@ -147,9 +146,9 @@ internal static class Tables
         new Column.Plain("Min (calls/s)*", run => TwoDecimals(run.WriteApi.MinRate)),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.WriteApi.StdDevRate)),
         new Column.Plain("CV%***", run => OneDecimal(run.WriteApi.CvRate)),
-        new Column.Plain("Avg Response Time (ms)****", run => ThreeDecimals(run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs ?? double.NaN)),
-        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
-        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs ?? double.NaN, Exact, ThreeDecimals, Medals.LowestFirst),
+        new Column.Plain("Avg Response Time (ms)****", run => TwoDecimals(run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs ?? double.NaN)),
+        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase4WriteApi?.P95MarginMs ?? double.NaN, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true),
+        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase4WriteApi?.P99MarginMs ?? double.NaN, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true),
         new Column.Plain("Ramp %†", run => OneDecimal(run.WriteApiRamp)),
     ];
 
@@ -194,16 +193,23 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> MemoryColumns =
     [
         Process,
-        new Column.Ranked("Avg Memory (MiB)", run => run.AverageMemory, Exact, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Peak Memory (MiB)", run => run.PeakMemory, Exact, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Avg Memory (MiB)", run => run.AverageMemory, run => run.AverageMemoryMargin, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Peak Memory (MiB)", run => run.PeakMemory, run => run.PeakMemoryMargin, TwoDecimals, Medals.LowestFirst),
     ];
 
-    /// <summary>The service's memory, lowest average first.</summary>
+    private static readonly IReadOnlyList<string> MemoryNotes =
+    [
+        "Memory is the service's resident memory (RSS), sampled every 500 ms. It is a level, not a noisy average, so its samples give no interval; ±3.0% is the spread seen between identical runs of one service (up to 3.7 % in peak memory over five runs), so runs that close share a medal.",
+    ];
+
+    /// <summary>
+    /// The service's memory, lowest average first, each value ± <see cref="RunMetrics.MemoryMarginShare"/> of it.
+    /// </summary>
     public static readonly Table Memory = new(
         "### Process Memory Usage (sorted by Avg - lower is better)",
         MemoryColumns,
         runs => LowestFirst(runs, run => run.AverageMemory),
-        NoNotes);
+        MemoryNotes);
 
     private static readonly IReadOnlyList<string> SystemWideNotes =
     [

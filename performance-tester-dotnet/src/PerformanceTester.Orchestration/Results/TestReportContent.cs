@@ -213,6 +213,8 @@ internal static class TestReportContent
             AvgResponseTimeMs = result.AverageRequestDurationMs.Value,
             P95ResponseTimeMs = result.P95RequestDurationMs.Value,
             P99ResponseTimeMs = result.P99RequestDurationMs.Value,
+            P95MarginMs = result.P95MarginMs?.Value,
+            P99MarginMs = result.P99MarginMs?.Value,
             WasAborted = result.Outcome is ApiLoadTestOutcome.Aborted,
             AbortReason = abortReason,
             CpuSeconds = output.CpuTime.TotalSeconds,

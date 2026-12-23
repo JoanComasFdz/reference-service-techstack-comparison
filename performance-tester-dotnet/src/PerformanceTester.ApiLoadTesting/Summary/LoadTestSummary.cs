@@ -55,6 +55,8 @@ internal static class LoadTestSummary
         var averageMs = ResponseTimeMs.Parse(roundedAverage).OrThrow();
         var p95Ms = Percentile(responseTimes, 0.95);
         var p99Ms = Percentile(responseTimes, 0.99);
+        var p95Margin = PercentileMargin(responseTimes, 0.95);
+        var p99Margin = PercentileMargin(responseTimes, 0.99);
         var roundedRate = Math.Round(requestsPerSecond, 2);
         var roundedRequestsPerSecond = RequestsPerSecond.Parse(roundedRate).OrThrow();
         var samples = ThroughputSamples(points, successTimes, startedAt);
@@ -67,7 +69,11 @@ internal static class LoadTestSummary
             P99RequestDurationMs: p99Ms,
             RequestsPerSecond: roundedRequestsPerSecond,
             ThroughputSamples: samples,
-            Outcome: outcome);
+            Outcome: outcome)
+        {
+            P95MarginMs = p95Margin,
+            P99MarginMs = p99Margin,
+        };
     }
 
     /// <summary>
@@ -100,6 +106,42 @@ internal static class LoadTestSummary
         // One of the response times k6 reported, which can't be negative.
         var rounded = Math.Round(sorted[index], 2);
         return ResponseTimeMs.Parse(rounded).OrThrow();
+    }
+
+    /// <summary>
+    /// How far the nearest-rank <paramref name="percentile"/> of <paramref name="sorted"/> could be off: the larger of
+    /// its distances to the ends of its distribution-free 95 % interval, the order statistics whose ranks are
+    /// n·p ∓ 1.96·√(n·p·(1 − p)) (the normal approximation of the binomial count of times below the true percentile).
+    /// Rounded up to two decimals, and at least 0.01 ms: the times are kept to two decimals, so two percentiles one step
+    /// apart can't be told apart. Null when an end of the interval falls outside the times: too few requests (at the
+    /// 99th percentile, fewer than about 400) to bound the slowest ones.
+    /// </summary>
+    /// <remarks>
+    /// It takes the requests as independent, as <c>MeanMargin</c> does after its correction: it covers the noise
+    /// inside one run, not what changes from one run to the next.
+    /// </remarks>
+    private static ResponseTimeMs? PercentileMargin(IReadOnlyList<double> sorted, double percentile)
+    {
+        var count = sorted.Count;
+        var expected = count * percentile;
+        var spread = 1.96 * Math.Sqrt(expected * (1 - percentile));
+        var lowerRank = (int)Math.Floor(expected - spread);
+        var upperRank = (int)Math.Ceiling(expected + spread);
+        if (lowerRank < 1 || upperRank > count)
+        {
+            return null;
+        }
+
+        var rank = (int)Math.Ceiling(expected) - 1;
+        var index = Math.Clamp(rank, 0, count - 1);
+        var value = sorted[index];
+        var below = value - sorted[lowerRank - 1];
+        var above = sorted[upperRank - 1] - value;
+        var widest = Math.Max(below, above);
+        var roundedUp = Math.Ceiling(widest * 100) / 100;
+        var margin = Math.Max(roundedUp, 0.01);
+        // Distances between sorted times, so not negative.
+        return ResponseTimeMs.Parse(margin).OrThrow();
     }
 
     /// <summary>

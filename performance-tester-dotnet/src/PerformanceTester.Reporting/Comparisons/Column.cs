@@ -14,7 +14,8 @@ internal partial record Column
     /// <summary>
     /// A ranked column: each run's <paramref name="Value"/> ± <paramref name="Margin"/>, written with
     /// <paramref name="Text"/>, gets a medal when it is on the podium <paramref name="Rank"/> picks from the column's
-    /// values. A column of single values (a peak, a percentile) has no margin: <see cref="Tables"/>' <c>Exact</c>. The
+    /// values. A column of counted values (an error percentage) has no margin: <see cref="Tables"/>' <c>Exact</c>; a single
+    /// sample (a peak or a minimum window) is not ranked at all. The
     /// margin is written in percent of the value, or, with <paramref name="AbsoluteMargin"/>, in the value's unit with
     /// <paramref name="Text"/>: for values that can be near zero, where a percentage means nothing.
     /// </summary>

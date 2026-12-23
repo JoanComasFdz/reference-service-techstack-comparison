@@ -45,6 +45,20 @@ internal sealed record RunMetrics(
     public const double MaxErrorPercent = 0.1;
 
     /// <summary>
+    /// The margin given to a run's memory, as a share of it. Memory is a level, not a noisy average, so its samples give
+    /// no interval; but it moves from one run to the next: five identical runs of Go, Rust and .NET (21 Dec 2026)
+    /// spread by up to 3.7 % in peak and 2.5 % in average memory. ±3 % for each run, combined for two as √2 × 3 ≈ 4.2 %,
+    /// lets runs that close share a medal.
+    /// </summary>
+    public const double MemoryMarginShare = 0.03;
+
+    /// <summary>The margin of <see cref="AverageMemory"/>, <see cref="MemoryMarginShare"/> of it.</summary>
+    public double AverageMemoryMargin => AverageMemory * MemoryMarginShare;
+
+    /// <summary>The margin of <see cref="PeakMemory"/>, <see cref="MemoryMarginShare"/> of it.</summary>
+    public double PeakMemoryMargin => PeakMemory * MemoryMarginShare;
+
+    /// <summary>
     /// How long the warmup took to reach a steady rate, its events, read calls and write calls together; NaN in a
     /// report from before the warmup was recorded.
     /// </summary>

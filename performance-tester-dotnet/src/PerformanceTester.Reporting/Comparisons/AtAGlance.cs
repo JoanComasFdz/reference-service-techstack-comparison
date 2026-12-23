@@ -24,7 +24,7 @@ internal static class AtAGlance
             Placed(runs, "Write calls/s", run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.HighestFirst, 2),
             Placed(runs, "CPU ms/event", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.LowestFirst, 3),
             Placed(runs, "CPU ms/call", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.LowestFirst, 3),
-            Placed(runs, "Peak Memory (MiB)", run => run.PeakMemory, _ => 0, Medals.LowestFirst, 2),
+            Placed(runs, "Peak Memory (MiB)", run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.LowestFirst, 2),
             Placed(runs, "Warmup lost (s)", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.LowestFirst, 2),
         ];
         var table = new Table(
