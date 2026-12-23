@@ -4,7 +4,8 @@ public static class ContainerMetricsSnapshotAssertions
 {
     /// <summary>Each container has a report naming it, with its Docker id and at least one sample.</summary>
     public static AssertingThat<ContainerMetricsSnapshot> MonitoredTheContainers(
-        this AssertingThat<ContainerMetricsSnapshot> assertingThat, params Container[] expected)
+        this AssertingThat<ContainerMetricsSnapshot> assertingThat,
+        params Container[] expected)
     {
         var monitored = assertingThat.InstanceToAssert.Containers;
         foreach (var container in expected)
@@ -20,8 +21,10 @@ public static class ContainerMetricsSnapshotAssertions
     }
 
     // A Docker id is 64 hex digits (the CLI may shorten it to the 12 `docker ps` shows).
-    private static bool IsDockerId(string id) =>
-        id.Length is 12 or 64 && id.All(Uri.IsHexDigit);
+    private static bool IsDockerId(string id)
+    {
+        return id.Length is 12 or 64 && id.All(Uri.IsHexDigit);
+    }
 
     private static string Listed(IReadOnlyList<MonitoredContainer> monitored)
     {
@@ -30,8 +33,7 @@ public static class ContainerMetricsSnapshotAssertions
             return "no container";
         }
 
-        var shown = monitored.Select(m =>
-            $"\"{m.Container.ToShownText()}\" (id \"{m.Id}\", {m.Samples} samples)");
+        var shown = monitored.Select(m => $"\"{m.Container.ToShownText()}\" (id \"{m.Id}\", {m.Samples} samples)");
         return string.Join(", ", shown);
     }
 }

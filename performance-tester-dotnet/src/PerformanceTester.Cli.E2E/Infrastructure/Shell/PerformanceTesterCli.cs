@@ -77,10 +77,12 @@ public sealed class PerformanceTesterCli : IAsyncDisposable
     }
 
     // Snapshots don't wait: a scenario waits until the CLI finished before it reads.
-    private CliRun FinishedRun() =>
-        _run is { HasFinished: true } run
+    private CliRun FinishedRun()
+    {
+        return _run is { HasFinished: true } run
             ? run
             : throw new InvalidOperationException("Read before the CLI finished: wait with WaitUntilFinishedAsync() first.");
+    }
 
     public async ValueTask DisposeAsync()
     {

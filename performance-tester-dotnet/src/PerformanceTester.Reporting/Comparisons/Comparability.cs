@@ -100,6 +100,8 @@ internal static class Comparability
     }
 
     /// <summary>"events 100 (the others 10000)" when the run's value differs from the reference's; otherwise null.</summary>
-    private static string? Difference(Setting run, Setting reference) =>
-        run.Value == reference.Value ? null : $"{run.Name} {run.Value} (the others {reference.Value})";
+    private static string? Difference(Setting run, Setting reference)
+    {
+        return run.Value == reference.Value ? null : $"{run.Name} {run.Value} (the others {reference.Value})";
+    }
 }

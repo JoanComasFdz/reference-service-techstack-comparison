@@ -57,6 +57,7 @@ public static class SystemMonitoringAssertions
             Assert.True(metric.MemoryPercent <= 100,
                 $"Memory percent cannot exceed 100: {metric.MemoryPercent}");
         }
+
         return assertingThat;
     }
 
@@ -75,6 +76,7 @@ public static class SystemMonitoringAssertions
                 ordered[i].Timestamp <= ordered[i + 1].Timestamp,
                 $"Timestamps not in chronological order at index {i}");
         }
+
         return assertingThat;
     }
 

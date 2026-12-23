@@ -22,8 +22,10 @@ public sealed class Terminal : IAsyncDisposable
     /// <summary>
     /// <c>export NAME=value</c>: every later command sees it. It changes the shell, not a process, so it isn't async.
     /// </summary>
-    public void Export(EnvironmentVariable variable, string value) =>
+    public void Export(EnvironmentVariable variable, string value)
+    {
         _environment[variable.ToShownText()] = value;
+    }
 
     public ValueTask DisposeAsync() => PerformanceTester.DisposeAsync();
 }

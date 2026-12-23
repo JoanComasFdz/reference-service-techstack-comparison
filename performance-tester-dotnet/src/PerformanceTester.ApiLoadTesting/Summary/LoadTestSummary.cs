@@ -80,16 +80,20 @@ internal static class LoadTestSummary
     /// From the first request to the last; with fewer than two requests there is no such time, and it is
     /// <paramref name="wallDuration"/>.
     /// </summary>
-    private static TimeSpan LoadDuration(IReadOnlyList<DateTimeOffset> requestTimes, TimeSpan wallDuration) =>
-        requestTimes.Count >= 2 ? requestTimes[^1] - requestTimes[0] : wallDuration;
+    private static TimeSpan LoadDuration(IReadOnlyList<DateTimeOffset> requestTimes, TimeSpan wallDuration)
+    {
+        return requestTimes.Count >= 2 ? requestTimes[^1] - requestTimes[0] : wallDuration;
+    }
 
     /// <summary>
     /// The successful requests after the first over the time from the first request to the last: k6 times a request
     /// when it ends, so the first one ended as that time started. With fewer than two successful requests there is no
     /// rate: zero.
     /// </summary>
-    private static double OverallRate(IReadOnlyList<DateTimeOffset> successTimes, TimeSpan duration) =>
-        successTimes.Count >= 2 && duration > TimeSpan.Zero ? (successTimes.Count - 1) / duration.TotalSeconds : 0;
+    private static double OverallRate(IReadOnlyList<DateTimeOffset> successTimes, TimeSpan duration)
+    {
+        return successTimes.Count >= 2 && duration > TimeSpan.Zero ? (successTimes.Count - 1) / duration.TotalSeconds : 0;
+    }
 
     /// <summary>
     /// The nearest-rank percentile of <paramref name="sorted"/>, rounded to two decimals; zero when it is empty.

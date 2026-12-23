@@ -30,8 +30,10 @@ internal static class Lsblk
             .Select(device => Disk(device.Name, device.Bytes))
             .ToList();
 
-    private static long Bytes(string size) =>
-        long.TryParse(size, NumberStyles.Integer, CultureInfo.InvariantCulture, out var bytes) ? bytes : 0;
+    private static long Bytes(string size)
+    {
+        return long.TryParse(size, NumberStyles.Integer, CultureInfo.InvariantCulture, out var bytes) ? bytes : 0;
+    }
 
     private static MachineDisk Disk(string name, long bytes) => new()
     {

@@ -151,6 +151,7 @@ internal sealed class ContainerManager
                 var startingRabbitMq = StartReplacingStaleContainerAsync(_rabbitMqContainer, RabbitMqContainerName, output, ct);
                 await Task.WhenAll(startingPostgres, startingRabbitMq);
             }
+
             output?.WriteLine("✓ Containers started");
 
             // Connect containers to the shared network using Docker API
@@ -254,9 +255,11 @@ internal sealed class ContainerManager
         }
     }
 
-    private static bool IsAlreadyRemovedOrBeingRemoved(Exception ex) =>
-        ex is DockerContainerNotFoundException
+    private static bool IsAlreadyRemovedOrBeingRemoved(Exception ex)
+    {
+        return ex is DockerContainerNotFoundException
         || (ex is DockerApiException apiException && apiException.StatusCode == HttpStatusCode.Conflict);
+    }
 
     private static async Task RemoveContainerIfPresentAsync(string containerName, CancellationToken ct)
     {

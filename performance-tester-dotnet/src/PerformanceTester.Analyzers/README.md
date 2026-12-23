@@ -6,6 +6,7 @@ The project's own Roslyn analyzers, loaded into every project under `src/` by `s
 | --- | --- | --- |
 | PT0001 | [Arguments](../../docs/coding-guidelines/project-rules.md#arguments) | `ArgumentsAnalyzer.cs`, `Arguments/` |
 | PT0002 | A `partial` type's file is named after it ([Files and folders](../../docs/coding-guidelines/architecture.md#files-and-folders)); SA1649 skips `partial` types | `PartialTypeFileNameAnalyzer.cs`, `FileNames/` |
+| PT0003 | [Formatting](../../docs/coding-guidelines/project-rules.md#formatting): parameters and arguments wrap all or nothing; an expression body starts on the line of `=>` unless it only forwards to a call or a constructor, or is a collection or a query. Off in E2E scenarios | `WrappingAnalyzer.cs`, `Wrapping/` |
 
 Tests: `PerformanceTester.Analyzers.Tests`, one per shape each rule reports or lets through.
 

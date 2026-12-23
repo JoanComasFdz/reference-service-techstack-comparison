@@ -37,6 +37,8 @@ public partial record ExitStatus
 
     private static readonly ExitStatus[] s_known = [new Success(), new Rejected(), new TestFailed(), new Partial(), new Cancelled()];
 
-    public static ExitStatus Read(int code) =>
-        s_known.FirstOrDefault(status => status.ToCode() == code) ?? new Unlisted(code);
+    public static ExitStatus Read(int code)
+    {
+        return s_known.FirstOrDefault(status => status.ToCode() == code) ?? new Unlisted(code);
+    }
 }

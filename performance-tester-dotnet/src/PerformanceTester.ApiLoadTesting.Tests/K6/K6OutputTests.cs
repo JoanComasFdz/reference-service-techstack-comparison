@@ -8,8 +8,10 @@ public sealed class K6OutputTests
 {
     private static readonly DateTimeOffset Time = new(2026, 12, 17, 19, 25, 29, 442, TimeSpan.Zero);
 
-    private static string Point(string metric, string value, string expectedResponse = "true") =>
-        $$$$"""{"metric":"{{{{metric}}}}","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":{{{{value}}}},"tags":{"expected_response":"{{{{expectedResponse}}}}"}}}""";
+    private static string Point(string metric, string value, string expectedResponse = "true")
+    {
+        return $$$$"""{"metric":"{{{{metric}}}}","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":{{{{value}}}},"tags":{"expected_response":"{{{{expectedResponse}}}}"}}}""";
+    }
 
     private static ParseLineError Skipped(string line)
     {

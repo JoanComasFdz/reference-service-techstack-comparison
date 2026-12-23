@@ -67,8 +67,10 @@ internal static class Rounding
         WriteApiBatches = Batches(warmup.WriteApiBatches),
     };
 
-    private static IReadOnlyList<WarmupBatchResult>? Batches(IReadOnlyList<WarmupBatchResult>? batches) =>
-        batches?.Select(batch => batch with { Seconds = Math.Round(batch.Seconds, 4) }).ToList();
+    private static IReadOnlyList<WarmupBatchResult>? Batches(IReadOnlyList<WarmupBatchResult>? batches)
+    {
+        return batches?.Select(batch => batch with { Seconds = Math.Round(batch.Seconds, 4) }).ToList();
+    }
 
     private static ApiResults Api(ApiResults api) => api with
     {

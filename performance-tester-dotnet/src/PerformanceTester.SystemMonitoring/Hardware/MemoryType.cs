@@ -18,8 +18,10 @@ internal static class MemoryType
     };
 
     /// <summary>The name of <paramref name="smbiosCode"/>; none for a code it doesn't know (0 is "unknown").</summary>
-    public static Option<string> FromSmbios(long smbiosCode) =>
-        Names.TryGetValue(smbiosCode, out var name)
+    public static Option<string> FromSmbios(long smbiosCode)
+    {
+        return Names.TryGetValue(smbiosCode, out var name)
             ? new Option<string>.Some(name)
             : new Option<string>.None();
+    }
 }

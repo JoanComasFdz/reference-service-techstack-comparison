@@ -14,6 +14,8 @@ public static class ResultFallbackExtensions
     /// var ram = detected.ValueOr(reason => RamFromProc(reason, fromProc));
     /// </code>
     /// </summary>
-    public static T ValueOr<T, E>(this Result<T, E> result, Func<E, T> onFailure) =>
-        result is Result<T, E>.Success success ? success.Value : onFailure(((Result<T, E>.Failure)result).Error);
+    public static T ValueOr<T, E>(this Result<T, E> result, Func<E, T> onFailure)
+    {
+        return result is Result<T, E>.Success success ? success.Value : onFailure(((Result<T, E>.Failure)result).Error);
+    }
 }

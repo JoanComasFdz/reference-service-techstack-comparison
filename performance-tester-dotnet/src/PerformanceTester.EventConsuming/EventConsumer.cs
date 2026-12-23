@@ -344,6 +344,8 @@ public sealed class EventConsumer
     /// Whether <paramref name="exception"/> is how RabbitMQ.Client reports a channel or connection that is already
     /// closed, by the broker or the network.
     /// </summary>
-    private static bool IsClosed(Exception exception) =>
-        exception is OperationInterruptedException or AlreadyClosedException or IOException;
+    private static bool IsClosed(Exception exception)
+    {
+        return exception is OperationInterruptedException or AlreadyClosedException or IOException;
+    }
 }

@@ -128,8 +128,10 @@ internal static class RunSummaries
     /// to one step behind, so up to two steps over <paramref name="units"/>, in milliseconds. It is a bound, not noise,
     /// so it is added to the noise margin rather than combined with it. 0 without a step or a unit.
     /// </summary>
-    private static double TickMarginMs(TestReport report, int units) =>
-        report.MonitoredProcess.CpuTimeResolutionMs is { } step && units > 0 ? 2 * step / units : 0;
+    private static double TickMarginMs(TestReport report, int units)
+    {
+        return report.MonitoredProcess.CpuTimeResolutionMs is { } step && units > 0 ? 2 * step / units : 0;
+    }
 
     /// <summary>
     /// The margin of the mean of the service's CPU samples taken from <paramref name="start"/> to
@@ -163,15 +165,19 @@ internal static class RunSummaries
     }
 
     /// <summary>The CPU time per unit of work, in milliseconds; null without a CPU time or a unit.</summary>
-    private static double? MsPer(double? cpuSeconds, int units) =>
-        cpuSeconds is { } seconds && units > 0 ? seconds * 1000 / units : null;
+    private static double? MsPer(double? cpuSeconds, int units)
+    {
+        return cpuSeconds is { } seconds && units > 0 ? seconds * 1000 / units : null;
+    }
 
     /// <summary>
     /// The CPU time over the phase's duration, in percent (100 % is one core), rounded to 2 decimals; null without
     /// either.
     /// </summary>
-    private static double? PercentOf(double? cpuSeconds, double phaseSeconds) =>
-        cpuSeconds is { } seconds && phaseSeconds > 0 ? Math.Round(seconds / phaseSeconds * 100, 2) : null;
+    private static double? PercentOf(double? cpuSeconds, double phaseSeconds)
+    {
+        return cpuSeconds is { } seconds && phaseSeconds > 0 ? Math.Round(seconds / phaseSeconds * 100, 2) : null;
+    }
 
     private static double? Rounded(double? value, int decimals) => value is { } known ? Math.Round(known, decimals) : null;
 

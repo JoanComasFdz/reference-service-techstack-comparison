@@ -75,10 +75,12 @@ internal static class PhaseMarks
         return [new PhaseLabel("Write API", middle, ChartStyle.WriteApiPhase)];
     }
 
-    private static string ApiLabel(ReportConfiguration configuration) =>
-        string.IsNullOrEmpty(configuration.ApiDuration) ? "API"
+    private static string ApiLabel(ReportConfiguration configuration)
+    {
+        return string.IsNullOrEmpty(configuration.ApiDuration) ? "API"
         : configuration.ApiConcurrentWorkers > 0 ? $"API: {configuration.ApiDuration} ({configuration.ApiConcurrentWorkers}w)"
         : $"API: {configuration.ApiDuration}";
+    }
 
     /// <summary><paramref name="secondsSinceStart"/> on the time axis.</summary>
     private static double Time(TestReport report, double secondsSinceStart)

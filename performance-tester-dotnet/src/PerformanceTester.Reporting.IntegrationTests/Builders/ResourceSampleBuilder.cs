@@ -66,6 +66,7 @@ internal static class ResourceSampleBuilder
             };
             samples.Add(sample);
         }
+
         return samples;
     }
 
@@ -139,6 +140,7 @@ internal static class ResourceSampleBuilder
             };
             samples.Add(sample);
         }
+
         return samples;
     }
 }

@@ -68,9 +68,11 @@ public sealed record RabbitMqConnectionString : NonEmptyString
         }
     }
 
-    private static Result<RabbitMqConnectionString, string> RequireAmqpUri(RabbitMqConnectionString candidate) =>
-        Uri.TryCreate(candidate.Value, UriKind.Absolute, out var uri) && uri.Scheme is "amqp" or "amqps"
+    private static Result<RabbitMqConnectionString, string> RequireAmqpUri(RabbitMqConnectionString candidate)
+    {
+        return Uri.TryCreate(candidate.Value, UriKind.Absolute, out var uri) && uri.Scheme is "amqp" or "amqps"
             ? new Result<RabbitMqConnectionString, string>.Success(candidate)
             // The value isn't in the message: it may hold a password.
             : new Result<RabbitMqConnectionString, string>.Failure("RabbitMQ connection string must be an amqp:// or amqps:// URI");
+    }
 }

@@ -100,9 +100,11 @@ public sealed class QueueCleaner : IDisposable
     /// <see cref="TaskCanceledException"/> while <paramref name="cancellationToken"/> isn't cancelled), or the answer
     /// isn't the JSON the API documents (<see cref="JsonException"/>).
     /// </summary>
-    private static bool IsExpected(Exception exception, CancellationToken cancellationToken) =>
-        exception is HttpRequestException or JsonException
+    private static bool IsExpected(Exception exception, CancellationToken cancellationToken)
+    {
+        return exception is HttpRequestException or JsonException
         || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested);
+    }
 
     private Task<Result<Unit, string>> ListingFailed(string error)
     {

@@ -72,8 +72,10 @@ internal static class MeasuredWindow
     /// Whether a sample taken at <paramref name="at"/> lies in <paramref name="window"/> with its interval: the sample
     /// before it, at <paramref name="before"/>, too. The first sample (NaN before it) needs only its own time inside.
     /// </summary>
-    private static bool Covers((double Start, double End) window, double at, double before) =>
-        at >= window.Start && at <= window.End && (double.IsNaN(before) || before >= window.Start);
+    private static bool Covers((double Start, double End) window, double at, double before)
+    {
+        return at >= window.Start && at <= window.End && (double.IsNaN(before) || before >= window.Start);
+    }
 
     private static List<(double Start, double End)> Merged(IEnumerable<(double Start, double End)> windows)
     {

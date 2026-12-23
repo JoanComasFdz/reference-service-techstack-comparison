@@ -22,7 +22,7 @@ Each slice is a project under `src/`, with a README and a `how-it-works.html` pa
 | [SystemMonitoring](src/PerformanceTester.SystemMonitoring/README.md) | Samples the machine's CPU and memory. |
 | [Reporting](src/PerformanceTester.Reporting/README.md) | Writes the report files and chart, and the comparison. |
 | `Functional` | `Result<TSuccess, TFailure>`, `Option<T>` and their combinators. |
-| `Analyzers` | PT0001 and PT0002, the project's own analyzers ([README](src/PerformanceTester.Analyzers/README.md)). |
+| `Analyzers` | PT0001, PT0002 and PT0003, the project's own analyzers ([README](src/PerformanceTester.Analyzers/README.md)). |
 | `IntegrationTesting`, `Testing` | Shared test helpers ([testing.md](docs/testing.md)). |
 
 Every slice has a `.Tests` project for its pure code and, except the CLI, an `.IntegrationTests` project; the CLI has `Cli.E2E`. `Architecture.Tests` and `Analyzers.Tests` test the source tree and the analyzers.

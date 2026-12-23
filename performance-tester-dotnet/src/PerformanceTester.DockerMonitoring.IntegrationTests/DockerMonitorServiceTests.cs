@@ -20,9 +20,14 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     private static Task WaitForSamplesAsync(ProgressRecorder<DockerMonitorProgress> progress, int minimumCount) =>
-        progress.WaitUntilAsync(received =>
-            DockerMonitorProgressQueries.CountSamples(received, PostgresName) >= minimumCount
-            && DockerMonitorProgressQueries.CountSamples(received, RabbitMqName) >= minimumCount);
+        progress.WaitUntilAsync(received => HasSamplesOfBoth(received, minimumCount));
+
+    private static bool HasSamplesOfBoth(IReadOnlyList<DockerMonitorProgress> received, int minimumCount)
+    {
+        var postgres = DockerMonitorProgressQueries.CountSamples(received, PostgresName);
+        var rabbitMq = DockerMonitorProgressQueries.CountSamples(received, RabbitMqName);
+        return postgres >= minimumCount && rabbitMq >= minimumCount;
+    }
 
     [Fact]
     public async Task StartAsync_WhenCalled_ShouldCollectMetricsForBothContainers()

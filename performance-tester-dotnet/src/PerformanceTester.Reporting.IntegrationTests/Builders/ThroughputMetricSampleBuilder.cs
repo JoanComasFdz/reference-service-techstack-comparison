@@ -82,6 +82,7 @@ internal static class ThroughputMetricSampleBuilder
             };
             samples.Add(sample);
         }
+
         return samples;
     }
 

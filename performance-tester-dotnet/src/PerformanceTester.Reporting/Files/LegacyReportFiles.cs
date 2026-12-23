@@ -66,10 +66,12 @@ internal static class LegacyReportFiles
             PostgresContainerInfo = postgresInfo,
         };
 
-    private static Result<LegacyFile?, string> Required(string mainName, string suffix, IReadOnlyDictionary<string, string> files) =>
-        files.ContainsKey(suffix)
+    private static Result<LegacyFile?, string> Required(string mainName, string suffix, IReadOnlyDictionary<string, string> files)
+    {
+        return files.ContainsKey(suffix)
             ? Optional(mainName, suffix, files)
             : new Result<LegacyFile?, string>.Failure($"{SupplementaryName(mainName, suffix)} is missing");
+    }
 
     private static Result<LegacyFile?, string> Optional(string mainName, string suffix, IReadOnlyDictionary<string, string> files)
     {
@@ -83,20 +85,26 @@ internal static class LegacyReportFiles
     }
 
     /// <summary>The name of a legacy supplementary file: the main file's name with the suffix before its extension.</summary>
-    public static string SupplementaryName(string mainName, string suffix) =>
-        $"{Path.GetFileNameWithoutExtension(mainName)}.{suffix}.json";
+    public static string SupplementaryName(string mainName, string suffix)
+    {
+        return $"{Path.GetFileNameWithoutExtension(mainName)}.{suffix}.json";
+    }
 
     // A file's samples; none when the file isn't there.
-    private static Result<IReadOnlyList<T>, string> Samples<T>(LegacyFile? file) =>
-        file is null
+    private static Result<IReadOnlyList<T>, string> Samples<T>(LegacyFile? file)
+    {
+        return file is null
             ? new Result<IReadOnlyList<T>, string>.Success([])
             : ReportFiles.Deserialize<List<T>>(file.Name, file.Node["samples"]).Select<List<T>, string, IReadOnlyList<T>>(samples => samples);
+    }
 
     // A container file's container; none when the file isn't there.
-    private static Result<ContainerInfo?, string> ContainerInfo(LegacyFile? file) =>
-        file is null
+    private static Result<ContainerInfo?, string> ContainerInfo(LegacyFile? file)
+    {
+        return file is null
             ? new Result<ContainerInfo?, string>.Success(null)
             : ReportFiles.Deserialize<ContainerInfo>(file.Name, file.Node["container_info"]).Select<ContainerInfo, string, ContainerInfo?>(info => info);
+    }
 
     private sealed record LegacyFile(string Name, JsonObject Node);
 

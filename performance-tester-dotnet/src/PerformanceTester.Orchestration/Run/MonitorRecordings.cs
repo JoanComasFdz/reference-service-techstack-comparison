@@ -21,16 +21,22 @@ internal sealed class MonitorRecordings : IAsyncDisposable
     public MonitorStops Stops { get; } = new();
 
     /// <summary>Keeps the process monitor's recording.</summary>
-    public void Add(Recording<IReadOnlyList<ProcessMetrics>> process) =>
+    public void Add(Recording<IReadOnlyList<ProcessMetrics>> process)
+    {
         _process = new Option<Recording<IReadOnlyList<ProcessMetrics>>>.Some(process);
+    }
 
     /// <summary>Keeps the system monitor's recording.</summary>
-    public void Add(Recording<IReadOnlyList<SystemMetrics>> system) =>
+    public void Add(Recording<IReadOnlyList<SystemMetrics>> system)
+    {
         _system = new Option<Recording<IReadOnlyList<SystemMetrics>>>.Some(system);
+    }
 
     /// <summary>Keeps the Docker monitor's recording.</summary>
-    public void Add(Recording<IReadOnlyList<DockerMetrics>> docker) =>
+    public void Add(Recording<IReadOnlyList<DockerMetrics>> docker)
+    {
         _docker = new Option<Recording<IReadOnlyList<DockerMetrics>>>.Some(docker);
+    }
 
     /// <summary>
     /// Stops every recording and returns what each recorded, and why any stopped on its own; one that never started

@@ -52,8 +52,10 @@ internal static class TestEnvironment
         return $"{size} GB{type}{speed}";
     }
 
-    private static IReadOnlyList<string> Manufacturer(RamInfo ram) =>
-        string.IsNullOrEmpty(ram.Manufacturer) ? [] : [$"- **Memory Manufacturer:** {ram.Manufacturer}"];
+    private static IReadOnlyList<string> Manufacturer(RamInfo ram)
+    {
+        return string.IsNullOrEmpty(ram.Manufacturer) ? [] : [$"- **Memory Manufacturer:** {ram.Manufacturer}"];
+    }
 
     /// <summary>
     /// Each drive with its type, model (when known) and capacity. Under WSL the drives are the Windows host's.

@@ -34,11 +34,15 @@ internal static class OutputReader
         requestTimed => state,
         virtualUsersSampled => state);
 
-    private static ReadingState CountUnreadable(ReadingState state, ParseLineError error) =>
-        UnreadableLine(error) is null ? state : state with { Unreadable = state.Unreadable.Next() };
+    private static ReadingState CountUnreadable(ReadingState state, ParseLineError error)
+    {
+        return UnreadableLine(error) is null ? state : state with { Unreadable = state.Unreadable.Next() };
+    }
 
-    private static IReadOnlyList<ReadingAction> LogUnreadable(ParseLineError error) =>
-        UnreadableLine(error) is { } line ? [new ReadingAction.LogUnreadable(line)] : NothingToKeep;
+    private static IReadOnlyList<ReadingAction> LogUnreadable(ParseLineError error)
+    {
+        return UnreadableLine(error) is { } line ? [new ReadingAction.LogUnreadable(line)] : NothingToKeep;
+    }
 
     /// <summary>
     /// The line when <paramref name="error"/> says it was meant to be read but couldn't be: it isn't JSON, or it is a
