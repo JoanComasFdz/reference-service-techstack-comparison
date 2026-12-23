@@ -80,15 +80,14 @@ Everything the CLI prints (numbers, durations, rates, percentages) is in the inv
 | Path | Role |
 |---|---|
 | `Program.cs` | Shell: `Main`. The bootstrap log, the configuration (read once, parsed by `AppConfiguration.Parse`), the commands, and System.CommandLine's invocation. |
-| `Hosting/CommandHost.cs` | Shell: builds a host per command with only its services, and is the composition root (the one place that resolves a service: the command's runner). It never starts the host: no command has a hosted service (the Orchestrator connects the event consumer in Setup and disconnects it in Teardown). |
-| `Hosting/ServiceCollectionExtensions.cs` | `AddTestRunner(request)` (Orchestration and `TestRunner`), `AddComparisonRunner()` (Reporting and `ComparisonRunner`). |
+| `Hosting/CommandHost.cs` | Shell: builds a host per command with only its services, and is the composition root (the one place that resolves a service: the `Orchestrator` the `test` command runs). It never starts the host: no command has a hosted service (the Orchestrator connects the event consumer in Setup and disconnects it in Teardown). |
+| `Hosting/ServiceCollectionExtensions.cs` | `AddTestRun(request)`: Orchestration, which registers the `Orchestrator`. `compare` has no host: Reporting's loader and comparison writer are static. |
 | `Configuration/AppConfiguration.cs` | Data, and `Parse` (pure): the configuration's values into the PostgreSQL server (Orchestration's `PostgresServer`), the RabbitMQ connection string and the containers to monitor (`MonitoredContainers.Parse`). |
-| `Testing/TestCommand.cs` | Shell: the `test` command, its options and its action. |
+| `Testing/TestCommand.cs` | Shell: the `test` command, its options and its action: runs the `Orchestrator`, drives the progress line, prints the ending. |
 | `Testing/TestOptionValues.cs`, `TestRequest.cs`, `TestOutcome.cs` | Data: the options as typed; the validated request; how the run ended (union: measured, failed, cancelled). |
 | `Testing/TestOptions.cs` | Pure: the configuration and the options into a `TestRequest`, or every reason they can't be used (`Validation.Combine`). The API's options and the container options go to Orchestration as typed (`ApiSettings.Parse`, `ContainerOverrides.Parse`): the CLI never sees a slice's value objects. |
-| `Testing/TestRunner.cs` | Shell: runs the `Orchestrator`, drives the progress line, prints the ending. |
 | `Testing/TestOutput.cs`, `ConfigurationTable.cs`, `ResultsTable.cs`, `Durations.cs` | Pure: the lines the `test` command prints, and its exit code. |
-| `Comparing/CompareCommand.cs`, `ComparisonRunner.cs` | Shell: the `compare` command; reads the reports and writes the comparison. |
+| `Comparing/CompareCommand.cs` | Shell: the `compare` command; reads the reports and writes the comparison through Reporting's static classes. |
 | `Comparing/CompareOutcome.cs`, `CompareOutput.cs` | Data (union: saved, unwritable, nothing to compare, unreadable, cancelled) and pure: the lines and the exit code. |
 | `Progress/ProgressBar.cs` | Pure: a `TestRunProgress` into the progress line to show, hide or leave. |
 | `Screen/ConsoleScreen.cs`, `ProgressAwareConsoleSink.cs` | Shell: the one console, shared by the log's sink and the commands. |

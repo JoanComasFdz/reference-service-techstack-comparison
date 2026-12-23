@@ -43,7 +43,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
 
         try
         {
-            await Asserting.That(System.Reporting.ComparisonReportGenerator).WritesTheGoldenComparison(outputDirectory, reports, "three-runs");
+            await Asserting.That(System.Reporting).WritesTheGoldenComparison(outputDirectory, reports, "three-runs");
         }
         finally
         {
@@ -78,7 +78,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
 
             // Assert
@@ -136,7 +136,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
 
             // Assert - runtime is not ranked; resources: lower is better; throughput: higher is better
@@ -196,7 +196,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
 
             // Assert
@@ -249,7 +249,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
 
             // Assert - the identical memory all gets gold (Avg and Peak); the CPU time per event of the CPU usages (25, 30, 35) gets distinct medals
@@ -296,7 +296,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
 
             // Assert - throughput is sorted highest first
@@ -344,7 +344,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
 
             // Assert - resource usage is sorted lowest first
@@ -401,7 +401,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
 
             // Assert
@@ -435,7 +435,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         {
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            await Asserting.That(System.Reporting.ComparisonReportGenerator)
+            await Asserting.That(System.Reporting)
                 .WritesTheComparisonAs(folder, toCompare, "test-report-20261217_090507-summary.md");
         }
         finally
@@ -456,13 +456,13 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         try
         {
             var outputFolder = System.FileSystem.OutputFolder(tempDir);
-            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, go);
-            await System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, rust);
+            await ReportGenerator.GenerateReportAsync(outputFolder, go);
+            await ReportGenerator.GenerateReportAsync(outputFolder, rust);
             var folder = System.FileSystem.SourceFolder(tempDir);
-            var loaded = (await System.Reporting.TestReportLoader.LoadFromFolderAsync(folder)).OrThrow();
+            var loaded = (await TestReportLoader.LoadFromFolderAsync(folder)).OrThrow();
             var toCompare = loaded.ToCompare();
 
-            await Asserting.That(System.Reporting.ComparisonReportGenerator)
+            await Asserting.That(System.Reporting)
                 .WritesTheComparisonAs(folder, toCompare, "test-report-20261217_091007-summary.md");
         }
         finally
@@ -481,7 +481,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         IReadOnlyList<TestReport> reports = [new TestReportBuilder().Build()];
         var toCompare = reports.ToCompare();
 
-        await Asserting.That(System.Reporting.ComparisonReportGenerator)
+        await Asserting.That(System.Reporting)
             .FailsToWriteTheComparison(folder, toCompare, expectedReason: "Couldn't write the comparison");
     }
 
@@ -502,7 +502,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
             // Act
             var folder = System.FileSystem.SourceFolder(tempDir);
             var toCompare = reports.ToCompare();
-            var writing = System.Reporting.ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
+            var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
 
             // Assert

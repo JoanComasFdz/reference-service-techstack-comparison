@@ -28,7 +28,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
 
         try
         {
-            await Asserting.That(System.Reporting.ReportGenerator).WritesTheGoldenFiles(outputDirectory, report, "one-run");
+            await Asserting.That(System.Reporting).WritesTheGoldenFiles(outputDirectory, report, "one-run");
         }
         finally
         {
@@ -51,7 +51,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         {
             // Act
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            var writing = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
+            var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
             // Assert
@@ -115,7 +115,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         {
             // Act
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            var writing = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
+            var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
             // Assert - time in seconds: 3 decimals; throughput per second: 2; percentage: 1
@@ -148,7 +148,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         {
             // Act
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            var writing = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
+            var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
             // Assert
@@ -173,7 +173,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         {
             // Act
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            var writing = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
+            var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
             // Assert
@@ -200,7 +200,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         {
             // Act
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            var writing = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
+            var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
             // Assert
@@ -226,7 +226,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         {
             // Act
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            var writing = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
+            var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
             // Assert
@@ -252,7 +252,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         {
             // Act
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            var writing = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
+            var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
             // Assert
@@ -282,12 +282,12 @@ public sealed class ReportGeneratorTests : IntegrationTest
         {
             // Act - Step 1: write the report with the production ReportGenerator
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            var writing = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, testReport);
+            var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
             // Act - Step 2: read the report back from its file, and draw its chart: the path a chart from old results takes
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
-            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+            var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
             var loadedReport = await Asserting.That(loading).LoadsOneReport();
             var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, loadedReport);
             var chart = await Asserting.That(drawing).DrawsAChart();

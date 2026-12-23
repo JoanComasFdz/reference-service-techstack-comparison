@@ -224,7 +224,10 @@
 <!-- ============================================================ -->
 <h2>1. The big picture</h2>
 <p>
-  Orchestration builds the <code>TestReport</code> and asks <code>ReportGenerator</code> to write it. The pure
+  Orchestration builds the <code>TestReport</code> and asks <code>ReportGenerator</code> to write it.
+  <code>ReportGenerator</code>, <code>TestReportLoader</code> and <code>ComparisonReportGenerator</code> hold nothing, so
+  they are static methods; <code>ChartGenerator</code>, which logs, is the one class <code>AddReporting</code>
+  registers. The pure
   <code>ReportFiles.Write</code> decides the file's name and JSON; the shell only writes text to the folder.
   To compare runs, the CLI asks <code>TestReportLoader</code> to read them back: the shell reads the files' text, and
   the pure <code>ReportFiles.Read</code> turns it into reports, and <code>ComparisonReportGenerator</code> writes their

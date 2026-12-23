@@ -14,14 +14,14 @@ namespace PerformanceTester.Reporting;
 /// there is always something to compare. The comparison reads the clock and the .NET version, and
 /// passes them in.
 /// </remarks>
-public sealed class ComparisonReportGenerator
+public static class ComparisonReportGenerator
 {
     /// <summary>
     /// Writes the comparison of <paramref name="testReports"/> to <paramref name="sourceFolder"/>, as
     /// <c>test-report-{latest run's date}-summary.md</c>.
     /// </summary>
     /// <returns>The comparison's path; a failure, with the reason, when it can't be written.</returns>
-    public async Task<Result<FilePath, string>> GenerateComparisonReportAsync(
+    public static async Task<Result<FilePath, string>> GenerateComparisonReportAsync(
         ResultsSourceFolder sourceFolder,
         ReportsToCompare testReports,
         CancellationToken cancellationToken = default)

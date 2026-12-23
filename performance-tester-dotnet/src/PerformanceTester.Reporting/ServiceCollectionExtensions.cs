@@ -8,16 +8,15 @@ namespace PerformanceTester.Reporting;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds Reporting services to the service collection.
+    /// Adds Reporting's one class, <see cref="ChartGenerator"/> (it logs). <see cref="ReportGenerator"/>,
+    /// <see cref="TestReportLoader"/> and <see cref="ComparisonReportGenerator"/> hold nothing, so they are static and
+    /// need no registration.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddReporting(this IServiceCollection services)
     {
-        services.AddSingleton<ReportGenerator>();
-        services.AddSingleton<TestReportLoader>();
         services.AddSingleton<ChartGenerator>();
-        services.AddSingleton<ComparisonReportGenerator>();
 
         return services;
     }

@@ -12,13 +12,13 @@ Turns a test run into files: the JSON report (the whole run, samples included), 
 ## Usage
 
 ```csharp
-builder.Services.AddReporting();   // ReportGenerator, TestReportLoader, ChartGenerator, ComparisonReportGenerator
+builder.Services.AddReporting();   // ChartGenerator, the one class (it logs); the others are static
 
-var written = await reportGenerator.GenerateReportAsync(resultsFolder, testReport, ct);   // Result<Unit, string>
+var written = await ReportGenerator.GenerateReportAsync(resultsFolder, testReport, ct);   // Result<Unit, string>
 var chart = await chartGenerator.GenerateChartAsync(resultsFolder, testReport, ct);      // Result<FilePath, string>: the PNG's path
-var loaded = await reportLoader.LoadFromFolderAsync(sourceFolder, ct);                    // Result<IReadOnlyList<TestReport>, string>
+var loaded = await TestReportLoader.LoadFromFolderAsync(sourceFolder, ct);                    // Result<IReadOnlyList<TestReport>, string>
 var toCompare = ReportsToCompare.Parse(reports);                                          // Result<ReportsToCompare, string>: fails when there is none; reportsToCompare is its success value
-var compared = await comparisonGenerator.GenerateComparisonReportAsync(sourceFolder, reportsToCompare, ct); // Result<FilePath, string>: the .md's path
+var compared = await ComparisonReportGenerator.GenerateComparisonReportAsync(sourceFolder, reportsToCompare, ct); // Result<FilePath, string>: the .md's path
 ```
 
 Orchestration builds the `TestReport` (`TestReportContent.Build`) from what the run measured. Writing fails, with the reason, when the folder or a file can't be written. Loading fails when a report's file (or a legacy report's supplementary file) is missing or isn't valid, or the folder can't be read; a folder without reports gives an empty list. `ReportsToCompare.Parse` fails on an empty list, so the comparison is never given none: the CLI reports "nothing to compare" where it reads the reports. Comparing fails when the file can't be written. `ResultsSourceFolder.Parse` checks that the folder exists.

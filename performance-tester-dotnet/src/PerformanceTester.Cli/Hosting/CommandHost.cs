@@ -12,8 +12,8 @@ namespace PerformanceTester.Cli.Hosting;
 /// </summary>
 /// <remarks>
 /// The CLI's composition root: the one place outside a <c>ServiceCollectionExtensions</c> that resolves a service,
-/// the command's runner. The configuration and the console are the process's, so they are constructor parameters;
-/// the services and the runner are each command's, so they are parameters of <see cref="RunAsync{TRunner}"/>.
+/// the class the command runs (the <c>test</c> command's <c>Orchestrator</c>). The configuration and the console are the process's, so they are constructor parameters;
+/// the services and the class are each command's, so they are parameters of <see cref="RunAsync{TService}"/>.
 /// </remarks>
 internal sealed class CommandHost
 {
@@ -27,15 +27,15 @@ internal sealed class CommandHost
     }
 
     /// <summary>
-    /// Builds a host with <paramref name="addServices"/> (which registers <typeparamref name="TRunner"/>) and runs
-    /// <paramref name="run"/> on the runner. The host is never started: no command has a hosted service (the
+    /// Builds a host with <paramref name="addServices"/> (which registers <typeparamref name="TService"/>) and runs
+    /// <paramref name="run"/> on it. The host is never started: no command has a hosted service (the
     /// Orchestrator connects the event consumer in Setup and disconnects it in Teardown). It gives the command its
     /// configuration, log and services, and disposing it disposes them.
     /// </summary>
-    public async Task<ExitCode> RunAsync<TRunner>(
+    public async Task<ExitCode> RunAsync<TService>(
         Action<IServiceCollection> addServices,
-        Func<TRunner, Task<ExitCode>> run)
-        where TRunner : notnull
+        Func<TService, Task<ExitCode>> run)
+        where TService : notnull
     {
         using var host = Host.CreateDefaultBuilder()
             .ConfigureAppConfiguration(config => config.AddConfiguration(_configuration))
@@ -47,8 +47,8 @@ internal sealed class CommandHost
             })
             .Build();
 
-        var runner = host.Services.GetRequiredService<TRunner>();
-        return await run(runner);
+        var service = host.Services.GetRequiredService<TService>();
+        return await run(service);
     }
 
     /// <summary>

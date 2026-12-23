@@ -22,12 +22,12 @@ public sealed class TestReportLoaderTests : IntegrationTest
         try
         {
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            var writingOriginal = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, original);
+            var writingOriginal = ReportGenerator.GenerateReportAsync(outputFolder, original);
             await Asserting.That(writingOriginal).WritesTheReportFilesTo(outputDirectory);
 
             // Act
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
-            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+            var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             var report = await Asserting.That(loading).LoadsOneReport();
 
@@ -50,7 +50,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         {
             // Act
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
-            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+            var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             // Assert
             await Asserting.That(loading).LoadsReports(0);
@@ -82,14 +82,14 @@ public sealed class TestReportLoaderTests : IntegrationTest
         try
         {
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            var writingReport1 = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, report1);
+            var writingReport1 = ReportGenerator.GenerateReportAsync(outputFolder, report1);
             await Asserting.That(writingReport1).WritesTheReportFilesTo(outputDirectory);
-            var writingReport2 = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, report2);
+            var writingReport2 = ReportGenerator.GenerateReportAsync(outputFolder, report2);
             await Asserting.That(writingReport2).WritesTheReportFilesTo(outputDirectory);
 
             // Act
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
-            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+            var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             // Assert
             await Asserting.That(loading).LoadsReports(2);
@@ -117,12 +117,12 @@ public sealed class TestReportLoaderTests : IntegrationTest
         try
         {
             var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
-            var writingOriginal = System.Reporting.ReportGenerator.GenerateReportAsync(outputFolder, original);
+            var writingOriginal = ReportGenerator.GenerateReportAsync(outputFolder, original);
             await Asserting.That(writingOriginal).WritesTheReportFilesTo(outputDirectory);
 
             // Act
             var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
-            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+            var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             var report = await Asserting.That(loading).LoadsOneReport();
 
@@ -148,7 +148,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         try
         {
             var sourceFolder = System.FileSystem.SourceFolder(directory);
-            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+            var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             var report = await Asserting.That(loading).LoadsOneReport();
             Asserting.That(report).HasEveryFieldOf(original);
@@ -175,7 +175,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         try
         {
             var sourceFolder = System.FileSystem.SourceFolder(renamed);
-            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+            var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             var report = await Asserting.That(loading).LoadsOneReport();
             Asserting.That(report).HasEveryFieldOf(original);
@@ -196,7 +196,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         try
         {
             var sourceFolder = System.FileSystem.SourceFolder(directory);
-            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+            var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             await Asserting.That(loading).FailsToLoad("test-report-20261217_090507-goreferenceservice.system-metrics.json is missing");
         }
@@ -233,7 +233,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         try
         {
             var sourceFolder = System.FileSystem.SourceFolder(directory);
-            var loading = System.Reporting.TestReportLoader.LoadFromFolderAsync(sourceFolder);
+            var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             var report = await Asserting.That(loading).LoadsOneReport();
             Asserting.That(report).HasEveryFieldOf(expected);

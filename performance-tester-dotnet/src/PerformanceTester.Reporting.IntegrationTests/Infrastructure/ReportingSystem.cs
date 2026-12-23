@@ -10,7 +10,7 @@ public sealed class ReportingSystem : IntegrationTesting.System
 {
     /// <summary>
     /// Reporting facade providing access to all Reporting services via DI.
-    /// Accessed as: System.Reporting.ReportGenerator, System.Reporting.TestReportLoader, etc.
+    /// Accessed as: System.Reporting.ChartGenerator, and as what Asserting.That(System.Reporting) asserts on.
     /// </summary>
     public Reporting Reporting { get; private set; } = null!;
 
