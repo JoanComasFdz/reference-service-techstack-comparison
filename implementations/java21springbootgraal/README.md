@@ -10,6 +10,8 @@ How it differs from `java21springboot`:
 
 On startup Hibernate (`ddl-auto: update`) creates the table. It adds missing columns but doesn't change or drop existing ones.
 
+Spring Data's `save()` runs in a transaction, so an insert sends `BEGIN`, `INSERT`, `COMMIT`; that default stays. Spring AMQP publishes persistent messages by default, so the KPI publish sets them non-persistent, as the [common rules](../README.md#rules-for-every-service) ask.
+
 ## Configuration
 
 Environment variables, with the defaults in `src/main/resources/application.yml` (`.env.example` lists them):
