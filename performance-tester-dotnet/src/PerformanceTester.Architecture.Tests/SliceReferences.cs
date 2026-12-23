@@ -3,7 +3,7 @@ using System.Xml.Linq;
 namespace PerformanceTester.Architecture.Tests;
 
 /// <summary>
-/// Which production project may reference which, from the Slices rule in <c>docs/coding-guidelines/project-rules.md</c>:
+/// Which production project may reference which, from the Slices rule in <c>docs/coding-guidelines/architecture.md</c>:
 /// the data-collection slices never reference each other and use only <c>Functional</c> and <c>Infrastructure</c> (the
 /// shared kernel); Setup and Reporting reference none of them; Orchestration composes every slice; the CLI hosts
 /// Orchestration and never sees the slices it composes.

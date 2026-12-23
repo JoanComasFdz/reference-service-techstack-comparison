@@ -11,7 +11,7 @@ public sealed class KernelPackagesTests
         var listed = string.Join(", ", packages);
         Assert.True(
             packages.Count == 0,
-            $"Infrastructure is the shared kernel and references no package (docs/coding-guidelines/project-rules.md#slices): {listed}");
+            $"Infrastructure is the shared kernel and references no package (docs/coding-guidelines/architecture.md#slices): {listed}");
     }
 
     [Fact]

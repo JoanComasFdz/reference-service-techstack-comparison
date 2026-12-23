@@ -1,7 +1,7 @@
 namespace PerformanceTester.Architecture.Tests;
 
 /// <summary>
-/// Where a test file belongs: in the folder that mirrors the type it tests (project-rules.md, Files: "Test projects
+/// Where a test file belongs: in the folder that mirrors the type it tests (architecture.md, Files and folders: "Test projects
 /// mirror the folders"). Paths are relative to <c>src/</c> and use '/'.
 /// </summary>
 public static class TestFolders

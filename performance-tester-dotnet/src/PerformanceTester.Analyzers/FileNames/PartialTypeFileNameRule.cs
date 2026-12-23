@@ -9,7 +9,7 @@ internal static class PartialTypeFileNameRule
 {
     public const string Id = "PT0002";
 
-    private const string HelpLink = "https://github.com/JoanComasFdz/reference-service-techstack-comparison/blob/main/performance-tester-dotnet/docs/coding-guidelines/project-rules.md#files";
+    private const string HelpLink = "https://github.com/JoanComasFdz/reference-service-techstack-comparison/blob/main/performance-tester-dotnet/docs/coding-guidelines/architecture.md#files-and-folders";
 
     public static readonly DiagnosticDescriptor Descriptor = new(
         Id,
