@@ -376,6 +376,44 @@ delete_queue() {
     fi
 }
 
+# Unbind a queue from every exchange, keeping the queue and its messages (for debugging) but stopping it from
+# collecting new ones. The default exchange's implicit binding can't be removed and routes nothing published.
+# Usage: unbind_queue <queue_name> [vhost]
+# Returns: 0 when every binding was removed, 1 otherwise (logs warning but does not exit)
+unbind_queue() {
+    local queue_name=$1
+    local vhost=${2:-/}
+    local container=${RABBITMQ_CONTAINER:-performancetest-rabbitmq}
+    local user=${RABBITMQ_USER:-admin}
+    local pass=${RABBITMQ_PASSWORD:-admin}
+
+    if [[ -z "$queue_name" ]]; then
+        log_warn "unbind_queue: missing required argument (queue=$queue_name)"
+        return 1
+    fi
+
+    local bindings
+    if ! bindings=$(docker exec "$container" rabbitmqctl list_bindings -q --no-table-headers -p "$vhost" \
+        source_name destination_kind destination_name routing_key 2>&1); then
+        log_warn "Failed to list the bindings of queue '$queue_name': ${bindings:-no output}"
+        return 1
+    fi
+
+    local status=0 source kind destination routing_key output
+    while IFS=$'\t' read -r source kind destination routing_key; do
+        [[ -n "$source" && "$kind" == "queue" && "$destination" == "$queue_name" ]] || continue
+        if output=$(docker exec "$container" rabbitmqadmin -u "$user" -p "$pass" -V "$vhost" --non-interactive \
+            delete binding --source "$source" --destination-type queue --destination "$queue_name" \
+            --routing-key "$routing_key" 2>&1); then
+            log_info "Unbound queue '$queue_name' from '$source' ($routing_key)"
+        else
+            log_warn "Failed to unbind queue '$queue_name' from '$source' ($routing_key): ${output:-no output}"
+            status=1
+        fi
+    done <<< "$bindings"
+    return $status
+}
+
 ################################################################################
 # End of common.sh
 ################################################################################

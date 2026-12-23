@@ -222,8 +222,9 @@ wait_for_service() {
 
 # Start a built service, test it, stop it.
 # Usage: run_test <service_name> <port> <start_command> <app_dir> <queue_name>
-# A failure is recorded in FAILED_SERVICES (the service's queue is kept for debugging); on success the queue is
-# deleted, so it doesn't collect the next services' events (the tester only purges queues, it doesn't delete them).
+# On success the service's queue is deleted; on failure (recorded in FAILED_SERVICES) it is kept for debugging but
+# unbound. Either way it stops collecting the next services' events, which RabbitMQ would otherwise route and store
+# on the same machine during their measured windows (the tester only purges queues, it doesn't delete them).
 run_test() {
     local service_name=$1
     local port=$2
@@ -287,6 +288,7 @@ run_test() {
     if [ -n "$failure" ]; then
         log_error "$service_name: $failure"
         FAILED_SERVICES+=("$service_name")
+        unbind_queue "$queue_name" || true
         return 0
     fi
 
@@ -464,7 +466,7 @@ main() {
         for failed in "${FAILED_SERVICES[@]}"; do
             log_error "  - $failed"
         done
-        log_error "Service logs are in /tmp/performancetest-<service>.log; failed services' queues were kept for debugging"
+        log_error "Service logs are in /tmp/performancetest-<service>.log; failed services' queues were kept, unbound, for debugging"
         exit 1
     fi
     if [ ${#PARTIAL_SERVICES[@]} -gt 0 ]; then
