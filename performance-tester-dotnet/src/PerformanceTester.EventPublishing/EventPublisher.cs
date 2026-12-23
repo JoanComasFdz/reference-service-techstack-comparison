@@ -130,7 +130,7 @@ public sealed class EventPublisher
         try
         {
             var connection = await factory.CreateConnectionAsync(cancellationToken);
-            var channel = await OpenChannelOrCloseAsync(connection, cancellationToken);
+            var channel = await ChannelOpening.OpenOrCloseAsync(connection, OpenChannelAsync, cancellationToken);
             var opened = new ChannelConnection<IConnection, IChannel>(connection, channel);
             _connection = new Option<ChannelConnection<IConnection, IChannel>>.Some(opened);
         }
@@ -144,31 +144,14 @@ public sealed class EventPublisher
         return new Result<Unit, string>.Success(Unit.Value);
     }
 
-    /// <summary>
-    /// Opens the channel on <paramref name="connection"/>. If that fails or is cancelled, closes the connection
-    /// before the error propagates, so a half-open connection is never left behind.
-    /// </summary>
-    private static async Task<IChannel> OpenChannelOrCloseAsync(IConnection connection, CancellationToken cancellationToken)
-    {
-        var opening = OpenChannelAsync(connection, cancellationToken);
-        await ((Task)opening).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        if (!opening.IsCompletedSuccessfully)
-        {
-            // Disposing the connection closes it, and any channel on it.
-            await connection.DisposeAsync();
-        }
-
-        return await opening;
-    }
-
     private static async Task<IChannel> OpenChannelAsync(IConnection connection, CancellationToken cancellationToken)
     {
         var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
         await channel.ExchangeDeclareAsync(
             exchange: Exchange.Name,
-            type: ExchangeType.Topic,
-            durable: true,
-            autoDelete: false,
+            type: ReferenceServiceExchange.Type,
+            durable: ReferenceServiceExchange.Durable,
+            autoDelete: ReferenceServiceExchange.AutoDelete,
             arguments: null,
             cancellationToken: cancellationToken);
         return channel;

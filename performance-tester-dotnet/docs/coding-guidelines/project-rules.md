@@ -55,6 +55,7 @@ Code reads top to bottom, so an argument that computes something gets its own li
 
 - **Always braces,** guard clauses included. (checked)
 - **A blank line after a block,** before the next statement. (checked)
+- **Never two blank lines in a row.** (checked)
 - **Parameters wrap all or nothing:** all on one line, or one per line. (checked)
 - **An expression body starts on the line of `=>`;** otherwise write a block body. A body that only forwards to a call or a constructor, or is a collection or a query, may start on the next line. (checked)
 - **`dotnet format --verify-no-changes` passes.** (checked)
@@ -82,6 +83,7 @@ None of these is suppressed or baselined: fix the code.
 | A folder is a namespace | IDE0130 |
 | Braces | `csharp_prefer_braces = true:warning` |
 | A blank line after a block | IDE2003 |
+| Never two blank lines in a row | IDE2000 |
 | Wrapping, expression bodies | PT0003 |
 | Slice references, transitive references | `Architecture.Tests`: `SliceReferences` |
 | Infrastructure references no package | `Architecture.Tests`: `KernelPackages` |

@@ -30,6 +30,10 @@ csharp_new_line_before_finally = true
 dotnet_style_allow_statement_immediately_after_block_experimental = false
 dotnet_diagnostic.IDE2003.severity = warning
 
+# Never two blank lines in a row (project-rules.md, Formatting): IDE2000, enforced in the build
+dotnet_style_allow_multiple_blank_lines_experimental = false
+dotnet_diagnostic.IDE2000.severity = warning
+
 # Indentation
 csharp_indent_case_contents = true
 csharp_indent_switch_labels = true

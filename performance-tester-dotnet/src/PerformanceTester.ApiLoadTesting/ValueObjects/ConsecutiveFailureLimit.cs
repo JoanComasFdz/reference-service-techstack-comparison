@@ -6,7 +6,7 @@ namespace PerformanceTester.ApiLoadTesting.ValueObjects;
 /// <summary>
 /// After how many failed requests in a row a virtual user aborts the test. Never negative; zero never aborts.
 /// </summary>
-public sealed record ConsecutiveFailureLimit : NonNegativeInt
+public sealed record ConsecutiveFailureLimit : NonNegative<int>
 {
     private ConsecutiveFailureLimit(int value) : base(value) { }
 

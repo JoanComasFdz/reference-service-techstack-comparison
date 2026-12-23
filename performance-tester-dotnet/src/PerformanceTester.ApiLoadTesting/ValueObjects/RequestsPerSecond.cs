@@ -6,7 +6,7 @@ namespace PerformanceTester.ApiLoadTesting.ValueObjects;
 /// <summary>
 /// A rate of HTTP requests, per second. Never negative.
 /// </summary>
-public sealed record RequestsPerSecond : NonNegativeDouble
+public sealed record RequestsPerSecond : NonNegative<double>
 {
     private RequestsPerSecond(double value) : base(value) { }
 

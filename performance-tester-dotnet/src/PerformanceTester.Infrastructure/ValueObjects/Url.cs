@@ -6,7 +6,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 /// Base value object for validated absolute URLs.
 /// Derived types inherit validation via <see cref="Parse{T}"/>.
 /// </summary>
-public record Url
+public abstract record Url
 {
     /// <summary>The validated absolute URL string.</summary>
     public string Value { get; }

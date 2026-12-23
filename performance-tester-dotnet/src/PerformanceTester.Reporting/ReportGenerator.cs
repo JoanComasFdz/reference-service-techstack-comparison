@@ -1,4 +1,5 @@
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Files;
 using PerformanceTester.Reporting.Files;
 using PerformanceTester.Reporting.ValueObjects;
 
@@ -27,7 +28,7 @@ public sealed class ReportGenerator
             await File.WriteAllTextAsync(path, file.Json, cancellationToken);
             return new Result<Unit, string>.Success(Unit.Value);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (FileErrors.IsExpected(ex))
         {
             return new Result<Unit, string>.Failure($"Couldn't write the report to {outputFolder}: {ex.Message}");
         }

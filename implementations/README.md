@@ -8,6 +8,7 @@ The services must stay comparable. A change to one service's behaviour or config
 
 - Use the framework's defaults and idiomatic patterns: no tuning, no batching (one message, one `INSERT`), no caching.
 - No explicit transactions in the code: one `INSERT` is atomic on its own. Where the framework wraps a write in a transaction by default (GORM, Spring Data's `save()`), that default stays; [what each service sends](#what-each-service-sends) shows which do. The exceptions in the code are Python, where SQLAlchemy needs `commit()` / `rollback()`, and Quarkus, where Panache's `persist` needs `@Transactional`.
+- Declare the exchange `referenceservice.comparison` as `topic`, durable and not auto-deleted, exactly as the tester does (`ReferenceServiceExchange` in `performance-tester-dotnet/src/PerformanceTester.Infrastructure/Messaging/`). RabbitMQ refuses a second declaration with other settings, so a service that differs fails its run.
 - RabbitMQ prefetch 50, so the broker is not the bottleneck. Each service still processes one message at a time: prefetch only keeps the next ones ready. The exception is Bun (1): amqplib runs every prefetched message's callback at once.
 - Acknowledge each message manually, after its row is stored.
 - Publish the `instrumentstatus.kpi.updated` event as a transient message (not persistent) with content type `application/json`, and don't wait for a publisher confirm.

@@ -1,5 +1,6 @@
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Commands;
+using PerformanceTester.Infrastructure.Files;
 
 namespace PerformanceTester.SystemMonitoring.Platform;
 
@@ -96,7 +97,7 @@ internal static class PlatformDetection
             var text = File.ReadAllText(path);
             return new Option<string>.Some(text);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (FileErrors.IsExpected(ex))
         {
             return new Option<string>.None();
         }

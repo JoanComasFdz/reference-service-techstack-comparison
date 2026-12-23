@@ -6,7 +6,7 @@ namespace PerformanceTester.ApiLoadTesting.ValueObjects;
 /// <summary>
 /// How long a request took, as k6 timed it, in milliseconds. Never negative.
 /// </summary>
-public sealed record ResponseTimeMs : NonNegativeDouble
+public sealed record ResponseTimeMs : NonNegative<double>
 {
     private ResponseTimeMs(double value) : base(value) { }
 

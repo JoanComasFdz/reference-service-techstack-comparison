@@ -14,7 +14,7 @@ public sealed class NonNegativeIntTests
     {
         // Arithmetic that clamped at zero hid bugs (5 - 7 was 0) and lost the derived type: a derived value object
         // offers the operation that can't fail (SampleCount.Next()), and anything else is done on Value.
-        var declared = typeof(NonNegativeInt)
+        var declared = typeof(NonNegative<int>)
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Select(method => method.Name)
             .Intersect(ArithmeticOperators);

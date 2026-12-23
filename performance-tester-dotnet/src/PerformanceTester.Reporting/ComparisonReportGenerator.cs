@@ -1,4 +1,5 @@
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Files;
 using PerformanceTester.Reporting.Comparisons;
 using PerformanceTester.Reporting.ValueObjects;
 
@@ -37,7 +38,7 @@ public sealed class ComparisonReportGenerator
             var written = FilePath.Parse(path).OrThrow();
             return new Result<FilePath, string>.Success(written);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (FileErrors.IsExpected(ex))
         {
             return new Result<FilePath, string>.Failure($"Couldn't write the comparison to {sourceFolder}: {ex.Message}");
         }

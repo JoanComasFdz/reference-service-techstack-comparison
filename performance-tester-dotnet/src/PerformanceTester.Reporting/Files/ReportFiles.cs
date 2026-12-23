@@ -13,6 +13,9 @@ namespace PerformanceTester.Reporting.Files;
 /// </summary>
 internal static class ReportFiles
 {
+    /// <summary>What every report file name starts with: the reports, their charts and the comparison.</summary>
+    public const string Prefix = "test-report-";
+
     // Only a report in this format has it; a legacy main file keeps its samples in the supplementary files.
     private const string SamplesProperty = "events_throughput_samples";
 
@@ -29,7 +32,7 @@ internal static class ReportFiles
     {
         var timestamp = report.TestDate.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
         var service = ReportFileName.Sanitize(report.MonitoredProcess.Name);
-        return $"test-report-{timestamp}-{service}";
+        return $"{Prefix}{timestamp}-{service}";
     }
 
     /// <summary>
@@ -37,7 +40,7 @@ internal static class ReportFiles
     /// </summary>
     public static bool IsReport(string fileName)
     {
-        return fileName.StartsWith("test-report-", StringComparison.Ordinal)
+        return fileName.StartsWith(Prefix, StringComparison.Ordinal)
         && fileName.EndsWith(".json", StringComparison.Ordinal)
         && !LegacyReportFiles.IsSupplementary(fileName);
     }

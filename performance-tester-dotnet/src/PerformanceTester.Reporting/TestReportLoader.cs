@@ -1,4 +1,5 @@
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Files;
 using PerformanceTester.Reporting.Files;
 using PerformanceTester.Reporting.ValueObjects;
 
@@ -23,7 +24,7 @@ public sealed class TestReportLoader
     {
         try
         {
-            var reportFiles = Directory.GetFiles(sourceFolder.Value, "test-report-*.json")
+            var reportFiles = Directory.GetFiles(sourceFolder.Value, $"{ReportFiles.Prefix}*.json")
                 .Where(path => IsReport(path))
                 .Order(StringComparer.Ordinal)
                 .ToList();
@@ -35,7 +36,7 @@ public sealed class TestReportLoader
 
             return loaded;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (FileErrors.IsExpected(ex))
         {
             return new Result<IReadOnlyList<TestReport>, string>.Failure($"Couldn't read the reports in {sourceFolder}: {ex.Message}");
         }

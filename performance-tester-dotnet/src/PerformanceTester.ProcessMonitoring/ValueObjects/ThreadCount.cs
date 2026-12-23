@@ -6,7 +6,7 @@ namespace PerformanceTester.ProcessMonitoring.ValueObjects;
 /// <summary>
 /// How many threads a process runs. Never negative.
 /// </summary>
-public sealed record ThreadCount : NonNegativeInt
+public sealed record ThreadCount : NonNegative<int>
 {
     private ThreadCount(int value) : base(value) { }
 

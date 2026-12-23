@@ -1,5 +1,6 @@
 using System.Globalization;
 using PerformanceTester.Functional;
+using PerformanceTester.Reporting.Files;
 using PerformanceTester.Reporting.ValueObjects;
 using Line = PerformanceTester.Reporting.ValueObjects.Line;
 
@@ -20,7 +21,7 @@ internal static class ComparisonMarkdown
     {
         var latest = reports.Value.Max(report => report.TestDate);
         var timestamp = latest.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-        return $"test-report-{timestamp}-summary.md";
+        return $"{ReportFiles.Prefix}{timestamp}-summary.md";
     }
 
     /// <summary>How the medals treat noise, above the first ranked table.</summary>

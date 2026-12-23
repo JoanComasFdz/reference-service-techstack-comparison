@@ -6,7 +6,7 @@ namespace PerformanceTester.ApiLoadTesting.ValueObjects;
 /// <summary>
 /// How many lines of k6's output couldn't be read. Never negative.
 /// </summary>
-public sealed record LineCount : NonNegativeInt
+public sealed record LineCount : NonNegative<int>
 {
     private LineCount(int value) : base(value) { }
 

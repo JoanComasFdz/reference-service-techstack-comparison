@@ -5,7 +5,7 @@ namespace PerformanceTester.Infrastructure.ValueObjects;
 /// <summary>
 /// Value object representing a non-negative throughput rate (events per second).
 /// </summary>
-public sealed record EventsPerSecond : NonNegativeDouble
+public sealed record EventsPerSecond : NonNegative<double>
 {
     private EventsPerSecond(double value) : base(value) { }
 
