@@ -11,7 +11,7 @@ public sealed class SliceReferencesTests
         var listed = string.Join(Environment.NewLine, references);
         Assert.True(
             references.Count == 0,
-            $"Data-collection slices use only Functional and Infrastructure, Setup and Reporting none of them, Orchestration composes them (docs/coding-guidelines/project-rules.md#slices):{Environment.NewLine}{listed}");
+            $"Data-collection slices use only Functional and Infrastructure, Setup and Reporting none of them, Orchestration composes them (docs/coding-guidelines/architecture.md#slices):{Environment.NewLine}{listed}");
     }
 
     [Fact]
@@ -23,7 +23,7 @@ public sealed class SliceReferencesTests
         var listed = string.Join(Environment.NewLine, references);
         Assert.True(
             references.Count == 0,
-            $"These projects see, through a reference's own references, projects the Slices rule doesn't allow them; set <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences> (docs/coding-guidelines/project-rules.md#slices):{Environment.NewLine}{listed}");
+            $"These projects see, through a reference's own references, projects the Slices rule doesn't allow them; set <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences> (docs/coding-guidelines/architecture.md#slices):{Environment.NewLine}{listed}");
     }
 
     [Fact]

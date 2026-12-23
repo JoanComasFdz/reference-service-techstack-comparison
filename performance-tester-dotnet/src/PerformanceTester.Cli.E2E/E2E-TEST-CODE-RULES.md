@@ -1,6 +1,6 @@
 # End-to-end test code rules
 
-The rules for `PerformanceTester.Cli.E2E`. A scenario reads like what a user does in a terminal and what they see, in the CLI's own words. Everything that isn't the scenario lives in `Infrastructure/`.
+The rules for `PerformanceTester.Cli.E2E`, on top of the [testing rules](../../docs/coding-guidelines/testing-rules.md). A scenario reads like what a user does in a terminal and what they see, in the CLI's own words. Everything that isn't the scenario lives in `Infrastructure/`.
 
 Run them with `dotnet test src/PerformanceTester.Cli.E2E` (Docker running, k6 installed).
 
@@ -57,6 +57,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 - A scenario is one `[Fact]`, `public async Task`, without parameters. Its name is the scenario as a sentence in PascalCase, without underscores, saying what a user would say happened: `ATestRunFailsWhenNoServiceListensOnItsPort`.
 - The body is `// Given` once (or none, when BaseE2E already sets up everything it needs), then a `// When` and a `// Then` for each round, in order. It reads into variables, then asserts on them: no `Asserting.That(await …)`, and no assertion before the first `// Then`.
 - It calls only `Terminal`, `ReferenceService`, `ResultsFolder` and `Asserting.That`: no `Process`, `File`, `Directory`, `Console`, `Environment`, `HttpClient`, RabbitMQ `ConnectionFactory`, `Assert.*`, `Task.Delay` or `Thread.Sleep`.
+- The options of a `RunAsync` or the expected values of an assertion may share one continuation line, so the call reads like the command typed: the one exception to wrapping all or nothing ([project-rules.md](../../docs/coding-guidelines/project-rules.md#exceptions-to-the-baseline)).
 - Strings appear only for text the CLI composes around names and numbers (an `[ERROR]` line, a path in an `[OK]` line: rule e), and for a value a Given exports.
 - `Infrastructure/ScenarioShapeTests.cs` checks rules a and g on every scenario's source, without containers or the CLI.
 

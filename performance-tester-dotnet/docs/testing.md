@@ -1,6 +1,6 @@
 # Testing
 
-How the performance tester is tested. The rules for test code (arguments, waiting on progress, culture) are in [project-rules.md](coding-guidelines/project-rules.md#tests); the commands are in [the tester's README](../README.md#build-and-test).
+How the performance tester is tested. The rules for test code are in [testing-rules.md](coding-guidelines/testing-rules.md); the commands are in [the tester's README](../README.md#build-and-test).
 
 ## What gets which test
 
@@ -8,7 +8,7 @@ How the performance tester is tested. The rules for test code (arguments, waitin
 - **Shell code gets integration tests** in `PerformanceTester.<Slice>.IntegrationTests`, against real PostgreSQL and RabbitMQ. Tests go through the slice's public API, registered with its `AddXxx()` method, as a consumer would.
 - **The CLI gets end-to-end tests** in `PerformanceTester.Cli.E2E`: the real executable against a fake reference service. Their rules are in [E2E-TEST-CODE-RULES.md](../src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md).
 - **CI also runs the tester against a real service**: `.github/scripts/test-against-go-service.sh` starts the docker-compose infrastructure and the Go service, runs a short test (200 events, a fixed warmup, 2 s per API test) and checks the report against the rows the service logged (`check_real_service_run.py`, with its unit tests next to it). It runs locally too, from the repository root, once the CLI is built in Release.
-- **`PerformanceTester.Analyzers.Tests`** has one test per shape PT0001 and PT0002 report or let through; **`PerformanceTester.Architecture.Tests`** checks the source tree (see [project-rules.md](coding-guidelines/project-rules.md#files)).
+- **`PerformanceTester.Analyzers.Tests`** has one test per shape PT0001 and PT0002 report or let through; **`PerformanceTester.Architecture.Tests`** checks the source tree (see [project-rules.md](coding-guidelines/project-rules.md#what-the-build-checks)).
 
 Test every behaviour of the public API, the expected failures included. There is no coverage target, and a flaky test is fixed, never retried.
 

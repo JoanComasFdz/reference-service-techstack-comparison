@@ -11,7 +11,7 @@ public sealed class TestFoldersTests
         var listed = string.Join(Environment.NewLine, misplaced);
         Assert.True(
             misplaced.Count == 0,
-            $"Move each test to the folder that mirrors its type's folder (project-rules.md, Files):{Environment.NewLine}{listed}");
+            $"Move each test to the folder that mirrors its type's folder (architecture.md, Files and folders):{Environment.NewLine}{listed}");
     }
 
     [Fact]
