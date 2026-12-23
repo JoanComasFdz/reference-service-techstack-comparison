@@ -17,6 +17,9 @@ public class RabbitMqService : BackgroundService
     private const string RoutingKeyStatusChanged = "instrument.status.changed";
     private const string RoutingKeyKpiUpdated = "instrumentstatus.kpi.updated";
 
+    // The KPI publish rule every service follows: transient (not persistent), no publisher confirm, JSON content type.
+    private static readonly BasicProperties KpiProperties = new() { ContentType = "application/json" };
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -213,6 +216,8 @@ public class RabbitMqService : BackgroundService
             await _channel.BasicPublishAsync(
                 exchange: ExchangeName,
                 routingKey: RoutingKeyKpiUpdated,
+                mandatory: false,
+                basicProperties: KpiProperties,
                 body: messageBody);
         }
         catch (Exception ex)
