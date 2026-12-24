@@ -19,10 +19,10 @@ internal static class WarmupBatcher
     /// </summary>
     public static BatchStep Decide(WarmupPlan plan, BatchState state, int size, Result<TimeSpan, string> ran) =>
         ran.Match(
-            took => AfterBatch(plan, state, size, took.Value),
+            took => DecideAfterBatch(plan, state, size, took.Value),
             failed => Stop(failed.Error));
 
-    private static BatchStep AfterBatch(WarmupPlan plan, BatchState state, int size, TimeSpan took)
+    private static BatchStep DecideAfterBatch(WarmupPlan plan, BatchState state, int size, TimeSpan took)
     {
         var batch = new WarmupBatch(size, took);
         IReadOnlyList<WarmupBatch> batches = [.. state.Batches, batch];

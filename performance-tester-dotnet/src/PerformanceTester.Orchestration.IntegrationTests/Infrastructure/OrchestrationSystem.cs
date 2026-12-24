@@ -78,7 +78,7 @@ public sealed class OrchestrationSystem : IntegrationTesting.VhostIsolatedSystem
     /// The Orchestration slice as production registers it, but pointed at a RabbitMQ that doesn't listen (port 1 on
     /// this machine). The caller disposes it.
     /// </summary>
-    public OrchestrationFacade OrchestrationWithUnreachableRabbitMq()
+    public OrchestrationFacade BuildOrchestrationWithUnreachableRabbitMq()
     {
         var containers = MonitoredContainers.Parse("performance-tester-rabbitmq", "performance-tester-postgres").OrThrow();
         return new OrchestrationFacade(

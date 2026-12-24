@@ -25,13 +25,13 @@ public sealed record ContainerOverrides
     /// </summary>
     public static Result<ContainerOverrides, IReadOnlyList<string>> Parse(Option<string> rabbitMq, Option<string> postgres)
     {
-        var rabbitMqName = Given(rabbitMq, RabbitMqContainerName.Parse);
-        var postgresName = Given(postgres, PostgresContainerName.Parse);
+        var rabbitMqName = ParseGiven(rabbitMq, RabbitMqContainerName.Parse);
+        var postgresName = ParseGiven(postgres, PostgresContainerName.Parse);
         return Validation.Combine(rabbitMqName, postgresName, (r, p) => new ContainerOverrides(r, p));
     }
 
     /// <summary>The value <paramref name="parse"/> makes of the given text, or none when none is given.</summary>
-    private static Result<Option<T>, string> Given<T>(Option<string> given, Func<string, Result<T, string>> parse)
+    private static Result<Option<T>, string> ParseGiven<T>(Option<string> given, Func<string, Result<T, string>> parse)
     {
         Option<T> notGiven = new Option<T>.None();
         return given.Match(

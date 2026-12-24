@@ -31,17 +31,17 @@ internal sealed record WarmupCost(double LostSeconds, double MarginSeconds)
 
         var lastWindow = batches.Skip(batches.Count - SteadyRate.Window).ToList();
         var rates = lastWindow.Select(batch => batch.Rate);
-        var fullSpeed = SteadyRate.Median(rates);
+        var fullSpeed = SteadyRate.CalculateMedian(rates);
         var took = batches.Sum(batch => batch.Took.TotalSeconds);
         var units = batches.Sum(batch => batch.Size);
         var lost = took - (units / fullSpeed);
         var residuals = lastWindow.Select(batch => batch.Took.TotalSeconds - (batch.Size / fullSpeed)).ToList();
-        var margin = Margin(residuals, batches.Count);
+        var margin = CalculateMargin(residuals, batches.Count);
         var cost = new WarmupCost(lost, margin);
         return new Option<WarmupCost>.Some(cost);
     }
 
-    private static double Margin(IReadOnlyList<double> residuals, int batchCount)
+    private static double CalculateMargin(IReadOnlyList<double> residuals, int batchCount)
     {
         var mean = residuals.Average();
         var squares = residuals.Sum(residual => (residual - mean) * (residual - mean));

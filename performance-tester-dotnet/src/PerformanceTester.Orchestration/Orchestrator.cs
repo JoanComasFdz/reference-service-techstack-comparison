@@ -126,7 +126,7 @@ public sealed class Orchestrator
             TestPhase.Reporting,
             "Starting metrics collection and report generation",
             () => ReportAsync(run, config, cancellationToken),
-            _ => Completed(TestPhase.Reporting, "Report generation complete"),
+            _ => ToPhaseCompleted(TestPhase.Reporting, "Report generation complete"),
             reportProgress));
         reported.Match(
             report => _logger.LogInformation(
@@ -151,18 +151,18 @@ public sealed class Orchestrator
         CancellationToken cancellationToken)
     {
         var testStartTime = RunClock.UtcNow.UtcDateTime;
-        var warmupStarting = WarmupStarting(config);
+        var warmupStarting = DescribeWarmupStart(config);
         return from processId in RunPhaseAsync(
                    TestPhase.Setup,
                    "Starting service discovery and infrastructure setup",
                    () => RunSetupAsync(config, cancellationToken),
-                   pid => Completed(TestPhase.Setup, $"Setup complete, service PID: {pid}"),
+                   pid => ToPhaseCompleted(TestPhase.Setup, $"Setup complete, service PID: {pid}"),
                    reportProgress)
                from warmup in RunPhaseAsync(
                    TestPhase.Warmup,
                    warmupStarting,
                    () => RunWarmupAsync(config, cancellationToken),
-                   WarmupCompleted,
+                   ToWarmupCompleted,
                    reportProgress)
                from recorded in RecordAsync(processId, config, reportProgress, cancellationToken)
                select new RunResult(testRunId, testStartTime, processId, warmup, recorded.EventTest, recorded.ApiTest, recorded.WriteApiTest, recorded.Samples);
@@ -185,19 +185,19 @@ public sealed class Orchestrator
                            TestPhase.EventTest,
                            $"Starting event test with {config.EventCount} events",
                            () => RunEventTestAsync(processId, recordings, config, reportProgress, cancellationToken),
-                           EventTestCompleted,
+                           ToEventTestCompleted,
                            reportProgress)
                        from apiTest in RunPhaseAsync(
                            TestPhase.ApiTest,
                            apiTestStarting,
                            () => RunApiTestAsync(processId, config, reportProgress, cancellationToken),
-                           output => ApiTestEnded(TestPhase.ApiTest, output),
+                           output => ToApiTestEnded(TestPhase.ApiTest, output),
                            reportProgress)
                        from writeApiTest in RunPhaseAsync(
                            TestPhase.WriteApiTest,
                            writeApiTestStarting,
                            () => RunWriteApiTestAsync(processId, config, reportProgress, cancellationToken),
-                           output => ApiTestEnded(TestPhase.WriteApiTest, output.Api),
+                           output => ToApiTestEnded(TestPhase.WriteApiTest, output.Api),
                            reportProgress)
                        select (eventTest, apiTest, writeApiTest);
         var phases = await measured;
@@ -222,18 +222,18 @@ public sealed class Orchestrator
         reportProgress(started);
         var result = await run();
         return result.Match(
-            success => PhaseSucceeded(success.Value, ended, reportProgress),
-            failure => PhaseFailed<T>(phase, failure.Error, reportProgress));
+            success => SucceedPhase(success.Value, ended, reportProgress),
+            failure => FailPhase<T>(phase, failure.Error, reportProgress));
     }
 
-    private static Result<T, TestRunError> PhaseSucceeded<T>(T output, Func<T, TestRunProgress> ended, Action<TestRunProgress> reportProgress)
+    private static Result<T, TestRunError> SucceedPhase<T>(T output, Func<T, TestRunProgress> ended, Action<TestRunProgress> reportProgress)
     {
         var progress = ended(output);
         reportProgress(progress);
         return new Result<T, TestRunError>.Success(output);
     }
 
-    private static Result<T, TestRunError> PhaseFailed<T>(TestPhase phase, string reason, Action<TestRunProgress> reportProgress)
+    private static Result<T, TestRunError> FailPhase<T>(TestPhase phase, string reason, Action<TestRunProgress> reportProgress)
     {
         var failed = new TestRunProgress.PhaseFailed(phase, reason);
         reportProgress(failed);
@@ -241,9 +241,9 @@ public sealed class Orchestrator
         return new Result<T, TestRunError>.Failure(error);
     }
 
-    private static TestRunProgress Completed(TestPhase phase, string message) => new TestRunProgress.PhaseCompleted(phase, message);
+    private static TestRunProgress ToPhaseCompleted(TestPhase phase, string message) => new TestRunProgress.PhaseCompleted(phase, message);
 
-    private static string WarmupStarting(TestConfiguration config)
+    private static string DescribeWarmupStart(TestConfiguration config)
     {
         var until = config.WarmupMode is WarmupMode.UntilSteady ? "up to " : string.Empty;
         return string.Create(
@@ -251,36 +251,36 @@ public sealed class Orchestrator
             $"Starting warmup: {until}{config.WarmupEventCount.Value:N0} events and {until}{config.WarmupApiCallCount.Value:N0} calls to each API");
     }
 
-    private static TestRunProgress WarmupCompleted(WarmupOutput output)
+    private static TestRunProgress ToWarmupCompleted(WarmupOutput output)
     {
         var message = string.Create(
             CultureInfo.InvariantCulture,
-            $"Warmup complete: {Amount(output.Events)} events, {Amount(output.ApiCalls)} API calls, {Amount(output.WriteApiCalls)} write API calls");
-        return Completed(TestPhase.Warmup, message);
+            $"Warmup complete: {FormatAmount(output.Events)} events, {FormatAmount(output.ApiCalls)} API calls, {FormatAmount(output.WriteApiCalls)} write API calls");
+        return ToPhaseCompleted(TestPhase.Warmup, message);
     }
 
-    private static string Amount(WarmupAmount amount) =>
+    private static string FormatAmount(WarmupAmount amount) =>
         string.Create(CultureInfo.InvariantCulture, $"{amount.Count:N0}{(amount.Steady ? string.Empty : " (not steady)")}");
 
-    private static TestRunProgress EventTestCompleted(EventTestOutput output)
+    private static TestRunProgress ToEventTestCompleted(EventTestOutput output)
     {
         var message = string.Create(
             CultureInfo.InvariantCulture,
             $"Event test complete: published at {output.PublishMetrics.EventsPerSecond.Value:F2} events/s, {output.StoredRows.Value:N0} of {output.PublishMetrics.EventCount.Value:N0} events stored");
-        return Completed(TestPhase.EventTest, message);
+        return ToPhaseCompleted(TestPhase.EventTest, message);
     }
 
     /// <summary>An aborted API test is reported as failed, but the run goes on with what it measured.</summary>
-    private static TestRunProgress ApiTestEnded(TestPhase phase, ApiTestOutput output) =>
+    private static TestRunProgress ToApiTestEnded(TestPhase phase, ApiTestOutput output) =>
         output.Result.Outcome.Match<TestRunProgress>(
-            completed => ApiTestCompleted(phase, output),
+            completed => ToApiTestCompleted(phase, output),
             aborted => new TestRunProgress.PhaseFailed(phase, aborted.Reason));
 
-    private static TestRunProgress ApiTestCompleted(TestPhase phase, ApiTestOutput output)
+    private static TestRunProgress ToApiTestCompleted(TestPhase phase, ApiTestOutput output)
     {
         var name = phase is TestPhase.WriteApiTest ? "Write API test" : "API test";
         var message = string.Create(CultureInfo.InvariantCulture, $"{name} complete: {output.Result.RequestsPerSecond.Value:F2} req/s");
-        return Completed(phase, message);
+        return ToPhaseCompleted(phase, message);
     }
 
     // ---- Setup ----
@@ -734,7 +734,7 @@ public sealed class Orchestrator
         _logger.LogInformation("Disconnecting the event consumer...");
         await _eventConsumer.DisconnectAsync();
         _logger.LogInformation("Teardown complete");
-        var completed = Completed(TestPhase.Teardown, "Teardown complete");
+        var completed = ToPhaseCompleted(TestPhase.Teardown, "Teardown complete");
         measured.Tap(_ => reportProgress(completed));
     }
 

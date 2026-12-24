@@ -35,7 +35,7 @@ public sealed class TestReportContentTests
         Disks = [Disk],
     };
 
-    private static TestConfiguration Config()
+    private static TestConfiguration BuildConfig()
     {
         var eventCount = EventCount.Parse(1000).OrThrow();
         var apiDuration = LoadDuration.Parse(TimeSpan.FromSeconds(90)).OrThrow();
@@ -55,7 +55,7 @@ public sealed class TestReportContentTests
         return new TestConfiguration(eventCount, api, port, warmupEvents, warmupCalls, database, folder, containers, timeout, warmupTimeout);
     }
 
-    private static ApiLoadTestResult ApiResult(
+    private static ApiLoadTestResult BuildApiResult(
         int totalRequests,
         TimeSpan duration,
         int failedRequests,
@@ -73,9 +73,9 @@ public sealed class TestReportContentTests
     }
 
     // A slow first batch, then 11 at full speed (500 events/s): 2.5 s lost, no noise to give a margin.
-    private static readonly IReadOnlyList<WarmupBatch> WarmupEventBatches = EventBatches();
+    private static readonly IReadOnlyList<WarmupBatch> WarmupEventBatches = BuildEventBatches();
 
-    private static IReadOnlyList<WarmupBatch> EventBatches()
+    private static IReadOnlyList<WarmupBatch> BuildEventBatches()
     {
         var slow = new WarmupBatch(500, TimeSpan.FromSeconds(3.5));
         var fullSpeed = new WarmupBatch(500, TimeSpan.FromSeconds(1));
@@ -86,7 +86,7 @@ public sealed class TestReportContentTests
     // Too few batches to tell what full speed is.
     private static readonly IReadOnlyList<WarmupBatch> WarmupApiBatches = [new(1000, TimeSpan.FromSeconds(2)), new(1000, TimeSpan.FromSeconds(1))];
 
-    private static RunResult Run(ApiLoadTestOutcome outcome, int totalRequests, int failedRequests)
+    private static RunResult BuildRun(ApiLoadTestOutcome outcome, int totalRequests, int failedRequests)
     {
         var processId = ProcessId.Parse(4242).OrThrow();
         var warmupStart = Start.AddSeconds(1);
@@ -105,13 +105,13 @@ public sealed class TestReportContentTests
         var eventsCpu = TimeSpan.FromSeconds(2.5);
         var eventTest = new EventTestOutput(publishMetrics, eventTestStart, eventTestEnd, eventsCpu, storedEvents, []);
         var apiDuration = TimeSpan.FromSeconds(90);
-        var apiResult = ApiResult(totalRequests, apiDuration, failedRequests, (3, 5, 9), 100, outcome);
+        var apiResult = BuildApiResult(totalRequests, apiDuration, failedRequests, (3, 5, 9), 100, outcome);
         var apiTestStart = Start.AddSeconds(11);
         var apiTestEnd = Start.AddSeconds(101);
         var apiCpu = TimeSpan.FromSeconds(9);
         var apiTest = new ApiTestOutput(apiResult, apiTestStart, apiTestEnd, apiCpu);
         var completed = new ApiLoadTestOutcome.Completed();
-        var writeApiResult = ApiResult(4500, apiDuration, 2, (6, 10, 18), 50, completed);
+        var writeApiResult = BuildApiResult(4500, apiDuration, 2, (6, 10, 18), 50, completed);
         var writeApiTestStart = Start.AddSeconds(102);
         var writeApiTestEnd = Start.AddSeconds(192);
         var writeApiCpu = TimeSpan.FromSeconds(4.5);
@@ -125,7 +125,7 @@ public sealed class TestReportContentTests
 
     private static TestReport Build(RunResult run, IReadOnlyCollection<ProcessMetrics> processMetrics, IReadOnlyCollection<DockerMetrics> rabbitMqMetrics)
     {
-        var config = Config();
+        var config = BuildConfig();
         return TestReportContent.Build(run, config, processMetrics, [], rabbitMqMetrics, [], Machine);
     }
 
@@ -134,7 +134,7 @@ public sealed class TestReportContentTests
     [InlineData(0, 0, 0.0)]
     public void Percentage_ShouldBeZeroWithoutATotal(int part, int total, double expected)
     {
-        var percentage = TestReportContent.Percentage(part, total);
+        var percentage = TestReportContent.CalculatePercentage(part, total);
         Assert.Equal(expected, percentage);
     }
 
@@ -142,7 +142,7 @@ public sealed class TestReportContentTests
     public void Build_ShouldDescribeTheMachineItWasGiven()
     {
         var completed = new ApiLoadTestOutcome.Completed();
-        var run = Run(completed, totalRequests: 9000, failedRequests: 0);
+        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
         var cpu = new CpuInfo { Model = "Test CPU", LogicalProcessors = 8, PhysicalProcessors = 4, SpeedMhz = 3686.4 };
         var ram = new RamInfo { TotalGb = 16, Speed = "5200 MHz", Type = "DDR5", Manufacturer = "Samsung" };
         var disk = new DiskInfo { Name = "Samsung SSD 990 PRO 2TB", Size = "1.9T", Type = "SSD (NVMe)", Model = "Samsung SSD 990 PRO 2TB" };
@@ -165,7 +165,7 @@ public sealed class TestReportContentTests
     public void Build_ShouldPlaceThePhasesInSecondsSinceTheStart()
     {
         var completed = new ApiLoadTestOutcome.Completed();
-        var run = Run(completed, totalRequests: 9000, failedRequests: 0);
+        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
         var expected = new PhaseTimestamps
         {
             Phase1Start = 5,
@@ -193,7 +193,7 @@ public sealed class TestReportContentTests
     public void Build_ShouldRecordHowMuchTheWarmupDidHowLongItTookWhetherItWasSteadyAndTheTimeItLost()
     {
         var completed = new ApiLoadTestOutcome.Completed();
-        var run = Run(completed, totalRequests: 9000, failedRequests: 0);
+        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
         var expected = new WarmupResults
         {
             Mode = "until-steady",
@@ -227,7 +227,7 @@ public sealed class TestReportContentTests
     public void Build_ShouldReportTheWriteApiTestApartFromTheReadApiTest()
     {
         var completed = new ApiLoadTestOutcome.Completed();
-        var run = Run(completed, totalRequests: 9000, failedRequests: 0);
+        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
 
         var report = Build(run, [], []);
         var writeApi = Assert.IsType<ApiResults>(report.Results.Phase4WriteApi);
@@ -241,7 +241,7 @@ public sealed class TestReportContentTests
     public void Build_ShouldRecordTheRowsTheServiceStoredAndTheTestersVersion()
     {
         var completed = new ApiLoadTestOutcome.Completed();
-        var run = Run(completed, totalRequests: 9000, failedRequests: 0);
+        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
 
         var report = Build(run, [], []);
         Assert.Equal(998, report.Results.Phase2Consume.EventsStored);
@@ -255,7 +255,7 @@ public sealed class TestReportContentTests
     {
         // 2.5 s of CPU in the 5 s event test (1,000 events) and 9 s in the 90 s read API test (9,000 successful calls).
         var completed = new ApiLoadTestOutcome.Completed();
-        var run = Run(completed, totalRequests: 9000, failedRequests: 0);
+        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
 
         var report = Build(run, [], []);
         var cpu = Assert.IsType<RunSummary>(report.Summary).Cpu;
@@ -272,7 +272,7 @@ public sealed class TestReportContentTests
     public void Build_WhenTheApiTestWasAborted_ShouldRecordTheReasonAndTheShares()
     {
         var aborted = new ApiLoadTestOutcome.Aborted("Aborting: 3 consecutive failures detected");
-        var run = Run(aborted, totalRequests: 4, failedRequests: 3);
+        var run = BuildRun(aborted, totalRequests: 4, failedRequests: 3);
 
         var report = Build(run, [], []);
         var api = report.Results.Phase3Api;
@@ -287,7 +287,7 @@ public sealed class TestReportContentTests
     public void Build_WhenNoApiRequestWasMade_ShouldGiveZeroSharesNotNaN()
     {
         var completed = new ApiLoadTestOutcome.Completed();
-        var run = Run(completed, totalRequests: 0, failedRequests: 0);
+        var run = BuildRun(completed, totalRequests: 0, failedRequests: 0);
 
         var report = Build(run, [], []);
         Assert.Equal(0, report.Results.Phase3Api.SuccessPercentage);
@@ -299,7 +299,7 @@ public sealed class TestReportContentTests
     public void Build_WhenNoSamples_ShouldNameTheServiceAndContainersUnknown()
     {
         var completed = new ApiLoadTestOutcome.Completed();
-        var run = Run(completed, totalRequests: 1, failedRequests: 0);
+        var run = BuildRun(completed, totalRequests: 1, failedRequests: 0);
         var expected = new ContainerInfo { Name = "performancetest-rabbitmq", Id = "unknown" };
 
         var report = Build(run, [], []);

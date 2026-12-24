@@ -6,9 +6,9 @@ namespace PerformanceTester.Orchestration.Tests.Warmup;
 
 public sealed class WarmupCostTests
 {
-    private static IReadOnlyList<WarmupBatch> Batches(params double[] seconds) => [.. seconds.Select(Batch)];
+    private static IReadOnlyList<WarmupBatch> BuildBatches(params double[] seconds) => [.. seconds.Select(BuildBatch)];
 
-    private static WarmupBatch Batch(double seconds)
+    private static WarmupBatch BuildBatch(double seconds)
     {
         var took = TimeSpan.FromSeconds(seconds);
         return new WarmupBatch(500, took);
@@ -17,7 +17,7 @@ public sealed class WarmupCostTests
     [Fact]
     public void Measure_WhenAtFullSpeedFromTheFirstBatch_ShouldLoseNothing()
     {
-        var batches = Batches(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+        var batches = BuildBatches(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
 
         var lostNothing = new WarmupCost(0, 0);
         var expected = new Option<WarmupCost>.Some(lostNothing);
@@ -30,7 +30,7 @@ public sealed class WarmupCostTests
     public void Measure_ShouldBeTheTimeTakenMinusTheTimeAtFullSpeed()
     {
         // Full speed is 500 events/s (the last 6 batches take 1 s): 6,000 events take 12 s at full speed, they took 15 s.
-        var batches = Batches(3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+        var batches = BuildBatches(3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
         var lostThreeSeconds = new WarmupCost(3, 0);
         var expected = new Option<WarmupCost>.Some(lostThreeSeconds);
 
@@ -42,8 +42,8 @@ public sealed class WarmupCostTests
     public void Measure_WhenTheSteadyBatchesVary_ShouldGiveAMarginThatGrowsWithTheBatchesRun()
     {
         // The last 6 batches vary by ±0.1 s around 1 s: what's lost is noise, within the margin.
-        var twelve = Batches(1, 1, 1, 1, 1, 1, 0.9, 1.1, 0.9, 1.1, 0.9, 1.1);
-        var eighteen = Batches(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.9, 1.1, 0.9, 1.1, 0.9, 1.1);
+        var twelve = BuildBatches(1, 1, 1, 1, 1, 1, 0.9, 1.1, 0.9, 1.1, 0.9, 1.1);
+        var eighteen = BuildBatches(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.9, 1.1, 0.9, 1.1, 0.9, 1.1);
 
         var measuredShorter = WarmupCost.Calculate(twelve);
         var measuredLonger = WarmupCost.Calculate(eighteen);
@@ -56,7 +56,7 @@ public sealed class WarmupCostTests
     [Fact]
     public void Measure_WithFewerThanTwoWindowsOfBatches_ShouldBeUnknown()
     {
-        var batches = Batches(2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+        var batches = BuildBatches(2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
 
         var cost = WarmupCost.Calculate(batches);
         Assert.IsType<Option<WarmupCost>.None>(cost);

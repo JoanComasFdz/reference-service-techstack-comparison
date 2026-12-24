@@ -109,8 +109,8 @@ public class TestConfigurationBuilder
     /// </summary>
     public TestConfiguration Build()
     {
-        var inactivityTimeoutText = Seconds(_inactivityTimeout);
-        var warmupInactivityTimeoutText = Seconds(_warmupInactivityTimeout);
+        var inactivityTimeoutText = FormatSeconds(_inactivityTimeout);
+        var warmupInactivityTimeoutText = FormatSeconds(_warmupInactivityTimeout);
         var apiDurationText = DurationText.Format(_apiDuration);
         var api = ApiSettings.Parse(apiDurationText, _apiWorkers, _maxConsecutiveApiFailures).OrThrow();
         var containers = MonitoredContainers.Parse(_rabbitMqContainerName, _postgresContainerName).OrThrow();
@@ -138,5 +138,5 @@ public class TestConfigurationBuilder
     }
 
     /// <summary>The duration as the CLI takes it, in whole seconds (<c>30s</c>).</summary>
-    private static string Seconds(TimeSpan duration) => $"{(long)duration.TotalSeconds}s";
+    private static string FormatSeconds(TimeSpan duration) => $"{(long)duration.TotalSeconds}s";
 }

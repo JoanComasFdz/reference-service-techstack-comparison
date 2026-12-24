@@ -6,7 +6,7 @@ namespace PerformanceTester.Orchestration.IntegrationTests.Infrastructure;
 public static class TestRunProgressQueries
 {
     /// <summary>The phase reports, in order: which phase, and whether it started, completed or failed.</summary>
-    public static IReadOnlyList<(TestPhase Phase, PhaseEvent Event)> PhaseEvents(IReadOnlyList<TestRunProgress> received) =>
+    public static IReadOnlyList<(TestPhase Phase, PhaseEvent Event)> ListPhaseEvents(IReadOnlyList<TestRunProgress> received) =>
         received
             .Select(progress => progress.Match<(TestPhase, PhaseEvent)?>(
                 started => (started.Phase, PhaseEvent.Started),
@@ -19,7 +19,7 @@ public static class TestRunProgressQueries
 
     /// <summary>Whether <paramref name="phase"/> was reported started.</summary>
     public static bool HasStarted(IReadOnlyList<TestRunProgress> received, TestPhase phase) =>
-        PhaseEvents(received).Contains((phase, PhaseEvent.Started));
+        ListPhaseEvents(received).Contains((phase, PhaseEvent.Started));
 
     /// <summary>Whether the API test reported at least one request made.</summary>
     public static bool HasCountedApiRequests(IReadOnlyList<TestRunProgress> received) =>
@@ -34,9 +34,9 @@ public static class TestRunProgressQueries
     /// Whether <paramref name="expected"/> appears in the phase reports in this order, other reports allowed in
     /// between.
     /// </summary>
-    public static bool ReportedInOrder(IReadOnlyList<TestRunProgress> received, IReadOnlyList<(TestPhase Phase, PhaseEvent Event)> expected)
+    public static bool HasReportedInOrder(IReadOnlyList<TestRunProgress> received, IReadOnlyList<(TestPhase Phase, PhaseEvent Event)> expected)
     {
-        var events = PhaseEvents(received);
+        var events = ListPhaseEvents(received);
         var next = 0;
         foreach (var phaseEvent in events)
         {
