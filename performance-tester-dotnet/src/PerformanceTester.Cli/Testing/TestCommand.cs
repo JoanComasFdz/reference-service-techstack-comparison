@@ -141,7 +141,7 @@ internal sealed class TestCommand : Command
         var request = TestOptions.Parse(_configuration, typed);
         var exitCode = await request.Match(
             success => RunTestAsync(success.Value, cancellationToken),
-            failure => RejectedAsync(failure.Error));
+            failure => ShowRejectedAsync(failure.Error));
         return (int)exitCode;
     }
 
@@ -257,7 +257,7 @@ internal sealed class TestCommand : Command
         command.Tap(_screen.Apply);
     }
 
-    private Task<ExitCode> RejectedAsync(IReadOnlyList<string> reasons)
+    private Task<ExitCode> ShowRejectedAsync(IReadOnlyList<string> reasons)
     {
         var ending = TestOutput.Rejected(reasons);
         _screen.Print(ending.Lines);

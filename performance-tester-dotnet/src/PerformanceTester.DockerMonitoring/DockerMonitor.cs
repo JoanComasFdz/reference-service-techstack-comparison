@@ -27,9 +27,9 @@ public sealed class DockerMonitor
     /// Makes the slow first Docker API call (about 2–3 s) for every container now, so it doesn't happen while
     /// measuring. Not needed for correctness.
     /// </summary>
-    public Task WarmupAsync(CancellationToken cancellationToken = default)
+    public Task WarmUpAsync(CancellationToken cancellationToken = default)
     {
-        var warmups = _containers.Select(container => container.WarmupAsync(cancellationToken));
+        var warmups = _containers.Select(container => container.WarmUpAsync(cancellationToken));
         return Task.WhenAll(warmups);
     }
 

@@ -26,7 +26,7 @@ internal static class Retry
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">When <paramref name="maxAttempts"/> is less than 1.</exception>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
-    public static async Task<Result<T, TError>> UntilSuccessAsync<T, TError>(
+    public static async Task<Result<T, TError>> RunUntilSuccessAsync<T, TError>(
         Func<int, CancellationToken, Task<Result<T, TError>>> attempt,
         int maxAttempts,
         TimeSpan interval,

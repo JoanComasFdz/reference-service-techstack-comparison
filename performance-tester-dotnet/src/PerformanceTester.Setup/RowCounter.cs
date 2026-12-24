@@ -39,7 +39,7 @@ public sealed class RowCounter
             await connection.OpenAsync(cancellationToken);
             await using var command = new NpgsqlCommand(CountStatement.AllTables, connection);
             var counted = await command.ExecuteScalarAsync(cancellationToken);
-            return Counted(databaseName, counted);
+            return ToRowCount(databaseName, counted);
         }
         catch (NpgsqlException ex)
         {
@@ -48,7 +48,7 @@ public sealed class RowCounter
         }
     }
 
-    private Result<RowCount, string> Counted(DatabaseName databaseName, object? counted)
+    private Result<RowCount, string> ToRowCount(DatabaseName databaseName, object? counted)
     {
         // The query always returns one non-negative bigint; a count past int's range is clamped, it can't match a run's.
         var rows = counted is long value ? Math.Min(value, int.MaxValue) : 0;

@@ -42,7 +42,7 @@ public sealed class Recording<TSamples> : IAsyncDisposable
         var stop = new CancellationTokenSource();
         var running = loop(started => firstSample.TrySetResult(started), stop.Token);
         var recording = new Recording<TSamples>(stop, running);
-        var waiting = FirstSampleAsync(what, firstSample.Task, running).WaitAsync(cancellationToken);
+        var waiting = WaitForFirstSampleAsync(what, firstSample.Task, running).WaitAsync(cancellationToken);
         await ((Task)waiting).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (waiting.IsCanceled)
         {
@@ -88,7 +88,7 @@ public sealed class Recording<TSamples> : IAsyncDisposable
     /// <summary>
     /// The loop's first report; or, when the loop ended without one, a failure (and the loop's error, if it threw).
     /// </summary>
-    private static async Task<Result<Unit, string>> FirstSampleAsync(
+    private static async Task<Result<Unit, string>> WaitForFirstSampleAsync(
         string what,
         Task<Result<Unit, string>> firstSample,
         Task<TSamples> loop)

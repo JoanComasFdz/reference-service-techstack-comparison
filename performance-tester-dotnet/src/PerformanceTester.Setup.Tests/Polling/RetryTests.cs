@@ -34,12 +34,12 @@ public sealed class RetryTests
     }
 
     [Fact]
-    public async Task UntilSuccessAsync_WhenTheFirstAttemptSucceeds_ShouldNotTryAgain()
+    public async Task RunUntilSuccessAsync_WhenTheFirstAttemptSucceeds_ShouldNotTryAgain()
     {
         int[] onlyTheFirst = [1];
 
         var attempts = new List<int>();
-        var result = await Retry.UntilSuccessAsync(
+        var result = await Retry.RunUntilSuccessAsync(
             (attempt, _) =>
             {
                 attempts.Add(attempt);
@@ -54,12 +54,12 @@ public sealed class RetryTests
     }
 
     [Fact]
-    public async Task UntilSuccessAsync_WhenTheThirdAttemptSucceeds_ShouldStopThere()
+    public async Task RunUntilSuccessAsync_WhenTheThirdAttemptSucceeds_ShouldStopThere()
     {
         int[] threeAttempts = [1, 2, 3];
 
         var attempts = new List<int>();
-        var result = await Retry.UntilSuccessAsync(
+        var result = await Retry.RunUntilSuccessAsync(
             (attempt, _) =>
             {
                 attempts.Add(attempt);
@@ -74,12 +74,12 @@ public sealed class RetryTests
     }
 
     [Fact]
-    public async Task UntilSuccessAsync_WhenEveryAttemptFails_ShouldRunMaxAttemptsAndReturnTheLastFailure()
+    public async Task RunUntilSuccessAsync_WhenEveryAttemptFails_ShouldRunMaxAttemptsAndReturnTheLastFailure()
     {
         int[] fiveAttempts = [1, 2, 3, 4, 5];
 
         var attempts = new List<int>();
-        var result = await Retry.UntilSuccessAsync(
+        var result = await Retry.RunUntilSuccessAsync(
             (attempt, _) =>
             {
                 attempts.Add(attempt);
@@ -94,10 +94,10 @@ public sealed class RetryTests
     }
 
     [Fact]
-    public async Task UntilSuccessAsync_ShouldRunMaxAttemptsHoweverLongEachAttemptTakes()
+    public async Task RunUntilSuccessAsync_ShouldRunMaxAttemptsHoweverLongEachAttemptTakes()
     {
         var attempts = 0;
-        var result = await Retry.UntilSuccessAsync(
+        var result = await Retry.RunUntilSuccessAsync(
             async (attempt, ct) =>
             {
                 attempts++;
@@ -114,22 +114,22 @@ public sealed class RetryTests
     }
 
     [Fact]
-    public async Task UntilSuccessAsync_ShouldNotWaitAfterTheLastAttempt()
+    public async Task RunUntilSuccessAsync_ShouldNotWaitAfterTheLastAttempt()
     {
         var interval = TimeSpan.FromSeconds(5);
         var started = DateTime.UtcNow;
-        await Retry.UntilSuccessAsync((_, _) => Fail("nope"), maxAttempts: 1, interval, CancellationToken.None);
+        await Retry.RunUntilSuccessAsync((_, _) => Fail("nope"), maxAttempts: 1, interval, CancellationToken.None);
         var elapsed = DateTime.UtcNow - started;
         Assert.True(elapsed < interval, $"Expected no wait after the only attempt, but it took {elapsed}");
     }
 
     [Fact]
-    public async Task UntilSuccessAsync_WhenTheTokenIsAlreadyCancelled_ShouldThrowWithoutAttempting()
+    public async Task RunUntilSuccessAsync_WhenTheTokenIsAlreadyCancelled_ShouldThrowWithoutAttempting()
     {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         var attempts = 0;
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Retry.UntilSuccessAsync(
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Retry.RunUntilSuccessAsync(
             (_, _) =>
             {
                 attempts++;
@@ -142,10 +142,10 @@ public sealed class RetryTests
     }
 
     [Fact]
-    public async Task UntilSuccessAsync_WhenMaxAttemptsIsZero_ShouldThrowWithoutAttempting()
+    public async Task RunUntilSuccessAsync_WhenMaxAttemptsIsZero_ShouldThrowWithoutAttempting()
     {
         var attempts = 0;
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Retry.UntilSuccessAsync(
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Retry.RunUntilSuccessAsync(
             (_, _) =>
             {
                 attempts++;

@@ -11,7 +11,7 @@ public static class ResultFallbackExtensions
     /// The success value, or what <paramref name="onFailure"/> makes of the error. <paramref name="onFailure"/> runs only
     /// on a failure, so it may log, or throw for a failure that ends the caller.
     /// <code>
-    /// var ram = detected.ValueOr(reason => RamFromProc(reason, fromProc));
+    /// var ram = detected.ValueOr(reason => ReadRamFromProc(reason, fromProc));
     /// </code>
     /// </summary>
     public static T ValueOr<T, E>(this Result<T, E> result, Func<E, T> onFailure)

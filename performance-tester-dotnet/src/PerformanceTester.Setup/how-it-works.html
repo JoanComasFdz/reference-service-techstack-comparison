@@ -404,7 +404,7 @@ odd"name</textarea>
 <!-- ============================================================ -->
 <h2>5. The retry they share</h2>
 <p>
-  Both the process search and the database clearing use <code>Retry.UntilSuccessAsync(attempt, maxAttempts,
+  Both the process search and the database clearing use <code>Retry.RunUntilSuccessAsync(attempt, maxAttempts,
   interval)</code>: run the attempt; if it fails, wait, and run it again, up to <code>maxAttempts</code> times; return
   the first success or the last failure. It is a plain loop: the next wait only starts if another attempt is needed, and there is no wait after the last one. The process search
   turns its timeout into attempts with <code>Retry.AttemptsWithin(timeout, interval)</code>:
@@ -447,7 +447,7 @@ odd"name</textarea>
   <tr><td><code>Database/CountStatement.cs</code></td><td><span class="pill pure">pure</span></td><td>The query that adds up the rows of every table.</td></tr>
   <tr><td><code>Queues/ManagementApi.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>The API's address, credentials and vhost from the connection string; its URLs and auth header.</td></tr>
   <tr><td><code>Queues/PurgeSummary.cs</code>, <code>QueuePurge.cs</code>, <code>QueueInfo.cs</code></td><td><span class="pill pure">pure</span> <span class="pill data">data</span></td><td>The result of purging every queue; one queue's outcome; a queue as the API lists it.</td></tr>
-  <tr><td><code>Polling/Retry.cs</code></td><td><span class="pill shell">shell</span></td><td>The retry loop: <code>UntilSuccessAsync</code> and <code>AttemptsWithin</code>.</td></tr>
+  <tr><td><code>Polling/Retry.cs</code></td><td><span class="pill shell">shell</span></td><td>The retry loop: <code>RunUntilSuccessAsync</code> and <code>AttemptsWithin</code>.</td></tr>
   <tr><td><code>ValueObjects/RowCount.cs</code></td><td><span class="pill data">data</span></td><td>A count of rows, zero or more.</td></tr>
   <tr><td><code>ValueObjects/PostgresConnectionString.cs</code></td><td><span class="pill data">data</span></td><td>An Npgsql connection string, shown with its password masked. Here, not in Infrastructure, because only Setup connects to PostgreSQL.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddSetup(…)</code>: takes both connection strings and the Management API port already parsed, detects the platform, registers the three classes and <code>CommandRunner</code>.</td></tr>

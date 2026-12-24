@@ -55,11 +55,11 @@ internal sealed class WindowsMachineDetector : IMachineDetector
                              select listed;
         var disks = await fromPowerShell.Match(
             success => Task.FromResult(success.Value),
-            failure => DisksFromWmiAsync(failure.Error));
+            failure => ReadDisksFromWmiAsync(failure.Error));
         var release = Environment.OSVersion.Version.ToString();
         var undetectedCpu = Undetected.Cpu(logicalProcessors);
-        var cpuInfo = OrUndetected(cpu, "CPU", undetectedCpu);
-        var ramInfo = OrUndetected(ram, "RAM", Undetected.Ram);
+        var cpuInfo = ValueOrUndetected(cpu, "CPU", undetectedCpu);
+        var ramInfo = ValueOrUndetected(ram, "RAM", Undetected.Ram);
         return new Machine
         {
             Os = Os,
@@ -72,15 +72,15 @@ internal sealed class WindowsMachineDetector : IMachineDetector
         };
     }
 
-    private async Task<IReadOnlyList<MachineDisk>> DisksFromWmiAsync(string powerShellFailure)
+    private async Task<IReadOnlyList<MachineDisk>> ReadDisksFromWmiAsync(string powerShellFailure)
     {
         _logger.LogWarning("Couldn't list the disks with PowerShell, asking WMI instead: {Reason}", powerShellFailure);
         var drives = await ReadDiskDrivesAsync();
         var disks = drives.Select(WmiHardware.Disks);
-        return OrUndetected(disks, "disks", []);
+        return ValueOrUndetected(disks, "disks", []);
     }
 
-    private T OrUndetected<T>(Result<T, string> detected, string part, T undetected) =>
+    private T ValueOrUndetected<T>(Result<T, string> detected, string part, T undetected) =>
         detected.ValueOr(error => LogUndetected(part, error, undetected));
 
     private T LogUndetected<T>(string part, string reason, T undetected)

@@ -50,7 +50,7 @@ public static class Program
             var configuration = ReadConfiguration();
             var exitCode = await configuration.Match(
                 success => RunAsync(args, success.Value, screen),
-                failure => UnreadableAsync(failure.Error, screen));
+                failure => ShowUnreadableAsync(failure.Error, screen));
             return exitCode;
         }
         finally
@@ -104,7 +104,7 @@ public static class Program
             .Where(pair => pair.Value is not null)
             .ToDictionary(pair => pair.Key, pair => pair.Value!, StringComparer.OrdinalIgnoreCase);
 
-    private static Task<int> UnreadableAsync(string reason, ConsoleScreen screen)
+    private static Task<int> ShowUnreadableAsync(string reason, ConsoleScreen screen)
     {
         IReadOnlyList<string> reasons = [$"Configuration error: {reason}"];
         var ending = TestOutput.Rejected(reasons);

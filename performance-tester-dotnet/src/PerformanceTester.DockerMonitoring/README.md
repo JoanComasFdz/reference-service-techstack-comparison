@@ -17,7 +17,7 @@ var postgres = PostgresContainerName.Parse("performancetest-postgres").OrThrow()
 services.AddDockerMonitoring(rabbitMq, postgres);
 
 var monitor = provider.GetRequiredService<DockerMonitor>();
-await monitor.WarmupAsync(ct);               // optional: the first Docker API call is slow (2–3 s)
+await monitor.WarmUpAsync(ct);               // optional: the first Docker API call is slow (2–3 s)
 var started = await monitor.StartAsync(progress => { /* DockerMonitorProgress */ }, ct);
 // Result<Recording<IReadOnlyList<DockerMetrics>>, string>: the running recording once every container has its
 // first sample; a failure naming each container that stopped without one
