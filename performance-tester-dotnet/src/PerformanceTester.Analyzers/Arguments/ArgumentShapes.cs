@@ -110,7 +110,7 @@ internal static class ArgumentShapes
             return ArgumentShape.CallUnderOperator;
         }
 
-        var operands = Operators.Operands(expression);
+        var operands = Operators.ListOperands(expression);
         var shapes = operands.Select(operand => ClassifyExpression(operand)).ToList();
         if (shapes.Contains(ArgumentShape.Chain))
         {
@@ -124,12 +124,12 @@ internal static class ArgumentShapes
 
     private static ArgumentShape ClassifyCall(InvocationExpressionSyntax invocation)
     {
-        if (Spines.IsNameOf(invocation) || Durations.IsLiteral(invocation) || ShortLambdas.CallsSimpleMember(invocation))
+        if (Spines.IsNameOf(invocation) || Durations.IsLiteral(invocation) || ShortLambdas.IsSimpleMemberCall(invocation))
         {
             return ArgumentShape.Allowed;
         }
 
-        return CallsToShape(invocation);
+        return ClassifyCalls(invocation);
     }
 
     /// <summary>
@@ -148,10 +148,10 @@ internal static class ArgumentShapes
                 : ArgumentShape.Allowed;
         }
 
-        return CallsToShape(read);
+        return ClassifyCalls(read);
     }
 
-    private static ArgumentShape CallsToShape(ExpressionSyntax expression)
+    private static ArgumentShape ClassifyCalls(ExpressionSyntax expression)
     {
         var calls = Spines.CountCalls(expression);
         return calls >= 2 ? ArgumentShape.Chain : ArgumentShape.CallResult;

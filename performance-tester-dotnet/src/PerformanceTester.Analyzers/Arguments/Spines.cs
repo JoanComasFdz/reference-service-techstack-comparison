@@ -17,7 +17,7 @@ internal static class Spines
         while (current is not null)
         {
             spine.Add(current);
-            current = Receiver(current);
+            current = FindReceiver(current);
         }
 
         return spine;
@@ -46,7 +46,7 @@ internal static class Spines
     /// The rightmost identifier of a name or of a member access made of names: <c>Builders.SystemInfoBuilder</c> is
     /// "SystemInfoBuilder", <c>List&lt;int&gt;</c> is "List". Empty for anything else.
     /// </summary>
-    public static string RightmostName(ExpressionSyntax expression) =>
+    public static string FindRightmostName(ExpressionSyntax expression) =>
         expression switch
         {
             SimpleNameSyntax name => name.Identifier.ValueText,
@@ -56,7 +56,7 @@ internal static class Spines
             _ => string.Empty,
         };
 
-    private static ExpressionSyntax? Receiver(ExpressionSyntax expression) =>
+    private static ExpressionSyntax? FindReceiver(ExpressionSyntax expression) =>
         expression switch
         {
             InvocationExpressionSyntax invocation => invocation.Expression,

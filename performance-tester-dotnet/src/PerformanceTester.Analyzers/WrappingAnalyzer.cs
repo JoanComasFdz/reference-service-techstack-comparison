@@ -78,7 +78,7 @@ public sealed class WrappingAnalyzer : DiagnosticAnalyzer
 
     private static void Check(SyntaxNodeAnalysisContext context, SyntaxToken arrow, ExpressionSyntax body)
     {
-        if (StartLine(arrow) == StartLine(body.GetFirstToken()) || OnlyForwards(body))
+        if (StartLine(arrow) == StartLine(body.GetFirstToken()) || IsOnlyForwarding(body))
         {
             return;
         }
@@ -90,14 +90,14 @@ public sealed class WrappingAnalyzer : DiagnosticAnalyzer
 
     // A member or lambda that only forwards to another call, a constructor, a collection or a query (awaited or not)
     // may break after '=>': each reads top to bottom on its own.
-    private static bool OnlyForwards(ExpressionSyntax body) =>
+    private static bool IsOnlyForwarding(ExpressionSyntax body) =>
         body switch
         {
             InvocationExpressionSyntax
                 or BaseObjectCreationExpressionSyntax
                 or CollectionExpressionSyntax
                 or QueryExpressionSyntax => true,
-            AwaitExpressionSyntax awaited => OnlyForwards(awaited.Expression),
+            AwaitExpressionSyntax awaited => IsOnlyForwarding(awaited.Expression),
             _ => false,
         };
 

@@ -14,7 +14,7 @@ namespace PerformanceTester.Analyzers.Arguments;
 /// </summary>
 internal static class ShortLambdas
 {
-    public static bool CallsSimpleMember(InvocationExpressionSyntax invocation)
+    public static bool IsSimpleMemberCall(InvocationExpressionSyntax invocation)
     {
         var lambda = invocation.Ancestors().OfType<AnonymousFunctionExpressionSyntax>().FirstOrDefault();
         if (lambda is null || invocation.Expression is not MemberAccessExpressionSyntax memberAccess)
@@ -22,7 +22,7 @@ internal static class ShortLambdas
             return false;
         }
 
-        var parameters = ParametersOf(lambda);
+        var parameters = ListParameters(lambda);
         var receiver = Spines.Of(memberAccess.Expression);
         var root = receiver[receiver.Count - 1];
         return root is IdentifierNameSyntax identifier
@@ -31,7 +31,7 @@ internal static class ShortLambdas
             && invocation.ArgumentList.Arguments.All(argument => IsSimple(argument.Expression));
     }
 
-    private static IReadOnlyCollection<string> ParametersOf(AnonymousFunctionExpressionSyntax lambda) =>
+    private static IReadOnlyCollection<string> ListParameters(AnonymousFunctionExpressionSyntax lambda) =>
         lambda switch
         {
             SimpleLambdaExpressionSyntax simple => [simple.Parameter.Identifier.ValueText],

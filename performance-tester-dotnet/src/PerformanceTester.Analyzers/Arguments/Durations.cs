@@ -18,7 +18,7 @@ internal static class Durations
             return false;
         }
 
-        var type = Spines.RightmostName(memberAccess.Expression);
+        var type = Spines.FindRightmostName(memberAccess.Expression);
         var method = memberAccess.Name.Identifier.ValueText;
         return type == "TimeSpan"
             && method.StartsWith("From", System.StringComparison.Ordinal)
