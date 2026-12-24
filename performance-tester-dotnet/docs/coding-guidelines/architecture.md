@@ -14,7 +14,7 @@ How performance-tester-dotnet is cut into projects, folders and files. It adds t
 ## Inside a slice
 
 - **A slice's boundary is its public concrete classes, one per job, or its public static methods.** A class holds state or many dependencies, is registered by its `AddXxx()` method and injected by consumers; a job that holds neither is a static method that takes its dependencies as parameters. Both are the slice's shell: they gather, call pure code and act. A pure function may be public as a static method too.
-- **Orchestration's `Orchestrator` is a class** although only the `test` command calls it: it runs the whole test with 14 dependencies, so the baseline's "each call is one gather or act step" doesn't fit it. Its steps follow the rules inside it.
+- **Orchestration's `Orchestrator` is a use case:** the whole application behind the CLI's thin `test` command, which turns what the user typed into values and the result into an exit code (the baseline's "the whole application behind its entry point"). It is a class because it has 14 dependencies.
 - **Every type is shell, pure code or data.** Shell: the framework's entry points and the public slice classes, ordinary classes with constructor injection and private state. Pure code: `static` classes named after what they hold (`CpuUsage`, `ServiceName`), no suffix. Data: records, value objects and unions.
 - **An interface exists only when there are several implementations** (`IMachineDetector`: Linux and Windows). Never to mock: tests run against real dependencies. No interface and no named delegate at the slice boundary.
 - **Work that runs between two calls returns a `Recording<T>`,** a live object the caller stops, never registered in DI.
