@@ -285,7 +285,7 @@
 <!-- ============================================================ -->
 <h2>2. Lifecycle</h2>
 <ol>
-  <li><strong>Connect.</strong> <code>ConnectAsync</code> connects, declares the exchange and the queue, binds them, and starts consuming, <em>before</em> it returns. So the queue is bound before anyone publishes, and no event is dropped for want of a queue. If RabbitMQ can't be reached, it returns a failure.</li>
+  <li><strong>Connect.</strong> <code>ConnectAsync</code> connects, declares the exchange and the queue, binds them, and starts consuming, <em>before</em> it returns. So the queue is bound before anyone publishes, and no event is dropped for want of a queue. If RabbitMQ can't be reached, or closes the connection while it sets up (<code>BrokerErrors.IsClosed</code>: the broker closed it, or the network broke, including a <code>SocketException</code>), it returns a failure.</li>
   <li><strong>Consuming.</strong> Every event is counted and acknowledged. The service may publish before anyone tracks: those events count towards nothing.</li>
   <li><strong>Tracking.</strong> Orchestration calls <code>TrackEventsAsync</code> twice: for the warmup, then for the measured test. Each call counts and samples only the events that arrive while it runs, and returns its samples when it reaches the target. The consumer keeps none, so the warmup's samples can't leak into the measured test.</li>
   <li><strong>Disconnect.</strong> <code>DisconnectAsync</code> closes the channel and the connection. The consumer can connect again.</li>

@@ -14,7 +14,7 @@ internal static class BrokerErrors
     /// the connection or channel was closed by the broker or the network.
     /// </summary>
     /// <remarks>
-    /// EventConsuming's <c>EventConsumer.IsClosed</c> lists the same RabbitMQ.Client exceptions for the consumer. The
+    /// EventConsuming's <c>BrokerErrors.IsClosed</c> lists the same RabbitMQ.Client exceptions for the consumer. The
     /// slices can't share the list (the kernel references no package, and slices don't reference each other): change
     /// both together.
     /// </remarks>
