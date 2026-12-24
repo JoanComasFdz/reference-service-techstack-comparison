@@ -99,7 +99,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act
-        var outputFolder = System.FileSystem.OutputFolder(testDir);
+        var outputFolder = System.FileSystem.ToOutputFolder(testDir);
         var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
         var chart = await Asserting.That(drawing).DrawsAChart();
 
@@ -191,7 +191,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act
-        var outputFolder = System.FileSystem.OutputFolder(testDir);
+        var outputFolder = System.FileSystem.ToOutputFolder(testDir);
         var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
         var chart = await Asserting.That(drawing).DrawsAChart();
 
@@ -281,7 +281,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act
-        var outputFolder = System.FileSystem.OutputFolder(testDir);
+        var outputFolder = System.FileSystem.ToOutputFolder(testDir);
         var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
         await Asserting.That(drawing).DrawsAChart();
 
@@ -379,7 +379,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
         var expectedTitle = "Performance Metrics - dotnet9aotreferenceservice - January 13, 2025 at 14:25:30";
 
         // Act
-        var outputFolder = System.FileSystem.OutputFolder(testDir);
+        var outputFolder = System.FileSystem.ToOutputFolder(testDir);
         var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
         await Asserting.That(drawing).DrawsAChart();
 
@@ -470,7 +470,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act
-        var outputFolder = System.FileSystem.OutputFolder(testDir);
+        var outputFolder = System.FileSystem.ToOutputFolder(testDir);
         var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
         var chart = await Asserting.That(drawing).DrawsAChart();
 
@@ -560,7 +560,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act
-        var outputFolder = System.FileSystem.OutputFolder(testDir);
+        var outputFolder = System.FileSystem.ToOutputFolder(testDir);
         var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, chartReport);
         var chart = await Asserting.That(drawing).DrawsAChart();
 
@@ -629,7 +629,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
             .Build();
 
         // Act: a report without a sample
-        var outputFolder = System.FileSystem.OutputFolder(testDir);
+        var outputFolder = System.FileSystem.ToOutputFolder(testDir);
         var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, testReport);
         var chart = await Asserting.That(drawing).DrawsAChart();
 

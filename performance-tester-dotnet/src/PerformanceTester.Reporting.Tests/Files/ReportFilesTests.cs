@@ -33,7 +33,7 @@ public sealed class ReportFilesTests
             "process_resource_samples", "system_resource_samples", "rabbit_mq_resource_samples",
             "rabbit_mq_container_info", "postgres_resource_samples", "postgres_container_info",
         ];
-        var report = Reports.Rounded();
+        var report = Reports.BuildRounded();
 
         var file = ReportFiles.Write(report);
         var names = Parse(file).EnumerateObject().Select(property => property.Name).Order();
@@ -120,7 +120,7 @@ public sealed class ReportFilesTests
     public void Read_ShouldReadBackWhatWriteWrote()
     {
         // Already rounded as the files keep it, so every field must come back as it was.
-        var report = Reports.Rounded();
+        var report = Reports.BuildRounded();
         var file = ReportFiles.Write(report);
 
         var read = Read(file);
@@ -135,7 +135,7 @@ public sealed class ReportFilesTests
         var file = ReportFiles.Write(report);
         // Rounded half to even: a memory percent of 50.625 becomes 50.62. The report has no warmup,
         // write API test or containers.
-        var rounded = Reports.Rounded();
+        var rounded = Reports.BuildRounded();
         var phases = rounded.PhaseTimestamps with { Phase4Start = null, Phase4End = null };
         var results = rounded.Results with { Phase0Warmup = null, Phase4WriteApi = null };
         var expected = rounded with
@@ -263,7 +263,7 @@ public sealed class ReportFilesTests
     [Fact]
     public void Read_WhenTheApiTestWasAborted_ShouldReadBackTheAbortAndItsReason()
     {
-        var rounded = Reports.Rounded();
+        var rounded = Reports.BuildRounded();
         var api = rounded.Results.Phase3Api with { WasAborted = true, AbortReason = "Aborting: 5 consecutive failures detected" };
         var results = rounded.Results with { Phase3Api = api };
         var report = rounded with { Results = results };
@@ -277,7 +277,7 @@ public sealed class ReportFilesTests
     [Fact]
     public void Read_WhenTheWriteApiTestWasAborted_ShouldReadBackTheAbortAndItsReason()
     {
-        var rounded = Reports.Rounded();
+        var rounded = Reports.BuildRounded();
         var writeApi = rounded.Results.Phase3Api with { WasAborted = true, AbortReason = "the service is down", TotalRequests = 600 };
         var results = rounded.Results with { Phase4WriteApi = writeApi };
         var report = rounded with { Results = results };

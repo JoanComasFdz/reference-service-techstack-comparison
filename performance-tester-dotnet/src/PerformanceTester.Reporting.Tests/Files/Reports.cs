@@ -158,7 +158,7 @@ internal static class Reports
     /// <see cref="WithSamples"/> as its files keep it, every value already rounded, plus the warmup, the write API test
     /// and both containers: a report that reads back equal to itself.
     /// </summary>
-    public static TestReport Rounded()
+    public static TestReport BuildRounded()
     {
         var report = WithSamples();
         var first = TestDate.AddSeconds(6);

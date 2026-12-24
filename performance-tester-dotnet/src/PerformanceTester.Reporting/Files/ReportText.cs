@@ -15,7 +15,7 @@ internal static class ReportText
     public static TestReport Clean(TestReport report)
     {
         var process = report.MonitoredProcess with { Name = ControlCharacters.Clean(report.MonitoredProcess.Name) };
-        var system = Machine(report.System);
+        var system = CleanMachine(report.System);
         var configuration = CleanConfiguration(report.Configuration);
         var rabbitMq = CleanContainer(report.RabbitMqContainerInfo);
         var postgres = CleanContainer(report.PostgresContainerInfo);
@@ -29,7 +29,7 @@ internal static class ReportText
         };
     }
 
-    private static SystemInfo Machine(SystemInfo system)
+    private static SystemInfo CleanMachine(SystemInfo system)
     {
         var cpu = system.Cpu with { Model = ControlCharacters.Clean(system.Cpu.Model) };
         var ram = system.Ram with

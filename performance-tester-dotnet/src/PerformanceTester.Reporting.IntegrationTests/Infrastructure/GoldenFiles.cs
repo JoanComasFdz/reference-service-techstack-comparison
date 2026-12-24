@@ -61,7 +61,7 @@ internal static partial class GoldenFiles
 
     private static void Write(string name, IReadOnlyDictionary<string, string> files)
     {
-        var projectDirectory = ProjectDirectory();
+        var projectDirectory = FindProjectDirectory();
         var goldenDirectory = Path.Combine(projectDirectory, FolderName, name);
         if (Directory.Exists(goldenDirectory))
         {
@@ -77,7 +77,7 @@ internal static partial class GoldenFiles
     }
 
     // The source project, above bin/{configuration}/{framework}/.
-    private static string ProjectDirectory()
+    private static string FindProjectDirectory()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists($"{directory.FullName}/{ProjectFile}"))

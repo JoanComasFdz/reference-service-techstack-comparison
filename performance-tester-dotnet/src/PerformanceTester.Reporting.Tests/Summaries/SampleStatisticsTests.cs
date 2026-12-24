@@ -6,7 +6,7 @@ public sealed class SampleStatisticsTests
 {
     private static readonly DateTime Start = new(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc);
 
-    private static ThroughputMetricSample Sample(double seconds, double rate, int count) => new()
+    private static ThroughputMetricSample BuildSample(double seconds, double rate, int count) => new()
     {
         Timestamp = Start.AddSeconds(seconds),
         ElapsedSeconds = seconds,
@@ -28,7 +28,7 @@ public sealed class SampleStatisticsTests
     public void CalculateThroughputSummary_ShouldDescribeTheRatesButLeaveZerosOutOfTheMinimum()
     {
         // Four 1-second windows: 0, 10, 20 and 30 per second, 60 in 4 seconds.
-        ThroughputMetricSample[] samples = [Sample(1, 0, 0), Sample(2, 10, 10), Sample(3, 20, 30), Sample(4, 30, 60)];
+        ThroughputMetricSample[] samples = [BuildSample(1, 0, 0), BuildSample(2, 10, 10), BuildSample(3, 20, 30), BuildSample(4, 30, 60)];
 
         var summary = SampleStatistics.CalculateThroughputSummary(samples, 15);
         Assert.Equal(10, summary.MinRate);
@@ -41,7 +41,7 @@ public sealed class SampleStatisticsTests
     public void CalculateThroughputSummary_ShouldTakeTheMeasuredAverageNotOneFromTheSamples()
     {
         // The samples alone would give 510 events/s after the first window; the test measured 454.545.
-        ThroughputMetricSample[] samples = [Sample(1, 0.14, 201), Sample(2, 500, 701), Sample(3, 520, 1221)];
+        ThroughputMetricSample[] samples = [BuildSample(1, 0.14, 201), BuildSample(2, 500, 701), BuildSample(3, 520, 1221)];
 
         var summary = SampleStatistics.CalculateThroughputSummary(samples, 454.545);
         Assert.Equal(454.55, summary.AvgRate);

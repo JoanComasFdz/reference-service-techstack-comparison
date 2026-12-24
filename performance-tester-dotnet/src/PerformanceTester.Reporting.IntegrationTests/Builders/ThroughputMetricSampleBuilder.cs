@@ -30,7 +30,7 @@ internal static class ThroughputMetricSampleBuilder
 
         var rawAverage = rawValues.Average();
         var adjustment = targetAverage - rawAverage;
-        var counts = rawValues.Select(value => Count((value + adjustment) * WindowSeconds)).ToList();
+        var counts = rawValues.Select(value => RoundCount((value + adjustment) * WindowSeconds)).ToList();
         // The windows hold the target's count in total, so their rates average exactly to it.
         var perWindow = (int)Math.Round(targetAverage * WindowSeconds);
         counts[0] = perWindow;
@@ -55,7 +55,7 @@ internal static class ThroughputMetricSampleBuilder
         return samples;
     }
 
-    private static int Count(double events)
+    private static int RoundCount(double events)
     {
         var nonNegative = Math.Max(0, events);
         return (int)Math.Round(nonNegative);

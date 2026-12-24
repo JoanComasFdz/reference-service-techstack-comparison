@@ -56,14 +56,14 @@ public sealed class FileSystem
     /// <summary>
     /// A folder the test has created, to read reports from and write their comparison to.
     /// </summary>
-    public ResultsSourceFolder SourceFolder(string directory) =>
+    public ResultsSourceFolder ToSourceFolder(string directory) =>
         // The test created the folder, so it exists.
         ResultsSourceFolder.Parse(directory).OrThrow();
 
     /// <summary>
     /// A folder the test has created, to write reports and charts to.
     /// </summary>
-    public ResultsOutputFolder OutputFolder(string directory) =>
+    public ResultsOutputFolder ToOutputFolder(string directory) =>
         // The test created the folder, so its path isn't empty.
         ResultsOutputFolder.Parse(directory).OrThrow();
 
@@ -71,7 +71,7 @@ public sealed class FileSystem
     /// Best-effort cleanup of a temporary file. Does not throw exceptions.
     /// </summary>
     /// <param name="path">Path to the file to delete</param>
-    public void CleanupTempFile(string path)
+    public void DeleteTempFile(string path)
     {
         try
         {
@@ -90,7 +90,7 @@ public sealed class FileSystem
     /// Best-effort cleanup of a temporary directory. Does not throw exceptions.
     /// </summary>
     /// <param name="directory">Path to the directory to delete</param>
-    public void CleanupTempDirectory(string directory)
+    public void DeleteTempDirectory(string directory)
     {
         try
         {

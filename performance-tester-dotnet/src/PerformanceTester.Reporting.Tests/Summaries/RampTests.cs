@@ -9,7 +9,7 @@ public sealed class RampTests
     {
         IReadOnlyList<double> rates = [100, 200, 300];
 
-        var ramp = Ramp.Percent(rates);
+        var ramp = Ramp.CalculatePercent(rates);
         Assert.True(double.IsNaN(ramp));
     }
 
@@ -18,7 +18,7 @@ public sealed class RampTests
     {
         IReadOnlyList<double> rates = [200, 300, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400];
 
-        var ramp = Ramp.Percent(rates);
+        var ramp = Ramp.CalculatePercent(rates);
         Assert.Equal(37.5, ramp);
     }
 
@@ -27,7 +27,7 @@ public sealed class RampTests
     {
         IReadOnlyList<double> rates = [0, 0, 300, 400, 400, 400, 400, 400, 400, 400, 400, 400];
 
-        var ramp = Ramp.Percent(rates);
+        var ramp = Ramp.CalculatePercent(rates);
         Assert.Equal(25, ramp);
     }
 
@@ -36,7 +36,7 @@ public sealed class RampTests
     {
         IReadOnlyList<double> rates = [500, 400, 400, 400, 400, 400, 400, 400, 400, 400];
 
-        var ramp = Ramp.Percent(rates);
+        var ramp = Ramp.CalculatePercent(rates);
         Assert.Equal(-25, ramp);
     }
 }

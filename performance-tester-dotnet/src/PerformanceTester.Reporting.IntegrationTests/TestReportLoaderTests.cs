@@ -17,16 +17,16 @@ public sealed class TestReportLoaderTests : IntegrationTest
     {
         // Arrange - a report already rounded as the files keep it, so nothing is lost on the way
         var outputDirectory = System.FileSystem.CreateTempDirectory("loader-test");
-        var original = GoldenReports.OneRun();
+        var original = GoldenReports.BuildOneRun();
 
         try
         {
-            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            var outputFolder = System.FileSystem.ToOutputFolder(outputDirectory);
             var writingOriginal = ReportGenerator.GenerateReportAsync(outputFolder, original);
             await Asserting.That(writingOriginal).WritesTheReportFilesTo(outputDirectory);
 
             // Act
-            var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
+            var sourceFolder = System.FileSystem.ToSourceFolder(outputDirectory);
             var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             var report = await Asserting.That(loading).LoadsOneReport();
@@ -36,7 +36,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -49,7 +49,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         try
         {
             // Act
-            var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
+            var sourceFolder = System.FileSystem.ToSourceFolder(outputDirectory);
             var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             // Assert
@@ -57,7 +57,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -81,14 +81,14 @@ public sealed class TestReportLoaderTests : IntegrationTest
 
         try
         {
-            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            var outputFolder = System.FileSystem.ToOutputFolder(outputDirectory);
             var writingReport1 = ReportGenerator.GenerateReportAsync(outputFolder, report1);
             await Asserting.That(writingReport1).WritesTheReportFilesTo(outputDirectory);
             var writingReport2 = ReportGenerator.GenerateReportAsync(outputFolder, report2);
             await Asserting.That(writingReport2).WritesTheReportFilesTo(outputDirectory);
 
             // Act
-            var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
+            var sourceFolder = System.FileSystem.ToSourceFolder(outputDirectory);
             var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             // Assert
@@ -96,7 +96,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -116,12 +116,12 @@ public sealed class TestReportLoaderTests : IntegrationTest
 
         try
         {
-            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            var outputFolder = System.FileSystem.ToOutputFolder(outputDirectory);
             var writingOriginal = ReportGenerator.GenerateReportAsync(outputFolder, original);
             await Asserting.That(writingOriginal).WritesTheReportFilesTo(outputDirectory);
 
             // Act
-            var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
+            var sourceFolder = System.FileSystem.ToSourceFolder(outputDirectory);
             var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             var report = await Asserting.That(loading).LoadsOneReport();
@@ -131,23 +131,23 @@ public sealed class TestReportLoaderTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
     /// <summary>
     /// A report written before it was one file (as the runs in <c>results/</c>) still loads whole: the checked-in
-    /// legacy files are what the tester wrote for <see cref="GoldenReports.LegacyOneRun"/>.
+    /// legacy files are what the tester wrote for <see cref="GoldenReports.BuildLegacyOneRun"/>.
     /// </summary>
     [Fact]
     public async Task LoadFromFolderAsync_WhenTheReportIsLegacy_ShouldReadItWhole()
     {
         var directory = System.FileSystem.CreateLegacyReportDirectory("one-run");
-        var original = GoldenReports.LegacyOneRun();
+        var original = GoldenReports.BuildLegacyOneRun();
 
         try
         {
-            var sourceFolder = System.FileSystem.SourceFolder(directory);
+            var sourceFolder = System.FileSystem.ToSourceFolder(directory);
             var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             var report = await Asserting.That(loading).LoadsOneReport();
@@ -155,7 +155,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(directory);
+            System.FileSystem.DeleteTempDirectory(directory);
         }
     }
 
@@ -170,11 +170,11 @@ public sealed class TestReportLoaderTests : IntegrationTest
         var parent = System.FileSystem.CreateTempDirectory("loader-dot-json");
         var renamed = Path.Combine(parent, "runs.json");
         Directory.Move(directory, renamed);
-        var original = GoldenReports.LegacyOneRun();
+        var original = GoldenReports.BuildLegacyOneRun();
 
         try
         {
-            var sourceFolder = System.FileSystem.SourceFolder(renamed);
+            var sourceFolder = System.FileSystem.ToSourceFolder(renamed);
             var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             var report = await Asserting.That(loading).LoadsOneReport();
@@ -182,7 +182,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(parent);
+            System.FileSystem.DeleteTempDirectory(parent);
         }
     }
 
@@ -195,14 +195,14 @@ public sealed class TestReportLoaderTests : IntegrationTest
 
         try
         {
-            var sourceFolder = System.FileSystem.SourceFolder(directory);
+            var sourceFolder = System.FileSystem.ToSourceFolder(directory);
             var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             await Asserting.That(loading).FailsToLoad("test-report-20261217_090507-goreferenceservice.system-metrics.json is missing");
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(directory);
+            System.FileSystem.DeleteTempDirectory(directory);
         }
     }
 
@@ -220,7 +220,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
             File.Delete(path);
         }
 
-        var original = GoldenReports.LegacyOneRun();
+        var original = GoldenReports.BuildLegacyOneRun();
         var expected = original with
         {
             WriteApiThroughputSamples = [],
@@ -232,7 +232,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
 
         try
         {
-            var sourceFolder = System.FileSystem.SourceFolder(directory);
+            var sourceFolder = System.FileSystem.ToSourceFolder(directory);
             var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
 
             var report = await Asserting.That(loading).LoadsOneReport();
@@ -240,7 +240,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(directory);
+            System.FileSystem.DeleteTempDirectory(directory);
         }
     }
 }

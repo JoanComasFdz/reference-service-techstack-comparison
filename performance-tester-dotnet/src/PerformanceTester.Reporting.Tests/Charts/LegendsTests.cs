@@ -31,7 +31,7 @@ public sealed class LegendsTests
         var summary = new ResourceSummary { Avg = 25.3, Min = 18.2, Max = 42.1, Mode = 24, Unit = "%" };
         const string expected = "CPU %\nAvg: 25.3 %\nMin: 18.2 %\nMax: 42.1 %\nMode: 24 %\n";
 
-        var legend = Legends.Resource("CPU %", summary);
+        var legend = Legends.DescribeResource("CPU %", summary);
         Assert.Equal(expected, legend);
     }
 }
