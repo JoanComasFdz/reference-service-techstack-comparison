@@ -1,10 +1,10 @@
-using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.EventPublishing.CloudEvents;
 using PerformanceTester.EventPublishing.Metrics;
 using PerformanceTester.EventPublishing.RabbitMq;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Messaging;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Infrastructure.ValueObjects;
 using RabbitMQ.Client;
 
@@ -75,18 +75,20 @@ public sealed class EventPublisher
     {
         var channel = RequireChannel();
         _logger.LogInformation("=== Publishing {Count} events ===", count);
-        var stopwatch = Stopwatch.StartNew();
+        var start = RunClock.UtcNow;
         try
         {
             await PublishAllAsync(channel, count, cancellationToken);
         }
         catch (Exception ex) when (BrokerErrors.IsExpected(ex))
         {
-            _logger.LogError(ex, "Failed to publish events after {Duration:F2}s", stopwatch.Elapsed.TotalSeconds);
+            var failedAfter = RunClock.UtcNow - start;
+            _logger.LogError(ex, "Failed to publish events after {Duration:F2}s", failedAfter.TotalSeconds);
             return new Result<PublishMetrics, string>.Failure($"Failed to publish events: {ex.Message}");
         }
 
-        var metrics = Throughput.Measure(count, stopwatch.Elapsed);
+        var duration = RunClock.UtcNow - start;
+        var metrics = Throughput.Measure(count, duration);
         _logger.LogInformation(
             "Published {Count} events in {Duration:F2}s ({Throughput:F2} events/sec)",
             metrics.EventCount,

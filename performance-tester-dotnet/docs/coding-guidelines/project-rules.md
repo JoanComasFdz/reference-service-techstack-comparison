@@ -62,7 +62,7 @@ Code reads top to bottom, so an argument that computes something gets its own li
 
 ## Culture and time
 
-- **Measurements read one clock, `RunClock.UtcNow`.** Only labels read the system clock (the CloudEvent's `time`, when a comparison was generated). (checked)
+- **Measurements read one clock, `RunClock.UtcNow`;** a duration is the difference of two readings, never a `Stopwatch`. Only labels read the system clock (the CloudEvent's `time`, when a comparison was generated). (checked)
 - **Report file names and `test_date` are UTC;** log lines use local time.
 - **Text for people and files uses `CultureInfo.InvariantCulture`.**
 - **Text from outside is cleaned once, where it enters,** with `ControlCharacters.Clean`.
