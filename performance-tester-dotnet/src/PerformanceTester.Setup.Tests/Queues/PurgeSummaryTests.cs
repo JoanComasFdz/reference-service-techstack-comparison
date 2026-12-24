@@ -17,27 +17,30 @@ public sealed class PurgeSummaryTests
         return new QueuePurge(queue, some);
     }
 
-    [Fact]
-    public void Of_WhenEveryQueueWasPurged_ShouldSucceed()
+    public sealed class Summarize
     {
-        QueuePurge[] purges = [BuildPurged("go"), BuildPurged("rust")];
-        var summary = PurgeSummary.Summarize(purges);
-        Assert.IsType<Result<Unit, string>.Success>(summary);
-    }
+        [Fact]
+        public void EveryQueuePurged_Succeeds()
+        {
+            QueuePurge[] purges = [BuildPurged("go"), BuildPurged("rust")];
+            var summary = PurgeSummary.Summarize(purges);
+            Assert.IsType<Result<Unit, string>.Success>(summary);
+        }
 
-    [Fact]
-    public void Of_WhenThereWereNoQueues_ShouldSucceed()
-    {
-        var summary = PurgeSummary.Summarize([]);
-        Assert.IsType<Result<Unit, string>.Success>(summary);
-    }
+        [Fact]
+        public void NoQueues_Succeeds()
+        {
+            var summary = PurgeSummary.Summarize([]);
+            Assert.IsType<Result<Unit, string>.Success>(summary);
+        }
 
-    [Fact]
-    public void Of_WhenSomeQueuesFailed_ShouldNameEachWithItsReason()
-    {
-        QueuePurge[] purges = [BuildPurged("go"), BuildNotPurged("rust", "404 Not Found"), BuildNotPurged("bun", "timed out")];
-        var summary = PurgeSummary.Summarize(purges);
-        var failure = Assert.IsType<Result<Unit, string>.Failure>(summary);
-        Assert.Equal("Failed to purge 2 of 3 queues: rust (404 Not Found), bun (timed out)", failure.Error);
+        [Fact]
+        public void SomeQueuesFailed_NamesEachWithItsReason()
+        {
+            QueuePurge[] purges = [BuildPurged("go"), BuildNotPurged("rust", "404 Not Found"), BuildNotPurged("bun", "timed out")];
+            var summary = PurgeSummary.Summarize(purges);
+            var failure = Assert.IsType<Result<Unit, string>.Failure>(summary);
+            Assert.Equal("Failed to purge 2 of 3 queues: rust (404 Not Found), bun (timed out)", failure.Error);
+        }
     }
 }

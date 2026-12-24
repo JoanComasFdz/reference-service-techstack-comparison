@@ -9,50 +9,62 @@ public sealed class PostgresConnectionStringTests
 {
     private const string Server = "Host=localhost;Port=5432;Username=admin;Password=secret";
 
-    [Theory]
-    [InlineData("", "PostgreSQL connection string cannot be empty")]
-    [InlineData("   ", "PostgreSQL connection string cannot be empty")]
-    [InlineData("Host=localhost;NoSuchKeyword=1", "PostgreSQL connection string is not in a format Npgsql accepts")]
-    [InlineData("just some text", "PostgreSQL connection string is not in a format Npgsql accepts")]
-    public void Parse_WhenInvalid_ShouldFailWithoutQuotingTheValue(string value, string expectedError)
+    public sealed class Parse
     {
-        var parsed = PostgresConnectionString.Parse(value);
-        var failure = Assert.IsType<Result<PostgresConnectionString, string>.Failure>(parsed);
-        Assert.Equal(expectedError, failure.Error);
+        [Theory]
+        [InlineData("", "PostgreSQL connection string cannot be empty")]
+        [InlineData("   ", "PostgreSQL connection string cannot be empty")]
+        [InlineData("Host=localhost;NoSuchKeyword=1", "PostgreSQL connection string is not in a format Npgsql accepts")]
+        [InlineData("just some text", "PostgreSQL connection string is not in a format Npgsql accepts")]
+        public void InvalidText_FailsWithoutQuotingIt(string value, string expectedError)
+        {
+            var parsed = PostgresConnectionString.Parse(value);
+            var failure = Assert.IsType<Result<PostgresConnectionString, string>.Failure>(parsed);
+            Assert.Equal(expectedError, failure.Error);
+        }
     }
 
-    [Fact]
-    public void TargetDatabase_ShouldKeepTheServerAndSwitchTheDatabase()
+    public sealed class TargetDatabase
     {
-        var connectionString = PostgresConnectionString.Parse(Server).OrThrow();
-        var databaseName = DatabaseName.Parse("go_db").OrThrow();
-        var forDatabase = connectionString.TargetDatabase(databaseName);
-        Assert.Equal("Host=localhost;Port=5432;Username=admin;Password=secret;Database=go_db", forDatabase);
+        [Fact]
+        public void KeepsTheServerAndSwitchesTheDatabase()
+        {
+            var connectionString = PostgresConnectionString.Parse(Server).OrThrow();
+            var databaseName = DatabaseName.Parse("go_db").OrThrow();
+            var forDatabase = connectionString.TargetDatabase(databaseName);
+            Assert.Equal("Host=localhost;Port=5432;Username=admin;Password=secret;Database=go_db", forDatabase);
+        }
     }
 
-    [Fact]
-    public void ToString_ShouldMaskThePassword()
+    public new sealed class ToString
     {
-        var connectionString = PostgresConnectionString.Parse(Server).OrThrow();
-        var shown = $"{connectionString}";
-        Assert.Equal("Host=localhost;Port=5432;Username=admin;Password=***", shown);
+        [Fact]
+        public void MasksThePassword()
+        {
+            var connectionString = PostgresConnectionString.Parse(Server).OrThrow();
+            var shown = $"{connectionString}";
+            Assert.Equal("Host=localhost;Port=5432;Username=admin;Password=***", shown);
+        }
     }
 
-    [Fact]
-    public void From_ShouldKeepSeparatorsInsideTheValues()
+    public sealed class From
     {
-        const string password = "p;ss=word;Host=evil";
-        var host = HostName.Parse("db").OrThrow();
-        var port = Port.Parse(6543).OrThrow();
-        var database = DatabaseName.Parse("metrics").OrThrow();
-        var user = Username.Parse("admin").OrThrow();
-        var secret = Password.Parse(password).OrThrow();
+        [Fact]
+        public void SeparatorsInsideTheValues_AreKept()
+        {
+            const string password = "p;ss=word;Host=evil";
+            var host = HostName.Parse("db").OrThrow();
+            var port = Port.Parse(6543).OrThrow();
+            var database = DatabaseName.Parse("metrics").OrThrow();
+            var user = Username.Parse("admin").OrThrow();
+            var secret = Password.Parse(password).OrThrow();
 
-        var connectionString = PostgresConnectionString.From(host, port, database, user, secret);
-        var parsed = new NpgsqlConnectionStringBuilder(connectionString.Value);
-        Assert.Equal(password, parsed.Password);
-        Assert.Equal("db", parsed.Host);
-        Assert.Equal(6543, parsed.Port);
-        Assert.Equal("metrics", parsed.Database);
+            var connectionString = PostgresConnectionString.From(host, port, database, user, secret);
+            var parsed = new NpgsqlConnectionStringBuilder(connectionString.Value);
+            Assert.Equal(password, parsed.Password);
+            Assert.Equal("db", parsed.Host);
+            Assert.Equal(6543, parsed.Port);
+            Assert.Equal("metrics", parsed.Database);
+        }
     }
 }
