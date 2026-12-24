@@ -469,6 +469,20 @@ public static class TestReportAssertions
         return assertingThat;
     }
 
+    /// <summary>
+    /// Asserts that the summary measured the service's CPU time per event, between <paramref name="minimumMs"/> and
+    /// <paramref name="maximumMs"/>.
+    /// </summary>
+    public static AssertingThat<TestReport> SpentCpuPerEventBetween(
+        this AssertingThat<TestReport> assertingThat,
+        double minimumMs,
+        double maximumMs)
+    {
+        var msPerEvent = Assert.NotNull(assertingThat.InstanceToAssert.Summary?.Cpu.MsPerEvent);
+        Assert.InRange(msPerEvent, minimumMs, maximumMs);
+        return assertingThat;
+    }
+
     private static void AssertChronological(
         string name,
         IReadOnlyList<ThroughputMetricSample> samples)

@@ -176,10 +176,10 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
         await cancellation.CancelAsync();
 
         // Act
-        var exception = await Record.ExceptionAsync(() => System.ProcessMonitoring.StartAsync(currentProcessId, progress.Report, cancellation.Token));
+        var start = System.ProcessMonitoring.StartAsync(currentProcessId, progress.Report, cancellation.Token);
 
         // Assert - the loop the start began has ended
-        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        await Asserting.That(start).IsCancelledAsync();
         await progress.WaitUntilAsync(ProcessMonitorProgressQueries.HasStopped);
     }
 
@@ -209,8 +209,8 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
 
         System.ProcessMonitoring.ReadCpuTime(currentProcessId);
 
-        // Assert
-        Assert.True(sum > 0);
+        // Assert - keep the busy loop's result, so the compiler can't drop the loop
+        GC.KeepAlive(sum);
         Asserting.That(System.ProcessMonitoring).HasReadAGrowingCpuTime(TimeSpan.FromMilliseconds(100));
     }
 

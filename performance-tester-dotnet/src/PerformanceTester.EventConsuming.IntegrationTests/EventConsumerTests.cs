@@ -189,8 +189,8 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
             await System.EventConsuming.StopAsync();
         }
 
-        var thrown = await Record.ExceptionAsync(DisconnectTwiceAsync);
+        var disconnecting = DisconnectTwiceAsync();
 
-        Assert.Null(thrown);
+        await Asserting.That(disconnecting).CompletesAsync();
     }
 }

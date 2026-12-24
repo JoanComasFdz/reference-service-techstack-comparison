@@ -84,7 +84,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
         var request = new LoadRequest.Read(url);
         var count = ApiWarmup.MaxUnansweredInARow + 5;
         await Asserting.That(System.ApiLoadTesting.Warmup).FailsAfterTooManyUnansweredCalls(request, count);
-        Assert.Equal(ApiWarmup.MaxUnansweredInARow, server.RequestsReceived);
+        Asserting.That(server).ReceivedRequests(ApiWarmup.MaxUnansweredInARow);
     }
 
     [Fact]
