@@ -5,7 +5,7 @@ namespace PerformanceTester.Reporting.Tests.Charts;
 public sealed class ChartStyleTests
 {
     [Fact]
-    public void Colors_ShouldMatchSpecification()
+    public void EveryColor_MatchesTheSpecification()
     {
         AssertHex("#2ecc71", ChartStyle.EventsPrimary);
         AssertHex("#27ae60", ChartStyle.EventsAverage);
