@@ -17,7 +17,7 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     /// Validates TestDate, TotalRuntimeSeconds, System, MonitoredProcess, Configuration, and Results.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_MainReport_ShouldHaveRequiredFields()
+    public async Task ARun_WritesAReportWithTheRequiredFields()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -68,7 +68,7 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     /// and that phases 1 and 2 run concurrently while phase 3 starts after phase 2.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_PhaseTimestamps_ShouldBeChronological()
+    public async Task ARun_WritesThePhaseTimesInOrder()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -114,7 +114,7 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     /// Each sample's ElapsedSeconds should be >= the previous sample's ElapsedSeconds.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_ThroughputSamples_ShouldBeChronologicallyOrdered()
+    public async Task ARun_WritesTheThroughputSamplesInOrder()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -174,7 +174,7 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     /// with mocked timers, not integration tests.
     /// </remarks>
     [Fact]
-    public async Task RunTestAsync_ThroughputSamples_ShouldHavePositiveIntervals()
+    public async Task ARun_WritesThroughputSamplesWithPositiveIntervals()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -219,7 +219,7 @@ public sealed class OrchestratorSchemaValidationTests(ITestOutputHelper output)
     /// Test 5.6: Verifies that every resource sample (process, system, RabbitMQ, PostgreSQL) was taken during the run.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_ResourceSamples_ShouldFallInsideTheRun()
+    public async Task ARun_WritesResourceSamplesInsideTheRun()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;

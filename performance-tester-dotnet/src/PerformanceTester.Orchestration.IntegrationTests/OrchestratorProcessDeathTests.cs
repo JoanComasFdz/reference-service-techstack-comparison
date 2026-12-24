@@ -27,7 +27,7 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
     /// out of 500 expected, simulating a process crash mid-test.
     /// </remarks>
     [Fact]
-    public async Task RunTestAsync_WhenServiceDiesDuringEventPublishing_ShouldTimeoutWithProgress()
+    public async Task ARunWhoseServiceDiesDuringTheEventTest_TimesOutWithProgress()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -87,7 +87,7 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
     /// during a 50-event warmup phase.
     /// </remarks>
     [Fact]
-    public async Task RunTestAsync_WhenServiceDiesDuringWarmup_ShouldAbort()
+    public async Task ARunWhoseServiceDiesDuringWarmup_Aborts()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -144,7 +144,7 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
     /// before simulating service death by disconnecting the HTTP listener.
     /// </remarks>
     [Fact]
-    public async Task RunTestAsync_WhenServiceDiesDuringApiPhase_ShouldAbortApiTest()
+    public async Task ARunWhoseServiceDiesDuringTheApiTest_AbortsTheApiTest()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -223,7 +223,7 @@ public sealed class OrchestratorProcessDeathTests(ITestOutputHelper output)
     /// - Test framework doesn't crash
     /// </remarks>
     [Fact]
-    public async Task RunTestAsync_WhenServiceDies_ProcessMetricsShouldStopGracefully()
+    public async Task ARunWhoseServiceDies_StopsMonitoringTheProcessGracefully()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;

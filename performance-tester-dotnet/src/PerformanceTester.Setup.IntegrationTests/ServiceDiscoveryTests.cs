@@ -14,7 +14,7 @@ namespace PerformanceTester.Setup.IntegrationTests;
 public sealed class ServiceDiscoveryTests(ITestOutputHelper output) : IntegrationTest(output)
 {
     [Fact]
-    public async Task FindProcessIdAsync_WhenServiceIsRunning_ShouldReturnProcessId()
+    public async Task FindingARunningService_ReturnsItsProcessId()
     {
         // Arrange - Start a TCP listener on an available port
         var testPortNumber = System.OS.StartProcessOnPort(); // OS assigns available port
@@ -34,7 +34,7 @@ public sealed class ServiceDiscoveryTests(ITestOutputHelper output) : Integratio
     }
 
     [Fact]
-    public async Task FindProcessIdAsync_WhenAClientIsConnected_ShouldReturnTheListeningProcess()
+    public async Task FindingAServiceWithAConnectedClient_ReturnsTheListeningProcess()
     {
         // Another process listens, and this one connects to it as a client: both use the port, and this one has the
         // lower process ID, so a query that lists clients too would name this process first.
@@ -73,7 +73,7 @@ public sealed class ServiceDiscoveryTests(ITestOutputHelper output) : Integratio
     }
 
     [Fact]
-    public async Task FindProcessIdAsync_WhenNoServiceOnPort_ShouldReturnFailure()
+    public async Task FindingAPortNothingListensOn_Fails()
     {
         // Arrange - port 54321 should be unused
         var unusedPort = Port.Parse(54321).OrThrow();

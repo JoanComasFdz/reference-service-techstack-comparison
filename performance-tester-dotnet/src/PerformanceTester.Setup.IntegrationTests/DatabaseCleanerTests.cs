@@ -14,7 +14,7 @@ public sealed class DatabaseCleanerTests(ITestOutputHelper output) : Integration
     private const string UnreachableServer = "Host=localhost;Port=1;Username=admin;Password=admin;Timeout=2";
 
     [Fact]
-    public async Task ClearAsync_WhenDatabaseHasData_ShouldTruncateAllTables()
+    public async Task ClearingADatabaseWithData_TruncatesEveryTable()
     {
         // Arrange - a database with a table holding data
         var testDbName = $"test_infrastructure_db_{Guid.NewGuid():N}";
@@ -35,7 +35,7 @@ public sealed class DatabaseCleanerTests(ITestOutputHelper output) : Integration
     }
 
     [Fact]
-    public async Task ClearAsync_WhenDatabaseIsEmpty_ShouldSucceed()
+    public async Task ClearingAnEmptyDatabase_Succeeds()
     {
         var testDbName = $"test_empty_db_{Guid.NewGuid():N}";
         await System.PostgreSQL.DropTestDatabaseAsync(testDbName);
@@ -48,14 +48,14 @@ public sealed class DatabaseCleanerTests(ITestOutputHelper output) : Integration
     }
 
     [Fact]
-    public async Task ClearAsync_WhenDatabaseDoesNotExist_ShouldReturnDatabaseNotFound()
+    public async Task ClearingADatabaseThatDoesNotExist_FailsWithDatabaseNotFound()
     {
         var nonExistentDb = DatabaseName.Parse("database_that_does_not_exist_12345").OrThrow();
         await Asserting.That(System.DatabaseCleaner).FailsWithDatabaseNotFound(nonExistentDb);
     }
 
     [Fact]
-    public async Task ClearAsync_WhenServerIsUnreachable_ShouldReturnServerUnreachable()
+    public async Task ClearingWhenTheServerIsUnreachable_FailsWithServerUnreachable()
     {
         var services = System.BuildServices(UnreachableServer, managementPort: 15672);
         var cleaner = services.GetRequiredService<DatabaseCleaner>();

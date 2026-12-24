@@ -13,7 +13,7 @@ namespace PerformanceTester.ApiLoadTesting.IntegrationTests;
 public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(output)
 {
     [Fact]
-    public async Task CallAsync_WhenTheServerAnswersReads_ShouldCallItEveryTimeWithoutFailures()
+    public async Task WarmingUpAServerThatAnswersReads_CallsItEveryTimeWithoutFailures()
     {
         await using var server = new FakeReferenceService();
         server.HasStoredAnEvent();
@@ -24,7 +24,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     }
 
     [Fact]
-    public async Task CallAsync_WhenTheServerHasStoredNothingYet_ShouldCountEveryReadAsFailed()
+    public async Task WarmingUpBeforeTheServerHasStoredAnything_CountsEveryReadAsFailed()
     {
         // A real service answers 404 to a read until it has stored an event: answered, so the batch doesn't fail.
         await using var server = new FakeReferenceService();
@@ -35,7 +35,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     }
 
     [Fact]
-    public async Task CallAsync_WhenTheServerStoresWrites_ShouldCallItEveryTimeWithoutFailures()
+    public async Task WarmingUpAServerThatStoresWrites_CallsItEveryTimeWithoutFailures()
     {
         await using var server = new FakeReferenceService();
         await server.IsRunningAsync();
@@ -45,7 +45,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     }
 
     [Fact]
-    public async Task CallAsync_WhenTheServerFails_ShouldCountEveryCallAsFailed()
+    public async Task WarmingUpAFailingServer_CountsEveryCallAsFailed()
     {
         await using var server = new FakeReferenceService();
         server.FailsEveryApiCall();
@@ -57,7 +57,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     }
 
     [Fact]
-    public async Task CallAsync_WhenNothingListens_ShouldCountEveryCallAsFailed()
+    public async Task WarmingUpWhereNothingListens_CountsEveryCallAsFailed()
     {
         var url = ParseUrl("http://localhost:9014/");
         var request = new LoadRequest.Read(url);
@@ -65,7 +65,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     }
 
     [Fact]
-    public async Task CallAsync_WhenNothingListensForTooManyCallsInARow_ShouldFailTheBatch()
+    public async Task WarmingUpWhereNothingListensForTooManyCallsInARow_FailsTheBatch()
     {
         var url = ParseUrl("http://localhost:9014/");
         var request = new LoadRequest.Read(url);
@@ -74,7 +74,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     }
 
     [Fact]
-    public async Task CallAsync_WhenTheServerHangs_ShouldTimeOutEachCallAndFailTheBatch()
+    public async Task WarmingUpAServerThatHangs_TimesOutEachCallAndFailsTheBatch()
     {
         // Each call gives up after ApiWarmup.CallTimeout (2 s), so the batch fails after about 20 s, not count × 100 s.
         await using var server = new FakeReferenceService();
@@ -88,7 +88,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     }
 
     [Fact]
-    public async Task CallAsync_WhenCancelled_ShouldThrow()
+    public async Task ACancelledWarmup_Throws()
     {
         await using var server = new FakeReferenceService();
         await server.IsRunningAsync();

@@ -9,7 +9,7 @@ public sealed class OrchestratorCancellationTests(ITestOutputHelper output)
     : IntegrationTest(output)
 {
     [Fact]
-    public async Task RunTestAsync_WhenCancelledDuringEventPhase_ShouldStopGracefully()
+    public async Task ARunCancelledDuringTheEventTest_StopsGracefully()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -45,7 +45,7 @@ public sealed class OrchestratorCancellationTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task RunTestAsync_WhenCancelledDuringApiPhase_ShouldStopGracefully()
+    public async Task ARunCancelledDuringTheApiTest_StopsGracefully()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;

@@ -31,7 +31,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task TrackEventsAsync_WhenEventsArePublished_ShouldSucceedWhenTheTargetIsReached()
+    public async Task TrackingPublishedEvents_SucceedsWhenTheTargetIsReached()
     {
         // 200 events, so the 500 ms sampling interval yields throughput samples.
         var eventCount = EventCount.Parse(200).OrThrow();
@@ -46,7 +46,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task TrackEventsAsync_WhenNoEventsArrive_ShouldFailWithTheInactivityTimeout()
+    public async Task TrackingWhenNoEventsArrive_FailsWithTheInactivityTimeout()
     {
         var eventCount = EventCount.Parse(10).OrThrow();
         await StartConsumingAsync();
@@ -58,7 +58,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task TrackEventsAsync_WhenNoEventsAreExpected_ShouldSucceedWithoutWaitingForOne()
+    public async Task TrackingNoExpectedEvents_SucceedsWithoutWaitingForOne()
     {
         var none = EventCount.Parse(0).OrThrow();
         await StartConsumingAsync();
@@ -71,7 +71,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task TrackEventsAsync_WhenSlowButProgressing_ShouldNotTimeOut()
+    public async Task TrackingSlowButSteadyEvents_DoesNotTimeOut()
     {
         // Events 2 s apart with a 10 s inactivity timeout: the timeout counts from the last event, not from the start.
         const int eventCount = 5;
@@ -101,7 +101,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task TrackEventsAsync_WhenTheTimeoutIsNegative_ShouldThrow()
+    public async Task TrackingWithANegativeTimeout_Throws()
     {
         var queueName = GenerateQueueName();
         System.CreateEventConsuming(queueName);
@@ -110,7 +110,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task TrackEventsAsync_WhenTrackingAgainAfterAnIdleGap_ShouldReturnSamplesOfTheNewCallOnly()
+    public async Task TrackingAgainAfterAnIdleGap_ReturnsSamplesOfTheNewCallOnly()
     {
         // A warmup run, then an idle gap, then the measured run: what the Orchestrator does. The measured run's first
         // sample must not span the gap (it used to report one event over the gap, about 0.1 events/s).
@@ -131,7 +131,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task TrackEventsAsync_AfterConsuming_ShouldReturnValidSamples()
+    public async Task TrackingConsumedEvents_ReturnsValidSamples()
     {
         var eventCount = EventCount.Parse(200).OrThrow();
         await StartConsumingAsync();
@@ -149,7 +149,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task ConnectAsync_WhenRabbitMqCantBeReached_ShouldFail()
+    public async Task ConnectingWhenRabbitMqCantBeReached_Fails()
     {
         var queueName = GenerateQueueName();
         System.CreateEventConsumingWithUnreachableRabbitMq(queueName);
@@ -160,7 +160,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task TrackEventsAsync_AfterDisconnectingAndConnectingAgain_ShouldConsumeAgain()
+    public async Task TrackingAfterDisconnectingAndConnectingAgain_ConsumesAgain()
     {
         var eventCount = EventCount.Parse(20).OrThrow();
         await StartConsumingAsync();
@@ -178,7 +178,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task DisconnectAsync_WhenNeverConnected_ShouldDoNothing()
+    public async Task DisconnectingWhenNeverConnected_DoesNothing()
     {
         var queueName = GenerateQueueName();
         System.CreateEventConsuming(queueName);

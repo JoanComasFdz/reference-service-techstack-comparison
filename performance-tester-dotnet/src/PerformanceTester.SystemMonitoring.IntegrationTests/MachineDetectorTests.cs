@@ -24,37 +24,37 @@ public sealed class MachineDetectorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GetMachineAsync_ShouldDescribeTheMachine()
+    public async Task DetectingTheMachine_DescribesIt()
     {
         await Asserting.That(System.SystemMonitoring.MachineDetector).DescribesTheMachine();
     }
 
     [Fact]
-    public async Task GetMachineAsync_ShouldDescribeTheCpu()
+    public async Task DetectingTheMachine_DescribesTheCpu()
     {
         await Asserting.That(System.SystemMonitoring.MachineDetector).DescribesTheCpu();
     }
 
     [Fact]
-    public async Task GetMachineAsync_ShouldDescribeTheRam()
+    public async Task DetectingTheMachine_DescribesTheRam()
     {
         await Asserting.That(System.SystemMonitoring.MachineDetector).DescribesTheRam();
     }
 
     [Fact]
-    public async Task GetMachineAsync_ShouldDescribeEachDisk()
+    public async Task DetectingTheMachine_DescribesEachDisk()
     {
         await Asserting.That(System.SystemMonitoring.MachineDetector).DescribesEachDisk();
     }
 
     [Fact]
-    public async Task GetMachineAsync_ShouldDetectTheMachineOnce()
+    public async Task DetectingTheMachineTwice_DetectsItOnce()
     {
         await Asserting.That(System.SystemMonitoring.MachineDetector).DetectsTheMachineOnce();
     }
 
     [Fact]
-    public async Task GetMachineAsync_OnLinux_ShouldNameTheDistribution()
+    public async Task DetectingTheMachineOnLinux_NamesTheDistribution()
     {
         if (!OperatingSystem.IsLinux())
         {

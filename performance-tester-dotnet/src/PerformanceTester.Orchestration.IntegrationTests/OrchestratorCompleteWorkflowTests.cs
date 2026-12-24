@@ -15,7 +15,7 @@ public sealed class OrchestratorCompleteWorkflowTests(ITestOutputHelper output)
     /// This test consolidates all happy-path scenarios with phase-by-phase assertions.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_CompleteWorkflow_ShouldExecuteAllPhasesSuccessfully()
+    public async Task AFullRun_RunsEveryPhase()
     {
         // ====================================================================
         // ARRANGE

@@ -36,7 +36,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     /// <c>UPDATE_GOLDEN_FILES=1</c> and review the diff of <c>GoldenFiles/three-runs/</c>.
     /// </summary>
     [Fact]
-    public async Task GenerateComparisonReportAsync_ShouldWriteTheGoldenComparison()
+    public async Task ComparingTheGoldenReports_WritesTheGoldenComparison()
     {
         var outputDirectory = System.FileSystem.CreateTempDirectory("golden-three-runs");
         var reports = GoldenReports.BuildThreeRuns().ToCompare();
@@ -52,7 +52,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_WithTwoReports_CreatesValidMarkdown()
+    public async Task ComparingTwoReports_WritesValidMarkdown()
     {
         // Arrange
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
@@ -94,7 +94,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_WithThreeReports_AwardsCorrectMedals()
+    public async Task ComparingThreeReports_AwardsTheRightMedals()
     {
         // Arrange
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
@@ -161,7 +161,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     [Theory]
     [InlineData(2)] // an event test of two 500 ms windows: too few samples
     [InlineData(30)] // a run still ramping up: its samples move together and count as fewer than two
-    public async Task GenerateComparisonReport_WhenAnEventMarginCantBeEstimated_ShouldShowItAsUnknownAndShareTheMedal(int windows)
+    public async Task ComparingAnEventMarginThatCantBeEstimated_ShowsItAsUnknownAndSharesTheMedal(int windows)
     {
         // Arrange: the faster run's events per second rise from 1,600 to 2,400 over its windows (2,000 on average);
         // the slower one's vary around 1,000. Without a margin for the faster one, the gap can't be told from noise.
@@ -211,7 +211,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_WithIdenticalValues_AwardsOnlyOneMedal()
+    public async Task ComparingIdenticalValues_AwardsOnlyOneMedal()
     {
         // Arrange
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
@@ -266,7 +266,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_SortsByHigherIsBetter_ThroughputDescending()
+    public async Task ComparingThroughput_SortsHighestFirst()
     {
         // Arrange
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
@@ -311,7 +311,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_SortsByLowerIsBetter_MemoryAscending()
+    public async Task ComparingMemory_SortsLowestFirst()
     {
         // Arrange
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
@@ -359,7 +359,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_IncludesPerformanceHighlights()
+    public async Task Comparing_HighlightsTheBestPerformances()
     {
         // Arrange
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
@@ -421,7 +421,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_ShouldNameTheSummaryAfterTheLatestRun()
+    public async Task Comparing_NamesTheSummaryAfterTheLatestRun()
     {
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
         var latest = new DateTime(2026, 12, 17, 9, 5, 7, DateTimeKind.Utc);
@@ -445,7 +445,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_OfReportsReadBack_ShouldCompareThem()
+    public async Task ComparingReportsReadBack_ComparesThem()
     {
         // The compare command's path: the reports' files are written, read back, then compared.
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
@@ -472,7 +472,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_WhenTheFolderIsGone_ShouldFail()
+    public async Task ComparingAFolderThatIsGone_Fails()
     {
         // The folder existed when it was parsed, and is deleted before the comparison is written.
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
@@ -486,7 +486,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateComparisonReport_ShouldShowTheDotNetVersion()
+    public async Task Comparing_ShowsTheDotNetVersion()
     {
         // Arrange
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");

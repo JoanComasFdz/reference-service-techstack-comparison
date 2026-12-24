@@ -13,7 +13,7 @@ namespace PerformanceTester.ApiLoadTesting.IntegrationTests;
 public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTest(output)
 {
     [Fact]
-    public async Task RunAsync_WhenTheServerAnswers_ShouldCompleteWithoutFailedRequests()
+    public async Task ATestAgainstAServerThatAnswers_CompletesWithoutFailedRequests()
     {
         await using var server = new FakeReferenceService();
         server.HasStoredAnEvent();
@@ -23,7 +23,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WithTenVirtualUsers_ShouldMakeRequests()
+    public async Task ATestWithTenVirtualUsers_MakesRequests()
     {
         await using var server = new FakeReferenceService();
         server.HasStoredAnEvent();
@@ -33,7 +33,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheServerAnswers_ShouldRecordThroughputSamples()
+    public async Task ATestAgainstAServerThatAnswers_RecordsThroughputSamples()
     {
         await using var server = new FakeReferenceService();
         server.HasStoredAnEvent();
@@ -43,7 +43,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheServerHasStoredNothingYet_ShouldCountEveryReadAsFailed()
+    public async Task ATestBeforeTheServerHasStoredAnything_CountsEveryReadAsFailed()
     {
         // A real service answers 404 to a read until it has stored an event.
         await using var server = new FakeReferenceService();
@@ -53,7 +53,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheServerFails_ShouldAbortAfterConsecutiveFailures()
+    public async Task ATestAgainstAFailingServer_AbortsAfterConsecutiveFailures()
     {
         await using var server = new FakeReferenceService();
         server.FailsEveryApiCall();
@@ -64,7 +64,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenAbortIsDisabled_ShouldCompleteWithFailedRequests()
+    public async Task ATestWithAbortDisabled_CompletesWithFailedRequests()
     {
         await using var server = new FakeReferenceService();
         server.FailsEveryApiCall();
@@ -75,7 +75,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheScriptCannotBeWritten_ShouldFail()
+    public async Task ATestWhoseScriptCantBeWritten_Fails()
     {
         // A directory can't be created under a file.
         await using var server = new FakeReferenceService();
@@ -89,7 +89,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_ShouldReportTheRunInOrder()
+    public async Task ATest_ReportsTheRunInOrder()
     {
         await using var server = new FakeReferenceService();
         server.HasStoredAnEvent();
@@ -102,7 +102,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenCancelled_ShouldStopK6AndThrow()
+    public async Task ACancelledTest_StopsK6AndThrows()
     {
         await using var server = new FakeReferenceService();
         server.HasStoredAnEvent();
@@ -114,7 +114,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenWritingAndTheServerStoresEvents_ShouldCompleteWithoutFailedRequests()
+    public async Task AWriteTestAgainstAServerThatStoresEvents_CompletesWithoutFailedRequests()
     {
         await using var server = new FakeReferenceService();
         await server.IsRunningAsync();
@@ -123,7 +123,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenWritingAndTheServerAnswersWithoutAnId_ShouldAbortAfterConsecutiveFailures()
+    public async Task AWriteTestAgainstAServerThatAnswersWithoutAnId_AbortsAfterConsecutiveFailures()
     {
         await using var server = new FakeReferenceService();
         server.AnswersWritesWithoutAnId();
@@ -133,7 +133,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheServerFailsSomeReads_ShouldCountTheReadsAndFailuresTheServerCounted()
+    public async Task ATestAgainstAServerThatFailsSomeReads_CountsTheReadsAndFailuresTheServerCounted()
     {
         await using var server = new FakeReferenceService();
         server.HasStoredAnEvent();
@@ -144,7 +144,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenWriting_ShouldCountTheWritesTheServerConfirmed()
+    public async Task AWriteTest_CountsTheWritesTheServerConfirmed()
     {
         await using var server = new FakeReferenceService();
         await server.IsRunningAsync();
@@ -153,7 +153,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenEveryFiftiethReadIsSlow_ShouldPutP99AmongTheSlowReadsAndP95AmongTheFastOnes()
+    public async Task ATestWhereEveryFiftiethReadIsSlow_PutsP99AmongTheSlowReadsAndP95AmongTheFastOnes()
     {
         // A known tail: 2 % of the reads take 50 ms more, the rest answer at once. With one client, P99 (the slowest
         // 1 %) must be a slow read and P95 a fast one; a percentile computed over the wrong set, or ranked wrong, isn't.
@@ -167,7 +167,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenEveryTenthReadIsSlow_ShouldPutP95AndP99AmongTheSlowReads()
+    public async Task ATestWhereEveryTenthReadIsSlow_PutsP95AndP99AmongTheSlowReads()
     {
         // 10 % of the reads are slow: both P95 and P99 fall among them.
         var extra = TimeSpan.FromMilliseconds(50);
@@ -180,7 +180,7 @@ public sealed class ApiLoadTesterTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheServerTakesToAnswer_ShouldMeasureAtLeastItsDelay()
+    public async Task ATestAgainstAServerThatTakesToAnswer_MeasuresAtLeastItsDelay()
     {
         var delay = TimeSpan.FromMilliseconds(20);
         await using var server = new FakeReferenceService();

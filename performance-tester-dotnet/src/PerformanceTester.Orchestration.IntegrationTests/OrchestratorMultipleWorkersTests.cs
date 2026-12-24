@@ -21,7 +21,7 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
     /// exceed 50 calls/s, and five workers must serve more than twice the calls/s of one.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WithFiveApiWorkers_ShouldServeMoreThanTwiceTheCallsPerSecondOfOne()
+    public async Task ARunWithFiveApiWorkers_ServesMoreThanTwiceTheCallsPerSecondOfOne()
     {
         // Arrange
         var readDelay = TimeSpan.FromMilliseconds(20);
@@ -71,7 +71,7 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
     /// Configures ~20% error rate (fail every 5th request) and verifies error percentage.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WithMultipleWorkersAndErrors_ShouldReportErrorsCorrectly()
+    public async Task ARunWithSeveralWorkersAndErrors_ReportsTheErrors()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -128,7 +128,7 @@ public sealed class OrchestratorMultipleWorkersTests(ITestOutputHelper output)
     [InlineData(1)]
     [InlineData(3)]
     [InlineData(10)]
-    public async Task RunTestAsync_WithVariousWorkerCounts_ShouldAllComplete(int workerCount)
+    public async Task ARunWithAnyWorkerCount_Completes(int workerCount)
     {
         // Arrange
         const int eventCount = 50;

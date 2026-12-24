@@ -14,14 +14,14 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     private const string UnreachableBroker = "amqp://guest:guest@localhost:1";
 
     [Fact]
-    public async Task PublishEventsAsync_WhenPublishing10Events_ShouldSucceed()
+    public async Task Publishing10Events_Succeeds()
     {
         var eventCount = EventCount.Parse(10).OrThrow();
         await Asserting.That(System.Publisher).PublishesEvents(eventCount);
     }
 
     [Fact]
-    public async Task PublishEventsAsync_WhenPublishing500Events_ShouldHaveReasonableThroughput()
+    public async Task Publishing500Events_HasAReasonableThroughput()
     {
         // Pipelined publishing manages far more than 500 events/sec.
         var eventCount = EventCount.Parse(500).OrThrow();
@@ -29,13 +29,13 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     }
 
     [Fact]
-    public async Task PublishEventsAsync_WhenPublishingNoEvents_ShouldSucceedWithZeroThroughput()
+    public async Task PublishingNoEvents_SucceedsWithZeroThroughput()
     {
         await Asserting.That(System.Publisher).PublishesNothing();
     }
 
     [Fact]
-    public async Task PublishEventsAsync_WhenPublishing_ShouldCreateMessagesInRabbitMQ()
+    public async Task PublishingEvents_PutsTheirMessagesInRabbitMq()
     {
         // Arrange: a queue bound to the exchange, empty
         var eventCount = EventCount.Parse(5).OrThrow();
@@ -59,7 +59,7 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     }
 
     [Fact]
-    public async Task PublishEventsAsync_WhenCalledTwice_ShouldPublishTheSameDevicesAndStatusChanges()
+    public async Task PublishingTwice_PublishesTheSameDevicesAndStatusChanges()
     {
         // Arrange: a queue bound to the exchange, empty
         var eventCount = EventCount.Parse(50).OrThrow();
@@ -80,7 +80,7 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     }
 
     [Fact]
-    public async Task PublishEventsAsync_WhenCancelled_ShouldThrowOperationCanceledException()
+    public async Task ACancelledPublish_ThrowsOperationCanceledException()
     {
         // A large count, so the cancellation happens while publishing.
         var largeEventCount = EventCount.Parse(10000).OrThrow();
@@ -90,14 +90,14 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     }
 
     [Fact]
-    public async Task PublishEventsAsync_WhenNotConnected_ShouldThrowInvalidOperationException()
+    public async Task PublishingWhenNotConnected_ThrowsInvalidOperationException()
     {
         var publisher = System.CreateUnconnectedPublisher(System.RabbitMQ.ConnectionString);
         await Asserting.That(publisher).ThrowsNotConnectedWhenPublishing();
     }
 
     [Fact]
-    public async Task PublishEventsAsync_AfterDisconnecting_ShouldThrowInvalidOperationException()
+    public async Task PublishingAfterDisconnecting_ThrowsInvalidOperationException()
     {
         var publisher = System.CreateUnconnectedPublisher(System.RabbitMQ.ConnectionString);
         await Asserting.That(publisher).Connects();
@@ -107,13 +107,13 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     }
 
     [Fact]
-    public async Task ConnectAsync_WhenAlreadyConnected_ShouldSucceed()
+    public async Task ConnectingWhenAlreadyConnected_Succeeds()
     {
         await Asserting.That(System.Publisher).Connects();
     }
 
     [Fact]
-    public async Task ConnectAsync_WhenBrokerIsUnreachable_ShouldReturnFailure()
+    public async Task ConnectingToAnUnreachableBroker_Fails()
     {
         var publisher = System.CreateUnconnectedPublisher(UnreachableBroker);
         await Asserting.That(publisher).FailsToConnect();

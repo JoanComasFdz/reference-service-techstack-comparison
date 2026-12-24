@@ -17,7 +17,7 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
     /// Expected files: 1 chart PNG + at least 7 JSON files = at least 8 files total.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_ShouldCreateAllExpectedReportFiles()
+    public async Task ARun_WritesEveryReportFile()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -65,7 +65,7 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task RunTestAsync_WhenTheServiceAnswersWithoutStoring_ShouldRecordThatNothingWasStored()
+    public async Task ARunAgainstAServiceThatAnswersWithoutStoring_RecordsThatNothingWasStored()
     {
         System.ReferenceService.AnswersWithoutStoring();
         await System.ReferenceService.IsRunningAsync();
@@ -99,7 +99,7 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task RunTestAsync_WhenTheServicePublishesSomeAnswersTwice_ShouldRecordFewerRowsThanEvents()
+    public async Task ARunAgainstAServiceThatPublishesSomeAnswersTwice_RecordsFewerRowsThanEvents()
     {
         // Every 10th answer published twice: 91 events answered make the 100 answers the tester waits for, and the
         // service answers no more. No warmup events, so the count starts at the event test.
@@ -141,7 +141,7 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
     /// UnauthorizedAccessException, or DirectoryNotFoundException.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WhenResultsFolderInvalid_ShouldThrowClearError()
+    public async Task ARunWithAnInvalidResultsFolder_ThrowsAClearError()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -187,7 +187,7 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
     /// This includes nested directory structures.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WhenResultsFolderNotExists_ShouldCreateIt()
+    public async Task ARunWithAResultsFolderThatDoesNotExist_CreatesIt()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -249,7 +249,7 @@ public sealed class OrchestratorReportGenerationTests(ITestOutputHelper output)
     /// Each .json file should be parseable by JsonDocument.Parse() without exceptions.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_GeneratedReports_ShouldBeValidJson()
+    public async Task ARun_WritesValidJson()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;

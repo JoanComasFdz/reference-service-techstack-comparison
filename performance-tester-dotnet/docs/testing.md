@@ -85,5 +85,7 @@ The fixture's values are already rounded as the files keep them, so the report `
 ## Naming
 
 - Test classes are named after the type they test: `EventConsumerTests` for `EventConsumer`, in the folder that mirrors the type's (checked by `PerformanceTester.Architecture.Tests`).
-- Test methods are `Method_WhenCondition_ShouldOutcome`, for example `TrackEventsAsync_WhenNoEventsArrive_ShouldFailWithTheInactivityTimeout`.
+- Test methods are `Situation_Outcome`, as [Chapter 4 of the Coding Playbook](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter4/02-readable-tests.md#a-test-name-states-a-fact) names them: both parts always, the outcome in the third person, no `Should`, `When` or `Given`.
+  - A test of a function (`*.Tests`) sits in a nested class named after the function, and names the rule: `SamplerTests+Decide.StartingAndExited_StopsAndReportsExitedWithNoSamples`. Tests of data or properties stay in the outer class.
+  - A test of a component (`*.IntegrationTests`) names what the caller of its API sees, in a class named after the component: `EventConsumerTests.TrackingWhenNoEventsArrive_FailsWithTheInactivityTimeout`.
 - A test helper is `async` only when it does I/O.
