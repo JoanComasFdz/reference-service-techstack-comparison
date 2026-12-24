@@ -33,93 +33,6 @@ public sealed class WarmupBatcherTests
         return new BatchStep.Stopped(outcome);
     }
 
-    // The step with its batches left out, to compare with Stopped.
-    private static BatchStep DropBatches(BatchStep step) =>
-        step.Match<BatchStep>(run => run, stopped => new BatchStep.Stopped(stopped.Outcome.Select(amount => amount with { Batches = NoBatches })));
-
-    [Fact]
-    public void Start_WhenTheLimitIsZero_ShouldStopAtOnce()
-    {
-        var plan = new WarmupPlan(0, 500, WarmupMode.UntilSteady);
-        var expected = BuildStopped(0, steady: false, TimeSpan.Zero);
-
-        var step = WarmupBatcher.Start(plan);
-        var stopped = DropBatches(step);
-        Assert.Equal(expected, stopped);
-    }
-
-    [Fact]
-    public void Decide_WhenTheRateIsSteady_ShouldStopAfterTwoWindows()
-    {
-        var plan = new WarmupPlan(30000, 500, WarmupMode.UntilSteady);
-        var expected = BuildStopped(6000, steady: true, TimeSpan.FromSeconds(12));
-
-        var step = RunToEnd(plan, AnswerSteady);
-        var stopped = DropBatches(step);
-        Assert.Equal(expected, stopped);
-    }
-
-    [Fact]
-    public void Decide_WhenFixed_ShouldRunToTheLimitEvenWhenSteady()
-    {
-        var plan = new WarmupPlan(10000, 500, WarmupMode.Fixed);
-        var expected = BuildStopped(10000, steady: true, TimeSpan.FromSeconds(20));
-
-        var step = RunToEnd(plan, AnswerSteady);
-        var stopped = DropBatches(step);
-        Assert.Equal(expected, stopped);
-    }
-
-    [Fact]
-    public void Decide_WhenTheRateKeepsImproving_ShouldStopAtTheLimitNotSteady()
-    {
-        var plan = new WarmupPlan(10000, 500, WarmupMode.UntilSteady);
-        var batches = 0;
-        var expected = new WarmupAmount(10000, false, TimeSpan.Zero, NoBatches);
-
-        var step = RunToEnd(plan, size => AnswerFaster(ref batches));
-        var amount = ReadAmount(step);
-        Assert.Equal(expected, amount with { Duration = TimeSpan.Zero, Batches = NoBatches });
-    }
-
-    [Fact]
-    public void Decide_WhenTheLimitIsNotAWholeNumberOfBatches_ShouldRunASmallerLastBatch()
-    {
-        var plan = new WarmupPlan(1200, 500, WarmupMode.UntilSteady);
-        var sizes = new List<int>();
-        var expected = BuildStopped(1200, steady: false, TimeSpan.FromSeconds(3));
-        IReadOnlyList<int> expectedSizes = [500, 500, 200];
-
-        var step = RunToEnd(plan, size => RecordSize(sizes, size));
-        var stopped = DropBatches(step);
-        Assert.Equal(expected, stopped);
-        Assert.Equal(expectedSizes, sizes);
-    }
-
-    [Fact]
-    public void Decide_ShouldKeepEachBatchOldestFirst()
-    {
-        var plan = new WarmupPlan(1200, 500, WarmupMode.UntilSteady);
-        var sizes = new List<int>();
-        IReadOnlyList<WarmupBatch> expected = [new(500, OneSecond), new(500, OneSecond), new(200, OneSecond)];
-
-        var step = RunToEnd(plan, size => RecordSize(sizes, size));
-        var amount = ReadAmount(step);
-        Assert.Equal(expected, amount.Batches);
-    }
-
-    [Fact]
-    public void Decide_WhenABatchFails_ShouldStopWithItsFailure()
-    {
-        var plan = new WarmupPlan(30000, 500, WarmupMode.UntilSteady);
-        var failure = new Result<TimeSpan, string>.Failure("Inactivity timeout expired");
-        var expectedOutcome = new Result<WarmupAmount, string>.Failure("Inactivity timeout expired");
-        var expected = new BatchStep.Stopped(expectedOutcome);
-
-        var step = WarmupBatcher.Decide(plan, BatchState.Empty, 500, failure);
-        Assert.Equal(expected, step);
-    }
-
     private static WarmupAmount ReadAmount(BatchStep step) =>
         step.Match(run => throw new InvalidOperationException("Still running"), stopped => stopped.Outcome.OrThrow());
 
@@ -136,5 +49,98 @@ public sealed class WarmupBatcherTests
     {
         sizes.Add(size);
         return new Result<TimeSpan, string>.Success(OneSecond);
+    }
+
+    // The step with its batches left out, to compare with Stopped.
+    private static BatchStep DropBatches(BatchStep step) =>
+        step.Match<BatchStep>(run => run, stopped => new BatchStep.Stopped(stopped.Outcome.Select(amount => amount with { Batches = NoBatches })));
+
+    public sealed class Start
+    {
+        [Fact]
+        public void TheLimitIsZero_StopsAtOnce()
+        {
+            var plan = new WarmupPlan(0, 500, WarmupMode.UntilSteady);
+            var expected = BuildStopped(0, steady: false, TimeSpan.Zero);
+
+            var step = WarmupBatcher.Start(plan);
+            var stopped = DropBatches(step);
+            Assert.Equal(expected, stopped);
+        }
+    }
+
+    public sealed class Decide
+    {
+        [Fact]
+        public void TheRateIsSteady_StopsAfterTwoWindows()
+        {
+            var plan = new WarmupPlan(30000, 500, WarmupMode.UntilSteady);
+            var expected = BuildStopped(6000, steady: true, TimeSpan.FromSeconds(12));
+
+            var step = RunToEnd(plan, AnswerSteady);
+            var stopped = DropBatches(step);
+            Assert.Equal(expected, stopped);
+        }
+
+        [Fact]
+        public void Fixed_RunsToTheLimitEvenWhenSteady()
+        {
+            var plan = new WarmupPlan(10000, 500, WarmupMode.Fixed);
+            var expected = BuildStopped(10000, steady: true, TimeSpan.FromSeconds(20));
+
+            var step = RunToEnd(plan, AnswerSteady);
+            var stopped = DropBatches(step);
+            Assert.Equal(expected, stopped);
+        }
+
+        [Fact]
+        public void TheRateKeepsImproving_StopsAtTheLimitNotSteady()
+        {
+            var plan = new WarmupPlan(10000, 500, WarmupMode.UntilSteady);
+            var batches = 0;
+            var expected = new WarmupAmount(10000, false, TimeSpan.Zero, NoBatches);
+
+            var step = RunToEnd(plan, size => AnswerFaster(ref batches));
+            var amount = ReadAmount(step);
+            Assert.Equal(expected, amount with { Duration = TimeSpan.Zero, Batches = NoBatches });
+        }
+
+        [Fact]
+        public void TheLimitIsNotAWholeNumberOfBatches_RunsASmallerLastBatch()
+        {
+            var plan = new WarmupPlan(1200, 500, WarmupMode.UntilSteady);
+            var sizes = new List<int>();
+            var expected = BuildStopped(1200, steady: false, TimeSpan.FromSeconds(3));
+            IReadOnlyList<int> expectedSizes = [500, 500, 200];
+
+            var step = RunToEnd(plan, size => RecordSize(sizes, size));
+            var stopped = DropBatches(step);
+            Assert.Equal(expected, stopped);
+            Assert.Equal(expectedSizes, sizes);
+        }
+
+        [Fact]
+        public void SeveralBatches_KeepsEachOldestFirst()
+        {
+            var plan = new WarmupPlan(1200, 500, WarmupMode.UntilSteady);
+            var sizes = new List<int>();
+            IReadOnlyList<WarmupBatch> expected = [new(500, OneSecond), new(500, OneSecond), new(200, OneSecond)];
+
+            var step = RunToEnd(plan, size => RecordSize(sizes, size));
+            var amount = ReadAmount(step);
+            Assert.Equal(expected, amount.Batches);
+        }
+
+        [Fact]
+        public void ABatchFails_StopsWithItsFailure()
+        {
+            var plan = new WarmupPlan(30000, 500, WarmupMode.UntilSteady);
+            var failure = new Result<TimeSpan, string>.Failure("Inactivity timeout expired");
+            var expectedOutcome = new Result<WarmupAmount, string>.Failure("Inactivity timeout expired");
+            var expected = new BatchStep.Stopped(expectedOutcome);
+
+            var step = WarmupBatcher.Decide(plan, BatchState.Empty, 500, failure);
+            Assert.Equal(expected, step);
+        }
     }
 }

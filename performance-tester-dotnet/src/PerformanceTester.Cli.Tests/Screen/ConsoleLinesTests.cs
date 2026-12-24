@@ -5,17 +5,7 @@ namespace PerformanceTester.Cli.Tests.Screen;
 public sealed class ConsoleLinesTests
 {
     [Fact]
-    public void FormatHeading_ShouldBeAnEmptyLineThenTheTitleInCyan()
-    {
-        IReadOnlyList<string> expected = ["", "{Cyan:=== Test Results ===}"];
-
-        var heading = ConsoleLines.FormatHeading("Test Results");
-        var shown = Shown.ReadTexts(heading);
-        Assert.Equal(expected, shown);
-    }
-
-    [Fact]
-    public void Messages_ShouldHaveTheirTagAndColour()
+    public void EachMessage_HasItsTagAndColour()
     {
         IReadOnlyList<string> expected = ["{Green:[OK] done}", "{Yellow:[WARN] careful}", "{Red:[ERROR] broken}", "  detail"];
 
@@ -30,21 +20,37 @@ public sealed class ConsoleLinesTests
         Assert.Equal(expected, shown);
     }
 
-    [Fact]
-    public void FormatRow_ShouldPadItsLabelToTwentyCharactersInDarkGrey()
+    public sealed class FormatHeading
     {
-        var expected = "{DarkGray:  Events              }10,000";
+        [Fact]
+        public void ATitle_IsAnEmptyLineThenTheTitleInCyan()
+        {
+            IReadOnlyList<string> expected = ["", "{Cyan:=== Test Results ===}"];
 
-        var row = ConsoleLines.FormatRow("Events", "10,000");
-        var shown = Shown.ReadText(row);
-        Assert.Equal(expected, shown);
+            var heading = ConsoleLines.FormatHeading("Test Results");
+            var shown = Shown.ReadTexts(heading);
+            Assert.Equal(expected, shown);
+        }
     }
 
-    [Fact]
-    public void FormatRow_WhenTheLabelIsEmpty_ShouldBeAnEmptyLine()
+    public sealed class FormatRow
     {
-        var row = ConsoleLines.FormatRow("", "");
-        var shown = Shown.ReadText(row);
-        Assert.Equal("", shown);
+        [Fact]
+        public void ALabel_IsPaddedToTwentyCharactersInDarkGrey()
+        {
+            var expected = "{DarkGray:  Events              }10,000";
+
+            var row = ConsoleLines.FormatRow("Events", "10,000");
+            var shown = Shown.ReadText(row);
+            Assert.Equal(expected, shown);
+        }
+
+        [Fact]
+        public void TheLabelIsEmpty_IsAnEmptyLine()
+        {
+            var row = ConsoleLines.FormatRow("", "");
+            var shown = Shown.ReadText(row);
+            Assert.Equal("", shown);
+        }
     }
 }

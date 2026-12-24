@@ -16,68 +16,71 @@ public sealed class CompareOutputTests
     // Two reports are at least one.
     private static readonly ReportsToCompare Two = ReportsToCompare.Parse(TwoReports).OrThrow();
 
-    [Fact]
-    public void DescribeEnding_WhenSaved_ShouldSayHowManyReportsAndWhere()
+    public sealed class DescribeEnding
     {
-        var path = FilePath.Parse("./test-results/comparison.md").OrThrow();
-        var saved = new CompareOutcome.Saved(Two, path);
-        IReadOnlyList<string> expected = ["  Loaded 2 test report(s)", "{Green:[OK] Comparison report saved to: ./test-results/comparison.md}"];
+        [Fact]
+        public void Saved_SaysHowManyReportsAndWhere()
+        {
+            var path = FilePath.Parse("./test-results/comparison.md").OrThrow();
+            var saved = new CompareOutcome.Saved(Two, path);
+            IReadOnlyList<string> expected = ["  Loaded 2 test report(s)", "{Green:[OK] Comparison report saved to: ./test-results/comparison.md}"];
 
-        var ending = CompareOutput.DescribeEnding(saved, Folder);
-        var shown = Shown.ReadTexts(ending.Lines);
-        Assert.Equal(expected, shown);
-        Assert.Equal(ExitCode.Success, ending.ExitCode);
-    }
+            var ending = CompareOutput.DescribeEnding(saved, Folder);
+            var shown = Shown.ReadTexts(ending.Lines);
+            Assert.Equal(expected, shown);
+            Assert.Equal(ExitCode.Success, ending.ExitCode);
+        }
 
-    [Fact]
-    public void DescribeEnding_WhenTheComparisonCantBeWritten_ShouldSayWhyAndExitWith1()
-    {
-        var unwritable = new CompareOutcome.Unwritable(Two, "disk full");
-        IReadOnlyList<string> expected = ["  Loaded 2 test report(s)", "{Red:[ERROR] Error writing the comparison: disk full}"];
+        [Fact]
+        public void TheComparisonCantBeWritten_SaysWhyAndExitWith1()
+        {
+            var unwritable = new CompareOutcome.Unwritable(Two, "disk full");
+            IReadOnlyList<string> expected = ["  Loaded 2 test report(s)", "{Red:[ERROR] Error writing the comparison: disk full}"];
 
-        var ending = CompareOutput.DescribeEnding(unwritable, Folder);
-        var shown = Shown.ReadTexts(ending.Lines);
-        Assert.Equal(expected, shown);
-        Assert.Equal(ExitCode.Error, ending.ExitCode);
-    }
+            var ending = CompareOutput.DescribeEnding(unwritable, Folder);
+            var shown = Shown.ReadTexts(ending.Lines);
+            Assert.Equal(expected, shown);
+            Assert.Equal(ExitCode.Error, ending.ExitCode);
+        }
 
-    [Fact]
-    public void DescribeEnding_WhenThereIsNothingToCompare_ShouldWarnWithAHint()
-    {
-        var nothing = new CompareOutcome.NothingToCompare();
-        IReadOnlyList<string> expected =
-        [
-            "{Yellow:[WARN] No test report files found in: .}",
-            "Run 'performance-tester test' first to generate reports.",
-        ];
+        [Fact]
+        public void ThereIsNothingToCompare_WarnsWithAHint()
+        {
+            var nothing = new CompareOutcome.NothingToCompare();
+            IReadOnlyList<string> expected =
+            [
+                "{Yellow:[WARN] No test report files found in: .}",
+                "Run 'performance-tester test' first to generate reports.",
+            ];
 
-        var ending = CompareOutput.DescribeEnding(nothing, Folder);
-        var shown = Shown.ReadTexts(ending.Lines);
-        Assert.Equal(expected, shown);
-        Assert.Equal(ExitCode.Error, ending.ExitCode);
-    }
+            var ending = CompareOutput.DescribeEnding(nothing, Folder);
+            var shown = Shown.ReadTexts(ending.Lines);
+            Assert.Equal(expected, shown);
+            Assert.Equal(ExitCode.Error, ending.ExitCode);
+        }
 
-    [Fact]
-    public void DescribeEnding_WhenAReportCantBeRead_ShouldSayWhy()
-    {
-        var unreadable = new CompareOutcome.Unreadable("test-report-1.json isn't valid JSON");
-        IReadOnlyList<string> expected = ["{Red:[ERROR] Error reading the reports: test-report-1.json isn't valid JSON}"];
+        [Fact]
+        public void AReportCantBeRead_SaysWhy()
+        {
+            var unreadable = new CompareOutcome.Unreadable("test-report-1.json isn't valid JSON");
+            IReadOnlyList<string> expected = ["{Red:[ERROR] Error reading the reports: test-report-1.json isn't valid JSON}"];
 
-        var ending = CompareOutput.DescribeEnding(unreadable, Folder);
-        var shown = Shown.ReadTexts(ending.Lines);
-        Assert.Equal(expected, shown);
-        Assert.Equal(ExitCode.Error, ending.ExitCode);
-    }
+            var ending = CompareOutput.DescribeEnding(unreadable, Folder);
+            var shown = Shown.ReadTexts(ending.Lines);
+            Assert.Equal(expected, shown);
+            Assert.Equal(ExitCode.Error, ending.ExitCode);
+        }
 
-    [Fact]
-    public void DescribeEnding_WhenCancelled_ShouldWarnAndExitWith130()
-    {
-        var cancelled = new CompareOutcome.Cancelled();
-        IReadOnlyList<string> expected = ["{Yellow:[WARN] Operation cancelled by user}"];
+        [Fact]
+        public void Cancelled_WarnsAndExitWith130()
+        {
+            var cancelled = new CompareOutcome.Cancelled();
+            IReadOnlyList<string> expected = ["{Yellow:[WARN] Operation cancelled by user}"];
 
-        var ending = CompareOutput.DescribeEnding(cancelled, Folder);
-        var shown = Shown.ReadTexts(ending.Lines);
-        Assert.Equal(expected, shown);
-        Assert.Equal(ExitCode.Cancelled, ending.ExitCode);
+            var ending = CompareOutput.DescribeEnding(cancelled, Folder);
+            var shown = Shown.ReadTexts(ending.Lines);
+            Assert.Equal(expected, shown);
+            Assert.Equal(ExitCode.Cancelled, ending.ExitCode);
+        }
     }
 }
