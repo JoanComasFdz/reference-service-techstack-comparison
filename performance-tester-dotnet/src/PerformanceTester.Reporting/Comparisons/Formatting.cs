@@ -19,19 +19,19 @@ internal static class Formatting
     }
 
     /// <summary>A whole number, without separators.</summary>
-    public static string Count(int value) => value.ToString(CultureInfo.InvariantCulture);
+    public static string FormatCount(int value) => value.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>A date as <c>yyyy-MM-dd HH:mm:ss</c>.</summary>
-    public static string Date(DateTime value) => value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+    public static string FormatDate(DateTime value) => value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
     /// <summary>A UTC date as <c>yyyy-MM-dd HH:mm:ss UTC</c>, so a reader doesn't take it for local time.</summary>
-    public static string UtcDate(DateTime value) => $"{Date(value)} UTC";
+    public static string FormatUtcDate(DateTime value) => $"{FormatDate(value)} UTC";
 
     /// <summary>
     /// A duration as "1h 2m 3s", "2m 3s" or "3s": whole units, rounded down, leaving out the larger units that are
     /// zero.
     /// </summary>
-    public static string Duration(double seconds)
+    public static string FormatDuration(double seconds)
     {
         var hours = (int)(seconds / 3600);
         var minutes = (int)(seconds % 3600 / 60);

@@ -16,25 +16,25 @@ namespace PerformanceTester.Reporting.Comparisons;
 internal static class StoredWork
 {
     /// <summary>What doesn't match, one sentence each; nothing when the rows match, or weren't counted.</summary>
-    public static IReadOnlyList<string> Mismatches(TestReport report)
+    public static IReadOnlyList<string> FindMismatches(TestReport report)
     {
-        var events = EventsMismatch(report);
-        var writes = WritesMismatch(report);
+        var events = FindEventsMismatch(report);
+        var writes = FindWritesMismatch(report);
         return [.. events, .. writes];
     }
 
-    private static IEnumerable<string> EventsMismatch(TestReport report)
+    private static IEnumerable<string> FindEventsMismatch(TestReport report)
     {
         var expected = report.Configuration.NumEvents;
         if (report.Results.Phase2Consume.EventsStored is { } stored && stored != expected)
         {
-            var storedText = Formatting.Count(stored);
-            var expectedText = Formatting.Count(expected);
+            var storedText = Formatting.FormatCount(stored);
+            var expectedText = Formatting.FormatCount(expected);
             yield return $"{storedText} rows stored for {expectedText} events";
         }
     }
 
-    private static IEnumerable<string> WritesMismatch(TestReport report)
+    private static IEnumerable<string> FindWritesMismatch(TestReport report)
     {
         if (report.Results.Phase4WriteApi is not { RowsStored: { } stored } write)
         {
@@ -44,9 +44,9 @@ internal static class StoredWork
         var mostRows = write.TotalRequests + report.Configuration.ApiConcurrentWorkers;
         if (stored < write.SuccessCount || stored > mostRows)
         {
-            var storedText = Formatting.Count(stored);
-            var successful = Formatting.Count(write.SuccessCount);
-            var total = Formatting.Count(write.TotalRequests);
+            var storedText = Formatting.FormatCount(stored);
+            var successful = Formatting.FormatCount(write.SuccessCount);
+            var total = Formatting.FormatCount(write.TotalRequests);
             yield return $"{storedText} rows stored for {successful} successful writes of {total} write requests";
         }
     }

@@ -16,7 +16,7 @@ public sealed class FormattingTests
     {
         var date = new DateTime(2026, 12, 17, 9, 5, 7, DateTimeKind.Utc);
 
-        var text = Cultures.Under(Cultures.German, () => Formatting.UtcDate(date));
+        var text = Cultures.Under(Cultures.German, () => Formatting.FormatUtcDate(date));
         Assert.Equal("2026-12-17 09:05:07 UTC", text);
     }
 
@@ -34,7 +34,7 @@ public sealed class FormattingTests
     {
         var date = new DateTime(2026, 12, 17, 9, 5, 7, DateTimeKind.Utc);
 
-        var text = Cultures.Under(Cultures.German, () => Formatting.Date(date));
+        var text = Cultures.Under(Cultures.German, () => Formatting.FormatDate(date));
         Assert.Equal("2026-12-17 09:05:07", text);
     }
 
@@ -45,7 +45,7 @@ public sealed class FormattingTests
     [InlineData(3605, "1h 0m 5s")]
     public void Duration_ShouldLeaveOutTheLargerUnitsThatAreZero(double seconds, string expected)
     {
-        var text = Formatting.Duration(seconds);
+        var text = Formatting.FormatDuration(seconds);
         Assert.Equal(expected, text);
     }
 }

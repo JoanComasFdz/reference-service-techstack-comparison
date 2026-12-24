@@ -17,7 +17,7 @@ internal static class ComparisonMarkdown
     /// The comparison's file name, next to the reports': <c>test-report-{yyyyMMdd_HHmmss}-summary.md</c>, with the
     /// date of the latest run.
     /// </summary>
-    public static string FileName(ReportsToCompare reports)
+    public static string ToFileName(ReportsToCompare reports)
     {
         var latest = reports.Value.Max(report => report.TestDate);
         var timestamp = latest.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
@@ -35,12 +35,12 @@ internal static class ComparisonMarkdown
     /// What the comparison is for, below its heading: a baseline of trade-offs, and the settings that make one. A
     /// report pasted on its own still says what it measures.
     /// </summary>
-    private static IReadOnlyList<string> PurposeLines(TestReport reference)
+    private static IReadOnlyList<string> DescribePurpose(TestReport reference)
     {
         var workers = reference.Configuration.ApiConcurrentWorkers;
         IReadOnlyList<string> beyond = workers == 1
             ? []
-            : [$"**⚠️ Beyond the baseline:** these runs used {Formatting.Count(workers)} API workers, not 1, so calls per second and response times no longer measure one client's round trip. Don't compare them with 1-worker runs.", string.Empty];
+            : [$"**⚠️ Beyond the baseline:** these runs used {Formatting.FormatCount(workers)} API workers, not 1, so calls per second and response times no longer measure one client's round trip. Don't compare them with 1-worker runs.", string.Empty];
         return
         [
             "## What This Compares",
@@ -57,18 +57,18 @@ internal static class ComparisonMarkdown
     /// <param name="runtimeVersion">The .NET version the comparison runs on.</param>
     public static IReadOnlyList<Line> Render(ReportsToCompare reports, DateTime generatedAt, System.Version runtimeVersion)
     {
-        var generated = Formatting.UtcDate(generatedAt);
+        var generated = Formatting.FormatUtcDate(generatedAt);
         var measured = reports.Value.Select(Metrics.Measure).ToList();
         var runs = Comparability.Mark(measured);
         var reference = runs.First(run => run.IsComparable).Report;
         var environment = TestEnvironment.Render(reports, reference, runtimeVersion);
         var overview = MarkdownTable.Render(Tables.Runs, runs);
-        var aborted = AbortedLines(runs);
-        var failing = FailingLines(runs);
-        var notStored = NotStoredLines(runs);
-        var incompleteMonitoring = IncompleteMonitoringLines(runs);
-        var otherSettings = OtherSettingsLines(runs);
-        var warmup = WarmupLines(runs);
+        var aborted = DescribeAborted(runs);
+        var failing = DescribeFailing(runs);
+        var notStored = DescribeNotStored(runs);
+        var incompleteMonitoring = DescribeIncompleteMonitoring(runs);
+        var otherSettings = DescribeOtherSettings(runs);
+        var warmup = RenderWarmup(runs);
         var events = MarkdownTable.Render(Tables.Events, runs);
         var api = MarkdownTable.Render(Tables.Api, runs);
         var writeApi = WriteApiLines(runs);
@@ -76,7 +76,7 @@ internal static class ComparisonMarkdown
         var memory = MarkdownTable.Render(Tables.Memory, runs);
         var systemWide = MarkdownTable.Render(Tables.SystemWide, runs);
         var highlights = Highlights.Render(runs);
-        var purpose = PurposeLines(reference);
+        var purpose = DescribePurpose(reference);
         var atAGlance = AtAGlance.Render(runs);
         IReadOnlyList<string> texts =
         [
@@ -114,7 +114,7 @@ internal static class ComparisonMarkdown
     /// A warning that names each aborted run and why its API test stopped; nothing when every run completed. These
     /// runs are shown in the tables, but get no medal and no highlight.
     /// </summary>
-    private static IReadOnlyList<string> AbortedLines(IReadOnlyList<RunMetrics> runs)
+    private static IReadOnlyList<string> DescribeAborted(IReadOnlyList<RunMetrics> runs)
     {
         var aborted = runs.Where(run => run.WasAborted).ToList();
         if (aborted.Count == 0)
@@ -137,7 +137,7 @@ internal static class ComparisonMarkdown
     /// <see cref="RunMetrics.MaxErrorPercent"/> of its requests, with how many; nothing when none did. These runs are
     /// shown in the tables, but get no medal and no highlight.
     /// </summary>
-    private static IReadOnlyList<string> FailingLines(IReadOnlyList<RunMetrics> runs)
+    private static IReadOnlyList<string> DescribeFailing(IReadOnlyList<RunMetrics> runs)
     {
         var failing = runs.Where(run => run.HasTooManyErrors).ToList();
         if (failing.Count == 0)
@@ -146,7 +146,7 @@ internal static class ComparisonMarkdown
         }
 
         var threshold = Formatting.FormatNumber(RunMetrics.MaxErrorPercent, 1);
-        var counts = failing.SelectMany(ErrorCounts).Select(count => $"- {count}");
+        var counts = failing.SelectMany(DescribeErrorCounts).Select(count => $"- {count}");
         return
         [
             $"**⚠️ Runs with failed requests:** more than {threshold} % of their read or write API requests failed, so the service was failing, not just slow. They are shown, but get no medal and no highlight.",
@@ -160,7 +160,7 @@ internal static class ComparisonMarkdown
     /// A warning that names each run whose service didn't store the work it answered for, and what doesn't match;
     /// nothing when every service did. These runs are shown in the tables, but get no medal and no highlight.
     /// </summary>
-    private static IReadOnlyList<string> NotStoredLines(IReadOnlyList<RunMetrics> runs)
+    private static IReadOnlyList<string> DescribeNotStored(IReadOnlyList<RunMetrics> runs)
     {
         var notStored = runs.Where(run => run.HasStorageMismatch).ToList();
         if (notStored.Count == 0)
@@ -182,7 +182,7 @@ internal static class ComparisonMarkdown
     /// A warning that names each run whose monitors didn't sample the whole measured window, and what each missed;
     /// nothing when every run was fully monitored. These runs are shown in the tables, but get no medal and no highlight.
     /// </summary>
-    private static IReadOnlyList<string> IncompleteMonitoringLines(IReadOnlyList<RunMetrics> runs)
+    private static IReadOnlyList<string> DescribeIncompleteMonitoring(IReadOnlyList<RunMetrics> runs)
     {
         var incomplete = runs.Where(run => run.HasIncompleteMonitoring).ToList();
         if (incomplete.Count == 0)
@@ -206,7 +206,7 @@ internal static class ComparisonMarkdown
     /// reference group (<see cref="Comparability"/>), and what differs; nothing when every run is in the group. These
     /// runs are shown in the tables, but get no medal and no highlight.
     /// </summary>
-    private static IReadOnlyList<string> OtherSettingsLines(IReadOnlyList<RunMetrics> runs)
+    private static IReadOnlyList<string> DescribeOtherSettings(IReadOnlyList<RunMetrics> runs)
     {
         var others = runs.Where(run => !run.IsComparable).ToList();
         if (others.Count == 0)
@@ -231,28 +231,28 @@ internal static class ComparisonMarkdown
         return items.Select(item => $"- {name}: {item}");
     }
 
-    private static IEnumerable<string> ErrorCounts(RunMetrics run)
+    private static IEnumerable<string> DescribeErrorCounts(RunMetrics run)
     {
         var name = run.Report.MonitoredProcess.Name;
         var read = run.Report.Results.Phase3Api;
         var write = run.Report.Results.Phase4WriteApi;
-        if (RunMetrics.ErrorPercent(read) > RunMetrics.MaxErrorPercent)
+        if (RunMetrics.CalculateErrorPercent(read) > RunMetrics.MaxErrorPercent)
         {
-            yield return $"{name}: {ErrorCount(read)} read API requests failed";
+            yield return $"{name}: {FormatErrorCount(read)} read API requests failed";
         }
 
-        if (write is not null && RunMetrics.ErrorPercent(write) > RunMetrics.MaxErrorPercent)
+        if (write is not null && RunMetrics.CalculateErrorPercent(write) > RunMetrics.MaxErrorPercent)
         {
-            yield return $"{name}: {ErrorCount(write)} write API requests failed";
+            yield return $"{name}: {FormatErrorCount(write)} write API requests failed";
         }
     }
 
     /// <summary>The failed requests, of how many, and as a percentage: "450 of 1000 (45.00 %)".</summary>
-    private static string ErrorCount(ApiResults api)
+    private static string FormatErrorCount(ApiResults api)
     {
-        var failed = Formatting.Count(api.ErrorCount);
-        var total = Formatting.Count(api.TotalRequests);
-        var percent = RunMetrics.ErrorPercent(api);
+        var failed = Formatting.FormatCount(api.ErrorCount);
+        var total = Formatting.FormatCount(api.TotalRequests);
+        var percent = RunMetrics.CalculateErrorPercent(api);
         var percentText = Formatting.FormatNumber(percent, 2);
         return $"{failed} of {total} ({percentText} %)";
     }
@@ -294,7 +294,7 @@ internal static class ComparisonMarkdown
     }
 
     /// <summary>The warmup table, of the runs whose report recorded the warmup; nothing when none has.</summary>
-    private static IReadOnlyList<string> WarmupLines(IReadOnlyList<RunMetrics> runs)
+    private static IReadOnlyList<string> RenderWarmup(IReadOnlyList<RunMetrics> runs)
     {
         var warmedUp = runs.Where(HasWarmup).ToList();
         return warmedUp.Count == 0 ? [] : MarkdownTable.Render(Tables.Warmup, warmedUp);

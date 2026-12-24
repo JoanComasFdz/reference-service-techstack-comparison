@@ -21,13 +21,13 @@ internal static class Metrics
             cpu.MsPerEventMargin ?? double.NaN,
             cpu.MsPerCallMargin ?? double.NaN,
             cpu.MsPerWriteMargin ?? double.NaN);
-        var averageCpu = Average(summary.Service.Cpu);
-        var peakCpu = Peak(summary.Service.Cpu);
-        var averageMemory = Average(summary.Service.Memory);
-        var peakMemory = Peak(summary.Service.Memory);
-        var averageSystemCpu = Average(summary.System.Cpu);
-        var peakSystemCpu = Peak(summary.System.Cpu);
-        var averageSystemMemory = Average(summary.System.Memory);
+        var averageCpu = ReadAverage(summary.Service.Cpu);
+        var peakCpu = ReadPeak(summary.Service.Cpu);
+        var averageMemory = ReadAverage(summary.Service.Memory);
+        var peakMemory = ReadPeak(summary.Service.Memory);
+        var averageSystemCpu = ReadAverage(summary.System.Cpu);
+        var peakSystemCpu = ReadPeak(summary.System.Cpu);
+        var averageSystemMemory = ReadAverage(summary.System.Memory);
         return new RunMetrics(
             report,
             summary.Events,
@@ -52,7 +52,7 @@ internal static class Metrics
             margins);
     }
 
-    private static double Average(ResourceSummary? resource) => resource?.Avg ?? double.NaN;
+    private static double ReadAverage(ResourceSummary? resource) => resource?.Avg ?? double.NaN;
 
-    private static double Peak(ResourceSummary? resource) => resource?.Max ?? double.NaN;
+    private static double ReadPeak(ResourceSummary? resource) => resource?.Max ?? double.NaN;
 }

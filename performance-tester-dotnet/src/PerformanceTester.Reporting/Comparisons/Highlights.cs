@@ -20,14 +20,14 @@ internal static class Highlights
     /// </remarks>
     public static IReadOnlyList<string> Render(IReadOnlyList<RunMetrics> runs)
     {
-        var fastestEvents = Best(runs, run => run.Events.AvgRate, run => run.Margins.EventsRate, Medals.PlaceHighestFirst, "Fastest Event Processing", EventsPerSecond);
-        var fastestApi = Best(runs, run => run.Api.AvgRate, run => run.Margins.ApiRate, Medals.PlaceHighestFirst, "Fastest API Throughput", CallsPerSecond);
-        var cheapestEvents = Best(runs, run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.PlaceLowestFirst, "Lowest CPU per Event", Milliseconds);
-        var cheapestCalls = Best(runs, run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.PlaceLowestFirst, "Lowest CPU per API Call", Milliseconds);
-        var lowestMemory = Best(runs, run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.PlaceLowestFirst, "Lowest Peak Memory Usage", Mebibytes);
-        var writeApi = FastestWriteApi(runs);
-        var cheapestWrites = CheapestWrites(runs);
-        var warmup = LeastWarmupLost(runs);
+        var fastestEvents = DescribeBest(runs, run => run.Events.AvgRate, run => run.Margins.EventsRate, Medals.PlaceHighestFirst, "Fastest Event Processing", FormatEventsPerSecond);
+        var fastestApi = DescribeBest(runs, run => run.Api.AvgRate, run => run.Margins.ApiRate, Medals.PlaceHighestFirst, "Fastest API Throughput", FormatCallsPerSecond);
+        var cheapestEvents = DescribeBest(runs, run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.PlaceLowestFirst, "Lowest CPU per Event", FormatMilliseconds);
+        var cheapestCalls = DescribeBest(runs, run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.PlaceLowestFirst, "Lowest CPU per API Call", FormatMilliseconds);
+        var lowestMemory = DescribeBest(runs, run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.PlaceLowestFirst, "Lowest Peak Memory Usage", FormatMebibytes);
+        var writeApi = HighlightFastestWriteApi(runs);
+        var cheapestWrites = HighlightCheapestWrites(runs);
+        var warmup = HighlightLeastWarmupLost(runs);
         return
         [
             "## Performance Highlights",
@@ -44,7 +44,7 @@ internal static class Highlights
         ];
     }
 
-    private static IReadOnlyList<string> FastestWriteApi(IReadOnlyList<RunMetrics> runs)
+    private static IReadOnlyList<string> HighlightFastestWriteApi(IReadOnlyList<RunMetrics> runs)
     {
         var written = runs.Where(run => run.Report.Results.Phase4WriteApi is not null).ToList();
         if (written.Count == 0)
@@ -52,11 +52,11 @@ internal static class Highlights
             return [];
         }
 
-        var fastest = Best(written, run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.PlaceHighestFirst, "Fastest Write API Throughput", CallsPerSecond);
+        var fastest = DescribeBest(written, run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.PlaceHighestFirst, "Fastest Write API Throughput", FormatCallsPerSecond);
         return [fastest];
     }
 
-    private static IReadOnlyList<string> CheapestWrites(IReadOnlyList<RunMetrics> runs)
+    private static IReadOnlyList<string> HighlightCheapestWrites(IReadOnlyList<RunMetrics> runs)
     {
         var written = runs.Where(run => run.Report.Results.Phase4WriteApi is not null).ToList();
         if (written.Count == 0)
@@ -64,11 +64,11 @@ internal static class Highlights
             return [];
         }
 
-        var cheapest = Best(written, run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, Medals.PlaceLowestFirst, "Lowest CPU per Write Call", Milliseconds);
+        var cheapest = DescribeBest(written, run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, Medals.PlaceLowestFirst, "Lowest CPU per Write Call", FormatMilliseconds);
         return [cheapest];
     }
 
-    private static IReadOnlyList<string> LeastWarmupLost(IReadOnlyList<RunMetrics> runs)
+    private static IReadOnlyList<string> HighlightLeastWarmupLost(IReadOnlyList<RunMetrics> runs)
     {
         var recorded = runs.Where(run => !double.IsNaN(run.WarmupLostSeconds)).ToList();
         if (recorded.Count == 0)
@@ -82,7 +82,7 @@ internal static class Highlights
             return ["- **Least Time Lost to Warmup:** not ranked (no run's warmup was steady in every part)"];
         }
 
-        var least = Best(warmedUp, run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.PlaceLowestFirst, "Least Time Lost to Warmup", Seconds);
+        var least = DescribeBest(warmedUp, run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.PlaceLowestFirst, "Least Time Lost to Warmup", FormatSeconds);
         return [least];
     }
 
@@ -92,7 +92,7 @@ internal static class Highlights
     /// noise", or "noise unknown" when one of them has no margin (NaN, <see cref="Medals"/>). The value is written with
     /// <paramref name="text"/>.
     /// </summary>
-    private static string Best(
+    private static string DescribeBest(
         IReadOnlyList<RunMetrics> runs,
         Func<RunMetrics, double> measure,
         Func<RunMetrics, double> margin,
@@ -112,7 +112,7 @@ internal static class Highlights
         var gold = podium.Placings.Where(placing => placing.Place == 0).Select(placing => placing.Estimate).ToList();
         var winners = measured
             .Where((_, index) => gold.Contains(estimates[index]))
-            .OrderBy(run => Distance(measure, run, bestEstimate))
+            .OrderBy(run => CalculateDistance(measure, run, bestEstimate))
             .ToList();
         var best = winners[0];
         var bestValue = measure(best);
@@ -124,7 +124,7 @@ internal static class Highlights
         return $"- **{title}:** {best.Report.MonitoredProcess.Name} - {value}{ties}";
     }
 
-    private static double Distance(Func<RunMetrics, double> measure, RunMetrics run, Estimate best)
+    private static double CalculateDistance(Func<RunMetrics, double> measure, RunMetrics run, Estimate best)
     {
         var gap = measure(run) - best.Value;
         return Math.Abs(gap);
@@ -149,13 +149,13 @@ internal static class Highlights
         return !double.IsNaN(value);
     }
 
-    private static string EventsPerSecond(double value) => $"{Formatting.FormatNumber(value, 2)} events/s";
+    private static string FormatEventsPerSecond(double value) => $"{Formatting.FormatNumber(value, 2)} events/s";
 
-    private static string CallsPerSecond(double value) => $"{Formatting.FormatNumber(value, 2)} calls/s";
+    private static string FormatCallsPerSecond(double value) => $"{Formatting.FormatNumber(value, 2)} calls/s";
 
-    private static string Milliseconds(double value) => $"{Formatting.FormatNumber(value, 3)} ms";
+    private static string FormatMilliseconds(double value) => $"{Formatting.FormatNumber(value, 3)} ms";
 
-    private static string Seconds(double value) => $"{Formatting.FormatNumber(value, 2)} s";
+    private static string FormatSeconds(double value) => $"{Formatting.FormatNumber(value, 2)} s";
 
-    private static string Mebibytes(double value) => $"{Formatting.FormatNumber(value, 2)} MiB";
+    private static string FormatMebibytes(double value) => $"{Formatting.FormatNumber(value, 2)} MiB";
 }

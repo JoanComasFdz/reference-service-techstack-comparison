@@ -79,7 +79,7 @@ public sealed class HighlightsTests
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var unmeasuredRun = Runs.Of("unmeasured", runtime: 20, cpu: 1);
-        var unmeasuredReport = Runs.Unmeasured(unmeasuredRun);
+        var unmeasuredReport = Runs.MarkUnmeasured(unmeasuredRun);
         IReadOnlyList<RunMetrics> runs =
         [
             Metrics.Measure(unmeasuredReport),
@@ -98,7 +98,7 @@ public sealed class HighlightsTests
         var rustReport = Runs.Of("rust", runtime: 2, cpu: 1);
         var goRun = Metrics.Measure(goReport);
         var fasterApi = goRun.Api with { AvgRate = 5000 };
-        var rustAborted = Runs.Aborted(rustReport, "Aborting: 5 consecutive failures detected");
+        var rustAborted = Runs.MarkAborted(rustReport, "Aborting: 5 consecutive failures detected");
         var rust = Metrics.Measure(rustAborted) with { Api = fasterApi };
         IReadOnlyList<RunMetrics> runs = [rust, goRun];
 
@@ -128,7 +128,7 @@ public sealed class HighlightsTests
     public void Lines_WhenEveryRunWasAborted_ShouldSayNotMeasured()
     {
         var rustReport = Runs.Of("rust", runtime: 2, cpu: 1);
-        var rustAborted = Runs.Aborted(rustReport, "the service is down");
+        var rustAborted = Runs.MarkAborted(rustReport, "the service is down");
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rustAborted)];
 
         var lines = Highlights.Render(runs);
@@ -139,7 +139,7 @@ public sealed class HighlightsTests
     public void Lines_WhenNoRunHasProcessSamples_ShouldSayNotMeasured()
     {
         var unmeasuredRun = Runs.Of("unmeasured", runtime: 20, cpu: 1);
-        var unmeasuredReport = Runs.Unmeasured(unmeasuredRun);
+        var unmeasuredReport = Runs.MarkUnmeasured(unmeasuredRun);
         var run = Metrics.Measure(unmeasuredReport);
         IReadOnlyList<RunMetrics> runs = [run];
 

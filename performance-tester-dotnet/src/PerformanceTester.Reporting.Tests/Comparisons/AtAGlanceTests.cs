@@ -27,7 +27,7 @@ public sealed class AtAGlanceTests
         var goEvents = Runs.WithEventsAverage(goReport, average: 500, margin: 0);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
         var rustEvents = Runs.WithEventsAverage(rustReport, average: 900, margin: 0);
-        var rustAborted = Runs.Aborted(rustEvents, "Aborting: 5 consecutive failures detected");
+        var rustAborted = Runs.MarkAborted(rustEvents, "Aborting: 5 consecutive failures detected");
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goEvents), Metrics.Measure(rustAborted)];
 
         var lines = AtAGlance.Render(runs);

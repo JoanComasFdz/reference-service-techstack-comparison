@@ -60,7 +60,7 @@ internal static class Medals
 
         var current = placed[^1].Place;
         var leader = placed.First(placing => placing.Place == current);
-        var place = WithinNoise(leader.Estimate, estimate) ? current : current + 1;
+        var place = IsWithinNoise(leader.Estimate, estimate) ? current : current + 1;
         var placing = new Placing(estimate, place);
         return [.. placed, placing];
     }
@@ -69,7 +69,7 @@ internal static class Medals
     /// Whether the gap between <paramref name="first"/> and <paramref name="second"/> is within the noise of both;
     /// always when either's noise is unknown.
     /// </summary>
-    private static bool WithinNoise(Estimate first, Estimate second)
+    private static bool IsWithinNoise(Estimate first, Estimate second)
     {
         if (double.IsNaN(first.Margin) || double.IsNaN(second.Margin))
         {

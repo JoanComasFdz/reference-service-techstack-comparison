@@ -19,14 +19,14 @@ internal static class AtAGlance
         IReadOnlyList<Column> columns =
         [
             Tables.Process,
-            Placed(runs, "Events/s", run => run.Events.AvgRate, run => run.Margins.EventsRate, Medals.PlaceHighestFirst, 2),
-            Placed(runs, "Read calls/s", run => run.Api.AvgRate, run => run.Margins.ApiRate, Medals.PlaceHighestFirst, 2),
-            Placed(runs, "Write calls/s", run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.PlaceHighestFirst, 2),
-            Placed(runs, "CPU ms/event", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.PlaceLowestFirst, 3),
-            Placed(runs, "CPU ms/call", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.PlaceLowestFirst, 3),
-            Placed(runs, "CPU ms/write", run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, Medals.PlaceLowestFirst, 3),
-            Placed(runs, "Peak Memory (MiB)", run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.PlaceLowestFirst, 2),
-            Placed(runs, "Warmup lost (s)", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.PlaceLowestFirst, 2, run => run.IsWarmupLostRanked),
+            PlaceColumn(runs, "Events/s", run => run.Events.AvgRate, run => run.Margins.EventsRate, Medals.PlaceHighestFirst, 2),
+            PlaceColumn(runs, "Read calls/s", run => run.Api.AvgRate, run => run.Margins.ApiRate, Medals.PlaceHighestFirst, 2),
+            PlaceColumn(runs, "Write calls/s", run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.PlaceHighestFirst, 2),
+            PlaceColumn(runs, "CPU ms/event", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.PlaceLowestFirst, 3),
+            PlaceColumn(runs, "CPU ms/call", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.PlaceLowestFirst, 3),
+            PlaceColumn(runs, "CPU ms/write", run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, Medals.PlaceLowestFirst, 3),
+            PlaceColumn(runs, "Peak Memory (MiB)", run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.PlaceLowestFirst, 2),
+            PlaceColumn(runs, "Warmup lost (s)", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.PlaceLowestFirst, 2, run => run.IsWarmupLostRanked),
         ];
         var table = new Table(
             "## At a Glance (sorted by service - each value with its place in its own table)",
@@ -41,7 +41,7 @@ internal static class AtAGlance
     /// the run takes on the podium <paramref name="rank"/> builds from the ranked runs: <c>522.82 #1</c>. A run for
     /// which <paramref name="ranks"/> is false (when given) takes no place, and its value is marked <c>!</c>.
     /// </summary>
-    private static Column.Plain Placed(
+    private static Column.Plain PlaceColumn(
         IReadOnlyList<RunMetrics> runs,
         string header,
         Func<RunMetrics, double> measure,
@@ -53,10 +53,10 @@ internal static class AtAGlance
         var fit = ranks ?? (_ => true);
         var ranked = runs.Where(run => run.IsRanked && fit(run)).Select(run => ToEstimate(run, measure, margin));
         var podium = rank(ranked);
-        return new Column.Plain(header, run => Cell(run, measure, margin, podium, decimals, fit));
+        return new Column.Plain(header, run => FormatCell(run, measure, margin, podium, decimals, fit));
     }
 
-    private static string Cell(
+    private static string FormatCell(
         RunMetrics run,
         Func<RunMetrics, double> measure,
         Func<RunMetrics, double> margin,
@@ -77,7 +77,7 @@ internal static class AtAGlance
         }
 
         var place = podium.Placings.Where(placing => placing.Estimate == estimate).Select(placing => placing.Place + 1).FirstOrDefault();
-        return place == 0 ? text : $"{text} #{Formatting.Count(place)}";
+        return place == 0 ? text : $"{text} #{Formatting.FormatCount(place)}";
     }
 
     private static Estimate ToEstimate(RunMetrics run, Func<RunMetrics, double> measure, Func<RunMetrics, double> margin)

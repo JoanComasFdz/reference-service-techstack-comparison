@@ -142,8 +142,8 @@ internal sealed record RunMetrics(
     {
         get
         {
-            return ErrorPercent(Report.Results.Phase3Api) > MaxErrorPercent
-                || (Report.Results.Phase4WriteApi is { } write && ErrorPercent(write) > MaxErrorPercent);
+            return CalculateErrorPercent(Report.Results.Phase3Api) > MaxErrorPercent
+                || (Report.Results.Phase4WriteApi is { } write && CalculateErrorPercent(write) > MaxErrorPercent);
         }
     }
 
@@ -157,13 +157,13 @@ internal sealed record RunMetrics(
     public bool IsComparable => Differences.Count == 0;
 
     /// <summary>What the service didn't store of the work it answered for (<see cref="StoredWork"/>); empty when it did.</summary>
-    public IReadOnlyList<string> StorageMismatches => StoredWork.Mismatches(Report);
+    public IReadOnlyList<string> StorageMismatches => StoredWork.FindMismatches(Report);
 
     /// <summary>Whether the service's stored rows don't match the events it answered or the writes it confirmed.</summary>
     public bool HasStorageMismatch => StorageMismatches.Count > 0;
 
     /// <summary>What the service or system monitor missed of the measured window (<see cref="MonitorGaps"/>); empty when nothing.</summary>
-    public IReadOnlyList<string> MonitoringGaps => MonitorGaps.Incomplete(Report);
+    public IReadOnlyList<string> MonitoringGaps => MonitorGaps.DescribeIncomplete(Report);
 
     /// <summary>Whether the service or system monitor stopped early or left part of the measured window without a sample.</summary>
     public bool HasIncompleteMonitoring => MonitoringGaps.Count > 0;
@@ -178,14 +178,14 @@ internal sealed record RunMetrics(
     /// The read API test's failed requests as a percentage of its requests, from the counts: the report's
     /// <see cref="ApiResults.ErrorPercentage"/> is rounded to one decimal, too coarse for <see cref="MaxErrorPercent"/>.
     /// </summary>
-    public double ApiErrorPercent => ErrorPercent(Report.Results.Phase3Api);
+    public double ApiErrorPercent => CalculateErrorPercent(Report.Results.Phase3Api);
 
     /// <summary>The write API test's failed requests as a percentage of its requests; NaN without a write test.</summary>
     public double WriteApiErrorPercent
     {
         get
         {
-            return Report.Results.Phase4WriteApi is { } write ? ErrorPercent(write) : double.NaN;
+            return Report.Results.Phase4WriteApi is { } write ? CalculateErrorPercent(write) : double.NaN;
         }
     }
 
@@ -193,7 +193,7 @@ internal sealed record RunMetrics(
     private static bool IsBelowZero(double lost, double? margin) => lost + (margin ?? 0) < 0;
 
     /// <summary>The failed requests as a percentage of the requests; zero with no request.</summary>
-    public static double ErrorPercent(ApiResults api)
+    public static double CalculateErrorPercent(ApiResults api)
     {
         return api.TotalRequests > 0 ? api.ErrorCount * 100.0 / api.TotalRequests : 0;
     }
