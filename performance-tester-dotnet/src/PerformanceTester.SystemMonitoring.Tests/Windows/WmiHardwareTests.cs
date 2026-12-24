@@ -7,72 +7,81 @@ public sealed class WmiHardwareTests
 {
     private static readonly Option<string> None = new Option<string>.None();
 
-    [Fact]
-    public void ToMachineCpu_ShouldReadTheModelTheCoresAndTheSpeed()
+    public sealed class ToMachineCpu
     {
-        var name = new Option<string>.Some("AMD Ryzen 9 7950X 16-Core Processor    ");
-        var cores = new Option<string>.Some("16");
-        var speed = new Option<string>.Some("4501");
-        var wmiProcessor = new WmiProcessor(name, cores, speed);
-        var processor = new Option<WmiProcessor>.Some(wmiProcessor);
-        var expected = new MachineCpu { Model = "AMD Ryzen 9 7950X 16-Core Processor", LogicalProcessors = 32, PhysicalProcessors = 16, SpeedMhz = 4501 };
+        [Fact]
+        public void AProcessor_ReadsTheModelTheCoresAndTheSpeed()
+        {
+            var name = new Option<string>.Some("AMD Ryzen 9 7950X 16-Core Processor    ");
+            var cores = new Option<string>.Some("16");
+            var speed = new Option<string>.Some("4501");
+            var wmiProcessor = new WmiProcessor(name, cores, speed);
+            var processor = new Option<WmiProcessor>.Some(wmiProcessor);
+            var expected = new MachineCpu { Model = "AMD Ryzen 9 7950X 16-Core Processor", LogicalProcessors = 32, PhysicalProcessors = 16, SpeedMhz = 4501 };
 
-        var cpu = WmiHardware.ToMachineCpu(processor, 32);
-        Assert.Equal(expected, cpu);
+            var cpu = WmiHardware.ToMachineCpu(processor, 32);
+            Assert.Equal(expected, cpu);
+        }
+
+        [Fact]
+        public void WithoutAnything_IsUndetected()
+        {
+            var empty = new WmiProcessor(None, None, None);
+            var processor = new Option<WmiProcessor>.Some(empty);
+            var noProcessor = new Option<WmiProcessor>.None();
+            var expected = new MachineCpu { Model = "Unknown CPU", LogicalProcessors = 8, PhysicalProcessors = 1 };
+
+            var cpu = WmiHardware.ToMachineCpu(processor, 8);
+            var undetected = WmiHardware.ToMachineCpu(noProcessor, 8);
+            Assert.Equal(expected, cpu);
+            Assert.Equal(expected, undetected);
+        }
     }
 
-    [Fact]
-    public void ToMachineCpu_WithoutAnything_ShouldBeUndetected()
+    public sealed class ParseRam
     {
-        var empty = new WmiProcessor(None, None, None);
-        var processor = new Option<WmiProcessor>.Some(empty);
-        var noProcessor = new Option<WmiProcessor>.None();
-        var expected = new MachineCpu { Model = "Unknown CPU", LogicalProcessors = 8, PhysicalProcessors = 1 };
+        [Fact]
+        public void SeveralModules_AddsThemAndDescribesTheFirst()
+        {
+            var speed = new Option<string>.Some("4800");
+            var type = new Option<string>.Some("34");
+            var manufacturer = new Option<string>.Some("Kingston ");
+            var module = new WmiMemoryModule(17179869184, speed, type, manufacturer);
+            IReadOnlyList<WmiMemoryModule> modules = [module, module];
+            var expected = new MachineRam { TotalGb = 32.0, Speed = "4800 MHz", Type = "DDR5", Manufacturer = "Kingston" };
 
-        var cpu = WmiHardware.ToMachineCpu(processor, 8);
-        var undetected = WmiHardware.ToMachineCpu(noProcessor, 8);
-        Assert.Equal(expected, cpu);
-        Assert.Equal(expected, undetected);
+            var ram = WmiHardware.ParseRam(modules).OrThrow();
+            Assert.Equal(expected, ram);
+        }
+
+        [Fact]
+        public void WithoutAModule_Fails()
+        {
+            var ram = WmiHardware.ParseRam([]);
+            Assert.IsType<Result<MachineRam, string>.Failure>(ram);
+        }
     }
 
-    [Fact]
-    public void ParseRam_ShouldAddTheModulesAndDescribeTheFirst()
+    public sealed class ToMachineDisks
     {
-        var speed = new Option<string>.Some("4800");
-        var type = new Option<string>.Some("34");
-        var manufacturer = new Option<string>.Some("Kingston ");
-        var module = new WmiMemoryModule(17179869184, speed, type, manufacturer);
-        IReadOnlyList<WmiMemoryModule> modules = [module, module];
-        var expected = new MachineRam { TotalGb = 32.0, Speed = "4800 MHz", Type = "DDR5", Manufacturer = "Kingston" };
+        [Fact]
+        public void SeveralDrives_ListsTheLargeOnesWithTheirTypeFromTheMediaType()
+        {
+            var model = new Option<string>.Some("Samsung SSD 870 EVO 1TB      ");
+            var fixedMedia = new Option<string>.Some("Fixed hard disk media");
+            var removable = new Option<string>.Some("Removable Media");
+            var large = new WmiDiskDrive(model, 1000202273280, fixedMedia);
+            var small = new WmiDiskDrive(model, 64023257088, removable);
+            var unnamed = new WmiDiskDrive(None, 2000396321280, None);
+            IReadOnlyList<WmiDiskDrive> drives = [large, small, unnamed];
+            MachineDisk[] expected =
+            [
+                new() { Name = "Samsung SSD 870 EVO 1TB", Size = "931.5G", Type = "HDD", Model = "Samsung SSD 870 EVO 1TB" },
+                new() { Name = "Unknown Disk", Size = "1.9T", Type = "Unknown" },
+            ];
 
-        var ram = WmiHardware.ParseRam(modules).OrThrow();
-        Assert.Equal(expected, ram);
-    }
-
-    [Fact]
-    public void ParseRam_WithoutAModule_ShouldFail()
-    {
-        var ram = WmiHardware.ParseRam([]);
-        Assert.IsType<Result<MachineRam, string>.Failure>(ram);
-    }
-
-    [Fact]
-    public void ToMachineDisks_ShouldListTheLargeDrivesWithTheirTypeFromTheMediaType()
-    {
-        var model = new Option<string>.Some("Samsung SSD 870 EVO 1TB      ");
-        var fixedMedia = new Option<string>.Some("Fixed hard disk media");
-        var removable = new Option<string>.Some("Removable Media");
-        var large = new WmiDiskDrive(model, 1000202273280, fixedMedia);
-        var small = new WmiDiskDrive(model, 64023257088, removable);
-        var unnamed = new WmiDiskDrive(None, 2000396321280, None);
-        IReadOnlyList<WmiDiskDrive> drives = [large, small, unnamed];
-        MachineDisk[] expected =
-        [
-            new() { Name = "Samsung SSD 870 EVO 1TB", Size = "931.5G", Type = "HDD", Model = "Samsung SSD 870 EVO 1TB" },
-            new() { Name = "Unknown Disk", Size = "1.9T", Type = "Unknown" },
-        ];
-
-        var disks = WmiHardware.ToMachineDisks(drives);
-        Assert.Equal(expected, disks);
+            var disks = WmiHardware.ToMachineDisks(drives);
+            Assert.Equal(expected, disks);
+        }
     }
 }

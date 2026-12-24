@@ -17,7 +17,7 @@ public sealed class ResultTaskLinqExtensionsTests
     }
 
     [Fact]
-    public async Task Query_WhenEveryStepSucceeds_ShouldSeeEveryValue()
+    public async Task QueryWhereEveryStepSucceeds_SeesEveryValue()
     {
         var query = from first in SucceedAsync(2)
                     from second in SucceedAsync(first * 10)
@@ -30,7 +30,7 @@ public sealed class ResultTaskLinqExtensionsTests
     }
 
     [Fact]
-    public async Task Query_WhenAStepFails_ShouldStopThereWithItsError()
+    public async Task QueryWhereAStepFails_StopsThereWithItsError()
     {
         var calledAfterFailure = false;
         Task<Result<int, string>> Later(int value)
@@ -50,11 +50,14 @@ public sealed class ResultTaskLinqExtensionsTests
         Assert.False(calledAfterFailure);
     }
 
-    [Fact]
-    public async Task Select_WhenFailure_ShouldNotProject()
+    public sealed class Select
     {
-        var result = await FailAsync("boom").Select(value => value * 2);
-        var failure = Assert.IsType<Result<int, string>.Failure>(result);
-        Assert.Equal("boom", failure.Error);
+        [Fact]
+        public async Task Failure_DoesNotProject()
+        {
+            var result = await FailAsync("boom").Select(value => value * 2);
+            var failure = Assert.IsType<Result<int, string>.Failure>(result);
+            Assert.Equal("boom", failure.Error);
+        }
     }
 }

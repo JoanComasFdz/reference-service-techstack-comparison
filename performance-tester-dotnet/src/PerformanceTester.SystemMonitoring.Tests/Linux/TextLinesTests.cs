@@ -4,21 +4,27 @@ namespace PerformanceTester.SystemMonitoring.Tests.Linux;
 
 public sealed class TextLinesTests
 {
-    [Fact]
-    public void Of_ShouldSplitAtEveryKindOfLineBreak()
+    public sealed class Split
     {
-        string[] expected = ["a", "b", "c", "d"];
+        [Fact]
+        public void EveryKindOfLineBreak_SplitsTheText()
+        {
+            string[] expected = ["a", "b", "c", "d"];
 
-        var lines = TextLines.Split("a\nb\r\nc\rd");
-        Assert.Equal(expected, lines);
+            var lines = TextLines.Split("a\nb\r\nc\rd");
+            Assert.Equal(expected, lines);
+        }
     }
 
-    [Fact]
-    public void SplitPairs_ShouldSplitAtTheFirstSeparatorAndTrimTheKey()
+    public sealed class SplitPairs
     {
-        KeyValuePair<string, string>[] expected = [KeyValuePair.Create("model name", "\tx: y")];
+        [Fact]
+        public void SeveralSeparators_SplitsAtTheFirstAndTrimsTheKey()
+        {
+            KeyValuePair<string, string>[] expected = [KeyValuePair.Create("model name", "\tx: y")];
 
-        var pairs = TextLines.SplitPairs("model name\t:\tx: y\nno separator\n", ':');
-        Assert.Equal(expected, pairs);
+            var pairs = TextLines.SplitPairs("model name\t:\tx: y\nno separator\n", ':');
+            Assert.Equal(expected, pairs);
+        }
     }
 }

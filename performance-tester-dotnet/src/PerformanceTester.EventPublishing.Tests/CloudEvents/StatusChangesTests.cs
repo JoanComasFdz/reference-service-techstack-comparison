@@ -5,7 +5,7 @@ namespace PerformanceTester.EventPublishing.Tests.CloudEvents;
 public sealed class StatusChangesTests
 {
     [Fact]
-    public void DeviceIds_ShouldBeDevice001ToDevice999()
+    public void DeviceIds_AreDevice001ToDevice999()
     {
         var indexes = Enumerable.Range(0, StatusChanges.DeviceCount);
         var values = indexes.Select(StatusChanges.FormatDeviceId).ToList();
@@ -16,7 +16,7 @@ public sealed class StatusChangesTests
     }
 
     [Fact]
-    public void Transitions_ShouldBeEveryChangeBetweenTwoDifferentStatuses()
+    public void Transitions_AreEveryChangeBetweenTwoDifferentStatuses()
     {
         var pairs = StatusChanges.Transitions
             .Select(transition => $"{transition.Previous}->{transition.Current}")
