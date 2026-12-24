@@ -4,9 +4,9 @@ namespace PerformanceTester.Architecture.Tests;
 internal static class ProjectFiles
 {
     /// <summary>Every <c>.csproj</c> under <c>src/</c>.</summary>
-    public static IReadOnlyList<ProjectFile> UnderSrc()
+    public static IReadOnlyList<ProjectFile> ReadUnderSrc()
     {
-        var src = SourceFiles.SrcFolder();
+        var src = SourceFiles.FindSrcFolder();
         var files = Directory.EnumerateFiles(src, "*.csproj", SearchOption.AllDirectories);
         return files.Select(file => Read(src, file)).ToList();
     }

@@ -11,7 +11,7 @@ namespace PerformanceTester.Analyzers.Tests;
 public class WrappingAnalyzerTests
 {
     [Fact]
-    public async Task Analyze_ParametersOnOneLine_Allows()
+    public async Task ParametersOnOneLine_Allows()
     {
         const string code = """
             public static class Probe
@@ -27,7 +27,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ParametersOnePerLine_Allows()
+    public async Task ParametersOnePerLine_Allows()
     {
         const string code = """
             public static class Probe
@@ -45,7 +45,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_SeveralParametersOnAContinuationLine_Reports()
+    public async Task SeveralParametersOnAContinuationLine_Reports()
     {
         const string code = """
             public static class Probe
@@ -62,7 +62,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ArgumentsSplitUnevenly_Reports()
+    public async Task ArgumentsSplitUnevenly_Reports()
     {
         const string code = """
             public static class Probe
@@ -84,7 +84,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_MultiLineLambdaAsTheLastArgument_Allows()
+    public async Task MultiLineLambdaAsTheLastArgument_Allows()
     {
         const string code = """
             using System;
@@ -110,7 +110,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ExpressionBodyOnTheArrowLine_Allows()
+    public async Task ExpressionBodyOnTheArrowLine_Allows()
     {
         const string code = """
             public static class Probe
@@ -123,7 +123,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ExpressionBodyOnTheNextLine_Reports()
+    public async Task ExpressionBodyOnTheNextLine_Reports()
     {
         const string code = """
             public static class Probe
@@ -137,7 +137,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_PropertyBodyOnTheNextLine_Reports()
+    public async Task PropertyBodyOnTheNextLine_Reports()
     {
         const string code = """
             public sealed class Probe(int value)
@@ -151,7 +151,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_LambdaBodyOnTheNextLine_Reports()
+    public async Task LambdaBodyOnTheNextLine_Reports()
     {
         const string code = """
             using System;
@@ -170,7 +170,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ForwardingCallOnTheNextLine_Allows()
+    public async Task ForwardingCallOnTheNextLine_Allows()
     {
         const string code = """
             public static class Probe
@@ -189,7 +189,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ForwardingConstructionOnTheNextLine_Allows()
+    public async Task ForwardingConstructionOnTheNextLine_Allows()
     {
         const string code = """
             public sealed record Point(int X, int Y);
@@ -205,7 +205,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CollectionOnTheNextLine_Allows()
+    public async Task CollectionOnTheNextLine_Allows()
     {
         const string code = """
             using System.Collections.Generic;
@@ -224,7 +224,7 @@ public class WrappingAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_QueryOnTheNextLine_Allows()
+    public async Task QueryOnTheNextLine_Allows()
     {
         const string code = """
             using System.Collections.Generic;

@@ -8,9 +8,9 @@ internal static class DocFiles
     private static readonly string[] SkippedFolders = ["/bin/", "/obj/", "/test-results/", "/node_modules/"];
 
     /// <summary>Every Markdown file and how-it-works page under the tester's folder (the one that holds <c>src/</c>), build output left out.</summary>
-    public static IReadOnlyList<DocFile> UnderTester()
+    public static IReadOnlyList<DocFile> ReadUnderTester()
     {
-        var src = SourceFiles.SrcFolder();
+        var src = SourceFiles.FindSrcFolder();
         var tester = Directory.GetParent(src)?.FullName ?? throw new InvalidOperationException($"{src} has no parent folder.");
         var files = Patterns.SelectMany(pattern => Directory.EnumerateFiles(tester, pattern, SearchOption.AllDirectories));
         return files

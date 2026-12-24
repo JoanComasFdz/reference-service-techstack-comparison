@@ -11,7 +11,7 @@ namespace PerformanceTester.Analyzers.Tests;
 public class PartialTypeFileNameAnalyzerTests
 {
     [Fact]
-    public async Task Analyze_UnionInAFileNamedAfterIt_Allows()
+    public async Task UnionInAFileNamedAfterIt_Allows()
     {
         const string code = """
             public partial record ProcessMonitorProgress
@@ -24,7 +24,7 @@ public class PartialTypeFileNameAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_RenamedUnion_Reports()
+    public async Task RenamedUnion_Reports()
     {
         const string code = """
             public partial record {|#0:MonitorProgress|}
@@ -37,7 +37,7 @@ public class PartialTypeFileNameAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_RegexClassInAnotherFile_Reports()
+    public async Task RegexClassInAnotherFile_Reports()
     {
         const string code = """
             namespace Text;
@@ -52,7 +52,7 @@ public class PartialTypeFileNameAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_GenericTypeNamedWithoutItsParameters_Allows()
+    public async Task GenericTypeNamedWithoutItsParameters_Allows()
     {
         const string code = """
             public abstract partial record Result<TSuccess, TFailure>;
@@ -62,7 +62,7 @@ public class PartialTypeFileNameAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_NonPartialTypeInAnotherFile_LeavesItToStyleCop()
+    public async Task NonPartialTypeInAnotherFile_LeavesItToStyleCop()
     {
         const string code = """
             public sealed record Elsewhere(int A);
@@ -72,7 +72,7 @@ public class PartialTypeFileNameAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_PartialTypeAfterAnotherType_LeavesItToStyleCop()
+    public async Task PartialTypeAfterAnotherType_LeavesItToStyleCop()
     {
         // SA1649 checks the first type, and SA1402 reports the second one.
         const string code = """
@@ -85,7 +85,7 @@ public class PartialTypeFileNameAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_NestedCasesNamedDifferently_Allows()
+    public async Task NestedCasesNamedDifferently_Allows()
     {
         const string code = """
             namespace Monitoring;

@@ -12,12 +12,12 @@ public static class WarningSettings
     private static readonly string[] WarningProperties = ["NoWarn", "TreatWarningsAsErrors", "WarningsAsErrors", "WarningsNotAsErrors"];
 
     /// <summary>Each warning property a project file sets, as <c>"Project/Project.csproj: NoWarn"</c>.</summary>
-    public static IReadOnlyList<string> SetInProjectFiles(IReadOnlyList<ProjectFile> projects)
+    public static IReadOnlyList<string> FindSetInProjectFiles(IReadOnlyList<ProjectFile> projects)
     {
-        return projects.SelectMany(WarningPropertiesOf).ToList();
+        return projects.SelectMany(ReadWarningProperties).ToList();
     }
 
-    private static IEnumerable<string> WarningPropertiesOf(ProjectFile project)
+    private static IEnumerable<string> ReadWarningProperties(ProjectFile project)
     {
         var document = XDocument.Parse(project.Xml);
         var properties = document.Descendants()

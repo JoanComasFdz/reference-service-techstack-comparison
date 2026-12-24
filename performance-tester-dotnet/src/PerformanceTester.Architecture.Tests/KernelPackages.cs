@@ -13,13 +13,13 @@ public static class KernelPackages
     private const string Kernel = "PerformanceTester.Infrastructure";
 
     /// <summary>Each package the kernel's project file references.</summary>
-    public static IReadOnlyList<string> Referenced(IReadOnlyList<ProjectFile> projects)
+    public static IReadOnlyList<string> FindReferenced(IReadOnlyList<ProjectFile> projects)
     {
         var kernel = projects.Where(project => Path.GetFileNameWithoutExtension(project.RelativePath) == Kernel);
-        return kernel.SelectMany(PackagesOf).ToList();
+        return kernel.SelectMany(ReadPackages).ToList();
     }
 
-    private static IEnumerable<string> PackagesOf(ProjectFile project)
+    private static IEnumerable<string> ReadPackages(ProjectFile project)
     {
         var document = XDocument.Parse(project.Xml);
         return document.Descendants()

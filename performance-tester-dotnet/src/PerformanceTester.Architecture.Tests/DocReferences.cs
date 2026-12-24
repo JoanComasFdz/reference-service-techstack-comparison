@@ -18,7 +18,7 @@ public static partial class DocReferences
     /// <summary>Each named file that isn't under <c>src/</c>, as <c>"document: name"</c>.</summary>
     /// <param name="docs">The documents to read.</param>
     /// <param name="sourceFiles">The <c>.cs</c> files under <c>src/</c>, relative to it, with '/'.</param>
-    public static IReadOnlyList<string> Missing(IReadOnlyList<DocFile> docs, IReadOnlyList<string> sourceFiles)
+    public static IReadOnlyList<string> FindMissing(IReadOnlyList<DocFile> docs, IReadOnlyList<string> sourceFiles)
     {
         var missing =
             from doc in docs

@@ -14,7 +14,7 @@ public class ArgumentsAnalyzerTests
     private const string ImpureValue = "built from a value that changes on every read (a new Guid, the clock, a random number)";
 
     [Fact]
-    public async Task Analyze_ConstructionAsArgument_Reports()
+    public async Task ConstructionAsArgument_Reports()
     {
         const string code = """
             public static class Monitor
@@ -30,7 +30,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_TargetTypedConstructionAsArgument_Reports()
+    public async Task TargetTypedConstructionAsArgument_Reports()
     {
         const string code = """
             public static class Monitor
@@ -46,7 +46,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_AnonymousObjectAsArgument_Reports()
+    public async Task AnonymousObjectAsArgument_Reports()
     {
         const string code = """
             public static class Logging
@@ -62,7 +62,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ConstructionNestedInConstruction_Reports()
+    public async Task ConstructionNestedInConstruction_Reports()
     {
         const string code = """
             public static class Sampler
@@ -76,7 +76,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CallResultAsArgument_Reports()
+    public async Task CallResultAsArgument_Reports()
     {
         const string code = """
             public static class Readings
@@ -89,7 +89,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_AwaitedCallAsArgument_Reports()
+    public async Task AwaitedCallAsArgument_Reports()
     {
         const string code = """
             public static class Readings
@@ -105,7 +105,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_MemberOfCallResultAsArgument_Reports()
+    public async Task MemberOfCallResultAsArgument_Reports()
     {
         const string code = """
             public static class Readings
@@ -121,7 +121,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ConditionalCallAsArgument_Reports()
+    public async Task ConditionalCallAsArgument_Reports()
     {
         const string code = """
             public static class Readings
@@ -137,7 +137,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ChainAsArgument_Reports()
+    public async Task ChainAsArgument_Reports()
     {
         const string code = """
             public static class Readings
@@ -153,7 +153,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CollectionExpressionAsArgument_Reports()
+    public async Task CollectionExpressionAsArgument_Reports()
     {
         const string code = """
             public static class Sampler
@@ -167,7 +167,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ArrayCreationAsArgument_Reports()
+    public async Task ArrayCreationAsArgument_Reports()
     {
         const string code = """
             public static class Buffers
@@ -183,7 +183,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ImplicitArrayAsArgument_Reports()
+    public async Task ImplicitArrayAsArgument_Reports()
     {
         const string code = """
             public static class Buffers
@@ -199,7 +199,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CallInBaseInitializer_Reports()
+    public async Task CallInBaseInitializer_Reports()
     {
         const string code = """
             public class Base(int value)
@@ -220,7 +220,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CallInThisInitializer_Reports()
+    public async Task CallInThisInitializer_Reports()
     {
         const string code = """
             public sealed class Counter
@@ -243,7 +243,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ConstructionInPrimaryConstructorBase_Reports()
+    public async Task ConstructionInPrimaryConstructorBase_Reports()
     {
         const string code = """
             public abstract record Step(Sampling Sampling);
@@ -255,7 +255,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ConstructionInLambdaBody_Reports()
+    public async Task ConstructionInLambdaBody_Reports()
     {
         const string code = """
             public static class Sampler
@@ -269,7 +269,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ShortLambdaCallingSimpleMember_Allows()
+    public async Task ShortLambdaCallingSimpleMember_Allows()
     {
         const string code = """
             public static class Naming
@@ -283,7 +283,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ShortLambdaCallingMemberOfAnElement_Allows()
+    public async Task ShortLambdaCallingMemberOfAnElement_Allows()
     {
         const string code = """
             public static class Pairs
@@ -297,7 +297,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_LambdaPassingItsParameterToAStaticCall_Reports()
+    public async Task LambdaPassingItsParameterToAStaticCall_Reports()
     {
         const string code = """
             public static class Files
@@ -313,7 +313,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_LambdaChainOnItsParameter_Reports()
+    public async Task LambdaChainOnItsParameter_Reports()
     {
         const string code = """
             public static class Help
@@ -329,7 +329,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_LambdaCallingADelegateOnItsParameter_Reports()
+    public async Task LambdaCallingADelegateOnItsParameter_Reports()
     {
         const string code = """
             public static class Tracking
@@ -357,7 +357,7 @@ public class ArgumentsAnalyzerTests
     [InlineData("typeof(int)")]
     [InlineData("default(int)")]
     [InlineData("$\"{value} items\"")]
-    public async Task Analyze_SimpleExpressionAsArgument_Allows(string argument)
+    public async Task SimpleExpressionAsArgument_Allows(string argument)
     {
         var code = $$"""
             public static class Simple
@@ -373,7 +373,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_EmptyCollectionAsArgument_Allows()
+    public async Task EmptyCollectionAsArgument_Allows()
     {
         const string code = """
             public static class Simple
@@ -389,7 +389,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CallUnderCast_Reports()
+    public async Task CallUnderCast_Reports()
     {
         const string code = """
             public static class Retry
@@ -403,7 +403,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CallUnderCoalesce_Reports()
+    public async Task CallUnderCoalesce_Reports()
     {
         const string code = """
             public static class Json
@@ -419,7 +419,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CallUnderConditionalOperator_Reports()
+    public async Task CallUnderConditionalOperator_Reports()
     {
         const string code = """
             public static class Simple
@@ -435,7 +435,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ConstructionsUnderConditionalOperator_Reports()
+    public async Task ConstructionsUnderConditionalOperator_Reports()
     {
         const string code = """
             public static class Simple
@@ -451,7 +451,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ConstructionUnderCoalesce_Reports()
+    public async Task ConstructionUnderCoalesce_Reports()
     {
         const string code = """
             public static class Simple
@@ -467,7 +467,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CollectionUnderCoalesce_Reports()
+    public async Task CollectionUnderCoalesce_Reports()
     {
         const string code = """
             public static class Simple
@@ -483,7 +483,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_OperatorOverSimpleValues_Allows()
+    public async Task OperatorOverSimpleValues_Allows()
     {
         const string code = """
             public static class Simple
@@ -500,7 +500,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_SwitchExpressionWhoseArmCalls_Reports()
+    public async Task SwitchExpressionWhoseArmCalls_Reports()
     {
         const string code = """
             public static class Simple
@@ -520,7 +520,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_SwitchExpressionWhoseWhenClauseCalls_Reports()
+    public async Task SwitchExpressionWhoseWhenClauseCalls_Reports()
     {
         const string code = """
             public static class Simple
@@ -540,7 +540,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_SwitchExpressionOverSimpleValues_Allows()
+    public async Task SwitchExpressionOverSimpleValues_Allows()
     {
         const string code = """
             public static class Simple
@@ -560,7 +560,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_WithExpressionThatCalls_Reports()
+    public async Task WithExpressionThatCalls_Reports()
     {
         const string code = """
             public static class Simple
@@ -576,7 +576,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_WithExpressionOverSimpleValues_Allows()
+    public async Task WithExpressionOverSimpleValues_Allows()
     {
         const string code = """
             public static class Simple
@@ -592,7 +592,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CheckedCallUnderOperator_Reports()
+    public async Task CheckedCallUnderOperator_Reports()
     {
         const string code = """
             public static class Simple
@@ -608,7 +608,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CheckedCall_ReportsTheCall()
+    public async Task CheckedCall_ReportsTheCall()
     {
         const string code = """
             public static class Simple
@@ -624,7 +624,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_QueryExpression_Reports()
+    public async Task QueryExpression_Reports()
     {
         const string code = """
             public static class Simple
@@ -640,7 +640,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_QueryExpressionUnderOperator_Reports()
+    public async Task QueryExpressionUnderOperator_Reports()
     {
         const string code = """
             public static class Simple
@@ -656,7 +656,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ConditionWithCallsOutsideAssert_Reports()
+    public async Task ConditionWithCallsOutsideAssert_Reports()
     {
         const string code = """
             public static class Simple
@@ -672,7 +672,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CallsInInterpolation_Allows()
+    public async Task CallsInInterpolation_Allows()
     {
         const string code = """
             public static class Messages
@@ -688,7 +688,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CallArgumentsInsideInterpolation_Allows()
+    public async Task CallArgumentsInsideInterpolation_Allows()
     {
         const string code = """
             public static class Messages
@@ -706,7 +706,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_NewGuidInsideInterpolationOutsideArgument_Reports()
+    public async Task NewGuidInsideInterpolationOutsideArgument_Reports()
     {
         const string code = """
             public static class Folders
@@ -719,7 +719,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_CallsInStringConcatenation_Allows()
+    public async Task CallsInStringConcatenation_Allows()
     {
         const string code = """
             public static class Messages
@@ -735,7 +735,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_NewGuidInInterpolation_Reports()
+    public async Task NewGuidInInterpolation_Reports()
     {
         const string code = """
             public static class Scripts
@@ -749,7 +749,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ClockInStringConcatenation_Reports()
+    public async Task ClockInStringConcatenation_Reports()
     {
         const string code = """
             public static class Messages
@@ -765,7 +765,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_RunClockReadInsideAnArgument_Reports()
+    public async Task RunClockReadInsideAnArgument_Reports()
     {
         const string code = """
             public static class RunClock
@@ -786,7 +786,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_NewGuidAsArgument_Reports()
+    public async Task NewGuidAsArgument_Reports()
     {
         const string code = """
             public static class Folders
@@ -802,7 +802,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_RandomInOperator_Reports()
+    public async Task RandomInOperator_Reports()
     {
         const string code = """
             public static class Devices
@@ -818,7 +818,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ClockPropertyAsItIs_Allows()
+    public async Task ClockPropertyAsItIs_Allows()
     {
         const string code = """
             public static class Samples
@@ -834,7 +834,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_TimeSpanFromLiteral_Allows()
+    public async Task TimeSpanFromLiteral_Allows()
     {
         const string code = """
             public static class Waits
@@ -850,7 +850,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_TimeSpanFromVariable_Reports()
+    public async Task TimeSpanFromVariable_Reports()
     {
         const string code = """
             public static class Waits
@@ -866,7 +866,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_OtherCallWithLiterals_Reports()
+    public async Task OtherCallWithLiterals_Reports()
     {
         const string code = """
             public static class Dates
@@ -882,7 +882,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_InsideBuilderChain_Allows()
+    public async Task InsideBuilderChain_Allows()
     {
         const string code = """
             public static class Reports
@@ -901,7 +901,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_StaticBuilderCallAsArgument_Allows()
+    public async Task StaticBuilderCallAsArgument_Allows()
     {
         const string code = """
             public static class Reports
@@ -917,7 +917,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_VariableNamedBuilder_Reports()
+    public async Task VariableNamedBuilder_Reports()
     {
         const string code = """
             public static class Reports
@@ -933,7 +933,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ChainInAssertInTests_Allows()
+    public async Task ChainInAssertInTests_Allows()
     {
         const string code = """
             public static class ReportFilesTests
@@ -949,7 +949,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ChainInAssertInProduction_Reports()
+    public async Task ChainInAssertInProduction_Reports()
     {
         const string code = """
             public static class ReportFiles
@@ -965,7 +965,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ChainOutsideAssertInTests_Reports()
+    public async Task ChainOutsideAssertInTests_Reports()
     {
         const string code = """
             public static class ChartTests
@@ -981,7 +981,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ConditionInAssertInTests_Allows()
+    public async Task ConditionInAssertInTests_Allows()
     {
         const string code = """
             public static class ContractTests
@@ -999,7 +999,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_SingleCallAsAssertCondition_Allows()
+    public async Task SingleCallAsAssertCondition_Allows()
     {
         const string code = """
             public static class NamingTests
@@ -1015,7 +1015,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ActInsideAssertEqualInTests_Reports()
+    public async Task ActInsideAssertEqualInTests_Reports()
     {
         const string code = """
             public static class ReadingsTests
@@ -1031,7 +1031,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_LambdaAsArgument_Allows()
+    public async Task LambdaAsArgument_Allows()
     {
         const string code = """
             public static class Observations
@@ -1045,7 +1045,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ReturnedConstruction_Allows()
+    public async Task ReturnedConstruction_Allows()
     {
         const string code = """
             public static class Observations
@@ -1061,7 +1061,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ConstructionAsMatchArm_Allows()
+    public async Task ConstructionAsMatchArm_Allows()
     {
         const string code = """
             public static class Sampler
@@ -1082,7 +1082,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_NamedValuesAboveTheCall_Allows()
+    public async Task NamedValuesAboveTheCall_Allows()
     {
         const string code = """
             public static class Sampler
@@ -1099,7 +1099,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_FluentChainAsStatement_Allows()
+    public async Task FluentChainAsStatement_Allows()
     {
         const string code = """
             public static class Naming
@@ -1117,7 +1117,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_ConstructionsInNamedCollection_Allows()
+    public async Task ConstructionsInNamedCollection_Allows()
     {
         const string code = """
             public static class Sampler
@@ -1134,7 +1134,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_AttributeArguments_Allows()
+    public async Task AttributeArguments_Allows()
     {
         const string code = """
             public static class Settings
@@ -1149,7 +1149,7 @@ public class ArgumentsAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_IndexerArgument_Allows()
+    public async Task IndexerArgument_Allows()
     {
         // The rule names calls, constructions and initialisers; an indexer's argument isn't checked.
         const string code = """

@@ -26,7 +26,7 @@ internal static partial class WallClockReads
 
     /// <summary>The production files in <paramref name="files"/> that read the system clock and aren't <see cref="Allowed"/>.</summary>
     /// <param name="files">Each file's path relative to <c>src/</c>, with '/', and its text.</param>
-    public static IReadOnlyList<string> Unexpected(IReadOnlyList<(string Path, string Text)> files) =>
+    public static IReadOnlyList<string> FindUnexpected(IReadOnlyList<(string Path, string Text)> files) =>
         files
             .Where(file => IsProduction(file.Path))
             .Where(file => !Allowed.Contains(file.Path))
@@ -39,7 +39,7 @@ internal static partial class WallClockReads
 
     /// <summary>The production files in <paramref name="files"/> other than <see cref="Clock"/> that use <c>Stopwatch</c>.</summary>
     /// <param name="files">Each file's path relative to <c>src/</c>, with '/', and its text.</param>
-    public static IReadOnlyList<string> UnexpectedStopwatches(IReadOnlyList<(string Path, string Text)> files) =>
+    public static IReadOnlyList<string> FindUnexpectedStopwatches(IReadOnlyList<(string Path, string Text)> files) =>
         files
             .Where(file => IsProduction(file.Path))
             .Where(file => file.Path != Clock)
