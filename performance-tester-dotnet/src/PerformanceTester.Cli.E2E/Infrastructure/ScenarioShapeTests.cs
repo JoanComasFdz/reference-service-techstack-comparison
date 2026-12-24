@@ -31,7 +31,7 @@ public sealed partial class ScenarioShapeTests
     }
 
     [Fact]
-    public void ThereAreScenarios()
+    public void TheE2EProject_HasScenarios()
     {
         var sources = ReadSources();
         Assert.NotEmpty(sources);
@@ -41,7 +41,7 @@ public sealed partial class ScenarioShapeTests
 
     [Theory]
     [MemberData(nameof(ListScenarioFiles))]
-    public void AScenarioFileIsItsClassInAFolderOfItsOwnUnderItsDomain(string file)
+    public void AScenarioFile_IsItsClassInAFolderOfItsOwnUnderItsDomain(string file)
     {
         // Scenarios/<Domain>/<Topic>/<Topic>Tests.cs
         var parts = file.Split('/');
@@ -60,18 +60,21 @@ public sealed partial class ScenarioShapeTests
 
     [Theory]
     [MemberData(nameof(ListScenarioMethods))]
-    public void AScenarioIsAnAsyncFactNamedAsASentence(string scenario)
+    public void AScenario_IsAnAsyncFactNamedAchievementThenSituation(string scenario)
     {
         var method = FindMethod(scenario);
         Assert.True(method.GetCustomAttribute<FactAttribute>() is not null, $"{scenario} isn't a [Fact].");
         Assert.True(method.ReturnType == typeof(Task), $"{scenario} doesn't return Task.");
         Assert.True(method.GetParameters().Length == 0, $"{scenario} takes parameters.");
-        Assert.True(!method.Name.Contains('_'), $"{scenario}: its name is a sentence in PascalCase, without underscores.");
+        var parts = method.Name.Split('_');
+        Assert.True(
+            parts.Length == 2 && parts.All(part => part.Length > 0),
+            $"{scenario}: its name is Achievement_Situation, what the user achieves and when, with one underscore between.");
     }
 
     [Theory]
     [MemberData(nameof(ListScenarioMethods))]
-    public void AScenarioIsAGivenThenWhenAndThenRounds(string scenario)
+    public void AScenario_IsAGivenThenWhenAndThenRounds(string scenario)
     {
         var body = ReadBody(scenario);
         var initials = Round().Matches(body).Select(match => match.Groups[1].Value[0]);
@@ -84,7 +87,7 @@ public sealed partial class ScenarioShapeTests
 
     [Theory]
     [MemberData(nameof(ListScenarioMethods))]
-    public void AScenarioCallsOnlyTheInfrastructure(string scenario)
+    public void AScenario_CallsOnlyTheInfrastructure(string scenario)
     {
         var body = ReadBody(scenario);
         // Only code counts: a comment or a string may say "Process" or "File." in prose.
@@ -95,7 +98,7 @@ public sealed partial class ScenarioShapeTests
 
     [Theory]
     [MemberData(nameof(ListScenarioMethods))]
-    public void AScenarioReadsAndAssertsOnSeparateLines(string scenario)
+    public void AScenario_ReadsAndAssertsOnSeparateLines(string scenario)
     {
         var body = ReadBody(scenario);
         Assert.True(

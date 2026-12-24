@@ -13,7 +13,7 @@ namespace PerformanceTester.Cli.E2E.Scenarios.TestCommand;
 public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 {
     [Fact]
-    public async Task ATestRunMeasuresTheReferenceServiceAndWritesItsReports()
+    public async Task UserGetsTheServiceMeasuredAndItsReports_AfterATestRun()
     {
         // Given
         await ReferenceService.IsRunningAsync();
@@ -54,7 +54,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 ## a. Test shape
 
 - A class is `public sealed class <Topic>Tests(ITestOutputHelper output) : BaseE2E(output)`, in a folder of its own under its domain folder (rule g).
-- A scenario is one `[Fact]`, `public async Task`, without parameters. Its name is the scenario as a sentence in PascalCase, without underscores, saying what a user would say happened: `ATestRunFailsWhenNoServiceListensOnItsPort`.
+- A scenario is one `[Fact]`, `public async Task`, without parameters. Its name is `Achievement_Situation`, as [Chapter 4](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter4/02-readable-tests.md#the-subject-changes-with-the-level) names a product test: what the user achieves, then the situation, each in PascalCase with one underscore between, without `Should`, `When` or `Given`: `UserIsToldTheRunFailed_OnAPortNoServiceListensOn`.
 - The body is `// Given` once (or none, when BaseE2E already sets up everything it needs), then a `// When` and a `// Then` for each round, in order. It reads into variables, then asserts on them: no `Asserting.That(await …)`, and no assertion before the first `// Then`.
 - It calls only `Terminal`, `ReferenceService`, `ResultsFolder` and `Asserting.That`: no `Process`, `File`, `Directory`, `Console`, `Environment`, `HttpClient`, RabbitMQ `ConnectionFactory`, `Assert.*`, `Task.Delay` or `Thread.Sleep`.
 - The options of a `RunAsync` or the expected values of an assertion may share one continuation line, so the call reads like the command typed: the one exception to wrapping all or nothing ([project-rules.md](../../docs/coding-guidelines/project-rules.md#exceptions-to-the-baseline)).

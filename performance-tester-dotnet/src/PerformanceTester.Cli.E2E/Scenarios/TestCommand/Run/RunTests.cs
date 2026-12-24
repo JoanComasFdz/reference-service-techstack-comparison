@@ -4,7 +4,7 @@ namespace PerformanceTester.Cli.E2E.Scenarios.TestCommand;
 public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 {
     [Fact]
-    public async Task ATestRunMeasuresTheReferenceServiceAndWritesItsReports()
+    public async Task UserGetsTheServiceMeasuredAndItsReports_AfterATestRun()
     {
         // Given
         await ReferenceService.IsRunningAsync();
@@ -41,7 +41,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task ATestRunMonitorsTheRabbitMqAndPostgresContainers()
+    public async Task UserGetsTheRabbitMqAndPostgresContainersMeasured_InATestRun()
     {
         // Given
         await ReferenceService.IsRunningAsync();
@@ -70,7 +70,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task TheContainerOptionsChooseTheContainersToMonitorOverTheEnvironment()
+    public async Task UserChoosesTheContainersToMonitor_WithOptionsThatOverrideTheEnvironment()
     {
         // Given
         var rabbitMqContainerVariable = new EnvironmentVariable.RabbitMqContainer();
@@ -115,7 +115,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task AnApiThatKeepsFailingCutsTheApiLoadTestShortWithAWarningAndExitsAsPartial()
+    public async Task UserGetsAPartialRunWithAWarning_AgainstAnApiThatKeepsFailing()
     {
         // Given
         ReferenceService.FailsEveryApiCall();

@@ -4,7 +4,7 @@ namespace PerformanceTester.Cli.E2E.Scenarios.TestCommand;
 public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
 {
     [Fact]
-    public async Task ATestWithoutADatabaseIsRejected()
+    public async Task UserIsToldADatabaseIsRequired_AfterLeavingItOut()
     {
         // When
         var test = new Command.Test();
@@ -23,7 +23,7 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task ANegativeEventCountIsRejected()
+    public async Task UserIsToldTheEventCountIsWrong_AfterTypingANegativeOne()
     {
         // When
         var test = new Command.Test();
@@ -42,7 +42,7 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task AnApiDurationThatIsNotADurationIsRejected()
+    public async Task UserIsToldTheApiDurationIsWrong_AfterTypingSomethingThatIsNotADuration()
     {
         // When
         var test = new Command.Test();
@@ -61,7 +61,7 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task AnApiDurationTooLongForTheClockIsRejected()
+    public async Task UserIsToldTheApiDurationIsWrong_AfterTypingOneTooLongForTheClock()
     {
         // When
         var test = new Command.Test();
@@ -80,7 +80,7 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task AZeroApiDurationIsRejectedBeforeAnythingRuns()
+    public async Task UserIsToldTheApiDurationIsWrongBeforeAnythingRuns_AfterTypingZero()
     {
         // When
         var test = new Command.Test();
@@ -101,7 +101,7 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task SeveralMistakesAreRejectedTogether()
+    public async Task UserIsToldEveryMistakeAtOnce_AfterMakingSeveral()
     {
         // When
         var test = new Command.Test();
@@ -123,7 +123,7 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task MoreWarmupEventsThanTheHelpAllowsAreRejected()
+    public async Task UserIsToldTheWarmupEventsAreTooMany_AfterTypingMoreThanTheHelpAllows()
     {
         // When
         var test = new Command.Test();
@@ -142,7 +142,7 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task APortOutOfRangeIsRejected()
+    public async Task UserIsToldThePortIsWrong_AfterTypingOneOutOfRange()
     {
         // When
         var test = new Command.Test();

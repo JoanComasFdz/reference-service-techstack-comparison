@@ -4,7 +4,7 @@ namespace PerformanceTester.Cli.E2E.Scenarios.TestCommand;
 public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
 {
     [Fact]
-    public async Task ATestRunFailsWhenNoServiceListensOnItsPort()
+    public async Task UserIsToldTheRunFailed_OnAPortNoServiceListensOn()
     {
         // Given
         ReferenceService.IsNotRunning();
@@ -28,7 +28,7 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task ATestRunFailsInSetupWhenRabbitMqCannotBeReached()
+    public async Task UserIsToldTheRunFailedInSetup_WithoutRabbitMq()
     {
         // Given
         var rabbitMqPort = new EnvironmentVariable.RabbitMqPort();
@@ -54,7 +54,7 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task ATestRunFailsWhenTheServiceStopsAnsweringEvents()
+    public async Task UserIsToldTheRunFailed_AfterTheServiceStopsAnsweringEvents()
     {
         // Given
         ReferenceService.AnswersOnlyTheFirstEvents(10);

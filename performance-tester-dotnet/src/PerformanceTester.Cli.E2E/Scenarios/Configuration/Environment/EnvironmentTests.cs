@@ -4,7 +4,7 @@ namespace PerformanceTester.Cli.E2E.Scenarios.Configuration;
 public sealed class EnvironmentTests(ITestOutputHelper output) : BaseE2E(output)
 {
     [Fact]
-    public async Task AnInvalidEnvironmentVariableIsRejectedWithItsReason()
+    public async Task UserSeesWhyTheEnvironmentIsWrong_AfterSettingAnInvalidVariable()
     {
         // Given
         var postgresPort = new EnvironmentVariable.PostgresPort();

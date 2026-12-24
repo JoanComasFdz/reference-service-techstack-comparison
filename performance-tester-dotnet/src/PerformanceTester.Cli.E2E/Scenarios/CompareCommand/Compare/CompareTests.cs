@@ -4,7 +4,7 @@ namespace PerformanceTester.Cli.E2E.Scenarios.CompareCommand;
 public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
 {
     [Fact]
-    public async Task ComparingTestRunsWritesAComparisonSummary()
+    public async Task UserGetsAComparisonSummary_AfterComparingTestRuns()
     {
         // Given
         ResultsFolder.HasTheReportsOfATestRun();
@@ -28,7 +28,7 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task ComparingNeedsNeitherRabbitMqNorPostgres()
+    public async Task UserComparesTestRuns_WithoutRabbitMqOrPostgres()
     {
         // Given
         ResultsFolder.HasTheReportsOfATestRun();
@@ -54,7 +54,7 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task ComparingAnEmptyFolderWarnsThatThereIsNothingToCompare()
+    public async Task UserIsWarnedThereIsNothingToCompare_AfterComparingAnEmptyFolder()
     {
         // Given
         ResultsFolder.IsEmpty();
@@ -76,7 +76,7 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task ComparingAMissingFolderIsRejected()
+    public async Task UserIsToldTheFolderIsMissing_AfterComparingOneThatDoesNotExist()
     {
         // Given
         ResultsFolder.IsMissing();

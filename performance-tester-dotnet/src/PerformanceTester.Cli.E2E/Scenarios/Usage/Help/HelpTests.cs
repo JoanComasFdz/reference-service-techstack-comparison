@@ -4,7 +4,7 @@ namespace PerformanceTester.Cli.E2E.Scenarios.Usage;
 public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
 {
     [Fact]
-    public async Task TheToolDescribesItselfAndListsItsCommands()
+    public async Task UserSeesWhatTheToolDoesAndItsCommands_InTheHelp()
     {
         // When
         var helpOption = new Option.Help();
@@ -24,7 +24,7 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task TheHelpIsInEnglishOnAGermanMachine()
+    public async Task UserReadsTheHelpInEnglish_OnAGermanMachine()
     {
         // Given
         var locale = new EnvironmentVariable.Locale();
@@ -46,7 +46,7 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task TheTestCommandListsItsOptionsWithTheirDefaults()
+    public async Task UserSeesTheTestOptionsAndTheirDefaults_InTheTestCommandsHelp()
     {
         // When
         var test = new Command.Test();
@@ -84,7 +84,7 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task TheCompareCommandListsItsFolderWithItsDefault()
+    public async Task UserSeesTheCompareFolderAndItsDefault_InTheCompareCommandsHelp()
     {
         // When
         var compare = new Command.Compare();
@@ -102,7 +102,7 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
-    public async Task AnUnknownCommandIsRejectedWithTheToolsHelp()
+    public async Task UserGetsTheToolsHelp_AfterTypingAnUnknownCommand()
     {
         // When
         var bogus = new Command.Unlisted("bogus");
