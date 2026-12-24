@@ -6,7 +6,7 @@ namespace PerformanceTester.ApiLoadTesting.Tests.K6;
 
 public sealed class K6ScriptTests
 {
-    private static LoadDuration Duration(TimeSpan value) => LoadDuration.Parse(value).OrThrow();
+    private static LoadDuration ParseDuration(TimeSpan value) => LoadDuration.Parse(value).OrThrow();
 
     [Theory]
     [InlineData(30, "30s")]
@@ -16,7 +16,7 @@ public sealed class K6ScriptTests
     public void FormatDuration_WhenWholeSeconds_ShouldWriteSeconds(int seconds, string expected)
     {
         var time = TimeSpan.FromSeconds(seconds);
-        var duration = Duration(time);
+        var duration = ParseDuration(time);
         var formatted = K6Script.FormatDuration(duration);
         Assert.Equal(expected, formatted);
     }
@@ -25,7 +25,7 @@ public sealed class K6ScriptTests
     public void FormatDuration_WhenNotWholeSeconds_ShouldWriteMilliseconds()
     {
         var time = TimeSpan.FromMilliseconds(1500);
-        var duration = Duration(time);
+        var duration = ParseDuration(time);
         var formatted = K6Script.FormatDuration(duration);
         Assert.Equal("1500ms", formatted);
     }
@@ -35,7 +35,7 @@ public sealed class K6ScriptTests
     {
         var targetUrl = TargetUrl.Parse("http://localhost:8094/kpi").OrThrow();
         var time = TimeSpan.FromSeconds(30);
-        var duration = Duration(time);
+        var duration = ParseDuration(time);
         var virtualUsers = VirtualUsers.Parse(4).OrThrow();
         var failureLimit = ConsecutiveFailureLimit.Parse(3).OrThrow();
 
@@ -58,7 +58,7 @@ public sealed class K6ScriptTests
     {
         var targetUrl = TargetUrl.Parse("http://localhost:8094/kpi?name='x'").OrThrow();
         var time = TimeSpan.FromSeconds(1);
-        var duration = Duration(time);
+        var duration = ParseDuration(time);
         var virtualUsers = VirtualUsers.Parse(1).OrThrow();
         var failureLimit = ConsecutiveFailureLimit.Parse(0).OrThrow();
 
@@ -73,7 +73,7 @@ public sealed class K6ScriptTests
     {
         var targetUrl = TargetUrl.Parse("http://localhost:8094/instrument-status").OrThrow();
         var time = TimeSpan.FromSeconds(30);
-        var duration = Duration(time);
+        var duration = ParseDuration(time);
         var virtualUsers = VirtualUsers.Parse(4).OrThrow();
         var failureLimit = ConsecutiveFailureLimit.Parse(3).OrThrow();
         var write = new LoadRequest.Write(targetUrl);

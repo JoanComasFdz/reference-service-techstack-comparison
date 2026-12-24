@@ -48,7 +48,7 @@ internal static class K6Output
             return new Failure(empty);
         }
 
-        if (LeadingMetric(line) is { } leading && !IsUsed(leading))
+        if (ReadLeadingMetric(line) is { } leading && !IsUsed(leading))
         {
             var unused = new ParseLineError.IrrelevantMetric(leading);
             return new Failure(unused);
@@ -68,14 +68,14 @@ internal static class K6Output
 
     private static Result<K6Point, ParseLineError> ToPoint(JsonElement root, string line)
     {
-        var type = StringProperty(root, "type");
+        var type = ReadStringProperty(root, "type");
         if (type != "Point")
         {
             var notAPoint = new ParseLineError.NotAPoint(type);
             return new Failure(notAPoint);
         }
 
-        var metric = StringProperty(root, "metric");
+        var metric = ReadStringProperty(root, "metric");
         if (!IsUsed(metric))
         {
             var irrelevant = new ParseLineError.IrrelevantMetric(metric);
@@ -93,7 +93,7 @@ internal static class K6Output
         }
 
         var value = valueElement.GetDouble();
-        var succeeded = Succeeded(data);
+        var succeeded = HasSucceeded(data);
         var point = ToPoint(metric, time, value, succeeded);
         return new Success(point);
     }
@@ -102,7 +102,7 @@ internal static class K6Output
     /// The metric's name when <paramref name="line"/> starts the way k6 starts a point's line; null otherwise, and the
     /// line is parsed in full.
     /// </summary>
-    private static string? LeadingMetric(string line)
+    private static string? ReadLeadingMetric(string line)
     {
         if (!line.StartsWith(PointPrefix, StringComparison.Ordinal))
         {
@@ -125,11 +125,11 @@ internal static class K6Output
     /// Whether the point's <c>expected_response</c> tag is <c>true</c>. Without the tag the request doesn't count as a
     /// success: a script that lost it shows every request failed, rather than every failure succeeded.
     /// </summary>
-    private static bool Succeeded(JsonElement data)
+    private static bool HasSucceeded(JsonElement data)
     {
         return data.TryGetProperty("tags", out var tags)
             && tags.ValueKind == JsonValueKind.Object
-            && StringProperty(tags, "expected_response") == "true";
+            && ReadStringProperty(tags, "expected_response") == "true";
     }
 
     private static K6Point ToPoint(string metric, DateTimeOffset time, double value, bool succeeded) => metric switch
@@ -140,7 +140,7 @@ internal static class K6Output
         _ => new K6Point.VirtualUsersSampled(time, (int)value),
     };
 
-    private static string StringProperty(JsonElement element, string name)
+    private static string ReadStringProperty(JsonElement element, string name)
     {
         return element.ValueKind == JsonValueKind.Object
             && element.TryGetProperty(name, out var property)

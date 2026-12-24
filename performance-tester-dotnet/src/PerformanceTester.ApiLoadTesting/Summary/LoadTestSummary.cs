@@ -46,20 +46,20 @@ internal static class LoadTestSummary
         var failedRequests = totalRequests - successTimes.Count;
         var average = responseTimes.Count > 0 ? responseTimes.Average() : 0;
         var duration = LoadDuration(requestTimes, wallDuration);
-        var requestsPerSecond = OverallRate(successTimes, duration);
+        var requestsPerSecond = CalculateOverallRate(successTimes, duration);
         // Counts of what k6 reported, and rounded rates and times built from them, can't be negative. A response
         // time k6 reported negative would be a bug in k6.
         var requests = RequestCount.Parse(totalRequests).OrThrow();
         var failed = RequestCount.Parse(failedRequests).OrThrow();
         var roundedAverage = Math.Round(average, 2);
         var averageMs = ResponseTimeMs.Parse(roundedAverage).OrThrow();
-        var p95Ms = Percentile(responseTimes, 0.95);
-        var p99Ms = Percentile(responseTimes, 0.99);
-        var p95Margin = PercentileMargin(responseTimes, 0.95);
-        var p99Margin = PercentileMargin(responseTimes, 0.99);
+        var p95Ms = CalculatePercentile(responseTimes, 0.95);
+        var p99Ms = CalculatePercentile(responseTimes, 0.99);
+        var p95Margin = CalculatePercentileMargin(responseTimes, 0.95);
+        var p99Margin = CalculatePercentileMargin(responseTimes, 0.99);
         var roundedRate = Math.Round(requestsPerSecond, 2);
         var roundedRequestsPerSecond = RequestsPerSecond.Parse(roundedRate).OrThrow();
-        var samples = ThroughputSamples(points, successTimes, startedAt);
+        var samples = BuildThroughputSamples(points, successTimes, startedAt);
         return new ApiLoadTestResult(
             TotalRequests: requests,
             TotalDuration: duration,
@@ -90,7 +90,7 @@ internal static class LoadTestSummary
     /// when it ends, so the first one ended as that time started. With fewer than two successful requests there is no
     /// rate: zero.
     /// </summary>
-    private static double OverallRate(IReadOnlyList<DateTimeOffset> successTimes, TimeSpan duration)
+    private static double CalculateOverallRate(IReadOnlyList<DateTimeOffset> successTimes, TimeSpan duration)
     {
         return successTimes.Count >= 2 && duration > TimeSpan.Zero ? (successTimes.Count - 1) / duration.TotalSeconds : 0;
     }
@@ -98,7 +98,7 @@ internal static class LoadTestSummary
     /// <summary>
     /// The nearest-rank percentile of <paramref name="sorted"/>, rounded to two decimals; zero when it is empty.
     /// </summary>
-    private static ResponseTimeMs Percentile(IReadOnlyList<double> sorted, double percentile)
+    private static ResponseTimeMs CalculatePercentile(IReadOnlyList<double> sorted, double percentile)
     {
         if (sorted.Count == 0)
         {
@@ -124,7 +124,7 @@ internal static class LoadTestSummary
     /// It takes the requests as independent, as <c>MeanMargin</c> does after its correction: it covers the noise
     /// inside one run, not what changes from one run to the next.
     /// </remarks>
-    private static ResponseTimeMs? PercentileMargin(IReadOnlyList<double> sorted, double percentile)
+    private static ResponseTimeMs? CalculatePercentileMargin(IReadOnlyList<double> sorted, double percentile)
     {
         var count = sorted.Count;
         var expected = count * percentile;
@@ -154,14 +154,14 @@ internal static class LoadTestSummary
     /// of them (since <paramref name="startedAt"/> when there was none), not counting that request, as for the whole
     /// run.
     /// </summary>
-    private static IReadOnlyList<ApiThroughputSample> ThroughputSamples(
+    private static IReadOnlyList<ApiThroughputSample> BuildThroughputSamples(
         IReadOnlyList<K6Point> points,
         IReadOnlyList<DateTimeOffset> sortedRequestTimes,
         DateTimeOffset startedAt)
     {
         var snapshots = points
             .OfType<K6Point.VirtualUsersSampled>()
-            .Select(sampled => Snapshot(sampled, sortedRequestTimes))
+            .Select(sampled => ToThroughputSample(sampled, sortedRequestTimes))
             .OrderBy(sample => sample.Timestamp)
             .ToList();
         var first = sortedRequestTimes.Count > 0 ? (sortedRequestTimes[0], 1) : (startedAt, 0);
@@ -170,7 +170,7 @@ internal static class LoadTestSummary
     }
 
     /// <summary>The sample without its rate: the successful requests timed at or before it.</summary>
-    private static ApiThroughputSample Snapshot(K6Point.VirtualUsersSampled sampled, IReadOnlyList<DateTimeOffset> sortedRequestTimes)
+    private static ApiThroughputSample ToThroughputSample(K6Point.VirtualUsersSampled sampled, IReadOnlyList<DateTimeOffset> sortedRequestTimes)
     {
         var at = sampled.Time.ToUniversalTime();
         // A count of list entries and k6's count of running virtual users can't be negative.

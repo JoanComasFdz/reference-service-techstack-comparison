@@ -33,7 +33,7 @@ public sealed class ApiLoadTester
     /// Where scripts go unless the caller chooses: <c>~/.cache/performance-tester/k6</c>. Not <c>/tmp</c>, which k6
     /// installed as a snap can't read.
     /// </summary>
-    public static DirectoryInfo DefaultScriptDirectory { get; } = DefaultScriptDirectoryUnderHome();
+    public static DirectoryInfo DefaultScriptDirectory { get; } = FindDefaultScriptDirectory();
 
     /// <summary>
     /// Runs k6 with <paramref name="request"/> for <paramref name="duration"/>, and waits until it exits.
@@ -84,7 +84,7 @@ public sealed class ApiLoadTester
         return result;
     }
 
-    private static DirectoryInfo DefaultScriptDirectoryUnderHome()
+    private static DirectoryInfo FindDefaultScriptDirectory()
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var path = Path.Combine(home, ".cache", "performance-tester", "k6");
@@ -234,7 +234,7 @@ public sealed class ApiLoadTester
             reportProgress(started);
             var errorOutput = ReadErrorOutputAsync(process.StandardError);
             var points = new List<K6Point>();
-            var state = ReadingState.StartingAt(startedAt, duration);
+            var state = ReadingState.StartAt(startedAt, duration);
             await foreach (var line in K6OutputLines.ReadAsync(process.StandardOutput.BaseStream))
             {
                 var now = RunClock.UtcNow;

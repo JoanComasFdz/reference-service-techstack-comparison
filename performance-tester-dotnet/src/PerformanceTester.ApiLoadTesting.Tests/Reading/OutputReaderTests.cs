@@ -9,22 +9,22 @@ public sealed class OutputReaderTests
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
     private static readonly LoadDuration ThirtySeconds = LoadDuration.Parse(TimeSpan.FromSeconds(30)).OrThrow();
-    private static readonly ReadingState Starting = ReadingState.StartingAt(Start, ThirtySeconds);
+    private static readonly ReadingState Starting = ReadingState.StartAt(Start, ThirtySeconds);
     private static readonly DateTimeOffset SoonAfter = Start.AddMilliseconds(100);
 
-    private static string Line(string metric, string value, string expectedResponse = "true")
+    private static string FormatLine(string metric, string value, string expectedResponse = "true")
     {
         return $$$$"""{"metric":"{{{{metric}}}}","type":"Point","data":{"time":"2026-12-17T12:00:00.1Z","value":{{{{value}}}},"tags":{"expected_response":"{{{{expectedResponse}}}}"}}}""";
     }
 
-    private static RequestCount Count(int value) => RequestCount.Parse(value).OrThrow();
+    private static RequestCount ParseCount(int value) => RequestCount.Parse(value).OrThrow();
 
     [Fact]
     public void Decide_WhenARequestIsMade_ShouldCountItAndKeepThePoint()
     {
-        var line = Line("http_reqs", "1");
+        var line = FormatLine("http_reqs", "1");
         var point = new K6Point.RequestMade(SoonAfter, Succeeded: true);
-        var expectedState = Starting with { Requests = Count(1) };
+        var expectedState = Starting with { Requests = ParseCount(1) };
         IReadOnlyList<ReadingAction> expectedActions = [new ReadingAction.KeepPoint(point)];
 
         var step = OutputReader.Decide(Starting, line, SoonAfter);
@@ -35,8 +35,8 @@ public sealed class OutputReaderTests
     [Fact]
     public void Decide_WhenARequestFailed_ShouldCountTheRequestAndTheFailure()
     {
-        var line = Line("http_reqs", "1", expectedResponse: "false");
-        var expected = Starting with { Requests = Count(1), Failed = Count(1) };
+        var line = FormatLine("http_reqs", "1", expectedResponse: "false");
+        var expected = Starting with { Requests = ParseCount(1), Failed = ParseCount(1) };
 
         var step = OutputReader.Decide(Starting, line, SoonAfter);
         Assert.Equal(expected, step.Next);
@@ -45,7 +45,7 @@ public sealed class OutputReaderTests
     [Fact]
     public void Decide_WhenARequestIsTimed_ShouldKeepThePointWithoutCounting()
     {
-        var line = Line("http_req_duration", "3.5", expectedResponse: "false");
+        var line = FormatLine("http_req_duration", "3.5", expectedResponse: "false");
 
         var step = OutputReader.Decide(Starting, line, SoonAfter);
         Assert.Equal(Starting, step.Next);
@@ -55,7 +55,7 @@ public sealed class OutputReaderTests
     [Fact]
     public void Decide_WhenAMetricNotInUse_ShouldDoNothing()
     {
-        var line = Line("http_req_waiting", "0.4");
+        var line = FormatLine("http_req_waiting", "0.4");
 
         var step = OutputReader.Decide(Starting, line, SoonAfter);
         Assert.Equal(Starting, step.Next);
@@ -90,14 +90,14 @@ public sealed class OutputReaderTests
     [Fact]
     public void Decide_WhenTheIntervalHasPassed_ShouldReportTheCountsAndRememberWhen()
     {
-        var counted = Starting with { Requests = Count(41), Failed = Count(2) };
-        var line = Line("http_reqs", "1");
+        var counted = Starting with { Requests = ParseCount(41), Failed = ParseCount(2) };
+        var line = FormatLine("http_reqs", "1");
         var now = Start + OutputReader.ProgressInterval;
         var point = new K6Point.RequestMade(SoonAfter, Succeeded: true);
-        var requests = Count(42);
-        var failed = Count(2);
+        var requests = ParseCount(42);
+        var failed = ParseCount(2);
         var progress = new ApiLoadTesterProgress.RequestsCounted(OutputReader.ProgressInterval, ThirtySeconds, requests, failed);
-        var expectedState = counted with { Requests = Count(42), LastReport = now };
+        var expectedState = counted with { Requests = ParseCount(42), LastReport = now };
         IReadOnlyList<ReadingAction> expectedActions = [new ReadingAction.KeepPoint(point), new ReadingAction.Report(progress)];
 
         var step = OutputReader.Decide(counted, line, now);
@@ -108,7 +108,7 @@ public sealed class OutputReaderTests
     [Fact]
     public void Decide_WhenTheIntervalHasPassedOnASkippedLine_ShouldStillReport()
     {
-        var line = Line("iterations", "1");
+        var line = FormatLine("iterations", "1");
         var now = Start.AddSeconds(1);
         var progress = new ApiLoadTesterProgress.RequestsCounted(TimeSpan.FromSeconds(1), ThirtySeconds, RequestCount.Zero, RequestCount.Zero);
         IReadOnlyList<ReadingAction> expected = [new ReadingAction.Report(progress)];
@@ -121,7 +121,7 @@ public sealed class OutputReaderTests
     public void Decide_WhenTheIntervalHasNotPassed_ShouldNotReport()
     {
         var reported = Starting with { LastReport = Start.AddSeconds(1) };
-        var line = Line("iterations", "1");
+        var line = FormatLine("iterations", "1");
         var now = Start.AddMilliseconds(1499);
 
         var step = OutputReader.Decide(reported, line, now);
