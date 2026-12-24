@@ -138,11 +138,9 @@ internal sealed class LinuxMachineDetector : IMachineDetector
     }
 
     private T ValueOrUndetected<T>(Result<T, string> detected, string part, T undetected) =>
-        detected.ValueOr(error => LogUndetected(part, error, undetected));
-
-    private T LogUndetected<T>(string part, string reason, T undetected)
-    {
-        _logger.LogWarning("Couldn't detect the machine's {Part}, the report leaves it unknown: {Reason}", part, reason);
-        return undetected;
-    }
+        detected.ValueOr(error =>
+        {
+            _logger.LogWarning("Couldn't detect the machine's {Part}, the report leaves it unknown: {Reason}", part, error);
+            return undetected;
+        });
 }

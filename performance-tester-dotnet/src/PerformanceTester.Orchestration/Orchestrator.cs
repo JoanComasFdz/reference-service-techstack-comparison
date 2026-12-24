@@ -129,8 +129,15 @@ public sealed class Orchestrator
             _ => Completed(TestPhase.Reporting, "Report generation complete"),
             reportProgress));
         reported.Match(
-            report => LogSucceeded(testRunId, report.Value),
-            failure => LogFailed(testRunId, failure.Error));
+            report => _logger.LogInformation(
+                "Performance test run {TestRunId} completed successfully in {Duration:F2}s",
+                testRunId,
+                report.Value.TotalRuntimeSeconds),
+            failure => _logger.LogError(
+                "Performance test run {TestRunId} failed in {Phase}: {Message}",
+                testRunId,
+                failure.Error.Phase,
+                failure.Error.Message));
         return reported;
     }
 
@@ -429,7 +436,36 @@ public sealed class Orchestrator
                      let consumed = events.Output
                      select new EventTestOutput(consumed.Published, events.Start, events.End, events.CpuTime, rows, consumed.ThroughputSamples);
         var measured = await tested;
-        measured.Tap(output => LogEventTest(output, config));
+        measured.Tap(output =>
+        {
+            var duration = output.End - output.Start;
+            _logger.LogInformation(
+                "Event throughput test complete: {Count} events in {Duration:F2}s ({Rate:F2} events/s)",
+                config.EventCount,
+                duration.TotalSeconds,
+                config.EventCount.Value / duration.TotalSeconds);
+            _logger.LogInformation(
+                "Publishing: {Count} events in {Duration:F2}s ({Rate:F2} events/s)",
+                output.PublishMetrics.EventCount,
+                output.PublishMetrics.Duration.TotalSeconds,
+                output.PublishMetrics.EventsPerSecond.Value);
+            _logger.LogInformation("The service used {CpuSeconds:F3}s of CPU in the event test", output.CpuTime.TotalSeconds);
+            var coarse = CpuClockSteps.FindCoarse(output.CpuTime, ProcessMonitor.CpuTimeResolution);
+            coarse.Tap(found => _logger.LogWarning(
+                "{Name}: the service's CPU time is only {Steps:F0} steps of the {Step} ms CPU clock, so its CPU per unit can be off by up to {Share:F1} %; run more events or a longer API test for finer CPU figures",
+                "Event test",
+                found.Steps,
+                ProcessMonitor.CpuTimeResolution.TotalMilliseconds,
+                found.ErrorPercent));
+            var complete = StoredEvents.IsComplete(output.StoredRows, config.EventCount);
+            if (!complete)
+            {
+                _logger.LogWarning(
+                    "The service stored {Rows} rows for {Count} events: the comparison won't rank this run",
+                    output.StoredRows,
+                    config.EventCount);
+            }
+        });
         return measured;
     }
 
@@ -520,31 +556,6 @@ public sealed class Orchestrator
     private Task<Result<RowCount, string>> CountStoredEventsAsync(TestConfiguration config, CancellationToken cancellationToken) =>
         _rowCounter.CountAsync(config.DatabaseName, cancellationToken);
 
-    private void LogEventTest(EventTestOutput output, TestConfiguration config)
-    {
-        var duration = output.End - output.Start;
-        _logger.LogInformation(
-            "Event throughput test complete: {Count} events in {Duration:F2}s ({Rate:F2} events/s)",
-            config.EventCount,
-            duration.TotalSeconds,
-            config.EventCount.Value / duration.TotalSeconds);
-        _logger.LogInformation(
-            "Publishing: {Count} events in {Duration:F2}s ({Rate:F2} events/s)",
-            output.PublishMetrics.EventCount,
-            output.PublishMetrics.Duration.TotalSeconds,
-            output.PublishMetrics.EventsPerSecond.Value);
-        _logger.LogInformation("The service used {CpuSeconds:F3}s of CPU in the event test", output.CpuTime.TotalSeconds);
-        WarnIfFewCpuSteps("Event test", output.CpuTime);
-        var complete = StoredEvents.IsComplete(output.StoredRows, config.EventCount);
-        if (!complete)
-        {
-            _logger.LogWarning(
-                "The service stored {Rows} rows for {Count} events: the comparison won't rank this run",
-                output.StoredRows,
-                config.EventCount);
-        }
-    }
-
     // ---- API test ----
 
     /// <summary>
@@ -562,7 +573,29 @@ public sealed class Orchestrator
                      from api in MeasureInWindowAsync(processId, () => LoadApiAsync(request, "API test", config, reportProgress, cancellationToken))
                      select new ApiTestOutput(api.Output, api.Start, api.End, api.CpuTime);
         var measured = await tested;
-        measured.Tap(output => LogApiTest("API test", output));
+        measured.Tap(output =>
+        {
+            _logger.LogInformation(
+                "{Name} complete: {Requests} requests in {Duration:F2}s ({Rate:F2} req/s, {Failures} failures)",
+                "API test",
+                output.Result.TotalRequests,
+                output.Result.TotalDuration.TotalSeconds,
+                output.Result.RequestsPerSecond.Value,
+                output.Result.FailedRequests);
+            _logger.LogInformation(
+                "{Name} response times: P95={P95:F2}ms, P99={P99:F2}ms",
+                "API test",
+                output.Result.P95RequestDurationMs.Value,
+                output.Result.P99RequestDurationMs.Value);
+            _logger.LogInformation("{Name}: the service used {CpuSeconds:F3}s of CPU", "API test", output.CpuTime.TotalSeconds);
+            var coarse = CpuClockSteps.FindCoarse(output.CpuTime, ProcessMonitor.CpuTimeResolution);
+            coarse.Tap(found => _logger.LogWarning(
+                "{Name}: the service's CPU time is only {Steps:F0} steps of the {Step} ms CPU clock, so its CPU per unit can be off by up to {Share:F1} %; run more events or a longer API test for finer CPU figures",
+                "API test",
+                found.Steps,
+                ProcessMonitor.CpuTimeResolution.TotalMilliseconds,
+                found.ErrorPercent));
+        });
         return measured;
     }
 
@@ -585,18 +618,35 @@ public sealed class Orchestrator
                      let output = new ApiTestOutput(api.Output, api.Start, api.End, api.CpuTime)
                      select new WriteApiTestOutput(output, rows);
         var written = await tested;
-        written.Tap(LogWriteApiTest);
+        written.Tap(output =>
+        {
+            _logger.LogInformation(
+                "{Name} complete: {Requests} requests in {Duration:F2}s ({Rate:F2} req/s, {Failures} failures)",
+                "Write API test",
+                output.Api.Result.TotalRequests,
+                output.Api.Result.TotalDuration.TotalSeconds,
+                output.Api.Result.RequestsPerSecond.Value,
+                output.Api.Result.FailedRequests);
+            _logger.LogInformation(
+                "{Name} response times: P95={P95:F2}ms, P99={P99:F2}ms",
+                "Write API test",
+                output.Api.Result.P95RequestDurationMs.Value,
+                output.Api.Result.P99RequestDurationMs.Value);
+            _logger.LogInformation("{Name}: the service used {CpuSeconds:F3}s of CPU", "Write API test", output.Api.CpuTime.TotalSeconds);
+            var coarse = CpuClockSteps.FindCoarse(output.Api.CpuTime, ProcessMonitor.CpuTimeResolution);
+            coarse.Tap(found => _logger.LogWarning(
+                "{Name}: the service's CPU time is only {Steps:F0} steps of the {Step} ms CPU clock, so its CPU per unit can be off by up to {Share:F1} %; run more events or a longer API test for finer CPU figures",
+                "Write API test",
+                found.Steps,
+                ProcessMonitor.CpuTimeResolution.TotalMilliseconds,
+                found.ErrorPercent));
+            var successful = output.Api.Result.TotalRequests.Value - output.Api.Result.FailedRequests.Value;
+            _logger.LogInformation(
+                "Write API test: the service stored {Rows} rows for {Successful} successful writes",
+                output.StoredRows,
+                successful);
+        });
         return written;
-    }
-
-    private void LogWriteApiTest(WriteApiTestOutput output)
-    {
-        LogApiTest("Write API test", output.Api);
-        var successful = output.Api.Result.TotalRequests.Value - output.Api.Result.FailedRequests.Value;
-        _logger.LogInformation(
-            "Write API test: the service stored {Rows} rows for {Successful} successful writes",
-            output.StoredRows,
-            successful);
     }
 
     /// <summary>
@@ -639,45 +689,6 @@ public sealed class Orchestrator
     {
         var reported = RunProgress.FromApi(progress);
         reported.Tap(reportProgress);
-    }
-
-    private void LogApiTest(string name, ApiTestOutput output)
-    {
-        var result = output.Result;
-        _logger.LogInformation(
-            "{Name} complete: {Requests} requests in {Duration:F2}s ({Rate:F2} req/s, {Failures} failures)",
-            name,
-            result.TotalRequests,
-            result.TotalDuration.TotalSeconds,
-            result.RequestsPerSecond.Value,
-            result.FailedRequests);
-        _logger.LogInformation(
-            "{Name} response times: P95={P95:F2}ms, P99={P99:F2}ms",
-            name,
-            result.P95RequestDurationMs.Value,
-            result.P99RequestDurationMs.Value);
-        _logger.LogInformation("{Name}: the service used {CpuSeconds:F3}s of CPU", name, output.CpuTime.TotalSeconds);
-        WarnIfFewCpuSteps(name, output.CpuTime);
-    }
-
-    /// <summary>
-    /// Warns when a phase's CPU time is coarse (<see cref="CpuClockSteps.FindCoarse"/>). The CPU margins include the
-    /// two steps it can be off by, so the run is still ranked fairly, but its CPU figures are coarse.
-    /// </summary>
-    private void WarnIfFewCpuSteps(string name, TimeSpan cpuTime)
-    {
-        var coarse = CpuClockSteps.FindCoarse(cpuTime, ProcessMonitor.CpuTimeResolution);
-        coarse.Tap(found => LogCoarseCpuTime(name, found));
-    }
-
-    private void LogCoarseCpuTime(string name, CoarseCpuTime coarse)
-    {
-        _logger.LogWarning(
-            "{Name}: the service's CPU time is only {Steps:F0} steps of the {Step} ms CPU clock, so its CPU per unit can be off by up to {Share:F1} %; run more events or a longer API test for finer CPU figures",
-            name,
-            coarse.Steps,
-            ProcessMonitor.CpuTimeResolution.TotalMilliseconds,
-            coarse.ErrorPercent);
     }
 
     // ---- Measured window ----
@@ -768,13 +779,4 @@ public sealed class Orchestrator
         var written = await _chartGenerator.GenerateChartAsync(config.ResultsFolder, report, cancellationToken);
         return written.Select(_ => report);
     }
-
-    private void LogSucceeded(Guid testRunId, TestReport report) =>
-        _logger.LogInformation(
-            "Performance test run {TestRunId} completed successfully in {Duration:F2}s",
-            testRunId,
-            report.TotalRuntimeSeconds);
-
-    private void LogFailed(Guid testRunId, TestRunError error) =>
-        _logger.LogError("Performance test run {TestRunId} failed in {Phase}: {Message}", testRunId, error.Phase, error.Message);
 }

@@ -92,7 +92,11 @@ public sealed class DatabaseCleaner
             var statement = TruncateStatement.Write(tables);
             await statement.Match(
                 some => ExecuteAsync(connection, some.Value, tables.Count, cancellationToken),
-                none => LogNoTables());
+                none =>
+                {
+                    _logger.LogDebug("No tables found (normal for an empty database)");
+                    return Task.CompletedTask;
+                });
             return new Result<Unit, NpgsqlException>.Success(Unit.Value);
         }
         catch (NpgsqlException ex)
@@ -128,12 +132,6 @@ public sealed class DatabaseCleaner
         await using var command = new NpgsqlCommand(statement, connection);
         await command.ExecuteNonQueryAsync(cancellationToken);
         _logger.LogDebug("Truncated {TableCount} tables", tableCount);
-    }
-
-    private Task LogNoTables()
-    {
-        _logger.LogDebug("No tables found (normal for an empty database)");
-        return Task.CompletedTask;
     }
 
     private Result<Unit, ClearDatabaseError> Succeed(DatabaseName databaseName)
