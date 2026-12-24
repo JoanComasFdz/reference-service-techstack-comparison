@@ -134,39 +134,33 @@ internal sealed class ContainerMonitor
                     "Failed to resolve container {ContainerName}: {Error}",
                     _containerName,
                     logResolveFailed.Error),
-                logDisconnected => LogDisconnected(logDisconnected),
-                logNotFoundOnReconnect => LogNotFoundOnReconnect(logNotFoundOnReconnect),
+                logDisconnected => logDisconnected.Error.Match(
+                    error => _logger.LogWarning(
+                        error.Value,
+                        "Stream failed for container {ContainerName}, retrying in {Delay:F1}s (retry {Count}/{Max})",
+                        _containerName,
+                        logDisconnected.RetryIn.TotalSeconds,
+                        logDisconnected.Failures,
+                        ReconnectPolicy.MaxAttempts),
+                    ended => _logger.LogWarning(
+                        "Stream ended for container {ContainerName}, retrying in {Delay:F1}s (retry {Count}/{Max})",
+                        _containerName,
+                        logDisconnected.RetryIn.TotalSeconds,
+                        logDisconnected.Failures,
+                        ReconnectPolicy.MaxAttempts)),
+                logNotFoundOnReconnect => _logger.LogWarning(
+                    "Container {ContainerName} not found when reconnecting ({Error}), retrying in {Delay:F1}s (retry {Count}/{Max})",
+                    _containerName,
+                    logNotFoundOnReconnect.Error,
+                    logNotFoundOnReconnect.RetryIn.TotalSeconds,
+                    logNotFoundOnReconnect.Failures,
+                    ReconnectPolicy.MaxAttempts),
                 logGaveUp => _logger.LogError(
                     "Streaming failed permanently for container {ContainerName} after {Attempts} failed attempts in a row",
                     _containerName,
                     logGaveUp.Attempts));
         }
     }
-
-    private void LogDisconnected(MonitorAction.LogDisconnected disconnected) =>
-        disconnected.Error.Match(
-            error => _logger.LogWarning(
-                error.Value,
-                "Stream failed for container {ContainerName}, retrying in {Delay:F1}s (retry {Count}/{Max})",
-                _containerName,
-                disconnected.RetryIn.TotalSeconds,
-                disconnected.Failures,
-                ReconnectPolicy.MaxAttempts),
-            ended => _logger.LogWarning(
-                "Stream ended for container {ContainerName}, retrying in {Delay:F1}s (retry {Count}/{Max})",
-                _containerName,
-                disconnected.RetryIn.TotalSeconds,
-                disconnected.Failures,
-                ReconnectPolicy.MaxAttempts));
-
-    private void LogNotFoundOnReconnect(MonitorAction.LogNotFoundOnReconnect notFound) =>
-        _logger.LogWarning(
-            "Container {ContainerName} not found when reconnecting ({Error}), retrying in {Delay:F1}s (retry {Count}/{Max})",
-            _containerName,
-            notFound.Error,
-            notFound.RetryIn.TotalSeconds,
-            notFound.Failures,
-            ReconnectPolicy.MaxAttempts);
 
     private async Task ReadSnapshotAsync(ContainerId containerId, CancellationToken ct)
     {

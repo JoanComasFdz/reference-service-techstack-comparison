@@ -110,7 +110,11 @@ public sealed class EventPublisher
             _connection = new Option<ChannelConnection<IConnection, IChannel>>.None();
             await current.Match(
                 some => CloseAsync(some.Value, cancellationToken),
-                none => LogNotConnected());
+                none =>
+                {
+                    _logger.LogDebug("Not connected, nothing to disconnect");
+                    return Task.CompletedTask;
+                });
         }
         finally
         {
@@ -243,11 +247,5 @@ public sealed class EventPublisher
         {
             await open.DisposeAsync();
         }
-    }
-
-    private Task LogNotConnected()
-    {
-        _logger.LogDebug("Not connected, nothing to disconnect");
-        return Task.CompletedTask;
     }
 }

@@ -21,7 +21,7 @@ internal static class OutputReader
     {
         var parsed = K6Output.ParseLine(line);
         var counted = parsed.Match(point => Count(state, point.Value), skipped => CountUnreadable(state, skipped.Error));
-        var kept = parsed.Match(point => Keep(point.Value), skipped => LogUnreadable(skipped.Error));
+        var kept = parsed.Match(point => Keep(point.Value), skipped => FlagUnreadable(skipped.Error));
         return now - counted.LastReport >= ProgressInterval
             ? Report(counted, kept, now)
             : new ReadingStep(counted, kept);
@@ -39,7 +39,7 @@ internal static class OutputReader
         return UnreadableLine(error) is null ? state : state with { Unreadable = state.Unreadable.Next() };
     }
 
-    private static IReadOnlyList<ReadingAction> LogUnreadable(ParseLineError error)
+    private static IReadOnlyList<ReadingAction> FlagUnreadable(ParseLineError error)
     {
         return UnreadableLine(error) is { } line ? [new ReadingAction.LogUnreadable(line)] : NothingToKeep;
     }

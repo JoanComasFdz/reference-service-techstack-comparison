@@ -196,8 +196,14 @@ public sealed class SystemMonitor
                 report => reportProgress(report.Progress),
                 signal => Signal(signalFirstSample),
                 failFirstSample => Fail(signalFirstSample, failFirstSample.Reason),
-                logReadFailed => LogReadFailed(logReadFailed.Reason),
-                logReadSkipped => LogReadSkipped(logReadSkipped.Reason, logReadSkipped.FailedInARow));
+                logReadFailed => _logger.LogError(
+                    "SYSTEM MONITORING FAILED, stopping the system monitor: {Reason}",
+                    logReadFailed.Reason),
+                logReadSkipped => _logger.LogWarning(
+                    "System read failed ({FailedInARow} of {Limit} in a row), skipping it: {Reason}",
+                    logReadSkipped.FailedInARow,
+                    FailedReads.Limit,
+                    logReadSkipped.Reason));
         }
     }
 
@@ -211,19 +217,5 @@ public sealed class SystemMonitor
     {
         var failed = new Result<Unit, string>.Failure(reason);
         signalFirstSample(failed);
-    }
-
-    private void LogReadFailed(string reason)
-    {
-        _logger.LogError("SYSTEM MONITORING FAILED, stopping the system monitor: {Reason}", reason);
-    }
-
-    private void LogReadSkipped(string reason, FailedReads failedInARow)
-    {
-        _logger.LogWarning(
-            "System read failed ({FailedInARow} of {Limit} in a row), skipping it: {Reason}",
-            failedInARow,
-            FailedReads.Limit,
-            reason);
     }
 }

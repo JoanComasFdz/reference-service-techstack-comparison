@@ -70,8 +70,17 @@ public sealed class ApiLoadTester
         var k6 = await FindK6Async(cancellationToken);
         var result = await k6.BindAsync(k6Path => RunScriptAsync(k6Path, script, scriptDirectory, duration, reportProgress, cancellationToken));
         result.Match(
-            success => LogFinished(success.Value),
-            failure => LogFailed(failure.Error));
+            success => success.Value.Outcome.Match(
+                completed => _logger.LogInformation(
+                    "Test completed: {TotalRequests} requests, {FailedRequests} failed",
+                    success.Value.TotalRequests,
+                    success.Value.FailedRequests),
+                aborted => _logger.LogWarning(
+                    "Test aborted: {TotalRequests} requests, {FailedRequests} failed, reason: {AbortReason}",
+                    success.Value.TotalRequests,
+                    success.Value.FailedRequests,
+                    aborted.Reason)),
+            failure => _logger.LogError("API test failed: {Reason}", failure.Error));
         return result;
     }
 
@@ -235,7 +244,13 @@ public sealed class ApiLoadTester
             }
 
             await process.WaitForExitAsync(CancellationToken.None);
-            LogUnreadable(state.Unreadable);
+            if (state.Unreadable.Value > 0)
+            {
+                _logger.LogWarning(
+                    "{UnreadableLines} lines of k6's output couldn't be read: their measurements, perhaps requests, are missing from the results",
+                    state.Unreadable.Value);
+            }
+
             var endedAt = RunClock.UtcNow;
             var errorText = await errorOutput;
             cancellationToken.ThrowIfCancellationRequested();
@@ -261,16 +276,6 @@ public sealed class ApiLoadTester
                 keepPoint => points.Add(keepPoint.Point),
                 report => reportProgress(report.Progress),
                 logUnreadable => _logger.LogDebug("Unreadable k6 output line: {Line}", logUnreadable.Line));
-        }
-    }
-
-    private void LogUnreadable(LineCount unreadable)
-    {
-        if (unreadable.Value > 0)
-        {
-            _logger.LogWarning(
-                "{UnreadableLines} lines of k6's output couldn't be read: their measurements, perhaps requests, are missing from the results",
-                unreadable.Value);
         }
     }
 
@@ -301,20 +306,4 @@ public sealed class ApiLoadTester
         }
     }
 
-    private void LogFinished(ApiLoadTestResult result) =>
-        result.Outcome.Match(
-            completed => LogCompleted(result),
-            aborted => LogAborted(result, aborted.Reason));
-
-    private void LogCompleted(ApiLoadTestResult result) =>
-        _logger.LogInformation("Test completed: {TotalRequests} requests, {FailedRequests} failed", result.TotalRequests, result.FailedRequests);
-
-    private void LogAborted(ApiLoadTestResult result, string reason) =>
-        _logger.LogWarning(
-            "Test aborted: {TotalRequests} requests, {FailedRequests} failed, reason: {AbortReason}",
-            result.TotalRequests,
-            result.FailedRequests,
-            reason);
-
-    private void LogFailed(string reason) => _logger.LogError("API test failed: {Reason}", reason);
 }
