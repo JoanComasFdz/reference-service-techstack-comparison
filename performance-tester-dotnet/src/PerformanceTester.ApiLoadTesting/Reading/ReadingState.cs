@@ -15,6 +15,6 @@ internal sealed record ReadingState(
     LineCount Unreadable)
 {
     /// <summary>Before the first line: nothing counted, and progress counts as reported when k6 started.</summary>
-    public static ReadingState StartingAt(DateTimeOffset startedAt, LoadDuration duration) =>
+    public static ReadingState StartAt(DateTimeOffset startedAt, LoadDuration duration) =>
         new(startedAt, duration, startedAt, RequestCount.Zero, RequestCount.Zero, LineCount.Zero);
 }

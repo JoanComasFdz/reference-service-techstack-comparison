@@ -255,10 +255,10 @@ public static class ApiLoadTestingAssertions
     public static async Task ReceivesNoMoreRequests(this AssertingThat<FakeReferenceService> assertingThat)
     {
         Assert.True(assertingThat.InstanceToAssert.RequestsReceived > 0, "Expected k6 to send requests before it was stopped");
-        await assertingThat.InstanceToAssert.Connections.WaitUntilAsync(AllClosed, TimeSpan.FromSeconds(10));
+        await assertingThat.InstanceToAssert.Connections.WaitUntilAsync(AreAllClosed, TimeSpan.FromSeconds(10));
     }
 
-    private static bool AllClosed(IReadOnlyList<ConnectionEvent> received)
+    private static bool AreAllClosed(IReadOnlyList<ConnectionEvent> received)
     {
         var opened = received.Count(connection => connection == ConnectionEvent.Opened);
         var closed = received.Count(connection => connection == ConnectionEvent.Closed);

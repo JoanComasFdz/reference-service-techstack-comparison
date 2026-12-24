@@ -20,7 +20,7 @@ public sealed class K6OutputLinesTests
         return lines;
     }
 
-    private static MemoryStream Output(string text)
+    private static MemoryStream ToStream(string text)
     {
         var bytes = Encoding.UTF8.GetBytes(text);
         return new MemoryStream(bytes);
@@ -32,7 +32,7 @@ public sealed class K6OutputLinesTests
         var text = $"{Waiting}\n{Request}\n{Definition}\n\nnot json\n{Duration}\n{Waiting}\n";
         string[] expected = [Request, Definition, string.Empty, "not json", Duration];
 
-        using var output = Output(text);
+        using var output = ToStream(text);
         var lines = await Read(output);
         Assert.Equal(expected, lines);
     }
@@ -59,7 +59,7 @@ public sealed class K6OutputLinesTests
         var text = $"{longLine}\n{Request}\n";
         string[] expected = [longLine, Request];
 
-        using var output = Output(text);
+        using var output = ToStream(text);
         var lines = await Read(output);
         Assert.Equal(expected, lines);
     }
@@ -70,7 +70,7 @@ public sealed class K6OutputLinesTests
         var text = $"{Request}\r\n{Waiting}\r\n{Duration}\r\n";
         string[] expected = [Request, Duration];
 
-        using var output = Output(text);
+        using var output = ToStream(text);
         var lines = await Read(output);
         Assert.Equal(expected, lines);
     }
@@ -83,7 +83,7 @@ public sealed class K6OutputLinesTests
         var text = $"{Duration}\n{last}";
         string[] expected = kept ? [Duration, last] : [Duration];
 
-        using var output = Output(text);
+        using var output = ToStream(text);
         var lines = await Read(output);
         Assert.Equal(expected, lines);
     }
@@ -91,7 +91,7 @@ public sealed class K6OutputLinesTests
     [Fact]
     public async Task ReadAsync_WhenTheOutputIsEmpty_ShouldGiveNoLines()
     {
-        using var output = Output(string.Empty);
+        using var output = ToStream(string.Empty);
         var lines = await Read(output);
         Assert.Empty(lines);
     }

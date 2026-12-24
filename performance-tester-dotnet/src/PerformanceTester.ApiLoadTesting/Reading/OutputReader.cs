@@ -36,12 +36,12 @@ internal static class OutputReader
 
     private static ReadingState CountUnreadable(ReadingState state, ParseLineError error)
     {
-        return UnreadableLine(error) is null ? state : state with { Unreadable = state.Unreadable.Next() };
+        return FindUnreadableLine(error) is null ? state : state with { Unreadable = state.Unreadable.Next() };
     }
 
     private static IReadOnlyList<ReadingAction> FlagUnreadable(ParseLineError error)
     {
-        return UnreadableLine(error) is { } line ? [new ReadingAction.LogUnreadable(line)] : NothingToKeep;
+        return FindUnreadableLine(error) is { } line ? [new ReadingAction.LogUnreadable(line)] : NothingToKeep;
     }
 
     /// <summary>
@@ -49,7 +49,7 @@ internal static class OutputReader
     /// point without a time or a number. k6 writes nothing else to its output, so such a line is a measurement lost,
     /// perhaps a request. Null for the lines skipped on purpose.
     /// </summary>
-    private static string? UnreadableLine(ParseLineError error) => error.Match<string?>(
+    private static string? FindUnreadableLine(ParseLineError error) => error.Match<string?>(
         emptyLine => null,
         invalidJson => invalidJson.Line,
         notAPoint => null,

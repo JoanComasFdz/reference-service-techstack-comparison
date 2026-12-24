@@ -25,7 +25,7 @@ public sealed class RecordedK6OutputTests
     private static readonly LoadDuration TwoSeconds = LoadDuration.Parse(TimeSpan.FromSeconds(2)).OrThrow();
     private static readonly ApiLoadTestOutcome Completed = new ApiLoadTestOutcome.Completed();
 
-    private static IEnumerable<string> Lines()
+    private static IEnumerable<string> ReadLines()
     {
         using var file = File.OpenRead(Output);
         using var gzip = new GZipStream(file, CompressionMode.Decompress);
@@ -39,9 +39,9 @@ public sealed class RecordedK6OutputTests
     /// <summary>Every line through <see cref="OutputReader.Decide"/>, as the tester reads k6 while it runs.</summary>
     private static (ReadingState State, IReadOnlyList<K6Point> Points) Read()
     {
-        var state = ReadingState.StartingAt(ReadAt, TwoSeconds);
+        var state = ReadingState.StartAt(ReadAt, TwoSeconds);
         var points = new List<K6Point>();
-        foreach (var line in Lines())
+        foreach (var line in ReadLines())
         {
             var step = OutputReader.Decide(state, line, ReadAt);
             state = step.Next;
@@ -57,7 +57,7 @@ public sealed class RecordedK6OutputTests
     {
         await using var file = File.OpenRead(Output);
         await using var gzip = new GZipStream(file, CompressionMode.Decompress);
-        var state = ReadingState.StartingAt(ReadAt, TwoSeconds);
+        var state = ReadingState.StartAt(ReadAt, TwoSeconds);
         var points = new List<K6Point>();
         await foreach (var line in K6OutputLines.ReadAsync(gzip))
         {
@@ -76,20 +76,20 @@ public sealed class RecordedK6OutputTests
         return LoadTestSummary.Summarize(points, ReadAt, TwoSeconds.Value, Completed);
     }
 
-    private static JsonElement K6Metric(string name)
+    private static JsonElement ReadK6Metric(string name)
     {
         var text = File.ReadAllText(K6Summary);
         using var summary = JsonDocument.Parse(text);
         return summary.RootElement.GetProperty("metrics").GetProperty(name).Clone();
     }
 
-    private static double SuccessfulDuration(string statistic) =>
-        K6Metric("http_req_duration{expected_response:true}").GetProperty(statistic).GetDouble();
+    private static double ReadSuccessfulDuration(string statistic) =>
+        ReadK6Metric("http_req_duration{expected_response:true}").GetProperty(statistic).GetDouble();
 
     [Fact]
     public void Read_ShouldCountEveryRequestTheServerReceived()
     {
-        var k6Requests = K6Metric("http_reqs").GetProperty("count").GetInt32();
+        var k6Requests = ReadK6Metric("http_reqs").GetProperty("count").GetInt32();
 
         var (state, _) = Read();
         Assert.Equal(RequestsTheServerReceived, k6Requests);
@@ -100,7 +100,7 @@ public sealed class RecordedK6OutputTests
     public void Read_ShouldCountTheFailedRequestsK6Counted()
     {
         // http_req_failed: "passes" are the failed requests.
-        var k6Failed = K6Metric("http_req_failed").GetProperty("passes").GetInt32();
+        var k6Failed = ReadK6Metric("http_req_failed").GetProperty("passes").GetInt32();
 
         var (state, _) = Read();
         Assert.Equal(RequestsTheServerReceived / 5, k6Failed);
@@ -137,7 +137,7 @@ public sealed class RecordedK6OutputTests
     [Fact]
     public void Summarize_ShouldAverageTheSuccessfulResponseTimesAsK6Did()
     {
-        var k6Average = SuccessfulDuration("avg");
+        var k6Average = ReadSuccessfulDuration("avg");
 
         var result = Summarize();
         // The tester rounds to two decimals.
@@ -151,7 +151,7 @@ public sealed class RecordedK6OutputTests
     {
         // k6 interpolates between the two response times around the rank; the tester takes the one at it (nearest
         // rank). Here the two never differ by more than 0.1 ms.
-        var k6Value = SuccessfulDuration(percentile);
+        var k6Value = ReadSuccessfulDuration(percentile);
 
         var result = Summarize();
         var tester = percentile == "p(95)" ? result.P95RequestDurationMs : result.P99RequestDurationMs;
@@ -163,7 +163,7 @@ public sealed class RecordedK6OutputTests
     {
         // k6 rates every request over its whole run, start-up included; the tester rates the successful ones from the
         // first request to the last. Both are about 2 s here, so the rates agree once k6's is cut to the successful share.
-        var k6Rate = K6Metric("http_reqs").GetProperty("rate").GetDouble();
+        var k6Rate = ReadK6Metric("http_reqs").GetProperty("rate").GetDouble();
         var successfulShare = (double)(RequestsTheServerReceived - (RequestsTheServerReceived / 5)) / RequestsTheServerReceived;
         var expected = k6Rate * successfulShare;
 

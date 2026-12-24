@@ -24,14 +24,14 @@ internal static class K6OutputLines
         var buffer = new LineBuffer();
         while (true)
         {
-            var space = buffer.FreeSpace();
+            var space = buffer.GetFreeSpace();
             var read = await output.ReadAsync(space);
             if (read == 0)
             {
                 break;
             }
 
-            buffer.Filled(read);
+            buffer.MarkFilled(read);
             while (buffer.TakeLine() is { } line)
             {
                 yield return line;
@@ -56,7 +56,7 @@ internal static class K6OutputLines
         private int _end;
 
         /// <summary>Where the next read goes: after the unfinished line, moved to the front. Grows for a longer line.</summary>
-        public Memory<byte> FreeSpace()
+        public Memory<byte> GetFreeSpace()
         {
             if (_start > 0)
             {
@@ -73,8 +73,8 @@ internal static class K6OutputLines
             return _bytes.AsMemory(_end);
         }
 
-        /// <summary>The read put <paramref name="count"/> bytes into <see cref="FreeSpace"/>.</summary>
-        public void Filled(int count) => _end += count;
+        /// <summary>The read put <paramref name="count"/> bytes into <see cref="GetFreeSpace"/>.</summary>
+        public void MarkFilled(int count) => _end += count;
 
         /// <summary>The next complete line to read, skipping the unused points before it; null when none is complete.</summary>
         public string? TakeLine()

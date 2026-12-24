@@ -18,7 +18,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
         await using var server = new FakeReferenceService();
         server.HasStoredAnEvent();
         await server.IsRunningAsync();
-        var url = Url(server.BaseUrl);
+        var url = ParseUrl(server.BaseUrl);
         var request = new LoadRequest.Read(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CallsWithoutFailures(request, count: 5, server);
     }
@@ -29,7 +29,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
         // A real service answers 404 to a read until it has stored an event: answered, so the batch doesn't fail.
         await using var server = new FakeReferenceService();
         await server.IsRunningAsync();
-        var url = Url(server.BaseUrl);
+        var url = ParseUrl(server.BaseUrl);
         var request = new LoadRequest.Read(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CountsEveryCallAsFailed(request, count: 3);
     }
@@ -39,7 +39,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     {
         await using var server = new FakeReferenceService();
         await server.IsRunningAsync();
-        var url = Url(server.BaseUrl);
+        var url = ParseUrl(server.BaseUrl);
         var request = new LoadRequest.Write(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CallsWithoutFailures(request, count: 5, server);
     }
@@ -51,7 +51,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
         server.FailsEveryApiCall();
         server.FailsEveryWrite();
         await server.IsRunningAsync();
-        var url = Url(server.BaseUrl);
+        var url = ParseUrl(server.BaseUrl);
         var request = new LoadRequest.Write(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CountsEveryCallAsFailed(request, count: 3);
     }
@@ -59,7 +59,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     [Fact]
     public async Task CallAsync_WhenNothingListens_ShouldCountEveryCallAsFailed()
     {
-        var url = Url("http://localhost:9014/");
+        var url = ParseUrl("http://localhost:9014/");
         var request = new LoadRequest.Read(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CountsEveryCallAsFailed(request, count: 2);
     }
@@ -67,7 +67,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     [Fact]
     public async Task CallAsync_WhenNothingListensForTooManyCallsInARow_ShouldFailTheBatch()
     {
-        var url = Url("http://localhost:9014/");
+        var url = ParseUrl("http://localhost:9014/");
         var request = new LoadRequest.Read(url);
         var count = ApiWarmup.MaxUnansweredInARow + 5;
         await Asserting.That(System.ApiLoadTesting.Warmup).FailsAfterTooManyUnansweredCalls(request, count);
@@ -80,7 +80,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
         await using var server = new FakeReferenceService();
         server.HangsOnReads();
         await server.IsRunningAsync();
-        var url = Url(server.BaseUrl);
+        var url = ParseUrl(server.BaseUrl);
         var request = new LoadRequest.Read(url);
         var count = ApiWarmup.MaxUnansweredInARow + 5;
         await Asserting.That(System.ApiLoadTesting.Warmup).FailsAfterTooManyUnansweredCalls(request, count);
@@ -92,10 +92,10 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     {
         await using var server = new FakeReferenceService();
         await server.IsRunningAsync();
-        var url = Url(server.BaseUrl);
+        var url = ParseUrl(server.BaseUrl);
         var request = new LoadRequest.Read(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).ThrowsWhenCancelled(request);
     }
 
-    private static TargetUrl Url(string value) => TargetUrl.Parse(value).OrThrow();
+    private static TargetUrl ParseUrl(string value) => TargetUrl.Parse(value).OrThrow();
 }

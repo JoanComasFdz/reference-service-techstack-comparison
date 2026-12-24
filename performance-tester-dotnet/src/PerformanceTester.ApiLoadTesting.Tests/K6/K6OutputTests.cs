@@ -8,12 +8,12 @@ public sealed class K6OutputTests
 {
     private static readonly DateTimeOffset Time = new(2026, 12, 17, 19, 25, 29, 442, TimeSpan.Zero);
 
-    private static string Point(string metric, string value, string expectedResponse = "true")
+    private static string FormatPoint(string metric, string value, string expectedResponse = "true")
     {
         return $$$$"""{"metric":"{{{{metric}}}}","type":"Point","data":{"time":"2026-12-17T19:25:29.442Z","value":{{{{value}}}},"tags":{"expected_response":"{{{{expectedResponse}}}}"}}}""";
     }
 
-    private static ParseLineError Skipped(string line)
+    private static ParseLineError BuildSkipped(string line)
     {
         var parsed = K6Output.ParseLine(line);
         var failure = Assert.IsType<Result<K6Point, ParseLineError>.Failure>(parsed);
@@ -34,7 +34,7 @@ public sealed class K6OutputTests
     [MemberData(nameof(Points))]
     public void ParseLine_WhenAPointOfAMetricInUse_ShouldReadIt(string metric, string value, string expectedResponse, object expected)
     {
-        var line = Point(metric, value, expectedResponse);
+        var line = FormatPoint(metric, value, expectedResponse);
         var parsed = K6Output.ParseLine(line);
         var success = Assert.IsType<Result<K6Point, ParseLineError>.Success>(parsed);
         Assert.Equal(expected, success.Value);
@@ -70,20 +70,20 @@ public sealed class K6OutputTests
     public void ParseLine_WhenHttpReqFailed_ShouldSkipIt()
     {
         // The expected_response tag on http_reqs already says whether the request failed.
-        var line = Point("http_req_failed", "1", "false");
+        var line = FormatPoint("http_req_failed", "1", "false");
         var expected = new ParseLineError.IrrelevantMetric("http_req_failed");
 
-        var error = Skipped(line);
+        var error = BuildSkipped(line);
         Assert.Equal(expected, error);
     }
 
     [Fact]
     public void ParseLine_WhenAMetricNotInUse_ShouldSkipIt()
     {
-        var line = Point("http_req_waiting", "0.5");
+        var line = FormatPoint("http_req_waiting", "0.5");
         var expected = new ParseLineError.IrrelevantMetric("http_req_waiting");
 
-        var error = Skipped(line);
+        var error = BuildSkipped(line);
         Assert.Equal(expected, error);
     }
 
@@ -94,7 +94,7 @@ public sealed class K6OutputTests
         const string line = """{"metric":"http_req_blocked","type":"Point","data":{"ti""";
         var expected = new ParseLineError.IrrelevantMetric("http_req_blocked");
 
-        var error = Skipped(line);
+        var error = BuildSkipped(line);
         Assert.Equal(expected, error);
     }
 
@@ -104,7 +104,7 @@ public sealed class K6OutputTests
         const string line = """{"type":"Metric","data":{"name":"http_reqs","type":"counter"},"metric":"http_reqs"}""";
         var expected = new ParseLineError.NotAPoint("Metric");
 
-        var error = Skipped(line);
+        var error = BuildSkipped(line);
         Assert.Equal(expected, error);
     }
 
@@ -113,7 +113,7 @@ public sealed class K6OutputTests
     [InlineData("   ")]
     public void ParseLine_WhenEmpty_ShouldSkipIt(string line)
     {
-        var error = Skipped(line);
+        var error = BuildSkipped(line);
         Assert.IsType<ParseLineError.EmptyLine>(error);
     }
 
@@ -123,7 +123,7 @@ public sealed class K6OutputTests
         const string line = "running (00m01.0s), 1/1 VUs";
         var expected = new ParseLineError.InvalidJson(line);
 
-        var error = Skipped(line);
+        var error = BuildSkipped(line);
         Assert.Equal(expected, error);
     }
 
@@ -136,7 +136,7 @@ public sealed class K6OutputTests
     {
         var expected = new ParseLineError.MalformedPoint(line);
 
-        var error = Skipped(line);
+        var error = BuildSkipped(line);
         Assert.Equal(expected, error);
     }
 
@@ -145,7 +145,7 @@ public sealed class K6OutputTests
     {
         var expected = new ParseLineError.NotAPoint(string.Empty);
 
-        var error = Skipped("[1, 2]");
+        var error = BuildSkipped("[1, 2]");
         Assert.Equal(expected, error);
     }
 
@@ -158,7 +158,7 @@ public sealed class K6OutputTests
     [InlineData("vus", false)]
     public void IsUnusedPoint_ShouldGoByTheMetricsName(string metric, bool unused)
     {
-        var line = Point(metric, "1");
+        var line = FormatPoint(metric, "1");
         var bytes = Encoding.UTF8.GetBytes(line);
         var isUnused = K6Output.IsUnusedPoint(bytes);
         Assert.Equal(unused, isUnused);

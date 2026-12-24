@@ -10,7 +10,7 @@ public sealed class LoadTestSummaryTests
     private static readonly DateTimeOffset Start = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
     private static readonly ApiLoadTestOutcome Completed = new ApiLoadTestOutcome.Completed();
 
-    private static IEnumerable<K6Point> Requests(int count, int atMs, double milliseconds = 1, bool failed = false)
+    private static IEnumerable<K6Point> BuildRequests(int count, int atMs, double milliseconds = 1, bool failed = false)
     {
         var at = Start.AddMilliseconds(atMs);
         return Enumerable.Range(0, count).SelectMany<int, K6Point>(_ =>
@@ -20,13 +20,13 @@ public sealed class LoadTestSummaryTests
             ]);
     }
 
-    private static K6Point Users(int count, int atMs)
+    private static K6Point BuildUsers(int count, int atMs)
     {
         var at = Start.AddMilliseconds(atMs);
         return new K6Point.VirtualUsersSampled(at, count);
     }
 
-    private static ApiThroughputSample Sample(DateTimeOffset at, double rate, int requests, int virtualUsers)
+    private static ApiThroughputSample BuildSample(DateTimeOffset at, double rate, int requests, int virtualUsers)
     {
         var requestsPerSecond = RequestsPerSecond.Parse(rate).OrThrow();
         var cumulative = RequestCount.Parse(requests).OrThrow();
@@ -37,7 +37,7 @@ public sealed class LoadTestSummaryTests
     [Fact]
     public void Summarize_ShouldCountRequestsAndFailures()
     {
-        List<K6Point> points = [.. Requests(8, atMs: 100), .. Requests(2, atMs: 200, failed: true)];
+        List<K6Point> points = [.. BuildRequests(8, atMs: 100), .. BuildRequests(2, atMs: 200, failed: true)];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(4), Completed);
         Assert.Equal(10, result.TotalRequests.Value);
@@ -51,10 +51,10 @@ public sealed class LoadTestSummaryTests
         // 21 requests from 0.5 s to 2.5 s, 10 of them failed: 10 successful requests after the first in those 2 s.
         List<K6Point> points =
         [
-            .. Requests(1, atMs: 500),
-            .. Requests(5, atMs: 1000, failed: true),
-            .. Requests(10, atMs: 1500),
-            .. Requests(5, atMs: 2500, failed: true),
+            .. BuildRequests(1, atMs: 500),
+            .. BuildRequests(5, atMs: 1000, failed: true),
+            .. BuildRequests(10, atMs: 1500),
+            .. BuildRequests(5, atMs: 2500, failed: true),
         ];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(4), Completed);
@@ -70,8 +70,8 @@ public sealed class LoadTestSummaryTests
         // The failed requests answered in 0.1 ms, much faster than the 10 ms of the successful ones.
         List<K6Point> points =
         [
-            .. Requests(10, atMs: 0, milliseconds: 10),
-            .. Requests(90, atMs: 0, milliseconds: 0.1, failed: true),
+            .. BuildRequests(10, atMs: 0, milliseconds: 10),
+            .. BuildRequests(90, atMs: 0, milliseconds: 0.1, failed: true),
         ];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
@@ -83,7 +83,7 @@ public sealed class LoadTestSummaryTests
     [Fact]
     public void Summarize_WhenEveryRequestFailed_ShouldHaveNoThroughputAndNoResponseTimes()
     {
-        List<K6Point> points = [.. Requests(5, atMs: 500, failed: true), .. Requests(5, atMs: 1500, failed: true), Users(1, atMs: 2000)];
+        List<K6Point> points = [.. BuildRequests(5, atMs: 500, failed: true), .. BuildRequests(5, atMs: 1500, failed: true), BuildUsers(1, atMs: 2000)];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(2), Completed);
         Assert.Equal(10, result.FailedRequests.Value);
@@ -101,13 +101,13 @@ public sealed class LoadTestSummaryTests
         // The first request at 0.5 s; by 1 s 10 more succeeded and 10 failed.
         List<K6Point> points =
         [
-            .. Requests(1, atMs: 500),
-            .. Requests(10, atMs: 900),
-            .. Requests(10, atMs: 900, failed: true),
-            Users(2, atMs: 1000),
+            .. BuildRequests(1, atMs: 500),
+            .. BuildRequests(10, atMs: 900),
+            .. BuildRequests(10, atMs: 900, failed: true),
+            BuildUsers(2, atMs: 1000),
         ];
         var oneSecondIn = Start.AddSeconds(1);
-        List<ApiThroughputSample> expected = [Sample(oneSecondIn, 20, 11, 2)];
+        List<ApiThroughputSample> expected = [BuildSample(oneSecondIn, 20, 11, 2)];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
         Assert.Equal(expected, result.ThroughputSamples);
@@ -117,7 +117,7 @@ public sealed class LoadTestSummaryTests
     public void Summarize_ShouldMeasureFromTheFirstRequestToTheLast()
     {
         // k6 ran 4 s, but the requests ended between 0.5 s and 2.5 s: 10 requests after the first in those 2 s.
-        List<K6Point> points = [.. Requests(1, atMs: 500), .. Requests(9, atMs: 1500), .. Requests(1, atMs: 2500)];
+        List<K6Point> points = [.. BuildRequests(1, atMs: 500), .. BuildRequests(9, atMs: 1500), .. BuildRequests(1, atMs: 2500)];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(4), Completed);
         Assert.Equal(TimeSpan.FromSeconds(2), result.TotalDuration);
@@ -127,7 +127,7 @@ public sealed class LoadTestSummaryTests
     [Fact]
     public void Summarize_WhenOneRequest_ShouldTakeTheTimeKSixRanAndNoRate()
     {
-        List<K6Point> points = [.. Requests(1, atMs: 500)];
+        List<K6Point> points = [.. BuildRequests(1, atMs: 500)];
         var wallDuration = TimeSpan.FromSeconds(4);
 
         var result = LoadTestSummary.Summarize(points, Start, wallDuration, Completed);
@@ -140,7 +140,7 @@ public sealed class LoadTestSummaryTests
     public void Summarize_ShouldTakeNearestRankPercentilesOfTheResponseTimes()
     {
         // 1 ms to 100 ms: the 95th percentile is the 95th value, the 99th the 99th.
-        var points = Enumerable.Range(1, 100).SelectMany(milliseconds => Requests(1, atMs: 0, milliseconds)).Reverse().ToList();
+        var points = Enumerable.Range(1, 100).SelectMany(milliseconds => BuildRequests(1, atMs: 0, milliseconds)).Reverse().ToList();
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
         Assert.Equal(50.5, result.AverageRequestDurationMs.Value);
@@ -153,7 +153,7 @@ public sealed class LoadTestSummaryTests
     {
         // 1 ms to 1,000 ms. P95 is the 950th: ranks 950 ∓ 1.96 × √(950 × 0.05) ≈ 950 ∓ 13.5 give the 936th and 964th
         // times, 14 ms either side. P99 is the 990th: 990 ∓ 6.2 give the 983rd and 997th, 7 ms either side.
-        var points = Enumerable.Range(1, 1000).SelectMany(milliseconds => Requests(1, atMs: 0, milliseconds)).ToList();
+        var points = Enumerable.Range(1, 1000).SelectMany(milliseconds => BuildRequests(1, atMs: 0, milliseconds)).ToList();
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
         var p95Margin = Assert.IsType<ResponseTimeMs>(result.P95MarginMs);
@@ -167,7 +167,7 @@ public sealed class LoadTestSummaryTests
     {
         // 100 requests: the 99th percentile's interval would reach the 101st time. The 95th's runs from the 90th to the
         // 100th, 5 ms either side.
-        var points = Enumerable.Range(1, 100).SelectMany(milliseconds => Requests(1, atMs: 0, milliseconds)).ToList();
+        var points = Enumerable.Range(1, 100).SelectMany(milliseconds => BuildRequests(1, atMs: 0, milliseconds)).ToList();
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
         var p95Margin = Assert.IsType<ResponseTimeMs>(result.P95MarginMs);
@@ -179,7 +179,7 @@ public sealed class LoadTestSummaryTests
     public void Summarize_WhenEveryRequestTookTheSameTime_ShouldGiveThePercentilesTheTimesResolution()
     {
         // Times are kept to 0.01 ms, so a percentile is never known closer than that.
-        var points = Requests(1000, atMs: 0, milliseconds: 0.5).ToList();
+        var points = BuildRequests(1000, atMs: 0, milliseconds: 0.5).ToList();
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
         var p95Margin = Assert.IsType<ResponseTimeMs>(result.P95MarginMs);
@@ -191,7 +191,7 @@ public sealed class LoadTestSummaryTests
     [Fact]
     public void Summarize_WhenFewRequests_ShouldTakeTheSlowestAsTheHighPercentiles()
     {
-        List<K6Point> points = [.. Requests(1, atMs: 0, milliseconds: 2.004), .. Requests(1, atMs: 0, milliseconds: 9.876)];
+        List<K6Point> points = [.. BuildRequests(1, atMs: 0, milliseconds: 2.004), .. BuildRequests(1, atMs: 0, milliseconds: 9.876)];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
         Assert.Equal(5.94, result.AverageRequestDurationMs.Value);
@@ -219,22 +219,22 @@ public sealed class LoadTestSummaryTests
         // The first request at 0.5 s, 10 more by 1 s, 30 in the next second, 5 in the half second after.
         List<K6Point> points =
         [
-            .. Requests(1, atMs: 500),
-            .. Requests(10, atMs: 900),
-            Users(2, atMs: 1000),
-            .. Requests(30, atMs: 1500),
-            Users(2, atMs: 2000),
-            .. Requests(5, atMs: 2200),
-            Users(1, atMs: 2500),
+            .. BuildRequests(1, atMs: 500),
+            .. BuildRequests(10, atMs: 900),
+            BuildUsers(2, atMs: 1000),
+            .. BuildRequests(30, atMs: 1500),
+            BuildUsers(2, atMs: 2000),
+            .. BuildRequests(5, atMs: 2200),
+            BuildUsers(1, atMs: 2500),
         ];
         var oneSecondIn = Start.AddSeconds(1);
         var twoSecondsIn = Start.AddSeconds(2);
         var twoAndAHalfSecondsIn = Start.AddMilliseconds(2500);
         List<ApiThroughputSample> expected =
         [
-            Sample(oneSecondIn, 20, 11, 2),
-            Sample(twoSecondsIn, 30, 41, 2),
-            Sample(twoAndAHalfSecondsIn, 10, 46, 1),
+            BuildSample(oneSecondIn, 20, 11, 2),
+            BuildSample(twoSecondsIn, 30, 41, 2),
+            BuildSample(twoAndAHalfSecondsIn, 10, 46, 1),
         ];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(3), Completed);
@@ -247,11 +247,11 @@ public sealed class LoadTestSummaryTests
         // k6 writes its points in batches: requests timed before a sample can come after it, and the other way round.
         List<K6Point> points =
         [
-            .. Requests(1, atMs: 0),
-            .. Requests(5, atMs: 1500),
-            Users(1, atMs: 1000),
-            .. Requests(10, atMs: 500),
-            Users(1, atMs: 2000),
+            .. BuildRequests(1, atMs: 0),
+            .. BuildRequests(5, atMs: 1500),
+            BuildUsers(1, atMs: 1000),
+            .. BuildRequests(10, atMs: 500),
+            BuildUsers(1, atMs: 2000),
         ];
         int[] counts = [11, 16];
 
@@ -263,7 +263,7 @@ public sealed class LoadTestSummaryTests
     [Fact]
     public void Summarize_WhenTwoSamplesShareATime_ShouldGiveTheSecondNoRate()
     {
-        List<K6Point> points = [Users(1, atMs: 1000), .. Requests(3, atMs: 1000), Users(1, atMs: 1000)];
+        List<K6Point> points = [BuildUsers(1, atMs: 1000), .. BuildRequests(3, atMs: 1000), BuildUsers(1, atMs: 1000)];
         double[] noRates = [0.0, 0.0];
 
         var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
