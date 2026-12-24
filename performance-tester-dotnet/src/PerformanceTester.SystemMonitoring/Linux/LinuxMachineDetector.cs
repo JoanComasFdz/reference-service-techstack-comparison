@@ -53,8 +53,12 @@ internal sealed class LinuxMachineDetector : IMachineDetector
                        from ram in ProcMeminfo.Ram(text)
                        select ram;
         var onWsl2 = WslKernel.IsWsl2(_wslVersion);
-        var ramInfo = await RamAsync(onWsl2, fromProc);
-        var disks = await DisksAsync(onWsl2);
+        var ramInfo = onWsl2
+            ? await HostRamAsync(fromProc)
+            : OrUndetected(fromProc, "RAM", Undetected.Ram);
+        var disks = onWsl2
+            ? await HostDisksAsync()
+            : await DisksFromLsblkAsync();
         var release = distroName.ValueOr(kernelVersion);
         var wsl = _wslVersion.Match<string?>(some => some.Value, none => null);
         var undetectedCpu = Undetected.Cpu(logicalProcessors);
@@ -71,14 +75,9 @@ internal sealed class LinuxMachineDetector : IMachineDetector
         };
     }
 
-    /// <summary>The Windows host's RAM under WSL2, or what <c>/proc/meminfo</c> says.</summary>
-    private async Task<MachineRam> RamAsync(bool onWsl2, Result<MachineRam, string> fromProc)
+    /// <summary>The Windows host's RAM under WSL2, or what <c>/proc/meminfo</c> says when PowerShell can't tell.</summary>
+    private async Task<MachineRam> HostRamAsync(Result<MachineRam, string> fromProc)
     {
-        if (!onWsl2)
-        {
-            return OrUndetected(fromProc, "RAM", Undetected.Ram);
-        }
-
         var query = await RunPowerShellAsync(PhysicalMemory.Command);
         var fromHost = from output in query
                        from ram in PhysicalMemory.Parse(output)
@@ -92,14 +91,9 @@ internal sealed class LinuxMachineDetector : IMachineDetector
         return OrUndetected(fromProc, "RAM", Undetected.Ram);
     }
 
-    /// <summary>The Windows host's disks under WSL2, or what <c>lsblk</c> lists.</summary>
-    private async Task<IReadOnlyList<MachineDisk>> DisksAsync(bool onWsl2)
+    /// <summary>The Windows host's disks under WSL2, or what <c>lsblk</c> lists when PowerShell can't tell.</summary>
+    private async Task<IReadOnlyList<MachineDisk>> HostDisksAsync()
     {
-        if (!onWsl2)
-        {
-            return await DisksFromLsblkAsync();
-        }
-
         var query = await RunPowerShellAsync(PhysicalDisks.Command);
         var fromHost = from output in query
                        from disks in PhysicalDisks.Parse(output)
