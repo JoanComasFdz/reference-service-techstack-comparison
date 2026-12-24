@@ -70,7 +70,7 @@ public sealed class ManagementApiTests
     public sealed class BuildAuthorization
     {
         [Fact]
-        public void IsBasicWithTheCredentials()
+        public void Credentials_BecomeABasicHeader()
         {
             var connectionString = ParseAmqp("amqp://admin:secret@localhost:5672");
             var api = ManagementApi.Parse(connectionString, StandardPort).OrThrow();
@@ -83,7 +83,7 @@ public sealed class ManagementApiTests
     public new sealed class ToString
     {
         [Fact]
-        public void HidesThePassword()
+        public void Password_IsLeftOut()
         {
             var connectionString = ParseAmqp("amqp://admin:secret@localhost:5672");
             var api = ManagementApi.Parse(connectionString, StandardPort).OrThrow();

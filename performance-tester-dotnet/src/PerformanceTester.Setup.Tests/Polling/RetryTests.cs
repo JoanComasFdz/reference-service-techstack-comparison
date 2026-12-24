@@ -27,7 +27,7 @@ public sealed class RetryTests
         [InlineData(1000, 1000, 1)]
         [InlineData(0, 1000, 1)]
         [InlineData(30000, 1000, 30)]
-        public void IsTheCeilingOfTimeoutOverIntervalAndAtLeastOne(int timeoutMs, int intervalMs, int expected)
+        public void TimeoutAndInterval_IsTheCeilingOfTheirRatioAndAtLeastOne(int timeoutMs, int intervalMs, int expected)
         {
             var timeout = TimeSpan.FromMilliseconds(timeoutMs);
             var interval = TimeSpan.FromMilliseconds(intervalMs);

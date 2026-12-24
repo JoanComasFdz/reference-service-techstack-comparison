@@ -11,7 +11,7 @@ public sealed class ClearDatabaseErrorTests
     public sealed class Describe
     {
         [Fact]
-        public void SaysWhatWentWrongForEachError()
+        public void EachError_SaysWhatWentWrong()
         {
             var goDb = DatabaseName.Parse("go_db").OrThrow();
             ClearDatabaseError unreachable = new ClearDatabaseError.ServerUnreachable(ConnectionRefused);

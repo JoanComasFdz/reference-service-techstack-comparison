@@ -27,7 +27,7 @@ public sealed class PostgresConnectionStringTests
     public sealed class TargetDatabase
     {
         [Fact]
-        public void KeepsTheServerAndSwitchesTheDatabase()
+        public void OtherDatabase_KeepsTheServerAndSwitchesTheDatabase()
         {
             var connectionString = PostgresConnectionString.Parse(Server).OrThrow();
             var databaseName = DatabaseName.Parse("go_db").OrThrow();
@@ -39,7 +39,7 @@ public sealed class PostgresConnectionStringTests
     public new sealed class ToString
     {
         [Fact]
-        public void MasksThePassword()
+        public void Password_IsMasked()
         {
             var connectionString = PostgresConnectionString.Parse(Server).OrThrow();
             var shown = $"{connectionString}";
