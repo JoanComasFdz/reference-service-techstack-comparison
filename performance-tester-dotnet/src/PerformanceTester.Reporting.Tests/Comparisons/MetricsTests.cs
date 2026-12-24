@@ -5,59 +5,62 @@ namespace PerformanceTester.Reporting.Tests.Comparisons;
 
 public sealed class MetricsTests
 {
-    [Fact]
-    public void Measure_ShouldRankTheFiguresTheReportStores()
+    public sealed class Measure
     {
-        var report = Reports.WithSamples();
+        [Fact]
+        public void ReportWithASummary_RanksTheFiguresItStores()
+        {
+            var report = Reports.WithSamples();
 
-        var run = Metrics.Measure(report);
-        Assert.Equal(50, run.Events.AvgRate);
-        Assert.Equal(120, run.Api.AvgRate);
-        Assert.Equal(16.17, run.AverageCpu);
-        Assert.Equal(20, run.PeakCpu);
-        Assert.Equal(41, run.PeakMemory);
-        Assert.Equal(35, run.AverageSystemCpu);
-        Assert.Equal(40, run.PeakSystemCpu);
-        Assert.Equal(8050, run.AverageSystemMemory);
-        Assert.Equal(16.18, run.EventsCpu);
-        Assert.Equal(7.89, run.CpuMsPerEvent);
-    }
+            var run = Metrics.Measure(report);
+            Assert.Equal(50, run.Events.AvgRate);
+            Assert.Equal(120, run.Api.AvgRate);
+            Assert.Equal(16.17, run.AverageCpu);
+            Assert.Equal(20, run.PeakCpu);
+            Assert.Equal(41, run.PeakMemory);
+            Assert.Equal(35, run.AverageSystemCpu);
+            Assert.Equal(40, run.PeakSystemCpu);
+            Assert.Equal(8050, run.AverageSystemMemory);
+            Assert.Equal(16.18, run.EventsCpu);
+            Assert.Equal(7.89, run.CpuMsPerEvent);
+        }
 
-    [Fact]
-    public void Measure_ShouldNotComputeAnythingAgainFromTheSamples()
-    {
-        // The samples alone would give other numbers: the stored ones are ranked.
-        var report = Reports.WithSamples();
-        var events = Reports.Summary.Events with { AvgRate = 47.5, PeakRate = 99, Margin = 1.25, RampPercent = 7.5 };
-        var cpu = Reports.Summary.Cpu with { MsPerEvent = 0.125, MsPerEventMargin = 0.01 };
-        var summary = Reports.Summary with { Events = events, Cpu = cpu };
-        var stored = report with { Summary = summary };
+        [Fact]
+        public void ReportWithASummary_ComputesNothingAgainFromTheSamples()
+        {
+            // The samples alone would give other numbers: the stored ones are ranked.
+            var report = Reports.WithSamples();
+            var events = Reports.Summary.Events with { AvgRate = 47.5, PeakRate = 99, Margin = 1.25, RampPercent = 7.5 };
+            var cpu = Reports.Summary.Cpu with { MsPerEvent = 0.125, MsPerEventMargin = 0.01 };
+            var summary = Reports.Summary with { Events = events, Cpu = cpu };
+            var stored = report with { Summary = summary };
 
-        var run = Metrics.Measure(stored);
-        Assert.Equal(47.5, run.Events.AvgRate);
-        Assert.Equal(99, run.Events.PeakRate);
-        Assert.Equal(1.25, run.Margins.EventsRate);
-        Assert.Equal(7.5, run.EventsRamp);
-        Assert.Equal(0.125, run.CpuMsPerEvent);
-        Assert.Equal(0.01, run.Margins.CpuMsPerEvent);
-    }
+            var run = Metrics.Measure(stored);
+            Assert.Equal(47.5, run.Events.AvgRate);
+            Assert.Equal(99, run.Events.PeakRate);
+            Assert.Equal(1.25, run.Margins.EventsRate);
+            Assert.Equal(7.5, run.EventsRamp);
+            Assert.Equal(0.125, run.CpuMsPerEvent);
+            Assert.Equal(0.01, run.Margins.CpuMsPerEvent);
+        }
 
-    [Fact]
-    public void Measure_WithoutASummary_ShouldRankOnlyTheStoredThroughputs()
-    {
-        // A report written before the summary was stored.
-        var report = Reports.WithSamples() with { Summary = null };
+        [Fact]
+        public void WithoutASummary_RanksOnlyTheStoredThroughputs()
+        {
+            // A report written before the summary was stored.
+            var report = Reports.WithSamples() with { Summary = null };
 
-        var run = Metrics.Measure(report);
-        Assert.Equal(50.0004, run.Events.AvgRate);
-        Assert.Equal(119.996, run.Api.AvgRate);
-        Assert.Equal(0, run.Events.PeakRate);
-        Assert.True(double.IsNaN(run.AverageCpu));
-        Assert.True(double.IsNaN(run.PeakCpu));
-        Assert.True(double.IsNaN(run.AverageMemory));
-        Assert.True(double.IsNaN(run.PeakMemory));
-        Assert.True(double.IsNaN(run.PeakSystemCpu));
-        Assert.True(double.IsNaN(run.CpuMsPerEvent));
-        Assert.True(double.IsNaN(run.EventsRamp));
+            var run = Metrics.Measure(report);
+            Assert.Equal(50.0004, run.Events.AvgRate);
+            Assert.Equal(119.996, run.Api.AvgRate);
+            Assert.Equal(0, run.Events.PeakRate);
+            Assert.True(double.IsNaN(run.AverageCpu));
+            Assert.True(double.IsNaN(run.PeakCpu));
+            Assert.True(double.IsNaN(run.AverageMemory));
+            Assert.True(double.IsNaN(run.PeakMemory));
+            Assert.True(double.IsNaN(run.PeakSystemCpu));
+            Assert.True(double.IsNaN(run.CpuMsPerEvent));
+            Assert.True(double.IsNaN(run.EventsRamp));
+        }
     }
 }
