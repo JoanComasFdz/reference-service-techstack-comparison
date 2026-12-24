@@ -11,7 +11,7 @@ public sealed class ChartContentTests
     {
         var report = Reports.WithSamples();
 
-        var fileName = ChartContent.FileName(report);
+        var fileName = ChartContent.ToFileName(report);
         Assert.Equal("test-report-20261217_090507-go-referenceservice.chart.png", fileName);
     }
 
@@ -20,7 +20,7 @@ public sealed class ChartContentTests
     {
         var report = Reports.WithSamples();
 
-        var title = Cultures.Under(Cultures.German, () => ChartContent.Title(report));
+        var title = Cultures.Under(Cultures.German, () => ChartContent.FormatTitle(report));
         Assert.Equal("Performance Metrics - go ReferenceService.exe - December 17, 2026 at 09:05:07 UTC", title);
     }
 
@@ -63,7 +63,7 @@ public sealed class ChartContentTests
     [Fact]
     public void Build_ShouldDrawCpuOnTheLeftAndRamOnTheRightOfEveryResourcePanel()
     {
-        var report = Reports.Rounded();
+        var report = Reports.BuildRounded();
         YAxis[] expectedAxes = [YAxis.Left, YAxis.Right];
 
         var chart = ChartContent.Build(report);

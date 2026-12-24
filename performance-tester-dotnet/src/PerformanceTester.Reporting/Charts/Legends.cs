@@ -8,7 +8,7 @@ namespace PerformanceTester.Reporting.Charts;
 internal static class Legends
 {
     /// <summary>A resource series: average, minimum, maximum and mode, with the unit.</summary>
-    public static string Resource(string title, ResourceSummary summary) => string.Create(
+    public static string DescribeResource(string title, ResourceSummary summary) => string.Create(
         CultureInfo.InvariantCulture,
         $"{title}\n" +
         $"Avg: {summary.Avg:F1} {summary.Unit}\n" +

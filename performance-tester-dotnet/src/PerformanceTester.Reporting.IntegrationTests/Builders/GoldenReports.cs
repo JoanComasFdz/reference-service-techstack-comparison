@@ -60,16 +60,16 @@ internal static class GoldenReports
         WriteApiSeconds = 4,
         EventsLostSeconds = 0.25,
         EventsLostMarginSeconds = 0.3,
-        EventsBatches = Batches(500, 2.5, 1.7, 1.6, 1.646, 1.6, 1.65, 1.65),
+        EventsBatches = BuildBatches(500, 2.5, 1.7, 1.6, 1.646, 1.6, 1.65, 1.65),
         ApiLostSeconds = 0.1,
         ApiLostMarginSeconds = 0.2,
-        ApiBatches = Batches(1000, 2, 1.3, 1.3, 1.3, 1.3, 1.3),
+        ApiBatches = BuildBatches(1000, 2, 1.3, 1.3, 1.3, 1.3, 1.3),
         WriteApiLostSeconds = 0.05,
         WriteApiLostMarginSeconds = 0.1,
-        WriteApiBatches = Batches(1000, 2, 2),
+        WriteApiBatches = BuildBatches(1000, 2, 2),
     };
 
-    private static IReadOnlyList<WarmupBatchResult> Batches(int units, params double[] seconds) =>
+    private static IReadOnlyList<WarmupBatchResult> BuildBatches(int units, params double[] seconds) =>
         [.. seconds.Select(took => new WarmupBatchResult { Units = units, Seconds = took })];
 
     private static readonly ApiResults Api = new()
@@ -115,19 +115,19 @@ internal static class GoldenReports
     /// One run of the Go service with every phase, the warmup and both containers. The first resource samples come
     /// before the event test starts, so they are written but not summarised.
     /// </summary>
-    public static TestReport OneRun()
+    public static TestReport BuildOneRun()
     {
-        var measured = Measured();
-        return Summarised(measured);
+        var measured = BuildMeasured();
+        return Summarise(measured);
     }
 
     /// <summary>
-    /// <see cref="OneRun"/> as a tester from before the CPU times (and their clock's step), the warmup's batches and time lost, and the summary wrote it: the legacy report files hold
+    /// <see cref="BuildOneRun"/> as a tester from before the CPU times (and their clock's step), the warmup's batches and time lost, and the summary wrote it: the legacy report files hold
     /// this.
     /// </summary>
-    public static TestReport LegacyOneRun()
+    public static TestReport BuildLegacyOneRun()
     {
-        var measured = Measured();
+        var measured = BuildMeasured();
         var consume = measured.Results.Phase2Consume with { CpuSeconds = null };
         var api = measured.Results.Phase3Api with { CpuSeconds = null };
         var writeApi = measured.Results.Phase4WriteApi! with { CpuSeconds = null };
@@ -149,7 +149,7 @@ internal static class GoldenReports
         return measured with { MonitoredProcess = process, Results = results };
     }
 
-    private static TestReport Measured() => new()
+    private static TestReport BuildMeasured() => new()
     {
         TestDate = TestDate,
         TotalRuntimeSeconds = 72.346,
@@ -160,45 +160,45 @@ internal static class GoldenReports
         Results = Results,
         EventsThroughputSamples =
         [
-            Throughput(6, 0, 0),
-            Throughput(6.5, 240.13, 120),
-            Throughput(7, 260.5, 250),
-            Throughput(7.5, 250, 375),
+            BuildThroughputSample(6, 0, 0),
+            BuildThroughputSample(6.5, 240.13, 120),
+            BuildThroughputSample(7, 260.5, 250),
+            BuildThroughputSample(7.5, 250, 375),
         ],
         ApiThroughputSamples =
         [
-            Throughput(11, 980.4, 980),
-            Throughput(12, 1010.25, 1990),
-            Throughput(13, 995, 2985),
+            BuildThroughputSample(11, 980.4, 980),
+            BuildThroughputSample(12, 1010.25, 1990),
+            BuildThroughputSample(13, 995, 2985),
         ],
         WriteApiThroughputSamples =
         [
-            Throughput(42, 295.5, 295),
-            Throughput(43, 305.12, 600),
+            BuildThroughputSample(42, 295.5, 295),
+            BuildThroughputSample(43, 305.12, 600),
         ],
         ProcessResourceSamples =
         [
-            new ProcessResourceSample { Timestamp = At(2), ElapsedSeconds = 2, CpuPercent = 0, MemoryRssMb = 38.5, Threads = 9 },
-            new ProcessResourceSample { Timestamp = At(6), ElapsedSeconds = 6, CpuPercent = 112.35, MemoryRssMb = 40.12, Threads = 12 },
-            new ProcessResourceSample { Timestamp = At(12), ElapsedSeconds = 12, CpuPercent = 45.5, MemoryRssMb = 52.75, Threads = 14 },
-            new ProcessResourceSample { Timestamp = At(42), ElapsedSeconds = 42, CpuPercent = 60, MemoryRssMb = 55, Threads = 14 },
+            new ProcessResourceSample { Timestamp = ToTestTime(2), ElapsedSeconds = 2, CpuPercent = 0, MemoryRssMb = 38.5, Threads = 9 },
+            new ProcessResourceSample { Timestamp = ToTestTime(6), ElapsedSeconds = 6, CpuPercent = 112.35, MemoryRssMb = 40.12, Threads = 12 },
+            new ProcessResourceSample { Timestamp = ToTestTime(12), ElapsedSeconds = 12, CpuPercent = 45.5, MemoryRssMb = 52.75, Threads = 14 },
+            new ProcessResourceSample { Timestamp = ToTestTime(42), ElapsedSeconds = 42, CpuPercent = 60, MemoryRssMb = 55, Threads = 14 },
         ],
         SystemResourceSamples =
         [
-            new SystemResourceSample { Timestamp = At(6), ElapsedSeconds = 6, CpuPercent = 30, MemoryUsedMb = 8000.12, MemoryTotalMb = 15677.44, MemoryPercent = 51.03 },
-            new SystemResourceSample { Timestamp = At(8.5), ElapsedSeconds = 8.5, CpuPercent = 42.13, MemoryUsedMb = 8100, MemoryTotalMb = 15677.44, MemoryPercent = 51.67 },
-            new SystemResourceSample { Timestamp = At(11), ElapsedSeconds = 11, CpuPercent = 35, MemoryUsedMb = 8050, MemoryTotalMb = 15677.44, MemoryPercent = 51.35 },
+            new SystemResourceSample { Timestamp = ToTestTime(6), ElapsedSeconds = 6, CpuPercent = 30, MemoryUsedMb = 8000.12, MemoryTotalMb = 15677.44, MemoryPercent = 51.03 },
+            new SystemResourceSample { Timestamp = ToTestTime(8.5), ElapsedSeconds = 8.5, CpuPercent = 42.13, MemoryUsedMb = 8100, MemoryTotalMb = 15677.44, MemoryPercent = 51.67 },
+            new SystemResourceSample { Timestamp = ToTestTime(11), ElapsedSeconds = 11, CpuPercent = 35, MemoryUsedMb = 8050, MemoryTotalMb = 15677.44, MemoryPercent = 51.35 },
         ],
         RabbitMqResourceSamples =
         [
-            Container(6, 8.5, 141.25),
-            Container(9, 12.35, 142.5),
+            BuildContainerSample(6, 8.5, 141.25),
+            BuildContainerSample(9, 12.35, 142.5),
         ],
         RabbitMqContainerInfo = new ContainerInfo { Name = "performancetest-rabbitmq", Id = "3f2a9c1d8e7b" },
         PostgresResourceSamples =
         [
-            Container(6, 2.5, 60.13),
-            Container(9, 4.75, 61),
+            BuildContainerSample(6, 2.5, 60.13),
+            BuildContainerSample(9, 4.75, 61),
         ],
         PostgresContainerInfo = new ContainerInfo { Name = "performancetest-postgres", Id = "9b8a7c6d5e4f" },
     };
@@ -208,27 +208,27 @@ internal static class GoldenReports
     /// CPU and memory, and a Java run a minute after that at 60 % and about 167 %, whose API test was aborted and whose
     /// read warmup wasn't steady.
     /// </summary>
-    public static IReadOnlyList<TestReport> ThreeRuns()
+    public static IReadOnlyList<TestReport> BuildThreeRuns()
     {
-        var go = Measured();
-        var rust = Slower(go, "rustReferenceService", 8093, minutesLater: 1, factor: 0.8);
-        var java = Slower(go, "java21ReferenceService", 8081, minutesLater: 2, factor: 0.6);
+        var go = BuildMeasured();
+        var rust = MakeSlower(go, "rustReferenceService", 8093, minutesLater: 1, factor: 0.8);
+        var java = MakeSlower(go, "java21ReferenceService", 8081, minutesLater: 2, factor: 0.6);
         var abortedApi = java.Results.Phase3Api with { WasAborted = true, AbortReason = "Aborting: 5 consecutive failures detected" };
         // Its read warmup also stopped at its limit before it was steady: a count marked !, a time lost not ranked.
         var unsteadyWarmup = java.Results.Phase0Warmup! with { ApiSteady = false };
         var javaResults = java.Results with { Phase3Api = abortedApi, Phase0Warmup = unsteadyWarmup };
         var abortedJava = java with { Results = javaResults };
-        return [Summarised(go), Summarised(rust), Summarised(abortedJava)];
+        return [Summarise(go), Summarise(rust), Summarise(abortedJava)];
     }
 
     /// <summary><paramref name="report"/> with the summary the test stores for it.</summary>
-    private static TestReport Summarised(TestReport report)
+    private static TestReport Summarise(TestReport report)
     {
         var summary = RunSummaries.Summarize(report);
         return report with { Summary = summary };
     }
 
-    private static TestReport Slower(TestReport report, string name, int port, int minutesLater, double factor)
+    private static TestReport MakeSlower(TestReport report, string name, int port, int minutesLater, double factor)
     {
         var results = report.Results;
         var consume = results.Phase2Consume with
@@ -257,8 +257,8 @@ internal static class GoldenReports
         var writeApi = results.Phase4WriteApi! with { CpuSeconds = results.Phase4WriteApi.CpuSeconds / factor };
         var slowerResults = results with { Phase0Warmup = warmup, Phase2Consume = consume, Phase3Api = api, Phase4WriteApi = writeApi };
         var process = report.MonitoredProcess with { Name = name, Port = port };
-        var events = report.EventsThroughputSamples.Select(sample => Scaled(sample, factor)).ToArray();
-        var apiSamples = report.ApiThroughputSamples.Select(sample => Scaled(sample, factor)).ToArray();
+        var events = report.EventsThroughputSamples.Select(sample => ScaleSample(sample, factor)).ToArray();
+        var apiSamples = report.ApiThroughputSamples.Select(sample => ScaleSample(sample, factor)).ToArray();
         var resources = report.ProcessResourceSamples
             .Select(sample => sample with { CpuPercent = sample.CpuPercent / factor, MemoryRssMb = sample.MemoryRssMb / factor })
             .ToArray();
@@ -273,25 +273,25 @@ internal static class GoldenReports
         };
     }
 
-    private static ThroughputMetricSample Scaled(ThroughputMetricSample sample, double factor) => sample with
+    private static ThroughputMetricSample ScaleSample(ThroughputMetricSample sample, double factor) => sample with
     {
         Rate = sample.Rate * factor,
         CumulativeCount = (int)(sample.CumulativeCount * factor),
     };
 
-    private static DateTime At(double elapsedSeconds) => TestDate.AddSeconds(elapsedSeconds);
+    private static DateTime ToTestTime(double elapsedSeconds) => TestDate.AddSeconds(elapsedSeconds);
 
-    private static ThroughputMetricSample Throughput(double elapsedSeconds, double rate, int cumulativeCount) => new()
+    private static ThroughputMetricSample BuildThroughputSample(double elapsedSeconds, double rate, int cumulativeCount) => new()
     {
-        Timestamp = At(elapsedSeconds),
+        Timestamp = ToTestTime(elapsedSeconds),
         ElapsedSeconds = elapsedSeconds,
         Rate = rate,
         CumulativeCount = cumulativeCount,
     };
 
-    private static ContainerResourceSample Container(double elapsedSeconds, double cpuPercent, double memoryMb) => new()
+    private static ContainerResourceSample BuildContainerSample(double elapsedSeconds, double cpuPercent, double memoryMb) => new()
     {
-        Timestamp = At(elapsedSeconds),
+        Timestamp = ToTestTime(elapsedSeconds),
         ElapsedSeconds = elapsedSeconds,
         CpuPercent = cpuPercent,
         MemoryMb = memoryMb,

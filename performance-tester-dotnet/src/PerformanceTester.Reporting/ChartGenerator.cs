@@ -36,7 +36,7 @@ public sealed class ChartGenerator
         var chart = ChartContent.Build(testReport);
         var plots = PanelDrawing.Draw(chart);
         var png = ChartImage.Encode(plots, chart);
-        var fileName = ChartContent.FileName(testReport);
+        var fileName = ChartContent.ToFileName(testReport);
         var path = Path.Combine(outputFolder.Value, fileName);
         try
         {

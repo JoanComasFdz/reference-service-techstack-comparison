@@ -29,8 +29,8 @@ internal static class Coverage
     /// </summary>
     public static MonitorCoverage Calculate(TestReport report, IEnumerable<double> elapsedSeconds, Option<string> stopReason)
     {
-        var start = MeasuredWindow.Start(report);
-        var end = MeasuredWindow.End(report);
+        var start = MeasuredWindow.FindStart(report);
+        var end = MeasuredWindow.FindEnd(report);
         var inside = elapsedSeconds.Where(seconds => seconds >= start && seconds <= end).Order().ToList();
         IReadOnlyList<double> points = [start, .. inside, end];
         var later = points.Skip(1);

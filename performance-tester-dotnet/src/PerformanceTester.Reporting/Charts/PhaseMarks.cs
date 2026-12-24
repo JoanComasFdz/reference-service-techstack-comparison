@@ -12,10 +12,10 @@ internal static class PhaseMarks
     public static IReadOnlyList<PhaseLine> Place(TestReport report)
     {
         var phases = report.PhaseTimestamps;
-        var consumeStart = Time(report, phases.Phase1Start);
-        var consumeEnd = Time(report, phases.Phase2End);
-        var apiStart = Time(report, phases.Phase3Start);
-        var apiEnd = Time(report, phases.Phase3End);
+        var consumeStart = ToAxisTime(report, phases.Phase1Start);
+        var consumeEnd = ToAxisTime(report, phases.Phase2End);
+        var apiStart = ToAxisTime(report, phases.Phase3Start);
+        var apiEnd = ToAxisTime(report, phases.Phase3End);
         return
         [
             new PhaseLine(consumeStart, ChartStyle.ConsumePhase),
@@ -34,8 +34,8 @@ internal static class PhaseMarks
             return [];
         }
 
-        var writeStart = Time(report, start);
-        var writeEnd = Time(report, end);
+        var writeStart = ToAxisTime(report, start);
+        var writeEnd = ToAxisTime(report, end);
         return
         [
             new PhaseLine(writeStart, ChartStyle.WriteApiPhase),
@@ -47,14 +47,14 @@ internal static class PhaseMarks
     /// The phase labels: "Consume: {events}", "API: {duration} ({workers}w)" and, when the report has a write API test,
     /// "Write API", each halfway through its phase.
     /// </summary>
-    public static IReadOnlyList<PhaseLabel> Labels(TestReport report)
+    public static IReadOnlyList<PhaseLabel> ListLabels(TestReport report)
     {
         var phases = report.PhaseTimestamps;
         var configuration = report.Configuration;
-        var consumeMiddle = Time(report, (phases.Phase1Start + phases.Phase2End) / 2);
-        var apiMiddle = Time(report, (phases.Phase3Start + phases.Phase3End) / 2);
+        var consumeMiddle = ToAxisTime(report, (phases.Phase1Start + phases.Phase2End) / 2);
+        var apiMiddle = ToAxisTime(report, (phases.Phase3Start + phases.Phase3End) / 2);
         var consume = configuration.NumEvents > 0 ? $"Consume: {configuration.NumEvents}" : "Consume";
-        var api = ApiLabel(configuration);
+        var api = FormatApiLabel(configuration);
         return
         [
             new PhaseLabel(consume, consumeMiddle, ChartStyle.ConsumePhase),
@@ -71,11 +71,11 @@ internal static class PhaseMarks
             return [];
         }
 
-        var middle = Time(report, (start + end) / 2);
+        var middle = ToAxisTime(report, (start + end) / 2);
         return [new PhaseLabel("Write API", middle, ChartStyle.WriteApiPhase)];
     }
 
-    private static string ApiLabel(ReportConfiguration configuration)
+    private static string FormatApiLabel(ReportConfiguration configuration)
     {
         return string.IsNullOrEmpty(configuration.ApiDuration) ? "API"
         : configuration.ApiConcurrentWorkers > 0 ? $"API: {configuration.ApiDuration} ({configuration.ApiConcurrentWorkers}w)"
@@ -83,7 +83,7 @@ internal static class PhaseMarks
     }
 
     /// <summary><paramref name="secondsSinceStart"/> on the time axis.</summary>
-    private static double Time(TestReport report, double secondsSinceStart)
+    private static double ToAxisTime(TestReport report, double secondsSinceStart)
     {
         var at = report.TestDate.AddSeconds(secondsSinceStart);
         return at.ToOADate();

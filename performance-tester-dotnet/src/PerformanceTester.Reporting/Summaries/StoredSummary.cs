@@ -10,14 +10,14 @@ internal static class StoredSummary
     private static readonly ResourceUse NotMeasured = new();
 
     /// <summary>The summary <paramref name="report"/> stores; or, for an older report, one with only its averages.</summary>
-    public static RunSummary Read(TestReport report) => report.Summary ?? AveragesOnly(report);
+    public static RunSummary Read(TestReport report) => report.Summary ?? SummarizeAveragesOnly(report);
 
-    private static RunSummary AveragesOnly(TestReport report)
+    private static RunSummary SummarizeAveragesOnly(TestReport report)
     {
-        var events = AverageOnly(report.Results.Phase2Consume.ThroughputEventsPerSec);
-        var api = AverageOnly(report.Results.Phase3Api.ThroughputCallsPerSec);
+        var events = SummarizeAverageOnly(report.Results.Phase2Consume.ThroughputEventsPerSec);
+        var api = SummarizeAverageOnly(report.Results.Phase3Api.ThroughputCallsPerSec);
         var writeAverage = report.Results.Phase4WriteApi?.ThroughputCallsPerSec ?? 0;
-        var writeApi = AverageOnly(writeAverage);
+        var writeApi = SummarizeAverageOnly(writeAverage);
         return new RunSummary
         {
             Events = events,
@@ -31,7 +31,7 @@ internal static class StoredSummary
         };
     }
 
-    private static ThroughputSummary AverageOnly(double average) => new()
+    private static ThroughputSummary SummarizeAverageOnly(double average) => new()
     {
         AvgRate = average,
         PeakRate = 0,

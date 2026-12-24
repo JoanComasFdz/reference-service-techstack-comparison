@@ -15,9 +15,9 @@ internal static class ChartContent
     private static readonly Option<AxisLabel> NoRightAxis = new Option<AxisLabel>.None();
 
     /// <summary>The chart's file name, next to the report's files: <c>{base name}.chart.png</c>.</summary>
-    public static string FileName(TestReport report)
+    public static string ToFileName(TestReport report)
     {
-        var baseName = ReportFiles.BaseName(report);
+        var baseName = ReportFiles.ToBaseName(report);
         return $"{baseName}.chart.png";
     }
 
@@ -25,7 +25,7 @@ internal static class ChartContent
     /// The chart's title: "Performance Metrics - {service} - {Month dd, yyyy} at {HH:mm:ss} UTC", in English whatever the
     /// machine's culture.
     /// </summary>
-    public static string Title(TestReport report)
+    public static string FormatTitle(TestReport report)
     {
         var date = report.TestDate.ToString("MMMM dd, yyyy", CultureInfo.InvariantCulture);
         var time = report.TestDate.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
@@ -35,20 +35,20 @@ internal static class ChartContent
     /// <summary>The chart of <paramref name="report"/>.</summary>
     public static Chart Build(TestReport report)
     {
-        var title = Title(report);
+        var title = FormatTitle(report);
         var summary = StoredSummary.Read(report);
-        var throughput = ThroughputPanel(report, summary);
+        var throughput = BuildThroughputPanel(report, summary);
         var servicePoints = report.ProcessResourceSamples.Select(sample => (sample.Timestamp, sample.CpuPercent, sample.MemoryRssMb));
-        var service = ResourcePanel(servicePoints, summary.Service, ResourceColors.Service);
+        var service = BuildResourcePanel(servicePoints, summary.Service, ResourceColors.Service);
         var rabbitMqPoints = report.RabbitMqResourceSamples.Select(sample => (sample.Timestamp, sample.CpuPercent, sample.MemoryMb));
-        var rabbitMq = ResourcePanel(rabbitMqPoints, summary.RabbitMq, ResourceColors.RabbitMq);
+        var rabbitMq = BuildResourcePanel(rabbitMqPoints, summary.RabbitMq, ResourceColors.RabbitMq);
         var postgresPoints = report.PostgresResourceSamples.Select(sample => (sample.Timestamp, sample.CpuPercent, sample.MemoryMb));
-        var postgres = ResourcePanel(postgresPoints, summary.Postgres, ResourceColors.Postgres);
+        var postgres = BuildResourcePanel(postgresPoints, summary.Postgres, ResourceColors.Postgres);
         var systemPoints = report.SystemResourceSamples.Select(sample => (sample.Timestamp, sample.CpuPercent, sample.MemoryUsedMb));
-        var system = ResourcePanel(systemPoints, summary.System, ResourceColors.System);
+        var system = BuildResourcePanel(systemPoints, summary.System, ResourceColors.System);
         IReadOnlyList<Panel> panels = [throughput, service, rabbitMq, postgres, system];
         var lines = PhaseMarks.Place(report);
-        var labels = PhaseMarks.Labels(report);
+        var labels = PhaseMarks.ListLabels(report);
         return new Chart(title, panels, lines, labels);
     }
 
@@ -56,17 +56,17 @@ internal static class ChartContent
     /// The top panel: the events consumed, the read API calls and the write API calls per second, each with the summary
     /// the report stores (<see cref="RunSummary"/>). A series without a sample is left out.
     /// </summary>
-    private static Panel ThroughputPanel(TestReport report, RunSummary summary)
+    private static Panel BuildThroughputPanel(TestReport report, RunSummary summary)
     {
-        var events = ThroughputSeries("Consumed Events/sec", report.EventsThroughputSamples, summary.Events, ChartStyle.EventsPrimary, ChartStyle.EventsAverage);
-        var api = ThroughputSeries("API calls/sec", report.ApiThroughputSamples, summary.Api, ChartStyle.ApiPrimary, ChartStyle.ApiAverage);
-        var writeApi = ThroughputSeries("Write API calls/sec", report.WriteApiThroughputSamples, summary.WriteApi, ChartStyle.WriteApiPrimary, ChartStyle.WriteApiAverage);
+        var events = BuildThroughputSeries("Consumed Events/sec", report.EventsThroughputSamples, summary.Events, ChartStyle.EventsPrimary, ChartStyle.EventsAverage);
+        var api = BuildThroughputSeries("API calls/sec", report.ApiThroughputSamples, summary.Api, ChartStyle.ApiPrimary, ChartStyle.ApiAverage);
+        var writeApi = BuildThroughputSeries("Write API calls/sec", report.WriteApiThroughputSamples, summary.WriteApi, ChartStyle.WriteApiPrimary, ChartStyle.WriteApiAverage);
         IReadOnlyList<Series> series = [.. events, .. api, .. writeApi];
         var left = new AxisLabel("Throughput (per second)", Colors.Black);
         return new Panel(left, NoRightAxis, series, ChartStyle.ThroughputHeight, HasTitle: true);
     }
 
-    private static IReadOnlyList<Series> ThroughputSeries(
+    private static IReadOnlyList<Series> BuildThroughputSeries(
         string title,
         IReadOnlyList<ThroughputMetricSample> samples,
         ThroughputSummary summary,
@@ -89,7 +89,7 @@ internal static class ChartContent
     /// measured window (<paramref name="use"/>); every sample is drawn. A series the report has no summary for is left
     /// out, so without a sample the panel keeps both axes and no series.
     /// </summary>
-    private static Panel ResourcePanel(
+    private static Panel BuildResourcePanel(
         IEnumerable<(DateTime Timestamp, double Cpu, double Memory)> samples,
         ResourceUse use,
         ResourceColors colors)
@@ -98,11 +98,11 @@ internal static class ChartContent
         var left = new AxisLabel($"{colors.Name} CPU (%)", colors.Cpu);
         var rightLabel = new AxisLabel($"{colors.Name} RAM (MiB)", colors.Ram);
         var right = new Option<AxisLabel>.Some(rightLabel);
-        IReadOnlyList<Series> series = points.Count == 0 ? [] : ResourceSeries(points, use, colors);
+        IReadOnlyList<Series> series = points.Count == 0 ? [] : BuildResourceSeries(points, use, colors);
         return new Panel(left, right, series, ChartStyle.Height, HasTitle: false);
     }
 
-    private static IReadOnlyList<Series> ResourceSeries(
+    private static IReadOnlyList<Series> BuildResourceSeries(
         IReadOnlyList<(DateTime Timestamp, double Cpu, double Memory)> points,
         ResourceUse use,
         ResourceColors colors)
@@ -130,7 +130,7 @@ internal static class ChartContent
             return [];
         }
 
-        var legend = Legends.Resource(title, summary);
+        var legend = Legends.DescribeResource(title, summary);
         return [new Series(legend, times, values, summary.Avg, line, average, fillAlpha, axis)];
     }
 }

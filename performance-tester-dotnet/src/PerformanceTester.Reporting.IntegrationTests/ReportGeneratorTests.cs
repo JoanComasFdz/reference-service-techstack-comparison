@@ -24,7 +24,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
     public async Task GenerateReportAsync_ShouldWriteTheGoldenFiles()
     {
         var outputDirectory = System.FileSystem.CreateTempDirectory("golden-one-run");
-        var report = GoldenReports.OneRun();
+        var report = GoldenReports.BuildOneRun();
 
         try
         {
@@ -32,7 +32,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -50,7 +50,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            var outputFolder = System.FileSystem.ToOutputFolder(outputDirectory);
             var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
@@ -59,7 +59,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -114,7 +114,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            var outputFolder = System.FileSystem.ToOutputFolder(outputDirectory);
             var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
@@ -125,7 +125,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -147,7 +147,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            var outputFolder = System.FileSystem.ToOutputFolder(outputDirectory);
             var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
@@ -156,7 +156,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -172,7 +172,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            var outputFolder = System.FileSystem.ToOutputFolder(outputDirectory);
             var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
@@ -181,7 +181,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -199,7 +199,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            var outputFolder = System.FileSystem.ToOutputFolder(outputDirectory);
             var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
@@ -209,7 +209,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -225,7 +225,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            var outputFolder = System.FileSystem.ToOutputFolder(outputDirectory);
             var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
@@ -235,7 +235,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -251,7 +251,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            var outputFolder = System.FileSystem.ToOutputFolder(outputDirectory);
             var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
@@ -260,7 +260,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -281,12 +281,12 @@ public sealed class ReportGeneratorTests : IntegrationTest
         try
         {
             // Act - Step 1: write the report with the production ReportGenerator
-            var outputFolder = System.FileSystem.OutputFolder(outputDirectory);
+            var outputFolder = System.FileSystem.ToOutputFolder(outputDirectory);
             var writing = ReportGenerator.GenerateReportAsync(outputFolder, testReport);
             var reportFiles = await Asserting.That(writing).WritesTheReportFilesTo(outputDirectory);
 
             // Act - Step 2: read the report back from its file, and draw its chart: the path a chart from old results takes
-            var sourceFolder = System.FileSystem.SourceFolder(outputDirectory);
+            var sourceFolder = System.FileSystem.ToSourceFolder(outputDirectory);
             var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
             var loadedReport = await Asserting.That(loading).LoadsOneReport();
             var drawing = System.Reporting.ChartGenerator.GenerateChartAsync(outputFolder, loadedReport);
@@ -302,7 +302,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 }

@@ -22,8 +22,8 @@ internal static class MeasuredWindow
     public static IReadOnlyList<T> SelectInside<T>(TestReport report, IReadOnlyList<T> samples, Func<T, double> elapsedSeconds)
     {
         var phases = FindPhases(report).ToList();
-        var inside = Inside(samples, elapsedSeconds, phases);
-        var takenInside = inside.Count == 0 ? TakenInside(samples, elapsedSeconds, phases) : inside;
+        var inside = SelectInside(samples, elapsedSeconds, phases);
+        var takenInside = inside.Count == 0 ? SelectTakenInside(samples, elapsedSeconds, phases) : inside;
         return takenInside.Count == 0 ? samples : takenInside;
     }
 
@@ -32,9 +32,9 @@ internal static class MeasuredWindow
     /// lies inside one of <paramref name="windows"/>, by <paramref name="elapsedSeconds"/>. Windows that overlap or touch
     /// count as one: a sample whose interval crosses from one phase into the next, with no pause between, stays.
     /// </summary>
-    public static IReadOnlyList<T> Inside<T>(IReadOnlyList<T> samples, Func<T, double> elapsedSeconds, IEnumerable<(double Start, double End)> windows)
+    public static IReadOnlyList<T> SelectInside<T>(IReadOnlyList<T> samples, Func<T, double> elapsedSeconds, IEnumerable<(double Start, double End)> windows)
     {
-        var merged = Merged(windows);
+        var merged = MergeWindows(windows);
         var ordered = samples.OrderBy(elapsedSeconds).ToList();
         var previous = ordered.Select(elapsedSeconds).Prepend(double.NaN);
         return ordered
@@ -45,14 +45,14 @@ internal static class MeasuredWindow
     }
 
     /// <summary>The samples of <paramref name="samples"/> taken inside one of <paramref name="windows"/>, whatever their interval.</summary>
-    private static List<T> TakenInside<T>(IReadOnlyList<T> samples, Func<T, double> elapsedSeconds, IReadOnlyList<(double Start, double End)> windows) =>
+    private static List<T> SelectTakenInside<T>(IReadOnlyList<T> samples, Func<T, double> elapsedSeconds, IReadOnlyList<(double Start, double End)> windows) =>
         samples.Where(sample => windows.Any(window => elapsedSeconds(sample) >= window.Start && elapsedSeconds(sample) <= window.End)).ToList();
 
     /// <summary>When <paramref name="report"/>'s measured window starts, in seconds since the run started: the event test.</summary>
-    public static double Start(TestReport report) => report.PhaseTimestamps.Phase1Start;
+    public static double FindStart(TestReport report) => report.PhaseTimestamps.Phase1Start;
 
     /// <summary>When it ends: the end of the write API test, or of the read API test in a run without one.</summary>
-    public static double End(TestReport report) => report.PhaseTimestamps.Phase4End ?? report.PhaseTimestamps.Phase3End;
+    public static double FindEnd(TestReport report) => report.PhaseTimestamps.Phase4End ?? report.PhaseTimestamps.Phase3End;
 
     /// <summary>
     /// The measured phases of <paramref name="report"/>: the event test (publishing and consuming), the read API test,
@@ -79,7 +79,7 @@ internal static class MeasuredWindow
     }
 
     /// <summary>The windows in start order, each one that overlaps the one before joined into it.</summary>
-    private static IReadOnlyList<(double Start, double End)> Merged(IEnumerable<(double Start, double End)> windows)
+    private static IReadOnlyList<(double Start, double End)> MergeWindows(IEnumerable<(double Start, double End)> windows)
     {
         var ordered = windows.OrderBy(window => window.Start);
         return ordered.Aggregate(ImmutableList<(double Start, double End)>.Empty, JoinOrAppend);

@@ -11,12 +11,12 @@ internal static class Rounding
     {
         TotalRuntimeSeconds = Math.Round(report.TotalRuntimeSeconds, 3),
         PhaseTimestamps = RoundPhases(report.PhaseTimestamps),
-        Results = Results(report.Results),
+        Results = RoundResults(report.Results),
         EventsThroughputSamples = [.. report.EventsThroughputSamples.Select(RoundThroughput)],
         ApiThroughputSamples = [.. report.ApiThroughputSamples.Select(RoundThroughput)],
         WriteApiThroughputSamples = [.. report.WriteApiThroughputSamples.Select(RoundThroughput)],
-        ProcessResourceSamples = [.. report.ProcessResourceSamples.Select(Process)],
-        SystemResourceSamples = [.. report.SystemResourceSamples.Select(System)],
+        ProcessResourceSamples = [.. report.ProcessResourceSamples.Select(RoundProcessSample)],
+        SystemResourceSamples = [.. report.SystemResourceSamples.Select(RoundSystemSample)],
         RabbitMqResourceSamples = [.. report.RabbitMqResourceSamples.Select(RoundContainerSample)],
         PostgresResourceSamples = [.. report.PostgresResourceSamples.Select(RoundContainerSample)],
     };
@@ -29,11 +29,11 @@ internal static class Rounding
         Phase2End = Math.Round(phases.Phase2End, 3),
         Phase3Start = Math.Round(phases.Phase3Start, 3),
         Phase3End = Math.Round(phases.Phase3End, 3),
-        Phase4Start = RoundedOrNull(phases.Phase4Start, 3),
-        Phase4End = RoundedOrNull(phases.Phase4End, 3),
+        Phase4Start = RoundOrNull(phases.Phase4Start, 3),
+        Phase4End = RoundOrNull(phases.Phase4End, 3),
     };
 
-    private static TestResults Results(TestResults results) => results with
+    private static TestResults RoundResults(TestResults results) => results with
     {
         Phase0Warmup = results.Phase0Warmup is { } warmup ? RoundWarmup(warmup) : null,
         Phase1Publish = results.Phase1Publish with
@@ -45,7 +45,7 @@ internal static class Rounding
         {
             DurationSeconds = Math.Round(results.Phase2Consume.DurationSeconds, 3),
             ThroughputEventsPerSec = Math.Round(results.Phase2Consume.ThroughputEventsPerSec, 2),
-            CpuSeconds = RoundedOrNull(results.Phase2Consume.CpuSeconds, 3),
+            CpuSeconds = RoundOrNull(results.Phase2Consume.CpuSeconds, 3),
         },
         Phase3Api = RoundApi(results.Phase3Api),
         Phase4WriteApi = results.Phase4WriteApi is { } writeApi ? RoundApi(writeApi) : null,
@@ -56,18 +56,18 @@ internal static class Rounding
         EventsSeconds = Math.Round(warmup.EventsSeconds, 3),
         ApiSeconds = Math.Round(warmup.ApiSeconds, 3),
         WriteApiSeconds = Math.Round(warmup.WriteApiSeconds, 3),
-        EventsLostSeconds = RoundedOrNull(warmup.EventsLostSeconds, 3),
-        EventsLostMarginSeconds = RoundedOrNull(warmup.EventsLostMarginSeconds, 3),
-        EventsBatches = Batches(warmup.EventsBatches),
-        ApiLostSeconds = RoundedOrNull(warmup.ApiLostSeconds, 3),
-        ApiLostMarginSeconds = RoundedOrNull(warmup.ApiLostMarginSeconds, 3),
-        ApiBatches = Batches(warmup.ApiBatches),
-        WriteApiLostSeconds = RoundedOrNull(warmup.WriteApiLostSeconds, 3),
-        WriteApiLostMarginSeconds = RoundedOrNull(warmup.WriteApiLostMarginSeconds, 3),
-        WriteApiBatches = Batches(warmup.WriteApiBatches),
+        EventsLostSeconds = RoundOrNull(warmup.EventsLostSeconds, 3),
+        EventsLostMarginSeconds = RoundOrNull(warmup.EventsLostMarginSeconds, 3),
+        EventsBatches = RoundBatches(warmup.EventsBatches),
+        ApiLostSeconds = RoundOrNull(warmup.ApiLostSeconds, 3),
+        ApiLostMarginSeconds = RoundOrNull(warmup.ApiLostMarginSeconds, 3),
+        ApiBatches = RoundBatches(warmup.ApiBatches),
+        WriteApiLostSeconds = RoundOrNull(warmup.WriteApiLostSeconds, 3),
+        WriteApiLostMarginSeconds = RoundOrNull(warmup.WriteApiLostMarginSeconds, 3),
+        WriteApiBatches = RoundBatches(warmup.WriteApiBatches),
     };
 
-    private static IReadOnlyList<WarmupBatchResult>? Batches(IReadOnlyList<WarmupBatchResult>? batches)
+    private static IReadOnlyList<WarmupBatchResult>? RoundBatches(IReadOnlyList<WarmupBatchResult>? batches)
     {
         return batches?.Select(batch => batch with { Seconds = Math.Round(batch.Seconds, 4) }).ToList();
     }
@@ -78,12 +78,12 @@ internal static class Rounding
         ThroughputCallsPerSec = Math.Round(api.ThroughputCallsPerSec, 2),
         SuccessPercentage = Math.Round(api.SuccessPercentage, 1),
         ErrorPercentage = Math.Round(api.ErrorPercentage, 1),
-        AvgResponseTimeMs = RoundedOrNull(api.AvgResponseTimeMs, 3),
-        P95ResponseTimeMs = RoundedOrNull(api.P95ResponseTimeMs, 3),
-        P99ResponseTimeMs = RoundedOrNull(api.P99ResponseTimeMs, 3),
-        P95MarginMs = RoundedOrNull(api.P95MarginMs, 3),
-        P99MarginMs = RoundedOrNull(api.P99MarginMs, 3),
-        CpuSeconds = RoundedOrNull(api.CpuSeconds, 3),
+        AvgResponseTimeMs = RoundOrNull(api.AvgResponseTimeMs, 3),
+        P95ResponseTimeMs = RoundOrNull(api.P95ResponseTimeMs, 3),
+        P99ResponseTimeMs = RoundOrNull(api.P99ResponseTimeMs, 3),
+        P95MarginMs = RoundOrNull(api.P95MarginMs, 3),
+        P99MarginMs = RoundOrNull(api.P99MarginMs, 3),
+        CpuSeconds = RoundOrNull(api.CpuSeconds, 3),
     };
 
     private static ThroughputMetricSample RoundThroughput(ThroughputMetricSample sample) => sample with
@@ -92,14 +92,14 @@ internal static class Rounding
         Rate = Math.Round(sample.Rate, 2),
     };
 
-    private static ProcessResourceSample Process(ProcessResourceSample sample) => sample with
+    private static ProcessResourceSample RoundProcessSample(ProcessResourceSample sample) => sample with
     {
         ElapsedSeconds = Math.Round(sample.ElapsedSeconds, 3),
         CpuPercent = Math.Round(sample.CpuPercent, 2),
         MemoryRssMb = Math.Round(sample.MemoryRssMb, 2),
     };
 
-    private static SystemResourceSample System(SystemResourceSample sample) => sample with
+    private static SystemResourceSample RoundSystemSample(SystemResourceSample sample) => sample with
     {
         ElapsedSeconds = Math.Round(sample.ElapsedSeconds, 3),
         CpuPercent = Math.Round(sample.CpuPercent, 2),
@@ -115,5 +115,5 @@ internal static class Rounding
         MemoryMb = Math.Round(sample.MemoryMb, 2),
     };
 
-    private static double? RoundedOrNull(double? value, int decimals) => value is { } known ? Math.Round(known, decimals) : null;
+    private static double? RoundOrNull(double? value, int decimals) => value is { } known ? Math.Round(known, decimals) : null;
 }

@@ -37,11 +37,11 @@ internal static class LegacyReportFiles
     /// <param name="main">The report the main file holds, without samples.</param>
     /// <param name="files">The supplementary files' text, by suffix.</param>
     public static Result<TestReport, string> Read(string mainName, TestReport main, IReadOnlyDictionary<string, string> files) =>
-        from events in Required(mainName, "events-throughput", files)
-        from api in Required(mainName, "api-throughput", files)
+        from events in ParseRequired(mainName, "events-throughput", files)
+        from api in ParseRequired(mainName, "api-throughput", files)
         from writeApi in ParseOptional(mainName, "write-api-throughput", files)
-        from process in Required(mainName, "resource-metrics", files)
-        from system in Required(mainName, "system-metrics", files)
+        from process in ParseRequired(mainName, "resource-metrics", files)
+        from system in ParseRequired(mainName, "system-metrics", files)
         from rabbitMq in ParseOptional(mainName, "rabbitmq-metrics", files)
         from postgres in ParseOptional(mainName, "postgres-metrics", files)
         from eventSamples in ParseSamples<LegacyThroughputSample>(events)
@@ -50,12 +50,12 @@ internal static class LegacyReportFiles
         from processSamples in ParseSamples<ProcessResourceSample>(process)
         from systemSamples in ParseSamples<SystemResourceSample>(system)
         from rabbitMqSamples in ParseSamples<ContainerResourceSample>(rabbitMq)
-        from rabbitMqInfo in ContainerInfo(rabbitMq)
+        from rabbitMqInfo in ParseContainerInfo(rabbitMq)
         from postgresSamples in ParseSamples<ContainerResourceSample>(postgres)
-        from postgresInfo in ContainerInfo(postgres)
+        from postgresInfo in ParseContainerInfo(postgres)
         select main with
         {
-            EventsThroughputSamples = [.. eventSamples.Select(sample => sample.Event())],
+            EventsThroughputSamples = [.. eventSamples.Select(sample => sample.ToEventSample())],
             ApiThroughputSamples = [.. apiSamples.Select(sample => sample.ToApiSample())],
             WriteApiThroughputSamples = [.. writeApiSamples.Select(sample => sample.ToApiSample())],
             ProcessResourceSamples = processSamples,
@@ -66,11 +66,11 @@ internal static class LegacyReportFiles
             PostgresContainerInfo = postgresInfo,
         };
 
-    private static Result<LegacyFile?, string> Required(string mainName, string suffix, IReadOnlyDictionary<string, string> files)
+    private static Result<LegacyFile?, string> ParseRequired(string mainName, string suffix, IReadOnlyDictionary<string, string> files)
     {
         return files.ContainsKey(suffix)
             ? ParseOptional(mainName, suffix, files)
-            : new Result<LegacyFile?, string>.Failure($"{SupplementaryName(mainName, suffix)} is missing");
+            : new Result<LegacyFile?, string>.Failure($"{ToSupplementaryName(mainName, suffix)} is missing");
     }
 
     private static Result<LegacyFile?, string> ParseOptional(string mainName, string suffix, IReadOnlyDictionary<string, string> files)
@@ -80,12 +80,12 @@ internal static class LegacyReportFiles
             return new Result<LegacyFile?, string>.Success(null);
         }
 
-        var name = SupplementaryName(mainName, suffix);
+        var name = ToSupplementaryName(mainName, suffix);
         return ReportFiles.Parse(name, json).Select<JsonObject, string, LegacyFile?>(node => new LegacyFile(name, node));
     }
 
     /// <summary>The name of a legacy supplementary file: the main file's name with the suffix before its extension.</summary>
-    public static string SupplementaryName(string mainName, string suffix)
+    public static string ToSupplementaryName(string mainName, string suffix)
     {
         return $"{Path.GetFileNameWithoutExtension(mainName)}.{suffix}.json";
     }
@@ -99,7 +99,7 @@ internal static class LegacyReportFiles
     }
 
     // A container file's container; none when the file isn't there.
-    private static Result<ContainerInfo?, string> ContainerInfo(LegacyFile? file)
+    private static Result<ContainerInfo?, string> ParseContainerInfo(LegacyFile? file)
     {
         return file is null
             ? new Result<ContainerInfo?, string>.Success(null)
@@ -123,7 +123,7 @@ internal static class LegacyReportFiles
 
         public int TotalCalls { get; init; }
 
-        public ThroughputMetricSample Event() => new()
+        public ThroughputMetricSample ToEventSample() => new()
         {
             Timestamp = Timestamp,
             ElapsedSeconds = ElapsedSeconds,

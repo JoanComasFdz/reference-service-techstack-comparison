@@ -66,7 +66,7 @@ public static class TestReportLoader
         var legacyFiles = new Dictionary<string, string>();
         foreach (var suffix in LegacyReportFiles.Suffixes)
         {
-            var supplementaryName = LegacyReportFiles.SupplementaryName(name, suffix);
+            var supplementaryName = LegacyReportFiles.ToSupplementaryName(name, suffix);
             var path = Path.Combine(folder, supplementaryName);
             if (File.Exists(path))
             {

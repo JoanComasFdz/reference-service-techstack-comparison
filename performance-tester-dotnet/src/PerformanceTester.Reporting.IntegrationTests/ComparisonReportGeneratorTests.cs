@@ -39,7 +39,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     public async Task GenerateComparisonReportAsync_ShouldWriteTheGoldenComparison()
     {
         var outputDirectory = System.FileSystem.CreateTempDirectory("golden-three-runs");
-        var reports = GoldenReports.ThreeRuns().ToCompare();
+        var reports = GoldenReports.BuildThreeRuns().ToCompare();
 
         try
         {
@@ -47,7 +47,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(outputDirectory);
+            System.FileSystem.DeleteTempDirectory(outputDirectory);
         }
     }
 
@@ -76,7 +76,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var folder = System.FileSystem.SourceFolder(tempDir);
+            var folder = System.FileSystem.ToSourceFolder(tempDir);
             var toCompare = reports.ToCompare();
             var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
@@ -89,7 +89,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(tempDir);
+            System.FileSystem.DeleteTempDirectory(tempDir);
         }
     }
 
@@ -134,7 +134,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var folder = System.FileSystem.SourceFolder(tempDir);
+            var folder = System.FileSystem.ToSourceFolder(tempDir);
             var toCompare = reports.ToCompare();
             var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
@@ -154,7 +154,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(tempDir);
+            System.FileSystem.DeleteTempDirectory(tempDir);
         }
     }
 
@@ -194,7 +194,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var folder = System.FileSystem.SourceFolder(tempDir);
+            var folder = System.FileSystem.ToSourceFolder(tempDir);
             var toCompare = reports.ToCompare();
             var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
@@ -206,7 +206,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(tempDir);
+            System.FileSystem.DeleteTempDirectory(tempDir);
         }
     }
 
@@ -247,7 +247,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var folder = System.FileSystem.SourceFolder(tempDir);
+            var folder = System.FileSystem.ToSourceFolder(tempDir);
             var toCompare = reports.ToCompare();
             var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
@@ -261,7 +261,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(tempDir);
+            System.FileSystem.DeleteTempDirectory(tempDir);
         }
     }
 
@@ -294,7 +294,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var folder = System.FileSystem.SourceFolder(tempDir);
+            var folder = System.FileSystem.ToSourceFolder(tempDir);
             var toCompare = reports.ToCompare();
             var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
@@ -306,7 +306,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(tempDir);
+            System.FileSystem.DeleteTempDirectory(tempDir);
         }
     }
 
@@ -342,7 +342,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var folder = System.FileSystem.SourceFolder(tempDir);
+            var folder = System.FileSystem.ToSourceFolder(tempDir);
             var toCompare = reports.ToCompare();
             var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
@@ -354,7 +354,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(tempDir);
+            System.FileSystem.DeleteTempDirectory(tempDir);
         }
     }
 
@@ -399,7 +399,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var folder = System.FileSystem.SourceFolder(tempDir);
+            var folder = System.FileSystem.ToSourceFolder(tempDir);
             var toCompare = reports.ToCompare();
             var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
@@ -416,7 +416,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(tempDir);
+            System.FileSystem.DeleteTempDirectory(tempDir);
         }
     }
 
@@ -433,14 +433,14 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         ];
         try
         {
-            var folder = System.FileSystem.SourceFolder(tempDir);
+            var folder = System.FileSystem.ToSourceFolder(tempDir);
             var toCompare = reports.ToCompare();
             await Asserting.That(System.Reporting)
                 .WritesTheComparisonAs(folder, toCompare, "test-report-20261217_090507-summary.md");
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(tempDir);
+            System.FileSystem.DeleteTempDirectory(tempDir);
         }
     }
 
@@ -455,10 +455,10 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         var rust = new TestReportBuilder().WithProcessName("rustReferenceService").WithTestDate(later).Build();
         try
         {
-            var outputFolder = System.FileSystem.OutputFolder(tempDir);
+            var outputFolder = System.FileSystem.ToOutputFolder(tempDir);
             await ReportGenerator.GenerateReportAsync(outputFolder, go);
             await ReportGenerator.GenerateReportAsync(outputFolder, rust);
-            var folder = System.FileSystem.SourceFolder(tempDir);
+            var folder = System.FileSystem.ToSourceFolder(tempDir);
             var loaded = (await TestReportLoader.LoadFromFolderAsync(folder)).OrThrow();
             var toCompare = loaded.ToCompare();
 
@@ -467,7 +467,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(tempDir);
+            System.FileSystem.DeleteTempDirectory(tempDir);
         }
     }
 
@@ -476,7 +476,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
     {
         // The folder existed when it was parsed, and is deleted before the comparison is written.
         var tempDir = System.FileSystem.CreateTempDirectory("comparison-report-test");
-        var folder = System.FileSystem.SourceFolder(tempDir);
+        var folder = System.FileSystem.ToSourceFolder(tempDir);
         Directory.Delete(tempDir);
         IReadOnlyList<TestReport> reports = [new TestReportBuilder().Build()];
         var toCompare = reports.ToCompare();
@@ -500,7 +500,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         try
         {
             // Act
-            var folder = System.FileSystem.SourceFolder(tempDir);
+            var folder = System.FileSystem.ToSourceFolder(tempDir);
             var toCompare = reports.ToCompare();
             var writing = ComparisonReportGenerator.GenerateComparisonReportAsync(folder, toCompare);
             var comparison = await Asserting.That(writing).WritesAComparison();
@@ -510,7 +510,7 @@ public sealed class ComparisonReportGeneratorTests : IntegrationTest
         }
         finally
         {
-            System.FileSystem.CleanupTempDirectory(tempDir);
+            System.FileSystem.DeleteTempDirectory(tempDir);
         }
     }
 }

@@ -23,12 +23,12 @@ internal static class ReportFiles
     /// The file's name: <c>test-report-{yyyyMMdd_HHmmss}-{service}.json</c>, with the service's name made safe for a
     /// file name.
     /// </summary>
-    public static string Name(TestReport report) => $"{BaseName(report)}.json";
+    public static string ToFileName(TestReport report) => $"{ToBaseName(report)}.json";
 
     /// <summary>
     /// The name the report's other files (the chart) start with: <c>test-report-{yyyyMMdd_HHmmss}-{service}</c>.
     /// </summary>
-    public static string BaseName(TestReport report)
+    public static string ToBaseName(TestReport report)
     {
         var timestamp = report.TestDate.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
         var service = ReportFileName.Sanitize(report.MonitoredProcess.Name);
@@ -52,7 +52,7 @@ internal static class ReportFiles
     {
         var rounded = Rounding.RoundReport(report);
         var json = JsonSerializer.Serialize(rounded, ReportJson.Writing);
-        var name = Name(report);
+        var name = ToFileName(report);
         return new ReportFile(name, json);
     }
 
