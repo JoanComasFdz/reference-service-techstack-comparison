@@ -1,3 +1,4 @@
+using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.DockerMonitoring.IntegrationTests.Infrastructure;
@@ -11,7 +12,7 @@ public static class DockerMonitorProgressQueries
     /// <summary>
     /// The highest sample count reported for <paramref name="containerName"/>; 0 when none was collected.
     /// </summary>
-    public static int CountSamples(IReadOnlyList<DockerMonitorProgress> received, NonEmptyString containerName) =>
+    public static int CountSamples(IReadOnlyList<DockerMonitorProgress> received, ContainerName containerName) =>
         received
             .OfType<DockerMonitorProgress.SampleCollected>()
             .Where(sample => sample.ContainerName.Value == containerName.Value)
@@ -22,7 +23,7 @@ public static class DockerMonitorProgressQueries
     /// <summary>
     /// Whether progress of type <typeparamref name="TProgress"/> was reported for <paramref name="containerName"/>.
     /// </summary>
-    public static bool HasReported<TProgress>(IReadOnlyList<DockerMonitorProgress> received, NonEmptyString containerName)
+    public static bool HasReported<TProgress>(IReadOnlyList<DockerMonitorProgress> received, ContainerName containerName)
         where TProgress : DockerMonitorProgress =>
         received
             .OfType<TProgress>()

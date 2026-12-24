@@ -738,8 +738,10 @@ public sealed class Orchestrator
         var throughputSamples = run.EventTest.ThroughputSamples;
         var processMetrics = run.Samples.Process;
         var systemMetrics = run.Samples.System;
-        var rabbitMqMetrics = run.Samples.OfContainer(config.Containers.RabbitMqName);
-        var postgresMetrics = run.Samples.OfContainer(config.Containers.PostgresName);
+        var rabbitMqName = config.Containers.RabbitMqName.ToContainerName();
+        var postgresName = config.Containers.PostgresName.ToContainerName();
+        var rabbitMqMetrics = run.Samples.OfContainer(rabbitMqName);
+        var postgresMetrics = run.Samples.OfContainer(postgresName);
         _logger.LogInformation(
             "Metrics collected: {Throughput} throughput samples, {Process} process samples, {System} system samples, " +
             "{RabbitMQ} RabbitMQ samples, {Postgres} PostgreSQL samples",

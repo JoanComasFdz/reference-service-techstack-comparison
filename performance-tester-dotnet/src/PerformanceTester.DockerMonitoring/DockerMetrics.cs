@@ -14,6 +14,6 @@ namespace PerformanceTester.DockerMonitoring;
 public sealed record DockerMetrics(
     DateTimeOffset Timestamp,
     ContainerId ContainerId,
-    NonEmptyString ContainerName,
+    ContainerName ContainerName,
     CpuPercent CpuPercent,
     MemoryMB MemoryMB);

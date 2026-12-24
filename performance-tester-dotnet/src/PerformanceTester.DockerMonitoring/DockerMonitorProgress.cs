@@ -12,23 +12,23 @@ namespace PerformanceTester.DockerMonitoring;
 public partial record DockerMonitorProgress
 {
     /// <summary>Monitoring was requested.</summary>
-    partial record MonitoringRequested(NonEmptyString ContainerName);
+    partial record MonitoringRequested(ContainerName ContainerName);
 
     /// <summary>Connecting to the container's stats stream; <paramref name="Attempt"/> is 0 the first time.</summary>
-    partial record Connecting(NonEmptyString ContainerName, AttemptCount Attempt);
+    partial record Connecting(ContainerName ContainerName, AttemptCount Attempt);
 
     /// <summary>The stream delivered its first valid stats.</summary>
-    partial record Connected(NonEmptyString ContainerName);
+    partial record Connected(ContainerName ContainerName);
 
     /// <summary>A sample was collected.</summary>
-    partial record SampleCollected(NonEmptyString ContainerName, SampleCount SampleCount);
+    partial record SampleCollected(ContainerName ContainerName, SampleCount SampleCount);
 
     /// <summary>The stream dropped; the monitor retries after <paramref name="RetryIn"/>.</summary>
-    partial record Disconnected(NonEmptyString ContainerName, AttemptCount Failures, TimeSpan RetryIn);
+    partial record Disconnected(ContainerName ContainerName, AttemptCount Failures, TimeSpan RetryIn);
 
     /// <summary>Monitoring gave up: the container doesn't exist, or too many attempts failed.</summary>
-    partial record Failed(NonEmptyString ContainerName, string Reason);
+    partial record Failed(ContainerName ContainerName, string Reason);
 
     /// <summary>Monitoring stopped normally (the recording was stopped).</summary>
-    partial record MonitoringCompleted(NonEmptyString ContainerName, SampleCount SampleCount);
+    partial record MonitoringCompleted(ContainerName ContainerName, SampleCount SampleCount);
 }

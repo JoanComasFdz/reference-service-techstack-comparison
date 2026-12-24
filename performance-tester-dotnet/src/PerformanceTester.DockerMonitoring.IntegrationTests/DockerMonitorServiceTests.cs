@@ -12,8 +12,8 @@ namespace PerformanceTester.DockerMonitoring.IntegrationTests;
 /// </summary>
 public sealed class DockerMonitorServiceTests : IntegrationTest
 {
-    private static readonly PostgresContainerName PostgresName = DockerMonitoringSystem.PostgresName;
-    private static readonly RabbitMqContainerName RabbitMqName = DockerMonitoringSystem.RabbitMqName;
+    private static readonly ContainerName PostgresName = DockerMonitoringSystem.PostgresName.ToContainerName();
+    private static readonly ContainerName RabbitMqName = DockerMonitoringSystem.RabbitMqName.ToContainerName();
 
     public DockerMonitorServiceTests(ITestOutputHelper output) : base(output)
     {
@@ -80,10 +80,12 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
         await System.StartMonitoringAsync(progress.Report);
         await System.StopMonitoringAsync();
 
-        Asserting.That(progress).HasReported<DockerMonitorProgress.Failed>(nonexistentRabbitMq);
-        Asserting.That(System).HasFailedToStartFor(nonexistentRabbitMq);
-        Asserting.That(System).HasFailedToStartFor(nonexistentPostgres);
-        Asserting.That(System).HasNotCollectedMetricsFor(nonexistentRabbitMq);
+        var rabbitMq = nonexistentRabbitMq.ToContainerName();
+        var postgres = nonexistentPostgres.ToContainerName();
+        Asserting.That(progress).HasReported<DockerMonitorProgress.Failed>(rabbitMq);
+        Asserting.That(System).HasFailedToStartFor(rabbitMq);
+        Asserting.That(System).HasFailedToStartFor(postgres);
+        Asserting.That(System).HasNotCollectedMetricsFor(rabbitMq);
     }
 
     [Fact]
@@ -98,9 +100,11 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
         await System.StartMonitoringAsync(progress.Report);
         await System.StopMonitoringAsync();
 
-        Asserting.That(System).HasFailedToStartFor(partialRabbitMq);
-        Asserting.That(System).HasNotCollectedMetricsFor(partialRabbitMq);
-        Asserting.That(System).HasNotCollectedMetricsFor(partialPostgres);
+        var rabbitMq = partialRabbitMq.ToContainerName();
+        var postgres = partialPostgres.ToContainerName();
+        Asserting.That(System).HasFailedToStartFor(rabbitMq);
+        Asserting.That(System).HasNotCollectedMetricsFor(rabbitMq);
+        Asserting.That(System).HasNotCollectedMetricsFor(postgres);
     }
 
     [Fact]

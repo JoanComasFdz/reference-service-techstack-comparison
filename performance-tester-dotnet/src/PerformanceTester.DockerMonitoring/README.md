@@ -25,7 +25,8 @@ var started = await monitor.StartAsync(progress => { /* DockerMonitorProgress */
 var recording = started.OrThrow();
 // ... the measured work ...
 var metrics = await recording.StopAsync();   // IReadOnlyList<DockerMetrics>: every container's, each oldest first
-var ofRabbitMq = metrics.Where(sample => sample.ContainerName.Value == rabbitMq.Value);
+var rabbitMqName = rabbitMq.ToContainerName();                              // ContainerName: any monitored container
+var ofRabbitMq = metrics.Where(sample => sample.ContainerName == rabbitMqName);
 ```
 
 Each `StartAsync` starts a new recording (`Recording<T>`, from `PerformanceTester.Infrastructure`); cancelling `ct` while waiting for the first samples stops it and throws `OperationCanceledException`. Each container is monitored independently: a container that is not found stops its own monitor (reported as `Failed`), not the other. A container is found by its exact name: Docker's `name` filter also lists containers whose name only contains it (`perftest-pg-exporter` for `perftest-pg`), so `DockerStatsClient` keeps the one whose name is exactly the one asked for.
@@ -61,6 +62,6 @@ After 10 failed attempts in a row it gives up and reports `Failed`. The count st
 | `ServiceCollectionExtensions.cs` | `AddDockerMonitoring(rabbitMq, postgres)`. |
 | `Monitoring/` | The connection state machine. `ContainerMonitor.cs` is the shell for one container: observe what the state calls for, call `ConnectionDecider.Decide`, carry out the actions it returns; it returns its samples when the recording stops. `ConnectionDecider` and `ReconnectPolicy` are pure (`Decide` holds the loop's whole decision table). `ConnectionState`, `MonitorStep` and `MonitorAction` are its unions; `Resolution` (Starting, Reconnecting) and `StreamRead` (Connecting, Streaming) are the observations. |
 | `Stats/` | Docker access. `DockerStatsClient` wraps the Docker client; `DockerStats` (pure) turns a Docker push into `DockerMetrics`. |
-| `ValueObjects/` | `ContainerId`, `RabbitMqContainerName`, `PostgresContainerName`, `AttemptCount`. `SampleCount`, `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`, shared with other slices. |
+| `ValueObjects/` | `ContainerId`, `ContainerName` (any monitored container: what the monitor, its progress and `DockerMetrics` carry), `RabbitMqContainerName` and `PostgresContainerName` (their own types so the two can't be swapped; each has `ToContainerName()`), `AttemptCount`. `SampleCount`, `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`, shared with other slices. |
 
 The pure functions are unit-tested in `PerformanceTester.DockerMonitoring.Tests`. Integration tests (`PerformanceTester.DockerMonitoring.IntegrationTests`) monitor the Testcontainers RabbitMQ and PostgreSQL containers.

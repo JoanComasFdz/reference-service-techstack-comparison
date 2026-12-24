@@ -1,6 +1,7 @@
 using System.Reflection;
 using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.DockerMonitoring;
+using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Infrastructure.Messaging;
@@ -49,6 +50,8 @@ internal static class TestReportContent
         var configuration = ConfigurationOf(config);
         var results = ResultsOf(run, config);
         var systemInfo = SystemInfoOf(machine);
+        var rabbitMqName = config.Containers.RabbitMqName.ToContainerName();
+        var postgresName = config.Containers.PostgresName.ToContainerName();
         var measured = new TestReport
         {
             TestDate = start,
@@ -66,8 +69,8 @@ internal static class TestReportContent
             SystemResourceSamples = systemMetrics.Select(metrics => SystemSample(metrics, start)).ToList(),
             RabbitMqResourceSamples = rabbitMqMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
             PostgresResourceSamples = postgresMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
-            RabbitMqContainerInfo = ContainerInfoOf(config.Containers.RabbitMqName, rabbitMqMetrics),
-            PostgresContainerInfo = ContainerInfoOf(config.Containers.PostgresName, postgresMetrics),
+            RabbitMqContainerInfo = ContainerInfoOf(rabbitMqName, rabbitMqMetrics),
+            PostgresContainerInfo = ContainerInfoOf(postgresName, postgresMetrics),
         };
         var stops = run.Samples.Stops;
         var rabbitMqStop = stops.Container(config.Containers.RabbitMq);
@@ -272,7 +275,7 @@ internal static class TestReportContent
     /// The monitored container: the name it was monitored by, and the short Docker id (as <c>docker ps</c> shows it)
     /// its samples carry; "unknown" when it gave no sample.
     /// </summary>
-    private static ContainerInfo ContainerInfoOf(NonEmptyString containerName, IReadOnlyCollection<DockerMetrics> metrics)
+    private static ContainerInfo ContainerInfoOf(ContainerName containerName, IReadOnlyCollection<DockerMetrics> metrics)
     {
         var id = metrics.FirstOrDefault()?.ContainerId.Value;
         var shortId = id is null ? "unknown" : id[..Math.Min(ShortContainerIdLength, id.Length)];

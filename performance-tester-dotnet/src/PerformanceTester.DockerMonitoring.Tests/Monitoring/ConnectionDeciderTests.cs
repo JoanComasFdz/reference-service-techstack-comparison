@@ -7,7 +7,7 @@ namespace PerformanceTester.DockerMonitoring.Tests.Monitoring;
 
 public sealed class ConnectionDeciderTests
 {
-    private static readonly NonEmptyString Postgres = PostgresContainerName.Parse("performance-tester-postgres").OrThrow();
+    private static readonly ContainerName Postgres = ContainerName.Parse("performance-tester-postgres").OrThrow();
     private static readonly ContainerId OldId = ContainerId.Parse("old-container-id").OrThrow();
     private static readonly ContainerId NewId = ContainerId.Parse("new-container-id").OrThrow();
     private static readonly IAsyncEnumerator<DockerMetrics> Stream = AsyncEnumerable.Empty<DockerMetrics>().GetAsyncEnumerator();

@@ -12,12 +12,12 @@ namespace PerformanceTester.DockerMonitoring.Monitoring;
 /// </summary>
 internal sealed class ContainerMonitor
 {
-    private readonly NonEmptyString _containerName;
+    private readonly ContainerName _containerName;
     private readonly DockerStatsClient _client;
     private readonly ILogger _logger;
     private static readonly Result<Unit, string> Sampled = new Result<Unit, string>.Success(Unit.Value);
 
-    public ContainerMonitor(NonEmptyString containerName, DockerStatsClient client, ILogger logger)
+    public ContainerMonitor(ContainerName containerName, DockerStatsClient client, ILogger logger)
     {
         _containerName = containerName;
         _client = client;
@@ -25,7 +25,7 @@ internal sealed class ContainerMonitor
     }
 
     /// <summary>The container this monitor watches.</summary>
-    public NonEmptyString ContainerName => _containerName;
+    public ContainerName ContainerName => _containerName;
 
     /// <summary>
     /// Resolves the container and reads one snapshot, so the slow first Docker API call (about 2–3 s) happens

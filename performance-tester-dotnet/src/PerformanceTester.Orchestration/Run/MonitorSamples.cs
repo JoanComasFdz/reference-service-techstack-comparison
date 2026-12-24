@@ -1,4 +1,5 @@
 using PerformanceTester.DockerMonitoring;
+using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.SystemMonitoring;
@@ -19,6 +20,6 @@ internal sealed record MonitorSamples(
     MonitorStops Stops)
 {
     /// <summary>The samples of the container named <paramref name="containerName"/>, oldest first.</summary>
-    public IReadOnlyList<DockerMetrics> OfContainer(NonEmptyString containerName) =>
+    public IReadOnlyList<DockerMetrics> OfContainer(ContainerName containerName) =>
         Docker.Where(sample => sample.ContainerName.Value == containerName.Value).ToList();
 }
