@@ -63,13 +63,13 @@ internal static class TestReportContent
             Configuration = configuration,
             TesterVersion = TesterVersion,
             Results = results,
-            EventsThroughputSamples = run.EventTest.ThroughputSamples.Select(sample => EventSample(sample, start)).ToList(),
-            ApiThroughputSamples = run.ApiTest.Result.ThroughputSamples.Select(sample => ApiSample(sample, start)).ToList(),
-            WriteApiThroughputSamples = run.WriteApiTest.Api.Result.ThroughputSamples.Select(sample => ApiSample(sample, start)).ToList(),
-            ProcessResourceSamples = processMetrics.Select(metrics => ProcessSample(metrics, start)).ToList(),
-            SystemResourceSamples = systemMetrics.Select(metrics => SystemSample(metrics, start)).ToList(),
-            RabbitMqResourceSamples = rabbitMqMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
-            PostgresResourceSamples = postgresMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
+            EventsThroughputSamples = run.EventTest.ThroughputSamples.Select(sample => ToEventSample(sample, start)).ToList(),
+            ApiThroughputSamples = run.ApiTest.Result.ThroughputSamples.Select(sample => ToApiSample(sample, start)).ToList(),
+            WriteApiThroughputSamples = run.WriteApiTest.Api.Result.ThroughputSamples.Select(sample => ToApiSample(sample, start)).ToList(),
+            ProcessResourceSamples = processMetrics.Select(metrics => ToProcessSample(metrics, start)).ToList(),
+            SystemResourceSamples = systemMetrics.Select(metrics => ToSystemSample(metrics, start)).ToList(),
+            RabbitMqResourceSamples = rabbitMqMetrics.Select(metrics => ToContainerSample(metrics, start)).ToList(),
+            PostgresResourceSamples = postgresMetrics.Select(metrics => ToContainerSample(metrics, start)).ToList(),
             RabbitMqContainerInfo = ToContainerInfo(rabbitMqName, rabbitMqMetrics),
             PostgresContainerInfo = ToContainerInfo(postgresName, postgresMetrics),
         };
@@ -83,7 +83,7 @@ internal static class TestReportContent
     /// <summary>
     /// The share of <paramref name="part"/> in <paramref name="total"/>, in percent; zero when there is no total.
     /// </summary>
-    public static double Percentage(int part, int total) => total > 0 ? part * 100.0 / total : 0;
+    public static double CalculatePercentage(int part, int total) => total > 0 ? part * 100.0 / total : 0;
 
     /// <summary>
     /// When the publisher (phase 1), the consumer (phase 2), the API test (phase 3) and the write API test (phase 4) ran,
@@ -212,8 +212,8 @@ internal static class TestReportContent
         var total = result.TotalRequests.Value;
         var failed = result.FailedRequests.Value;
         var successes = total - failed;
-        var successPercentage = Percentage(successes, total);
-        var errorPercentage = Percentage(failed, total);
+        var successPercentage = CalculatePercentage(successes, total);
+        var errorPercentage = CalculatePercentage(failed, total);
         var abortReason = result.Outcome.Match<string?>(completed => null, aborted => aborted.Reason);
         return new ApiResults
         {
@@ -235,7 +235,7 @@ internal static class TestReportContent
         };
     }
 
-    private static ThroughputMetricSample EventSample(EventThroughputSample sample, DateTime start) => new()
+    private static ThroughputMetricSample ToEventSample(EventThroughputSample sample, DateTime start) => new()
     {
         Timestamp = sample.Timestamp.UtcDateTime,
         ElapsedSeconds = (sample.Timestamp - start).TotalSeconds,
@@ -243,7 +243,7 @@ internal static class TestReportContent
         CumulativeCount = sample.CumulativeEventCount.Value,
     };
 
-    private static ThroughputMetricSample ApiSample(ApiThroughputSample sample, DateTime start) => new()
+    private static ThroughputMetricSample ToApiSample(ApiThroughputSample sample, DateTime start) => new()
     {
         Timestamp = sample.Timestamp.UtcDateTime,
         ElapsedSeconds = (sample.Timestamp - start).TotalSeconds,
@@ -251,7 +251,7 @@ internal static class TestReportContent
         CumulativeCount = sample.CumulativeRequestCount.Value,
     };
 
-    private static ProcessResourceSample ProcessSample(ProcessMetrics metrics, DateTime start) => new()
+    private static ProcessResourceSample ToProcessSample(ProcessMetrics metrics, DateTime start) => new()
     {
         Timestamp = metrics.Timestamp.UtcDateTime,
         ElapsedSeconds = (metrics.Timestamp - start).TotalSeconds,
@@ -260,7 +260,7 @@ internal static class TestReportContent
         Threads = metrics.ThreadCount.Value,
     };
 
-    private static SystemResourceSample SystemSample(SystemMetrics metrics, DateTime start) => new()
+    private static SystemResourceSample ToSystemSample(SystemMetrics metrics, DateTime start) => new()
     {
         Timestamp = metrics.Timestamp.UtcDateTime,
         ElapsedSeconds = (metrics.Timestamp - start).TotalSeconds,
@@ -270,7 +270,7 @@ internal static class TestReportContent
         MemoryPercent = metrics.MemoryPercent.Value,
     };
 
-    private static ContainerResourceSample ContainerSample(DockerMetrics metrics, DateTime start) => new()
+    private static ContainerResourceSample ToContainerSample(DockerMetrics metrics, DateTime start) => new()
     {
         Timestamp = metrics.Timestamp.UtcDateTime,
         ElapsedSeconds = (metrics.Timestamp - start).TotalSeconds,

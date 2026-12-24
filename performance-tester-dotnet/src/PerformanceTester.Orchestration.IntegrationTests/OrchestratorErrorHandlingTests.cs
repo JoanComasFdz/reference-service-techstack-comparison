@@ -19,7 +19,7 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
             .WithServicePort(testPort)
             .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
             .Build();
-        using var orchestration = System.OrchestrationWithUnreachableRabbitMq();
+        using var orchestration = System.BuildOrchestrationWithUnreachableRabbitMq();
 
         try
         {
@@ -47,7 +47,7 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
             .WithServicePort(testPort)
             .WithDatabaseName(OrchestrationSystem.IntegrationTestDatabaseName)
             .Build();
-        using var orchestration = System.OrchestrationWithUnreachableRabbitMq();
+        using var orchestration = System.BuildOrchestrationWithUnreachableRabbitMq();
 
         try
         {

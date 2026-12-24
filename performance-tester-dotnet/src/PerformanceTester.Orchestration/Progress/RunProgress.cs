@@ -22,8 +22,8 @@ internal static class RunProgress
     public static EventProgressStep FromEvents(DateTimeOffset lastReport, DateTimeOffset now, EventConsumerProgress progress) =>
         progress.Match(
             trackingStarted => new EventProgressStep(lastReport, Nothing),
-            eventReceived => now - lastReport >= EventInterval ? Consumed(now, eventReceived) : new EventProgressStep(lastReport, Nothing),
-            targetReached => LastEventConsumed(lastReport),
+            eventReceived => now - lastReport >= EventInterval ? DecideConsumed(now, eventReceived) : new EventProgressStep(lastReport, Nothing),
+            targetReached => DecideLastEventConsumed(lastReport),
             timedOut => new EventProgressStep(lastReport, Nothing));
 
     /// <summary>
@@ -35,14 +35,14 @@ internal static class RunProgress
             requestsCounted => ToRequestsCounted(requestsCounted),
             testFinished => Nothing);
 
-    private static EventProgressStep Consumed(DateTimeOffset now, EventConsumerProgress.EventReceived received)
+    private static EventProgressStep DecideConsumed(DateTimeOffset now, EventConsumerProgress.EventReceived received)
     {
         var consumed = new TestRunProgress.EventsConsumed(received.Received, received.Expected);
         var report = new Option<TestRunProgress>.Some(consumed);
         return new EventProgressStep(now, report);
     }
 
-    private static EventProgressStep LastEventConsumed(DateTimeOffset lastReport)
+    private static EventProgressStep DecideLastEventConsumed(DateTimeOffset lastReport)
     {
         var completed = new TestRunProgress.PhaseCompleted(TestPhase.EventTest, "Complete");
         var report = new Option<TestRunProgress>.Some(completed);

@@ -19,7 +19,7 @@ public sealed class ApiSettingsTests
         IReadOnlyList<string> expected = ["Invalid API duration: '0s' is too short"];
 
         var settings = ApiSettings.Parse("0s", 1, 3);
-        var errors = ErrorsOf(settings);
+        var errors = ReadErrors(settings);
         Assert.Equal(expected, errors);
     }
 
@@ -34,10 +34,10 @@ public sealed class ApiSettingsTests
         ];
 
         var settings = ApiSettings.Parse("banana", 0, -1);
-        var errors = ErrorsOf(settings);
+        var errors = ReadErrors(settings);
         Assert.Equal(expected, errors);
     }
 
-    private static IReadOnlyList<string> ErrorsOf(Result<ApiSettings, IReadOnlyList<string>> settings) =>
+    private static IReadOnlyList<string> ReadErrors(Result<ApiSettings, IReadOnlyList<string>> settings) =>
         settings.Match(success => throw new InvalidOperationException("Expected a failure"), failure => failure.Error);
 }

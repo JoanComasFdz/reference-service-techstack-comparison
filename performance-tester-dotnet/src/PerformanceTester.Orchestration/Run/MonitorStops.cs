@@ -45,7 +45,7 @@ internal sealed class MonitorStops
     {
         if (progress is DockerMonitorProgress.Failed failed)
         {
-            var key = ContainerKey(failed.ContainerName.Value);
+            var key = ToContainerKey(failed.ContainerName.Value);
             Keep(key, $"Docker monitoring gave up: {failed.Reason}");
         }
     }
@@ -59,11 +59,11 @@ internal sealed class MonitorStops
     /// <summary>Why the monitor of the container named <paramref name="containerName"/> gave up; none when it didn't.</summary>
     public Option<string> FindContainerStop(string containerName)
     {
-        var key = ContainerKey(containerName);
+        var key = ToContainerKey(containerName);
         return FindReason(key);
     }
 
-    private static string ContainerKey(string containerName) => $"container:{containerName}";
+    private static string ToContainerKey(string containerName) => $"container:{containerName}";
 
     private void Keep(string key, string reason) => _reasons.TryAdd(key, reason);
 

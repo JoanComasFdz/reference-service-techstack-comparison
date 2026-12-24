@@ -39,13 +39,13 @@ internal static class SteadyRate
 
         var lastWindow = batchRates.Skip(batchRates.Count - Window);
         var windowBefore = batchRates.Skip(batchRates.Count - 2 * Window).Take(Window);
-        var last = Median(lastWindow);
-        var before = Median(windowBefore);
+        var last = CalculateMedian(lastWindow);
+        var before = CalculateMedian(windowBefore);
         return last < before * (1 + Tolerance);
     }
 
     /// <summary>The median of <paramref name="values"/>, at least one.</summary>
-    public static double Median(IEnumerable<double> values)
+    public static double CalculateMedian(IEnumerable<double> values)
     {
         var sorted = values.Order().ToArray();
         var middle = sorted.Length / 2;
