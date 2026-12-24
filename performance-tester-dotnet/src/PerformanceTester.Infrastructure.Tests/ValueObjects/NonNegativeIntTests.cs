@@ -10,7 +10,7 @@ public sealed class NonNegativeIntTests
         ["op_Addition", "op_Subtraction", "op_Multiply", "op_Division", "op_Modulus", "op_Increment", "op_Decrement"];
 
     [Fact]
-    public void NonNegativeInt_ShouldHaveNoArithmetic()
+    public void TheType_HasNoArithmetic()
     {
         // Arithmetic that clamped at zero hid bugs (5 - 7 was 0) and lost the derived type: a derived value object
         // offers the operation that can't fail (SampleCount.Next()), and anything else is done on Value.
@@ -21,19 +21,25 @@ public sealed class NonNegativeIntTests
         Assert.Empty(declared);
     }
 
-    [Fact]
-    public void ToString_UnderAnotherCulture_ShouldWriteTheInvariantNumber()
+    public new sealed class ToString
     {
-        var count = EventCount.Parse(12345).OrThrow();
-        var shown = Cultures.Under(Cultures.Finnish, () => count.ToString());
-        Assert.Equal("12345", shown);
+        [Fact]
+        public void UnderAnotherCulture_WritesTheInvariantNumber()
+        {
+            var count = EventCount.Parse(12345).OrThrow();
+            var shown = Cultures.Under(Cultures.Finnish, () => count.ToString());
+            Assert.Equal("12345", shown);
+        }
     }
 
-    [Fact]
-    public void Parse_WhenNegative_ShouldWriteTheValueInTheInvariantCulture()
+    public sealed class Parse
     {
-        var parsed = Cultures.Under(Cultures.Finnish, () => EventCount.Parse(-5));
-        var failure = Assert.IsType<Result<EventCount, string>.Failure>(parsed);
-        Assert.Equal("Event count cannot be negative (got: -5)", failure.Error);
+        [Fact]
+        public void Negative_WritesTheValueInTheInvariantCulture()
+        {
+            var parsed = Cultures.Under(Cultures.Finnish, () => EventCount.Parse(-5));
+            var failure = Assert.IsType<Result<EventCount, string>.Failure>(parsed);
+            Assert.Equal("Event count cannot be negative (got: -5)", failure.Error);
+        }
     }
 }

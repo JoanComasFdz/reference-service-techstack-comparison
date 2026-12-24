@@ -9,6 +9,7 @@ namespace PerformanceTester.EventPublishing.Tests.RabbitMq;
 public sealed class BrokerErrorsTests
 {
     private static readonly ShutdownEventArgs ClosedByBroker = new(ShutdownInitiator.Peer, 320, "CONNECTION_FORCED");
+
     private static readonly IOException ConnectionRefused = new("Connection refused");
 
     public static TheoryData<Exception> Expected =>
@@ -28,19 +29,22 @@ public sealed class BrokerErrorsTests
         new ArgumentException("bad"),
     ];
 
-    [Theory]
-    [MemberData(nameof(Expected))]
-    public void IsExpected_WhenTheBrokerIsUnreachableOrClosedTheConnection_ShouldBeTrue(Exception exception)
+    public sealed class IsExpected
     {
-        var expected = BrokerErrors.IsExpected(exception);
-        Assert.True(expected);
-    }
+        [Theory]
+        [MemberData(nameof(Expected), MemberType = typeof(BrokerErrorsTests))]
+        public void TheBrokerIsUnreachableOrClosedTheConnection_IsTrue(Exception exception)
+        {
+            var expected = BrokerErrors.IsExpected(exception);
+            Assert.True(expected);
+        }
 
-    [Theory]
-    [MemberData(nameof(Unexpected))]
-    public void IsExpected_WhenItIsABugOrACancellation_ShouldBeFalse(Exception exception)
-    {
-        var expected = BrokerErrors.IsExpected(exception);
-        Assert.False(expected);
+        [Theory]
+        [MemberData(nameof(Unexpected), MemberType = typeof(BrokerErrorsTests))]
+        public void ItIsABugOrACancellation_IsFalse(Exception exception)
+        {
+            var expected = BrokerErrors.IsExpected(exception);
+            Assert.False(expected);
+        }
     }
 }

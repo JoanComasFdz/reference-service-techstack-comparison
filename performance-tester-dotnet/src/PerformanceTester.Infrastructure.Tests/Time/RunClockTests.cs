@@ -5,7 +5,7 @@ namespace PerformanceTester.Infrastructure.Tests.Time;
 public sealed class RunClockTests
 {
     [Fact]
-    public void UtcNow_ShouldNeverGoBackwards()
+    public void UtcNow_NeverGoesBackwards()
     {
         var previous = RunClock.UtcNow;
         for (var reading = 0; reading < 10_000; reading++)
@@ -17,7 +17,7 @@ public sealed class RunClockTests
     }
 
     [Fact]
-    public void UtcNow_ShouldStayCloseToTheWallClock()
+    public void UtcNow_StaysCloseToTheWallClock()
     {
         var clock = RunClock.UtcNow;
         var wall = DateTimeOffset.UtcNow;
@@ -26,7 +26,7 @@ public sealed class RunClockTests
     }
 
     [Fact]
-    public void UtcNow_ShouldBeInUtc()
+    public void UtcNow_IsInUtc()
     {
         var clock = RunClock.UtcNow;
         Assert.Equal(TimeSpan.Zero, clock.Offset);

@@ -26,19 +26,22 @@ public sealed class BrokerErrorsTests
         new ArgumentException("bad"),
     ];
 
-    [Theory]
-    [MemberData(nameof(Closed))]
-    public void IsClosed_WhenTheBrokerOrTheNetworkClosedTheConnection_ShouldBeTrue(Exception exception)
+    public sealed class IsClosed
     {
-        var closed = BrokerErrors.IsClosed(exception);
-        Assert.True(closed);
-    }
+        [Theory]
+        [MemberData(nameof(Closed), MemberType = typeof(BrokerErrorsTests))]
+        public void TheBrokerOrTheNetworkClosedTheConnection_IsTrue(Exception exception)
+        {
+            var closed = BrokerErrors.IsClosed(exception);
+            Assert.True(closed);
+        }
 
-    [Theory]
-    [MemberData(nameof(Unexpected))]
-    public void IsClosed_WhenTheExceptionIsABug_ShouldBeFalse(Exception exception)
-    {
-        var closed = BrokerErrors.IsClosed(exception);
-        Assert.False(closed);
+        [Theory]
+        [MemberData(nameof(Unexpected), MemberType = typeof(BrokerErrorsTests))]
+        public void TheExceptionIsABug_IsFalse(Exception exception)
+        {
+            var closed = BrokerErrors.IsClosed(exception);
+            Assert.False(closed);
+        }
     }
 }
