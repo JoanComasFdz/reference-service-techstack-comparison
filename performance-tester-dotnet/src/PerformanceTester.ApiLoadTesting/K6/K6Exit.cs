@@ -20,9 +20,9 @@ internal static partial class K6Exit
     /// </summary>
     public static Result<ApiLoadTestOutcome, string> Interpret(int exitCode, string errorOutput) => exitCode switch
     {
-        0 => Completed(),
-        AbortedExitCode => Aborted(errorOutput),
-        _ => Failed(exitCode, errorOutput),
+        0 => Complete(),
+        AbortedExitCode => Abort(errorOutput),
+        _ => DescribeFailure(exitCode, errorOutput),
     };
 
     /// <summary>
@@ -41,20 +41,20 @@ internal static partial class K6Exit
         return aborting.Success ? aborting.Groups[1].Value.Trim() : "Test aborted (reason not found in output)";
     }
 
-    private static Result<ApiLoadTestOutcome, string> Completed()
+    private static Result<ApiLoadTestOutcome, string> Complete()
     {
         var completed = new ApiLoadTestOutcome.Completed();
         return new Success(completed);
     }
 
-    private static Result<ApiLoadTestOutcome, string> Aborted(string errorOutput)
+    private static Result<ApiLoadTestOutcome, string> Abort(string errorOutput)
     {
         var reason = AbortReason(errorOutput);
         var aborted = new ApiLoadTestOutcome.Aborted(reason);
         return new Success(aborted);
     }
 
-    private static Result<ApiLoadTestOutcome, string> Failed(int exitCode, string errorOutput)
+    private static Result<ApiLoadTestOutcome, string> DescribeFailure(int exitCode, string errorOutput)
     {
         var lines = errorOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var lastLines = lines.TakeLast(ErrorLinesShown);

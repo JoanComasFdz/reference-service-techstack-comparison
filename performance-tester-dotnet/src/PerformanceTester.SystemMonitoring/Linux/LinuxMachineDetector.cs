@@ -50,7 +50,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
             unreadable => new Option<string>.None());
         var cpu = cpuinfo.Select(text => ProcCpuinfo.Parse(text, logicalProcessors));
         var fromProc = from text in meminfo
-                       from ram in ProcMeminfo.Ram(text)
+                       from ram in ProcMeminfo.ParseRam(text)
                        select ram;
         var onWsl2 = WslKernel.IsWsl2(_wslVersion);
         var ramInfo = onWsl2
@@ -61,7 +61,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
             : await ReadDisksFromLsblkAsync();
         var release = distroName.ValueOr(kernelVersion);
         var wsl = _wslVersion.Match<string?>(some => some.Value, none => null);
-        var undetectedCpu = Undetected.Cpu(logicalProcessors);
+        var undetectedCpu = Undetected.BuildCpu(logicalProcessors);
         var cpuInfo = ValueOrUndetected(cpu, "CPU", undetectedCpu);
         return new Machine
         {
@@ -113,7 +113,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
     private async Task<IReadOnlyList<MachineDisk>> ReadDisksFromLsblkAsync()
     {
         var listed = await _commands.RunAsync(Lsblk.FileName, Lsblk.Arguments, Lsblk.Timeout);
-        var disks = listed.Select(Lsblk.Disks);
+        var disks = listed.Select(Lsblk.ParseDisks);
         return ValueOrUndetected(disks, "disks", []);
     }
 

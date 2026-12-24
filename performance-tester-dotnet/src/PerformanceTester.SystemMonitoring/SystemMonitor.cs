@@ -140,7 +140,7 @@ public sealed class SystemMonitor
                    from counters in ProcStat.Parse(statText)
                    from memory in ProcMeminfo.Parse(meminfoText)
                    select ToRead(at, counters, memory);
-        return read.ValueOr(Unreadable);
+        return read.ValueOr(reason => new Observation.Unreadable(reason));
     }
 
     private static Observation ToRead(DateTimeOffset at, CpuCounters counters, MemoryUsage memory)
@@ -172,7 +172,7 @@ public sealed class SystemMonitor
         var read = from line in answer
                    from sample in WindowsQueries.ParseSample(line)
                    select ToRead(at, sample.Load, sample.Memory);
-        return read.ValueOr(Unreadable);
+        return read.ValueOr(reason => new Observation.Unreadable(reason));
     }
 
     private static Observation ToRead(DateTimeOffset at, double load, MemoryUsage memory)
@@ -180,8 +180,6 @@ public sealed class SystemMonitor
         var cpu = new CpuReading.Percent(load);
         return new Observation.Read(at, cpu, memory);
     }
-
-    private static Observation Unreadable(string reason) => new Observation.Unreadable(reason);
 
     private void CarryOut(
         IReadOnlyList<SamplerAction> actions,

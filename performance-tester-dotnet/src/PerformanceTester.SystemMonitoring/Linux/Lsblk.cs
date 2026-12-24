@@ -21,21 +21,21 @@ internal static class Lsblk
     /// small disks left out), its type guessed from its name. No model: <c>lsblk</c> isn't asked for one. A line with
     /// fewer than three fields is skipped; a size that isn't a number counts as 0, so the disk is left out.
     /// </summary>
-    public static IReadOnlyList<MachineDisk> Disks(string output) =>
+    public static IReadOnlyList<MachineDisk> ParseDisks(string output) =>
         TextLines.Split(output)
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .Where(fields => fields.Length >= 3 && fields[2] == "disk")
-            .Select(fields => (Name: fields[0], Bytes: Bytes(fields[1])))
+            .Select(fields => (Name: fields[0], Bytes: ParseBytes(fields[1])))
             .Where(device => Hardware.DiskSize.IsListed(device.Bytes))
-            .Select(device => Disk(device.Name, device.Bytes))
+            .Select(device => ToMachineDisk(device.Name, device.Bytes))
             .ToList();
 
-    private static long Bytes(string size)
+    private static long ParseBytes(string size)
     {
         return long.TryParse(size, NumberStyles.Integer, CultureInfo.InvariantCulture, out var bytes) ? bytes : 0;
     }
 
-    private static MachineDisk Disk(string name, long bytes) => new()
+    private static MachineDisk ToMachineDisk(string name, long bytes) => new()
     {
         Name = name,
         Size = Hardware.DiskSize.Format(bytes),

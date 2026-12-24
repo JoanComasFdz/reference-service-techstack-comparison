@@ -13,7 +13,7 @@ internal static class ResultsTable
     /// The service, the throughputs, the API's requests and the process's peak resources, in groups separated by an
     /// empty line; numbers in the invariant culture. Without process samples, the resources are 0.
     /// </summary>
-    public static IReadOnlyList<ConsoleLine> Rows(TestReport report)
+    public static IReadOnlyList<ConsoleLine> FormatRows(TestReport report)
     {
         var samples = report.ProcessResourceSamples;
         var peakCpu = samples.Count > 0 ? samples.Max(s => s.CpuPercent) : 0.0;
@@ -37,24 +37,24 @@ internal static class ResultsTable
         var threads = avgThreads.ToString("F0", invariant);
         return
         [
-            ConsoleLines.Row("Service", report.MonitoredProcess.Name),
-            ConsoleLines.Row("Process ID", processId),
-            ConsoleLines.Row("Total Duration", totalDuration),
+            ConsoleLines.FormatRow("Service", report.MonitoredProcess.Name),
+            ConsoleLines.FormatRow("Process ID", processId),
+            ConsoleLines.FormatRow("Total Duration", totalDuration),
             ConsoleLines.Blank,
-            ConsoleLines.Row("Publish Throughput", publish),
-            ConsoleLines.Row("Consume Throughput", consume),
+            ConsoleLines.FormatRow("Publish Throughput", publish),
+            ConsoleLines.FormatRow("Consume Throughput", consume),
             ConsoleLines.Blank,
-            ConsoleLines.Row("API Throughput", api),
-            ConsoleLines.Row("Total Requests", totalRequests),
-            ConsoleLines.Row("Success Rate", successRate),
+            ConsoleLines.FormatRow("API Throughput", api),
+            ConsoleLines.FormatRow("Total Requests", totalRequests),
+            ConsoleLines.FormatRow("Success Rate", successRate),
             ConsoleLines.Blank,
-            ConsoleLines.Row("Write Throughput", writeThroughput),
-            ConsoleLines.Row("Write Requests", writeRequests),
-            ConsoleLines.Row("Write Success Rate", writeSuccessRate),
+            ConsoleLines.FormatRow("Write Throughput", writeThroughput),
+            ConsoleLines.FormatRow("Write Requests", writeRequests),
+            ConsoleLines.FormatRow("Write Success Rate", writeSuccessRate),
             ConsoleLines.Blank,
-            ConsoleLines.Row("Peak CPU", cpu),
-            ConsoleLines.Row("Peak Memory", memory),
-            ConsoleLines.Row("Avg Threads", threads),
+            ConsoleLines.FormatRow("Peak CPU", cpu),
+            ConsoleLines.FormatRow("Peak Memory", memory),
+            ConsoleLines.FormatRow("Avg Threads", threads),
         ];
     }
 }

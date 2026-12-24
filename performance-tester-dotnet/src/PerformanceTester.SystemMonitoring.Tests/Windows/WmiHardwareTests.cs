@@ -17,7 +17,7 @@ public sealed class WmiHardwareTests
         var processor = new Option<WmiProcessor>.Some(wmiProcessor);
         var expected = new MachineCpu { Model = "AMD Ryzen 9 7950X 16-Core Processor", LogicalProcessors = 32, PhysicalProcessors = 16, SpeedMhz = 4501 };
 
-        var cpu = WmiHardware.Cpu(processor, 32);
+        var cpu = WmiHardware.ToMachineCpu(processor, 32);
         Assert.Equal(expected, cpu);
     }
 
@@ -29,8 +29,8 @@ public sealed class WmiHardwareTests
         var noProcessor = new Option<WmiProcessor>.None();
         var expected = new MachineCpu { Model = "Unknown CPU", LogicalProcessors = 8, PhysicalProcessors = 1 };
 
-        var cpu = WmiHardware.Cpu(processor, 8);
-        var undetected = WmiHardware.Cpu(noProcessor, 8);
+        var cpu = WmiHardware.ToMachineCpu(processor, 8);
+        var undetected = WmiHardware.ToMachineCpu(noProcessor, 8);
         Assert.Equal(expected, cpu);
         Assert.Equal(expected, undetected);
     }
@@ -45,14 +45,14 @@ public sealed class WmiHardwareTests
         IReadOnlyList<WmiMemoryModule> modules = [module, module];
         var expected = new MachineRam { TotalGb = 32.0, Speed = "4800 MHz", Type = "DDR5", Manufacturer = "Kingston" };
 
-        var ram = WmiHardware.Ram(modules).OrThrow();
+        var ram = WmiHardware.ParseRam(modules).OrThrow();
         Assert.Equal(expected, ram);
     }
 
     [Fact]
     public void Ram_WithoutAModule_ShouldFail()
     {
-        var ram = WmiHardware.Ram([]);
+        var ram = WmiHardware.ParseRam([]);
         Assert.IsType<Result<MachineRam, string>.Failure>(ram);
     }
 
@@ -72,7 +72,7 @@ public sealed class WmiHardwareTests
             new() { Name = "Unknown Disk", Size = "1.9T", Type = "Unknown" },
         ];
 
-        var disks = WmiHardware.Disks(drives);
+        var disks = WmiHardware.ToMachineDisks(drives);
         Assert.Equal(expected, disks);
     }
 }

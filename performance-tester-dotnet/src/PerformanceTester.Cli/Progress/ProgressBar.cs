@@ -28,7 +28,7 @@ internal static class ProgressBar
     public static Option<ScreenCommand> Render(TestRunProgress progress) =>
         progress.Match(
             started => ForPhase(started.Phase),
-            consumed => Events(consumed.Received.Value, consumed.Expected.Value),
+            consumed => RenderEvents(consumed.Received.Value, consumed.Expected.Value),
             counted => Requests(counted.Elapsed.TotalSeconds, counted.Duration.TotalSeconds, counted.Requests),
             completed => ForPhase(completed.Phase),
             failed => ForPhase(failed.Phase));
@@ -69,7 +69,7 @@ internal static class ProgressBar
         return phase is TestPhase.EventTest or TestPhase.ApiTest or TestPhase.WriteApiTest ? Hide : NoChange;
     }
 
-    private static Option<ScreenCommand> Events(int received, int expected)
+    private static Option<ScreenCommand> RenderEvents(int received, int expected)
     {
         if (!IsWaiting(received, expected))
         {

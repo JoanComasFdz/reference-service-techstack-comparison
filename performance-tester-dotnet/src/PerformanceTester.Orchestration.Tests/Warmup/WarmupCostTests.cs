@@ -22,7 +22,7 @@ public sealed class WarmupCostTests
         var lostNothing = new WarmupCost(0, 0);
         var expected = new Option<WarmupCost>.Some(lostNothing);
 
-        var cost = WarmupCost.Measure(batches);
+        var cost = WarmupCost.Calculate(batches);
         Assert.Equal(expected, cost);
     }
 
@@ -34,7 +34,7 @@ public sealed class WarmupCostTests
         var lostThreeSeconds = new WarmupCost(3, 0);
         var expected = new Option<WarmupCost>.Some(lostThreeSeconds);
 
-        var cost = WarmupCost.Measure(batches);
+        var cost = WarmupCost.Calculate(batches);
         Assert.Equal(expected, cost);
     }
 
@@ -45,8 +45,8 @@ public sealed class WarmupCostTests
         var twelve = Batches(1, 1, 1, 1, 1, 1, 0.9, 1.1, 0.9, 1.1, 0.9, 1.1);
         var eighteen = Batches(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.9, 1.1, 0.9, 1.1, 0.9, 1.1);
 
-        var measuredShorter = WarmupCost.Measure(twelve);
-        var measuredLonger = WarmupCost.Measure(eighteen);
+        var measuredShorter = WarmupCost.Calculate(twelve);
+        var measuredLonger = WarmupCost.Calculate(eighteen);
         var shorter = Assert.IsType<Option<WarmupCost>.Some>(measuredShorter).Value;
         var longer = Assert.IsType<Option<WarmupCost>.Some>(measuredLonger).Value;
         Assert.True(Math.Abs(shorter.LostSeconds) < shorter.MarginSeconds, $"{shorter.LostSeconds} should be within ±{shorter.MarginSeconds}");
@@ -58,7 +58,7 @@ public sealed class WarmupCostTests
     {
         var batches = Batches(2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
 
-        var cost = WarmupCost.Measure(batches);
+        var cost = WarmupCost.Calculate(batches);
         Assert.IsType<Option<WarmupCost>.None>(cost);
     }
 
@@ -66,7 +66,7 @@ public sealed class WarmupCostTests
     public void Measure_WithNoBatch_ShouldBeUnknown()
     {
         // A skipped warmup (--warmup-events 0 or --warmup-api-calls 0) measured nothing: it mustn't read as 0 s lost.
-        var cost = WarmupCost.Measure([]);
+        var cost = WarmupCost.Calculate([]);
         Assert.IsType<Option<WarmupCost>.None>(cost);
     }
 }

@@ -10,7 +10,7 @@ namespace PerformanceTester.Orchestration.Warmup;
 internal static class WarmupBatcher
 {
     /// <summary>The first step of <paramref name="plan"/>: its first batch, or stop at once when its limit is zero.</summary>
-    public static BatchStep Start(WarmupPlan plan) => Next(plan, BatchState.Empty);
+    public static BatchStep Start(WarmupPlan plan) => DecideNext(plan, BatchState.Empty);
 
     /// <summary>
     /// The step after a batch of <paramref name="size"/> units ran from <paramref name="state"/> and took
@@ -28,10 +28,10 @@ internal static class WarmupBatcher
         IReadOnlyList<WarmupBatch> batches = [.. state.Batches, batch];
         var elapsed = state.Elapsed + took;
         var next = new BatchState(state.Done + size, batches, elapsed);
-        return Next(plan, next);
+        return DecideNext(plan, next);
     }
 
-    private static BatchStep Next(WarmupPlan plan, BatchState state)
+    private static BatchStep DecideNext(WarmupPlan plan, BatchState state)
     {
         var steady = SteadyRate.IsSteady(state.Rates);
         var limitReached = state.Done >= plan.Limit;

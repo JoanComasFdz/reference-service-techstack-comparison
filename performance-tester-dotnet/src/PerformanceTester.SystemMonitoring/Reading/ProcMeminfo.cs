@@ -34,7 +34,7 @@ internal static class ProcMeminfo
     /// The machine's RAM from <c>MemTotal</c>, in GB (GiB) rounded to two decimals. The file says nothing about speed,
     /// type or manufacturer. Fails when <c>MemTotal</c> is missing or zero.
     /// </summary>
-    public static Result<MachineRam, string> Ram(string text)
+    public static Result<MachineRam, string> ParseRam(string text)
     {
         var kilobytes = Kilobytes(text);
         if (!kilobytes.TryGetValue("MemTotal", out var totalKb) || totalKb <= 0)

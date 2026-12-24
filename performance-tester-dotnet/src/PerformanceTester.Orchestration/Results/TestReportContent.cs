@@ -74,8 +74,8 @@ internal static class TestReportContent
             PostgresContainerInfo = ToContainerInfo(postgresName, postgresMetrics),
         };
         var stops = run.Samples.Stops;
-        var rabbitMqStop = stops.Container(config.Containers.RabbitMq);
-        var postgresStop = stops.Container(config.Containers.Postgres);
+        var rabbitMqStop = stops.FindContainerStop(config.Containers.RabbitMq);
+        var postgresStop = stops.FindContainerStop(config.Containers.Postgres);
         var stopReasons = new MonitorStopReasons(stops.Service, stops.System, rabbitMqStop, postgresStop);
         return ReportSummaries.Complete(measured, stopReasons);
     }
@@ -170,9 +170,9 @@ internal static class TestReportContent
 
     private static WarmupResults ToWarmupResults(WarmupOutput warmup, WarmupMode mode)
     {
-        var eventsLost = WarmupCost.Measure(warmup.Events.Batches);
-        var apiLost = WarmupCost.Measure(warmup.ApiCalls.Batches);
-        var writeApiLost = WarmupCost.Measure(warmup.WriteApiCalls.Batches);
+        var eventsLost = WarmupCost.Calculate(warmup.Events.Batches);
+        var apiLost = WarmupCost.Calculate(warmup.ApiCalls.Batches);
+        var writeApiLost = WarmupCost.Calculate(warmup.WriteApiCalls.Batches);
         return new WarmupResults
         {
             Mode = mode is WarmupMode.Fixed ? "fixed" : "until-steady",

@@ -15,7 +15,7 @@ internal static class Undetected
     /// <summary>
     /// A CPU nothing could be read about: its model unknown, one package, the logical processors the runtime sees.
     /// </summary>
-    public static MachineCpu Cpu(int logicalProcessors) => new()
+    public static MachineCpu BuildCpu(int logicalProcessors) => new()
     {
         Model = CpuModel,
         LogicalProcessors = logicalProcessors,

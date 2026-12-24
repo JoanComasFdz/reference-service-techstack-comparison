@@ -52,7 +52,7 @@ public sealed class Recording<TSamples> : IAsyncDisposable
 
         var started = await waiting;
         return await started.Match(
-            success => Started(recording),
+            success => Succeed(recording),
             failure => recording.StopThenFailAsync(failure.Error));
     }
 
@@ -103,7 +103,7 @@ public sealed class Recording<TSamples> : IAsyncDisposable
         return new Result<Unit, string>.Failure($"{what} stopped before collecting a sample");
     }
 
-    private static Task<Result<Recording<TSamples>, string>> Started(Recording<TSamples> recording)
+    private static Task<Result<Recording<TSamples>, string>> Succeed(Recording<TSamples> recording)
     {
         var started = new Result<Recording<TSamples>, string>.Success(recording);
         return Task.FromResult<Result<Recording<TSamples>, string>>(started);

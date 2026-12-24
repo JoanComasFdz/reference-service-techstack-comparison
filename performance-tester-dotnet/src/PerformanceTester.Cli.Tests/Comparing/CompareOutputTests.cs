@@ -23,7 +23,7 @@ public sealed class CompareOutputTests
         var saved = new CompareOutcome.Saved(Two, path);
         IReadOnlyList<string> expected = ["  Loaded 2 test report(s)", "{Green:[OK] Comparison report saved to: ./test-results/comparison.md}"];
 
-        var ending = CompareOutput.Ending(saved, Folder);
+        var ending = CompareOutput.DescribeEnding(saved, Folder);
         var shown = Shown.Texts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Success, ending.ExitCode);
@@ -35,7 +35,7 @@ public sealed class CompareOutputTests
         var unwritable = new CompareOutcome.Unwritable(Two, "disk full");
         IReadOnlyList<string> expected = ["  Loaded 2 test report(s)", "{Red:[ERROR] Error writing the comparison: disk full}"];
 
-        var ending = CompareOutput.Ending(unwritable, Folder);
+        var ending = CompareOutput.DescribeEnding(unwritable, Folder);
         var shown = Shown.Texts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Error, ending.ExitCode);
@@ -51,7 +51,7 @@ public sealed class CompareOutputTests
             "Run 'performance-tester test' first to generate reports.",
         ];
 
-        var ending = CompareOutput.Ending(nothing, Folder);
+        var ending = CompareOutput.DescribeEnding(nothing, Folder);
         var shown = Shown.Texts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Error, ending.ExitCode);
@@ -63,7 +63,7 @@ public sealed class CompareOutputTests
         var unreadable = new CompareOutcome.Unreadable("test-report-1.json isn't valid JSON");
         IReadOnlyList<string> expected = ["{Red:[ERROR] Error reading the reports: test-report-1.json isn't valid JSON}"];
 
-        var ending = CompareOutput.Ending(unreadable, Folder);
+        var ending = CompareOutput.DescribeEnding(unreadable, Folder);
         var shown = Shown.Texts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Error, ending.ExitCode);
@@ -75,7 +75,7 @@ public sealed class CompareOutputTests
         var cancelled = new CompareOutcome.Cancelled();
         IReadOnlyList<string> expected = ["{Yellow:[WARN] Operation cancelled by user}"];
 
-        var ending = CompareOutput.Ending(cancelled, Folder);
+        var ending = CompareOutput.DescribeEnding(cancelled, Folder);
         var shown = Shown.Texts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Cancelled, ending.ExitCode);

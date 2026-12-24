@@ -475,7 +475,7 @@
   <code>RunMetrics</code>: the summary the report stores (throughput, CPU per unit of work, averages and peaks of CPU
   and memory), computed once when the test ended. The tables are
   <em>data</em> (<code>Tables</code>): their columns, which columns are ranked and which way, and how the rows are
-  sorted. <code>MarkdownTable.Lines</code> writes any of them. <code>ComparisonMarkdown.Lines</code> puts the
+  sorted. <code>MarkdownTable.Render</code> writes any of them. <code>ComparisonMarkdown.Render</code> puts the
   sections together, as <code>Line</code>s: values that hold no line break, because a name with one would split a
   table's row in two. The text was cleaned where it entered (<code>ServiceName</code>, the loader), so a break there
   is a bug. The shell returns the file's <code>FilePath</code>. The shell only reads the clock and the .NET version, passes them in, and writes the lines. Watch
@@ -496,7 +496,7 @@
     <span class="node station" id="cm-reports">ReportsToCompare<small> 3 reports, never none</small></span><span class="arrowtxt">→</span>
     <span class="node station" id="cm-measure">Metrics.Measure<small> pure</small></span><span class="arrowtxt">→</span>
     <span class="node station" id="cm-runs">3 × RunMetrics<small> summaries, averages, peaks</small></span><span class="arrowtxt">→</span>
-    <span class="node station" id="cm-lines">ComparisonMarkdown.Lines<small> pure: tables, medals, highlights</small></span><span class="arrowtxt">→</span>
+    <span class="node station" id="cm-lines">ComparisonMarkdown.Render<small> pure: tables, medals, highlights</small></span><span class="arrowtxt">→</span>
     <span class="node station shell" id="cm-write">ComparisonReportGenerator<small> writes the lines</small></span><span class="arrowtxt">→</span>
     <span class="node station os" id="cm-file">results folder<small> …-summary.md</small></span>
   </div>
@@ -515,7 +515,7 @@
 <h3>Medals</h3>
 <p>
   Each ranked column gets its own podium: its first three <em>places</em>, the highest first for throughput, the lowest
-  first for resources and response time (<code>Medals.HighestFirst</code>, <code>Medals.LowestFirst</code>). A run's
+  first for resources and response time (<code>Medals.PlaceHighestFirst</code>, <code>Medals.PlaceLowestFirst</code>). A run's
   average comes with a margin, stored in the summary (<code>Summaries/MeanMargin</code>): the 95&nbsp;% interval of that average from the run's own
   samples, where neighbouring samples that move together count as fewer independent ones (lag-1 autocorrelation). The best
   value opens the first place. Each next value shares its place when the gap to the place's <em>first</em> value is
@@ -905,7 +905,7 @@
     "cm-reports": "The loader read three reports from the folder (each with its samples).",
     "cm-measure": "Metrics.Measure, once per report: reads the summary the report stores (throughput, CPU per unit of work, averages and peaks of CPU and memory); nothing is computed again.",
     "cm-runs": "Three RunMetrics, in the order the reports were read.",
-    "cm-lines": "ComparisonMarkdown.Lines: each table sorts the runs its own way, ranks its columns, awards medals.",
+    "cm-lines": "ComparisonMarkdown.Render: each table sorts the runs its own way, ranks its columns, awards medals.",
     "cm-write": "The shell reads the clock (Generated:) and the .NET version, then writes every line.",
     "cm-file": "",
   };

@@ -51,23 +51,23 @@ internal sealed class MonitorStops
     }
 
     /// <summary>Why the process monitor stopped on its own; none when it didn't.</summary>
-    public Option<string> Service => Reason(ServiceKey);
+    public Option<string> Service => FindReason(ServiceKey);
 
     /// <summary>Why the system monitor stopped on its own; none when it didn't.</summary>
-    public Option<string> System => Reason(SystemKey);
+    public Option<string> System => FindReason(SystemKey);
 
     /// <summary>Why the monitor of the container named <paramref name="containerName"/> gave up; none when it didn't.</summary>
-    public Option<string> Container(string containerName)
+    public Option<string> FindContainerStop(string containerName)
     {
         var key = ContainerKey(containerName);
-        return Reason(key);
+        return FindReason(key);
     }
 
     private static string ContainerKey(string containerName) => $"container:{containerName}";
 
     private void Keep(string key, string reason) => _reasons.TryAdd(key, reason);
 
-    private Option<string> Reason(string key)
+    private Option<string> FindReason(string key)
     {
         return _reasons.TryGetValue(key, out var reason)
             ? new Option<string>.Some(reason)

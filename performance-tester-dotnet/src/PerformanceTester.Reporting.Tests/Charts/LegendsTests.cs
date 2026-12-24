@@ -21,7 +21,7 @@ public sealed class LegendsTests
         };
         const string expected = "Events\nAvg: 2543.1 (0.39 ms each)\nMin: 2100.5\nMax: 2890.2\nStd Dev: 125.4\nCV: 4.9%\n";
 
-        var legend = Cultures.Under(Cultures.German, () => Legends.Throughput("Events", summary));
+        var legend = Cultures.Under(Cultures.German, () => Legends.DescribeThroughput("Events", summary));
         Assert.Equal(expected, legend);
     }
 

@@ -15,7 +15,7 @@ public sealed class LsblkTests
             new() { Name = "mmcblk0", Size = "931.5G", Type = "Unknown" },
         ];
 
-        var disks = Lsblk.Disks(Samples.LsblkDesktop);
+        var disks = Lsblk.ParseDisks(Samples.LsblkDesktop);
         Assert.Equal(expected, disks);
     }
 
@@ -24,7 +24,7 @@ public sealed class LsblkTests
     {
         string[] expected = ["1.0T", "1.0T"];
 
-        var disks = Cultures.Under(Cultures.German, () => Lsblk.Disks(Samples.LsblkWsl2));
+        var disks = Cultures.Under(Cultures.German, () => Lsblk.ParseDisks(Samples.LsblkWsl2));
         var sizes = disks.Select(disk => disk.Size);
         Assert.Equal(expected, sizes);
     }
@@ -35,7 +35,7 @@ public sealed class LsblkTests
     [InlineData("sda unknown disk\n")]
     public void Disks_WithoutAUsableLine_ShouldBeEmpty(string output)
     {
-        var disks = Lsblk.Disks(output);
+        var disks = Lsblk.ParseDisks(output);
         Assert.Empty(disks);
     }
 }

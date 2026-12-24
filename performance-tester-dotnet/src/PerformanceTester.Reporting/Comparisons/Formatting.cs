@@ -11,7 +11,7 @@ internal static class Formatting
     /// <paramref name="value"/> with <paramref name="decimals"/> digits after the point; "N/A" when it isn't a number
     /// or is infinite.
     /// </summary>
-    public static string Number(double value, int decimals)
+    public static string FormatNumber(double value, int decimals)
     {
         return double.IsNaN(value) || double.IsInfinity(value)
             ? "N/A"

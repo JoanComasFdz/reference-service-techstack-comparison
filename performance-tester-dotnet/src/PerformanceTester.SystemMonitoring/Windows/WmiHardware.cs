@@ -15,17 +15,17 @@ internal static class WmiHardware
     /// </summary>
     /// <param name="processor">The first <c>Win32_Processor</c>, if WMI listed one.</param>
     /// <param name="logicalProcessors">The logical processors the runtime sees.</param>
-    public static MachineCpu Cpu(Option<WmiProcessor> processor, int logicalProcessors) =>
+    public static MachineCpu ToMachineCpu(Option<WmiProcessor> processor, int logicalProcessors) =>
         processor.Match(
-            some => Cpu(some.Value, logicalProcessors),
-            none => Undetected.Cpu(logicalProcessors));
+            some => ToMachineCpu(some.Value, logicalProcessors),
+            none => Undetected.BuildCpu(logicalProcessors));
 
     /// <summary>
     /// The total of the modules' capacities in GB (GiB), rounded to two decimals, and the first module's speed
     /// ("4800 MHz", as WMI gives it), type (when its code is known) and manufacturer (cleaned of control characters).
     /// Fails without a module.
     /// </summary>
-    public static Result<MachineRam, string> Ram(IReadOnlyList<WmiMemoryModule> modules)
+    public static Result<MachineRam, string> ParseRam(IReadOnlyList<WmiMemoryModule> modules)
     {
         if (modules.Count == 0)
         {
@@ -53,13 +53,13 @@ internal static class WmiHardware
     /// Each drive of at least <see cref="DiskSize.MinimumGb"/>, named after its model (cleaned of control characters;
     /// "Unknown Disk" without one), its type from WMI's media type.
     /// </summary>
-    public static IReadOnlyList<MachineDisk> Disks(IReadOnlyList<WmiDiskDrive> drives) =>
+    public static IReadOnlyList<MachineDisk> ToMachineDisks(IReadOnlyList<WmiDiskDrive> drives) =>
         drives
             .Where(drive => DiskSize.IsListed(drive.Bytes))
             .Select(ToDiskInfo)
             .ToList();
 
-    private static MachineCpu Cpu(WmiProcessor processor, int logicalProcessors)
+    private static MachineCpu ToMachineCpu(WmiProcessor processor, int logicalProcessors)
     {
         var model = processor.Name.ValueOr(Undetected.CpuModel);
         var cores = processor.NumberOfCores.Match(some => Whole(some.Value, 1), none => 1);

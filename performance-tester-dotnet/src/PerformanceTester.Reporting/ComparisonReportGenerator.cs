@@ -27,7 +27,7 @@ public static class ComparisonReportGenerator
         CancellationToken cancellationToken = default)
     {
         var generatedAt = DateTime.UtcNow;
-        var lines = ComparisonMarkdown.Lines(testReports, generatedAt, Environment.Version);
+        var lines = ComparisonMarkdown.Render(testReports, generatedAt, Environment.Version);
         var texts = lines.Select(line => line.Value);
         var fileName = ComparisonMarkdown.FileName(testReports);
         var path = Path.Combine(sourceFolder.Value, fileName);

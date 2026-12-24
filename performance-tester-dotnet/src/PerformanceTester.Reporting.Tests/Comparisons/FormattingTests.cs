@@ -7,7 +7,7 @@ public sealed class FormattingTests
     [Fact]
     public void Number_ShouldUseAPointWhateverTheCulture()
     {
-        var text = Cultures.Under(Cultures.German, () => Formatting.Number(1234.5678, 2));
+        var text = Cultures.Under(Cultures.German, () => Formatting.FormatNumber(1234.5678, 2));
         Assert.Equal("1234.57", text);
     }
 
@@ -25,7 +25,7 @@ public sealed class FormattingTests
     [InlineData(double.PositiveInfinity)]
     public void Number_WhenNotAFiniteNumber_ShouldBeNotAvailable(double value)
     {
-        var text = Formatting.Number(value, 2);
+        var text = Formatting.FormatNumber(value, 2);
         Assert.Equal("N/A", text);
     }
 

@@ -12,7 +12,7 @@ public sealed class MeasuredWindowTests
         double[] elapsed = [5.12345, 6, 12, 41, 45];
         double[] expected = [5.12345, 6, 41];
 
-        var measured = MeasuredWindow.Samples(report, elapsed, seconds => seconds);
+        var measured = MeasuredWindow.SelectInside(report, elapsed, seconds => seconds);
         Assert.Equal(expected, measured);
     }
 
@@ -26,7 +26,7 @@ public sealed class MeasuredWindowTests
         double[] elapsed = [2, 6, 7, 12, 41, 43, 72, 75];
         double[] expected = [7, 41, 72];
 
-        var measured = MeasuredWindow.Samples(withWriteTest, elapsed, seconds => seconds);
+        var measured = MeasuredWindow.SelectInside(withWriteTest, elapsed, seconds => seconds);
         Assert.Equal(expected, measured);
     }
 
@@ -38,7 +38,7 @@ public sealed class MeasuredWindowTests
         double[] elapsed = [6, 10, 10.5, 12, 41];
         double[] expected = [6, 10, 41];
 
-        var measured = MeasuredWindow.Samples(report, elapsed, seconds => seconds);
+        var measured = MeasuredWindow.SelectInside(report, elapsed, seconds => seconds);
         Assert.Equal(expected, measured);
     }
 
@@ -50,7 +50,7 @@ public sealed class MeasuredWindowTests
         double[] elapsed = [6, 10.5, 11.5, 12];
         double[] expected = [6, 12];
 
-        var measured = MeasuredWindow.Samples(report, elapsed, seconds => seconds);
+        var measured = MeasuredWindow.SelectInside(report, elapsed, seconds => seconds);
         Assert.Equal(expected, measured);
     }
 
@@ -62,7 +62,7 @@ public sealed class MeasuredWindowTests
         var touching = report with { PhaseTimestamps = phases };
         double[] elapsed = [9.8, 10.3];
 
-        var measured = MeasuredWindow.Samples(touching, elapsed, seconds => seconds);
+        var measured = MeasuredWindow.SelectInside(touching, elapsed, seconds => seconds);
         Assert.Equal(elapsed, measured);
     }
 
@@ -74,7 +74,7 @@ public sealed class MeasuredWindowTests
         double[] elapsed = [2, 6, 12, 45];
         double[] expected = [6, 12];
 
-        var measured = MeasuredWindow.Samples(report, elapsed, seconds => seconds);
+        var measured = MeasuredWindow.SelectInside(report, elapsed, seconds => seconds);
         Assert.Equal(expected, measured);
     }
 
@@ -84,7 +84,7 @@ public sealed class MeasuredWindowTests
         var report = Reports.WithSamples();
         double[] elapsed = [1, 2, 50];
 
-        var measured = MeasuredWindow.Samples(report, elapsed, seconds => seconds);
+        var measured = MeasuredWindow.SelectInside(report, elapsed, seconds => seconds);
         Assert.Equal(elapsed, measured);
     }
 }

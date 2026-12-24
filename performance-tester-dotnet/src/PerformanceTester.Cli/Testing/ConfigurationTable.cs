@@ -11,7 +11,7 @@ namespace PerformanceTester.Cli.Testing;
 internal static class ConfigurationTable
 {
     /// <summary>One row per setting, numbers in the invariant culture.</summary>
-    public static IReadOnlyList<ConsoleLine> Rows(TestConfiguration config)
+    public static IReadOnlyList<ConsoleLine> FormatRows(TestConfiguration config)
     {
         var invariant = CultureInfo.InvariantCulture;
         var events = config.EventCount.Value.ToString("N0", invariant);
@@ -24,16 +24,16 @@ internal static class ConfigurationTable
         var inactivityTimeout = DurationText.Format(config.InactivityTimeout.Value);
         return
         [
-            ConsoleLines.Row("Events", events),
-            ConsoleLines.Row("API Duration", apiDuration),
-            ConsoleLines.Row("API Workers", apiWorkers),
-            ConsoleLines.Row("Port", port),
-            ConsoleLines.Row("Database", config.DatabaseName.Value),
-            ConsoleLines.Row("Results Folder", config.ResultsFolder.Value),
-            ConsoleLines.Row("Warmup Events", warmupEvents),
-            ConsoleLines.Row("Warmup API Calls", warmupApiCalls),
-            ConsoleLines.Row("Warmup Mode", warmupMode),
-            ConsoleLines.Row("Inactivity Timeout", inactivityTimeout),
+            ConsoleLines.FormatRow("Events", events),
+            ConsoleLines.FormatRow("API Duration", apiDuration),
+            ConsoleLines.FormatRow("API Workers", apiWorkers),
+            ConsoleLines.FormatRow("Port", port),
+            ConsoleLines.FormatRow("Database", config.DatabaseName.Value),
+            ConsoleLines.FormatRow("Results Folder", config.ResultsFolder.Value),
+            ConsoleLines.FormatRow("Warmup Events", warmupEvents),
+            ConsoleLines.FormatRow("Warmup API Calls", warmupApiCalls),
+            ConsoleLines.FormatRow("Warmup Mode", warmupMode),
+            ConsoleLines.FormatRow("Inactivity Timeout", inactivityTimeout),
         ];
     }
 }

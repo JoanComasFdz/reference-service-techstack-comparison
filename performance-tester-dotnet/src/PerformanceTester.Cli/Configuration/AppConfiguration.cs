@@ -32,10 +32,10 @@ internal sealed record AppConfiguration(
     {
         var postgres = ParsePostgresServer(values);
         var rabbitMq = RabbitMq(values);
-        var managementPortText = Text(values, "RABBITMQ_MANAGEMENT_PORT", "15672");
+        var managementPortText = ReadText(values, "RABBITMQ_MANAGEMENT_PORT", "15672");
         var managementPort = Port.Parse(managementPortText).MapError(One);
-        var rabbitMqContainerText = Text(values, "RABBITMQ_CONTAINER", "performancetest-rabbitmq");
-        var postgresContainerText = Text(values, "POSTGRES_CONTAINER", "performancetest-postgres");
+        var rabbitMqContainerText = ReadText(values, "RABBITMQ_CONTAINER", "performancetest-rabbitmq");
+        var postgresContainerText = ReadText(values, "POSTGRES_CONTAINER", "performancetest-postgres");
         var containers = MonitoredContainers.Parse(rabbitMqContainerText, postgresContainerText);
         var configuration = Validation.Combine(
             postgres,
@@ -49,11 +49,11 @@ internal sealed record AppConfiguration(
     /// <summary>The PostgreSQL server, or every value of it that isn't valid.</summary>
     private static Result<PostgresServer, IReadOnlyList<string>> ParsePostgresServer(IReadOnlyDictionary<string, string> values)
     {
-        var hostText = Text(values, "POSTGRES_HOST", "localhost");
-        var portText = Text(values, "POSTGRES_PORT", "5432");
+        var hostText = ReadText(values, "POSTGRES_HOST", "localhost");
+        var portText = ReadText(values, "POSTGRES_PORT", "5432");
         var userText = Secret(values, "POSTGRES_USER", "admin");
         var passwordText = Secret(values, "POSTGRES_PASSWORD", "admin");
-        var databaseText = Text(values, "POSTGRES_DB", "postgres");
+        var databaseText = ReadText(values, "POSTGRES_DB", "postgres");
         var host = HostName.Parse(hostText);
         var port = Port.Parse(portText);
         var user = Username.Parse(userText);
@@ -71,11 +71,11 @@ internal sealed record AppConfiguration(
     /// <summary>The RabbitMQ AMQP URI, or every value of it that isn't valid.</summary>
     private static Result<RabbitMqConnectionString, IReadOnlyList<string>> RabbitMq(IReadOnlyDictionary<string, string> values)
     {
-        var hostText = Text(values, "RABBITMQ_HOST", "localhost");
-        var portText = Text(values, "RABBITMQ_PORT", "5672");
+        var hostText = ReadText(values, "RABBITMQ_HOST", "localhost");
+        var portText = ReadText(values, "RABBITMQ_PORT", "5672");
         var userText = Secret(values, "RABBITMQ_USER", "admin");
         var passwordText = Secret(values, "RABBITMQ_PASSWORD", "admin");
-        var vhost = Text(values, "RABBITMQ_VHOST", "/");
+        var vhost = ReadText(values, "RABBITMQ_VHOST", "/");
         var host = HostName.Parse(hostText);
         var port = Port.Parse(portText);
         var user = Username.Parse(userText);
@@ -91,7 +91,7 @@ internal sealed record AppConfiguration(
     private static IReadOnlyList<string> One(string error) => [error];
 
     /// <summary>The value of <paramref name="key"/>, cleaned, or <paramref name="fallback"/> when it is missing.</summary>
-    private static string Text(IReadOnlyDictionary<string, string> values, string key, string fallback)
+    private static string ReadText(IReadOnlyDictionary<string, string> values, string key, string fallback)
     {
         return values.TryGetValue(key, out var value) ? ControlCharacters.Clean(value) : fallback;
     }

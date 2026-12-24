@@ -38,22 +38,22 @@ internal static class PowerShellJson
     }
 
     /// <summary>The text of <paramref name="name"/>; none when it is missing or null. A number is its digits.</summary>
-    public static Option<string> Text(JsonElement element, string name)
+    public static Option<string> ReadText(JsonElement element, string name)
     {
         return element.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number
-            ? Some(value)
+            ? ToSomeText(value)
             : new Option<string>.None();
     }
 
     /// <summary>The whole number <paramref name="name"/>; 0 when it is missing, null or not a whole number.</summary>
-    public static long Number(JsonElement element, string name)
+    public static long ReadNumber(JsonElement element, string name)
     {
         return element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number)
             ? number
             : 0;
     }
 
-    private static Option<string> Some(JsonElement value)
+    private static Option<string> ToSomeText(JsonElement value)
     {
         var text = value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.GetRawText();
         return new Option<string>.Some(text);

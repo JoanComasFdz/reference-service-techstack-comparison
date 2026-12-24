@@ -512,10 +512,10 @@
     <label for="mp-kind">Output of:</label>
     <select id="mp-kind">
       <option value="cpuinfo" selected>/proc/cpuinfo → ProcCpuinfo.Parse</option>
-      <option value="meminfo">/proc/meminfo → ProcMeminfo.Ram</option>
+      <option value="meminfo">/proc/meminfo → ProcMeminfo.ParseRam</option>
       <option value="osrelease">/etc/os-release → OsRelease.DistroName</option>
       <option value="version">/proc/version → WslKernel.Version</option>
-      <option value="lsblk">lsblk -dno NAME,SIZE,TYPE --bytes → Lsblk.Disks</option>
+      <option value="lsblk">lsblk -dno NAME,SIZE,TYPE --bytes → Lsblk.ParseDisks</option>
       <option value="disks">Get-PhysicalDisk | ConvertTo-Json → PhysicalDisks.Parse</option>
       <option value="memory">Win32_PhysicalMemory | ConvertTo-Json → PhysicalMemory.Parse</option>
     </select>
@@ -827,10 +827,10 @@
             value: { model: "AMD Ryzen 9 7950X 16-Core Processor", logical_processors: 32, physical_processors: 1, speed_mhz: 4500 } }],
           otherwise: { value: UNKNOWN_CPU(32) } },
         { key: "ram", part: "RAM", attempts: [
-          { src: "read /proc/meminfo", parser: "ProcMeminfo.Ram", value: { total_gb: 62.45 } }],
+          { src: "read /proc/meminfo", parser: "ProcMeminfo.ParseRam", value: { total_gb: 62.45 } }],
           otherwise: { value: { total_gb: 0 } } },
         { key: "disks", part: "disks", attempts: [
-          { src: "run lsblk", parser: "Lsblk.Disks", fault: "lsblk",
+          { src: "run lsblk", parser: "Lsblk.ParseDisks", fault: "lsblk",
             value: [{ name: "sda", size: "3.7T", type: "SSD/HDD" }, { name: "nvme0n1", size: "1.9T", type: "NVMe SSD" }] }],
           otherwise: { value: [] } },
       ],
@@ -849,13 +849,13 @@
           { src: "PowerShell: Win32_PhysicalMemory (the host's)", parser: "PhysicalMemory.Parse", fault: "powershell",
             value: { total_gb: 32, speed: "6400 MHz", type: "DDR5", manufacturer: "Samsung" },
             switching: "Couldn't read the Windows host's RAM, reading WSL's instead" },
-          { src: "read /proc/meminfo (WSL's)", parser: "ProcMeminfo.Ram", value: { total_gb: 15.31 } }],
+          { src: "read /proc/meminfo (WSL's)", parser: "ProcMeminfo.ParseRam", value: { total_gb: 15.31 } }],
           otherwise: { value: { total_gb: 0 } } },
         { key: "disks", part: "disks", attempts: [
           { src: "PowerShell: Get-PhysicalDisk (the host's)", parser: "PhysicalDisks.Parse", fault: "powershell",
             value: [{ name: "KINGSTON SNV2S1000G", size: "931.5G", type: "SSD (NVMe)", model: "KINGSTON SNV2S1000G" }],
             switching: "Couldn't read the Windows host's disks, listing WSL's instead" },
-          { src: "run lsblk (WSL's disks)", parser: "Lsblk.Disks", fault: "lsblk",
+          { src: "run lsblk (WSL's disks)", parser: "Lsblk.ParseDisks", fault: "lsblk",
             value: [{ name: "sdc", size: "1.0T", type: "SSD/HDD" }, { name: "sdd", size: "1.0T", type: "SSD/HDD" }] }],
           otherwise: { value: [] } },
       ],
@@ -866,11 +866,11 @@
         { key: "os_release", part: "version", attempts: [
           { src: "Environment.OSVersion", parser: "as it is", value: "10.0.26100.0" }] },
         { key: "cpu", part: "CPU", attempts: [
-          { src: "WMI: Win32_Processor", parser: "WmiHardware.Cpu", fault: "wmi",
+          { src: "WMI: Win32_Processor", parser: "WmiHardware.ToMachineCpu", fault: "wmi",
             value: { model: "AMD Ryzen 9 7950X 16-Core Processor", logical_processors: 32, physical_processors: 16, speed_mhz: 4501 } }],
           otherwise: { value: UNKNOWN_CPU(32) } },
         { key: "ram", part: "RAM", attempts: [
-          { src: "WMI: Win32_PhysicalMemory", parser: "WmiHardware.Ram", fault: "wmi",
+          { src: "WMI: Win32_PhysicalMemory", parser: "WmiHardware.ParseRam", fault: "wmi",
             value: { total_gb: 64, speed: "6000 MHz", type: "DDR5", manufacturer: "G Skill Intl" } }],
           otherwise: { value: { total_gb: 0 } } },
         { key: "disks", part: "disks", attempts: [
@@ -878,7 +878,7 @@
             value: [{ name: "Samsung SSD 990 PRO 2TB", size: "1.9T", type: "SSD (NVMe)", model: "Samsung SSD 990 PRO 2TB" },
               { name: "WDC WD40EZAZ-00SF3B0", size: "3.7T", type: "HDD (SATA)", model: "WDC WD40EZAZ-00SF3B0" }],
             switching: "Couldn't list the disks with PowerShell, asking WMI instead" },
-          { src: "WMI: Win32_DiskDrive", parser: "WmiHardware.Disks", fault: "wmi",
+          { src: "WMI: Win32_DiskDrive", parser: "WmiHardware.ToMachineDisks", fault: "wmi",
             value: [{ name: "Samsung SSD 990 PRO 2TB", size: "1.9T", type: "HDD", model: "Samsung SSD 990 PRO 2TB" },
               { name: "WDC WD40EZAZ-00SF3B0", size: "3.7T", type: "HDD", model: "WDC WD40EZAZ-00SF3B0" }] }],
           otherwise: { value: [] } },
@@ -1122,10 +1122,10 @@
   };
   const PS_WHAT = {
     cpuinfo: "ProcCpuinfo.Parse(text, 16): the logical processors are the runtime's, 16 here.",
-    meminfo: "ProcMeminfo.Ram(text): a Result.",
+    meminfo: "ProcMeminfo.ParseRam(text): a Result.",
     osrelease: "OsRelease.DistroName(text): an Option.",
     version: "WslKernel.Version(text, runWslExists): an Option.",
-    lsblk: "Lsblk.Disks(output): the disks, possibly none.",
+    lsblk: "Lsblk.ParseDisks(output): the disks, possibly none.",
     disks: "PhysicalDisks.Parse(output): a Result.",
     memory: "PhysicalMemory.Parse(output): a Result.",
   };

@@ -33,7 +33,7 @@ public sealed class MarkdownTableTests
             "",
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Memory, runs);
+        var lines = MarkdownTable.Render(Tables.Memory, runs);
         Assert.Equal(expected, lines);
     }
 
@@ -54,7 +54,7 @@ public sealed class MarkdownTableTests
             Metrics.Measure(pythonRates),
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Events, runs);
+        var lines = MarkdownTable.Render(Tables.Events, runs);
         Assert.Matches(@"^\| 1 \| go \| [0-9.]+ ±[0-9.]+% 🥇 \|", lines[4]);
         Assert.Matches(@"^\| 2 \| rust \| [0-9.]+ ±[0-9.]+% 🥇 \|", lines[5]);
         Assert.Matches(@"^\| 3 \| python \| [0-9.]+ ±[0-9.]+% 🥈 \|", lines[6]);
@@ -76,7 +76,7 @@ public sealed class MarkdownTableTests
             Metrics.Measure(pythonRates),
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Events, runs);
+        var lines = MarkdownTable.Render(Tables.Events, runs);
         Assert.StartsWith("| 1 | go | 100.00 ±? 🥇 |", lines[4]);
         Assert.Matches(@"^\| 2 \| python \| 60\.00 ±[0-9.]+% 🥇 \|", lines[5]);
     }
@@ -88,7 +88,7 @@ public sealed class MarkdownTableTests
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
 
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goReport)];
-        var lines = MarkdownTable.Lines(Tables.Events, runs);
+        var lines = MarkdownTable.Render(Tables.Events, runs);
         Assert.StartsWith("| 1 | go | 50.00 🥇 | 50.13 | 50.13 | ", lines[4]);
     }
 
@@ -102,7 +102,7 @@ public sealed class MarkdownTableTests
         var rustTimed = Runs.WithResponseTimes(rustReport, average: 0.11, p95: 0.13, p99: 0.30);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goTimed), Metrics.Measure(rustTimed)];
 
-        var lines = MarkdownTable.Lines(Tables.Api, runs);
+        var lines = MarkdownTable.Render(Tables.Api, runs);
         Assert.Contains("| 0.12 ±0.01 🥇 | 0.20 ±0.01 🥇 |", lines[4]);
         Assert.Contains("| 0.13 ±0.01 🥇 | 0.30 ±0.01 🥈 |", lines[5]);
     }
@@ -119,7 +119,7 @@ public sealed class MarkdownTableTests
         var dotnet = Runs.WithMemory(dotnetReport, 44.00);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go), Metrics.Measure(rust), Metrics.Measure(dotnet)];
 
-        var lines = MarkdownTable.Lines(Tables.Memory, runs);
+        var lines = MarkdownTable.Render(Tables.Memory, runs);
         Assert.Equal("| 1 | go | 20.93 ±3.0% 🥇 | 20.93 ±3.0% 🥇 |", lines[4]);
         Assert.Equal("| 2 | rust | 21.00 ±3.0% 🥇 | 21.00 ±3.0% 🥇 |", lines[5]);
         Assert.Equal("| 3 | dotnet | 44.00 ±3.0% 🥈 | 44.00 ±3.0% 🥈 |", lines[6]);
@@ -147,7 +147,7 @@ public sealed class MarkdownTableTests
             "| 4 | 2026-12-17 09:05:07 | bun | 50.00 | 100 | 100 | 30s | 1 |",
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Runs, runs);
+        var lines = MarkdownTable.Render(Tables.Runs, runs);
         Assert.Equal("|---|-----------------|---------|--------------|--------|-----------------|--------------|---------|", lines[3]);
         Assert.Equal(expectedRows, lines.Skip(4).Take(4));
     }
@@ -158,7 +158,7 @@ public sealed class MarkdownTableTests
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goReport)];
 
-        var lines = MarkdownTable.Lines(Tables.Events, runs);
+        var lines = MarkdownTable.Render(Tables.Events, runs);
         Assert.StartsWith("†Ramp %:", lines[^2]);
         Assert.Equal("", lines[^1]);
         Assert.Equal("", lines[^3]);
@@ -187,7 +187,7 @@ public sealed class MarkdownTableTests
             "N/A | N/A | N/A |",
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Api, runs);
+        var lines = MarkdownTable.Render(Tables.Api, runs);
         Assert.EndsWith("| Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |", lines[2]);
         var times = lines.Skip(4).Take(3).Select(ResponseTimeCells);
         Assert.Equal(expectedTimes, times);
@@ -210,7 +210,7 @@ public sealed class MarkdownTableTests
             "| 2 | go | 9.753 🥈 | 5.002 🥈 | N/A | 35.00 | 50.00 | 20.00 | 50.00 | N/A |",
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Cpu, runs);
+        var lines = MarkdownTable.Render(Tables.Cpu, runs);
         Assert.Equal("| # | Process | CPU ms/event* | CPU ms/call* | CPU ms/write* | Avg CPU %** | Peak CPU %** | Events CPU %*** | API CPU %*** | Write CPU %*** |", lines[2]);
         Assert.Equal(expectedRows, lines.Skip(4).Take(2));
     }
@@ -234,7 +234,7 @@ public sealed class MarkdownTableTests
             "| 2 | python | 9.753 🥈 | 5.002 🥈 | N/A | 35.00 | 50.00 | 20.00 | 50.00 | N/A |",
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Cpu, runs);
+        var lines = MarkdownTable.Render(Tables.Cpu, runs);
         Assert.Equal(expectedRows, lines.Skip(4).Take(2));
     }
 
@@ -258,7 +258,7 @@ public sealed class MarkdownTableTests
             "| 3 | java | 0.000 🥇 | N/A | 0.410 ±4.9% 🥇 | 0.00 | 0.00 | 0.00 | N/A | 12.30 |",
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Cpu, runs);
+        var lines = MarkdownTable.Render(Tables.Cpu, runs);
         Assert.Equal(expectedRows, lines.Skip(4).Take(3));
     }
 
@@ -276,7 +276,7 @@ public sealed class MarkdownTableTests
             "| 2 | go | 35.00 | 40.00 | 8050.00 |",
         ];
 
-        var lines = MarkdownTable.Lines(Tables.SystemWide, runs);
+        var lines = MarkdownTable.Render(Tables.SystemWide, runs);
         Assert.Equal("### System-Wide Metrics* (in run order - not ranked)", lines[0]);
         Assert.Equal(expectedRows, lines.Skip(4).Take(2));
     }
@@ -289,7 +289,7 @@ public sealed class MarkdownTableTests
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 0);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goReport), Metrics.Measure(rustReport)];
 
-        var lines = MarkdownTable.Lines(Tables.Events, runs);
+        var lines = MarkdownTable.Render(Tables.Events, runs);
         var rows = lines.Skip(4).Take(2).ToList();
         var variation = rows.Select(LastTwoCells);
         Assert.All(variation, cells => Assert.DoesNotContain("🥇", cells));
@@ -318,7 +318,7 @@ public sealed class MarkdownTableTests
         var warmedUp = Runs.WithWarmup(goReport);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(warmedUp)];
 
-        var lines = MarkdownTable.Lines(Tables.Warmup, runs);
+        var lines = MarkdownTable.Render(Tables.Warmup, runs);
         Assert.Equal("| # | Process | Lost (s)* | Events Lost (s) | Read Lost (s) | Write Lost (s) | Ran (s)** | Events*** | Read Calls*** | Write Calls*** |", lines[2]);
         Assert.Equal("| 1 | go | 2.00 ±0.50 🥇 | 1.25 | 0.50 | 0.25 | 78.75 | 6000 | 60000 | 12000 |", lines[4]);
     }
@@ -334,7 +334,7 @@ public sealed class MarkdownTableTests
         var rust = Runs.WithWarmup(rustReport, eventsLost: 0.1, apiSteady: false);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rust), Metrics.Measure(go)];
 
-        var lines = MarkdownTable.Lines(Tables.Warmup, runs);
+        var lines = MarkdownTable.Render(Tables.Warmup, runs);
         Assert.StartsWith("| 1 | rust | 0.85 ±0.50! | 0.10 | 0.50 | 0.25 | 78.75 | 6000 | 60000! | 12000 |", lines[4], StringComparison.Ordinal);
         Assert.StartsWith("| 2 | go | 2.00 ±0.50 🥇 |", lines[5], StringComparison.Ordinal);
     }
@@ -350,7 +350,7 @@ public sealed class MarkdownTableTests
         var rust = Runs.WithWarmup(rustReport, eventsLost: -3);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rust), Metrics.Measure(go)];
 
-        var lines = MarkdownTable.Lines(Tables.Warmup, runs);
+        var lines = MarkdownTable.Render(Tables.Warmup, runs);
         Assert.StartsWith("| 1 | rust | -2.25 ±0.50! |", lines[4], StringComparison.Ordinal);
         Assert.StartsWith("| 2 | go | 0.55 ±0.50 🥇 |", lines[5], StringComparison.Ordinal);
     }
@@ -366,7 +366,7 @@ public sealed class MarkdownTableTests
         var java = Runs.WithWarmup(javaReport, eventsLost: 12);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(java), Metrics.Measure(rust), Metrics.Measure(go)];
 
-        var lines = MarkdownTable.Lines(Tables.Warmup, runs);
+        var lines = MarkdownTable.Render(Tables.Warmup, runs);
         Assert.StartsWith("| 1 | go | 0.85 ±0.50 🥇 |", lines[4], StringComparison.Ordinal);
         Assert.StartsWith("| 2 | rust | 1.15 ±0.50 🥇 |", lines[5], StringComparison.Ordinal);
         Assert.StartsWith("| 3 | java | 12.75 ±0.50 🥈 |", lines[6], StringComparison.Ordinal);
@@ -384,7 +384,7 @@ public sealed class MarkdownTableTests
         var old = oldWarmedUp with { Results = oldResults };
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(old), Metrics.Measure(go)];
 
-        var lines = MarkdownTable.Lines(Tables.Warmup, runs);
+        var lines = MarkdownTable.Render(Tables.Warmup, runs);
         Assert.StartsWith("| 1 | go | 2.00 ±0.50 🥇 |", lines[4], StringComparison.Ordinal);
         Assert.StartsWith("| 2 | old | N/A | N/A | 0.50 | 0.25 | 78.75 |", lines[5], StringComparison.Ordinal);
     }
@@ -396,7 +396,7 @@ public sealed class MarkdownTableTests
         var ramping = Runs.WithEventsRamp(goReport, 25);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(ramping)];
 
-        var lines = MarkdownTable.Lines(Tables.Events, runs);
+        var lines = MarkdownTable.Render(Tables.Events, runs);
         Assert.EndsWith("| 25.0 |", lines[4]);
     }
 
@@ -419,7 +419,7 @@ public sealed class MarkdownTableTests
             "0.10 | 0.20 ±0.01 | 0.30 ±0.01 |",
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Api, runs);
+        var lines = MarkdownTable.Render(Tables.Api, runs);
         Assert.StartsWith("| 1 | go | ", lines[4]);
         Assert.StartsWith("| 2 | rust (aborted) | ", lines[5]);
         Assert.DoesNotContain("🥇", lines[5]);
@@ -435,7 +435,7 @@ public sealed class MarkdownTableTests
 
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go)];
 
-        var lines = MarkdownTable.Lines(Tables.Api, runs);
+        var lines = MarkdownTable.Render(Tables.Api, runs);
         Assert.StartsWith("| # | Process | Successful Requests | Errors | Error % | Avg (calls/s) |", lines[2]);
         Assert.StartsWith("| 1 | go | 2997 | 3 | 0.10 🥇 | ", lines[4]);
     }
@@ -455,11 +455,11 @@ public sealed class MarkdownTableTests
             Metrics.Measure(goTimed),
         ];
 
-        var api = MarkdownTable.Lines(Tables.Api, runs);
+        var api = MarkdownTable.Render(Tables.Api, runs);
         Assert.StartsWith("| 1 | go | 2999 | 1 | 0.03 🥇 | ", api[4]);
         Assert.StartsWith("| 2 | rust (errors) | 1650 | 1350 | 45.00 | ", api[5]);
         Assert.DoesNotContain("🥇", api[5]);
-        var cpu = MarkdownTable.Lines(Tables.Cpu, runs);
+        var cpu = MarkdownTable.Render(Tables.Cpu, runs);
         Assert.StartsWith("| 1 | go | 4.877 🥇 | ", cpu[4]);
         Assert.DoesNotContain("🥇", cpu[5]);
     }
@@ -472,7 +472,7 @@ public sealed class MarkdownTableTests
 
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go)];
 
-        var lines = MarkdownTable.Lines(Tables.Api, runs);
+        var lines = MarkdownTable.Render(Tables.Api, runs);
         Assert.StartsWith("| 1 | go | 999 | 1 | 0.10 🥇 | ", lines[4]);
     }
 
@@ -493,7 +493,7 @@ public sealed class MarkdownTableTests
             "| 2 | rust (aborted) | 2.438 | N/A |",
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Cpu, runs);
+        var lines = MarkdownTable.Render(Tables.Cpu, runs);
         var rows = lines.Skip(4).Take(2).Select(row => string.Join(" | ", row.Split(" | ").Take(4)) + " |");
         Assert.Equal(expectedRows, rows);
     }
@@ -512,7 +512,7 @@ public sealed class MarkdownTableTests
             Metrics.Measure(go),
         ];
 
-        var lines = MarkdownTable.Lines(Tables.WriteApi, runs);
+        var lines = MarkdownTable.Render(Tables.WriteApi, runs);
         Assert.StartsWith("| 1 | go | 600 | 0 | 0.00 🥇 | 300.00 🥇 | ", lines[4]);
         Assert.StartsWith("| 2 | rust (aborted) | 900 | ", lines[5]);
     }
@@ -525,7 +525,7 @@ public sealed class MarkdownTableTests
         var second = Runs.Of("rust", runtime: 20, cpu: 10) with { TestDate = first.TestDate.AddMinutes(1) };
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(second), Metrics.Measure(first)];
 
-        var lines = MarkdownTable.Lines(Tables.SystemWide, runs);
+        var lines = MarkdownTable.Render(Tables.SystemWide, runs);
         Assert.StartsWith("| 1 | go (aborted) | ", lines[4]);
         Assert.StartsWith("| 2 | rust | ", lines[5]);
     }
@@ -550,7 +550,7 @@ public sealed class MarkdownTableTests
             "| 3 | unmeasured | N/A | N/A |",
         ];
 
-        var lines = MarkdownTable.Lines(Tables.Cpu, runs);
+        var lines = MarkdownTable.Render(Tables.Cpu, runs);
         var rows = lines.Skip(4).Take(3).Select(row => string.Join(" | ", row.Split(" | ").Take(4)) + " |");
         Assert.Equal(expectedRows, rows);
     }

@@ -11,7 +11,7 @@ namespace PerformanceTester.Cli.Comparing;
 internal static class CompareOutput
 {
     /// <summary>The folder was rejected (empty, or not found): why, and exit 1. Nothing ran.</summary>
-    public static CommandEnding Rejected(string reason)
+    public static CommandEnding DescribeRejected(string reason)
     {
         var error = ConsoleLines.Error(reason);
         IReadOnlyList<ConsoleLine> lines = [error];
@@ -22,13 +22,13 @@ internal static class CompareOutput
     /// After the comparison: how many reports it read and where it wrote (exit 0), why it couldn't (exit 1), that
     /// there was nothing to compare (exit 1), or that the user cancelled it (exit 130).
     /// </summary>
-    public static CommandEnding Ending(CompareOutcome outcome, ResultsSourceFolder folder) =>
+    public static CommandEnding DescribeEnding(CompareOutcome outcome, ResultsSourceFolder folder) =>
         outcome.Match(
             saved => Saved(saved),
             unwritable => Unwritable(unwritable),
-            nothingToCompare => NothingToCompare(folder),
-            unreadable => Error($"Error reading the reports: {unreadable.Reason}"),
-            cancelled => Cancelled());
+            nothingToCompare => DescribeNothingToCompare(folder),
+            unreadable => DescribeError($"Error reading the reports: {unreadable.Reason}"),
+            cancelled => DescribeCancelled());
 
     private static CommandEnding Saved(CompareOutcome.Saved saved)
     {
@@ -46,7 +46,7 @@ internal static class CompareOutput
         return new CommandEnding(lines, ExitCode.Error);
     }
 
-    private static CommandEnding NothingToCompare(ResultsSourceFolder folder)
+    private static CommandEnding DescribeNothingToCompare(ResultsSourceFolder folder)
     {
         var warning = ConsoleLines.Warning($"No test report files found in: {folder.Value}");
         var hint = ConsoleLines.Plain("Run 'performance-tester test' first to generate reports.");
@@ -54,14 +54,14 @@ internal static class CompareOutput
         return new CommandEnding(lines, ExitCode.Error);
     }
 
-    private static CommandEnding Error(string message)
+    private static CommandEnding DescribeError(string message)
     {
         var error = ConsoleLines.Error(message);
         IReadOnlyList<ConsoleLine> lines = [error];
         return new CommandEnding(lines, ExitCode.Error);
     }
 
-    private static CommandEnding Cancelled()
+    private static CommandEnding DescribeCancelled()
     {
         var cancelled = ConsoleLines.Warning("Operation cancelled by user");
         IReadOnlyList<ConsoleLine> lines = [cancelled];
