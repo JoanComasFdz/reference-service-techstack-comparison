@@ -239,7 +239,7 @@
 <ol>
   <li><strong>Started.</strong> <code>StartAsync</code> reports <code>MonitoringRequested</code> for each container, starts the recording's loops, and waits until every container has its first sample. Each call starts a new recording.</li>
   <li><strong>Monitoring.</strong> Each <code>ContainerMonitor</code> runs its loop (sections 3 and 4) until the recording stops or it gives up. A container that fails does not stop the other one.</li>
-  <li><strong>Stopped.</strong> <code>StopAsync()</code> cancels the loops and returns every container's samples, each oldest first; <code>DockerMetrics.ContainerName</code> tells them apart.</li>
+  <li><strong>Stopped.</strong> <code>StopAsync()</code> cancels the loops and returns every container's samples, each oldest first; <code>DockerMetrics.ContainerName</code> (a <code>ContainerName</code>, which <code>RabbitMqContainerName</code> and <code>PostgresContainerName</code> convert to with <code>ToContainerName()</code>) tells them apart.</li>
 </ol>
 <div class="note">
   <strong>The caller never waits forever.</strong> The first-sample signal is released by the first sample. If a
@@ -474,7 +474,7 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
   <tr><td><code>Monitoring/MonitorAction.cs</code></td><td><span class="pill data">data</span></td><td>Union of the effects the shell carries out: RecordSample, Report, SignalFirstSample, and four log actions.</td></tr>
   <tr><td><code>Stats/DockerStatsClient.cs</code></td><td><span class="pill shell">shell</span></td><td>The Docker client: resolve a name, read a snapshot, stream metrics.</td></tr>
   <tr><td><code>Stats/DockerStats.cs</code></td><td><span class="pill pure">pure</span></td><td>A Docker push to <code>DockerMetrics</code>, and the CPU formula.</td></tr>
-  <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>ContainerId</code>, <code>RabbitMqContainerName</code>, <code>PostgresContainerName</code>, <code>AttemptCount</code>. The sample count, CPU percentage and memory come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
+  <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td><code>ContainerId</code>, <code>ContainerName</code> (any monitored container), <code>RabbitMqContainerName</code>, <code>PostgresContainerName</code>, <code>AttemptCount</code>. The sample count, CPU percentage and memory come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
   <tr><td><code>DockerMonitorProgress.cs</code></td><td><span class="pill data">data</span></td><td>Union of the progress events in section 7.</td></tr>
   <tr><td><code>DockerMetrics.cs</code></td><td><span class="pill data">data</span></td><td>Record: one sample, as consumers receive it.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddDockerMonitoring(rabbitMq, postgres)</code>: registers the client and the monitor as singletons.</td></tr>

@@ -44,7 +44,7 @@ internal sealed class DockerStatsClient : IDisposable
     /// <c>perftest-pg-exporter</c>, newest first), so the list is narrowed to the container whose name is exactly
     /// <paramref name="containerName"/>.
     /// </remarks>
-    public async Task<Result<ContainerId, string>> GetContainerIdAsync(NonEmptyString containerName, CancellationToken ct)
+    public async Task<Result<ContainerId, string>> GetContainerIdAsync(ContainerName containerName, CancellationToken ct)
     {
         var nameFilter = new Dictionary<string, bool> { [containerName.Value] = true };
         var parameters = new ContainersListParameters
@@ -97,7 +97,7 @@ internal sealed class DockerStatsClient : IDisposable
     /// </summary>
     public async IAsyncEnumerable<DockerMetrics> StreamMetricsAsync(
         ContainerId containerId,
-        NonEmptyString containerName,
+        ContainerName containerName,
         [EnumeratorCancellation] CancellationToken ct)
     {
         await foreach (var stats in StreamStatsAsync(containerId, ct))
@@ -116,7 +116,7 @@ internal sealed class DockerStatsClient : IDisposable
     public void Dispose() => _client.Dispose();
 
     /// <summary>Whether <paramref name="container"/> is named <paramref name="containerName"/>: Docker lists each name with a leading <c>/</c>.</summary>
-    private static bool HasName(ContainerListResponse container, NonEmptyString containerName)
+    private static bool HasName(ContainerListResponse container, ContainerName containerName)
     {
         var listed = $"/{containerName.Value}";
         var names = container.Names ?? [];

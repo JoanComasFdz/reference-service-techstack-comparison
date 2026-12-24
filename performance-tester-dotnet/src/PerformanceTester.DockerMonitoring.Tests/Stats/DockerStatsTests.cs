@@ -9,7 +9,7 @@ namespace PerformanceTester.DockerMonitoring.Tests.Stats;
 public sealed class DockerStatsTests
 {
     private static readonly ContainerId Id = ContainerId.Parse("abc123").OrThrow();
-    private static readonly NonEmptyString RabbitMq = RabbitMqContainerName.Parse("performance-tester-rabbitmq").OrThrow();
+    private static readonly ContainerName RabbitMq = ContainerName.Parse("performance-tester-rabbitmq").OrThrow();
     private static readonly DateTime ReadAt = new(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc);
 
     private static CPUStats Cpu(ulong totalUsage, ulong systemUsage, uint onlineCpus, IList<ulong>? perCpuUsage = null)

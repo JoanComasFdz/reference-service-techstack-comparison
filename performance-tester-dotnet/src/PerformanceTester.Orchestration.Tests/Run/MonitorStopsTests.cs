@@ -11,7 +11,7 @@ namespace PerformanceTester.Orchestration.Tests.Run;
 public sealed class MonitorStopsTests
 {
     private static readonly ProcessId Pid = ProcessId.Parse(42).OrThrow();
-    private static readonly RabbitMqContainerName RabbitMq = RabbitMqContainerName.Parse("performancetest-rabbitmq").OrThrow();
+    private static readonly ContainerName RabbitMq = ContainerName.Parse("performancetest-rabbitmq").OrThrow();
 
     [Fact]
     public void Reasons_WhenEveryMonitorWasStoppedAtTheEnd_ShouldBeNone()

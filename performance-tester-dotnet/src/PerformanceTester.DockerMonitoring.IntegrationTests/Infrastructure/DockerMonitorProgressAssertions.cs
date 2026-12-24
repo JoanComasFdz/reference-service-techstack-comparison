@@ -1,4 +1,5 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Progress;
 using Xunit;
@@ -15,7 +16,7 @@ public static class DockerMonitorProgressAssertions
     /// </summary>
     public static AssertingThat<ProgressRecorder<DockerMonitorProgress>> HasReported<TProgress>(
         this AssertingThat<ProgressRecorder<DockerMonitorProgress>> assertingThat,
-        NonEmptyString containerName)
+        ContainerName containerName)
         where TProgress : DockerMonitorProgress
     {
         var received = assertingThat.InstanceToAssert.Received;

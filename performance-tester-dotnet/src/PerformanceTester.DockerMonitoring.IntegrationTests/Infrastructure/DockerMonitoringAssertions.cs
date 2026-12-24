@@ -1,4 +1,5 @@
 using JoanComasFdz.AssertingThat;
+using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Recordings;
 using PerformanceTester.Infrastructure.ValueObjects;
@@ -13,7 +14,7 @@ public static class DockerMonitoringAssertions
 {
     public static AssertingThat<DockerMonitoringSystem> HasCollectedMetricsFor(
         this AssertingThat<DockerMonitoringSystem> assertingThat,
-        NonEmptyString containerName)
+        ContainerName containerName)
     {
         var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
         Assert.NotEmpty(metrics);
@@ -36,7 +37,7 @@ public static class DockerMonitoringAssertions
     /// </summary>
     public static AssertingThat<DockerMonitoringSystem> HasFailedToStartFor(
         this AssertingThat<DockerMonitoringSystem> assertingThat,
-        NonEmptyString containerName)
+        ContainerName containerName)
     {
         var failure = Assert.IsType<Result<Recording<IReadOnlyList<DockerMetrics>>, string>.Failure>(assertingThat.InstanceToAssert.Started);
         Assert.Contains(containerName.Value, failure.Error, StringComparison.Ordinal);
@@ -46,7 +47,7 @@ public static class DockerMonitoringAssertions
 
     public static AssertingThat<DockerMonitoringSystem> HasNotCollectedMetricsFor(
         this AssertingThat<DockerMonitoringSystem> assertingThat,
-        NonEmptyString containerName)
+        ContainerName containerName)
     {
         var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
         Assert.Empty(metrics);
@@ -56,7 +57,7 @@ public static class DockerMonitoringAssertions
 
     public static AssertingThat<DockerMonitoringSystem> HasMinimumSampleCountFor(
         this AssertingThat<DockerMonitoringSystem> assertingThat,
-        NonEmptyString containerName,
+        ContainerName containerName,
         int expectedMinimum)
     {
         var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
@@ -70,7 +71,7 @@ public static class DockerMonitoringAssertions
     /// </summary>
     public static AssertingThat<DockerMonitoringSystem> HasValidCpuPercentagesFor(
         this AssertingThat<DockerMonitoringSystem> assertingThat,
-        NonEmptyString containerName)
+        ContainerName containerName)
     {
         var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
         foreach (var metric in metrics)
@@ -83,7 +84,7 @@ public static class DockerMonitoringAssertions
 
     public static AssertingThat<DockerMonitoringSystem> HasValidMemoryMeasurementsFor(
         this AssertingThat<DockerMonitoringSystem> assertingThat,
-        NonEmptyString containerName)
+        ContainerName containerName)
     {
         var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
         foreach (var metric in metrics)
@@ -97,7 +98,7 @@ public static class DockerMonitoringAssertions
 
     public static AssertingThat<DockerMonitoringSystem> HasMetricsInChronologicalOrderFor(
         this AssertingThat<DockerMonitoringSystem> assertingThat,
-        NonEmptyString containerName)
+        ContainerName containerName)
     {
         var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
         var timestamps = metrics.Select(m => m.Timestamp).ToList();
@@ -113,7 +114,7 @@ public static class DockerMonitoringAssertions
     /// </summary>
     public static AssertingThat<DockerMonitoringSystem> HasMetricsTimestampedInUtcBetween(
         this AssertingThat<DockerMonitoringSystem> assertingThat,
-        NonEmptyString containerName,
+        ContainerName containerName,
         DateTime from,
         DateTime to)
     {

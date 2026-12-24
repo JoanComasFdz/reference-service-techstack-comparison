@@ -29,8 +29,10 @@ public static class ServiceCollectionExtensions
         {
             var client = sp.GetRequiredService<DockerStatsClient>();
             var logger = sp.GetRequiredService<ILogger<DockerMonitor>>();
-            var rabbitMq = new ContainerMonitor(rabbitMqContainerName, client, logger);
-            var postgres = new ContainerMonitor(postgresContainerName, client, logger);
+            var rabbitMqName = rabbitMqContainerName.ToContainerName();
+            var postgresName = postgresContainerName.ToContainerName();
+            var rabbitMq = new ContainerMonitor(rabbitMqName, client, logger);
+            var postgres = new ContainerMonitor(postgresName, client, logger);
             IReadOnlyList<ContainerMonitor> containers = [rabbitMq, postgres];
             return new DockerMonitor(containers, logger);
         });

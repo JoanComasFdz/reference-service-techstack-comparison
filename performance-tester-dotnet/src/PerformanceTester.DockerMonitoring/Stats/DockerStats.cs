@@ -22,7 +22,7 @@ internal static class DockerStats
     public static Option<DockerMetrics> ToMetrics(
         ContainerStatsResponse stats,
         ContainerId containerId,
-        NonEmptyString containerName,
+        ContainerName containerName,
         DateTime receivedAt)
     {
         if (stats.ID is null
