@@ -21,7 +21,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
     /// <c>UPDATE_GOLDEN_FILES=1</c> and review the diff of <c>GoldenFiles/one-run/</c>.
     /// </summary>
     [Fact]
-    public async Task GenerateReportAsync_ShouldWriteTheGoldenFiles()
+    public async Task WritingTheGoldenReport_WritesTheGoldenFiles()
     {
         var outputDirectory = System.FileSystem.CreateTempDirectory("golden-one-run");
         var report = GoldenReports.BuildOneRun();
@@ -37,7 +37,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateReportAsync_ShouldCreateTheReportFile()
+    public async Task WritingAReport_CreatesTheReportFile()
     {
         // Arrange
         var outputDirectory = System.FileSystem.CreateTempDirectory("report-test");
@@ -64,7 +64,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateReportAsync_ShouldUseCorrectDecimalPrecision()
+    public async Task WritingAReport_RoundsToTheRightDecimals()
     {
         // Arrange
         var outputDirectory = System.FileSystem.CreateTempDirectory("report-test");
@@ -135,7 +135,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
     [InlineData("python ReferenceService", "python-referenceservice")]
     [InlineData("go-reference-service.dll", "go-reference-service")]
     [InlineData("rust__service--test.jar", "rust-service-test")]
-    public async Task GenerateReportAsync_ShouldSanitizeProcessName(string inputName, string expectedSanitized)
+    public async Task WritingAReport_CleansTheProcessName(string inputName, string expectedSanitized)
     {
         // Arrange
         var outputDirectory = System.FileSystem.CreateTempDirectory("report-test");
@@ -161,7 +161,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateReportAsync_ShouldUseSnakeCasePropertyNames()
+    public async Task WritingAReport_UsesSnakeCasePropertyNames()
     {
         // Arrange
         var outputDirectory = System.FileSystem.CreateTempDirectory("report-test");
@@ -186,7 +186,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateReportAsync_ShouldFormatTimestampsCorrectly()
+    public async Task WritingAReport_WritesTimestampsInIsoFormat()
     {
         // Arrange
         var outputDirectory = System.FileSystem.CreateTempDirectory("report-test");
@@ -214,7 +214,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateReportAsync_ShouldDifferentiateBetweenProcessAndContainerMetrics()
+    public async Task WritingAReport_KeepsProcessAndContainerMetricsApart()
     {
         // Arrange
         var outputDirectory = System.FileSystem.CreateTempDirectory("report-test");
@@ -240,7 +240,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateReportAsync_ShouldUseTwoSpaceIndentation()
+    public async Task WritingAReport_IndentsWithTwoSpaces()
     {
         // Arrange
         var outputDirectory = System.FileSystem.CreateTempDirectory("report-test");
@@ -270,7 +270,7 @@ public sealed class ReportGeneratorTests : IntegrationTest
     /// Checks that the process metrics are written and read back as memory_rss_mb, not memory_mb.
     /// </summary>
     [Fact]
-    public async Task ReportGenerator_And_ChartGenerator_ShouldWorkTogether_RoundTripTest()
+    public async Task AReportReadBackFromItsFile_DrawsAValidChart()
     {
         // Arrange
         var outputDirectory = System.FileSystem.CreateTempDirectory("roundtrip-test");

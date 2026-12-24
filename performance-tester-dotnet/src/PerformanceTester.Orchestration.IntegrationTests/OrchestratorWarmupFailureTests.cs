@@ -26,7 +26,7 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
     /// Service ACKs incoming events but never publishes warmup response events.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WhenWarmupConsumerTimesOut_ShouldAbortWithClearMessage()
+    public async Task ARunWhoseWarmupConsumerTimesOut_AbortsWithAClearMessage()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -69,7 +69,7 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
     /// Service publishes warmup events, then stops publishing.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WhenServiceOnlyPublishesWarmupEvents_ShouldTimeoutOnTestPhase()
+    public async Task ARunAgainstAServiceThatOnlyAnswersWarmupEvents_TimesOutInTheEventTest()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -116,7 +116,7 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
     /// Per production behavior, warmup API failures are non-fatal.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WhenWarmupApiCallsFail_ShouldContinueToTestPhase()
+    public async Task ARunWhoseWarmupApiCallsFail_GoesOnToTheEventTest()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;
@@ -174,7 +174,7 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
     /// instead of stalling it for 100 s a call.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WhenTheServiceDoesNotAnswerWarmupApiCalls_ShouldFailInWarmup()
+    public async Task ARunAgainstAServiceThatDoesNotAnswerWarmupApiCalls_FailsInWarmup()
     {
         var testPort = System.ReferenceService.Port;
         System.ReferenceService.HangsOnReads();
@@ -209,7 +209,7 @@ public sealed class OrchestratorWarmupFailureTests(ITestOutputHelper output)
     /// Uses an invalid/non-existent database name to trigger the failure.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WhenWarmupDatabaseClearFails_ShouldAbort()
+    public async Task ARunWhoseWarmupCantClearTheDatabase_Aborts()
     {
         // Arrange
         var testPort = System.ReferenceService.Port;

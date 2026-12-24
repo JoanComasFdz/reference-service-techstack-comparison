@@ -12,7 +12,7 @@ public sealed class OrchestratorWarmupTests(ITestOutputHelper output)
     : IntegrationTest(output)
 {
     [Fact]
-    public async Task RunTestAsync_WhenTheServiceStartsSlowly_ShouldWarmUpUntilFullSpeedAndCountTheTimeLost()
+    public async Task ARunAgainstAServiceThatStartsSlowly_WarmsUpUntilFullSpeedAndCountsTheTimeLost()
     {
         // 2 ms before the first answer, less before each next one, none from the 4,000th event: about 4 s lost, and the
         // first rate check (after 6,000 events) still sees the first window slower than the second.

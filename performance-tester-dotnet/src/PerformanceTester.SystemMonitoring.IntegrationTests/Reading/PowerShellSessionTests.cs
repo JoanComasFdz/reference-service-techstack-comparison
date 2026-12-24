@@ -33,7 +33,7 @@ public sealed class PowerShellSessionTests(ITestOutputHelper output) : Integrati
     }
 
     [Fact]
-    public async Task AskAsync_ShouldAnswerEachQuestionFromTheSameProcess()
+    public async Task AskingSeveralQuestions_AnswersEachFromTheSameProcess()
     {
         if (!IsPwshInstalled())
         {
@@ -48,7 +48,7 @@ public sealed class PowerShellSessionTests(ITestOutputHelper output) : Integrati
     }
 
     [Fact]
-    public async Task AskAsync_WithTheWindowsScriptOffWindows_ShouldAnswerWithTheError()
+    public async Task AskingTheWindowsScriptOffWindows_AnswersWithTheError()
     {
         // Get-CimInstance doesn't exist off Windows: the script reports the failure and keeps answering.
         if (!IsPwshInstalled() || OperatingSystem.IsWindows())
@@ -63,7 +63,7 @@ public sealed class PowerShellSessionTests(ITestOutputHelper output) : Integrati
     }
 
     [Fact]
-    public async Task AskAsync_WhenPowerShellExits_ShouldFailWithWhatItSaid()
+    public async Task AskingWhenPowerShellExits_FailsWithWhatItSaid()
     {
         if (!IsPwshInstalled())
         {
@@ -75,7 +75,7 @@ public sealed class PowerShellSessionTests(ITestOutputHelper output) : Integrati
     }
 
     [Fact]
-    public async Task AskAsync_WhenPowerShellDoesNotAnswerInTime_ShouldStopItAndFail()
+    public async Task AskingWhenPowerShellDoesNotAnswerInTime_StopsItAndFails()
     {
         if (!IsPwshInstalled())
         {
@@ -87,7 +87,7 @@ public sealed class PowerShellSessionTests(ITestOutputHelper output) : Integrati
     }
 
     [Fact]
-    public async Task AskAsync_WhenPowerShellIsNotInstalled_ShouldFail()
+    public async Task AskingWhenPowerShellIsNotInstalled_Fails()
     {
         await using var session = System.CreatePowerShellSession(CountingScript);
         await Asserting.That(session).FailsToAnswer("no-such-powershell-7d", FiveSeconds, "couldn't be started");

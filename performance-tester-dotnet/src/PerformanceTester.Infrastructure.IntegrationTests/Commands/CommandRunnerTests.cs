@@ -18,7 +18,7 @@ public sealed class CommandRunnerTests
     private readonly CommandRunner _runner = new();
 
     [Fact]
-    public async Task RunAsync_ShouldReturnWhatTheCommandPrinted()
+    public async Task RunningACommand_ReturnsWhatItPrinted()
     {
         if (!OperatingSystem.IsLinux())
         {
@@ -29,14 +29,14 @@ public sealed class CommandRunnerTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheCommandIsNotInstalled_ShouldFail()
+    public async Task RunningACommandThatIsNotInstalled_Fails()
     {
         await Asserting.That(_runner)
             .FailsWhenRun("no-such-command-7d", string.Empty, FiveSeconds, "couldn't be started");
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheCommandFails_ShouldFailWithWhatItSaid()
+    public async Task RunningACommandThatFails_FailsWithWhatItSaid()
     {
         if (!OperatingSystem.IsLinux())
         {
@@ -48,7 +48,7 @@ public sealed class CommandRunnerTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenTheCommandTakesTooLong_ShouldStopItAndFail()
+    public async Task RunningACommandThatTakesTooLong_StopsItAndFails()
     {
         if (!OperatingSystem.IsLinux())
         {

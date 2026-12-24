@@ -19,7 +19,7 @@ public sealed class OrchestratorKnownValuesTests(ITestOutputHelper output)
     private const int Workers = 2;
 
     [Fact]
-    public async Task RunTestAsync_ShouldReportWhatTheServiceCounted()
+    public async Task ARun_ReportsWhatTheServiceCounted()
     {
         // Arrange - 2 ms per event: the event test lasts a few seconds, so its rate can be compared.
         var service = System.ReferenceService;

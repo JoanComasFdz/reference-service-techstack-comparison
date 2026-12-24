@@ -32,7 +32,7 @@ public sealed class OrchestratorKnownCpuTests(ITestOutputHelper output)
     // A known load only while nothing else competes for the cores: CI runs these alone (Category=KnownLoad).
     [Fact]
     [Trait("Category", "KnownLoad")]
-    public async Task RunTestAsync_WhenTheServiceBurnsAKnownCpuTimePerEvent_ShouldReportAboutThatPerEvent()
+    public async Task ARunAgainstAServiceThatBurnsAKnownCpuTimePerEvent_ReportsAboutThatPerEvent()
     {
         // Arrange - 5 ms of CPU per event: 1 s for the event test, 100 steps of the 10 ms CPU clock.
         var service = System.ReferenceService;

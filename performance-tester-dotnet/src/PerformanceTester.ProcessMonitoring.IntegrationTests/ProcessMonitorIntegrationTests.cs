@@ -17,7 +17,7 @@ namespace PerformanceTester.ProcessMonitoring.IntegrationTests;
 public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : IntegrationTest(output)
 {
     [Fact]
-    public async Task StopAsync_WhenRecordingCurrentProcess_ShouldReturnMetrics()
+    public async Task RecordingThisProcess_ReturnsMetrics()
     {
         // Arrange - Monitor current test process
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
@@ -35,7 +35,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     }
 
     [Fact]
-    public async Task StopAsync_WithFastSampling_ShouldReturnMultipleSamples()
+    public async Task RecordingWithFastSampling_ReturnsSeveralSamples()
     {
         // Arrange - Fast sampling to collect many samples quickly
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
@@ -54,7 +54,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     }
 
     [Fact]
-    public async Task StopAsync_WhenRecording_ShouldReturnValidMetrics()
+    public async Task Recording_ReturnsValidMetrics()
     {
         // Arrange
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
@@ -78,7 +78,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     }
 
     [Fact]
-    public async Task StopAsync_WhenRecording_ShouldReturnChronologicalTimestamps()
+    public async Task Recording_ReturnsTimestampsInOrder()
     {
         // Arrange
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
@@ -96,7 +96,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     }
 
     [Fact]
-    public async Task StopAsync_WhenCalledTwice_ShouldReturnTheSameSamples()
+    public async Task StoppingTwice_ReturnsTheSameSamples()
     {
         // Arrange
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
@@ -115,7 +115,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     }
 
     [Fact]
-    public async Task StartAsync_WhenCalledAgainAfterAStop_ShouldStartANewRecording()
+    public async Task StartingAgainAfterAStop_StartsANewRecording()
     {
         // Arrange - a first recording, stopped
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
@@ -134,21 +134,21 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     }
 
     [Fact]
-    public void AddProcessMonitoring_WithInvalidProcessId_ShouldReject()
+    public void RegisteringAnInvalidProcessId_IsRejected()
     {
         // Act & Assert
         Asserting.That(System).RejectsInvalidProcessId(invalidProcessId: 0);
     }
 
     [Fact]
-    public void AddProcessMonitoring_WithNegativeProcessId_ShouldReject()
+    public void RegisteringANegativeProcessId_IsRejected()
     {
         // Act & Assert
         Asserting.That(System).RejectsInvalidProcessId(invalidProcessId: -1);
     }
 
     [Fact]
-    public async Task StartAsync_WhenTheProcessDoesNotExist_ShouldFail()
+    public async Task StartingForAProcessThatDoesNotExist_Fails()
     {
         // Arrange - No process has this ID: Linux caps PIDs far below int.MaxValue, Windows uses multiples of 4.
         var missingProcessId = ProcessId.Parse(int.MaxValue).OrThrow();
@@ -165,7 +165,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     }
 
     [Fact]
-    public async Task StartAsync_WhenCancelled_ShouldThrowAndStopTheRecording()
+    public async Task ACancelledStart_ThrowsAndStopsTheRecording()
     {
         // Arrange
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
@@ -184,7 +184,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     }
 
     [Fact]
-    public void ReadCpuTime_AroundWork_ShouldGrowByAtLeastTheCpuTheWorkUsed()
+    public void ReadingTheCpuTimeAroundWork_GrowsByAtLeastTheCpuTheWorkUsed()
     {
         // Arrange
         var currentProcessId = ProcessId.Parse(Environment.ProcessId).OrThrow();
@@ -215,7 +215,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     }
 
     [Fact]
-    public void ReadCpuTime_WhenTheProcessDoesNotExist_ShouldFailNamingIt()
+    public void ReadingTheCpuTimeOfAProcessThatDoesNotExist_FailsNamingIt()
     {
         // Arrange - No process has this ID: Linux caps PIDs far below int.MaxValue, Windows uses multiples of 4.
         var missingProcessId = ProcessId.Parse(int.MaxValue).OrThrow();
@@ -231,7 +231,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     // A known load only while nothing else competes for the cores: CI runs these alone (Category=KnownLoad).
     [Fact]
     [Trait("Category", "KnownLoad")]
-    public async Task StopAsync_WhenTheProcessKeepsOneCoreBusy_ShouldSampleAbout100Percent()
+    public async Task RecordingAProcessThatKeepsOneCoreBusy_SamplesAbout100Percent()
     {
         // Arrange - a known load: one core, all the time. 100 % is one full core, whatever the machine has.
         using var busy = OneBusyCore.Start();
@@ -251,7 +251,7 @@ public sealed class ProcessMonitorIntegrationTests(ITestOutputHelper output) : I
     // A known load only while nothing else competes for the cores: CI runs these alone (Category=KnownLoad).
     [Fact]
     [Trait("Category", "KnownLoad")]
-    public async Task ReadCpuTime_WhenTheProcessKeepsOneCoreBusy_ShouldGrowAsFastAsTheClock()
+    public async Task ReadingTheCpuTimeOfAProcessThatKeepsOneCoreBusy_GrowsAsFastAsTheClock()
     {
         // Arrange - a known load: one core, all the time
         using var busy = OneBusyCore.Start();

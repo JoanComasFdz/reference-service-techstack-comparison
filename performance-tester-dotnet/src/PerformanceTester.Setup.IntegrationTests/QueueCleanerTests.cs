@@ -13,7 +13,7 @@ public sealed class QueueCleanerTests(ITestOutputHelper output) : IntegrationTes
     private string GetTestQueueName(string baseName) => _testPrefix + baseName;
 
     [Fact]
-    public async Task ClearAllAsync_WhenQueuesHaveMessages_ShouldPurgeAllQueues()
+    public async Task ClearingQueuesWithMessages_PurgesEveryQueue()
     {
         // Arrange - Create test queue with unique name and publish messages
         var testQueue = GetTestQueueName("single_queue");
@@ -32,7 +32,7 @@ public sealed class QueueCleanerTests(ITestOutputHelper output) : IntegrationTes
     }
 
     [Fact]
-    public async Task ClearAllAsync_WhenNoQueuesExist_ShouldNotThrow()
+    public async Task ClearingWhenNoQueuesExist_DoesNotThrow()
     {
         // Arrange - No queues created for this test (ClearAllQueuesAsync should handle empty state gracefully)
         // Note: We intentionally don't delete all queues to avoid interfering with parallel tests
@@ -44,7 +44,7 @@ public sealed class QueueCleanerTests(ITestOutputHelper output) : IntegrationTes
     }
 
     [Fact]
-    public async Task ClearAllAsync_WhenMultipleQueuesExist_ShouldPurgeAll()
+    public async Task ClearingSeveralQueues_PurgesEveryOne()
     {
         // Arrange - Create multiple test queues with unique names
         var queue1 = GetTestQueueName("queue1");
@@ -76,7 +76,7 @@ public sealed class QueueCleanerTests(ITestOutputHelper output) : IntegrationTes
     }
 
     [Fact]
-    public async Task ClearAllAsync_WhenQueueNamesHaveSpecialCharacters_ShouldHandleCorrectly()
+    public async Task ClearingQueuesWithSpecialCharactersInTheirNames_PurgesThem()
     {
         // Arrange - Create queues with special characters that need URL encoding
         // Note: Using unique prefix to avoid interference with parallel tests
@@ -103,7 +103,7 @@ public sealed class QueueCleanerTests(ITestOutputHelper output) : IntegrationTes
     }
 
     [Fact]
-    public async Task ClearAllAsync_WhenEmptyQueuesExist_ShouldNotThrow()
+    public async Task ClearingEmptyQueues_DoesNotThrow()
     {
         // Arrange - Create empty queues with unique names
         var queue1 = GetTestQueueName("empty_queue_1");
@@ -125,7 +125,7 @@ public sealed class QueueCleanerTests(ITestOutputHelper output) : IntegrationTes
     }
 
     [Fact]
-    public async Task ClearAllAsync_WhenTheManagementApiIsUnreachable_ShouldFailInsteadOfSkippingThePurge()
+    public async Task ClearingWhenTheManagementApiIsUnreachable_FailsInsteadOfSkippingThePurge()
     {
         // Nothing listens on port 1: the queues can't be listed, so nothing could be purged.
         var services = System.BuildServices(System.PostgreSQL.ConnectionString, managementPort: 1);

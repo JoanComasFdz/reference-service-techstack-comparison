@@ -18,7 +18,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateChartAsync_WithValidData_ShouldCreateValidPngFile()
+    public async Task DrawingARun_WritesAValidPng()
     {
         // Arrange
         var testDir = System.FileSystem.CreateTempDirectory("PerformanceTestCharts");
@@ -110,7 +110,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateChartAsync_ShouldHaveFiveSubplots()
+    public async Task DrawingARun_HasFivePanels()
     {
         // Arrange
         var testDir = System.FileSystem.CreateTempDirectory("PerformanceTestCharts");
@@ -200,7 +200,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateChartAsync_ShouldIncludePhaseBoundaries()
+    public async Task DrawingARun_MarksThePhaseBoundaries()
     {
         // Arrange
         var testDir = System.FileSystem.CreateTempDirectory("PerformanceTestCharts");
@@ -293,7 +293,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateChartAsync_ShouldFormatChartTitle()
+    public async Task DrawingARun_TitlesTheChart()
     {
         // Arrange
         var testDir = System.FileSystem.CreateTempDirectory("PerformanceTestCharts");
@@ -389,7 +389,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateChartAsync_ShouldExportAt150Dpi()
+    public async Task DrawingARun_ExportsAt150Dpi()
     {
         // Arrange
         var testDir = System.FileSystem.CreateTempDirectory("PerformanceTestCharts");
@@ -479,7 +479,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateChartAsync_ShouldPositionLegendOutsideRightEdge()
+    public async Task DrawingARun_PutsTheLegendOutsideTheRightEdge()
     {
         // Arrange
         var testDir = System.FileSystem.CreateTempDirectory("PerformanceTestCharts");
@@ -574,7 +574,7 @@ public sealed class ChartGeneratorTests : IntegrationTest
     }
 
     [Fact]
-    public async Task GenerateChartAsync_WithNoSamples_ShouldDrawEmptyPanels()
+    public async Task DrawingARunWithNoSamples_DrawsEmptyPanels()
     {
         // Arrange
         var testDir = System.FileSystem.CreateTempDirectory("PerformanceTestCharts");

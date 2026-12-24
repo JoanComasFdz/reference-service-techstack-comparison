@@ -9,7 +9,7 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
     : IntegrationTest(output)
 {
     [Fact]
-    public async Task RunTestAsync_WhenRabbitMqCantBeReached_ShouldFailInSetup()
+    public async Task ARunWhenRabbitMqCantBeReached_FailsInSetup()
     {
         // Arrange: a service that is found, and an orchestrator whose RabbitMQ doesn't listen.
         var testPort = System.ReferenceService.Port;
@@ -37,7 +37,7 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task RunTestAsync_WhenTheOrchestratorAlreadyRan_ShouldRunAgain()
+    public async Task ASecondRunOfTheSameOrchestrator_RunsAgain()
     {
         // Arrange: a first run that ends in Setup, after Teardown disconnected what it connected.
         var testPort = System.ReferenceService.Port;
@@ -68,7 +68,7 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task RunTestAsync_WhenServiceNotRunning_ShouldFailGracefully()
+    public async Task ARunWhenNoServiceIsRunning_FailsGracefully()
     {
         // Arrange: nothing listens on the reference service's port, so service discovery finds no process there.
         System.ReferenceService.IsNotRunning();
@@ -89,7 +89,7 @@ public sealed class OrchestratorErrorHandlingTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task RunTestAsync_WhenConsumerTimeout_ShouldIncludeReceivedCount()
+    public async Task ARunWhoseConsumerTimesOut_SaysHowManyEventsArrived()
     {
         // Arrange: the service answers the warmup event and the first test event, then stops answering,
         // so the event test gets 1 of its 2 answers and hits the inactivity timeout.

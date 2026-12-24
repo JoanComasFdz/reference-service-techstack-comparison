@@ -13,7 +13,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
     }
 
     [Fact]
-    public async Task LoadFromFolderAsync_ShouldRoundTripReportData()
+    public async Task LoadingAReport_ReadsBackWhatWasWritten()
     {
         // Arrange - a report already rounded as the files keep it, so nothing is lost on the way
         var outputDirectory = System.FileSystem.CreateTempDirectory("loader-test");
@@ -41,7 +41,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
     }
 
     [Fact]
-    public async Task LoadFromFolderAsync_WithEmptyFolder_ShouldReturnEmptyList()
+    public async Task LoadingAnEmptyFolder_ReturnsNoReports()
     {
         // Arrange
         var outputDirectory = System.FileSystem.CreateTempDirectory("loader-empty");
@@ -62,7 +62,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
     }
 
     [Fact]
-    public async Task LoadFromFolderAsync_WithMultipleReports_ShouldLoadAll()
+    public async Task LoadingSeveralReports_LoadsEveryOne()
     {
         // Arrange
         var outputDirectory = System.FileSystem.CreateTempDirectory("loader-multi");
@@ -101,7 +101,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
     }
 
     [Fact]
-    public async Task LoadFromFolderAsync_ThroughputMapping_ShouldPreserveRateAndCount()
+    public async Task LoadingAReport_KeepsTheThroughputRateAndCount()
     {
         // Arrange - Use known samples to verify mapping
         var outputDirectory = System.FileSystem.CreateTempDirectory("loader-mapping");
@@ -140,7 +140,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
     /// legacy files are what the tester wrote for <see cref="GoldenReports.BuildLegacyOneRun"/>.
     /// </summary>
     [Fact]
-    public async Task LoadFromFolderAsync_WhenTheReportIsLegacy_ShouldReadItWhole()
+    public async Task LoadingALegacyReport_ReadsItWhole()
     {
         var directory = System.FileSystem.CreateLegacyReportDirectory("one-run");
         var original = GoldenReports.BuildLegacyOneRun();
@@ -164,7 +164,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
     /// <c>.json</c> doesn't change where they are looked for.
     /// </summary>
     [Fact]
-    public async Task LoadFromFolderAsync_WhenTheFolderNameContainsDotJson_ShouldStillReadALegacyReportWhole()
+    public async Task LoadingALegacyReportFromAFolderNamedWithDotJson_StillReadsItWhole()
     {
         var directory = System.FileSystem.CreateLegacyReportDirectory("one-run");
         var parent = System.FileSystem.CreateTempDirectory("loader-dot-json");
@@ -187,7 +187,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
     }
 
     [Fact]
-    public async Task LoadFromFolderAsync_WhenALegacyReportMissesASupplementaryFile_ShouldSaySo()
+    public async Task LoadingALegacyReportThatMissesASupplementaryFile_SaysSo()
     {
         var directory = System.FileSystem.CreateLegacyReportDirectory("one-run");
         var systemMetrics = Path.Combine(directory, "test-report-20261217_090507-goreferenceservice.system-metrics.json");
@@ -210,7 +210,7 @@ public sealed class TestReportLoaderTests : IntegrationTest
     /// Legacy reports from before the write test have no write API file, and the container files are optional.
     /// </summary>
     [Fact]
-    public async Task LoadFromFolderAsync_WhenALegacyReportHasNoWriteApiOrContainerFiles_ShouldHaveNoneOfTheirSamples()
+    public async Task LoadingALegacyReportWithoutWriteApiOrContainerFiles_HasNoneOfTheirSamples()
     {
         var directory = System.FileSystem.CreateLegacyReportDirectory("one-run");
         string[] optional = ["write-api-throughput", "rabbitmq-metrics", "postgres-metrics"];

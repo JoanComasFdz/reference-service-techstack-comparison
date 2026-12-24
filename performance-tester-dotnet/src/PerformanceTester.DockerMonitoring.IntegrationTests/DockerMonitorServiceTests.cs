@@ -30,7 +30,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task StartAsync_WhenCalled_ShouldCollectMetricsForBothContainers()
+    public async Task Monitoring_CollectsMetricsForBothContainers()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
         await System.StartMonitoringAsync(progress.Report);
@@ -45,7 +45,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task StopAsync_WhenCalled_ShouldReturnTheCollectedMetrics()
+    public async Task StoppingTheMonitor_ReturnsTheCollectedMetrics()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
         await System.StartMonitoringAsync(progress.Report);
@@ -57,7 +57,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task DockerMonitor_ShouldCollectMetricsOnEachDockerPush()
+    public async Task Monitoring_CollectsMetricsOnEachDockerPush()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
         await System.StartMonitoringAsync(progress.Report);
@@ -70,7 +70,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task DockerMonitor_WhenContainerDoesNotExist_ShouldFailToStartAndCollectNothing()
+    public async Task MonitoringAContainerThatDoesNotExist_FailsToStartAndCollectsNothing()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
         var nonexistentRabbitMq = RabbitMqContainerName.Parse("nonexistent-container").OrThrow();
@@ -89,7 +89,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task DockerMonitor_WhenANameIsOnlyPartOfARunningContainersName_ShouldNotMeasureThatContainer()
+    public async Task MonitoringANameThatIsOnlyPartOfARunningContainersName_DoesNotMeasureThatContainer()
     {
         // Docker's name filter matches "performance-tester-postgr" inside "performance-tester-postgres".
         var progress = new ProgressRecorder<DockerMonitorProgress>();
@@ -108,7 +108,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task DockerMonitor_ShouldCalculateCpuPercent_WithinReasonableBounds()
+    public async Task MonitoringABusyContainer_GivesACpuPercentWithinReasonableBounds()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
         await System.StartMonitoringAsync(progress.Report);
@@ -121,7 +121,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task DockerMonitor_ShouldCalculateMemoryMB_WithinReasonableBounds()
+    public async Task MonitoringAContainer_GivesMemoryWithinReasonableBounds()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
         await System.StartMonitoringAsync(progress.Report);
@@ -134,7 +134,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task StopAsync_ShouldReturnChronologicalOrder()
+    public async Task StoppingTheMonitor_ReturnsTheSamplesInChronologicalOrder()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
         await System.StartMonitoringAsync(progress.Report);
@@ -147,7 +147,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task StopAsync_ShouldBeTimestampedWithDockersReadTimeInUtc()
+    public async Task StoppingTheMonitor_StampsEachSampleWithDockersReadTimeInUtc()
     {
         // Docker's clock and the tester's are the same host clock; a second of slack covers rounding.
         var from = DateTime.UtcNow.AddSeconds(-1);
@@ -163,7 +163,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task DockerMonitor_ShouldReportConnectingThenConnected()
+    public async Task StartingTheMonitor_ReportsConnectingThenConnected()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
         await System.StartMonitoringAsync(progress.Report);
@@ -176,7 +176,7 @@ public sealed class DockerMonitorServiceTests : IntegrationTest
     }
 
     [Fact]
-    public async Task DockerMonitor_ShouldReportMonitoringCompletedWhenStopped()
+    public async Task StoppingTheMonitor_ReportsMonitoringCompleted()
     {
         var progress = new ProgressRecorder<DockerMonitorProgress>();
         await System.StartMonitoringAsync(progress.Report);

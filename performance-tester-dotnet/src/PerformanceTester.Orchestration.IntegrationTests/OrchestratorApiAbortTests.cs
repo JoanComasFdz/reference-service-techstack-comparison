@@ -22,7 +22,7 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
     /// and reports the abort reason in the test report.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WhenApiServerReturnsErrors_ShouldAbortAndReportReason()
+    public async Task ARunAgainstAnApiThatReturnsErrors_AbortsTheApiTestAndReportsWhy()
     {
         // Arrange
         System.ReferenceService.FailsEveryApiCall();
@@ -67,7 +67,7 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
     /// the API load test runs for the full configured duration regardless of failures.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WhenAbortDisabled_ShouldCompleteFullDuration()
+    public async Task ARunWithAbortDisabled_RunsTheApiTestForItsFullDuration()
     {
         // Arrange
         System.ReferenceService.FailsEveryApiCall();
@@ -113,7 +113,7 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
     /// (non-consecutive) don't trigger an abort.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WithHigherAbortThreshold_ShouldTolerateIntermittentFailures()
+    public async Task ARunWithAHigherAbortThreshold_ToleratesIntermittentFailures()
     {
         // Arrange
         System.ReferenceService.FailsEveryNthApiCall(3);
@@ -156,7 +156,7 @@ public sealed class OrchestratorApiAbortTests(ITestOutputHelper output)
     /// apart from the read test.
     /// </summary>
     [Fact]
-    public async Task RunTestAsync_WhenTheServiceStoresEvents_ShouldReportTheWriteApiTestApart()
+    public async Task ARunAgainstAServiceThatStoresEvents_ReportsTheWriteApiTestApart()
     {
         var apiDuration = TimeSpan.FromSeconds(3);
         var config = new TestConfigurationBuilder()

@@ -14,7 +14,7 @@ public sealed class RowCounterTests(ITestOutputHelper output) : IntegrationTest(
     private const string UnreachableServer = "Host=localhost;Port=1;Username=admin;Password=admin;Timeout=2";
 
     [Fact]
-    public async Task CountAsync_ShouldAddUpTheRowsOfEveryTable()
+    public async Task CountingRows_AddsUpTheRowsOfEveryTable()
     {
         var testDbName = $"test_row_count_db_{Guid.NewGuid():N}";
         await System.PostgreSQL.CreateTestDatabaseAsync(testDbName);
@@ -28,7 +28,7 @@ public sealed class RowCounterTests(ITestOutputHelper output) : IntegrationTest(
     }
 
     [Fact]
-    public async Task CountAsync_AfterTheDatabaseIsCleared_ShouldBeZero()
+    public async Task CountingRowsAfterTheDatabaseIsCleared_IsZero()
     {
         var testDbName = $"test_row_count_db_{Guid.NewGuid():N}";
         await System.PostgreSQL.CreateTestDatabaseAsync(testDbName);
@@ -42,7 +42,7 @@ public sealed class RowCounterTests(ITestOutputHelper output) : IntegrationTest(
     }
 
     [Fact]
-    public async Task CountAsync_WhenTheDatabaseHasNoTable_ShouldBeZero()
+    public async Task CountingRowsInADatabaseWithNoTable_IsZero()
     {
         var testDbName = $"test_row_count_db_{Guid.NewGuid():N}";
         await System.PostgreSQL.CreateTestDatabaseAsync(testDbName);
@@ -54,14 +54,14 @@ public sealed class RowCounterTests(ITestOutputHelper output) : IntegrationTest(
     }
 
     [Fact]
-    public async Task CountAsync_WhenTheDatabaseDoesNotExist_ShouldFail()
+    public async Task CountingRowsInADatabaseThatDoesNotExist_Fails()
     {
         var missing = DatabaseName.Parse("database_that_does_not_exist_12345").OrThrow();
         await Asserting.That(System.RowCounter).FailsToCountRows(missing);
     }
 
     [Fact]
-    public async Task CountAsync_WhenTheServerIsUnreachable_ShouldFail()
+    public async Task CountingRowsWhenTheServerIsUnreachable_Fails()
     {
         var services = System.BuildServices(UnreachableServer, managementPort: 15672);
         var counter = services.GetRequiredService<RowCounter>();
