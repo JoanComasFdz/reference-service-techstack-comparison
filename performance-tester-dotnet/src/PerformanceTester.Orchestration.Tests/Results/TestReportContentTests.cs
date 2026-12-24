@@ -22,8 +22,11 @@ public sealed class TestReportContentTests
     private static readonly DateTime Start = new(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
 
     private static readonly MachineCpu Cpu = new() { Model = "Test CPU", LogicalProcessors = 8, PhysicalProcessors = 4, SpeedMhz = 3686.4 };
+
     private static readonly MachineRam Ram = new() { TotalGb = 16, Speed = "5200 MHz", Type = "DDR5", Manufacturer = "Samsung" };
+
     private static readonly MachineDisk Disk = new() { Name = "Samsung SSD 990 PRO 2TB", Size = "1.9T", Type = "SSD (NVMe)", Model = "Samsung SSD 990 PRO 2TB" };
+
     private static readonly Machine Machine = new()
     {
         Os = "Linux",
@@ -123,189 +126,195 @@ public sealed class TestReportContentTests
         return new RunResult(Guid.Empty, Start, processId, warmup, eventTest, apiTest, writeApiTest, samples);
     }
 
-    private static TestReport Build(RunResult run, IReadOnlyCollection<ProcessMetrics> processMetrics, IReadOnlyCollection<DockerMetrics> rabbitMqMetrics)
+    private static TestReport BuildReport(RunResult run, IReadOnlyCollection<ProcessMetrics> processMetrics, IReadOnlyCollection<DockerMetrics> rabbitMqMetrics)
     {
         var config = BuildConfig();
         return TestReportContent.Build(run, config, processMetrics, [], rabbitMqMetrics, [], Machine);
     }
 
-    [Theory]
-    [InlineData(1, 4, 25.0)]
-    [InlineData(0, 0, 0.0)]
-    public void CalculatePercentage_ShouldBeZeroWithoutATotal(int part, int total, double expected)
+    public sealed class CalculatePercentage
     {
-        var percentage = TestReportContent.CalculatePercentage(part, total);
-        Assert.Equal(expected, percentage);
-    }
-
-    [Fact]
-    public void Build_ShouldDescribeTheMachineItWasGiven()
-    {
-        var completed = new ApiLoadTestOutcome.Completed();
-        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
-        var cpu = new CpuInfo { Model = "Test CPU", LogicalProcessors = 8, PhysicalProcessors = 4, SpeedMhz = 3686.4 };
-        var ram = new RamInfo { TotalGb = 16, Speed = "5200 MHz", Type = "DDR5", Manufacturer = "Samsung" };
-        var disk = new DiskInfo { Name = "Samsung SSD 990 PRO 2TB", Size = "1.9T", Type = "SSD (NVMe)", Model = "Samsung SSD 990 PRO 2TB" };
-        var expected = new SystemInfo
+        [Theory]
+        [InlineData(1, 4, 25.0)]
+        [InlineData(0, 0, 0.0)]
+        public void NoTotal_IsZero(int part, int total, double expected)
         {
-            Os = "Linux",
-            OsRelease = "Ubuntu 24.04.5 LTS",
-            OsVersion = "Unix 6.6.87.2",
-            WslVersion = "WSL2",
-            Cpu = cpu,
-            Ram = ram,
-            Disks = [disk],
-        };
-
-        var report = Build(run, [], []);
-        Assert.Equivalent(expected, report.System, strict: true);
+            var percentage = TestReportContent.CalculatePercentage(part, total);
+            Assert.Equal(expected, percentage);
+        }
     }
 
-    [Fact]
-    public void Build_ShouldPlaceThePhasesInSecondsSinceTheStart()
+    public sealed class Build
     {
-        var completed = new ApiLoadTestOutcome.Completed();
-        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
-        var expected = new PhaseTimestamps
+        [Fact]
+        public void AMachine_IsDescribedAsGiven()
         {
-            Phase1Start = 5,
-            Phase1End = 7,
-            Phase2Start = 5,
-            Phase2End = 10,
-            Phase3Start = 11,
-            Phase3End = 101,
-            Phase4Start = 102,
-            Phase4End = 192,
-        };
+            var completed = new ApiLoadTestOutcome.Completed();
+            var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
+            var cpu = new CpuInfo { Model = "Test CPU", LogicalProcessors = 8, PhysicalProcessors = 4, SpeedMhz = 3686.4 };
+            var ram = new RamInfo { TotalGb = 16, Speed = "5200 MHz", Type = "DDR5", Manufacturer = "Samsung" };
+            var disk = new DiskInfo { Name = "Samsung SSD 990 PRO 2TB", Size = "1.9T", Type = "SSD (NVMe)", Model = "Samsung SSD 990 PRO 2TB" };
+            var expected = new SystemInfo
+            {
+                Os = "Linux",
+                OsRelease = "Ubuntu 24.04.5 LTS",
+                OsVersion = "Unix 6.6.87.2",
+                WslVersion = "WSL2",
+                Cpu = cpu,
+                Ram = ram,
+                Disks = [disk],
+            };
 
-        var report = Build(run, [], []);
-        Assert.Equal(expected, report.PhaseTimestamps);
-        Assert.Equal(192, report.TotalRuntimeSeconds);
-        Assert.Equal(200, report.Results.Phase2Consume.ThroughputEventsPerSec);
-        Assert.Equal("90s", report.Configuration.ApiDuration);
-        Assert.Equal("http://localhost:8094/kpi", report.Configuration.ApiEndpoint);
-        Assert.Equal("http://localhost:8094/instrument-status", report.Configuration.WriteApiEndpoint);
-        Assert.Equal(50, report.Configuration.WarmupEvents);
-        Assert.Equal(10, report.Configuration.WarmupApiCalls);
-    }
+            var report = BuildReport(run, [], []);
+            Assert.Equivalent(expected, report.System, strict: true);
+        }
 
-    [Fact]
-    public void Build_ShouldRecordHowMuchTheWarmupDidHowLongItTookWhetherItWasSteadyAndTheTimeItLost()
-    {
-        var completed = new ApiLoadTestOutcome.Completed();
-        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
-        var expected = new WarmupResults
+        [Fact]
+        public void PhaseTimes_ArePlacedInSecondsSinceTheStart()
         {
-            Mode = "until-steady",
-            Events = 6000,
-            EventsSteady = true,
-            EventsSeconds = 13.5,
-            ApiCalls = 60000,
-            ApiSteady = false,
-            ApiSeconds = 45.25,
-            WriteApiCalls = 12000,
-            WriteApiSteady = true,
-            WriteApiSeconds = 20,
-            EventsLostSeconds = 2.5,
-            EventsLostMarginSeconds = 0,
-            ApiLostSeconds = null,
-            ApiLostMarginSeconds = null,
-            WriteApiLostSeconds = null,
-            WriteApiLostMarginSeconds = null,
-        };
-        IReadOnlyList<WarmupBatchResult> expectedApiBatches = [new() { Units = 1000, Seconds = 2 }, new() { Units = 1000, Seconds = 1 }];
+            var completed = new ApiLoadTestOutcome.Completed();
+            var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
+            var expected = new PhaseTimestamps
+            {
+                Phase1Start = 5,
+                Phase1End = 7,
+                Phase2Start = 5,
+                Phase2End = 10,
+                Phase3Start = 11,
+                Phase3End = 101,
+                Phase4Start = 102,
+                Phase4End = 192,
+            };
 
-        var report = Build(run, [], []);
-        var warmup = report.Results.Phase0Warmup!;
-        Assert.Equal(expected, warmup with { EventsBatches = null, ApiBatches = null, WriteApiBatches = null });
-        Assert.Equal(12, warmup.EventsBatches!.Count);
-        Assert.Equal(expectedApiBatches, warmup.ApiBatches);
-        Assert.Empty(warmup.WriteApiBatches!);
-    }
+            var report = BuildReport(run, [], []);
+            Assert.Equal(expected, report.PhaseTimestamps);
+            Assert.Equal(192, report.TotalRuntimeSeconds);
+            Assert.Equal(200, report.Results.Phase2Consume.ThroughputEventsPerSec);
+            Assert.Equal("90s", report.Configuration.ApiDuration);
+            Assert.Equal("http://localhost:8094/kpi", report.Configuration.ApiEndpoint);
+            Assert.Equal("http://localhost:8094/instrument-status", report.Configuration.WriteApiEndpoint);
+            Assert.Equal(50, report.Configuration.WarmupEvents);
+            Assert.Equal(10, report.Configuration.WarmupApiCalls);
+        }
 
-    [Fact]
-    public void Build_ShouldReportTheWriteApiTestApartFromTheReadApiTest()
-    {
-        var completed = new ApiLoadTestOutcome.Completed();
-        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
+        [Fact]
+        public void AWarmup_RecordsHowMuchItDidHowLongItTookWhetherItWasSteadyAndTheTimeItLost()
+        {
+            var completed = new ApiLoadTestOutcome.Completed();
+            var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
+            var expected = new WarmupResults
+            {
+                Mode = "until-steady",
+                Events = 6000,
+                EventsSteady = true,
+                EventsSeconds = 13.5,
+                ApiCalls = 60000,
+                ApiSteady = false,
+                ApiSeconds = 45.25,
+                WriteApiCalls = 12000,
+                WriteApiSteady = true,
+                WriteApiSeconds = 20,
+                EventsLostSeconds = 2.5,
+                EventsLostMarginSeconds = 0,
+                ApiLostSeconds = null,
+                ApiLostMarginSeconds = null,
+                WriteApiLostSeconds = null,
+                WriteApiLostMarginSeconds = null,
+            };
+            IReadOnlyList<WarmupBatchResult> expectedApiBatches = [new() { Units = 1000, Seconds = 2 }, new() { Units = 1000, Seconds = 1 }];
 
-        var report = Build(run, [], []);
-        var writeApi = Assert.IsType<ApiResults>(report.Results.Phase4WriteApi);
-        Assert.Equal(4500, writeApi.TotalRequests);
-        Assert.Equal(2, writeApi.ErrorCount);
-        Assert.Equal(50, writeApi.ThroughputCallsPerSec);
-        Assert.Equal(9000, report.Results.Phase3Api.TotalRequests);
-    }
+            var report = BuildReport(run, [], []);
+            var warmup = report.Results.Phase0Warmup!;
+            Assert.Equal(expected, warmup with { EventsBatches = null, ApiBatches = null, WriteApiBatches = null });
+            Assert.Equal(12, warmup.EventsBatches!.Count);
+            Assert.Equal(expectedApiBatches, warmup.ApiBatches);
+            Assert.Empty(warmup.WriteApiBatches!);
+        }
 
-    [Fact]
-    public void Build_ShouldRecordTheRowsTheServiceStoredAndTheTestersVersion()
-    {
-        var completed = new ApiLoadTestOutcome.Completed();
-        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
+        [Fact]
+        public void AWriteApiTest_IsReportedApartFromTheReadApiTest()
+        {
+            var completed = new ApiLoadTestOutcome.Completed();
+            var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
 
-        var report = Build(run, [], []);
-        Assert.Equal(998, report.Results.Phase2Consume.EventsStored);
-        Assert.Equal(4499, report.Results.Phase4WriteApi?.RowsStored);
-        Assert.Null(report.Results.Phase3Api.RowsStored);
-        Assert.Matches(@"^\d+\.\d+\.\d+", report.TesterVersion);
-    }
+            var report = BuildReport(run, [], []);
+            var writeApi = Assert.IsType<ApiResults>(report.Results.Phase4WriteApi);
+            Assert.Equal(4500, writeApi.TotalRequests);
+            Assert.Equal(2, writeApi.ErrorCount);
+            Assert.Equal(50, writeApi.ThroughputCallsPerSec);
+            Assert.Equal(9000, report.Results.Phase3Api.TotalRequests);
+        }
 
-    [Fact]
-    public void Build_ShouldStoreTheServicesCpuTimeAndTheCpuPerUnitOfWork()
-    {
-        // 2.5 s of CPU in the 5 s event test (1,000 events) and 9 s in the 90 s read API test (9,000 successful calls).
-        var completed = new ApiLoadTestOutcome.Completed();
-        var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
+        [Fact]
+        public void StoredRows_AreRecordedWithTheTestersVersion()
+        {
+            var completed = new ApiLoadTestOutcome.Completed();
+            var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
 
-        var report = Build(run, [], []);
-        var cpu = Assert.IsType<RunSummary>(report.Summary).Cpu;
-        Assert.Equal(2.5, report.Results.Phase2Consume.CpuSeconds);
-        Assert.Equal(9, report.Results.Phase3Api.CpuSeconds);
-        Assert.Equal(4.5, report.Results.Phase4WriteApi?.CpuSeconds);
-        Assert.Equal(50, cpu.EventsPercent);
-        Assert.Equal(10, cpu.ApiPercent);
-        Assert.Equal(2.5, cpu.MsPerEvent);
-        Assert.Equal(1, cpu.MsPerCall);
-    }
+            var report = BuildReport(run, [], []);
+            Assert.Equal(998, report.Results.Phase2Consume.EventsStored);
+            Assert.Equal(4499, report.Results.Phase4WriteApi?.RowsStored);
+            Assert.Null(report.Results.Phase3Api.RowsStored);
+            Assert.Matches(@"^\d+\.\d+\.\d+", report.TesterVersion);
+        }
 
-    [Fact]
-    public void Build_WhenTheApiTestWasAborted_ShouldRecordTheReasonAndTheShares()
-    {
-        var aborted = new ApiLoadTestOutcome.Aborted("Aborting: 3 consecutive failures detected");
-        var run = BuildRun(aborted, totalRequests: 4, failedRequests: 3);
+        [Fact]
+        public void CpuReadings_StoreTheServicesCpuTimeAndTheCpuPerUnitOfWork()
+        {
+            // 2.5 s of CPU in the 5 s event test (1,000 events) and 9 s in the 90 s read API test (9,000 successful calls).
+            var completed = new ApiLoadTestOutcome.Completed();
+            var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
 
-        var report = Build(run, [], []);
-        var api = report.Results.Phase3Api;
-        Assert.True(api.WasAborted);
-        Assert.Equal("Aborting: 3 consecutive failures detected", api.AbortReason);
-        Assert.Equal(1, api.SuccessCount);
-        Assert.Equal(25, api.SuccessPercentage);
-        Assert.Equal(75, api.ErrorPercentage);
-    }
+            var report = BuildReport(run, [], []);
+            var cpu = Assert.IsType<RunSummary>(report.Summary).Cpu;
+            Assert.Equal(2.5, report.Results.Phase2Consume.CpuSeconds);
+            Assert.Equal(9, report.Results.Phase3Api.CpuSeconds);
+            Assert.Equal(4.5, report.Results.Phase4WriteApi?.CpuSeconds);
+            Assert.Equal(50, cpu.EventsPercent);
+            Assert.Equal(10, cpu.ApiPercent);
+            Assert.Equal(2.5, cpu.MsPerEvent);
+            Assert.Equal(1, cpu.MsPerCall);
+        }
 
-    [Fact]
-    public void Build_WhenNoApiRequestWasMade_ShouldGiveZeroSharesNotNaN()
-    {
-        var completed = new ApiLoadTestOutcome.Completed();
-        var run = BuildRun(completed, totalRequests: 0, failedRequests: 0);
+        [Fact]
+        public void TheApiTestWasAborted_RecordsTheReasonAndTheShares()
+        {
+            var aborted = new ApiLoadTestOutcome.Aborted("Aborting: 3 consecutive failures detected");
+            var run = BuildRun(aborted, totalRequests: 4, failedRequests: 3);
 
-        var report = Build(run, [], []);
-        Assert.Equal(0, report.Results.Phase3Api.SuccessPercentage);
-        Assert.Equal(0, report.Results.Phase3Api.ErrorPercentage);
-        Assert.Null(report.Results.Phase3Api.AbortReason);
-    }
+            var report = BuildReport(run, [], []);
+            var api = report.Results.Phase3Api;
+            Assert.True(api.WasAborted);
+            Assert.Equal("Aborting: 3 consecutive failures detected", api.AbortReason);
+            Assert.Equal(1, api.SuccessCount);
+            Assert.Equal(25, api.SuccessPercentage);
+            Assert.Equal(75, api.ErrorPercentage);
+        }
 
-    [Fact]
-    public void Build_WhenNoSamples_ShouldNameTheServiceAndContainersUnknown()
-    {
-        var completed = new ApiLoadTestOutcome.Completed();
-        var run = BuildRun(completed, totalRequests: 1, failedRequests: 0);
-        var expected = new ContainerInfo { Name = "performancetest-rabbitmq", Id = "unknown" };
+        [Fact]
+        public void NoApiRequestWasMade_GivesZeroSharesNotNaN()
+        {
+            var completed = new ApiLoadTestOutcome.Completed();
+            var run = BuildRun(completed, totalRequests: 0, failedRequests: 0);
 
-        var report = Build(run, [], []);
-        Assert.Equal("unknown", report.MonitoredProcess.Name);
-        Assert.Equal(4242, report.MonitoredProcess.Pid);
-        Assert.Equal(ProcessMonitor.CpuTimeResolution.TotalMilliseconds, report.MonitoredProcess.CpuTimeResolutionMs);
-        Assert.Equal(expected, report.RabbitMqContainerInfo);
+            var report = BuildReport(run, [], []);
+            Assert.Equal(0, report.Results.Phase3Api.SuccessPercentage);
+            Assert.Equal(0, report.Results.Phase3Api.ErrorPercentage);
+            Assert.Null(report.Results.Phase3Api.AbortReason);
+        }
+
+        [Fact]
+        public void NoSamples_NamesTheServiceAndContainersUnknown()
+        {
+            var completed = new ApiLoadTestOutcome.Completed();
+            var run = BuildRun(completed, totalRequests: 1, failedRequests: 0);
+            var expected = new ContainerInfo { Name = "performancetest-rabbitmq", Id = "unknown" };
+
+            var report = BuildReport(run, [], []);
+            Assert.Equal("unknown", report.MonitoredProcess.Name);
+            Assert.Equal(4242, report.MonitoredProcess.Pid);
+            Assert.Equal(ProcessMonitor.CpuTimeResolution.TotalMilliseconds, report.MonitoredProcess.CpuTimeResolutionMs);
+            Assert.Equal(expected, report.RabbitMqContainerInfo);
+        }
     }
 }

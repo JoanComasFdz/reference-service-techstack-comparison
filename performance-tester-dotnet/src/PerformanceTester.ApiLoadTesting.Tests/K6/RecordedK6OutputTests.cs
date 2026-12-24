@@ -16,13 +16,16 @@ namespace PerformanceTester.ApiLoadTesting.Tests.K6;
 public sealed class RecordedK6OutputTests
 {
     private const string Output = "TestData/k6-read-2vus-2s.json.gz";
+
     private const string K6Summary = "TestData/k6-read-2vus-2s.summary.json";
 
     /// <summary>The requests the server counted while k6 ran: every one it received, each fifth answered 500.</summary>
     private const int RequestsTheServerReceived = 664;
 
     private static readonly DateTimeOffset ReadAt = new(2026, 12, 22, 21, 3, 0, TimeSpan.Zero);
+
     private static readonly LoadDuration TwoSeconds = LoadDuration.Parse(TimeSpan.FromSeconds(2)).OrThrow();
+
     private static readonly ApiLoadTestOutcome Completed = new ApiLoadTestOutcome.Completed();
 
     private static IEnumerable<string> ReadLines()
@@ -87,7 +90,7 @@ public sealed class RecordedK6OutputTests
         ReadK6Metric("http_req_duration{expected_response:true}").GetProperty(statistic).GetDouble();
 
     [Fact]
-    public void Read_ShouldCountEveryRequestTheServerReceived()
+    public void EveryLineRead_CountsEveryRequestTheServerReceived()
     {
         var k6Requests = ReadK6Metric("http_reqs").GetProperty("count").GetInt32();
 
@@ -97,7 +100,7 @@ public sealed class RecordedK6OutputTests
     }
 
     [Fact]
-    public void Read_ShouldCountTheFailedRequestsK6Counted()
+    public void EveryLineRead_CountsTheFailedRequestsK6Counted()
     {
         // http_req_failed: "passes" are the failed requests.
         var k6Failed = ReadK6Metric("http_req_failed").GetProperty("passes").GetInt32();
@@ -108,7 +111,7 @@ public sealed class RecordedK6OutputTests
     }
 
     [Fact]
-    public async Task ReadAsBytes_ShouldKeepWhatReadingEveryLineKept()
+    public async Task LinesKeptFromTheBytes_AreTheLinesKeptWhenReadOneByOne()
     {
         var (expectedState, expectedPoints) = Read();
 
@@ -118,14 +121,14 @@ public sealed class RecordedK6OutputTests
     }
 
     [Fact]
-    public void Read_ShouldReadEveryLine()
+    public void EveryLineRead_LeavesNoLineUnreadable()
     {
         var (state, _) = Read();
         Assert.Equal(LineCount.Zero, state.Unreadable);
     }
 
     [Fact]
-    public void Summarize_ShouldCountWhatTheReaderCounted()
+    public void Summary_CountsWhatTheReaderCounted()
     {
         var (state, _) = Read();
 
@@ -135,7 +138,7 @@ public sealed class RecordedK6OutputTests
     }
 
     [Fact]
-    public void Summarize_ShouldAverageTheSuccessfulResponseTimesAsK6Did()
+    public void Summary_AveragesTheSuccessfulResponseTimesAsK6Did()
     {
         var k6Average = ReadSuccessfulDuration("avg");
 
@@ -147,7 +150,7 @@ public sealed class RecordedK6OutputTests
     [Theory]
     [InlineData("p(95)")]
     [InlineData("p(99)")]
-    public void Summarize_ShouldFindThePercentilesK6Found(string percentile)
+    public void Summary_FindsThePercentilesK6Found(string percentile)
     {
         // k6 interpolates between the two response times around the rank; the tester takes the one at it (nearest
         // rank). Here the two never differ by more than 0.1 ms.
@@ -159,7 +162,7 @@ public sealed class RecordedK6OutputTests
     }
 
     [Fact]
-    public void Summarize_ShouldRateTheSuccessfulRequestsOverTheRun()
+    public void Summary_RatesTheSuccessfulRequestsOverTheRun()
     {
         // k6 rates every request over its whole run, start-up included; the tester rates the successful ones from the
         // first request to the last. Both are about 2 s here, so the rates agree once k6's is cut to the successful share.
