@@ -36,7 +36,7 @@ internal static class Builders
     /// </summary>
     private static bool IsBuilderType(ExpressionSyntax type)
     {
-        var name = Spines.RightmostName(type);
+        var name = Spines.FindRightmostName(type);
         return name.Length > "Builder".Length
             && char.IsUpper(name[0])
             && name.EndsWith("Builder", System.StringComparison.Ordinal);

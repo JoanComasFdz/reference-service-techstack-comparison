@@ -32,20 +32,20 @@ internal static class ImpureValues
         {
             InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax memberAccess } => IsImpureCall(memberAccess),
             MemberAccessExpressionSyntax memberAccess => IsImpureProperty(memberAccess),
-            ObjectCreationExpressionSyntax creation => Spines.RightmostName(creation.Type) == "Random",
+            ObjectCreationExpressionSyntax creation => Spines.FindRightmostName(creation.Type) == "Random",
             _ => false,
         };
 
     private static bool IsImpureCall(MemberAccessExpressionSyntax memberAccess)
     {
-        var type = Spines.RightmostName(memberAccess.Expression);
+        var type = Spines.FindRightmostName(memberAccess.Expression);
         var member = memberAccess.Name.Identifier.ValueText;
         return (type, member) is ("Guid", "NewGuid") or ("Stopwatch", "GetTimestamp");
     }
 
     private static bool IsImpureProperty(MemberAccessExpressionSyntax memberAccess)
     {
-        var type = Spines.RightmostName(memberAccess.Expression);
+        var type = Spines.FindRightmostName(memberAccess.Expression);
         var member = memberAccess.Name.Identifier.ValueText;
         return (type, member) is ("DateTime", "Now") or ("DateTime", "UtcNow") or ("DateTimeOffset", "Now") or ("DateTimeOffset", "UtcNow") or ("RunClock", "UtcNow")
             || type == "Random";

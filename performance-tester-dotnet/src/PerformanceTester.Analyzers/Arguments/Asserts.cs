@@ -13,7 +13,7 @@ internal static class Asserts
     public static bool Allow(ArgumentSyntax argument, ArgumentShape shape)
     {
         if (argument.Parent?.Parent is not InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax memberAccess }
-            || Spines.RightmostName(memberAccess.Expression) != "Assert")
+            || Spines.FindRightmostName(memberAccess.Expression) != "Assert")
         {
             return false;
         }

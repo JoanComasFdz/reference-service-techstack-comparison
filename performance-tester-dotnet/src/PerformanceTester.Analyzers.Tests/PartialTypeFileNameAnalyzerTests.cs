@@ -106,18 +106,18 @@ public class PartialTypeFileNameAnalyzerTests
         var expected = new DiagnosticResult(PartialTypeFileNameRule.Descriptor)
             .WithLocation(0)
             .WithArguments(typeName, fileName);
-        var test = Test(fileName, code);
+        var test = BuildTest(fileName, code);
         test.ExpectedDiagnostics.Add(expected);
         await test.RunAsync();
     }
 
     private static async Task AllowsAsync(string fileName, string code)
     {
-        var test = Test(fileName, code);
+        var test = BuildTest(fileName, code);
         await test.RunAsync();
     }
 
-    private static CSharpAnalyzerTest<PartialTypeFileNameAnalyzer, DefaultVerifier> Test(string fileName, string code)
+    private static CSharpAnalyzerTest<PartialTypeFileNameAnalyzer, DefaultVerifier> BuildTest(string fileName, string code)
     {
         var test = new CSharpAnalyzerTest<PartialTypeFileNameAnalyzer, DefaultVerifier>
         {

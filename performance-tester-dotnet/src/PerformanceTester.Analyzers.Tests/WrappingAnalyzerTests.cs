@@ -246,18 +246,18 @@ public class WrappingAnalyzerTests
         var expected = new DiagnosticResult(WrappingRule.Descriptor)
             .WithLocation(0)
             .WithArguments(message);
-        var test = Test(code);
+        var test = BuildTest(code);
         test.ExpectedDiagnostics.Add(expected);
         await test.RunAsync();
     }
 
     private static async Task AllowsAsync(string code)
     {
-        var test = Test(code);
+        var test = BuildTest(code);
         await test.RunAsync();
     }
 
-    private static CSharpAnalyzerTest<WrappingAnalyzer, DefaultVerifier> Test(string code)
+    private static CSharpAnalyzerTest<WrappingAnalyzer, DefaultVerifier> BuildTest(string code)
     {
         var test = new CSharpAnalyzerTest<WrappingAnalyzer, DefaultVerifier>
         {

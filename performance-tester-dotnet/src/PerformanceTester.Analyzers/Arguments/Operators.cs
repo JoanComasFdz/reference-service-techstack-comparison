@@ -30,7 +30,7 @@ internal static class Operators
     /// </summary>
     public static bool HaveCallBeneath(ExpressionSyntax expression)
     {
-        var operands = Operands(expression);
+        var operands = ListOperands(expression);
         return operands.Any(operand => IsCallOrReadFromCall(operand));
     }
 
@@ -40,17 +40,17 @@ internal static class Operators
     /// it is allowed whatever it holds. A <c>switch</c> expression gives its value, its arms and their <c>when</c>
     /// conditions; a <c>with</c> its source and the values it assigns.
     /// </summary>
-    public static IEnumerable<ExpressionSyntax> Operands(ExpressionSyntax expression)
+    public static IEnumerable<ExpressionSyntax> ListOperands(ExpressionSyntax expression)
     {
         if (IsText(expression))
         {
             return [];
         }
 
-        var children = Children(expression);
+        var children = ListChildren(expression);
         return children is null
             ? [expression]
-            : children.SelectMany(child => Operands(child));
+            : children.SelectMany(child => ListOperands(child));
     }
 
     /// <summary>
@@ -86,7 +86,7 @@ internal static class Operators
     }
 
     /// <summary>The operands of an operator or of parentheses; null for anything else, which is an operand itself.</summary>
-    private static IEnumerable<ExpressionSyntax>? Children(ExpressionSyntax expression) =>
+    private static IEnumerable<ExpressionSyntax>? ListChildren(ExpressionSyntax expression) =>
         expression switch
         {
             ParenthesizedExpressionSyntax parenthesized => [parenthesized.Expression],
@@ -98,15 +98,15 @@ internal static class Operators
             IsPatternExpressionSyntax isPattern => [isPattern.Expression],
             AwaitExpressionSyntax awaited => [awaited.Expression],
             CheckedExpressionSyntax checkedExpression => [checkedExpression.Expression],
-            SwitchExpressionSyntax switchExpression => [switchExpression.GoverningExpression, .. switchExpression.Arms.SelectMany(arm => ArmParts(arm))],
-            WithExpressionSyntax with => [with.Expression, .. with.Initializer.Expressions.Select(assignment => AssignedValue(assignment))],
+            SwitchExpressionSyntax switchExpression => [switchExpression.GoverningExpression, .. switchExpression.Arms.SelectMany(arm => ListArmParts(arm))],
+            WithExpressionSyntax with => [with.Expression, .. with.Initializer.Expressions.Select(assignment => ReadAssignedValue(assignment))],
             _ => null,
         };
 
-    private static IEnumerable<ExpressionSyntax> ArmParts(SwitchExpressionArmSyntax arm) =>
+    private static IEnumerable<ExpressionSyntax> ListArmParts(SwitchExpressionArmSyntax arm) =>
         arm.WhenClause is { } when ? [when.Condition, arm.Expression] : [arm.Expression];
 
-    private static ExpressionSyntax AssignedValue(ExpressionSyntax initializer) =>
+    private static ExpressionSyntax ReadAssignedValue(ExpressionSyntax initializer) =>
         initializer is AssignmentExpressionSyntax assignment ? assignment.Right : initializer;
 
     private static bool IsCallOrReadFromCall(ExpressionSyntax expression)
