@@ -9,7 +9,7 @@ namespace PerformanceTester.Reporting.Charts;
 internal static class PhaseMarks
 {
     /// <summary>The phase lines: four, and two more for the write API test when the report has one.</summary>
-    public static IReadOnlyList<PhaseLine> Lines(TestReport report)
+    public static IReadOnlyList<PhaseLine> Place(TestReport report)
     {
         var phases = report.PhaseTimestamps;
         var consumeStart = Time(report, phases.Phase1Start);

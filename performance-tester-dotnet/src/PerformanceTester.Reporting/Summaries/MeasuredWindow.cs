@@ -19,9 +19,9 @@ internal static class MeasuredWindow
     /// is inside with its interval (samples further apart than the phases are long), those taken inside; all of them when
     /// none is: a report without phase times still has a summary.
     /// </summary>
-    public static IReadOnlyList<T> Samples<T>(TestReport report, IReadOnlyList<T> samples, Func<T, double> elapsedSeconds)
+    public static IReadOnlyList<T> SelectInside<T>(TestReport report, IReadOnlyList<T> samples, Func<T, double> elapsedSeconds)
     {
-        var phases = Phases(report).ToList();
+        var phases = FindPhases(report).ToList();
         var inside = Inside(samples, elapsedSeconds, phases);
         var takenInside = inside.Count == 0 ? TakenInside(samples, elapsedSeconds, phases) : inside;
         return takenInside.Count == 0 ? samples : takenInside;
@@ -58,7 +58,7 @@ internal static class MeasuredWindow
     /// The measured phases of <paramref name="report"/>: the event test (publishing and consuming), the read API test,
     /// and the write API test when the run has one.
     /// </summary>
-    public static IEnumerable<(double Start, double End)> Phases(TestReport report)
+    public static IEnumerable<(double Start, double End)> FindPhases(TestReport report)
     {
         var phases = report.PhaseTimestamps;
         yield return (Math.Min(phases.Phase1Start, phases.Phase2Start), Math.Max(phases.Phase1End, phases.Phase2End));

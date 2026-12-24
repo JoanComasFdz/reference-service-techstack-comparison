@@ -11,13 +11,13 @@ internal static class MarkdownTable
     /// A run that isn't ranked (<see cref="RunMetrics.IsRanked"/>: aborted, or failing too many requests) gets no medal,
     /// takes no place on a podium, and comes last in a table that ranks.
     /// </summary>
-    public static IReadOnlyList<string> Lines(Table table, IReadOnlyList<RunMetrics> runs)
+    public static IReadOnlyList<string> Render(Table table, IReadOnlyList<RunMetrics> runs)
     {
         var ranks = table.Columns.Any(column => column is Column.Ranked);
         var ordered = table.Order(runs);
         var sorted = ranks ? ordered.OrderBy(run => !run.IsRanked).ToList() : ordered.ToList();
         var headers = table.Columns.Select(Header).Prepend("#").ToList();
-        var header = Row(headers);
+        var header = FormatRow(headers);
         var separator = Separator(headers);
         var columns = table.Columns.Select(column => Cells(column, sorted)).ToList();
         var rows = sorted.Select((_, index) => NumberedRow(index, columns));
@@ -51,7 +51,7 @@ internal static class MarkdownTable
     private static string RankedCell(Column.Ranked column, RunMetrics run, Podium podium)
     {
         var estimate = Estimated(column, run);
-        var text = Text(column, estimate);
+        var text = FormatEstimate(column, estimate);
         if (!RanksIn(column, run))
         {
             return double.IsFinite(estimate.Value) ? $"{text}!" : text;
@@ -74,7 +74,7 @@ internal static class MarkdownTable
     /// The value, and its margin when it has one: in percent of it, <c>1608.45 ±2.3%</c>, or in its unit,
     /// <c>0.12 ±0.85</c> (<see cref="Column.Ranked.AbsoluteMargin"/>); <c>1608.45 ±?</c> when the margin is unknown.
     /// </summary>
-    private static string Text(Column.Ranked column, Estimate estimate)
+    private static string FormatEstimate(Column.Ranked column, Estimate estimate)
     {
         var value = column.Text(estimate.Value);
         if (double.IsNaN(estimate.Margin))
@@ -93,7 +93,7 @@ internal static class MarkdownTable
             return value;
         }
 
-        var margin = Formatting.Number(percent, 1);
+        var margin = Formatting.FormatNumber(percent, 1);
         return $"{value} ±{margin}%";
     }
 
@@ -101,10 +101,10 @@ internal static class MarkdownTable
     {
         var number = Formatting.Count(index + 1);
         var cells = columns.Select(column => column[index]).Prepend(number);
-        return Row(cells);
+        return FormatRow(cells);
     }
 
-    private static string Row(IEnumerable<string> cells)
+    private static string FormatRow(IEnumerable<string> cells)
     {
         var joined = string.Join(" | ", cells);
         return $"| {joined} |";

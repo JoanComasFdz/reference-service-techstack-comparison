@@ -22,19 +22,19 @@ internal static class PhysicalMemory
     public static Result<MachineRam, string> Parse(string output)
     {
         var read = PowerShellJson.Objects(output, "memory module", Module);
-        return read.Select(modules => Ram(modules));
+        return read.Select(modules => ToMachineRam(modules));
     }
 
     private static MemoryModule Module(JsonElement element)
     {
-        var bytes = PowerShellJson.Number(element, "Capacity");
-        var speed = PowerShellJson.Number(element, "Speed");
-        var type = PowerShellJson.Number(element, "SMBIOSMemoryType");
-        var manufacturer = PowerShellJson.Text(element, "Manufacturer");
+        var bytes = PowerShellJson.ReadNumber(element, "Capacity");
+        var speed = PowerShellJson.ReadNumber(element, "Speed");
+        var type = PowerShellJson.ReadNumber(element, "SMBIOSMemoryType");
+        var manufacturer = PowerShellJson.ReadText(element, "Manufacturer");
         return new MemoryModule(bytes, speed, type, manufacturer);
     }
 
-    private static MachineRam Ram(IReadOnlyList<MemoryModule> modules)
+    private static MachineRam ToMachineRam(IReadOnlyList<MemoryModule> modules)
     {
         var first = modules[0];
         var totalGb = modules.Sum(module => module.Bytes) / 1024.0 / 1024.0 / 1024.0;

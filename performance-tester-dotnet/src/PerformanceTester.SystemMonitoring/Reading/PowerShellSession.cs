@@ -40,7 +40,7 @@ internal sealed class PowerShellSession(string script, ILogger logger) : IAsyncD
             none => Start(powerShellPath));
         return await running.Match(
             started => AskRunningAsync(started.Value, timeout, cancellationToken),
-            failed => FailedAsync(failed.Error));
+            failed => FailAsync(failed.Error));
     }
 
     /// <inheritdoc/>
@@ -130,7 +130,7 @@ internal sealed class PowerShellSession(string script, ILogger logger) : IAsyncD
         return Task.FromResult<Result<string, string>>(answered);
     }
 
-    private static Task<Result<string, string>> FailedAsync(string reason)
+    private static Task<Result<string, string>> FailAsync(string reason)
     {
         var failed = new Result<string, string>.Failure(reason);
         return Task.FromResult<Result<string, string>>(failed);

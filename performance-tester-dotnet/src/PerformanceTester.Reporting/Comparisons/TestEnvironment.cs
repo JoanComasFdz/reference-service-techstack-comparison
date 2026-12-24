@@ -15,7 +15,7 @@ internal static class TestEnvironment
     /// <param name="reports">The runs compared.</param>
     /// <param name="reference">A run of the reference group.</param>
     /// <param name="runtimeVersion">The .NET version the comparison runs on.</param>
-    public static IReadOnlyList<string> Lines(ReportsToCompare reports, TestReport reference, System.Version runtimeVersion)
+    public static IReadOnlyList<string> Render(ReportsToCompare reports, TestReport reference, System.Version runtimeVersion)
     {
         var system = reference.System;
         var tester = Comparability.TesterCommit(reference.TesterVersion);
@@ -71,11 +71,11 @@ internal static class TestEnvironment
         var drives = string.IsNullOrEmpty(system.WslVersion)
             ? $"{count} drive(s)"
             : $"{count} physical drive(s) on Windows host";
-        var disks = system.Disks.SelectMany((disk, index) => Disk(disk, index + 1));
+        var disks = system.Disks.SelectMany((disk, index) => DescribeDisk(disk, index + 1));
         return [$"**Storage ({drives}):**", string.Empty, .. disks];
     }
 
-    private static IReadOnlyList<string> Disk(DiskInfo disk, int number)
+    private static IReadOnlyList<string> DescribeDisk(DiskInfo disk, int number)
     {
         var drive = Formatting.Count(number);
         IReadOnlyList<string> model = string.IsNullOrEmpty(disk.Model) ? [] : [$"- **Model:** {disk.Model}"];

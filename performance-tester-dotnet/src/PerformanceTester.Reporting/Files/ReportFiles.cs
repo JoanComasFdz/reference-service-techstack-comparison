@@ -50,7 +50,7 @@ internal static class ReportFiles
     /// </summary>
     public static ReportFile Write(TestReport report)
     {
-        var rounded = Rounding.Report(report);
+        var rounded = Rounding.RoundReport(report);
         var json = JsonSerializer.Serialize(rounded, ReportJson.Writing);
         var name = Name(report);
         return new ReportFile(name, json);

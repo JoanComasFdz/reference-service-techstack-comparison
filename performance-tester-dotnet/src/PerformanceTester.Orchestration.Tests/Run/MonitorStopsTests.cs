@@ -26,7 +26,7 @@ public sealed class MonitorStopsTests
         stops.Report(dockerCompleted);
         Assert.IsType<Option<string>.None>(stops.Service);
         Assert.IsType<Option<string>.None>(stops.System);
-        var rabbitMqStop = stops.Container(RabbitMq.Value);
+        var rabbitMqStop = stops.FindContainerStop(RabbitMq.Value);
         Assert.IsType<Option<string>.None>(rabbitMqStop);
     }
 
@@ -61,8 +61,8 @@ public sealed class MonitorStopsTests
         var failed = new DockerMonitorProgress.Failed(RabbitMq, "10 attempts failed");
 
         stops.Report(failed);
-        var rabbitMqStop = stops.Container(RabbitMq.Value);
-        var postgresStop = stops.Container("performancetest-postgres");
+        var rabbitMqStop = stops.FindContainerStop(RabbitMq.Value);
+        var postgresStop = stops.FindContainerStop("performancetest-postgres");
         var reason = Assert.IsType<Option<string>.Some>(rabbitMqStop);
         Assert.Equal("Docker monitoring gave up: 10 attempts failed", reason.Value);
         Assert.IsType<Option<string>.None>(postgresStop);

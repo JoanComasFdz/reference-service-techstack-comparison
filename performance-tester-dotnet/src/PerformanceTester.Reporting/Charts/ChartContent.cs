@@ -47,7 +47,7 @@ internal static class ChartContent
         var systemPoints = report.SystemResourceSamples.Select(sample => (sample.Timestamp, sample.CpuPercent, sample.MemoryUsedMb));
         var system = ResourcePanel(systemPoints, summary.System, ResourceColors.System);
         IReadOnlyList<Panel> panels = [throughput, service, rabbitMq, postgres, system];
-        var lines = PhaseMarks.Lines(report);
+        var lines = PhaseMarks.Place(report);
         var labels = PhaseMarks.Labels(report);
         return new Chart(title, panels, lines, labels);
     }
@@ -78,7 +78,7 @@ internal static class ChartContent
             return [];
         }
 
-        var legend = Legends.Throughput(title, summary);
+        var legend = Legends.DescribeThroughput(title, summary);
         var times = samples.Select(sample => sample.Timestamp.ToOADate()).ToArray();
         var rates = samples.Select(sample => sample.Rate).ToArray();
         return [new Series(legend, times, rates, summary.AvgRate, line, average, ChartStyle.PrimaryFillAlpha, YAxis.Left)];

@@ -28,7 +28,7 @@ internal static class TestOptions
         var app = configuration.MapError(ConfigurationErrors);
         var service = Service(typed);
         var api = ApiSettings.Parse(typed.ApiDuration, typed.ApiWorkers, typed.MaxApiFailures);
-        var warmup = Warmup(typed);
+        var warmup = ParseWarmup(typed);
         var containers = ContainerOverrides.Parse(typed.RabbitMqContainer, typed.PostgresContainer);
         var request = Validation.Combine(app, service, api, warmup, containers, Request);
         return request.MapError(Validation.Flatten);
@@ -56,7 +56,7 @@ internal static class TestOptions
             (e, p, d, r, i) => new ServiceOptions(e, p, d, r, i));
     }
 
-    private static Result<WarmupOptions, IReadOnlyList<string>> Warmup(TestOptionValues typed)
+    private static Result<WarmupOptions, IReadOnlyList<string>> ParseWarmup(TestOptionValues typed)
     {
         var events = WarmupEventsCount.Parse(typed.WarmupEvents);
         var apiCalls = WarmupApiCallsCount.Parse(typed.WarmupApiCalls);

@@ -10,7 +10,7 @@ public sealed class MedalsTests
         IReadOnlyList<Estimate> estimates = [Exact(10), Exact(30), Exact(30), Exact(20), Exact(40)];
         int[] expected = [0, 1, 1, 2, 3];
 
-        var podium = Medals.HighestFirst(estimates);
+        var podium = Medals.PlaceHighestFirst(estimates);
         var places = podium.Placings.Select(placing => placing.Place);
         Assert.Equal(expected, places);
     }
@@ -22,7 +22,7 @@ public sealed class MedalsTests
         double[] expectedValues = [1, 5, 5];
         int[] expectedPlaces = [0, 1, 1];
 
-        var podium = Medals.LowestFirst(estimates);
+        var podium = Medals.PlaceLowestFirst(estimates);
         var values = podium.Placings.Select(placing => placing.Estimate.Value);
         var places = podium.Placings.Select(placing => placing.Place);
         Assert.Equal(expectedValues, values);
@@ -38,7 +38,7 @@ public sealed class MedalsTests
         IReadOnlyList<Estimate> estimates = [second, first];
         int[] expected = [0, 0];
 
-        var podium = Medals.HighestFirst(estimates);
+        var podium = Medals.PlaceHighestFirst(estimates);
         var places = podium.Placings.Select(placing => placing.Place);
         Assert.Equal(expected, places);
     }
@@ -52,7 +52,7 @@ public sealed class MedalsTests
         IReadOnlyList<Estimate> estimates = [first, second];
         int[] expected = [0, 1];
 
-        var podium = Medals.HighestFirst(estimates);
+        var podium = Medals.PlaceHighestFirst(estimates);
         var places = podium.Placings.Select(placing => placing.Place);
         Assert.Equal(expected, places);
     }
@@ -67,7 +67,7 @@ public sealed class MedalsTests
         IReadOnlyList<Estimate> estimates = [further, near, leader];
         int[] expected = [0, 0, 1];
 
-        var podium = Medals.HighestFirst(estimates);
+        var podium = Medals.PlaceHighestFirst(estimates);
         var places = podium.Placings.Select(placing => placing.Place);
         Assert.Equal(expected, places);
     }
@@ -79,7 +79,7 @@ public sealed class MedalsTests
         IReadOnlyList<Estimate> estimates = [Exact(0.0200), Exact(0.0150), Exact(0.0108), Exact(0.0101)];
         int[] expected = [0, 1, 2, 3];
 
-        var podium = Medals.LowestFirst(estimates);
+        var podium = Medals.PlaceLowestFirst(estimates);
         var places = podium.Placings.Select(placing => placing.Place);
         Assert.Equal(expected, places);
     }
@@ -91,7 +91,7 @@ public sealed class MedalsTests
         IReadOnlyList<Estimate> estimates = [Exact(9980), Exact(9995), Exact(10000)];
         int[] expected = [0, 0, 1];
 
-        var podium = Medals.HighestFirst(estimates);
+        var podium = Medals.PlaceHighestFirst(estimates);
         var places = podium.Placings.Select(placing => placing.Place);
         Assert.Equal(expected, places);
     }
@@ -101,7 +101,7 @@ public sealed class MedalsTests
     {
         IReadOnlyList<Estimate> estimates = [Exact(double.NaN), Exact(3)];
 
-        var podium = Medals.HighestFirst(estimates);
+        var podium = Medals.PlaceHighestFirst(estimates);
         var placing = Assert.Single(podium.Placings);
         Assert.Equal(3, placing.Estimate.Value);
     }
@@ -114,7 +114,7 @@ public sealed class MedalsTests
     public void Award_ShouldAddTheMedalOfThePlaceTheValueTook(double value, string expected)
     {
         IReadOnlyList<Estimate> estimates = [Exact(40), Exact(30), Exact(20), Exact(10)];
-        var podium = Medals.HighestFirst(estimates);
+        var podium = Medals.PlaceHighestFirst(estimates);
         var text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var estimate = Exact(value);
 
@@ -126,7 +126,7 @@ public sealed class MedalsTests
     public void Award_ForAValueNotOnThePodium_ShouldLeaveTheTextUnchanged()
     {
         IReadOnlyList<Estimate> estimates = [Exact(40)];
-        var podium = Medals.HighestFirst(estimates);
+        var podium = Medals.PlaceHighestFirst(estimates);
         var estimate = Exact(39.9);
 
         var awarded = Medals.Award("39.9", estimate, podium);
@@ -142,7 +142,7 @@ public sealed class MedalsTests
         IReadOnlyList<Estimate> estimates = [far, leader];
         int[] expected = [0, 0];
 
-        var podium = Medals.HighestFirst(estimates);
+        var podium = Medals.PlaceHighestFirst(estimates);
         var places = podium.Placings.Select(placing => placing.Place);
         Assert.Equal(expected, places);
     }
@@ -158,7 +158,7 @@ public sealed class MedalsTests
         IReadOnlyList<Estimate> estimates = [third, unknown, first];
         int[] expected = [0, 0, 1];
 
-        var podium = Medals.LowestFirst(estimates);
+        var podium = Medals.PlaceLowestFirst(estimates);
         var places = podium.Placings.Select(placing => placing.Place);
         Assert.Equal(expected, places);
     }

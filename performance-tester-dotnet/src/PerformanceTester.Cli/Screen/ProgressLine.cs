@@ -26,7 +26,7 @@ internal static class ProgressLine
         command.Match(
             print => Written(notStarted, print.Lines),
             log => LogWithoutProgress(notStarted, log.Message),
-            startProgress => Started(),
+            startProgress => Start(),
             showProgress => NoChange(notStarted),
             hideProgress => NoChange(notStarted),
             stopProgress => NoChange(notStarted));
@@ -49,7 +49,7 @@ internal static class ProgressLine
             hideProgress => Hide(active),
             stopProgress => Stop(active));
 
-    private static ScreenStep Started()
+    private static ScreenStep Start()
     {
         var none = new Option<string>.None();
         var active = new ProgressLineState.Active(none);

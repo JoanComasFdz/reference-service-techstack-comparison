@@ -36,7 +36,7 @@ public sealed class TestEnvironmentTests
             "",
         ];
 
-        var lines = Cultures.Under(Cultures.German, () => TestEnvironment.Lines(reports, reports.Value[0], Runtime));
+        var lines = Cultures.Under(Cultures.German, () => TestEnvironment.Render(reports, reports.Value[0], Runtime));
         Assert.Equal(expected, lines);
     }
 
@@ -74,7 +74,7 @@ public sealed class TestEnvironmentTests
             "",
         ];
 
-        var lines = TestEnvironment.Lines(reports, reports.Value[0], Runtime);
+        var lines = TestEnvironment.Render(reports, reports.Value[0], Runtime);
         Assert.Equal(expected, lines.Skip(5).Take(expected.Length));
     }
 }

@@ -17,26 +17,26 @@ internal static class RunSummaries
     /// </summary>
     public static RunSummary Summarize(TestReport report)
     {
-        var eventsAverage = Throughputs.Events(report);
-        var events = Throughput(report.EventsThroughputSamples, eventsAverage);
-        var apiAverage = Throughputs.Api(report);
-        var api = Throughput(report.ApiThroughputSamples, apiAverage);
+        var eventsAverage = Throughputs.SummarizeEvents(report);
+        var events = CalculateThroughput(report.EventsThroughputSamples, eventsAverage);
+        var apiAverage = Throughputs.SummarizeApi(report);
+        var api = CalculateThroughput(report.ApiThroughputSamples, apiAverage);
         var writeApiAverage = Throughputs.WriteApi(report);
-        var writeApi = Throughput(report.WriteApiThroughputSamples, writeApiAverage);
+        var writeApi = CalculateThroughput(report.WriteApiThroughputSamples, writeApiAverage);
         var successfulRequests = report.Results.Phase3Api.SuccessCount;
         var successfulRequestsScaled = Scaled(api.Margin, api.AvgRate, successfulRequests);
         var successfulRequestsMargin = Rounded(successfulRequestsScaled, 2);
         var writeApiSuccessfulRequests = report.Results.Phase4WriteApi?.SuccessCount ?? 0;
         var writeApiSuccessfulRequestsScaled = Scaled(writeApi.Margin, writeApi.AvgRate, writeApiSuccessfulRequests);
         var writeApiSuccessfulRequestsMargin = Rounded(writeApiSuccessfulRequestsScaled, 2);
-        var cpu = Cpu(report);
-        var serviceSamples = MeasuredWindow.Samples(report, report.ProcessResourceSamples, sample => sample.ElapsedSeconds);
+        var cpu = CalculateCpu(report);
+        var serviceSamples = MeasuredWindow.SelectInside(report, report.ProcessResourceSamples, sample => sample.ElapsedSeconds);
         var service = Use(serviceSamples, sample => sample.CpuPercent, sample => sample.MemoryRssMb);
-        var systemSamples = MeasuredWindow.Samples(report, report.SystemResourceSamples, sample => sample.ElapsedSeconds);
+        var systemSamples = MeasuredWindow.SelectInside(report, report.SystemResourceSamples, sample => sample.ElapsedSeconds);
         var system = Use(systemSamples, sample => sample.CpuPercent, sample => sample.MemoryUsedMb);
-        var rabbitMqSamples = MeasuredWindow.Samples(report, report.RabbitMqResourceSamples, sample => sample.ElapsedSeconds);
+        var rabbitMqSamples = MeasuredWindow.SelectInside(report, report.RabbitMqResourceSamples, sample => sample.ElapsedSeconds);
         var rabbitMq = Use(rabbitMqSamples, sample => sample.CpuPercent, sample => sample.MemoryMb);
-        var postgresSamples = MeasuredWindow.Samples(report, report.PostgresResourceSamples, sample => sample.ElapsedSeconds);
+        var postgresSamples = MeasuredWindow.SelectInside(report, report.PostgresResourceSamples, sample => sample.ElapsedSeconds);
         var postgres = Use(postgresSamples, sample => sample.CpuPercent, sample => sample.MemoryMb);
         return new RunSummary
         {
@@ -54,7 +54,7 @@ internal static class RunSummaries
     }
 
     /// <summary><paramref name="summary"/> with the margin of its average and its ramp, from its samples' rates.</summary>
-    private static ThroughputSummary Throughput(IReadOnlyList<ThroughputMetricSample> samples, ThroughputSummary summary)
+    private static ThroughputSummary CalculateThroughput(IReadOnlyList<ThroughputMetricSample> samples, ThroughputSummary summary)
     {
         var rates = samples.Select(sample => sample.Rate).ToList();
         var margin = MeanMargin.Calculate(rates);
@@ -70,7 +70,7 @@ internal static class RunSummaries
     /// exact, the margin says how much the service's CPU moved inside the phase. Each margin also adds the clock's
     /// step (<see cref="TickMarginMs"/>).
     /// </summary>
-    private static CpuPerWork Cpu(TestReport report)
+    private static CpuPerWork CalculateCpu(TestReport report)
     {
         var phases = report.PhaseTimestamps;
         var eventsSeconds = phases.Phase2End - phases.Phase2Start;

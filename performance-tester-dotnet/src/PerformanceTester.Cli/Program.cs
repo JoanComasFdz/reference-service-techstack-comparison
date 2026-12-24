@@ -107,7 +107,7 @@ public static class Program
     private static Task<int> ShowUnreadableAsync(string reason, ConsoleScreen screen)
     {
         IReadOnlyList<string> reasons = [$"Configuration error: {reason}"];
-        var ending = TestOutput.Rejected(reasons);
+        var ending = TestOutput.DescribeRejected(reasons);
         screen.Print(ending.Lines);
         var exitCode = (int)ending.ExitCode;
         return Task.FromResult(exitCode);

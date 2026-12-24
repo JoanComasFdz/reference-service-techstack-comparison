@@ -43,7 +43,7 @@ public sealed class ComparisonMarkdownTests
             "## Performance Highlights",
         ];
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         var headings = lines.Where(line => line.StartsWith('#'));
         Assert.Equal(expected, headings);
         Assert.Equal("**Generated:** 2026-12-18 07:00:01 UTC", lines[2]);
@@ -59,7 +59,7 @@ public sealed class ComparisonMarkdownTests
         var old = Runs.Of("python", runtime: 40, cpu: 10);
         var reports = Runs.ToCompare(go, rust, old);
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         var heading = lines.IndexOf("### Write API Throughput (sorted by Avg - higher is better)");
         Assert.True(heading > lines.IndexOf("### API Throughput (sorted by Avg - higher is better)"));
         var rows = lines.Skip(heading + 4).TakeWhile(line => line.StartsWith('|')).ToList();
@@ -77,7 +77,7 @@ public sealed class ComparisonMarkdownTests
         var old = Runs.Of("python", runtime: 40, cpu: 10);
         var reports = Runs.ToCompare(go, old);
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         var heading = lines.IndexOf("### Warmup: Time Lost Before Full Speed (sorted by Lost - lower is better)");
         Assert.True(heading > lines.IndexOf("### API Throughput (sorted by Avg - higher is better)"));
         var rows = lines.Skip(heading + 4).TakeWhile(line => line.StartsWith('|')).ToList();
@@ -91,7 +91,7 @@ public sealed class ComparisonMarkdownTests
         var old = Runs.Of("python", runtime: 40, cpu: 10);
         var reports = Runs.ToCompare(old);
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         Assert.DoesNotContain(lines, line => line.StartsWith("### Warmup", StringComparison.Ordinal));
     }
 
@@ -101,9 +101,9 @@ public sealed class ComparisonMarkdownTests
         var go = Runs.Of("go", runtime: 30.5, cpu: 10.25);
         var rust = Runs.Of("rust", runtime: 20.75, cpu: 4.5);
         var reports = Runs.ToCompare(go, rust);
-        var invariant = Cultures.Under(CultureInfo.InvariantCulture, () => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
+        var invariant = Cultures.Under(CultureInfo.InvariantCulture, () => ComparisonMarkdown.Render(reports, GeneratedAt, Runtime));
 
-        var german = Cultures.Under(Cultures.German, () => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
+        var german = Cultures.Under(Cultures.German, () => ComparisonMarkdown.Render(reports, GeneratedAt, Runtime));
         Assert.Equal(invariant, german);
         var germanTexts = german.Select(line => line.Value);
         Assert.Contains("| 1 | 2026-12-17 09:05:07 | rust | 20.75 | 100 | 100 | 30s | 1 |", germanTexts);
@@ -117,7 +117,7 @@ public sealed class ComparisonMarkdownTests
         var rust = Runs.Aborted(abortedRun, "Aborting: 5 consecutive\nfailures detected");
         var reports = Runs.ToCompare(go, rust);
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Aborted runs:**", StringComparison.Ordinal));
         Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
         Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
@@ -133,7 +133,7 @@ public sealed class ComparisonMarkdownTests
         var rust = Runs.WithReadErrors(failingRun, requests: 3000, failed: 1350);
         var reports = Runs.ToCompare(go, rust);
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Runs with failed requests:** more than 0.1 %", StringComparison.Ordinal));
         Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
         Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
@@ -149,7 +149,7 @@ public sealed class ComparisonMarkdownTests
         var rust = Runs.WithEventsStored(lossyRun, 60);
         var reports = Runs.ToCompare(go, rust);
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Runs whose stored rows don't match their work:**", StringComparison.Ordinal));
         Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
         Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
@@ -167,7 +167,7 @@ public sealed class ComparisonMarkdownTests
         var rust = Runs.WithServiceCoverage(exitedRun, samples: 12, largestGap: 29.5, stopReason: "the process exited");
         var reports = Runs.ToCompare(go, rust);
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Runs with incomplete monitoring:** the service's or the machine's monitor stopped early or took no sample for more than 5 s", StringComparison.Ordinal));
         Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
         Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
@@ -189,7 +189,7 @@ public sealed class ComparisonMarkdownTests
         var python = Runs.WithEventsStored(stray, 10);
         var reports = Runs.ToCompare(python, go, rust);
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         var warning = lines.FindIndex(line => line.StartsWith("**⚠️ Runs with other settings:**", StringComparison.Ordinal));
         Assert.True(warning > lines.IndexOf("## Test Runs Overview (sorted by Runtime - not ranked)"));
         Assert.True(warning < lines.IndexOf("## Throughput Comparison"));
@@ -207,7 +207,7 @@ public sealed class ComparisonMarkdownTests
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var reports = Runs.ToCompare(go);
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         Assert.DoesNotContain(lines, line => line.Contains("Aborted runs", StringComparison.Ordinal));
         Assert.DoesNotContain(lines, line => line.Contains("Runs with failed requests", StringComparison.Ordinal));
         Assert.DoesNotContain(lines, line => line.Contains("Runs whose stored rows", StringComparison.Ordinal));
@@ -221,7 +221,7 @@ public sealed class ComparisonMarkdownTests
         var broken = Runs.Of("my\nservice", runtime: 30, cpu: 10);
         var reports = Runs.ToCompare(broken);
 
-        Assert.Throws<InvalidOperationException>(() => ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime));
+        Assert.Throws<InvalidOperationException>(() => ComparisonMarkdown.Render(reports, GeneratedAt, Runtime));
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public sealed class ComparisonMarkdownTests
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var reports = Runs.ToCompare(go);
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         Assert.Equal("## What This Compares", lines[4]);
         Assert.StartsWith("**A baseline, not a race.**", lines[6], StringComparison.Ordinal);
         Assert.DoesNotContain(lines, line => line.StartsWith("**⚠️ Beyond the baseline:**", StringComparison.Ordinal));
@@ -244,7 +244,7 @@ public sealed class ComparisonMarkdownTests
         var go = goRun with { Configuration = configuration };
         var reports = Runs.ToCompare(go);
 
-        var lines = ComparisonMarkdown.Lines(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
+        var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();
         Assert.Contains(lines, line => line.StartsWith("**⚠️ Beyond the baseline:** these runs used 4 API workers, not 1", StringComparison.Ordinal));
     }
 }

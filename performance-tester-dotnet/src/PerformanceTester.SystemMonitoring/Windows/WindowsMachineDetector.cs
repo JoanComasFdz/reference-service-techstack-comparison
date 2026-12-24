@@ -46,9 +46,9 @@ internal sealed class WindowsMachineDetector : IMachineDetector
         var arguments = PowerShell.Arguments(PhysicalDisks.Command);
         var diskQuery = await _commands.RunAsync(PowerShell.FileName, arguments, PowerShell.Timeout);
         var logicalProcessors = Environment.ProcessorCount;
-        var cpu = processor.Select(found => WmiHardware.Cpu(found, logicalProcessors));
+        var cpu = processor.Select(found => WmiHardware.ToMachineCpu(found, logicalProcessors));
         var ram = from read in modules
-                  from described in WmiHardware.Ram(read)
+                  from described in WmiHardware.ParseRam(read)
                   select described;
         var fromPowerShell = from output in diskQuery
                              from listed in PhysicalDisks.Parse(output)
@@ -57,7 +57,7 @@ internal sealed class WindowsMachineDetector : IMachineDetector
             success => Task.FromResult(success.Value),
             failure => ReadDisksFromWmiAsync(failure.Error));
         var release = Environment.OSVersion.Version.ToString();
-        var undetectedCpu = Undetected.Cpu(logicalProcessors);
+        var undetectedCpu = Undetected.BuildCpu(logicalProcessors);
         var cpuInfo = ValueOrUndetected(cpu, "CPU", undetectedCpu);
         var ramInfo = ValueOrUndetected(ram, "RAM", Undetected.Ram);
         return new Machine
@@ -76,7 +76,7 @@ internal sealed class WindowsMachineDetector : IMachineDetector
     {
         _logger.LogWarning("Couldn't list the disks with PowerShell, asking WMI instead: {Reason}", powerShellFailure);
         var drives = await ReadDiskDrivesAsync();
-        var disks = drives.Select(WmiHardware.Disks);
+        var disks = drives.Select(WmiHardware.ToMachineDisks);
         return ValueOrUndetected(disks, "disks", []);
     }
 
@@ -106,9 +106,9 @@ internal sealed class WindowsMachineDetector : IMachineDetector
         }
 
         var first = processors[0];
-        var name = Text(first, "Name");
-        var cores = Text(first, "NumberOfCores");
-        var speed = Text(first, "MaxClockSpeed");
+        var name = ReadText(first, "Name");
+        var cores = ReadText(first, "NumberOfCores");
+        var speed = ReadText(first, "MaxClockSpeed");
         var processor = new WmiProcessor(name, cores, speed);
         return new Option<WmiProcessor>.Some(processor);
     }
@@ -118,10 +118,10 @@ internal sealed class WindowsMachineDetector : IMachineDetector
 
     private static WmiMemoryModule MemoryModule(ManagementBaseObject module)
     {
-        var bytes = Bytes(module, "Capacity");
-        var speed = Text(module, "Speed");
-        var type = Text(module, "SMBIOSMemoryType");
-        var manufacturer = Text(module, "Manufacturer");
+        var bytes = ReadBytes(module, "Capacity");
+        var speed = ReadText(module, "Speed");
+        var type = ReadText(module, "SMBIOSMemoryType");
+        var manufacturer = ReadText(module, "Manufacturer");
         return new WmiMemoryModule(bytes, speed, type, manufacturer);
     }
 
@@ -130,9 +130,9 @@ internal sealed class WindowsMachineDetector : IMachineDetector
 
     private static WmiDiskDrive DiskDrive(ManagementBaseObject drive)
     {
-        var model = Text(drive, "Model");
-        var bytes = Bytes(drive, "Size");
-        var mediaType = Text(drive, "MediaType");
+        var model = ReadText(drive, "Model");
+        var bytes = ReadBytes(drive, "Size");
+        var mediaType = ReadText(drive, "MediaType");
         return new WmiDiskDrive(model, bytes, mediaType);
     }
 
@@ -158,18 +158,18 @@ internal sealed class WindowsMachineDetector : IMachineDetector
             }
         });
 
-    private static Option<string> Text(ManagementBaseObject item, string property) =>
+    private static Option<string> ReadText(ManagementBaseObject item, string property) =>
         item[property] is { } value
-            ? Some(value)
+            ? ToSomeText(value)
             : new Option<string>.None();
 
-    private static Option<string> Some(object value)
+    private static Option<string> ToSomeText(object value)
     {
         var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
         return new Option<string>.Some(text);
     }
 
-    private static long Bytes(ManagementBaseObject item, string property) =>
+    private static long ReadBytes(ManagementBaseObject item, string property) =>
         Convert.ToInt64(item[property] ?? 0L, CultureInfo.InvariantCulture);
 #else
     private static Task<Result<Option<WmiProcessor>, string>> ReadProcessorAsync() => NotBuiltOnWindowsAsync<Option<WmiProcessor>>();

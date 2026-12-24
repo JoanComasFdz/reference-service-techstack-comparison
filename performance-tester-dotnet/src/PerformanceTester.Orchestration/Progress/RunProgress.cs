@@ -32,7 +32,7 @@ internal static class RunProgress
     public static Option<TestRunProgress> FromApi(ApiLoadTesterProgress progress) =>
         progress.Match(
             testStarted => Nothing,
-            requestsCounted => Counted(requestsCounted),
+            requestsCounted => ToRequestsCounted(requestsCounted),
             testFinished => Nothing);
 
     private static EventProgressStep Consumed(DateTimeOffset now, EventConsumerProgress.EventReceived received)
@@ -49,7 +49,7 @@ internal static class RunProgress
         return new EventProgressStep(lastReport, report);
     }
 
-    private static Option<TestRunProgress> Counted(ApiLoadTesterProgress.RequestsCounted counted)
+    private static Option<TestRunProgress> ToRequestsCounted(ApiLoadTesterProgress.RequestsCounted counted)
     {
         var requests = new TestRunProgress.ApiRequestsCounted(counted.Elapsed, counted.Duration.Value, counted.Requests.Value);
         return new Option<TestRunProgress>.Some(requests);

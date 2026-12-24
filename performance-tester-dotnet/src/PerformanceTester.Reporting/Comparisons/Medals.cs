@@ -18,14 +18,14 @@ internal static class Medals
     private static readonly IReadOnlyList<string> Symbols = ["🥇", "🥈", "🥉"];
 
     /// <summary>The podium of a column where higher is better (throughput, total requests). Missing values (NaN) take no place.</summary>
-    public static Podium HighestFirst(IEnumerable<Estimate> estimates)
+    public static Podium PlaceHighestFirst(IEnumerable<Estimate> estimates)
     {
         var sorted = estimates.Where(IsKnown).OrderByDescending(estimate => estimate.Value);
         return Place(sorted);
     }
 
     /// <summary>The podium of a column where lower is better (runtime, resources, response time). Missing values (NaN) take no place.</summary>
-    public static Podium LowestFirst(IEnumerable<Estimate> estimates)
+    public static Podium PlaceLowestFirst(IEnumerable<Estimate> estimates)
     {
         var sorted = estimates.Where(IsKnown).OrderBy(estimate => estimate.Value);
         return Place(sorted);
@@ -46,11 +46,11 @@ internal static class Medals
     private static Podium Place(IEnumerable<Estimate> sorted)
     {
         IReadOnlyList<Placing> none = [];
-        var placings = sorted.Aggregate(none, Next);
+        var placings = sorted.Aggregate(none, PlaceNext);
         return new Podium(placings);
     }
 
-    private static IReadOnlyList<Placing> Next(IReadOnlyList<Placing> placed, Estimate estimate)
+    private static IReadOnlyList<Placing> PlaceNext(IReadOnlyList<Placing> placed, Estimate estimate)
     {
         if (placed.Count == 0)
         {

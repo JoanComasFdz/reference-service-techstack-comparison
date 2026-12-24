@@ -35,7 +35,7 @@ public sealed class ConsoleLinesTests
     {
         var expected = "{DarkGray:  Events              }10,000";
 
-        var row = ConsoleLines.Row("Events", "10,000");
+        var row = ConsoleLines.FormatRow("Events", "10,000");
         var shown = Shown.Text(row);
         Assert.Equal(expected, shown);
     }
@@ -43,7 +43,7 @@ public sealed class ConsoleLinesTests
     [Fact]
     public void Row_WhenTheLabelIsEmpty_ShouldBeAnEmptyLine()
     {
-        var row = ConsoleLines.Row("", "");
+        var row = ConsoleLines.FormatRow("", "");
         var shown = Shown.Text(row);
         Assert.Equal("", shown);
     }

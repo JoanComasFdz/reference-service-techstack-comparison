@@ -50,7 +50,7 @@ internal sealed class CompareCommand : Command
     private async Task<ExitCode> CompareAsync(ResultsSourceFolder folder, CancellationToken cancellationToken)
     {
         var outcome = await ReadAndWriteAsync(folder, cancellationToken);
-        var ending = CompareOutput.Ending(outcome, folder);
+        var ending = CompareOutput.DescribeEnding(outcome, folder);
         _screen.Print(ending.Lines);
         return ending.ExitCode;
     }
@@ -66,7 +66,7 @@ internal sealed class CompareCommand : Command
             var loaded = await TestReportLoader.LoadFromFolderAsync(folder, cancellationToken);
             return await loaded.Match(
                 success => CompareLoadedAsync(success.Value, folder, cancellationToken),
-                failure => Unreadable(failure.Error));
+                failure => FailUnreadable(failure.Error));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -82,7 +82,7 @@ internal sealed class CompareCommand : Command
         var toCompare = ReportsToCompare.Parse(loaded);
         return toCompare.Match(
             success => WriteAsync(success.Value, folder, cancellationToken),
-            failure => NothingToCompare());
+            failure => FailNothingToCompare());
     }
 
     private static async Task<CompareOutcome> WriteAsync(
@@ -96,13 +96,13 @@ internal sealed class CompareCommand : Command
             failure => new CompareOutcome.Unwritable(reports, failure.Error));
     }
 
-    private static Task<CompareOutcome> Unreadable(string reason)
+    private static Task<CompareOutcome> FailUnreadable(string reason)
     {
         CompareOutcome unreadable = new CompareOutcome.Unreadable(reason);
         return Task.FromResult(unreadable);
     }
 
-    private static Task<CompareOutcome> NothingToCompare()
+    private static Task<CompareOutcome> FailNothingToCompare()
     {
         CompareOutcome nothing = new CompareOutcome.NothingToCompare();
         return Task.FromResult(nothing);
@@ -110,7 +110,7 @@ internal sealed class CompareCommand : Command
 
     private Task<ExitCode> ShowRejectedAsync(string reason)
     {
-        var ending = CompareOutput.Rejected(reason);
+        var ending = CompareOutput.DescribeRejected(reason);
         _screen.Print(ending.Lines);
         return Task.FromResult(ending.ExitCode);
     }

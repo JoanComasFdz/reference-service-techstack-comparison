@@ -55,29 +55,29 @@ internal static class ComparisonMarkdown
     /// <param name="reports">The runs compared.</param>
     /// <param name="generatedAt">When the comparison is made (UTC).</param>
     /// <param name="runtimeVersion">The .NET version the comparison runs on.</param>
-    public static IReadOnlyList<Line> Lines(ReportsToCompare reports, DateTime generatedAt, System.Version runtimeVersion)
+    public static IReadOnlyList<Line> Render(ReportsToCompare reports, DateTime generatedAt, System.Version runtimeVersion)
     {
         var generated = Formatting.UtcDate(generatedAt);
         var measured = reports.Value.Select(Metrics.Measure).ToList();
         var runs = Comparability.Mark(measured);
         var reference = runs.First(run => run.IsComparable).Report;
-        var environment = TestEnvironment.Lines(reports, reference, runtimeVersion);
-        var overview = MarkdownTable.Lines(Tables.Runs, runs);
+        var environment = TestEnvironment.Render(reports, reference, runtimeVersion);
+        var overview = MarkdownTable.Render(Tables.Runs, runs);
         var aborted = AbortedLines(runs);
         var failing = FailingLines(runs);
         var notStored = NotStoredLines(runs);
         var incompleteMonitoring = IncompleteMonitoringLines(runs);
         var otherSettings = OtherSettingsLines(runs);
         var warmup = WarmupLines(runs);
-        var events = MarkdownTable.Lines(Tables.Events, runs);
-        var api = MarkdownTable.Lines(Tables.Api, runs);
+        var events = MarkdownTable.Render(Tables.Events, runs);
+        var api = MarkdownTable.Render(Tables.Api, runs);
         var writeApi = WriteApiLines(runs);
-        var cpu = MarkdownTable.Lines(Tables.Cpu, runs);
-        var memory = MarkdownTable.Lines(Tables.Memory, runs);
-        var systemWide = MarkdownTable.Lines(Tables.SystemWide, runs);
-        var highlights = Highlights.Lines(runs);
+        var cpu = MarkdownTable.Render(Tables.Cpu, runs);
+        var memory = MarkdownTable.Render(Tables.Memory, runs);
+        var systemWide = MarkdownTable.Render(Tables.SystemWide, runs);
+        var highlights = Highlights.Render(runs);
         var purpose = PurposeLines(reference);
-        var atAGlance = AtAGlance.Lines(runs);
+        var atAGlance = AtAGlance.Render(runs);
         IReadOnlyList<string> texts =
         [
             "# Baseline Comparison Report",
@@ -145,7 +145,7 @@ internal static class ComparisonMarkdown
             return [];
         }
 
-        var threshold = Formatting.Number(RunMetrics.MaxErrorPercent, 1);
+        var threshold = Formatting.FormatNumber(RunMetrics.MaxErrorPercent, 1);
         var counts = failing.SelectMany(ErrorCounts).Select(count => $"- {count}");
         return
         [
@@ -168,7 +168,7 @@ internal static class ComparisonMarkdown
             return [];
         }
 
-        var mismatches = notStored.SelectMany(run => Named(run, run.StorageMismatches));
+        var mismatches = notStored.SelectMany(run => PrefixWithService(run, run.StorageMismatches));
         return
         [
             "**⚠️ Runs whose stored rows don't match their work:** each event the service answers and each write it confirms is one row in its database, which the tester empties before each phase. A service that answers without storing, or stores twice, does less or other work than the rest. They are shown, but get no medal and no highlight.",
@@ -190,8 +190,8 @@ internal static class ComparisonMarkdown
             return [];
         }
 
-        var maxGap = Formatting.Number(MonitorGaps.MaxGapSeconds, 0);
-        var gaps = incomplete.SelectMany(run => Named(run, run.MonitoringGaps));
+        var maxGap = Formatting.FormatNumber(MonitorGaps.MaxGapSeconds, 0);
+        var gaps = incomplete.SelectMany(run => PrefixWithService(run, run.MonitoringGaps));
         return
         [
             $"**⚠️ Runs with incomplete monitoring:** the service's or the machine's monitor stopped early or took no sample for more than {maxGap} s of the measured window, so their resource averages and peaks cover only part of the run. They are shown, but get no medal and no highlight.",
@@ -225,7 +225,7 @@ internal static class ComparisonMarkdown
     }
 
     /// <summary>Each of <paramref name="items"/> as a list item, after the run's service: "- go: …".</summary>
-    private static IEnumerable<string> Named(RunMetrics run, IEnumerable<string> items)
+    private static IEnumerable<string> PrefixWithService(RunMetrics run, IEnumerable<string> items)
     {
         var name = run.Report.MonitoredProcess.Name;
         return items.Select(item => $"- {name}: {item}");
@@ -253,7 +253,7 @@ internal static class ComparisonMarkdown
         var failed = Formatting.Count(api.ErrorCount);
         var total = Formatting.Count(api.TotalRequests);
         var percent = RunMetrics.ErrorPercent(api);
-        var percentText = Formatting.Number(percent, 2);
+        var percentText = Formatting.FormatNumber(percent, 2);
         return $"{failed} of {total} ({percentText} %)";
     }
 
@@ -264,17 +264,17 @@ internal static class ComparisonMarkdown
         var write = run.Report.Results.Phase4WriteApi;
         if (read.WasAborted)
         {
-            yield return $"{name}: read API test aborted ({Reason(read)})";
+            yield return $"{name}: read API test aborted ({FormatAbortReason(read)})";
         }
 
         if (write?.WasAborted == true)
         {
-            yield return $"{name}: write API test aborted ({Reason(write)})";
+            yield return $"{name}: write API test aborted ({FormatAbortReason(write)})";
         }
     }
 
     /// <summary>The abort's reason on one line: it comes from k6's error output, which can span several.</summary>
-    private static string Reason(ApiResults api)
+    private static string FormatAbortReason(ApiResults api)
     {
         if (string.IsNullOrWhiteSpace(api.AbortReason))
         {
@@ -290,14 +290,14 @@ internal static class ComparisonMarkdown
     private static IReadOnlyList<string> WriteApiLines(IReadOnlyList<RunMetrics> runs)
     {
         var written = runs.Where(HasWriteTest).ToList();
-        return written.Count == 0 ? [] : MarkdownTable.Lines(Tables.WriteApi, written);
+        return written.Count == 0 ? [] : MarkdownTable.Render(Tables.WriteApi, written);
     }
 
     /// <summary>The warmup table, of the runs whose report recorded the warmup; nothing when none has.</summary>
     private static IReadOnlyList<string> WarmupLines(IReadOnlyList<RunMetrics> runs)
     {
         var warmedUp = runs.Where(HasWarmup).ToList();
-        return warmedUp.Count == 0 ? [] : MarkdownTable.Lines(Tables.Warmup, warmedUp);
+        return warmedUp.Count == 0 ? [] : MarkdownTable.Render(Tables.Warmup, warmedUp);
     }
 
     private static bool HasWarmup(RunMetrics run) => run.Report.Results.Phase0Warmup is not null;

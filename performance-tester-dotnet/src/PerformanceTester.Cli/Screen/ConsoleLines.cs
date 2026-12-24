@@ -45,7 +45,7 @@ internal static class ConsoleLines
     /// A table row: the label indented by two spaces and padded to 20 characters, in dark grey, then the value. An empty
     /// label is an empty line, which separates groups of rows.
     /// </summary>
-    public static ConsoleLine Row(string label, string value)
+    public static ConsoleLine FormatRow(string label, string value)
     {
         if (label.Length == 0)
         {

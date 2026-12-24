@@ -20,7 +20,7 @@ internal static class Legends
     /// A throughput series: average (with the time per event it implies, 1000 / rate), minimum, maximum,
     /// standard deviation and coefficient of variation.
     /// </summary>
-    public static string Throughput(string title, ThroughputSummary summary) => string.Create(
+    public static string DescribeThroughput(string title, ThroughputSummary summary) => string.Create(
         CultureInfo.InvariantCulture,
         $"{title}\n" +
         $"Avg: {summary.AvgRate:F1} ({summary.AvgResponseTimeMs:F2} ms each)\n" +

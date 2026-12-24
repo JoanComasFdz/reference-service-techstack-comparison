@@ -16,9 +16,9 @@ internal static class ReportText
     {
         var process = report.MonitoredProcess with { Name = ControlCharacters.Clean(report.MonitoredProcess.Name) };
         var system = Machine(report.System);
-        var configuration = Configuration(report.Configuration);
-        var rabbitMq = Container(report.RabbitMqContainerInfo);
-        var postgres = Container(report.PostgresContainerInfo);
+        var configuration = CleanConfiguration(report.Configuration);
+        var rabbitMq = CleanContainer(report.RabbitMqContainerInfo);
+        var postgres = CleanContainer(report.PostgresContainerInfo);
         return report with
         {
             MonitoredProcess = process,
@@ -34,32 +34,32 @@ internal static class ReportText
         var cpu = system.Cpu with { Model = ControlCharacters.Clean(system.Cpu.Model) };
         var ram = system.Ram with
         {
-            Speed = Optional(system.Ram.Speed),
-            Type = Optional(system.Ram.Type),
-            Manufacturer = Optional(system.Ram.Manufacturer),
+            Speed = CleanOptional(system.Ram.Speed),
+            Type = CleanOptional(system.Ram.Type),
+            Manufacturer = CleanOptional(system.Ram.Manufacturer),
         };
-        IReadOnlyList<DiskInfo> disks = [.. system.Disks.Select(Disk)];
+        IReadOnlyList<DiskInfo> disks = [.. system.Disks.Select(CleanDisk)];
         return system with
         {
             Os = ControlCharacters.Clean(system.Os),
             OsRelease = ControlCharacters.Clean(system.OsRelease),
             OsVersion = ControlCharacters.Clean(system.OsVersion),
-            WslVersion = Optional(system.WslVersion),
+            WslVersion = CleanOptional(system.WslVersion),
             Cpu = cpu,
             Ram = ram,
             Disks = disks,
         };
     }
 
-    private static DiskInfo Disk(DiskInfo disk) => disk with
+    private static DiskInfo CleanDisk(DiskInfo disk) => disk with
     {
         Name = ControlCharacters.Clean(disk.Name),
         Size = ControlCharacters.Clean(disk.Size),
         Type = ControlCharacters.Clean(disk.Type),
-        Model = Optional(disk.Model),
+        Model = CleanOptional(disk.Model),
     };
 
-    private static ReportConfiguration Configuration(ReportConfiguration configuration) => configuration with
+    private static ReportConfiguration CleanConfiguration(ReportConfiguration configuration) => configuration with
     {
         ApiDuration = ControlCharacters.Clean(configuration.ApiDuration),
         RabbitmqExchange = ControlCharacters.Clean(configuration.RabbitmqExchange),
@@ -69,7 +69,7 @@ internal static class ReportText
         ConsumeEventType = ControlCharacters.Clean(configuration.ConsumeEventType),
     };
 
-    private static ContainerInfo? Container(ContainerInfo? container)
+    private static ContainerInfo? CleanContainer(ContainerInfo? container)
     {
         return container is null
             ? null
@@ -77,5 +77,5 @@ internal static class ReportText
     }
 
     /// <summary>A text the file may leave out (<c>null</c> at this JSON boundary), cleaned when it is there.</summary>
-    private static string? Optional(string? text) => text is null ? null : ControlCharacters.Clean(text);
+    private static string? CleanOptional(string? text) => text is null ? null : ControlCharacters.Clean(text);
 }

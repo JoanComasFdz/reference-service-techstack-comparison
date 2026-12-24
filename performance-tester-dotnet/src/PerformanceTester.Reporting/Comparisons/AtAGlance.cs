@@ -14,26 +14,26 @@ internal static class AtAGlance
 
     /// <summary>The section's lines.</summary>
     /// <param name="runs">The runs compared, at least one.</param>
-    public static IReadOnlyList<string> Lines(IReadOnlyList<RunMetrics> runs)
+    public static IReadOnlyList<string> Render(IReadOnlyList<RunMetrics> runs)
     {
         IReadOnlyList<Column> columns =
         [
             Tables.Process,
-            Placed(runs, "Events/s", run => run.Events.AvgRate, run => run.Margins.EventsRate, Medals.HighestFirst, 2),
-            Placed(runs, "Read calls/s", run => run.Api.AvgRate, run => run.Margins.ApiRate, Medals.HighestFirst, 2),
-            Placed(runs, "Write calls/s", run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.HighestFirst, 2),
-            Placed(runs, "CPU ms/event", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.LowestFirst, 3),
-            Placed(runs, "CPU ms/call", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.LowestFirst, 3),
-            Placed(runs, "CPU ms/write", run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, Medals.LowestFirst, 3),
-            Placed(runs, "Peak Memory (MiB)", run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.LowestFirst, 2),
-            Placed(runs, "Warmup lost (s)", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.LowestFirst, 2, run => run.IsWarmupLostRanked),
+            Placed(runs, "Events/s", run => run.Events.AvgRate, run => run.Margins.EventsRate, Medals.PlaceHighestFirst, 2),
+            Placed(runs, "Read calls/s", run => run.Api.AvgRate, run => run.Margins.ApiRate, Medals.PlaceHighestFirst, 2),
+            Placed(runs, "Write calls/s", run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.PlaceHighestFirst, 2),
+            Placed(runs, "CPU ms/event", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.PlaceLowestFirst, 3),
+            Placed(runs, "CPU ms/call", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.PlaceLowestFirst, 3),
+            Placed(runs, "CPU ms/write", run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, Medals.PlaceLowestFirst, 3),
+            Placed(runs, "Peak Memory (MiB)", run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.PlaceLowestFirst, 2),
+            Placed(runs, "Warmup lost (s)", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.PlaceLowestFirst, 2, run => run.IsWarmupLostRanked),
         ];
         var table = new Table(
             "## At a Glance (sorted by service - each value with its place in its own table)",
             columns,
             ordered => ordered.OrderBy(run => run.Report.MonitoredProcess.Name, StringComparer.Ordinal),
             Notes);
-        return MarkdownTable.Lines(table, runs);
+        return MarkdownTable.Render(table, runs);
     }
 
     /// <summary>
@@ -51,7 +51,7 @@ internal static class AtAGlance
         Func<RunMetrics, bool>? ranks = null)
     {
         var fit = ranks ?? (_ => true);
-        var ranked = runs.Where(run => run.IsRanked && fit(run)).Select(run => Estimated(run, measure, margin));
+        var ranked = runs.Where(run => run.IsRanked && fit(run)).Select(run => ToEstimate(run, measure, margin));
         var podium = rank(ranked);
         return new Column.Plain(header, run => Cell(run, measure, margin, podium, decimals, fit));
     }
@@ -64,8 +64,8 @@ internal static class AtAGlance
         int decimals,
         Func<RunMetrics, bool> fit)
     {
-        var estimate = Estimated(run, measure, margin);
-        var text = Formatting.Number(estimate.Value, decimals);
+        var estimate = ToEstimate(run, measure, margin);
+        var text = Formatting.FormatNumber(estimate.Value, decimals);
         if (!fit(run))
         {
             return double.IsFinite(estimate.Value) ? $"{text}!" : text;
@@ -80,7 +80,7 @@ internal static class AtAGlance
         return place == 0 ? text : $"{text} #{Formatting.Count(place)}";
     }
 
-    private static Estimate Estimated(RunMetrics run, Func<RunMetrics, double> measure, Func<RunMetrics, double> margin)
+    private static Estimate ToEstimate(RunMetrics run, Func<RunMetrics, double> measure, Func<RunMetrics, double> margin)
     {
         var value = measure(run);
         var spread = margin(run);

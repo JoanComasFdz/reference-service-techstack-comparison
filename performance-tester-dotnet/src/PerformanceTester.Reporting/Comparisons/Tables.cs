@@ -60,13 +60,13 @@ internal static class Tables
     public static readonly Table Runs = new(
         "## Test Runs Overview (sorted by Runtime - not ranked)",
         RunsColumns,
-        runs => LowestFirst(runs, run => run.Report.TotalRuntimeSeconds),
+        runs => SortLowestFirst(runs, run => run.Report.TotalRuntimeSeconds),
         RunsNotes);
 
     private static readonly IReadOnlyList<Column> WarmupColumns =
     [
         Process,
-        new Column.Ranked("Lost (s)*", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true, Ranks: run => run.IsWarmupLostRanked),
+        new Column.Ranked("Lost (s)*", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, TwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true, Ranks: run => run.IsWarmupLostRanked),
         new Column.Plain("Events Lost (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.EventsLostSeconds ?? double.NaN)),
         new Column.Plain("Read Lost (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.ApiLostSeconds ?? double.NaN)),
         new Column.Plain("Write Lost (s)", run => TwoDecimals(run.Report.Results.Phase0Warmup?.WriteApiLostSeconds ?? double.NaN)),
@@ -91,13 +91,13 @@ internal static class Tables
     public static readonly Table Warmup = new(
         "### Warmup: Time Lost Before Full Speed (sorted by Lost - lower is better)",
         WarmupColumns,
-        runs => LowestFirst(runs, run => run.WarmupLostSeconds),
+        runs => SortLowestFirst(runs, run => run.WarmupLostSeconds),
         WarmupNotes);
 
     private static readonly IReadOnlyList<Column> EventsColumns =
     [
         Process,
-        new Column.Ranked("Avg (events/s)", run => run.Events.AvgRate, run => run.Margins.EventsRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Avg (events/s)", run => run.Events.AvgRate, run => run.Margins.EventsRate, TwoDecimals, Medals.PlaceHighestFirst),
         new Column.Plain("Peak (events/s)", run => TwoDecimals(run.Events.PeakRate)),
         new Column.Plain("Min (events/s)*", run => TwoDecimals(run.Events.MinRate)),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.Events.StdDevRate)),
@@ -117,15 +117,15 @@ internal static class Tables
         Process,
         new Column.Plain("Successful Requests", run => Formatting.Count(run.Report.Results.Phase3Api.SuccessCount)),
         new Column.Plain("Errors", run => Formatting.Count(run.Report.Results.Phase3Api.ErrorCount)),
-        new Column.Ranked("Error %", run => run.ApiErrorPercent, Exact, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Avg (calls/s)", run => run.Api.AvgRate, run => run.Margins.ApiRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Error %", run => run.ApiErrorPercent, Exact, TwoDecimals, Medals.PlaceLowestFirst),
+        new Column.Ranked("Avg (calls/s)", run => run.Api.AvgRate, run => run.Margins.ApiRate, TwoDecimals, Medals.PlaceHighestFirst),
         new Column.Plain("Peak (calls/s)", run => TwoDecimals(run.Api.PeakRate)),
         new Column.Plain("Min (calls/s)*", run => TwoDecimals(run.Api.MinRate)),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.Api.StdDevRate)),
         new Column.Plain("CV%***", run => OneDecimal(run.Api.CvRate)),
         new Column.Plain("Avg Response Time (ms)****", run => TwoDecimals(run.Report.Results.Phase3Api.AvgResponseTimeMs ?? double.NaN)),
-        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase3Api.P95MarginMs ?? double.NaN, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true),
-        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase3Api.P99MarginMs ?? double.NaN, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true),
+        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase3Api.P95MarginMs ?? double.NaN, TwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
+        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase3Api.P99MarginMs ?? double.NaN, TwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
         new Column.Plain("Ramp %†", run => OneDecimal(run.ApiRamp)),
     ];
 
@@ -141,15 +141,15 @@ internal static class Tables
         Process,
         new Column.Plain("Successful Requests", run => Formatting.Count(run.Report.Results.Phase4WriteApi?.SuccessCount ?? 0)),
         new Column.Plain("Errors", run => Formatting.Count(run.Report.Results.Phase4WriteApi?.ErrorCount ?? 0)),
-        new Column.Ranked("Error %", run => run.WriteApiErrorPercent, Exact, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Avg (calls/s)", run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, TwoDecimals, Medals.HighestFirst),
+        new Column.Ranked("Error %", run => run.WriteApiErrorPercent, Exact, TwoDecimals, Medals.PlaceLowestFirst),
+        new Column.Ranked("Avg (calls/s)", run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, TwoDecimals, Medals.PlaceHighestFirst),
         new Column.Plain("Peak (calls/s)", run => TwoDecimals(run.WriteApi.PeakRate)),
         new Column.Plain("Min (calls/s)*", run => TwoDecimals(run.WriteApi.MinRate)),
         new Column.Plain("Std Dev**", run => TwoDecimals(run.WriteApi.StdDevRate)),
         new Column.Plain("CV%***", run => OneDecimal(run.WriteApi.CvRate)),
         new Column.Plain("Avg Response Time (ms)****", run => TwoDecimals(run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs ?? double.NaN)),
-        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase4WriteApi?.P95MarginMs ?? double.NaN, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true),
-        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase4WriteApi?.P99MarginMs ?? double.NaN, TwoDecimals, Medals.LowestFirst, AbsoluteMargin: true),
+        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase4WriteApi?.P95MarginMs ?? double.NaN, TwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
+        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase4WriteApi?.P99MarginMs ?? double.NaN, TwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
         new Column.Plain("Ramp %†", run => OneDecimal(run.WriteApiRamp)),
     ];
 
@@ -166,9 +166,9 @@ internal static class Tables
     private static readonly IReadOnlyList<Column> CpuColumns =
     [
         Process,
-        new Column.Ranked("CPU ms/event*", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, ThreeDecimals, Medals.LowestFirst),
-        new Column.Ranked("CPU ms/call*", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, ThreeDecimals, Medals.LowestFirst),
-        new Column.Ranked("CPU ms/write*", run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, ThreeDecimals, Medals.LowestFirst),
+        new Column.Ranked("CPU ms/event*", run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, ThreeDecimals, Medals.PlaceLowestFirst),
+        new Column.Ranked("CPU ms/call*", run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, ThreeDecimals, Medals.PlaceLowestFirst),
+        new Column.Ranked("CPU ms/write*", run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, ThreeDecimals, Medals.PlaceLowestFirst),
         new Column.Plain("Avg CPU %**", run => TwoDecimals(run.AverageCpu)),
         new Column.Plain("Peak CPU %**", run => TwoDecimals(run.PeakCpu)),
         new Column.Plain("Events CPU %***", run => TwoDecimals(run.EventsCpu)),
@@ -190,14 +190,14 @@ internal static class Tables
     public static readonly Table Cpu = new(
         "### Process CPU Usage (sorted by CPU ms/event - lower is better)",
         CpuColumns,
-        runs => LowestFirst(runs, run => run.CpuMsPerEvent),
+        runs => SortLowestFirst(runs, run => run.CpuMsPerEvent),
         CpuNotes);
 
     private static readonly IReadOnlyList<Column> MemoryColumns =
     [
         Process,
-        new Column.Ranked("Avg Memory (MiB)", run => run.AverageMemory, run => run.AverageMemoryMargin, TwoDecimals, Medals.LowestFirst),
-        new Column.Ranked("Peak Memory (MiB)", run => run.PeakMemory, run => run.PeakMemoryMargin, TwoDecimals, Medals.LowestFirst),
+        new Column.Ranked("Avg Memory (MiB)", run => run.AverageMemory, run => run.AverageMemoryMargin, TwoDecimals, Medals.PlaceLowestFirst),
+        new Column.Ranked("Peak Memory (MiB)", run => run.PeakMemory, run => run.PeakMemoryMargin, TwoDecimals, Medals.PlaceLowestFirst),
     ];
 
     private static readonly IReadOnlyList<string> MemoryNotes =
@@ -211,7 +211,7 @@ internal static class Tables
     public static readonly Table Memory = new(
         "### Process Memory Usage (sorted by Avg - lower is better)",
         MemoryColumns,
-        runs => LowestFirst(runs, run => run.AverageMemory),
+        runs => SortLowestFirst(runs, run => run.AverageMemory),
         MemoryNotes);
 
     private static readonly IReadOnlyList<string> SystemWideNotes =
@@ -241,7 +241,7 @@ internal static class Tables
     /// <paramref name="runs"/> by <paramref name="measure"/>, lowest first, with the runs that have no value (NaN, not
     /// measured) last: <c>OrderBy</c> alone puts NaN first, at the top of a "lower is better" table.
     /// </summary>
-    private static IEnumerable<RunMetrics> LowestFirst(IEnumerable<RunMetrics> runs, Func<RunMetrics, double> measure) =>
+    private static IEnumerable<RunMetrics> SortLowestFirst(IEnumerable<RunMetrics> runs, Func<RunMetrics, double> measure) =>
         runs.OrderBy(run => IsUnmeasured(run, measure)).ThenBy(measure);
 
     private static bool IsUnmeasured(RunMetrics run, Func<RunMetrics, double> measure)
@@ -290,10 +290,10 @@ internal static class Tables
 
     private static string Marked(int count, bool steady) => steady ? Formatting.Count(count) : $"{Formatting.Count(count)}!";
 
-    private static string OneDecimal(double value) => Formatting.Number(value, 1);
+    private static string OneDecimal(double value) => Formatting.FormatNumber(value, 1);
 
-    private static string TwoDecimals(double value) => Formatting.Number(value, 2);
+    private static string TwoDecimals(double value) => Formatting.FormatNumber(value, 2);
 
-    private static string ThreeDecimals(double value) => Formatting.Number(value, 3);
+    private static string ThreeDecimals(double value) => Formatting.FormatNumber(value, 3);
 
 }

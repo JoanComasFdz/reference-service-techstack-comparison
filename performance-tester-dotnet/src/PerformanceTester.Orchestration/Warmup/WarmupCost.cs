@@ -22,7 +22,7 @@ internal sealed record WarmupCost(double LostSeconds, double MarginSeconds)
     /// batches (as <see cref="SteadyRate.IsSteady"/>, too few to tell what full speed is), and so with none: a part
     /// that was skipped didn't lose 0 s, it never measured what the service pays before full speed.
     /// </summary>
-    public static Option<WarmupCost> Measure(IReadOnlyList<WarmupBatch> batches)
+    public static Option<WarmupCost> Calculate(IReadOnlyList<WarmupBatch> batches)
     {
         if (batches.Count < 2 * SteadyRate.Window)
         {

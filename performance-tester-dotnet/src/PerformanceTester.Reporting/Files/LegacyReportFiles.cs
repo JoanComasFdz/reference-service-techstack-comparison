@@ -39,25 +39,25 @@ internal static class LegacyReportFiles
     public static Result<TestReport, string> Read(string mainName, TestReport main, IReadOnlyDictionary<string, string> files) =>
         from events in Required(mainName, "events-throughput", files)
         from api in Required(mainName, "api-throughput", files)
-        from writeApi in Optional(mainName, "write-api-throughput", files)
+        from writeApi in ParseOptional(mainName, "write-api-throughput", files)
         from process in Required(mainName, "resource-metrics", files)
         from system in Required(mainName, "system-metrics", files)
-        from rabbitMq in Optional(mainName, "rabbitmq-metrics", files)
-        from postgres in Optional(mainName, "postgres-metrics", files)
-        from eventSamples in Samples<LegacyThroughputSample>(events)
-        from apiSamples in Samples<LegacyThroughputSample>(api)
-        from writeApiSamples in Samples<LegacyThroughputSample>(writeApi)
-        from processSamples in Samples<ProcessResourceSample>(process)
-        from systemSamples in Samples<SystemResourceSample>(system)
-        from rabbitMqSamples in Samples<ContainerResourceSample>(rabbitMq)
+        from rabbitMq in ParseOptional(mainName, "rabbitmq-metrics", files)
+        from postgres in ParseOptional(mainName, "postgres-metrics", files)
+        from eventSamples in ParseSamples<LegacyThroughputSample>(events)
+        from apiSamples in ParseSamples<LegacyThroughputSample>(api)
+        from writeApiSamples in ParseSamples<LegacyThroughputSample>(writeApi)
+        from processSamples in ParseSamples<ProcessResourceSample>(process)
+        from systemSamples in ParseSamples<SystemResourceSample>(system)
+        from rabbitMqSamples in ParseSamples<ContainerResourceSample>(rabbitMq)
         from rabbitMqInfo in ContainerInfo(rabbitMq)
-        from postgresSamples in Samples<ContainerResourceSample>(postgres)
+        from postgresSamples in ParseSamples<ContainerResourceSample>(postgres)
         from postgresInfo in ContainerInfo(postgres)
         select main with
         {
             EventsThroughputSamples = [.. eventSamples.Select(sample => sample.Event())],
-            ApiThroughputSamples = [.. apiSamples.Select(sample => sample.Api())],
-            WriteApiThroughputSamples = [.. writeApiSamples.Select(sample => sample.Api())],
+            ApiThroughputSamples = [.. apiSamples.Select(sample => sample.ToApiSample())],
+            WriteApiThroughputSamples = [.. writeApiSamples.Select(sample => sample.ToApiSample())],
             ProcessResourceSamples = processSamples,
             SystemResourceSamples = systemSamples,
             RabbitMqResourceSamples = rabbitMqSamples,
@@ -69,11 +69,11 @@ internal static class LegacyReportFiles
     private static Result<LegacyFile?, string> Required(string mainName, string suffix, IReadOnlyDictionary<string, string> files)
     {
         return files.ContainsKey(suffix)
-            ? Optional(mainName, suffix, files)
+            ? ParseOptional(mainName, suffix, files)
             : new Result<LegacyFile?, string>.Failure($"{SupplementaryName(mainName, suffix)} is missing");
     }
 
-    private static Result<LegacyFile?, string> Optional(string mainName, string suffix, IReadOnlyDictionary<string, string> files)
+    private static Result<LegacyFile?, string> ParseOptional(string mainName, string suffix, IReadOnlyDictionary<string, string> files)
     {
         if (!files.TryGetValue(suffix, out var json))
         {
@@ -91,7 +91,7 @@ internal static class LegacyReportFiles
     }
 
     // A file's samples; none when the file isn't there.
-    private static Result<IReadOnlyList<T>, string> Samples<T>(LegacyFile? file)
+    private static Result<IReadOnlyList<T>, string> ParseSamples<T>(LegacyFile? file)
     {
         return file is null
             ? new Result<IReadOnlyList<T>, string>.Success([])
@@ -131,7 +131,7 @@ internal static class LegacyReportFiles
             CumulativeCount = TotalEvents,
         };
 
-        public ThroughputMetricSample Api() => new()
+        public ThroughputMetricSample ToApiSample() => new()
         {
             Timestamp = Timestamp,
             ElapsedSeconds = ElapsedSeconds,

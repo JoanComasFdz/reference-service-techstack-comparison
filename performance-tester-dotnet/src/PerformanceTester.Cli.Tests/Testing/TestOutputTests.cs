@@ -30,7 +30,7 @@ public sealed class TestOutputTests
             "{Cyan:=== Running Performance Test ===}",
         ];
 
-        var lines = Cultures.Under(Cultures.German, () => TestOutput.Configuration(Config));
+        var lines = Cultures.Under(Cultures.German, () => TestOutput.DescribeConfiguration(Config));
         var shown = Shown.Texts(lines);
         Assert.Equal(expected, shown);
     }
@@ -67,7 +67,7 @@ public sealed class TestOutputTests
             "{Green:[OK] Reports saved to: ./test-results}",
         ];
 
-        var ending = Cultures.Under(Cultures.German, () => TestOutput.Ending(measured, Config));
+        var ending = Cultures.Under(Cultures.German, () => TestOutput.DescribeEnding(measured, Config));
         var shown = Shown.Texts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Success, ending.ExitCode);
@@ -87,7 +87,7 @@ public sealed class TestOutputTests
             "{Green:[OK] Reports saved to: ./test-results}",
         ];
 
-        var ending = TestOutput.Ending(measured, Config);
+        var ending = TestOutput.DescribeEnding(measured, Config);
         var shown = Shown.Texts(ending.Lines).TakeLast(2);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Partial, ending.ExitCode);
@@ -107,7 +107,7 @@ public sealed class TestOutputTests
             "{Green:[OK] Reports saved to: ./test-results}",
         ];
 
-        var ending = TestOutput.Ending(measured, Config);
+        var ending = TestOutput.DescribeEnding(measured, Config);
         var shown = Shown.Texts(ending.Lines).TakeLast(2);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Partial, ending.ExitCode);
@@ -120,7 +120,7 @@ public sealed class TestOutputTests
         var failed = new TestOutcome.Failed(error);
         IReadOnlyList<string> expected = ["{Red:[ERROR] Setup failed: No service found on port 8080 within 00:00:30}"];
 
-        var ending = TestOutput.Ending(failed, Config);
+        var ending = TestOutput.DescribeEnding(failed, Config);
         var shown = Shown.Texts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.TestFailed, ending.ExitCode);
@@ -132,7 +132,7 @@ public sealed class TestOutputTests
         var cancelled = new TestOutcome.Cancelled();
         IReadOnlyList<string> expected = ["{Yellow:[WARN] Test cancelled by user}"];
 
-        var ending = TestOutput.Ending(cancelled, Config);
+        var ending = TestOutput.DescribeEnding(cancelled, Config);
         var shown = Shown.Texts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Cancelled, ending.ExitCode);
@@ -148,7 +148,7 @@ public sealed class TestOutputTests
             "{Red:[ERROR] Port must be between 1 and 65535 (got: 0)}",
         ];
 
-        var ending = TestOutput.Rejected(reasons);
+        var ending = TestOutput.DescribeRejected(reasons);
         var shown = Shown.Texts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Error, ending.ExitCode);

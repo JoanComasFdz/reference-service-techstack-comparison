@@ -149,16 +149,16 @@ internal sealed class TestCommand : Command
     private TestOptionValues Gather(ParseResult parseResult)
     {
         var events = parseResult.GetValue(_events);
-        var apiDuration = Text(parseResult, _apiDuration);
+        var apiDuration = ReadText(parseResult, _apiDuration);
         var apiWorkers = parseResult.GetValue(_apiWorkers);
         var port = parseResult.GetValue(_port);
         var database = OptionalTextOf(parseResult, _database);
-        var resultsFolder = Text(parseResult, _resultsFolder);
+        var resultsFolder = ReadText(parseResult, _resultsFolder);
         var warmupEvents = parseResult.GetValue(_warmupEvents);
         var warmupApiCalls = parseResult.GetValue(_warmupApiCalls);
         var warmupFixed = parseResult.GetValue(_warmupFixed);
-        var inactivityTimeout = Text(parseResult, _inactivityTimeout);
-        var warmupInactivityTimeout = Text(parseResult, _warmupInactivityTimeout);
+        var inactivityTimeout = ReadText(parseResult, _inactivityTimeout);
+        var warmupInactivityTimeout = ReadText(parseResult, _warmupInactivityTimeout);
         var rabbitMqContainer = OptionalTextOf(parseResult, _rabbitMqContainer);
         var postgresContainer = OptionalTextOf(parseResult, _postgresContainer);
         var maxApiFailures = parseResult.GetValue(_maxApiFailures);
@@ -180,7 +180,7 @@ internal sealed class TestCommand : Command
     }
 
     // An option with a default always has a value.
-    private static string Text(ParseResult parseResult, TextOption option)
+    private static string ReadText(ParseResult parseResult, TextOption option)
     {
         var value = parseResult.GetValue(option)!;
         return ControlCharacters.Clean(value);
@@ -211,7 +211,7 @@ internal sealed class TestCommand : Command
     /// </summary>
     private async Task<ExitCode> ShowTestAsync(Orchestrator orchestrator, TestConfiguration config, CancellationToken cancellationToken)
     {
-        var configuration = TestOutput.Configuration(config);
+        var configuration = TestOutput.DescribeConfiguration(config);
         _screen.Print(configuration);
         var start = new ScreenCommand.StartProgress();
         _screen.Apply(start);
@@ -227,7 +227,7 @@ internal sealed class TestCommand : Command
             _screen.Apply(stop);
         }
 
-        var ending = TestOutput.Ending(outcome, config);
+        var ending = TestOutput.DescribeEnding(outcome, config);
         _screen.Print(ending.Lines);
         return ending.ExitCode;
     }
@@ -259,7 +259,7 @@ internal sealed class TestCommand : Command
 
     private Task<ExitCode> ShowRejectedAsync(IReadOnlyList<string> reasons)
     {
-        var ending = TestOutput.Rejected(reasons);
+        var ending = TestOutput.DescribeRejected(reasons);
         _screen.Print(ending.Lines);
         return Task.FromResult(ending.ExitCode);
     }

@@ -12,16 +12,16 @@ internal static class TestOutput
     /// <summary>
     /// Before the run: the settings, then the heading the run's log lines and progress line go under.
     /// </summary>
-    public static IReadOnlyList<ConsoleLine> Configuration(TestConfiguration config)
+    public static IReadOnlyList<ConsoleLine> DescribeConfiguration(TestConfiguration config)
     {
-        var rows = ConfigurationTable.Rows(config);
+        var rows = ConfigurationTable.FormatRows(config);
         var configurationHeading = ConsoleLines.Heading("Performance Test Configuration");
         var runningHeading = ConsoleLines.Heading("Running Performance Test");
         return [.. configurationHeading, .. rows, ConsoleLines.Blank, .. runningHeading];
     }
 
     /// <summary>Options or the configuration were rejected: every reason, one per line, and exit 1. Nothing ran.</summary>
-    public static CommandEnding Rejected(IReadOnlyList<string> reasons)
+    public static CommandEnding DescribeRejected(IReadOnlyList<string> reasons)
     {
         IReadOnlyList<ConsoleLine> lines = reasons.Select(ConsoleLines.Error).ToList();
         return new CommandEnding(lines, ExitCode.Error);
@@ -31,15 +31,15 @@ internal static class TestOutput
     /// After the run: what it measured and where the reports are (exit 0, or exit 4 with a warning when an API test
     /// was cut short), the phase that failed (exit 3), or that the user cancelled it (exit 130).
     /// </summary>
-    public static CommandEnding Ending(TestOutcome outcome, TestConfiguration config) =>
+    public static CommandEnding DescribeEnding(TestOutcome outcome, TestConfiguration config) =>
         outcome.Match(
             measured => Measured(measured, config),
-            failed => Failed(failed.Error),
-            cancelled => Cancelled());
+            failed => DescribeFailure(failed.Error),
+            cancelled => DescribeCancelled());
 
     private static CommandEnding Measured(TestOutcome.Measured measured, TestConfiguration config)
     {
-        var rows = ResultsTable.Rows(measured.Report);
+        var rows = ResultsTable.FormatRows(measured.Report);
         var heading = ConsoleLines.Heading("Test Results");
         // The run still completes when an API test is aborted (its reports record the abort), but its API numbers
         // are partial, so it exits with its own code.
@@ -57,14 +57,14 @@ internal static class TestOutput
         return new CommandEnding(lines, exitCode);
     }
 
-    private static CommandEnding Failed(TestRunError error)
+    private static CommandEnding DescribeFailure(TestRunError error)
     {
         var failed = ConsoleLines.Error($"{error.Phase} failed: {error.Message}");
         IReadOnlyList<ConsoleLine> lines = [failed];
         return new CommandEnding(lines, ExitCode.TestFailed);
     }
 
-    private static CommandEnding Cancelled()
+    private static CommandEnding DescribeCancelled()
     {
         var cancelled = ConsoleLines.Warning("Test cancelled by user");
         IReadOnlyList<ConsoleLine> lines = [cancelled];

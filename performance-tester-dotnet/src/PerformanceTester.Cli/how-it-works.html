@@ -461,7 +461,7 @@
       ["e11", "<code>ProgressLine.Transition</code> (pure) decides what that does to the console in the current state: erase, write."],
       ["e12", "<code>ConsoleScreen</code> carries it out, under one lock shared with the log, so the line stays at the bottom."],
       ["e13", "The run ends: the report, the failed phase, or a cancellation, as a <code>TestOutcome</code>."],
-      ["e14", "<code>TestOutput.Ending</code> (pure) turns the outcome into the results table and <code>[OK] Reports saved to: …</code>, and exit code 0."],
+      ["e14", "<code>TestOutput.DescribeEnding</code> (pure) turns the outcome into the results table and <code>[OK] Reports saved to: …</code>, and exit code 0."],
       ["e15", "<code>ConsoleScreen</code> writes those lines; the host is disposed."],
       ["e16", "Your terminal shows the results, and the shell gets exit code 0."],
     ],
@@ -471,7 +471,7 @@
       ["e3", "System.CommandLine calls <code>TestCommand</code>'s action: 70000 is a number, so the syntax is fine."],
       ["e4", "The valid configuration goes to the option parser."],
       ["e5", "<code>TestOptions.Parse</code> checks every option (<code>Validation.Combine</code>): the port is out of range, so it fails with that reason, and with any other option's."],
-      ["e17", "The failure goes to <code>TestOutput.Rejected</code> (pure): one <code>[ERROR]</code> line per reason and exit code 1. No host was built."],
+      ["e17", "The failure goes to <code>TestOutput.DescribeRejected</code> (pure): one <code>[ERROR]</code> line per reason and exit code 1. No host was built."],
       ["e15", "<code>ConsoleScreen</code> writes <code>[ERROR] Port must be between 1 and 65535 (got: 70000)</code>."],
       ["e16", "Your terminal shows the one line, and the shell gets exit code 1."],
     ],
@@ -484,7 +484,7 @@
       ["e8", "<code>CompareCommand</code> calls Reporting's static <code>TestReportLoader</code> and <code>ComparisonReportGenerator</code>."],
       ["e9", "It reads every report in the folder and writes the comparison through Reporting."],
       ["e13", "How it went, as a <code>CompareOutcome</code>: saved, unwritable, nothing to compare, unreadable or cancelled."],
-      ["e14", "<code>CompareOutput.Ending</code> (pure): <code>Loaded 3 test report(s)</code>, <code>[OK] Comparison report saved to: …</code>, exit 0."],
+      ["e14", "<code>CompareOutput.DescribeEnding</code> (pure): <code>Loaded 3 test report(s)</code>, <code>[OK] Comparison report saved to: …</code>, exit 0."],
       ["e15", "<code>ConsoleScreen</code> writes them."],
       ["e16", "Your terminal shows them, and the shell gets exit code 0."],
     ],
@@ -865,7 +865,7 @@
     { say: "PhaseCompleted(ApiTest): hide.", progress: { type: "PhaseCompleted", phase: "ApiTest" } },
     { say: "PhaseStarted(Teardown): another phase; ProgressBar.Render leaves the line as it is.", progress: { type: "PhaseStarted", phase: "Teardown" } },
     { say: "The run ended: TestCommand stops the progress line (StopProgress), whatever ended it.", command: { kind: "stop" } },
-    { say: "TestOutput.Ending's lines are printed (Print); exit code 0.", command: { kind: "print", lines: resultLines } },
+    { say: "TestOutput.DescribeEnding's lines are printed (Print); exit code 0.", command: { kind: "print", lines: resultLines } },
   ];
 
   const plTerminal = document.getElementById("pl-terminal");

@@ -38,7 +38,7 @@ internal static class MonitorGaps
     private static IEnumerable<string> Gap(string monitor, MonitorCoverage coverage)
     {
         var samples = Formatting.Count(coverage.Samples);
-        var gap = Formatting.Number(coverage.LargestGapSeconds, 1);
+        var gap = Formatting.FormatNumber(coverage.LargestGapSeconds, 1);
         if (coverage.StopReason is { } reason)
         {
             yield return $"{monitor} monitoring stopped early ({reason}), after {samples} samples; longest gap {gap} s";

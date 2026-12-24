@@ -35,22 +35,22 @@ internal static class PhysicalDisks
     /// </summary>
     public static Result<IReadOnlyList<MachineDisk>, string> Parse(string output)
     {
-        var read = PowerShellJson.Objects(output, "disk", Disk);
+        var read = PowerShellJson.Objects(output, "disk", ToPhysicalDisk);
         return read.Select(disks => Listed(disks));
     }
 
-    private static PhysicalDisk Disk(JsonElement element)
+    private static PhysicalDisk ToPhysicalDisk(JsonElement element)
     {
-        var name = PowerShellJson.Text(element, "FriendlyName").Match(some => ControlCharacters.Clean(some.Value), none => string.Empty);
-        var bytes = PowerShellJson.Number(element, "Size");
-        var mediaType = Named(element, "MediaType", MediaTypeNames);
-        var busType = Named(element, "BusType", BusTypeNames);
+        var name = PowerShellJson.ReadText(element, "FriendlyName").Match(some => ControlCharacters.Clean(some.Value), none => string.Empty);
+        var bytes = PowerShellJson.ReadNumber(element, "Size");
+        var mediaType = ReadName(element, "MediaType", MediaTypeNames);
+        var busType = ReadName(element, "BusType", BusTypeNames);
         return new PhysicalDisk(name, bytes, mediaType, busType);
     }
 
-    private static string Named(JsonElement element, string property, IReadOnlyDictionary<string, string> names)
+    private static string ReadName(JsonElement element, string property, IReadOnlyDictionary<string, string> names)
     {
-        var text = PowerShellJson.Text(element, property).ValueOr(string.Empty);
+        var text = PowerShellJson.ReadText(element, property).ValueOr(string.Empty);
         return names.GetValueOrDefault(text, text);
     }
 

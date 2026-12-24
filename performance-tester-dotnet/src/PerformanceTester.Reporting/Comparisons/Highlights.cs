@@ -18,13 +18,13 @@ internal static class Highlights
     /// isn't ranked (<see cref="RunMetrics.IsRanked"/>: aborted, or failing too many requests); when no run is left,
     /// the line says "not measured".
     /// </remarks>
-    public static IReadOnlyList<string> Lines(IReadOnlyList<RunMetrics> runs)
+    public static IReadOnlyList<string> Render(IReadOnlyList<RunMetrics> runs)
     {
-        var fastestEvents = Best(runs, run => run.Events.AvgRate, run => run.Margins.EventsRate, Medals.HighestFirst, "Fastest Event Processing", EventsPerSecond);
-        var fastestApi = Best(runs, run => run.Api.AvgRate, run => run.Margins.ApiRate, Medals.HighestFirst, "Fastest API Throughput", CallsPerSecond);
-        var cheapestEvents = Best(runs, run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.LowestFirst, "Lowest CPU per Event", Milliseconds);
-        var cheapestCalls = Best(runs, run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.LowestFirst, "Lowest CPU per API Call", Milliseconds);
-        var lowestMemory = Best(runs, run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.LowestFirst, "Lowest Peak Memory Usage", Mebibytes);
+        var fastestEvents = Best(runs, run => run.Events.AvgRate, run => run.Margins.EventsRate, Medals.PlaceHighestFirst, "Fastest Event Processing", EventsPerSecond);
+        var fastestApi = Best(runs, run => run.Api.AvgRate, run => run.Margins.ApiRate, Medals.PlaceHighestFirst, "Fastest API Throughput", CallsPerSecond);
+        var cheapestEvents = Best(runs, run => run.CpuMsPerEvent, run => run.Margins.CpuMsPerEvent, Medals.PlaceLowestFirst, "Lowest CPU per Event", Milliseconds);
+        var cheapestCalls = Best(runs, run => run.CpuMsPerCall, run => run.Margins.CpuMsPerCall, Medals.PlaceLowestFirst, "Lowest CPU per API Call", Milliseconds);
+        var lowestMemory = Best(runs, run => run.PeakMemory, run => run.PeakMemoryMargin, Medals.PlaceLowestFirst, "Lowest Peak Memory Usage", Mebibytes);
         var writeApi = FastestWriteApi(runs);
         var cheapestWrites = CheapestWrites(runs);
         var warmup = LeastWarmupLost(runs);
@@ -52,7 +52,7 @@ internal static class Highlights
             return [];
         }
 
-        var fastest = Best(written, run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.HighestFirst, "Fastest Write API Throughput", CallsPerSecond);
+        var fastest = Best(written, run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, Medals.PlaceHighestFirst, "Fastest Write API Throughput", CallsPerSecond);
         return [fastest];
     }
 
@@ -64,7 +64,7 @@ internal static class Highlights
             return [];
         }
 
-        var cheapest = Best(written, run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, Medals.LowestFirst, "Lowest CPU per Write Call", Milliseconds);
+        var cheapest = Best(written, run => run.CpuMsPerWrite, run => run.Margins.CpuMsPerWrite, Medals.PlaceLowestFirst, "Lowest CPU per Write Call", Milliseconds);
         return [cheapest];
     }
 
@@ -82,7 +82,7 @@ internal static class Highlights
             return ["- **Least Time Lost to Warmup:** not ranked (no run's warmup was steady in every part)"];
         }
 
-        var least = Best(warmedUp, run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.LowestFirst, "Least Time Lost to Warmup", Seconds);
+        var least = Best(warmedUp, run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, Medals.PlaceLowestFirst, "Least Time Lost to Warmup", Seconds);
         return [least];
     }
 
@@ -106,7 +106,7 @@ internal static class Highlights
             return $"- **{title}:** not measured";
         }
 
-        var estimates = measured.Select(run => Estimated(run, measure, margin)).ToList();
+        var estimates = measured.Select(run => ToEstimate(run, measure, margin)).ToList();
         var podium = rank(estimates);
         var bestEstimate = podium.Placings[0].Estimate;
         var gold = podium.Placings.Where(placing => placing.Place == 0).Select(placing => placing.Estimate).ToList();
@@ -130,7 +130,7 @@ internal static class Highlights
         return Math.Abs(gap);
     }
 
-    private static Estimate Estimated(RunMetrics run, Func<RunMetrics, double> measure, Func<RunMetrics, double> margin)
+    private static Estimate ToEstimate(RunMetrics run, Func<RunMetrics, double> measure, Func<RunMetrics, double> margin)
     {
         var value = measure(run);
         var spread = margin(run);
@@ -149,13 +149,13 @@ internal static class Highlights
         return !double.IsNaN(value);
     }
 
-    private static string EventsPerSecond(double value) => $"{Formatting.Number(value, 2)} events/s";
+    private static string EventsPerSecond(double value) => $"{Formatting.FormatNumber(value, 2)} events/s";
 
-    private static string CallsPerSecond(double value) => $"{Formatting.Number(value, 2)} calls/s";
+    private static string CallsPerSecond(double value) => $"{Formatting.FormatNumber(value, 2)} calls/s";
 
-    private static string Milliseconds(double value) => $"{Formatting.Number(value, 3)} ms";
+    private static string Milliseconds(double value) => $"{Formatting.FormatNumber(value, 3)} ms";
 
-    private static string Seconds(double value) => $"{Formatting.Number(value, 2)} s";
+    private static string Seconds(double value) => $"{Formatting.FormatNumber(value, 2)} s";
 
-    private static string Mebibytes(double value) => $"{Formatting.Number(value, 2)} MiB";
+    private static string Mebibytes(double value) => $"{Formatting.FormatNumber(value, 2)} MiB";
 }

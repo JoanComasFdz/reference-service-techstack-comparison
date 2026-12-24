@@ -27,7 +27,7 @@ public sealed class HighlightsTests
             "",
         ];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.Equal(expected, lines);
     }
 
@@ -42,7 +42,7 @@ public sealed class HighlightsTests
         var rustCpu = Runs.WithWriteCpu(rustWrites, msPerWrite: 0.3, margin: 0.02, percent: 13.5);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goCpu), Metrics.Measure(rustCpu)];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.Contains("- **Lowest CPU per Write Call:** rust - 0.300 ms", lines);
     }
 
@@ -52,7 +52,7 @@ public sealed class HighlightsTests
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goReport)];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.DoesNotContain(lines, line => line.StartsWith("- **Lowest CPU per Write Call:**", StringComparison.Ordinal));
     }
 
@@ -69,7 +69,7 @@ public sealed class HighlightsTests
         var dotnet = Runs.WithReadErrors(dotnetEvents, requests: 12000, failed: 0);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(python), Metrics.Measure(dotnet)];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.Contains("- **Lowest CPU per Event:** dotnet - 4.000 ms", lines);
         Assert.Contains("- **Lowest CPU per API Call:** dotnet - 2.000 ms", lines);
     }
@@ -86,7 +86,7 @@ public sealed class HighlightsTests
             Metrics.Measure(goReport),
         ];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.Contains("- **Lowest CPU per Event:** go - 4.877 ms", lines);
         Assert.Contains("- **Lowest Peak Memory Usage:** go - 41.00 MiB", lines);
     }
@@ -102,7 +102,7 @@ public sealed class HighlightsTests
         var rust = Metrics.Measure(rustAborted) with { Api = fasterApi };
         IReadOnlyList<RunMetrics> runs = [rust, goRun];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.Contains("- **Fastest API Throughput:** go - 120.00 calls/s", lines);
         Assert.Contains("- **Lowest CPU per Event:** go - 4.877 ms", lines);
         Assert.DoesNotContain(lines, line => line.Contains("rust", StringComparison.Ordinal));
@@ -119,7 +119,7 @@ public sealed class HighlightsTests
         var rust = Metrics.Measure(rustFailing) with { Api = fasterApi };
         IReadOnlyList<RunMetrics> runs = [rust, goRun];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.Contains("- **Fastest API Throughput:** go - 120.00 calls/s", lines);
         Assert.DoesNotContain(lines, line => line.Contains("rust", StringComparison.Ordinal));
     }
@@ -131,7 +131,7 @@ public sealed class HighlightsTests
         var rustAborted = Runs.Aborted(rustReport, "the service is down");
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rustAborted)];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.Contains("- **Fastest API Throughput:** not measured", lines);
     }
 
@@ -143,7 +143,7 @@ public sealed class HighlightsTests
         var run = Metrics.Measure(unmeasuredReport);
         IReadOnlyList<RunMetrics> runs = [run];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.Contains("- **Lowest CPU per Event:** not measured", lines);
         Assert.Contains("- **Lowest CPU per API Call:** not measured", lines);
         Assert.Contains("- **Lowest Peak Memory Usage:** not measured", lines);
@@ -157,7 +157,7 @@ public sealed class HighlightsTests
         var oldReport = Runs.Of("old", runtime: 20, cpu: 10);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goWarmedUp), Metrics.Measure(oldReport)];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.Contains("- **Least Time Lost to Warmup:** go - 2.00 s", lines);
     }
 
@@ -171,7 +171,7 @@ public sealed class HighlightsTests
         var rust = Runs.WithWarmup(rustReport, eventsLost: 0.1, apiSteady: false);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rust), Metrics.Measure(go)];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.Contains("- **Least Time Lost to Warmup:** go - 2.00 s", lines);
     }
 
@@ -182,7 +182,7 @@ public sealed class HighlightsTests
         var rust = Runs.WithWarmup(rustReport, apiSteady: false);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(rust)];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.Contains("- **Least Time Lost to Warmup:** not ranked (no run's warmup was steady in every part)", lines);
     }
 
@@ -192,7 +192,7 @@ public sealed class HighlightsTests
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go)];
 
-        var lines = Highlights.Lines(runs);
+        var lines = Highlights.Render(runs);
         Assert.DoesNotContain(lines, line => line.Contains("Warmup", StringComparison.Ordinal));
     }
 }
