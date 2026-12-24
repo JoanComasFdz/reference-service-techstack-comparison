@@ -47,7 +47,7 @@ public sealed class ResultsFolder
         return Task.FromResult(snapshot);
     }
 
-    private IEnumerable<string> Reports()
+    private IEnumerable<string> ListReports()
     {
         return Directory.Exists(Path) ? Directory.GetFiles(Path, "test-report-*.json") : [];
     }
@@ -57,7 +57,7 @@ public sealed class ResultsFolder
     {
         string[] containers = ["rabbit_mq", "postgres"];
         var monitored = new List<MonitoredContainer>();
-        foreach (var report in Reports())
+        foreach (var report in ListReports())
         {
             var text = await File.ReadAllTextAsync(report);
             using var json = JsonDocument.Parse(text);

@@ -13,7 +13,7 @@ internal static class CompareOutput
     /// <summary>The folder was rejected (empty, or not found): why, and exit 1. Nothing ran.</summary>
     public static CommandEnding DescribeRejected(string reason)
     {
-        var error = ConsoleLines.Error(reason);
+        var error = ConsoleLines.FormatError(reason);
         IReadOnlyList<ConsoleLine> lines = [error];
         return new CommandEnding(lines, ExitCode.Error);
     }
@@ -24,53 +24,53 @@ internal static class CompareOutput
     /// </summary>
     public static CommandEnding DescribeEnding(CompareOutcome outcome, ResultsSourceFolder folder) =>
         outcome.Match(
-            saved => Saved(saved),
-            unwritable => Unwritable(unwritable),
+            saved => DescribeSaved(saved),
+            unwritable => DescribeUnwritable(unwritable),
             nothingToCompare => DescribeNothingToCompare(folder),
             unreadable => DescribeError($"Error reading the reports: {unreadable.Reason}"),
             cancelled => DescribeCancelled());
 
-    private static CommandEnding Saved(CompareOutcome.Saved saved)
+    private static CommandEnding DescribeSaved(CompareOutcome.Saved saved)
     {
-        var loaded = Loaded(saved.Reports);
-        var success = ConsoleLines.Success($"Comparison report saved to: {saved.Path}");
+        var loaded = DescribeLoaded(saved.Reports);
+        var success = ConsoleLines.FormatSuccess($"Comparison report saved to: {saved.Path}");
         IReadOnlyList<ConsoleLine> lines = [loaded, success];
         return new CommandEnding(lines, ExitCode.Success);
     }
 
-    private static CommandEnding Unwritable(CompareOutcome.Unwritable unwritable)
+    private static CommandEnding DescribeUnwritable(CompareOutcome.Unwritable unwritable)
     {
-        var loaded = Loaded(unwritable.Reports);
-        var error = ConsoleLines.Error($"Error writing the comparison: {unwritable.Reason}");
+        var loaded = DescribeLoaded(unwritable.Reports);
+        var error = ConsoleLines.FormatError($"Error writing the comparison: {unwritable.Reason}");
         IReadOnlyList<ConsoleLine> lines = [loaded, error];
         return new CommandEnding(lines, ExitCode.Error);
     }
 
     private static CommandEnding DescribeNothingToCompare(ResultsSourceFolder folder)
     {
-        var warning = ConsoleLines.Warning($"No test report files found in: {folder.Value}");
-        var hint = ConsoleLines.Plain("Run 'performance-tester test' first to generate reports.");
+        var warning = ConsoleLines.FormatWarning($"No test report files found in: {folder.Value}");
+        var hint = ConsoleLines.FormatPlain("Run 'performance-tester test' first to generate reports.");
         IReadOnlyList<ConsoleLine> lines = [warning, hint];
         return new CommandEnding(lines, ExitCode.Error);
     }
 
     private static CommandEnding DescribeError(string message)
     {
-        var error = ConsoleLines.Error(message);
+        var error = ConsoleLines.FormatError(message);
         IReadOnlyList<ConsoleLine> lines = [error];
         return new CommandEnding(lines, ExitCode.Error);
     }
 
     private static CommandEnding DescribeCancelled()
     {
-        var cancelled = ConsoleLines.Warning("Operation cancelled by user");
+        var cancelled = ConsoleLines.FormatWarning("Operation cancelled by user");
         IReadOnlyList<ConsoleLine> lines = [cancelled];
         return new CommandEnding(lines, ExitCode.Cancelled);
     }
 
-    private static ConsoleLine Loaded(ReportsToCompare reports)
+    private static ConsoleLine DescribeLoaded(ReportsToCompare reports)
     {
         var count = reports.Value.Count.ToString(CultureInfo.InvariantCulture);
-        return ConsoleLines.Info($"Loaded {count} test report(s)");
+        return ConsoleLines.FormatInfo($"Loaded {count} test report(s)");
     }
 }

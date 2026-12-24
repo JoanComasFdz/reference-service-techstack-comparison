@@ -12,11 +12,11 @@ public sealed class ResultsTable
     public Task<ResultsTableSnapshot> ReadAsync()
     {
         var lines = _run().Lines;
-        var rows = OutputLines.Table(lines, "Test Results").ToDictionary(row => row.Label, row => row.Value);
-        var publishThroughput = Number(rows, "Publish Throughput");
-        var consumeThroughput = Number(rows, "Consume Throughput");
-        var apiThroughput = Number(rows, "API Throughput");
-        var successRate = Number(rows, "Success Rate");
+        var rows = OutputLines.ReadTable(lines, "Test Results").ToDictionary(row => row.Label, row => row.Value);
+        var publishThroughput = ReadNumber(rows, "Publish Throughput");
+        var consumeThroughput = ReadNumber(rows, "Consume Throughput");
+        var apiThroughput = ReadNumber(rows, "API Throughput");
+        var successRate = ReadNumber(rows, "Success Rate");
         var snapshot = new ResultsTableSnapshot(
             Shown: rows,
             PublishThroughput: publishThroughput,
@@ -27,7 +27,7 @@ public sealed class ResultsTable
     }
 
     // "871.1 events/sec", "1,177.8 req/sec", "100.0%": the number the row starts with.
-    private static double? Number(IReadOnlyDictionary<string, string> rows, string label)
+    private static double? ReadNumber(IReadOnlyDictionary<string, string> rows, string label)
     {
         if (!rows.TryGetValue(label, out var shown))
         {

@@ -12,15 +12,15 @@ public sealed partial class Help
     public Task<HelpSnapshot> ReadAsync()
     {
         var lines = _run().Lines;
-        var description = OutputLines.Section(lines, "Description:").FirstOrDefault()?.Trim() ?? string.Empty;
-        var commands = OutputLines.Section(lines, "Commands:")
+        var description = OutputLines.ReadSection(lines, "Description:").FirstOrDefault()?.Trim() ?? string.Empty;
+        var commands = OutputLines.ReadSection(lines, "Commands:")
             .Select(line =>
             {
                 var name = line.Trim().Split(' ')[0];
                 return Command.Read(name);
             })
             .ToList();
-        var options = OutputLines.Section(lines, "Options:")
+        var options = OutputLines.ReadSection(lines, "Options:")
             .Select(line => OptionLine().Match(line))
             .Where(match => match.Success)
             .Select(match => Option.Read(

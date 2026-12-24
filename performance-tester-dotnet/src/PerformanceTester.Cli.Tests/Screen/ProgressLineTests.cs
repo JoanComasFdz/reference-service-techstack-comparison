@@ -22,7 +22,7 @@ public sealed class ProgressLineTests
 
         var step = ProgressLine.Transition(NotStarted, log);
         Assert.Equal(NotStarted, step.State);
-        var shown = Shown.Actions(step.Actions);
+        var shown = Shown.DescribeActions(step.Actions);
         Assert.Equal(expected, shown);
     }
 
@@ -44,7 +44,7 @@ public sealed class ProgressLineTests
 
         var step = ProgressLine.Transition(ActiveWithoutLine, show);
         Assert.Equal(ActiveWithLine, step.State);
-        var shown = Shown.Actions(step.Actions);
+        var shown = Shown.DescribeActions(step.Actions);
         Assert.Equal(expected, shown);
     }
 
@@ -59,7 +59,7 @@ public sealed class ProgressLineTests
 
         var step = ProgressLine.Transition(ActiveWithLine, show);
         Assert.Equal(expectedState, step.State);
-        var shown = Shown.Actions(step.Actions);
+        var shown = Shown.DescribeActions(step.Actions);
         Assert.Equal(expected, shown);
     }
 
@@ -71,20 +71,20 @@ public sealed class ProgressLineTests
 
         var step = ProgressLine.Transition(ActiveWithLine, log);
         Assert.Equal(ActiveWithLine, step.State);
-        var shown = Shown.Actions(step.Actions);
+        var shown = Shown.DescribeActions(step.Actions);
         Assert.Equal(expected, shown);
     }
 
     [Fact]
     public void Transition_WhenLinesArePrintedWhileALineIsShown_ShouldWriteThemAboveTheLine()
     {
-        var warning = ConsoleLines.Warning("careful");
+        var warning = ConsoleLines.FormatWarning("careful");
         IReadOnlyList<ConsoleLine> lines = [ConsoleLines.Blank, warning];
         var print = new ScreenCommand.Print(lines);
         IReadOnlyList<string> expected = ["erase", "write: ", "write: {Yellow:[WARN] careful}", $"write: {Progress}"];
 
         var step = ProgressLine.Transition(ActiveWithLine, print);
-        var shown = Shown.Actions(step.Actions);
+        var shown = Shown.DescribeActions(step.Actions);
         Assert.Equal(expected, shown);
     }
 
@@ -96,7 +96,7 @@ public sealed class ProgressLineTests
 
         var step = ProgressLine.Transition(ActiveWithLine, hide);
         Assert.Equal(ActiveWithoutLine, step.State);
-        var shown = Shown.Actions(step.Actions);
+        var shown = Shown.DescribeActions(step.Actions);
         Assert.Equal(expected, shown);
     }
 
@@ -118,7 +118,7 @@ public sealed class ProgressLineTests
 
         var step = ProgressLine.Transition(ActiveWithLine, stop);
         Assert.Equal(Stopped, step.State);
-        var shown = Shown.Actions(step.Actions);
+        var shown = Shown.DescribeActions(step.Actions);
         Assert.Equal(expected, shown);
     }
 

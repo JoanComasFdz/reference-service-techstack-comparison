@@ -11,7 +11,7 @@ public sealed class CompareOutputTests
     // The folder this test runs in exists.
     private static readonly ResultsSourceFolder Folder = ResultsSourceFolder.Parse(".").OrThrow();
 
-    private static readonly IReadOnlyList<TestReport> TwoReports = [Reports.Measured(), Reports.Measured()];
+    private static readonly IReadOnlyList<TestReport> TwoReports = [Reports.BuildMeasured(), Reports.BuildMeasured()];
 
     // Two reports are at least one.
     private static readonly ReportsToCompare Two = ReportsToCompare.Parse(TwoReports).OrThrow();
@@ -24,7 +24,7 @@ public sealed class CompareOutputTests
         IReadOnlyList<string> expected = ["  Loaded 2 test report(s)", "{Green:[OK] Comparison report saved to: ./test-results/comparison.md}"];
 
         var ending = CompareOutput.DescribeEnding(saved, Folder);
-        var shown = Shown.Texts(ending.Lines);
+        var shown = Shown.ReadTexts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Success, ending.ExitCode);
     }
@@ -36,7 +36,7 @@ public sealed class CompareOutputTests
         IReadOnlyList<string> expected = ["  Loaded 2 test report(s)", "{Red:[ERROR] Error writing the comparison: disk full}"];
 
         var ending = CompareOutput.DescribeEnding(unwritable, Folder);
-        var shown = Shown.Texts(ending.Lines);
+        var shown = Shown.ReadTexts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Error, ending.ExitCode);
     }
@@ -52,7 +52,7 @@ public sealed class CompareOutputTests
         ];
 
         var ending = CompareOutput.DescribeEnding(nothing, Folder);
-        var shown = Shown.Texts(ending.Lines);
+        var shown = Shown.ReadTexts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Error, ending.ExitCode);
     }
@@ -64,7 +64,7 @@ public sealed class CompareOutputTests
         IReadOnlyList<string> expected = ["{Red:[ERROR] Error reading the reports: test-report-1.json isn't valid JSON}"];
 
         var ending = CompareOutput.DescribeEnding(unreadable, Folder);
-        var shown = Shown.Texts(ending.Lines);
+        var shown = Shown.ReadTexts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Error, ending.ExitCode);
     }
@@ -76,7 +76,7 @@ public sealed class CompareOutputTests
         IReadOnlyList<string> expected = ["{Yellow:[WARN] Operation cancelled by user}"];
 
         var ending = CompareOutput.DescribeEnding(cancelled, Folder);
-        var shown = Shown.Texts(ending.Lines);
+        var shown = Shown.ReadTexts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Cancelled, ending.ExitCode);
     }

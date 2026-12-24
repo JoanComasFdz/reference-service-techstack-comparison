@@ -38,7 +38,7 @@ public abstract class BaseE2E(ITestOutputHelper output) : ContainerIntegrationTe
         await CreateReferenceServiceDatabaseAsync();
 
         _currentFolder = Directory.CreateTempSubdirectory("performance-tester-cli-e2e-").FullName;
-        var environment = Environment();
+        var environment = BuildEnvironment();
         Terminal = new Terminal(_currentFolder, environment, Output);
         ReferenceService = new FakeReferenceService(
             Output,
@@ -58,7 +58,7 @@ public abstract class BaseE2E(ITestOutputHelper output) : ContainerIntegrationTe
     }
 
     /// <summary>What the user would export to point the CLI at the test containers and the scenario's vhost.</summary>
-    private Dictionary<string, string> Environment()
+    private Dictionary<string, string> BuildEnvironment()
     {
         var postgres = new NpgsqlConnectionStringBuilder(System.PostgreSQL.ConnectionString);
         var rabbitMq = new Uri(System.RabbitMQ.ConnectionString);

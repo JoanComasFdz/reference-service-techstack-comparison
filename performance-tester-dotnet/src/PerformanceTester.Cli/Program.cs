@@ -61,7 +61,7 @@ public static class Program
 
     private static Task<int> RunAsync(string[] args, IConfiguration configuration, ConsoleScreen screen)
     {
-        var values = Values(configuration);
+        var values = ReadValues(configuration);
         var appConfiguration = AppConfiguration.Parse(values);
         var host = new CommandHost(configuration, screen);
         var test = new TestCommand(host, screen, appConfiguration);
@@ -99,7 +99,7 @@ public static class Program
     }
 
     /// <summary>Every value the configuration has, by key, ignoring case as configuration keys do.</summary>
-    private static IReadOnlyDictionary<string, string> Values(IConfiguration configuration) =>
+    private static IReadOnlyDictionary<string, string> ReadValues(IConfiguration configuration) =>
         configuration.AsEnumerable()
             .Where(pair => pair.Value is not null)
             .ToDictionary(pair => pair.Key, pair => pair.Value!, StringComparer.OrdinalIgnoreCase);

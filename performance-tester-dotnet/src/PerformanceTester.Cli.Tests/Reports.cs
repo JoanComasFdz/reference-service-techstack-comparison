@@ -55,7 +55,7 @@ internal static class Reports
     private static readonly TestResults Results = new() { Phase1Publish = Publish, Phase2Consume = Consume, Phase3Api = Api, Phase4WriteApi = WriteApi };
 
     /// <summary>A measured run: two process samples (peak CPU 20.5%, peak memory 41.26 MB, 9 and 10 threads).</summary>
-    public static TestReport Measured()
+    public static TestReport BuildMeasured()
     {
         var first = TestDate.AddSeconds(6);
         var second = TestDate.AddSeconds(7);

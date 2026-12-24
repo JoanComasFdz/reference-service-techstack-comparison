@@ -18,29 +18,29 @@ public sealed partial class ScenarioShapeTests
         "ConnectionFactory", "Environment."
     ];
 
-    public static TheoryData<string> ScenarioFiles()
+    public static TheoryData<string> ListScenarioFiles()
     {
-        var files = Sources().Keys;
+        var files = ReadSources().Keys;
         return new(files);
     }
 
-    public static TheoryData<string> ScenarioMethods()
+    public static TheoryData<string> ListScenarioMethods()
     {
-        var methods = ScenarioClasses().SelectMany(type => ScenarioMethodsOf(type).Select(method => $"{type.Name}.{method.Name}"));
+        var methods = FindScenarioClasses().SelectMany(type => FindScenarioMethods(type).Select(method => $"{type.Name}.{method.Name}"));
         return new(methods);
     }
 
     [Fact]
     public void ThereAreScenarios()
     {
-        var sources = Sources();
+        var sources = ReadSources();
         Assert.NotEmpty(sources);
-        var classes = ScenarioClasses();
+        var classes = FindScenarioClasses();
         Assert.NotEmpty(classes);
     }
 
     [Theory]
-    [MemberData(nameof(ScenarioFiles))]
+    [MemberData(nameof(ListScenarioFiles))]
     public void AScenarioFileIsItsClassInAFolderOfItsOwnUnderItsDomain(string file)
     {
         // Scenarios/<Domain>/<Topic>/<Topic>Tests.cs
@@ -49,7 +49,7 @@ public sealed partial class ScenarioShapeTests
         var (domain, topic, fileName) = (parts[1], parts[2], parts[3]);
         Assert.True(fileName == $"{topic}Tests.cs", $"{file}: its file isn't named after its folder ({topic}Tests.cs).");
 
-        var source = Sources()[file];
+        var source = ReadSources()[file];
         Assert.True(
             source.Contains($"namespace {ScenariosNamespace}.{domain};", StringComparison.Ordinal),
             $"{file}: its namespace isn't its domain folder's ({ScenariosNamespace}.{domain}).");
@@ -59,10 +59,10 @@ public sealed partial class ScenarioShapeTests
     }
 
     [Theory]
-    [MemberData(nameof(ScenarioMethods))]
+    [MemberData(nameof(ListScenarioMethods))]
     public void AScenarioIsAnAsyncFactNamedAsASentence(string scenario)
     {
-        var method = Method(scenario);
+        var method = FindMethod(scenario);
         Assert.True(method.GetCustomAttribute<FactAttribute>() is not null, $"{scenario} isn't a [Fact].");
         Assert.True(method.ReturnType == typeof(Task), $"{scenario} doesn't return Task.");
         Assert.True(method.GetParameters().Length == 0, $"{scenario} takes parameters.");
@@ -70,10 +70,10 @@ public sealed partial class ScenarioShapeTests
     }
 
     [Theory]
-    [MemberData(nameof(ScenarioMethods))]
+    [MemberData(nameof(ListScenarioMethods))]
     public void AScenarioIsAGivenThenWhenAndThenRounds(string scenario)
     {
-        var body = Body(scenario);
+        var body = ReadBody(scenario);
         var initials = Round().Matches(body).Select(match => match.Groups[1].Value[0]);
         var rounds = string.Concat(initials);
         Assert.True(
@@ -83,10 +83,10 @@ public sealed partial class ScenarioShapeTests
     }
 
     [Theory]
-    [MemberData(nameof(ScenarioMethods))]
+    [MemberData(nameof(ListScenarioMethods))]
     public void AScenarioCallsOnlyTheInfrastructure(string scenario)
     {
-        var body = Body(scenario);
+        var body = ReadBody(scenario);
         // Only code counts: a comment or a string may say "Process" or "File." in prose.
         var code = CommentOrString().Replace(body, string.Empty);
         var used = s_forbidden.Where(token => Uses(code, token)).ToList();
@@ -94,10 +94,10 @@ public sealed partial class ScenarioShapeTests
     }
 
     [Theory]
-    [MemberData(nameof(ScenarioMethods))]
+    [MemberData(nameof(ListScenarioMethods))]
     public void AScenarioReadsAndAssertsOnSeparateLines(string scenario)
     {
-        var body = Body(scenario);
+        var body = ReadBody(scenario);
         Assert.True(
             !body.Contains("Asserting.That(await", StringComparison.Ordinal),
             $"{scenario} reads inside Asserting.That(…): read into a variable first, then assert on it.");
@@ -116,7 +116,7 @@ public sealed partial class ScenarioShapeTests
         return Regex.IsMatch(code, pattern);
     }
 
-    private static IReadOnlyList<Type> ScenarioClasses()
+    private static IReadOnlyList<Type> FindScenarioClasses()
     {
         var classes = typeof(ScenarioShapeTests).Assembly.GetTypes()
             .Where(type => type.Namespace?.StartsWith(ScenariosNamespace, StringComparison.Ordinal) == true
@@ -130,19 +130,19 @@ public sealed partial class ScenarioShapeTests
         return classes;
     }
 
-    private static IEnumerable<MethodInfo> ScenarioMethodsOf(Type type) =>
+    private static IEnumerable<MethodInfo> FindScenarioMethods(Type type) =>
         type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
 
-    private static MethodInfo Method(string scenario)
+    private static MethodInfo FindMethod(string scenario)
     {
         var (typeName, methodName) = (scenario.Split('.')[0], scenario.Split('.')[1]);
-        return ScenarioClasses().Single(type => type.Name == typeName).GetMethod(methodName)!;
+        return FindScenarioClasses().Single(type => type.Name == typeName).GetMethod(methodName)!;
     }
 
-    private static string Body(string scenario)
+    private static string ReadBody(string scenario)
     {
         var (typeName, methodName) = (scenario.Split('.')[0], scenario.Split('.')[1]);
-        var source = Sources().Single(file => file.Key.EndsWith($"/{typeName}.cs", StringComparison.Ordinal)).Value;
+        var source = ReadSources().Single(file => file.Key.EndsWith($"/{typeName}.cs", StringComparison.Ordinal)).Value;
         var start = source.IndexOf($"public async Task {methodName}()", StringComparison.Ordinal);
         Assert.True(start >= 0, $"{scenario} isn't declared as \"public async Task {methodName}()\".");
 
@@ -160,7 +160,7 @@ public sealed partial class ScenarioShapeTests
         throw new InvalidOperationException($"{scenario}: its body never closes.");
     }
 
-    private static Dictionary<string, string> Sources()
+    private static Dictionary<string, string> ReadSources()
     {
         var assembly = typeof(ScenarioShapeTests).Assembly;
         return assembly.GetManifestResourceNames()

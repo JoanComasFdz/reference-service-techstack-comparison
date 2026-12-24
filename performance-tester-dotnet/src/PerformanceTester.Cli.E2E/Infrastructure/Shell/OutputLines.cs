@@ -6,7 +6,7 @@ namespace PerformanceTester.Cli.E2E.Infrastructure.Shell;
 internal static partial class OutputLines
 {
     /// <summary>The lines after <paramref name="heading"/> (e.g. "Options:"), up to the next blank line.</summary>
-    public static IReadOnlyList<string> Section(IReadOnlyList<string> lines, string heading)
+    public static IReadOnlyList<string> ReadSection(IReadOnlyList<string> lines, string heading)
     {
         var start = lines.ToList().FindIndex(line => line.Trim() == heading);
         if (start < 0)
@@ -24,7 +24,7 @@ internal static partial class OutputLines
     /// A table the CLI writes as <c>"  {label,-20}{value}"</c> under <c>=== heading ===</c>; a row with no label
     /// separates groups.
     /// </summary>
-    public static IReadOnlyList<(string Label, string Value)> Table(IReadOnlyList<string> lines, string heading)
+    public static IReadOnlyList<(string Label, string Value)> ReadTable(IReadOnlyList<string> lines, string heading)
     {
         var start = lines.ToList().FindIndex(line => line.Trim() == $"=== {heading} ===");
         if (start < 0)

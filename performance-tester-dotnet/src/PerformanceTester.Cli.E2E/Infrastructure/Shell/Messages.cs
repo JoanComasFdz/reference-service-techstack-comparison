@@ -15,9 +15,9 @@ public sealed partial class Messages
     public Task<MessagesSnapshot> ReadAsync()
     {
         var lines = _run().Lines;
-        var successes = Tagged(lines, "[OK] ");
-        var warnings = Tagged(lines, "[WARN] ");
-        var errors = Tagged(lines, "[ERROR] ");
+        var successes = SelectTagged(lines, "[OK] ");
+        var warnings = SelectTagged(lines, "[WARN] ");
+        var errors = SelectTagged(lines, "[ERROR] ");
         var loggedErrors = lines
             .Where(line => LoggedError().IsMatch(line)
                            || line.StartsWith("Unhandled exception", StringComparison.Ordinal))
@@ -30,7 +30,7 @@ public sealed partial class Messages
         return Task.FromResult(snapshot);
     }
 
-    private static List<string> Tagged(IReadOnlyList<string> lines, string tag) =>
+    private static List<string> SelectTagged(IReadOnlyList<string> lines, string tag) =>
         lines.Where(line => line.StartsWith(tag, StringComparison.Ordinal))
             .Select(line => line[tag.Length..])
             .ToList();

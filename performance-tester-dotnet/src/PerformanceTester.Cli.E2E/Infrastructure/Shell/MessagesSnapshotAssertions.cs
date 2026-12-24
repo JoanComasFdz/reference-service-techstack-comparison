@@ -35,7 +35,7 @@ public static class MessagesSnapshotAssertions
         var logged = assertingThat.InstanceToAssert.LoggedErrors;
         Assert.True(
             logged.Count == 0,
-            $"The terminal shows the logged errors {Quoted(logged)}, but none was expected.");
+            $"The terminal shows the logged errors {Quote(logged)}, but none was expected.");
         return assertingThat;
     }
 
@@ -47,7 +47,7 @@ public static class MessagesSnapshotAssertions
     {
         Assert.True(
             shown.Contains(expected),
-            $"The terminal shows the {tag} lines {Quoted(shown)}, but \"{expected}\" was expected.");
+            $"The terminal shows the {tag} lines {Quote(shown)}, but \"{expected}\" was expected.");
         return assertingThat;
     }
 
@@ -59,11 +59,11 @@ public static class MessagesSnapshotAssertions
     {
         Assert.True(
             shown.Any(line => line.StartsWith(expected, StringComparison.Ordinal)),
-            $"The terminal shows the {tag} lines {Quoted(shown)}, but one starting with \"{expected}\" was expected.");
+            $"The terminal shows the {tag} lines {Quote(shown)}, but one starting with \"{expected}\" was expected.");
         return assertingThat;
     }
 
-    private static string Quoted(IReadOnlyList<string> lines)
+    private static string Quote(IReadOnlyList<string> lines)
     {
         if (lines.Count == 0)
         {
