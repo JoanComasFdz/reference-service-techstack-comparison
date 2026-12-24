@@ -5,7 +5,7 @@ namespace PerformanceTester.Reporting.Tests.Summaries;
 public sealed class RampTests
 {
     [Fact]
-    public void Percent_WithFewerThanTenRates_ShouldBeNaN()
+    public void CalculatePercent_WithFewerThanTenRates_ShouldBeNaN()
     {
         IReadOnlyList<double> rates = [100, 200, 300];
 
@@ -14,7 +14,7 @@ public sealed class RampTests
     }
 
     [Fact]
-    public void Percent_ShouldCompareTheFirstTenPercentWithTheSecondHalf()
+    public void CalculatePercent_ShouldCompareTheFirstTenPercentWithTheSecondHalf()
     {
         IReadOnlyList<double> rates = [200, 300, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400];
 
@@ -23,7 +23,7 @@ public sealed class RampTests
     }
 
     [Fact]
-    public void Percent_ShouldLeaveOutZeroRates()
+    public void CalculatePercent_ShouldLeaveOutZeroRates()
     {
         IReadOnlyList<double> rates = [0, 0, 300, 400, 400, 400, 400, 400, 400, 400, 400, 400];
 
@@ -32,7 +32,7 @@ public sealed class RampTests
     }
 
     [Fact]
-    public void Percent_WhenTheStartWasFaster_ShouldBeNegative()
+    public void CalculatePercent_WhenTheStartWasFaster_ShouldBeNegative()
     {
         IReadOnlyList<double> rates = [500, 400, 400, 400, 400, 400, 400, 400, 400, 400];
 

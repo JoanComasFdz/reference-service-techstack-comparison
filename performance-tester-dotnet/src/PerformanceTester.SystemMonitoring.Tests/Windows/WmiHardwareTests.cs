@@ -8,7 +8,7 @@ public sealed class WmiHardwareTests
     private static readonly Option<string> None = new Option<string>.None();
 
     [Fact]
-    public void Cpu_ShouldReadTheModelTheCoresAndTheSpeed()
+    public void ToMachineCpu_ShouldReadTheModelTheCoresAndTheSpeed()
     {
         var name = new Option<string>.Some("AMD Ryzen 9 7950X 16-Core Processor    ");
         var cores = new Option<string>.Some("16");
@@ -22,7 +22,7 @@ public sealed class WmiHardwareTests
     }
 
     [Fact]
-    public void Cpu_WithoutAnything_ShouldBeUndetected()
+    public void ToMachineCpu_WithoutAnything_ShouldBeUndetected()
     {
         var empty = new WmiProcessor(None, None, None);
         var processor = new Option<WmiProcessor>.Some(empty);
@@ -36,7 +36,7 @@ public sealed class WmiHardwareTests
     }
 
     [Fact]
-    public void Ram_ShouldAddTheModulesAndDescribeTheFirst()
+    public void ParseRam_ShouldAddTheModulesAndDescribeTheFirst()
     {
         var speed = new Option<string>.Some("4800");
         var type = new Option<string>.Some("34");
@@ -50,14 +50,14 @@ public sealed class WmiHardwareTests
     }
 
     [Fact]
-    public void Ram_WithoutAModule_ShouldFail()
+    public void ParseRam_WithoutAModule_ShouldFail()
     {
         var ram = WmiHardware.ParseRam([]);
         Assert.IsType<Result<MachineRam, string>.Failure>(ram);
     }
 
     [Fact]
-    public void Disks_ShouldListTheLargeDrivesWithTheirTypeFromTheMediaType()
+    public void ToMachineDisks_ShouldListTheLargeDrivesWithTheirTypeFromTheMediaType()
     {
         var model = new Option<string>.Some("Samsung SSD 870 EVO 1TB      ");
         var fixedMedia = new Option<string>.Some("Fixed hard disk media");

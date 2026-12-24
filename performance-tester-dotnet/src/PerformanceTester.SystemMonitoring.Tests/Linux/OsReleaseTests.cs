@@ -6,7 +6,7 @@ namespace PerformanceTester.SystemMonitoring.Tests.Linux;
 public sealed class OsReleaseTests
 {
     [Fact]
-    public void DistroName_ShouldPreferThePrettyName()
+    public void ReadDistroName_ShouldPreferThePrettyName()
     {
         var expected = new Option<string>.Some("Ubuntu 24.04.5 LTS");
 
@@ -19,7 +19,7 @@ public sealed class OsReleaseTests
     [InlineData("PRETTY_NAME=\"\"\nNAME=\"openSUSE Leap\"\nVERSION_ID=\"15.6\"\n", "openSUSE Leap 15.6")]
     [InlineData("NAME=Arch Linux\nID=arch\n", "Arch Linux")]
     [InlineData("NAME=\"Alpine Linux\"\nID=alpine\nVERSION_ID=3.20.3\nPRETTY_NAME=\"Alpine Linux v3.20\"\n", "Alpine Linux v3.20")]
-    public void DistroName_WithoutAPrettyName_ShouldUseTheNameAndVersion(string text, string expected)
+    public void ReadDistroName_WithoutAPrettyName_ShouldUseTheNameAndVersion(string text, string expected)
     {
         var name = OsRelease.ReadDistroName(text);
         var some = Assert.IsType<Option<string>.Some>(name);
@@ -27,7 +27,7 @@ public sealed class OsReleaseTests
     }
 
     [Fact]
-    public void DistroName_WithAKeyTwice_ShouldTakeTheLastValue()
+    public void ReadDistroName_WithAKeyTwice_ShouldTakeTheLastValue()
     {
         const string text = "# Rocky\nNAME=\"Rocky Linux\"\nPRETTY_NAME=\"Rocky Linux 9.4 (Blue Onyx)\"\nPRETTY_NAME=\"Rocky Linux 9.4\"\n";
         var expected = new Option<string>.Some("Rocky Linux 9.4");
@@ -37,7 +37,7 @@ public sealed class OsReleaseTests
     }
 
     [Fact]
-    public void DistroName_WithoutAName_ShouldBeNone()
+    public void ReadDistroName_WithoutAName_ShouldBeNone()
     {
         var name = OsRelease.ReadDistroName("ID=unknown\n");
         Assert.IsType<Option<string>.None>(name);

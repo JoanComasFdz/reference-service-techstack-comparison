@@ -43,7 +43,7 @@ public sealed class ProcMeminfoTests
     }
 
     [Fact]
-    public void Ram_ShouldGiveMemTotalInGbRoundedToTwoDecimals()
+    public void ParseRam_ShouldGiveMemTotalInGbRoundedToTwoDecimals()
     {
         // 16054000 kB is 15.31 GiB.
         const string text = "MemTotal:       16054000 kB\nMemFree:        12000000 kB\nMemAvailable:   14000000 kB\n";
@@ -56,7 +56,7 @@ public sealed class ProcMeminfoTests
     [Theory]
     [InlineData("MemFree: 1024 kB\n")]
     [InlineData("MemTotal: abc kB\n")]
-    public void Ram_WithoutAPositiveMemTotal_ShouldFail(string text)
+    public void ParseRam_WithoutAPositiveMemTotal_ShouldFail(string text)
     {
         var parsed = ProcMeminfo.ParseRam(text);
         var failure = Assert.IsType<Result<MachineRam, string>.Failure>(parsed);

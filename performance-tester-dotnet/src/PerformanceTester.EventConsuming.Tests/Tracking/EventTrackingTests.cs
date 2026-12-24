@@ -136,7 +136,7 @@ public sealed class EventTrackingTests
     }
 
     [Fact]
-    public void TimeoutReason_UnderAnotherCulture_ShouldWriteTheSecondsInTheInvariantCulture()
+    public void DescribeTimeout_UnderAnotherCulture_ShouldWriteTheSecondsInTheInvariantCulture()
     {
         var count = EventCount.Parse(50).OrThrow();
         var twoAndAHalfSeconds = TimeSpan.FromMilliseconds(2500);

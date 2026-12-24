@@ -5,7 +5,7 @@ namespace PerformanceTester.Reporting.Tests.Comparisons;
 public sealed class HighlightsTests
 {
     [Fact]
-    public void Lines_ShouldNameTheBestRunOnEachMeasureAndTheRunsTiedWithIt()
+    public void Render_ShouldNameTheBestRunOnEachMeasureAndTheRunsTiedWithIt()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 0);
         var goCpu = Runs.WithPhaseCpu(goReport, eventsCpu: 10, apiCpu: 20);
@@ -32,7 +32,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenARunHasAWriteTest_ShouldNameTheRunWithTheLowestCpuPerWriteCall()
+    public void Render_WhenARunHasAWriteTest_ShouldNameTheRunWithTheLowestCpuPerWriteCall()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var goWrites = Runs.WithWriteTest(goReport, requests: 600, rate: 300);
@@ -47,7 +47,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenNoRunHasAWriteTest_ShouldLeaveTheWriteCpuOut()
+    public void Render_WhenNoRunHasAWriteTest_ShouldLeaveTheWriteCpuOut()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goReport)];
@@ -57,7 +57,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenAFasterServiceUsesMoreCpuPercent_ShouldGiveItTheLowestCpuPerUnitOfWork()
+    public void Render_WhenAFasterServiceUsesMoreCpuPercent_ShouldGiveItTheLowestCpuPerUnitOfWork()
     {
         // python spends less CPU a second, but dotnet does the events in 1 s and four times the calls: 4 ms an event
         // and 2 ms a call against python's 9.753 and 5.002.
@@ -75,7 +75,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenARunHasNoProcessSamples_ShouldNotGiveItTheLowestCpuOrMemory()
+    public void Render_WhenARunHasNoProcessSamples_ShouldNotGiveItTheLowestCpuOrMemory()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var unmeasuredRun = Runs.Of("unmeasured", runtime: 20, cpu: 1);
@@ -92,7 +92,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenARunWasAborted_ShouldGiveItNoHighlight()
+    public void Render_WhenARunWasAborted_ShouldGiveItNoHighlight()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 2, cpu: 1);
@@ -109,7 +109,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenARunFailedTooManyReads_ShouldGiveItNoHighlight()
+    public void Render_WhenARunFailedTooManyReads_ShouldGiveItNoHighlight()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 2, cpu: 1);
@@ -125,7 +125,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenEveryRunWasAborted_ShouldSayNotMeasured()
+    public void Render_WhenEveryRunWasAborted_ShouldSayNotMeasured()
     {
         var rustReport = Runs.Of("rust", runtime: 2, cpu: 1);
         var rustAborted = Runs.MarkAborted(rustReport, "the service is down");
@@ -136,7 +136,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenNoRunHasProcessSamples_ShouldSayNotMeasured()
+    public void Render_WhenNoRunHasProcessSamples_ShouldSayNotMeasured()
     {
         var unmeasuredRun = Runs.Of("unmeasured", runtime: 20, cpu: 1);
         var unmeasuredReport = Runs.MarkUnmeasured(unmeasuredRun);
@@ -150,7 +150,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenARunRecordedItsWarmup_ShouldNameTheRunThatLostTheLeastTime()
+    public void Render_WhenARunRecordedItsWarmup_ShouldNameTheRunThatLostTheLeastTime()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var goWarmedUp = Runs.WithWarmup(goReport);
@@ -162,7 +162,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenARunsWarmupWasNotSteady_ShouldNotGiveItTheWarmupHighlight()
+    public void Render_WhenARunsWarmupWasNotSteady_ShouldNotGiveItTheWarmupHighlight()
     {
         // Rust lost 0.85 s, but its read part wasn't steady: a lower bound, so Go's 2.00 s takes the highlight.
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
@@ -176,7 +176,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenNoRunsWarmupWasSteady_ShouldSaySoInsteadOfNamingOne()
+    public void Render_WhenNoRunsWarmupWasSteady_ShouldSaySoInsteadOfNamingOne()
     {
         var rustReport = Runs.Of("rust", runtime: 30, cpu: 10);
         var rust = Runs.WithWarmup(rustReport, apiSteady: false);
@@ -187,7 +187,7 @@ public sealed class HighlightsTests
     }
 
     [Fact]
-    public void Lines_WhenNoRunRecordedItsWarmup_ShouldLeaveTheWarmupOut()
+    public void Render_WhenNoRunRecordedItsWarmup_ShouldLeaveTheWarmupOut()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go)];

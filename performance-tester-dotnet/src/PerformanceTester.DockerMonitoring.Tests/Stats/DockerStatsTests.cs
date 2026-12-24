@@ -193,7 +193,7 @@ public sealed class DockerStatsTests
     }
 
     [Fact]
-    public void SampledAt_WhenDockerLeavesOutTheReadTime_ShouldUseTheReceivedTime()
+    public void ReadSampledAt_WhenDockerLeavesOutTheReadTime_ShouldUseTheReceivedTime()
     {
         var stats = BuildStats();
         var sampledAt = DockerStats.ReadSampledAt(stats, ReadAt);
@@ -201,7 +201,7 @@ public sealed class DockerStatsTests
     }
 
     [Fact]
-    public void SampledAt_WhenTheReadTimeHasNoKind_ShouldTakeItAsUtc()
+    public void ReadSampledAt_WhenTheReadTimeHasNoKind_ShouldTakeItAsUtc()
     {
         var stats = BuildStats();
         stats.Read = new DateTime(2026, 12, 16, 23, 59, 59, DateTimeKind.Unspecified);
@@ -212,7 +212,7 @@ public sealed class DockerStatsTests
     }
 
     [Fact]
-    public void SampledAt_WhenTheReadTimeIsLocal_ShouldConvertItToUtc()
+    public void ReadSampledAt_WhenTheReadTimeIsLocal_ShouldConvertItToUtc()
     {
         var stats = BuildStats();
         var utc = new DateTime(2026, 12, 16, 23, 59, 59, DateTimeKind.Utc);

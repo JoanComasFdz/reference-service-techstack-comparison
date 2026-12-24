@@ -9,7 +9,7 @@ public sealed class TestOutputTests
     private static readonly TestConfiguration Config = Settings.ParseTest(Settings.Defaults);
 
     [Fact]
-    public void Configuration_ShouldShowTheSettingsInTheInvariantCulture()
+    public void DescribeConfiguration_ShouldShowTheSettingsInTheInvariantCulture()
     {
         IReadOnlyList<string> expected =
         [
@@ -36,7 +36,7 @@ public sealed class TestOutputTests
     }
 
     [Fact]
-    public void Ending_WhenTheRunIsMeasured_ShouldShowTheResultsAndWhereTheReportsAre()
+    public void DescribeEnding_WhenTheRunIsMeasured_ShouldShowTheResultsAndWhereTheReportsAre()
     {
         var report = Reports.BuildMeasured();
         var measured = new TestOutcome.Measured(report);
@@ -74,7 +74,7 @@ public sealed class TestOutputTests
     }
 
     [Fact]
-    public void Ending_WhenTheWriteApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAreAndExitWith4()
+    public void DescribeEnding_WhenTheWriteApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAreAndExitWith4()
     {
         var writeApi = Reports.WriteApi with { WasAborted = true };
         var measuredReport = Reports.BuildMeasured();
@@ -94,7 +94,7 @@ public sealed class TestOutputTests
     }
 
     [Fact]
-    public void Ending_WhenTheApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAreAndExitWith4()
+    public void DescribeEnding_WhenTheApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAreAndExitWith4()
     {
         var api = Reports.Api with { WasAborted = true };
         var measuredReport = Reports.BuildMeasured();
@@ -114,7 +114,7 @@ public sealed class TestOutputTests
     }
 
     [Fact]
-    public void Ending_WhenAPhaseFailed_ShouldNameThePhaseAndExitWith3()
+    public void DescribeEnding_WhenAPhaseFailed_ShouldNameThePhaseAndExitWith3()
     {
         var error = new TestRunError(TestPhase.Setup, "No service found on port 8080 within 00:00:30");
         var failed = new TestOutcome.Failed(error);
@@ -127,7 +127,7 @@ public sealed class TestOutputTests
     }
 
     [Fact]
-    public void Ending_WhenCancelled_ShouldWarnAndExitWith130()
+    public void DescribeEnding_WhenCancelled_ShouldWarnAndExitWith130()
     {
         var cancelled = new TestOutcome.Cancelled();
         IReadOnlyList<string> expected = ["{Yellow:[WARN] Test cancelled by user}"];
@@ -139,7 +139,7 @@ public sealed class TestOutputTests
     }
 
     [Fact]
-    public void Rejected_ShouldShowEveryReasonOnItsOwnLineAndExitWith1()
+    public void DescribeRejected_ShouldShowEveryReasonOnItsOwnLineAndExitWith1()
     {
         IReadOnlyList<string> reasons = ["Event count cannot be negative (got: -5)", "Port must be between 1 and 65535 (got: 0)"];
         IReadOnlyList<string> expected =

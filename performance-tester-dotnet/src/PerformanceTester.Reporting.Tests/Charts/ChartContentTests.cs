@@ -7,7 +7,7 @@ namespace PerformanceTester.Reporting.Tests.Charts;
 public sealed class ChartContentTests
 {
     [Fact]
-    public void FileName_ShouldSitNextToTheReportsFiles()
+    public void ToFileName_ShouldSitNextToTheReportsFiles()
     {
         var report = Reports.WithSamples();
 
@@ -16,7 +16,7 @@ public sealed class ChartContentTests
     }
 
     [Fact]
-    public void Title_ShouldBeInEnglishWhateverTheCulture()
+    public void FormatTitle_ShouldBeInEnglishWhateverTheCulture()
     {
         var report = Reports.WithSamples();
 

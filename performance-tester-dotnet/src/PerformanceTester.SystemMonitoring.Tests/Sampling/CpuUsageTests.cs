@@ -11,7 +11,7 @@ public sealed class CpuUsageTests
     [InlineData(1000, 800, 2000, 800, 100.0)]   // never idle
     [InlineData(1000, 800, 1000, 800, 0.0)]     // no time passed
     [InlineData(1000, 800, 900, 700, 0.0)]      // counters went back (reset): no usage, not negative
-    public void Between_ShouldBeTheShareOfTimeThatWasNotIdle(long previousTotal, long previousIdle, long total, long idle, double expected)
+    public void CalculateBetween_ShouldBeTheShareOfTimeThatWasNotIdle(long previousTotal, long previousIdle, long total, long idle, double expected)
     {
         var previous = new CpuCounters(previousTotal, previousIdle);
         var current = new CpuCounters(total, idle);
@@ -20,7 +20,7 @@ public sealed class CpuUsageTests
     }
 
     [Fact]
-    public void Between_WhenIdleGrewFasterThanTotal_ShouldClampToZero()
+    public void CalculateBetween_WhenIdleGrewFasterThanTotal_ShouldClampToZero()
     {
         var previous = new CpuCounters(1000, 500);
         var current = new CpuCounters(1100, 700);

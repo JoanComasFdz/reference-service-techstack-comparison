@@ -55,7 +55,7 @@ public sealed class MonitorStopsTests
     }
 
     [Fact]
-    public void Container_WhenItsMonitorGaveUp_ShouldGiveTheReasonForThatContainerOnly()
+    public void FindContainerStop_WhenItsMonitorGaveUp_ShouldGiveTheReasonForThatContainerOnly()
     {
         var stops = new MonitorStops();
         var failed = new DockerMonitorProgress.Failed(RabbitMq, "10 attempts failed");

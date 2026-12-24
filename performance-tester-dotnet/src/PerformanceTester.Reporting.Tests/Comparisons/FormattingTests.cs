@@ -5,14 +5,14 @@ namespace PerformanceTester.Reporting.Tests.Comparisons;
 public sealed class FormattingTests
 {
     [Fact]
-    public void Number_ShouldUseAPointWhateverTheCulture()
+    public void FormatNumber_ShouldUseAPointWhateverTheCulture()
     {
         var text = Cultures.Under(Cultures.German, () => Formatting.FormatNumber(1234.5678, 2));
         Assert.Equal("1234.57", text);
     }
 
     [Fact]
-    public void UtcDate_ShouldSayItIsUtc()
+    public void FormatUtcDate_ShouldSayItIsUtc()
     {
         var date = new DateTime(2026, 12, 17, 9, 5, 7, DateTimeKind.Utc);
 
@@ -23,14 +23,14 @@ public sealed class FormattingTests
     [Theory]
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
-    public void Number_WhenNotAFiniteNumber_ShouldBeNotAvailable(double value)
+    public void FormatNumber_WhenNotAFiniteNumber_ShouldBeNotAvailable(double value)
     {
         var text = Formatting.FormatNumber(value, 2);
         Assert.Equal("N/A", text);
     }
 
     [Fact]
-    public void Date_ShouldBeTheSameWhateverTheCulture()
+    public void FormatDate_ShouldBeTheSameWhateverTheCulture()
     {
         var date = new DateTime(2026, 12, 17, 9, 5, 7, DateTimeKind.Utc);
 
@@ -43,7 +43,7 @@ public sealed class FormattingTests
     [InlineData(125, "2m 5s")]
     [InlineData(3665, "1h 1m 5s")]
     [InlineData(3605, "1h 0m 5s")]
-    public void Duration_ShouldLeaveOutTheLargerUnitsThatAreZero(double seconds, string expected)
+    public void FormatDuration_ShouldLeaveOutTheLargerUnitsThatAreZero(double seconds, string expected)
     {
         var text = Formatting.FormatDuration(seconds);
         Assert.Equal(expected, text);

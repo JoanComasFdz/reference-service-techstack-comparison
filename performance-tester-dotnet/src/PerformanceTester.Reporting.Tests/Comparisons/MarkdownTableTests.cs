@@ -5,7 +5,7 @@ namespace PerformanceTester.Reporting.Tests.Comparisons;
 public sealed class MarkdownTableTests
 {
     [Fact]
-    public void Lines_ShouldSortTheRunsBestFirstAndAwardMedals()
+    public void Render_ShouldSortTheRunsBestFirstAndAwardMedals()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
@@ -38,7 +38,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheEvents_ShouldShowTheMarginAndShareAMedalWithinTheNoise()
+    public void Render_ForTheEvents_ShouldShowTheMarginAndShareAMedalWithinTheNoise()
     {
         // 100 vs 98 events/s, each ±5 or so: within the noise, so both get gold. 60 is far below: silver.
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
@@ -61,7 +61,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheEvents_WhenAMarginIsUnknown_ShouldShowItAsUnknownAndShareTheMedal()
+    public void Render_ForTheEvents_WhenAMarginIsUnknown_ShouldShowItAsUnknownAndShareTheMedal()
     {
         // An event test too short to estimate its noise (a few 500 ms windows): its 100 events/s shows ±?, not as
         // exact, and the 60 events/s run shares its gold instead of losing to it on a gap nobody can size.
@@ -82,7 +82,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheEvents_ShouldNotRankThePeakOrTheMinimum()
+    public void Render_ForTheEvents_ShouldNotRankThePeakOrTheMinimum()
     {
         // A peak or a minimum is one 500 ms window: shown, never given a medal.
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
@@ -93,7 +93,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheApi_WhenPercentilesAreOneStepApart_ShouldShareTheMedal()
+    public void Render_ForTheApi_WhenPercentilesAreOneStepApart_ShouldShareTheMedal()
     {
         // 0.12 against 0.13 ms is an 8 % gap, but one step of the 0.01 ms the times are kept to: within their margins.
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
@@ -108,7 +108,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheMemory_ShouldShareTheMedalWithinTheSpreadBetweenRuns()
+    public void Render_ForTheMemory_ShouldShareTheMedalWithinTheSpreadBetweenRuns()
     {
         // Go at 20.93 MiB and Rust at 21.00 differ by less than two identical runs do; .NET at 44 MiB doesn't.
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
@@ -126,7 +126,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheRuns_ShouldSortByRuntimeWithoutMedals()
+    public void Render_ForTheRuns_ShouldSortByRuntimeWithoutMedals()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
@@ -153,7 +153,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ShouldEndWithTheNotesEachFollowedByABlankLine()
+    public void Render_ShouldEndWithTheNotesEachFollowedByABlankLine()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(goReport)];
@@ -166,7 +166,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheApi_ShouldShowTheMeasuredResponseTimesAndNoMedalWhenMissing()
+    public void Render_ForTheApi_ShouldShowTheMeasuredResponseTimesAndNoMedalWhenMissing()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
@@ -194,7 +194,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheCpu_ShouldRankTheCpuTimePerUnitOfWorkAndShowTheCpuPercentWithoutMedals()
+    public void Render_ForTheCpu_ShouldRankTheCpuTimePerUnitOfWorkAndShowTheCpuPercentWithoutMedals()
     {
         // One sample in the event test (5.12 s to 10 s: 100 events) and one in the API test (11 s to 41 s: 2,999
         // successful calls). go: 20 % then 50 %, so 0.2 × 4.87655 s / 100 events = 9.753 ms an event, and
@@ -216,7 +216,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheCpu_WhenAFasterServiceUsesMoreCpuPercent_ShouldRankItFirstOnTheCostOfItsWork()
+    public void Render_ForTheCpu_WhenAFasterServiceUsesMoreCpuPercent_ShouldRankItFirstOnTheCostOfItsWork()
     {
         // dotnet runs at twice python's CPU % or more, but does the events in 1 s instead of 4.88 s and answers four
         // times the calls: 0.4 × 1 s / 100 = 4 ms an event and 0.8 × 30 s / 12,000 = 2 ms a call. The slower python
@@ -239,7 +239,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheCpu_ShouldRankTheCpuTimePerWriteCallWithItsMargin()
+    public void Render_ForTheCpu_ShouldRankTheCpuTimePerWriteCallWithItsMargin()
     {
         // go spends 0.5 ms ± 0.02 a write, rust 0.4 ms ± 0.02: apart beyond their noise, so rust takes the gold. java's
         // 0.41 ms ± 0.02 is within rust's noise and shares it. Sorted by CPU ms/event, the same for all three here.
@@ -263,7 +263,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheMachine_ShouldListTheRunsInTheOrderTheyRanWithoutMedals()
+    public void Render_ForTheMachine_ShouldListTheRunsInTheOrderTheyRanWithoutMedals()
     {
         // The machine's CPU and memory measure the whole machine, not the service: context, not a ranking.
         var goReport = Runs.Of("go", runtime: 30, cpu: 0);
@@ -282,7 +282,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheEvents_ShouldShowTheVariationWithoutMedals()
+    public void Render_ForTheEvents_ShouldShowTheVariationWithoutMedals()
     {
         // A slower service varies less, so the standard deviation and CV% are shown, not ranked.
         var goReport = Runs.Of("go", runtime: 30, cpu: 0);
@@ -312,7 +312,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheWarmup_ShouldRankTheTimeLostWithItsMargin()
+    public void Render_ForTheWarmup_ShouldRankTheTimeLostWithItsMargin()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var warmedUp = Runs.WithWarmup(goReport);
@@ -324,7 +324,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheWarmup_WhenAPartWasNotSteady_ShouldMarkItAndNotRankItsLowerBound()
+    public void Render_ForTheWarmup_WhenAPartWasNotSteady_ShouldMarkItAndNotRankItsLowerBound()
     {
         // Rust's read warmup stopped at its limit before it was steady: its 0.85 s lost is a lower bound, so it can't
         // beat Go's 2.00 s, measured to full speed.
@@ -340,7 +340,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheWarmup_WhenAPartLostLessThanZeroBeyondItsMargin_ShouldMarkItAndNotRankIt()
+    public void Render_ForTheWarmup_WhenAPartLostLessThanZeroBeyondItsMargin_ShouldMarkItAndNotRankIt()
     {
         // Rust's events lost -3 s ± 0.3: its last batches were slower than its first, so its full speed isn't one.
         // -2.25 s would win; it is shown, not ranked. -0.2 s ± 0.3 is noise around zero, and still ranked.
@@ -356,7 +356,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheWarmup_WhenTheTimeLostIsWithinTheNoise_ShouldShareTheMedal()
+    public void Render_ForTheWarmup_WhenTheTimeLostIsWithinTheNoise_ShouldShareTheMedal()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var go = Runs.WithWarmup(goReport, eventsLost: 0.1);
@@ -373,7 +373,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheWarmup_WhenTheTimeLostWasNotRecorded_ShouldShowNotMeasuredLast()
+    public void Render_ForTheWarmup_WhenTheTimeLostWasNotRecorded_ShouldShowNotMeasuredLast()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var go = Runs.WithWarmup(goReport);
@@ -390,7 +390,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheEvents_ShouldShowTheStoredRamp()
+    public void Render_ForTheEvents_ShouldShowTheStoredRamp()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var ramping = Runs.WithEventsRamp(goReport, 25);
@@ -401,7 +401,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_WhenARunsApiTestWasAborted_ShouldMarkItAndListItLastWithoutAMedal()
+    public void Render_WhenARunsApiTestWasAborted_ShouldMarkItAndListItLastWithoutAMedal()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
@@ -428,7 +428,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheApi_ShouldShowTheErrorsAndTheirPercentage()
+    public void Render_ForTheApi_ShouldShowTheErrorsAndTheirPercentage()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var go = Runs.WithReadErrors(goReport, requests: 3000, failed: 3);
@@ -441,7 +441,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_WhenARunFailedTooManyReads_ShouldMarkItAndListItLastWithoutAMedal()
+    public void Render_WhenARunFailedTooManyReads_ShouldMarkItAndListItLastWithoutAMedal()
     {
         // 45 % of rust's reads failed, so they were cheap: it is faster on every measure, and must win nothing.
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
@@ -465,7 +465,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_WhenARunFailedExactlyTheMostReadsAllowed_ShouldStillRankIt()
+    public void Render_WhenARunFailedExactlyTheMostReadsAllowed_ShouldStillRankIt()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var go = Runs.WithReadErrors(goReport, requests: 1000, failed: 1);
@@ -477,7 +477,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_WhenARunWasAborted_ShouldGiveItNoMedalInTheOtherTablesEither()
+    public void Render_WhenARunWasAborted_ShouldGiveItNoMedalInTheOtherTablesEither()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 5);
@@ -499,7 +499,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_WhenARunsWriteTestWasAborted_ShouldGiveItNoMedal()
+    public void Render_WhenARunsWriteTestWasAborted_ShouldGiveItNoMedal()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
@@ -518,7 +518,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_ForTheMachine_WhenARunWasAborted_ShouldKeepTheRunOrder()
+    public void Render_ForTheMachine_WhenARunWasAborted_ShouldKeepTheRunOrder()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var first = Runs.MarkAborted(goReport, "the service is down");
@@ -531,7 +531,7 @@ public sealed class MarkdownTableTests
     }
 
     [Fact]
-    public void Lines_WhenARunHasNoProcessSamples_ShouldListItLastWithoutAMedal()
+    public void Render_WhenARunHasNoProcessSamples_ShouldListItLastWithoutAMedal()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 5);
