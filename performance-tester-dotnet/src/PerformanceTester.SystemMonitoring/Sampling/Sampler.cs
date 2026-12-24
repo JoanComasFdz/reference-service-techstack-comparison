@@ -62,7 +62,7 @@ internal static class Sampler
 
     private static SamplerStep StartFromBaseline(Observation.Read read)
     {
-        var previousCpu = CountersOf(read.Cpu);
+        var previousCpu = ToCounters(read.Cpu);
         var sampling = new SamplerState.Sampling(previousCpu, SampleCount.Zero, FailedReads.None);
         return new SamplerStep.KeepSampling(sampling, []);
     }
@@ -100,7 +100,7 @@ internal static class Sampler
     {
         var count = sampling.Count.Next();
         var metrics = ToMetrics(read, sampling.PreviousCpu);
-        var previousCpu = CountersOf(read.Cpu);
+        var previousCpu = ToCounters(read.Cpu);
         var next = new SamplerState.Sampling(previousCpu, count, FailedReads.None);
         var actions = Recorded(metrics, count);
         return new SamplerStep.KeepSampling(next, actions);
@@ -136,7 +136,7 @@ internal static class Sampler
 
     private static SamplerStep StopWithoutActions() => new SamplerStep.StopSampling([]);
 
-    private static Option<CpuCounters> CountersOf(CpuReading cpu) =>
+    private static Option<CpuCounters> ToCounters(CpuReading cpu) =>
         cpu.Match<Option<CpuCounters>>(
             counters => new Option<CpuCounters>.Some(counters.Value),
             percent => new Option<CpuCounters>.None());

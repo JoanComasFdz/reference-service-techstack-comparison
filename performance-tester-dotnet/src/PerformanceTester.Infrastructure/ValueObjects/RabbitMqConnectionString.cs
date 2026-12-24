@@ -25,7 +25,7 @@ public sealed record RabbitMqConnectionString : NonEmptyString
     /// and vhost are escaped, so any character in them stays theirs. Fails when <paramref name="host"/> isn't a host
     /// on its own, for example <c>evil@host</c> or <c>host/path</c>, which would change where the URI points.
     /// </summary>
-    public static Result<RabbitMqConnectionString, string> From(
+    public static Result<RabbitMqConnectionString, string> Parse(
         Username username,
         Password password,
         HostName host,

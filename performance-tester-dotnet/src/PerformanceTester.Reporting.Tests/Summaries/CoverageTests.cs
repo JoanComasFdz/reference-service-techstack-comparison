@@ -14,7 +14,7 @@ public sealed class CoverageTests
         var report = Reports.WithSamples();
         double[] elapsed = [2, 5.5, 6, 20, 21, 40.5, 45];
 
-        var coverage = Coverage.Of(report, elapsed, NoStop);
+        var coverage = Coverage.Calculate(report, elapsed, NoStop);
         Assert.Equal(5, coverage.Samples);
         Assert.Equal(19.5, coverage.LargestGapSeconds);
         Assert.Null(coverage.StopReason);
@@ -26,7 +26,7 @@ public sealed class CoverageTests
         var report = Reports.WithSamples();
         double[] elapsed = [5.5, 6, 6.5, 7];
 
-        var coverage = Coverage.Of(report, elapsed, NoStop);
+        var coverage = Coverage.Calculate(report, elapsed, NoStop);
         Assert.Equal(34, coverage.LargestGapSeconds);
     }
 
@@ -36,7 +36,7 @@ public sealed class CoverageTests
         var report = Reports.WithSamples();
         double[] elapsed = [2, 45];
 
-        var coverage = Coverage.Of(report, elapsed, NoStop);
+        var coverage = Coverage.Calculate(report, elapsed, NoStop);
         Assert.Equal(0, coverage.Samples);
         Assert.Equal(35.88, coverage.LargestGapSeconds);
     }
@@ -48,7 +48,7 @@ public sealed class CoverageTests
         double[] elapsed = [6, 7];
         var stop = new Option<string>.Some("the process exited");
 
-        var coverage = Coverage.Of(report, elapsed, stop);
+        var coverage = Coverage.Calculate(report, elapsed, stop);
         Assert.Equal("the process exited", coverage.StopReason);
     }
 }

@@ -357,7 +357,7 @@
 </div>
 
 <p>
-  The pure <code>TruncateStatement.For(tables)</code> builds the statement. Each name becomes a quoted identifier with
+  The pure <code>TruncateStatement.Write(tables)</code> builds the statement. Each name becomes a quoted identifier with
   any <code>"</code> doubled, so a name can't end the identifier early. One table name per line:
 </p>
 <div class="panel">
@@ -727,8 +727,8 @@ odd"name</textarea>
       await sleep(60);
     }
     $("pq-out").innerHTML = failRust
-      ? result("fail", 'Failure("Failed to purge 1 of 5 queues: rust (Response status code does not indicate success: 404 (Not Found).)") <span class="hint">— PurgeSummary.Of names each failed queue</span>')
-      : result("ok", 'Success(Unit) <span class="hint">— PurgeSummary.Of: every queue purged</span>');
+      ? result("fail", 'Failure("Failed to purge 1 of 5 queues: rust (Response status code does not indicate success: 404 (Not Found).)") <span class="hint">— PurgeSummary.Summarize names each failed queue</span>')
+      : result("ok", 'Success(Unit) <span class="hint">— PurgeSummary.Summarize: every queue purged</span>');
     pqRunning = false;
     $("pq-go").disabled = false;
   });

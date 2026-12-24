@@ -12,7 +12,7 @@ public sealed class RunSummariesTests
         var measured = Reports.WithSamples();
         var report = Reports.WithCpuTime(measured, eventsCpuSeconds: 0.5, apiCpuSeconds: 6);
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         Assert.Equal(5, summary.Cpu.MsPerEvent);
         Assert.Equal(2.0007, summary.Cpu.MsPerCall); // 6,000 ms / 2,999, rounded to 4 decimals
         Assert.Equal(10.25, summary.Cpu.EventsPercent); // 0.5 s / 4.87655 s, rounded to 2 decimals
@@ -24,7 +24,7 @@ public sealed class RunSummariesTests
     {
         var report = Reports.WithSamples();
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         Assert.Null(summary.Cpu.MsPerEvent);
         Assert.Null(summary.Cpu.MsPerCall);
         Assert.Null(summary.Cpu.EventsPercent);
@@ -39,10 +39,10 @@ public sealed class RunSummariesTests
         var sampled = Reports.WithServiceCpu(measured, 10, 30, 10, 30, 10, 30, 10, 30);
         var report = Reports.WithCpuTime(sampled, eventsCpuSeconds: 0.5, apiCpuSeconds: 6);
         double[] eventsSamples = [10, 30, 10, 30, 10, 30, 10, 30];
-        var eventsMargin = MeanMargin.Of(eventsSamples);
+        var eventsMargin = MeanMargin.Calculate(eventsSamples);
         var share = Assert.NotNull(eventsMargin) / 20;
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         Assert.True(share > 0);
         var expected = Math.Round(share * 5, 4);
         Assert.Equal(expected, summary.Cpu.MsPerEventMargin);
@@ -56,7 +56,7 @@ public sealed class RunSummariesTests
         var measured = Reports.WithSamples();
         var report = Reports.WithWriteTest(measured, successfulCalls: 3000, cpuSeconds: 9);
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         Assert.Equal(3, summary.Cpu.MsPerWrite);
         Assert.Equal(30, summary.Cpu.WriteApiPercent);
         Assert.Null(summary.Cpu.MsPerWriteMargin); // no sample in the write test: unknown, not 0
@@ -68,7 +68,7 @@ public sealed class RunSummariesTests
         var measured = Reports.WithSamples();
         var report = Reports.WithCpuTime(measured, eventsCpuSeconds: 0.5, apiCpuSeconds: 6);
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         Assert.Null(summary.Cpu.MsPerWrite);
         Assert.Null(summary.Cpu.WriteApiPercent);
         Assert.Null(summary.Cpu.MsPerWriteMargin);
@@ -84,10 +84,10 @@ public sealed class RunSummariesTests
         var stepped = Reports.WithCpuClockStep(sampled, stepMs: 10);
         var report = Reports.WithCpuTime(stepped, eventsCpuSeconds: 0.5, apiCpuSeconds: 6);
         double[] eventsSamples = [10, 30, 10, 30, 10, 30, 10, 30];
-        var eventsMargin = MeanMargin.Of(eventsSamples);
+        var eventsMargin = MeanMargin.Calculate(eventsSamples);
         var share = Assert.NotNull(eventsMargin) / 20;
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         var expected = Math.Round((share * 5) + 0.2, 4);
         Assert.Equal(expected, summary.Cpu.MsPerEventMargin);
     }
@@ -100,7 +100,7 @@ public sealed class RunSummariesTests
         var stepped = Reports.WithCpuClockStep(measured, stepMs: 10);
         var report = Reports.WithCpuTime(stepped, eventsCpuSeconds: 0.5, apiCpuSeconds: 6);
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         Assert.Null(summary.Cpu.MsPerCallMargin);
     }
 
@@ -109,7 +109,7 @@ public sealed class RunSummariesTests
     {
         var report = Reports.WithSamples();
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         var serviceCpu = Assert.IsType<Reporting.ResourceSummary>(summary.Service.Cpu);
         var serviceMemory = Assert.IsType<Reporting.ResourceSummary>(summary.Service.Memory);
         var systemCpu = Assert.IsType<Reporting.ResourceSummary>(summary.System.Cpu);
@@ -126,7 +126,7 @@ public sealed class RunSummariesTests
     {
         var report = Reports.WithSamples() with { ProcessResourceSamples = [], SystemResourceSamples = [] };
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         Assert.Null(summary.Service.Cpu);
         Assert.Null(summary.Service.Memory);
         Assert.Null(summary.System.Cpu);
@@ -139,7 +139,7 @@ public sealed class RunSummariesTests
     {
         var report = Reports.WithSamples();
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         Assert.Equal(50, summary.Events.AvgRate); // the stored average, not the samples' 25
         Assert.Equal(50, summary.Events.PeakRate);
         Assert.Equal(100, summary.Api.AvgRate);
@@ -153,7 +153,7 @@ public sealed class RunSummariesTests
         var measured = Reports.WithSamples();
         var report = Reports.WithEventRates(measured, 300, 400, 400, 400, 400, 400, 400, 400, 400, 400);
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         Assert.Equal(25, summary.Events.RampPercent);
         Assert.True(summary.Events.Margin > 0);
         Assert.Null(summary.Api.RampPercent); // two samples: too few
@@ -176,12 +176,12 @@ public sealed class RunSummariesTests
             }),
         ];
         var report = measured with { ApiThroughputSamples = samples };
-        var margin = MeanMargin.Of(rates);
+        var margin = MeanMargin.Calculate(rates);
         var known = Assert.NotNull(margin);
         var storedMargin = Math.Round(known, 2);
         var expected = Math.Round(storedMargin / 100 * 2999, 2);
 
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         Assert.Equal(storedMargin, summary.Api.Margin);
         Assert.Equal(expected, summary.SuccessfulRequestsMargin);
     }

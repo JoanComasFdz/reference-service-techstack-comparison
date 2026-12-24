@@ -11,7 +11,7 @@ internal static class PurgeSummary
     /// Success when every queue in <paramref name="purges"/> was purged (or there were none); otherwise a failure
     /// naming each queue that wasn't, with its reason.
     /// </summary>
-    public static Result<Unit, string> Of(IReadOnlyList<QueuePurge> purges)
+    public static Result<Unit, string> Summarize(IReadOnlyList<QueuePurge> purges)
     {
         var failed = purges
             .SelectMany(purge => purge.Error.Match<IEnumerable<string>>(

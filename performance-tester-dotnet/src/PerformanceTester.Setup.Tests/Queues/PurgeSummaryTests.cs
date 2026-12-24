@@ -21,14 +21,14 @@ public sealed class PurgeSummaryTests
     public void Of_WhenEveryQueueWasPurged_ShouldSucceed()
     {
         QueuePurge[] purges = [Purged("go"), Purged("rust")];
-        var summary = PurgeSummary.Of(purges);
+        var summary = PurgeSummary.Summarize(purges);
         Assert.IsType<Result<Unit, string>.Success>(summary);
     }
 
     [Fact]
     public void Of_WhenThereWereNoQueues_ShouldSucceed()
     {
-        var summary = PurgeSummary.Of([]);
+        var summary = PurgeSummary.Summarize([]);
         Assert.IsType<Result<Unit, string>.Success>(summary);
     }
 
@@ -36,7 +36,7 @@ public sealed class PurgeSummaryTests
     public void Of_WhenSomeQueuesFailed_ShouldNameEachWithItsReason()
     {
         QueuePurge[] purges = [Purged("go"), NotPurged("rust", "404 Not Found"), NotPurged("bun", "timed out")];
-        var summary = PurgeSummary.Of(purges);
+        var summary = PurgeSummary.Summarize(purges);
         var failure = Assert.IsType<Result<Unit, string>.Failure>(summary);
         Assert.Equal("Failed to purge 2 of 3 queues: rust (404 Not Found), bun (timed out)", failure.Error);
     }

@@ -67,7 +67,7 @@ public sealed class QueueCleaner : IDisposable
         _logger.LogInformation("Found {QueueCount} queues: {QueueNames}", queues.Count, queueNames);
         var purging = queues.Select(queue => PurgeAsync(queue, cancellationToken));
         var purges = await Task.WhenAll(purging);
-        var summary = PurgeSummary.Of(purges);
+        var summary = PurgeSummary.Summarize(purges);
         summary.Match(
             success => _logger.LogInformation("Purged all {QueueCount} queues", purges.Length),
             failure => _logger.LogWarning("{Error}", failure.Error));

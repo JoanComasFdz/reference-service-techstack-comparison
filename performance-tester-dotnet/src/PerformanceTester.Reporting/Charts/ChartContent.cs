@@ -36,7 +36,7 @@ internal static class ChartContent
     public static Chart Build(TestReport report)
     {
         var title = Title(report);
-        var summary = StoredSummary.Of(report);
+        var summary = StoredSummary.Read(report);
         var throughput = ThroughputPanel(report, summary);
         var servicePoints = report.ProcessResourceSamples.Select(sample => (sample.Timestamp, sample.CpuPercent, sample.MemoryRssMb));
         var service = ResourcePanel(servicePoints, summary.Service, ResourceColors.Service);
@@ -110,12 +110,12 @@ internal static class ChartContent
         var times = points.Select(point => point.Timestamp.ToOADate()).ToArray();
         var cpuValues = points.Select(point => point.Cpu).ToArray();
         var memoryValues = points.Select(point => point.Memory).ToArray();
-        var cpu = ResourceSeriesOf(use.Cpu, "CPU %", times, cpuValues, colors.Cpu, colors.CpuAverage, ChartStyle.PrimaryFillAlpha, YAxis.Left);
-        var memory = ResourceSeriesOf(use.Memory, "RAM", times, memoryValues, colors.Ram, colors.RamAverage, ChartStyle.SecondaryFillAlpha, YAxis.Right);
+        var cpu = ToResourceSeries(use.Cpu, "CPU %", times, cpuValues, colors.Cpu, colors.CpuAverage, ChartStyle.PrimaryFillAlpha, YAxis.Left);
+        var memory = ToResourceSeries(use.Memory, "RAM", times, memoryValues, colors.Ram, colors.RamAverage, ChartStyle.SecondaryFillAlpha, YAxis.Right);
         return [.. cpu, .. memory];
     }
 
-    private static IReadOnlyList<Series> ResourceSeriesOf(
+    private static IReadOnlyList<Series> ToResourceSeries(
         ResourceSummary? summary,
         string title,
         double[] times,

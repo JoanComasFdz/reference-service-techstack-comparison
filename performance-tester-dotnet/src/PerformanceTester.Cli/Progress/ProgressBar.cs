@@ -25,7 +25,7 @@ internal static class ProgressBar
     private static readonly Option<ScreenCommand> Hide = new Option<ScreenCommand>.Some(HideCommand);
 
     /// <summary>What <paramref name="progress"/> does to the progress line: show a line, hide it, or nothing.</summary>
-    public static Option<ScreenCommand> For(TestRunProgress progress) =>
+    public static Option<ScreenCommand> Render(TestRunProgress progress) =>
         progress.Match(
             started => ForPhase(started.Phase),
             consumed => Events(consumed.Received.Value, consumed.Expected.Value),

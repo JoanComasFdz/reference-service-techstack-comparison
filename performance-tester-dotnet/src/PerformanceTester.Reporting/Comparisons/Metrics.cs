@@ -12,7 +12,7 @@ internal static class Metrics
     /// <summary>The figures <paramref name="report"/> stores, as the comparison ranks them.</summary>
     public static RunMetrics Measure(TestReport report)
     {
-        var summary = StoredSummary.Of(report);
+        var summary = StoredSummary.Read(report);
         var cpu = summary.Cpu;
         var margins = new RunMargins(
             summary.Events.Margin ?? double.NaN,

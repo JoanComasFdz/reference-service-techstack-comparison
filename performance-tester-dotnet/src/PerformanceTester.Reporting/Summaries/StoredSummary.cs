@@ -10,7 +10,7 @@ internal static class StoredSummary
     private static readonly ResourceUse NotMeasured = new();
 
     /// <summary>The summary <paramref name="report"/> stores; or, for an older report, one with only its averages.</summary>
-    public static RunSummary Of(TestReport report) => report.Summary ?? AveragesOnly(report);
+    public static RunSummary Read(TestReport report) => report.Summary ?? AveragesOnly(report);
 
     private static RunSummary AveragesOnly(TestReport report)
     {

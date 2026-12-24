@@ -43,7 +43,7 @@ public sealed class OrchestrationFacade : IDisposable
 
         // Single call registers ALL dependencies (Phases 1-3)
         output?.WriteLine("[ORCH] Registering services (AddOrchestration)...");
-        var postgres = PostgresServerOf(postgresConnectionString);
+        var postgres = ToPostgresServer(postgresConnectionString);
         var rabbitMq = RabbitMqConnectionString.Parse(rabbitMqConnectionString).OrThrow();
         var managementPort = Port.Parse(rabbitMqManagementPort).OrThrow();
         builder.Services.AddOrchestration(
@@ -84,7 +84,7 @@ public sealed class OrchestrationFacade : IDisposable
     }
 
     /// <summary>The server <paramref name="connectionString"/> (the test container's) points at.</summary>
-    private static PostgresServer PostgresServerOf(string connectionString)
+    private static PostgresServer ToPostgresServer(string connectionString)
     {
         var parts = new NpgsqlConnectionStringBuilder(connectionString);
         var server =

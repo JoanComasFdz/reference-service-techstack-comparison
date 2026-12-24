@@ -60,7 +60,7 @@ public sealed class ServiceDiscovery
             return new Result<ProcessId, string>.Failure($"Port {port} is not listening yet");
         }
 
-        var queries = ListeningProcessQuery.For(_platform, port);
+        var queries = ListeningProcessQuery.Choose(_platform, port);
         foreach (var query in queries)
         {
             var processId = await RunAsync(query, cancellationToken);

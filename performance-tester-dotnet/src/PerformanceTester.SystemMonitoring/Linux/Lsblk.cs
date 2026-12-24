@@ -22,7 +22,7 @@ internal static class Lsblk
     /// fewer than three fields is skipped; a size that isn't a number counts as 0, so the disk is left out.
     /// </summary>
     public static IReadOnlyList<MachineDisk> Disks(string output) =>
-        TextLines.Of(output)
+        TextLines.Split(output)
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .Where(fields => fields.Length >= 3 && fields[2] == "disk")
             .Select(fields => (Name: fields[0], Bytes: Bytes(fields[1])))

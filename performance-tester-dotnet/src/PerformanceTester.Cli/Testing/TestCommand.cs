@@ -253,7 +253,7 @@ internal sealed class TestCommand : Command
 
     private void ShowProgress(TestRunProgress progress)
     {
-        var command = ProgressBar.For(progress);
+        var command = ProgressBar.Render(progress);
         command.Tap(_screen.Apply);
     }
 

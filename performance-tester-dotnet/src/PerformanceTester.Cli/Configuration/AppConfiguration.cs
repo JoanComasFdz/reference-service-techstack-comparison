@@ -30,7 +30,7 @@ internal sealed record AppConfiguration(
     /// <returns>The configuration, or every value that isn't valid and why: PostgreSQL's, then RabbitMQ's, then the containers.</returns>
     public static Result<AppConfiguration, IReadOnlyList<string>> Parse(IReadOnlyDictionary<string, string> values)
     {
-        var postgres = PostgresServerOf(values);
+        var postgres = ParsePostgresServer(values);
         var rabbitMq = RabbitMq(values);
         var managementPortText = Text(values, "RABBITMQ_MANAGEMENT_PORT", "15672");
         var managementPort = Port.Parse(managementPortText).MapError(One);
@@ -47,7 +47,7 @@ internal sealed record AppConfiguration(
     }
 
     /// <summary>The PostgreSQL server, or every value of it that isn't valid.</summary>
-    private static Result<PostgresServer, IReadOnlyList<string>> PostgresServerOf(IReadOnlyDictionary<string, string> values)
+    private static Result<PostgresServer, IReadOnlyList<string>> ParsePostgresServer(IReadOnlyDictionary<string, string> values)
     {
         var hostText = Text(values, "POSTGRES_HOST", "localhost");
         var portText = Text(values, "POSTGRES_PORT", "5432");
@@ -83,7 +83,7 @@ internal sealed record AppConfiguration(
         var parts = Validation.Combine(host, port, user, password, (h, p, u, pw) => (Host: h, Port: p, User: u, Password: pw));
         return
             from part in parts
-            from uri in RabbitMqConnectionString.From(part.User, part.Password, part.Host, part.Port, vhost).MapError(One)
+            from uri in RabbitMqConnectionString.Parse(part.User, part.Password, part.Host, part.Port, vhost).MapError(One)
             select uri;
     }
 

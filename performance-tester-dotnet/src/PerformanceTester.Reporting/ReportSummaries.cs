@@ -15,8 +15,8 @@ public static class ReportSummaries
     /// </summary>
     public static TestReport Complete(TestReport measured, MonitorStopReasons stops)
     {
-        var summary = RunSummaries.Of(measured);
-        var monitoring = Coverage.Of(measured, stops);
+        var summary = RunSummaries.Summarize(measured);
+        var monitoring = Coverage.Calculate(measured, stops);
         return measured with { Summary = summary, Monitoring = monitoring };
     }
 }

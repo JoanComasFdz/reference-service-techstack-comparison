@@ -14,7 +14,7 @@ internal static class TruncateStatement
     /// <c>TRUNCATE TABLE … CASCADE</c> for <paramref name="tables"/>, each a quoted identifier, or <c>None</c> when
     /// there are none (an empty database, before the service has created its schema).
     /// </summary>
-    public static Option<string> For(IReadOnlyList<string> tables)
+    public static Option<string> Write(IReadOnlyList<string> tables)
     {
         if (tables.Count == 0)
         {

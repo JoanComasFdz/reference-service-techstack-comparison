@@ -254,7 +254,7 @@
 <h2>A test run's progress line</h2>
 <p>
   While a test runs, the log scrolls and one <strong>progress line</strong> stays at the bottom. The orchestrator
-  reports <code>TestRunProgress</code>; <code>ProgressBar.For</code> (pure) turns it into a command for the console:
+  reports <code>TestRunProgress</code>; <code>ProgressBar.Render</code> (pure) turns it into a command for the console:
   show a line, hide it, or leave it. <code>ConsoleScreen</code> holds the one console and asks
   <code>ProgressLine.Transition</code> (pure) what each command does in the current state; it then erases and writes
   what it was told. A log line that arrives while a progress line is shown is written <em>above</em> it: erase the
@@ -421,7 +421,7 @@
     runner: { x: 14, y: 286, w: 146, h: 46, kind: "shell", t: "TestCommand", s: "runs it, or CompareCommand" },
     orchestrator: { x: 200, y: 286, w: 146, h: 46, kind: "os", t: "Orchestrator", s: "or Reporting" },
     outcome: { x: 14, y: 356, w: 146, h: 46, kind: "data", t: "TestOutcome", s: "or CompareOutcome" },
-    progress: { x: 200, y: 356, w: 146, h: 46, kind: "pure", t: "ProgressBar.For", s: "TestRunProgress → line" },
+    progress: { x: 200, y: 356, w: 146, h: 46, kind: "pure", t: "ProgressBar.Render", s: "TestRunProgress → line" },
     output: { x: 14, y: 426, w: 146, h: 46, kind: "pure", t: "TestOutput", s: "or CompareOutput" },
     machine: { x: 200, y: 426, w: 146, h: 46, kind: "pure", t: "ProgressLine", s: ".Transition" },
     screen: { x: 14, y: 496, w: 332, h: 40, kind: "shell", t: "ConsoleScreen", s: "" },
@@ -457,7 +457,7 @@
       ["e7", "Only now is anything built: <code>CommandHost</code> builds a host with Orchestration's services. It never starts it: nothing in it is hosted."],
       ["e8", "The host resolves the <code>Orchestrator</code>; <code>TestCommand</code> prints the settings and starts the progress line."],
       ["e9", "<code>TestCommand</code> runs the <code>Orchestrator</code>: Setup (find the service, then connect the event consumer; an unreachable RabbitMQ fails here), Warmup, EventTest, ApiTest, WriteApiTest, Teardown (disconnects the publisher and the consumer), Reporting."],
-      ["e10", "While it runs, the orchestrator reports <code>TestRunProgress</code>: <code>ProgressBar.For</code> (pure) decides to show, hide or leave the line."],
+      ["e10", "While it runs, the orchestrator reports <code>TestRunProgress</code>: <code>ProgressBar.Render</code> (pure) decides to show, hide or leave the line."],
       ["e11", "<code>ProgressLine.Transition</code> (pure) decides what that does to the console in the current state: erase, write."],
       ["e12", "<code>ConsoleScreen</code> carries it out, under one lock shared with the log, so the line stays at the bottom."],
       ["e13", "The run ends: the report, the failed phase, or a cancellation, as a <code>TestOutcome</code>."],
@@ -793,7 +793,7 @@
   runLine();
 
   // ---------- 3. The progress line ----------
-  // ProgressBar.For: a TestRunProgress into {kind: "show", line} | {kind: "hide"} | null (leave it).
+  // ProgressBar.Render: a TestRunProgress into {kind: "show", line} | {kind: "hide"} | null (leave it).
   function bar(current, total) {
     const percent = total > 0 ? Math.min(100, current / total * 100) : 0;
     const filled = Math.round(percent / 100 * 20);
@@ -849,12 +849,12 @@
     L.row("Service", "goReferenceService"), L.row("Publish Throughput", "5262.7 events/sec"),
     L.row("API Throughput", "400.0 req/sec"), L.blank(), L.success("Reports saved to: ./test-results"),
   ];
-  // Each step: what happens, and either a console command or a TestRunProgress for ProgressBar.For.
+  // Each step: what happens, and either a console command or a TestRunProgress for ProgressBar.Render.
   const script = [
     { say: "TestCommand prints the settings (Print); no run yet, so they are written as they are.", command: { kind: "print", lines: configLines } },
     { say: "TestCommand starts the progress line (StartProgress).", command: { kind: "start" } },
     { say: "A log line: nothing shown, so it is just written.", command: { kind: "log", message: "[10:00:01 INF] Service discovered: PID 4242" } },
-    { say: "PhaseStarted(EventTest): ProgressBar.For says hide; nothing is shown, so nothing happens.", progress: { type: "PhaseStarted", phase: "EventTest" } },
+    { say: "PhaseStarted(EventTest): ProgressBar.Render says hide; nothing is shown, so nothing happens.", progress: { type: "PhaseStarted", phase: "EventTest" } },
     { say: "EventsConsumed(1,200 of 10,000): show the event line.", progress: { type: "EventsConsumed", received: 1200, expected: 10000 } },
     { say: "EventsConsumed(4,800 of 10,000): the new line replaces the one shown (erase, write).", progress: { type: "EventsConsumed", received: 4800, expected: 10000 } },
     { say: "A log line arrives while the line is shown: it goes above it (erase, write the log, write the line again).", command: { kind: "log", message: "[10:00:04 INF] Published 10000 events in 1.90s" } },
@@ -863,7 +863,7 @@
     { say: "ApiRequestsCounted(7.5 of 30 s, 3,012 requests): show the API line.", progress: { type: "ApiRequestsCounted", elapsed: 7.5, duration: 30, requests: 3012 } },
     { say: "ApiRequestsCounted(22.5 of 30 s, 9,050 requests): replace it.", progress: { type: "ApiRequestsCounted", elapsed: 22.5, duration: 30, requests: 9050 } },
     { say: "PhaseCompleted(ApiTest): hide.", progress: { type: "PhaseCompleted", phase: "ApiTest" } },
-    { say: "PhaseStarted(Teardown): another phase; ProgressBar.For leaves the line as it is.", progress: { type: "PhaseStarted", phase: "Teardown" } },
+    { say: "PhaseStarted(Teardown): another phase; ProgressBar.Render leaves the line as it is.", progress: { type: "PhaseStarted", phase: "Teardown" } },
     { say: "The run ended: TestCommand stops the progress line (StopProgress), whatever ended it.", command: { kind: "stop" } },
     { say: "TestOutput.Ending's lines are printed (Print); exit code 0.", command: { kind: "print", lines: resultLines } },
   ];
@@ -915,7 +915,7 @@
     let command = step.command;
     if (step.progress) {
       const decided = progressBarFor(step.progress);
-      header = "ProgressBar.For(" + step.progress.type + ") → " + (decided ? describe(decided) : "leave it (no command)");
+      header = "ProgressBar.Render(" + step.progress.type + ") → " + (decided ? describe(decided) : "leave it (no command)");
       command = decided;
     } else {
       header = "TestCommand → " + describe(command);

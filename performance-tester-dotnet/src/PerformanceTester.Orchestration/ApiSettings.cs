@@ -41,13 +41,13 @@ public sealed record ApiSettings
     /// <param name="maxConsecutiveFailures">Failures in a row before a load test stops.</param>
     public static Result<ApiSettings, IReadOnlyList<string>> Parse(string duration, int workers, int maxConsecutiveFailures)
     {
-        var loadDuration = LoadDurationOf(duration);
+        var loadDuration = ParseLoadDuration(duration);
         var virtualUsers = VirtualUsers.Parse(workers);
         var failureLimit = ConsecutiveFailureLimit.Parse(maxConsecutiveFailures);
         return Validation.Combine(loadDuration, virtualUsers, failureLimit, (d, w, f) => new ApiSettings(d, w, f));
     }
 
-    private static Result<LoadDuration, string> LoadDurationOf(string typed) =>
+    private static Result<LoadDuration, string> ParseLoadDuration(string typed) =>
         from time in DurationText.Parse(typed, "API duration")
         from duration in LoadDuration.Parse(time).MapError(_ => $"Invalid API duration: '{typed}' is too short")
         select duration;

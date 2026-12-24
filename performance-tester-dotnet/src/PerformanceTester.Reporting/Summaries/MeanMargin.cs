@@ -22,7 +22,7 @@ internal static class MeanMargin
     /// ramping up moves together so much that it counts as about one). Null is not 0: the noise is unknown, not zero, so
     /// such a value can't win a place over another (<c>Medals</c>).
     /// </summary>
-    public static double? Of(IReadOnlyList<double> samples)
+    public static double? Calculate(IReadOnlyList<double> samples)
     {
         if (samples.Count < MinimumSamples)
         {

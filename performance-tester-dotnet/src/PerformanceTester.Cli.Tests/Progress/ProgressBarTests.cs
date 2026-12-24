@@ -23,7 +23,7 @@ public sealed class ProgressBarTests
         var line = new ScreenCommand.ShowProgress("  Event Processing: ██████░░░░░░░░░░░░░░  3,000/10,000 events");
         var expected = new Option<ScreenCommand>.Some(line);
 
-        var command = ProgressBar.For(consumed);
+        var command = ProgressBar.Render(consumed);
         Assert.Equal(expected, command);
     }
 
@@ -32,7 +32,7 @@ public sealed class ProgressBarTests
     {
         var consumed = new TestRunProgress.EventsConsumed(Zero, TenThousand);
 
-        var command = ProgressBar.For(consumed);
+        var command = ProgressBar.Render(consumed);
         Assert.Equal(Hide, command);
     }
 
@@ -41,7 +41,7 @@ public sealed class ProgressBarTests
     {
         var consumed = new TestRunProgress.EventsConsumed(TenThousand, TenThousand);
 
-        var command = ProgressBar.For(consumed);
+        var command = ProgressBar.Render(consumed);
         Assert.Equal(Hide, command);
     }
 
@@ -54,7 +54,7 @@ public sealed class ProgressBarTests
         var line = new ScreenCommand.ShowProgress("  API Testing: ██████████░░░░░░░░░░  15.0/30.0s (1523 req)");
         var expected = new Option<ScreenCommand>.Some(line);
 
-        var command = ProgressBar.For(counted);
+        var command = ProgressBar.Render(counted);
         Assert.Equal(expected, command);
     }
 
@@ -70,7 +70,7 @@ public sealed class ProgressBarTests
             new TestRunProgress.PhaseStarted(TestPhase.ApiTest, "Running k6"),
             new TestRunProgress.PhaseFailed(TestPhase.ApiTest, "Aborted"),
         ];
-        var commands = progress.Select(ProgressBar.For).ToList();
+        var commands = progress.Select(ProgressBar.Render).ToList();
         Assert.Equal(expected, commands);
     }
 
@@ -85,7 +85,7 @@ public sealed class ProgressBarTests
             new TestRunProgress.PhaseCompleted(TestPhase.Warmup, "Warmed up"),
             new TestRunProgress.PhaseStarted(TestPhase.Teardown, "Stopping"),
         ];
-        var commands = progress.Select(ProgressBar.For).ToList();
+        var commands = progress.Select(ProgressBar.Render).ToList();
         Assert.Equal(expected, commands);
     }
 
