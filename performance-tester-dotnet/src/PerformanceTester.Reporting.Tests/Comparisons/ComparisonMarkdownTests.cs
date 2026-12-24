@@ -17,7 +17,7 @@ public sealed class ComparisonMarkdownTests
         var reports = Runs.ToCompare(second, first);
         var thai = CultureInfo.GetCultureInfo("th-TH");
 
-        var fileName = Cultures.Under(thai, () => ComparisonMarkdown.FileName(reports));
+        var fileName = Cultures.Under(thai, () => ComparisonMarkdown.ToFileName(reports));
         Assert.Equal("test-report-20261217_091007-summary.md", fileName);
     }
 
@@ -114,7 +114,7 @@ public sealed class ComparisonMarkdownTests
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var abortedRun = Runs.Of("rust", runtime: 2, cpu: 1);
-        var rust = Runs.Aborted(abortedRun, "Aborting: 5 consecutive\nfailures detected");
+        var rust = Runs.MarkAborted(abortedRun, "Aborting: 5 consecutive\nfailures detected");
         var reports = Runs.ToCompare(go, rust);
 
         var lines = ComparisonMarkdown.Render(reports, GeneratedAt, Runtime).Select(line => line.Value).ToList();

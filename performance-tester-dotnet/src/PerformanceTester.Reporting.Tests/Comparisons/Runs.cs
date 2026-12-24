@@ -34,7 +34,7 @@ internal static class Runs
     }
 
     /// <summary><paramref name="report"/>, its service not measured: no CPU or memory, and no CPU time.</summary>
-    public static TestReport Unmeasured(TestReport report)
+    public static TestReport MarkUnmeasured(TestReport report)
     {
         var summary = report.Summary! with { Service = new ResourceUse(), Cpu = new CpuPerWork() };
         return report with { Summary = summary };
@@ -270,7 +270,7 @@ internal static class Runs
     }
 
     /// <summary><paramref name="report"/> with its read API test aborted for <paramref name="reason"/>.</summary>
-    public static TestReport Aborted(TestReport report, string reason)
+    public static TestReport MarkAborted(TestReport report, string reason)
     {
         var api = report.Results.Phase3Api with { WasAborted = true, AbortReason = reason };
         var results = report.Results with { Phase3Api = api };

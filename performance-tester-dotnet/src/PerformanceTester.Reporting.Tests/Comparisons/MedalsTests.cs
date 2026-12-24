@@ -7,7 +7,7 @@ public sealed class MedalsTests
     [Fact]
     public void HighestFirst_WithoutMargins_ShouldGiveEachDistinctValueItsOwnPlace()
     {
-        IReadOnlyList<Estimate> estimates = [Exact(10), Exact(30), Exact(30), Exact(20), Exact(40)];
+        IReadOnlyList<Estimate> estimates = [ToExactEstimate(10), ToExactEstimate(30), ToExactEstimate(30), ToExactEstimate(20), ToExactEstimate(40)];
         int[] expected = [0, 1, 1, 2, 3];
 
         var podium = Medals.PlaceHighestFirst(estimates);
@@ -18,7 +18,7 @@ public sealed class MedalsTests
     [Fact]
     public void LowestFirst_WithTwoDistinctValues_ShouldHaveTwoPlaces()
     {
-        IReadOnlyList<Estimate> estimates = [Exact(5), Exact(1), Exact(5)];
+        IReadOnlyList<Estimate> estimates = [ToExactEstimate(5), ToExactEstimate(1), ToExactEstimate(5)];
         double[] expectedValues = [1, 5, 5];
         int[] expectedPlaces = [0, 1, 1];
 
@@ -76,7 +76,7 @@ public sealed class MedalsTests
     public void LowestFirst_WithTinyValuesWithoutMargins_ShouldGiveEachItsOwnPlace()
     {
         // CPU ms per call: 0.0108 is 7 % above 0.0101, so it takes silver, not a second gold.
-        IReadOnlyList<Estimate> estimates = [Exact(0.0200), Exact(0.0150), Exact(0.0108), Exact(0.0101)];
+        IReadOnlyList<Estimate> estimates = [ToExactEstimate(0.0200), ToExactEstimate(0.0150), ToExactEstimate(0.0108), ToExactEstimate(0.0101)];
         int[] expected = [0, 1, 2, 3];
 
         var podium = Medals.PlaceLowestFirst(estimates);
@@ -88,7 +88,7 @@ public sealed class MedalsTests
     public void HighestFirst_WithValuesWithin0Point1PercentWithoutMargins_ShouldShareThePlace()
     {
         // 10000 and 9995 differ by 0.05 % of the larger; 9980 by 0.2 %.
-        IReadOnlyList<Estimate> estimates = [Exact(9980), Exact(9995), Exact(10000)];
+        IReadOnlyList<Estimate> estimates = [ToExactEstimate(9980), ToExactEstimate(9995), ToExactEstimate(10000)];
         int[] expected = [0, 0, 1];
 
         var podium = Medals.PlaceHighestFirst(estimates);
@@ -99,7 +99,7 @@ public sealed class MedalsTests
     [Fact]
     public void HighestFirst_ShouldLeaveOutMissingValues()
     {
-        IReadOnlyList<Estimate> estimates = [Exact(double.NaN), Exact(3)];
+        IReadOnlyList<Estimate> estimates = [ToExactEstimate(double.NaN), ToExactEstimate(3)];
 
         var podium = Medals.PlaceHighestFirst(estimates);
         var placing = Assert.Single(podium.Placings);
@@ -113,10 +113,10 @@ public sealed class MedalsTests
     [InlineData(10, "10")]
     public void Award_ShouldAddTheMedalOfThePlaceTheValueTook(double value, string expected)
     {
-        IReadOnlyList<Estimate> estimates = [Exact(40), Exact(30), Exact(20), Exact(10)];
+        IReadOnlyList<Estimate> estimates = [ToExactEstimate(40), ToExactEstimate(30), ToExactEstimate(20), ToExactEstimate(10)];
         var podium = Medals.PlaceHighestFirst(estimates);
         var text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var estimate = Exact(value);
+        var estimate = ToExactEstimate(value);
 
         var awarded = Medals.Award(text, estimate, podium);
         Assert.Equal(expected, awarded);
@@ -125,9 +125,9 @@ public sealed class MedalsTests
     [Fact]
     public void Award_ForAValueNotOnThePodium_ShouldLeaveTheTextUnchanged()
     {
-        IReadOnlyList<Estimate> estimates = [Exact(40)];
+        IReadOnlyList<Estimate> estimates = [ToExactEstimate(40)];
         var podium = Medals.PlaceHighestFirst(estimates);
-        var estimate = Exact(39.9);
+        var estimate = ToExactEstimate(39.9);
 
         var awarded = Medals.Award("39.9", estimate, podium);
         Assert.Equal("39.9", awarded);
@@ -163,5 +163,5 @@ public sealed class MedalsTests
         Assert.Equal(expected, places);
     }
 
-    private static Estimate Exact(double value) => new(value, 0);
+    private static Estimate ToExactEstimate(double value) => new(value, 0);
 }

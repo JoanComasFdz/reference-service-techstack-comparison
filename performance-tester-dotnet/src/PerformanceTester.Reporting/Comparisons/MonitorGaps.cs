@@ -20,7 +20,7 @@ internal static class MonitorGaps
     /// <summary>
     /// What the service or system monitor missed, one sentence each; nothing when both covered the window.
     /// </summary>
-    public static IReadOnlyList<string> Incomplete(TestReport report)
+    public static IReadOnlyList<string> DescribeIncomplete(TestReport report)
     {
         if (report.Monitoring is not { } monitoring)
         {
@@ -29,15 +29,15 @@ internal static class MonitorGaps
 
         IEnumerable<string>[] gaps =
         [
-            Gap("service process", monitoring.Service),
-            Gap("system", monitoring.System),
+            DescribeGap("service process", monitoring.Service),
+            DescribeGap("system", monitoring.System),
         ];
         return gaps.SelectMany(gap => gap).ToList();
     }
 
-    private static IEnumerable<string> Gap(string monitor, MonitorCoverage coverage)
+    private static IEnumerable<string> DescribeGap(string monitor, MonitorCoverage coverage)
     {
-        var samples = Formatting.Count(coverage.Samples);
+        var samples = Formatting.FormatCount(coverage.Samples);
         var gap = Formatting.FormatNumber(coverage.LargestGapSeconds, 1);
         if (coverage.StopReason is { } reason)
         {

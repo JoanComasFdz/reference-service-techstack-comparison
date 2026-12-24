@@ -189,7 +189,7 @@ public sealed class MarkdownTableTests
 
         var lines = MarkdownTable.Render(Tables.Api, runs);
         Assert.EndsWith("| Avg Response Time (ms)**** | P95 (ms) | P99 (ms) | Ramp %† |", lines[2]);
-        var times = lines.Skip(4).Take(3).Select(ResponseTimeCells);
+        var times = lines.Skip(4).Take(3).Select(ReadResponseTimeCells);
         Assert.Equal(expectedTimes, times);
     }
 
@@ -291,11 +291,11 @@ public sealed class MarkdownTableTests
 
         var lines = MarkdownTable.Render(Tables.Events, runs);
         var rows = lines.Skip(4).Take(2).ToList();
-        var variation = rows.Select(LastTwoCells);
+        var variation = rows.Select(ReadLastTwoCells);
         Assert.All(variation, cells => Assert.DoesNotContain("🥇", cells));
     }
 
-    private static string LastTwoCells(string row)
+    private static string ReadLastTwoCells(string row)
     {
         var cells = row.Split(" | ");
         var lastTwo = cells.TakeLast(2);
@@ -303,7 +303,7 @@ public sealed class MarkdownTableTests
     }
 
     // The three response time cells, before the last cell (the ramp).
-    private static string ResponseTimeCells(string row)
+    private static string ReadResponseTimeCells(string row)
     {
         var cells = row.Split(" | ");
         var beforeRamp = cells.SkipLast(1).TakeLast(3);
@@ -407,7 +407,7 @@ public sealed class MarkdownTableTests
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
         var goTimed = Runs.WithResponseTimes(goReport, average: 0.5, p95: 0.9, p99: 1.2);
         var rustTimed = Runs.WithResponseTimes(rustReport, average: 0.1, p95: 0.2, p99: 0.3);
-        var rustAborted = Runs.Aborted(rustTimed, "Aborting: 5 consecutive failures detected");
+        var rustAborted = Runs.MarkAborted(rustTimed, "Aborting: 5 consecutive failures detected");
         IReadOnlyList<RunMetrics> runs =
         [
             Metrics.Measure(rustAborted),
@@ -423,7 +423,7 @@ public sealed class MarkdownTableTests
         Assert.StartsWith("| 1 | go | ", lines[4]);
         Assert.StartsWith("| 2 | rust (aborted) | ", lines[5]);
         Assert.DoesNotContain("🥇", lines[5]);
-        var times = lines.Skip(4).Take(2).Select(ResponseTimeCells);
+        var times = lines.Skip(4).Take(2).Select(ReadResponseTimeCells);
         Assert.Equal(expectedTimes, times);
     }
 
@@ -481,7 +481,7 @@ public sealed class MarkdownTableTests
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 5);
-        var rustAborted = Runs.Aborted(rustReport, "the service is down");
+        var rustAborted = Runs.MarkAborted(rustReport, "the service is down");
         IReadOnlyList<RunMetrics> runs =
         [
             Metrics.Measure(rustAborted),
@@ -521,7 +521,7 @@ public sealed class MarkdownTableTests
     public void Lines_ForTheMachine_WhenARunWasAborted_ShouldKeepTheRunOrder()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
-        var first = Runs.Aborted(goReport, "the service is down");
+        var first = Runs.MarkAborted(goReport, "the service is down");
         var second = Runs.Of("rust", runtime: 20, cpu: 10) with { TestDate = first.TestDate.AddMinutes(1) };
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(second), Metrics.Measure(first)];
 
@@ -536,7 +536,7 @@ public sealed class MarkdownTableTests
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 5);
         var unmeasuredRun = Runs.Of("unmeasured", runtime: 40, cpu: 1);
-        var unmeasuredReport = Runs.Unmeasured(unmeasuredRun);
+        var unmeasuredReport = Runs.MarkUnmeasured(unmeasuredRun);
         IReadOnlyList<RunMetrics> runs =
         [
             Metrics.Measure(unmeasuredReport),

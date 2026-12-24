@@ -29,7 +29,7 @@ public static class ComparisonReportGenerator
         var generatedAt = DateTime.UtcNow;
         var lines = ComparisonMarkdown.Render(testReports, generatedAt, Environment.Version);
         var texts = lines.Select(line => line.Value);
-        var fileName = ComparisonMarkdown.FileName(testReports);
+        var fileName = ComparisonMarkdown.ToFileName(testReports);
         var path = Path.Combine(sourceFolder.Value, fileName);
         try
         {

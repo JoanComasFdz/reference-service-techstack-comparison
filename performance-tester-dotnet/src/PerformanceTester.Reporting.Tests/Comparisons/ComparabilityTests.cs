@@ -105,7 +105,7 @@ public sealed class ComparabilityTests
     [InlineData("", "not recorded")]
     public void TesterCommit_ShouldBeTheShortCommitAfterThePlus(string? version, string expected)
     {
-        var commit = Comparability.TesterCommit(version);
+        var commit = Comparability.ReadTesterCommit(version);
         Assert.Equal(expected, commit);
     }
 }

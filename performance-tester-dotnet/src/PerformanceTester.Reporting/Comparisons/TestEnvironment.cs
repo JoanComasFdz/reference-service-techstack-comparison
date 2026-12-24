@@ -18,13 +18,13 @@ internal static class TestEnvironment
     public static IReadOnlyList<string> Render(ReportsToCompare reports, TestReport reference, System.Version runtimeVersion)
     {
         var system = reference.System;
-        var tester = Comparability.TesterCommit(reference.TesterVersion);
-        var cores = Formatting.Count(system.Cpu.LogicalProcessors);
-        var memory = Memory(system.Ram);
-        var manufacturer = Manufacturer(system.Ram);
+        var tester = Comparability.ReadTesterCommit(reference.TesterVersion);
+        var cores = Formatting.FormatCount(system.Cpu.LogicalProcessors);
+        var memory = DescribeMemory(system.Ram);
+        var manufacturer = DescribeManufacturer(system.Ram);
         var platform = $"- **Platform:** {system.Os} {system.OsRelease}".Trim();
-        var storage = Storage(system);
-        var run = TestRun(reports.Value);
+        var storage = DescribeStorage(system);
+        var run = DescribeTestRun(reports.Value);
         return
         [
             "## Test Environment",
@@ -44,7 +44,7 @@ internal static class TestEnvironment
     }
 
     /// <summary>The size, then the type and speed when they are known: "31.25 GB DDR5 @ 5200 MHz".</summary>
-    private static string Memory(RamInfo ram)
+    private static string DescribeMemory(RamInfo ram)
     {
         var size = ram.TotalGb.ToString("F2", CultureInfo.InvariantCulture);
         var type = string.IsNullOrEmpty(ram.Type) ? string.Empty : $" {ram.Type}";
@@ -52,7 +52,7 @@ internal static class TestEnvironment
         return $"{size} GB{type}{speed}";
     }
 
-    private static IReadOnlyList<string> Manufacturer(RamInfo ram)
+    private static IReadOnlyList<string> DescribeManufacturer(RamInfo ram)
     {
         return string.IsNullOrEmpty(ram.Manufacturer) ? [] : [$"- **Memory Manufacturer:** {ram.Manufacturer}"];
     }
@@ -60,14 +60,14 @@ internal static class TestEnvironment
     /// <summary>
     /// Each drive with its type, model (when known) and capacity. Under WSL the drives are the Windows host's.
     /// </summary>
-    private static IReadOnlyList<string> Storage(SystemInfo system)
+    private static IReadOnlyList<string> DescribeStorage(SystemInfo system)
     {
         if (system.Disks.Count == 0)
         {
             return ["**Storage:** Unable to retrieve disk information", string.Empty];
         }
 
-        var count = Formatting.Count(system.Disks.Count);
+        var count = Formatting.FormatCount(system.Disks.Count);
         var drives = string.IsNullOrEmpty(system.WslVersion)
             ? $"{count} drive(s)"
             : $"{count} physical drive(s) on Windows host";
@@ -77,7 +77,7 @@ internal static class TestEnvironment
 
     private static IReadOnlyList<string> DescribeDisk(DiskInfo disk, int number)
     {
-        var drive = Formatting.Count(number);
+        var drive = Formatting.FormatCount(number);
         IReadOnlyList<string> model = string.IsNullOrEmpty(disk.Model) ? [] : [$"- **Model:** {disk.Model}"];
         return
         [
@@ -93,14 +93,14 @@ internal static class TestEnvironment
     /// When the first run started and the last one ended (its start plus its runtime), the time between them, and how
     /// many runs there are.
     /// </summary>
-    private static IReadOnlyList<string> TestRun(IReadOnlyList<TestReport> reports)
+    private static IReadOnlyList<string> DescribeTestRun(IReadOnlyList<TestReport> reports)
     {
         var start = reports.Min(report => report.TestDate);
-        var end = reports.Max(Ended);
-        var duration = Formatting.Duration((end - start).TotalSeconds);
-        var startText = Formatting.UtcDate(start);
-        var endText = Formatting.UtcDate(end);
-        var services = Formatting.Count(reports.Count);
+        var end = reports.Max(CalculateEnd);
+        var duration = Formatting.FormatDuration((end - start).TotalSeconds);
+        var startText = Formatting.FormatUtcDate(start);
+        var endText = Formatting.FormatUtcDate(end);
+        var services = Formatting.FormatCount(reports.Count);
         return
         [
             "**Test Run Information:**",
@@ -112,5 +112,5 @@ internal static class TestEnvironment
         ];
     }
 
-    private static DateTime Ended(TestReport report) => report.TestDate.AddSeconds(report.TotalRuntimeSeconds);
+    private static DateTime CalculateEnd(TestReport report) => report.TestDate.AddSeconds(report.TotalRuntimeSeconds);
 }

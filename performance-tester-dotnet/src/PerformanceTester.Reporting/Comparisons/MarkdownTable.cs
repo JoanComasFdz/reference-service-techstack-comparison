@@ -16,19 +16,19 @@ internal static class MarkdownTable
         var ranks = table.Columns.Any(column => column is Column.Ranked);
         var ordered = table.Order(runs);
         var sorted = ranks ? ordered.OrderBy(run => !run.IsRanked).ToList() : ordered.ToList();
-        var headers = table.Columns.Select(Header).Prepend("#").ToList();
+        var headers = table.Columns.Select(ReadHeader).Prepend("#").ToList();
         var header = FormatRow(headers);
-        var separator = Separator(headers);
-        var columns = table.Columns.Select(column => Cells(column, sorted)).ToList();
-        var rows = sorted.Select((_, index) => NumberedRow(index, columns));
+        var separator = DrawSeparator(headers);
+        var columns = table.Columns.Select(column => FormatCells(column, sorted)).ToList();
+        var rows = sorted.Select((_, index) => FormatNumberedRow(index, columns));
         var notes = table.Notes.SelectMany(note => new[] { note, string.Empty });
         return [table.Heading, string.Empty, header, separator, .. rows, string.Empty, .. notes];
     }
 
-    private static string Header(Column column) => column.Match(plain => plain.Header, ranked => ranked.Header);
+    private static string ReadHeader(Column column) => column.Match(plain => plain.Header, ranked => ranked.Header);
 
     /// <summary>One run of dashes per header, as wide as the header and its two spaces.</summary>
-    private static string Separator(IEnumerable<string> headers)
+    private static string DrawSeparator(IEnumerable<string> headers)
     {
         var dashes = headers.Select(header => new string('-', header.Length + 2));
         var joined = string.Join("|", dashes);
@@ -36,23 +36,23 @@ internal static class MarkdownTable
     }
 
     /// <summary>Each run's cell in <paramref name="column"/>, in the runs' order.</summary>
-    private static IReadOnlyList<string> Cells(Column column, IReadOnlyList<RunMetrics> runs) =>
+    private static IReadOnlyList<string> FormatCells(Column column, IReadOnlyList<RunMetrics> runs) =>
         column.Match(
             plain => runs.Select(plain.Text).ToList(),
-            ranked => RankedCells(ranked, runs));
+            ranked => FormatRankedCells(ranked, runs));
 
-    private static IReadOnlyList<string> RankedCells(Column.Ranked column, IReadOnlyList<RunMetrics> runs)
+    private static IReadOnlyList<string> FormatRankedCells(Column.Ranked column, IReadOnlyList<RunMetrics> runs)
     {
-        var complete = runs.Where(run => run.IsRanked && RanksIn(column, run)).Select(run => Estimated(column, run));
+        var complete = runs.Where(run => run.IsRanked && IsRankedIn(column, run)).Select(run => ToEstimate(column, run));
         var podium = column.Rank(complete);
-        return runs.Select(run => RankedCell(column, run, podium)).ToList();
+        return runs.Select(run => FormatRankedCell(column, run, podium)).ToList();
     }
 
-    private static string RankedCell(Column.Ranked column, RunMetrics run, Podium podium)
+    private static string FormatRankedCell(Column.Ranked column, RunMetrics run, Podium podium)
     {
-        var estimate = Estimated(column, run);
+        var estimate = ToEstimate(column, run);
         var text = FormatEstimate(column, estimate);
-        if (!RanksIn(column, run))
+        if (!IsRankedIn(column, run))
         {
             return double.IsFinite(estimate.Value) ? $"{text}!" : text;
         }
@@ -61,9 +61,9 @@ internal static class MarkdownTable
     }
 
     /// <summary>Whether <paramref name="column"/> ranks <paramref name="run"/>'s value (<see cref="Column.Ranked.Ranks"/>).</summary>
-    private static bool RanksIn(Column.Ranked column, RunMetrics run) => column.Ranks?.Invoke(run) ?? true;
+    private static bool IsRankedIn(Column.Ranked column, RunMetrics run) => column.Ranks?.Invoke(run) ?? true;
 
-    private static Estimate Estimated(Column.Ranked column, RunMetrics run)
+    private static Estimate ToEstimate(Column.Ranked column, RunMetrics run)
     {
         var value = column.Value(run);
         var margin = column.Margin(run);
@@ -97,9 +97,9 @@ internal static class MarkdownTable
         return $"{value} ±{margin}%";
     }
 
-    private static string NumberedRow(int index, IReadOnlyList<IReadOnlyList<string>> columns)
+    private static string FormatNumberedRow(int index, IReadOnlyList<IReadOnlyList<string>> columns)
     {
-        var number = Formatting.Count(index + 1);
+        var number = Formatting.FormatCount(index + 1);
         var cells = columns.Select(column => column[index]).Prepend(number);
         return FormatRow(cells);
     }

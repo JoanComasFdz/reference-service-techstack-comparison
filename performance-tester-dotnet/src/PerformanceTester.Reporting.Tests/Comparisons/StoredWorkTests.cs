@@ -12,7 +12,7 @@ public sealed class StoredWorkTests
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var report = Runs.WithEventsStored(go, stored);
 
-        var mismatches = StoredWork.Mismatches(report);
+        var mismatches = StoredWork.FindMismatches(report);
         Assert.Empty(mismatches);
     }
 
@@ -25,7 +25,7 @@ public sealed class StoredWorkTests
         var report = Runs.WithEventsStored(go, stored);
         string[] expected = [$"{stored} rows stored for 100 events"];
 
-        var mismatches = StoredWork.Mismatches(report);
+        var mismatches = StoredWork.FindMismatches(report);
         Assert.Equal(expected, mismatches);
     }
 
@@ -43,7 +43,7 @@ public sealed class StoredWorkTests
         var withErrors = WithWriteErrors(written, failed: 10);
         var report = Runs.WithWritesStored(withErrors, stored);
 
-        var mismatches = StoredWork.Mismatches(report);
+        var mismatches = StoredWork.FindMismatches(report);
         Assert.Empty(mismatches);
     }
 
@@ -58,7 +58,7 @@ public sealed class StoredWorkTests
         var report = Runs.WithWritesStored(withErrors, stored);
         string[] expected = [$"{stored} rows stored for 600 successful writes of 610 write requests"];
 
-        var mismatches = StoredWork.Mismatches(report);
+        var mismatches = StoredWork.FindMismatches(report);
         Assert.Equal(expected, mismatches);
     }
 
