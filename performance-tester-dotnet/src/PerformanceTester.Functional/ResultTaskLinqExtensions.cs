@@ -8,8 +8,8 @@ namespace PerformanceTester.Functional;
 /// steps that each may fail reads as one query:
 /// <code>
 /// var run =
-///     from processId in SetupAsync(config, ct)
-///     from eventTest in EventTestAsync(processId, config, ct)
+///     from processId in RunSetupAsync(config, ct)
+///     from eventTest in RunEventTestAsync(processId, config, ct)
 ///     select new RunResult(processId, eventTest);
 /// </code>
 /// Each step starts only when the previous one succeeded; the first failure is the query's result.

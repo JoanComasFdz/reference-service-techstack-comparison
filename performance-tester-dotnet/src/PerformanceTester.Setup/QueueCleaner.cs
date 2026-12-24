@@ -36,7 +36,7 @@ public sealed class QueueCleaner : IDisposable
         var listed = await ListQueuesAsync(cancellationToken);
         return await listed.Match(
             success => PurgeAllAsync(success.Value, cancellationToken),
-            failure => ListingFailed(failure.Error));
+            failure => FailListing(failure.Error));
     }
 
     /// <inheritdoc/>
@@ -106,7 +106,7 @@ public sealed class QueueCleaner : IDisposable
         || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested);
     }
 
-    private Task<Result<Unit, string>> ListingFailed(string error)
+    private Task<Result<Unit, string>> FailListing(string error)
     {
         _logger.LogError("Failed to clear RabbitMQ queues: {Error}", error);
         var failure = new Result<Unit, string>.Failure(error);

@@ -40,14 +40,14 @@ public sealed class ServiceDiscovery
     {
         _logger.LogInformation("Searching for service on port {Port} (timeout: {Timeout}s)", port, timeout.TotalSeconds);
         var maxAttempts = Retry.AttemptsWithin(timeout, CheckInterval);
-        var found = await Retry.UntilSuccessAsync(
+        var found = await Retry.RunUntilSuccessAsync(
             (attempt, ct) => FindOnceAsync(port, ct),
             maxAttempts,
             CheckInterval,
             cancellationToken);
         return found.Match(
-            success => Found(port, success.Value),
-            failure => NotFound(port, timeout));
+            success => Succeed(port, success.Value),
+            failure => FailNotFound(port, timeout));
     }
 
     /// <summary>
@@ -90,22 +90,22 @@ public sealed class ServiceDiscovery
         var run = await _commands.RunAsync(query.FileName, query.Arguments, QueryTimeout, cancellationToken);
         return run.Match(
             printed => query.ParseOutput(printed.Value),
-            failed => NoneFrom(failed.Error));
+            failed => IgnoreFailedQuery(failed.Error));
     }
 
-    private Option<ProcessId> NoneFrom(string failure)
+    private Option<ProcessId> IgnoreFailedQuery(string failure)
     {
         _logger.LogDebug("The query found no process: {Reason}", failure);
         return new Option<ProcessId>.None();
     }
 
-    private Result<ProcessId, string> Found(Port port, ProcessId processId)
+    private Result<ProcessId, string> Succeed(Port port, ProcessId processId)
     {
         _logger.LogInformation("Found service on port {Port}: PID {ProcessId}", port, processId);
         return new Result<ProcessId, string>.Success(processId);
     }
 
-    private Result<ProcessId, string> NotFound(Port port, TimeSpan timeout)
+    private Result<ProcessId, string> FailNotFound(Port port, TimeSpan timeout)
     {
         _logger.LogWarning("Service not found on port {Port} after {Timeout}s", port, timeout.TotalSeconds);
         return new Result<ProcessId, string>.Failure($"No service found on port {port} within {timeout}");

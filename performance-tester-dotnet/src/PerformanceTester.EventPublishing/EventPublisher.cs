@@ -53,7 +53,7 @@ public sealed class EventPublisher
         try
         {
             return await _connection.Match(
-                some => AlreadyConnected(),
+                some => KeepConnection(),
                 none => OpenAsync(cancellationToken));
         }
         finally
@@ -118,7 +118,7 @@ public sealed class EventPublisher
         }
     }
 
-    private Task<Result<Unit, string>> AlreadyConnected()
+    private Task<Result<Unit, string>> KeepConnection()
     {
         _logger.LogWarning("Already connected to RabbitMQ");
         var connected = new Result<Unit, string>.Success(Unit.Value);

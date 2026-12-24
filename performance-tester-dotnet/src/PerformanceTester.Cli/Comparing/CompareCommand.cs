@@ -42,7 +42,7 @@ internal sealed class CompareCommand : Command
         var folder = ResultsSourceFolder.Parse(cleaned);
         var exitCode = await folder.Match(
             success => CompareAsync(success.Value, cancellationToken),
-            failure => RejectedAsync(failure.Error));
+            failure => ShowRejectedAsync(failure.Error));
         return (int)exitCode;
     }
 
@@ -108,7 +108,7 @@ internal sealed class CompareCommand : Command
         return Task.FromResult(nothing);
     }
 
-    private Task<ExitCode> RejectedAsync(string reason)
+    private Task<ExitCode> ShowRejectedAsync(string reason)
     {
         var ending = CompareOutput.Rejected(reason);
         _screen.Print(ending.Lines);

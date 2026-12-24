@@ -119,10 +119,10 @@ public sealed class Orchestrator
         finally
         {
             // Not cancellable: the publisher and the consumer must disconnect, whatever ended the run.
-            await TeardownAsync(measured, reportProgress);
+            await RunTeardownAsync(measured, reportProgress);
         }
 
-        var reported = await measured.BindAsync(run => PhaseAsync(
+        var reported = await measured.BindAsync(run => RunPhaseAsync(
             TestPhase.Reporting,
             "Starting metrics collection and report generation",
             () => ReportAsync(run, config, cancellationToken),
@@ -145,16 +145,16 @@ public sealed class Orchestrator
     {
         var testStartTime = RunClock.UtcNow.UtcDateTime;
         var warmupStarting = WarmupStarting(config);
-        return from processId in PhaseAsync(
+        return from processId in RunPhaseAsync(
                    TestPhase.Setup,
                    "Starting service discovery and infrastructure setup",
-                   () => SetupAsync(config, cancellationToken),
+                   () => RunSetupAsync(config, cancellationToken),
                    pid => Completed(TestPhase.Setup, $"Setup complete, service PID: {pid}"),
                    reportProgress)
-               from warmup in PhaseAsync(
+               from warmup in RunPhaseAsync(
                    TestPhase.Warmup,
                    warmupStarting,
-                   () => WarmupAsync(config, cancellationToken),
+                   () => RunWarmupAsync(config, cancellationToken),
                    WarmupCompleted,
                    reportProgress)
                from recorded in RecordAsync(processId, config, reportProgress, cancellationToken)
@@ -174,22 +174,22 @@ public sealed class Orchestrator
         var apiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting API test for {config.Api.Duration.TotalSeconds}s");
         var writeApiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting write API test for {config.Api.Duration.TotalSeconds}s");
         await using var recordings = new MonitorRecordings();
-        var measured = from eventTest in PhaseAsync(
+        var measured = from eventTest in RunPhaseAsync(
                            TestPhase.EventTest,
                            $"Starting event test with {config.EventCount} events",
-                           () => EventTestAsync(processId, recordings, config, reportProgress, cancellationToken),
+                           () => RunEventTestAsync(processId, recordings, config, reportProgress, cancellationToken),
                            EventTestCompleted,
                            reportProgress)
-                       from apiTest in PhaseAsync(
+                       from apiTest in RunPhaseAsync(
                            TestPhase.ApiTest,
                            apiTestStarting,
-                           () => ApiTestAsync(processId, config, reportProgress, cancellationToken),
+                           () => RunApiTestAsync(processId, config, reportProgress, cancellationToken),
                            output => ApiTestEnded(TestPhase.ApiTest, output),
                            reportProgress)
-                       from writeApiTest in PhaseAsync(
+                       from writeApiTest in RunPhaseAsync(
                            TestPhase.WriteApiTest,
                            writeApiTestStarting,
-                           () => WriteApiTestAsync(processId, config, reportProgress, cancellationToken),
+                           () => RunWriteApiTestAsync(processId, config, reportProgress, cancellationToken),
                            output => ApiTestEnded(TestPhase.WriteApiTest, output.Api),
                            reportProgress)
                        select (eventTest, apiTest, writeApiTest);
@@ -203,7 +203,7 @@ public sealed class Orchestrator
     /// Runs one phase: reports it started, runs it with its own log context, and reports how it ended. A failure
     /// becomes the run's error, with the phase.
     /// </summary>
-    private async Task<Result<T, TestRunError>> PhaseAsync<T>(
+    private async Task<Result<T, TestRunError>> RunPhaseAsync<T>(
         TestPhase phase,
         string startMessage,
         Func<Task<Result<T, string>>> run,
@@ -278,7 +278,7 @@ public sealed class Orchestrator
 
     // ---- Setup ----
 
-    private Task<Result<ProcessId, string>> SetupAsync(TestConfiguration config, CancellationToken cancellationToken) =>
+    private Task<Result<ProcessId, string>> RunSetupAsync(TestConfiguration config, CancellationToken cancellationToken) =>
         from processId in FindServiceAsync(config, cancellationToken)
         from consumerStarted in StartConsumerAsync(cancellationToken)
         from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database", cancellationToken)
@@ -303,13 +303,13 @@ public sealed class Orchestrator
         _logger.LogInformation("Connecting the event consumer...");
         var connected = await _eventConsumer.ConnectAsync(cancellationToken);
         connected.Tap(_ => _logger.LogInformation("Event consumer connected"));
-        return await connected.BindAsync(_ => WarmupDockerAsync(cancellationToken));
+        return await connected.BindAsync(_ => WarmUpDockerAsync(cancellationToken));
     }
 
-    private async Task<Result<Unit, string>> WarmupDockerAsync(CancellationToken cancellationToken)
+    private async Task<Result<Unit, string>> WarmUpDockerAsync(CancellationToken cancellationToken)
     {
         _logger.LogInformation("Warming up Docker API...");
-        await _dockerMonitor.WarmupAsync(cancellationToken);
+        await _dockerMonitor.WarmUpAsync(cancellationToken);
         _logger.LogInformation("Docker API warmup complete");
         return new Result<Unit, string>.Success(Unit.Value);
     }
@@ -343,16 +343,16 @@ public sealed class Orchestrator
     /// its rate is steady or it reaches its limit (<see cref="SteadyRate"/>; with <see cref="WarmupMode.Fixed"/>, always
     /// to the limit). Then clears the database and the queues again, so the measured test starts empty.
     /// </summary>
-    private async Task<Result<WarmupOutput, string>> WarmupAsync(TestConfiguration config, CancellationToken cancellationToken)
+    private async Task<Result<WarmupOutput, string>> RunWarmupAsync(TestConfiguration config, CancellationToken cancellationToken)
     {
         var start = RunClock.UtcNow.UtcDateTime;
         var eventsPlan = new WarmupPlan(config.WarmupEventCount.Value, SteadyRate.EventBatch, config.WarmupMode);
         var apiPlan = new WarmupPlan(config.WarmupApiCallCount.Value, SteadyRate.ApiCallBatch, config.WarmupMode);
         var read = new LoadRequest.Read(config.ApiUrl);
         var write = new LoadRequest.Write(config.WriteApiUrl);
-        var warmedUp = from events in InBatchesAsync("events", eventsPlan, size => WarmupEventsAsync(config, size, cancellationToken))
-                       from apiCalls in InBatchesAsync("API calls", apiPlan, size => CallApiAsync(read, size, cancellationToken))
-                       from writeApiCalls in InBatchesAsync("write API calls", apiPlan, size => CallApiAsync(write, size, cancellationToken))
+        var warmedUp = from events in RunInBatchesAsync("events", eventsPlan, size => WarmUpEventsAsync(config, size, cancellationToken))
+                       from apiCalls in RunInBatchesAsync("API calls", apiPlan, size => CallApiAsync(read, size, cancellationToken))
+                       from writeApiCalls in RunInBatchesAsync("write API calls", apiPlan, size => CallApiAsync(write, size, cancellationToken))
                        from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database during warmup", cancellationToken)
                        from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues during warmup", cancellationToken)
                        let end = RunClock.UtcNow.UtcDateTime
@@ -365,7 +365,7 @@ public sealed class Orchestrator
     /// turn: run the batch the step asks for, then let <see cref="WarmupBatcher"/> decide the next step from its time.
     /// </summary>
     /// <returns>How much ran and whether its rate was steady; or the failure of the batch that failed.</returns>
-    private async Task<Result<WarmupAmount, string>> InBatchesAsync(
+    private async Task<Result<WarmupAmount, string>> RunInBatchesAsync(
         string what,
         WarmupPlan plan,
         Func<int, Task<Result<Unit, string>>> batch)
@@ -387,9 +387,9 @@ public sealed class Orchestrator
     }
 
     /// <summary>Publishes <paramref name="size"/> events and waits until the service has consumed them.</summary>
-    private async Task<Result<Unit, string>> WarmupEventsAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
+    private async Task<Result<Unit, string>> WarmUpEventsAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
     {
-        // A batch is never negative: InBatchesAsync only runs one while events remain.
+        // A batch is never negative: RunInBatchesAsync only runs one while events remain.
         var count = EventCount.Parse(size).OrThrow();
         var warmedUp = await PublishWhileTracking.RunAsync(
             trackingToken => _eventConsumer.TrackEventsAsync(count, config.WarmupInactivityTimeout.Value, _ => { }, trackingToken),
@@ -413,9 +413,9 @@ public sealed class Orchestrator
     /// <summary>
     /// The event test: pauses (<see cref="SettleTime"/>), so the warmup's last work is done; starts the monitors'
     /// recordings into <paramref name="recordings"/>; publishes the events while the service consumes them, inside the
-    /// measured window (<see cref="InMeasuredWindowAsync{T}"/>); then counts the rows the service stored.
+    /// measured window (<see cref="MeasureInWindowAsync{T}"/>); then counts the rows the service stored.
     /// </summary>
-    private async Task<Result<EventTestOutput, string>> EventTestAsync(
+    private async Task<Result<EventTestOutput, string>> RunEventTestAsync(
         ProcessId processId,
         MonitorRecordings recordings,
         TestConfiguration config,
@@ -424,7 +424,7 @@ public sealed class Orchestrator
     {
         var tested = from settled in SettleAsync("event test", cancellationToken)
                      from recording in StartRecordingsAsync(processId, recordings, config, cancellationToken)
-                     from events in InMeasuredWindowAsync(processId, () => PublishAndTrackAsync(config, reportProgress, cancellationToken))
+                     from events in MeasureInWindowAsync(processId, () => PublishAndTrackAsync(config, reportProgress, cancellationToken))
                      from rows in CountStoredEventsAsync(config, cancellationToken)
                      let consumed = events.Output
                      select new EventTestOutput(consumed.Published, events.Start, events.End, events.CpuTime, rows, consumed.ThroughputSamples);
@@ -549,9 +549,9 @@ public sealed class Orchestrator
 
     /// <summary>
     /// The read API test: pauses (<see cref="SettleTime"/>), then k6 calls <c>GET /kpi</c> inside the measured window
-    /// (<see cref="InMeasuredWindowAsync{T}"/>).
+    /// (<see cref="MeasureInWindowAsync{T}"/>).
     /// </summary>
-    private async Task<Result<ApiTestOutput, string>> ApiTestAsync(
+    private async Task<Result<ApiTestOutput, string>> RunApiTestAsync(
         ProcessId processId,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
@@ -559,7 +559,7 @@ public sealed class Orchestrator
     {
         var request = new LoadRequest.Read(config.ApiUrl);
         var tested = from settled in SettleAsync("API test", cancellationToken)
-                     from api in InMeasuredWindowAsync(processId, () => LoadApiAsync(request, "API test", config, reportProgress, cancellationToken))
+                     from api in MeasureInWindowAsync(processId, () => LoadApiAsync(request, "API test", config, reportProgress, cancellationToken))
                      select new ApiTestOutput(api.Output, api.Start, api.End, api.CpuTime);
         var measured = await tested;
         measured.Tap(output => LogApiTest("API test", output));
@@ -569,9 +569,9 @@ public sealed class Orchestrator
     /// <summary>
     /// The write API test: clears the database, so every service's test starts from an empty table, pauses
     /// (<see cref="SettleTime"/>), then k6 posts events to <c>/instrument-status</c> inside the measured window
-    /// (<see cref="InMeasuredWindowAsync{T}"/>), then the rows the service stored are counted.
+    /// (<see cref="MeasureInWindowAsync{T}"/>), then the rows the service stored are counted.
     /// </summary>
-    private async Task<Result<WriteApiTestOutput, string>> WriteApiTestAsync(
+    private async Task<Result<WriteApiTestOutput, string>> RunWriteApiTestAsync(
         ProcessId processId,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
@@ -580,7 +580,7 @@ public sealed class Orchestrator
         var request = new LoadRequest.Write(config.WriteApiUrl);
         var tested = from cleared in ClearDatabaseAsync(config, "Failed to clear database before the write API test", cancellationToken)
                      from settled in SettleAsync("write API test", cancellationToken)
-                     from api in InMeasuredWindowAsync(processId, () => LoadApiAsync(request, "Write API test", config, reportProgress, cancellationToken))
+                     from api in MeasureInWindowAsync(processId, () => LoadApiAsync(request, "Write API test", config, reportProgress, cancellationToken))
                      from rows in _rowCounter.CountAsync(config.DatabaseName, cancellationToken)
                      let output = new ApiTestOutput(api.Output, api.Start, api.End, api.CpuTime)
                      select new WriteApiTestOutput(output, rows);
@@ -689,7 +689,7 @@ public sealed class Orchestrator
     /// </summary>
     /// <returns>What the work produced, with its window and CPU time; or the first failure: the first CPU read, the work,
     /// then the second CPU read.</returns>
-    private async Task<Result<Measured<T>, string>> InMeasuredWindowAsync<T>(ProcessId processId, Func<Task<Result<T, string>>> work)
+    private async Task<Result<Measured<T>, string>> MeasureInWindowAsync<T>(ProcessId processId, Func<Task<Result<T, string>>> work)
     {
         var cpuAtStart = ReadServiceCpuTime(processId);
         var start = RunClock.UtcNow.UtcDateTime;
@@ -713,7 +713,7 @@ public sealed class Orchestrator
     /// stopped already, at the end of the write API test. Reported as a phase only after a measured run; after a
     /// failure or a cancellation it is cleanup.
     /// </summary>
-    private async Task TeardownAsync(Result<RunResult, TestRunError> measured, Action<TestRunProgress> reportProgress)
+    private async Task RunTeardownAsync(Result<RunResult, TestRunError> measured, Action<TestRunProgress> reportProgress)
     {
         using var phaseContext = LogContext.PushProperty("Phase", TestPhase.Teardown);
         var started = new TestRunProgress.PhaseStarted(TestPhase.Teardown, "Disconnecting publisher and event consumer");

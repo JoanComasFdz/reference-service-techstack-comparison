@@ -92,7 +92,7 @@ public sealed class ApiLoadTester
         string[] candidates = ["k6", userBin, "/usr/local/bin/k6"];
         foreach (var candidate in candidates)
         {
-            if (await RunsAsync(candidate, cancellationToken))
+            if (await CanRunAsync(candidate, cancellationToken))
             {
                 _logger.LogDebug("k6 found: {Path}", candidate);
                 return new Result<string, string>.Success(candidate);
@@ -104,7 +104,7 @@ public sealed class ApiLoadTester
             $"k6 was not found (tried {tried}). Install it: https://grafana.com/docs/k6/latest/set-up/install-k6/");
     }
 
-    private static async Task<bool> RunsAsync(string k6Path, CancellationToken cancellationToken)
+    private static async Task<bool> CanRunAsync(string k6Path, CancellationToken cancellationToken)
     {
         var startInfo = new ProcessStartInfo(k6Path, "version")
         {

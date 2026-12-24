@@ -36,13 +36,13 @@ internal static class PublishWhileTracking
 
         await ((Task)tracking).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         var published = await publishing;
-        return await published.BindAsync(value => TrackedAsync(tracking, value, combine));
+        return await published.BindAsync(value => AwaitTrackingAsync(tracking, value, combine));
     }
 
     /// <summary>Runs <paramref name="publish"/> so that even an exception it throws before its first await lands in the task.</summary>
     private static async Task<Result<T, string>> StartAsync<T>(Func<Task<Result<T, string>>> publish) => await publish();
 
-    private static async Task<Result<TResult, string>> TrackedAsync<TPublished, TTracked, TResult>(
+    private static async Task<Result<TResult, string>> AwaitTrackingAsync<TPublished, TTracked, TResult>(
         Task<Result<TTracked, string>> tracking,
         TPublished published,
         Func<TPublished, TTracked, TResult> combine)

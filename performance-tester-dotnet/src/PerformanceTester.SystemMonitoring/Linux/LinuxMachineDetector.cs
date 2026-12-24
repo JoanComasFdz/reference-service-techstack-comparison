@@ -54,15 +54,15 @@ internal sealed class LinuxMachineDetector : IMachineDetector
                        select ram;
         var onWsl2 = WslKernel.IsWsl2(_wslVersion);
         var ramInfo = onWsl2
-            ? await HostRamAsync(fromProc)
-            : OrUndetected(fromProc, "RAM", Undetected.Ram);
+            ? await ReadHostRamAsync(fromProc)
+            : ValueOrUndetected(fromProc, "RAM", Undetected.Ram);
         var disks = onWsl2
-            ? await HostDisksAsync()
-            : await DisksFromLsblkAsync();
+            ? await ReadHostDisksAsync()
+            : await ReadDisksFromLsblkAsync();
         var release = distroName.ValueOr(kernelVersion);
         var wsl = _wslVersion.Match<string?>(some => some.Value, none => null);
         var undetectedCpu = Undetected.Cpu(logicalProcessors);
-        var cpuInfo = OrUndetected(cpu, "CPU", undetectedCpu);
+        var cpuInfo = ValueOrUndetected(cpu, "CPU", undetectedCpu);
         return new Machine
         {
             Os = Os,
@@ -76,23 +76,23 @@ internal sealed class LinuxMachineDetector : IMachineDetector
     }
 
     /// <summary>The Windows host's RAM under WSL2, or what <c>/proc/meminfo</c> says when PowerShell can't tell.</summary>
-    private async Task<MachineRam> HostRamAsync(Result<MachineRam, string> fromProc)
+    private async Task<MachineRam> ReadHostRamAsync(Result<MachineRam, string> fromProc)
     {
         var query = await RunPowerShellAsync(PhysicalMemory.Command);
         var fromHost = from output in query
                        from ram in PhysicalMemory.Parse(output)
                        select ram;
-        return fromHost.ValueOr(error => RamFromProc(error, fromProc));
+        return fromHost.ValueOr(error => ReadRamFromProc(error, fromProc));
     }
 
-    private MachineRam RamFromProc(string hostFailure, Result<MachineRam, string> fromProc)
+    private MachineRam ReadRamFromProc(string hostFailure, Result<MachineRam, string> fromProc)
     {
         _logger.LogWarning("Couldn't read the Windows host's RAM, reading WSL's instead: {Reason}", hostFailure);
-        return OrUndetected(fromProc, "RAM", Undetected.Ram);
+        return ValueOrUndetected(fromProc, "RAM", Undetected.Ram);
     }
 
     /// <summary>The Windows host's disks under WSL2, or what <c>lsblk</c> lists when PowerShell can't tell.</summary>
-    private async Task<IReadOnlyList<MachineDisk>> HostDisksAsync()
+    private async Task<IReadOnlyList<MachineDisk>> ReadHostDisksAsync()
     {
         var query = await RunPowerShellAsync(PhysicalDisks.Command);
         var fromHost = from output in query
@@ -101,20 +101,20 @@ internal sealed class LinuxMachineDetector : IMachineDetector
         var listed = fromHost.Ensure(disks => disks.Count > 0, disks => "no disk is large enough and not virtual");
         return await listed.Match(
             success => Task.FromResult(success.Value),
-            failure => DisksFromLsblkAsync(failure.Error));
+            failure => ReadDisksFromLsblkAsync(failure.Error));
     }
 
-    private Task<IReadOnlyList<MachineDisk>> DisksFromLsblkAsync(string hostFailure)
+    private Task<IReadOnlyList<MachineDisk>> ReadDisksFromLsblkAsync(string hostFailure)
     {
         _logger.LogWarning("Couldn't read the Windows host's disks, listing WSL's instead: {Reason}", hostFailure);
-        return DisksFromLsblkAsync();
+        return ReadDisksFromLsblkAsync();
     }
 
-    private async Task<IReadOnlyList<MachineDisk>> DisksFromLsblkAsync()
+    private async Task<IReadOnlyList<MachineDisk>> ReadDisksFromLsblkAsync()
     {
         var listed = await _commands.RunAsync(Lsblk.FileName, Lsblk.Arguments, Lsblk.Timeout);
         var disks = listed.Select(Lsblk.Disks);
-        return OrUndetected(disks, "disks", []);
+        return ValueOrUndetected(disks, "disks", []);
     }
 
     private Task<Result<string, string>> RunPowerShellAsync(string command)
@@ -137,7 +137,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
         }
     }
 
-    private T OrUndetected<T>(Result<T, string> detected, string part, T undetected) =>
+    private T ValueOrUndetected<T>(Result<T, string> detected, string part, T undetected) =>
         detected.ValueOr(error => LogUndetected(part, error, undetected));
 
     private T LogUndetected<T>(string part, string reason, T undetected)

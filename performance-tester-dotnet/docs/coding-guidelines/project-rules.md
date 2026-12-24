@@ -12,6 +12,11 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 
 - **Orchestration's step-by-step code may repeat.** The baseline's sharing rule applies everywhere else.
 
+## Names
+
+- **A name never mentions logging, tracing or metrics.** Logs are added and changed in the shell as production, performance and other issues need them, so a name says what the function does without them: a helper that logs and returns an outcome is named after the outcome (`Succeed`, `FailNotFound`).
+- **A phase of the run is `Run` and its name** (`RunEventTestAsync`, `RunWarmupAsync`); a part of one gets its own verb (`WarmUpDockerAsync`).
+
 ## Loops
 
 - **A loop is a Stateful Shell** ([Axiom 27](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-27-stateful-shell.md)): each turn gathers what the current state needs, calls a pure `Decide(state, observation)` that returns the next step and an action union, and carries those out. The shell has no `if` on what it observed. ProcessMonitoring's `Sampler` is the reference.

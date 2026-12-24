@@ -31,7 +31,7 @@ internal sealed class ContainerMonitor
     /// Resolves the container and reads one snapshot, so the slow first Docker API call (about 2–3 s) happens
     /// before measuring starts. Failures are ignored: monitoring resolves the container again anyway.
     /// </summary>
-    public async Task WarmupAsync(CancellationToken ct)
+    public async Task WarmUpAsync(CancellationToken ct)
     {
         _logger.LogDebug("Warming up Docker API for container {ContainerName}...", _containerName);
         var containerId = await _client.GetContainerIdAsync(_containerName, ct);

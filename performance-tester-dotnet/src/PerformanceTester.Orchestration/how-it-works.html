@@ -251,7 +251,7 @@
   <text x="410" y="50" text-anchor="middle" class="small">the slices are constructor dependencies</text>
 
   <rect class="box-shell" x="220" y="66" width="380" height="96" rx="6"></rect>
-  <text x="410" y="86" text-anchor="middle">the railway: PhaseAsync for each phase</text>
+  <text x="410" y="86" text-anchor="middle">the railway: RunPhaseAsync for each phase</text>
   <text x="410" y="108" text-anchor="middle" class="small mono">Setup → Warmup → EventTest → ApiTest → WriteApiTest</text>
   <text x="410" y="126" text-anchor="middle" class="small mono">→ Teardown (always) → Reporting</text>
   <text x="410" y="148" text-anchor="middle" class="small">the first failure ends the run</text>
@@ -444,13 +444,13 @@
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>Orchestrator.cs</code></td><td><span class="pill shell">shell</span></td><td>The run: the railway, <code>PhaseAsync</code>, one private method per phase, Teardown in a <code>finally</code>.</td></tr>
+  <tr><td><code>Orchestrator.cs</code></td><td><span class="pill shell">shell</span></td><td>The run: the railway, <code>RunPhaseAsync</code>, one private method per phase, Teardown in a <code>finally</code>.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddOrchestration</code>: every slice, and <code>Orchestrator</code>.</td></tr>
   <tr><td><code>TestConfiguration.cs</code>, <code>TestRunProgress.cs</code>, <code>TestRunError.cs</code>, <code>TestPhase.cs</code>, <code>WarmupMode.cs</code></td><td><span class="pill data">data</span></td><td>The settings; the progress union; the failure; the phases; whether the warmup stops once steady or runs to its limits.</td></tr>
   <tr><td><code>ApiSettings.cs</code>, <code>MonitoredContainers.cs</code>, <code>ContainerOverrides.cs</code>, <code>PostgresServer.cs</code></td><td><span class="pill data">data</span></td><td>The API tests' settings, the containers to monitor, the containers a run names instead, the PostgreSQL server: each parsed here from plain values into the slices' own value objects, so the CLI never needs a slice's type.</td></tr>
   <tr><td><code>Run/Measured.cs</code>, <code>RunResult.cs</code>, <code>WarmupOutput.cs</code>, <code>WarmupAmount.cs</code>, <code>WarmupBatch.cs</code>, <code>EventTestOutput.cs</code>, <code>ApiTestOutput.cs</code>, <code>WriteApiTestOutput.cs</code>, <code>RecordedPhases.cs</code>, <code>MonitorSamples.cs</code></td><td><span class="pill data">data</span></td><td>What the warmup and the measured phases produced, with their times, the rows the service stored and what the monitors recorded.</td></tr>
   <tr><td><code>Run/MonitorRecordings.cs</code></td><td><span class="pill shell">shell</span></td><td>The run's monitor recordings while they run: the event test adds them, <code>StopAsync</code> stops them together after the write API test and returns their <code>MonitorSamples</code>, and disposing it stops them when the run ends some other way.</td></tr>
-  <tr><td><code>Warmup/WarmupBatcher.cs</code>, <code>SteadyRate.cs</code></td><td><span class="pill pure">pure</span></td><td>Batch by batch, whether a part of the warmup stops; <code>SteadyRate</code> is the stop rule. The Orchestrator's <code>InBatchesAsync</code> runs and times the batches.</td></tr>
+  <tr><td><code>Warmup/WarmupBatcher.cs</code>, <code>SteadyRate.cs</code></td><td><span class="pill pure">pure</span></td><td>Batch by batch, whether a part of the warmup stops; <code>SteadyRate</code> is the stop rule. The Orchestrator's <code>RunInBatchesAsync</code> runs and times the batches.</td></tr>
   <tr><td><code>Warmup/WarmupCost.cs</code></td><td><span class="pill pure">pure</span></td><td>The time a part lost before full speed: its batches' time minus the time the same work takes at the median rate of its last 6 batches, with a 95 % margin. Goes in the report.</td></tr>
   <tr><td><code>Warmup/WarmupPlan.cs</code>, <code>BatchState.cs</code>, <code>BatchStep.cs</code></td><td><span class="pill data">data</span></td><td>A part's limit, batch size and mode; how far it has got; the batcher's decision.</td></tr>
   <tr><td><code>Cpu/CpuClockSteps.cs</code>, <code>Events/StoredEvents.cs</code></td><td><span class="pill pure">pure</span></td><td>Whether a phase's CPU time is too coarse to trust to 2 % (and the warning's numbers, <code>CoarseCpuTime</code>), and whether the event test stored one row per event.</td></tr>
@@ -601,7 +601,7 @@
       steps: [
         "<code>ServiceDiscovery.FindProcessIdAsync</code>: the process listening on the service's port, waiting up to 30&nbsp;s.",
         "<code>EventConsumer.ConnectAsync</code>: the event consumer connects to RabbitMQ and binds its queue (if it can't, Setup fails).",
-        "<code>DockerMonitor.WarmupAsync</code>: the first Docker API call is slow, so it is made now, not while measuring.",
+        "<code>DockerMonitor.WarmUpAsync</code>: the first Docker API call is slow, so it is made now, not while measuring.",
         "<code>DatabaseCleaner.ClearAsync</code>: empty the service's tables.",
         "<code>QueueCleaner.ClearAllAsync</code>, then 500&nbsp;ms for the consumers to recover.",
         "<code>EventPublisher.ConnectAsync</code>.",
@@ -624,7 +624,7 @@
         "Start tracking and publishing at the same time: the service consumes while the events arrive.",
         "Wait for both (<code>PublishWhileTracking</code>). A failed publish stops the tracking at once and is the phase's failure; otherwise the consumer's (an inactivity timeout, with how many arrived). On success the tracking's throughput samples go into the event test's output, for the report.",
       ],
-      note: "The measured times start just before publishing, after the monitors have started, so the charts line up with the test. The window is <code>InMeasuredWindowAsync</code>, the same for the three measured phases: read the service's CPU time, start the clock, do the work, stop the clock, read the CPU time again.",
+      note: "The measured times start just before publishing, after the monitors have started, so the charts line up with the test. The window is <code>MeasureInWindowAsync</code>, the same for the three measured phases: read the service's CPU time, start the clock, do the work, stop the clock, read the CPU time again.",
     },
     ApiTest: {
       steps: [
