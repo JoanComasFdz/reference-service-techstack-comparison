@@ -23,7 +23,7 @@ internal static class WslKernel
     /// "WSL2" when the kernel names Microsoft or WSL and either says "WSL2" or <see cref="RunWslPath"/> exists; "WSL1"
     /// when it names them without either; none on a kernel that isn't WSL's.
     /// </summary>
-    public static Option<string> Version(string procVersion, bool runWslExists)
+    public static Option<string> ReadVersion(string procVersion, bool runWslExists)
     {
         var kernel = procVersion.ToLowerInvariant();
         if (!kernel.Contains("microsoft", StringComparison.Ordinal) && !kernel.Contains("wsl", StringComparison.Ordinal))

@@ -375,7 +375,7 @@
 <!-- ============================================================ -->
 <h2>4. The CPU percentage</h2>
 <p>
-  On <code>/proc</code>, <code>CpuUsage.Between(previous, current)</code> compares two readings of
+  On <code>/proc</code>, <code>CpuUsage.CalculateBetween(previous, current)</code> compares two readings of
   <code>/proc/stat</code>'s counters: the share of CPU time that wasn't idle, from 0 to 100 (100 is every core busy).
   On the Windows host, Windows computes the load itself (<code>LoadPercentage</code>), averaged over the processors.
 </p>
@@ -513,8 +513,8 @@
     <select id="mp-kind">
       <option value="cpuinfo" selected>/proc/cpuinfo → ProcCpuinfo.Parse</option>
       <option value="meminfo">/proc/meminfo → ProcMeminfo.ParseRam</option>
-      <option value="osrelease">/etc/os-release → OsRelease.DistroName</option>
-      <option value="version">/proc/version → WslKernel.Version</option>
+      <option value="osrelease">/etc/os-release → OsRelease.ReadDistroName</option>
+      <option value="version">/proc/version → WslKernel.ReadVersion</option>
       <option value="lsblk">lsblk -dno NAME,SIZE,TYPE --bytes → Lsblk.ParseDisks</option>
       <option value="disks">Get-PhysicalDisk | ConvertTo-Json → PhysicalDisks.Parse</option>
       <option value="memory">Win32_PhysicalMemory | ConvertTo-Json → PhysicalMemory.Parse</option>
@@ -818,10 +818,10 @@
       os: "Linux", os_version: "Unix 6.8.0.49",
       rows: [
         { key: "os_release", part: "distribution", attempts: [
-          { src: "read /etc/os-release", parser: "OsRelease.DistroName", fault: "osrelease", value: "Ubuntu 24.04.5 LTS" }],
+          { src: "read /etc/os-release", parser: "OsRelease.ReadDistroName", fault: "osrelease", value: "Ubuntu 24.04.5 LTS" }],
           otherwise: { value: "6.8.0.49", note: "no distribution name: the release is the kernel's version (not a warning)" } },
         { key: "wsl_version", part: "WSL version", attempts: [
-          { src: "PlatformDetection: /proc/version, /run/WSL", parser: "WslKernel.Version", value: undefined }] },
+          { src: "PlatformDetection: /proc/version, /run/WSL", parser: "WslKernel.ReadVersion", value: undefined }] },
         { key: "cpu", part: "CPU", attempts: [
           { src: "read /proc/cpuinfo", parser: "ProcCpuinfo.Parse", fault: "cpuinfo",
             value: { model: "AMD Ryzen 9 7950X 16-Core Processor", logical_processors: 32, physical_processors: 1, speed_mhz: 4500 } }],
@@ -839,9 +839,9 @@
       os: "Linux", os_version: "Unix 6.6.87.2",
       rows: [
         { key: "os_release", part: "distribution", attempts: [
-          { src: "read /etc/os-release", parser: "OsRelease.DistroName", value: "Ubuntu 24.04.5 LTS" }] },
+          { src: "read /etc/os-release", parser: "OsRelease.ReadDistroName", value: "Ubuntu 24.04.5 LTS" }] },
         { key: "wsl_version", part: "WSL version", attempts: [
-          { src: "PlatformDetection: /proc/version, /run/WSL", parser: "WslKernel.Version", value: "WSL2" }] },
+          { src: "PlatformDetection: /proc/version, /run/WSL", parser: "WslKernel.ReadVersion", value: "WSL2" }] },
         { key: "cpu", part: "CPU", attempts: [
           { src: "read /proc/cpuinfo", parser: "ProcCpuinfo.Parse",
             value: { model: "Intel(R) Core(TM) Ultra 7 255H", logical_processors: 16, physical_processors: 1, speed_mhz: 3686.4 } }] },
@@ -1123,8 +1123,8 @@
   const PS_WHAT = {
     cpuinfo: "ProcCpuinfo.Parse(text, 16): the logical processors are the runtime's, 16 here.",
     meminfo: "ProcMeminfo.ParseRam(text): a Result.",
-    osrelease: "OsRelease.DistroName(text): an Option.",
-    version: "WslKernel.Version(text, runWslExists): an Option.",
+    osrelease: "OsRelease.ReadDistroName(text): an Option.",
+    version: "WslKernel.ReadVersion(text, runWslExists): an Option.",
     lsblk: "Lsblk.ParseDisks(output): the disks, possibly none.",
     disks: "PhysicalDisks.Parse(output): a Result.",
     memory: "PhysicalMemory.Parse(output): a Result.",

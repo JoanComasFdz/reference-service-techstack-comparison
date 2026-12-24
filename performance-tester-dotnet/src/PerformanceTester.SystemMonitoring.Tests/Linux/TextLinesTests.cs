@@ -18,7 +18,7 @@ public sealed class TextLinesTests
     {
         KeyValuePair<string, string>[] expected = [KeyValuePair.Create("model name", "\tx: y")];
 
-        var pairs = TextLines.Pairs("model name\t:\tx: y\nno separator\n", ':');
+        var pairs = TextLines.SplitPairs("model name\t:\tx: y\nno separator\n", ':');
         Assert.Equal(expected, pairs);
     }
 }

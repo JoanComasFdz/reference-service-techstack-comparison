@@ -11,7 +11,7 @@ internal static class CpuUsage
     /// The share of CPU time that wasn't idle between <paramref name="previous"/> and <paramref name="current"/>, as a
     /// percentage from 0 to 100 (100 is every core busy). 0 when no time passed.
     /// </summary>
-    public static double Between(CpuCounters previous, CpuCounters current)
+    public static double CalculateBetween(CpuCounters previous, CpuCounters current)
     {
         var totalDelta = current.Total - previous.Total;
         if (totalDelta <= 0)

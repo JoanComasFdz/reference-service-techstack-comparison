@@ -18,10 +18,10 @@ internal static class ProcMeminfo
     /// </summary>
     public static Result<MemoryUsage, string> Parse(string text)
     {
-        var kilobytes = Kilobytes(text);
+        var kilobytes = ParseKilobytes(text);
         if (!kilobytes.TryGetValue("MemTotal", out var totalKb) || totalKb <= 0)
         {
-            return NoMemTotal<MemoryUsage>();
+            return FailNoMemTotal<MemoryUsage>();
         }
 
         var freeKb = kilobytes.GetValueOrDefault("MemFree", 0);
@@ -36,10 +36,10 @@ internal static class ProcMeminfo
     /// </summary>
     public static Result<MachineRam, string> ParseRam(string text)
     {
-        var kilobytes = Kilobytes(text);
+        var kilobytes = ParseKilobytes(text);
         if (!kilobytes.TryGetValue("MemTotal", out var totalKb) || totalKb <= 0)
         {
-            return NoMemTotal<MachineRam>();
+            return FailNoMemTotal<MachineRam>();
         }
 
         var ram = new MachineRam { TotalGb = Math.Round(totalKb / KilobytesPerGigabyte, 2) };
@@ -47,20 +47,20 @@ internal static class ProcMeminfo
     }
 
     // Each "Key:   value kB" line's value, by key; the first one when a key repeats, none that isn't a number.
-    private static Dictionary<string, long> Kilobytes(string text) =>
+    private static Dictionary<string, long> ParseKilobytes(string text) =>
         text.Split('\n')
             .Select(line => line.Split(':', 2))
             .Where(parts => parts.Length == 2)
-            .Select(parts => (Key: parts[0].Trim(), Value: FirstNumber(parts[1])))
+            .Select(parts => (Key: parts[0].Trim(), Value: ParseFirstNumber(parts[1])))
             .Where(field => field.Value >= 0)
             .GroupBy(field => field.Key)
             .ToDictionary(group => group.Key, group => group.First().Value);
 
-    private static Result<T, string> NoMemTotal<T>() =>
+    private static Result<T, string> FailNoMemTotal<T>() =>
         new Result<T, string>.Failure($"{Path} has no positive MemTotal");
 
     // "   32768000 kB" → 32768000; -1 when the value isn't a number.
-    private static long FirstNumber(string value)
+    private static long ParseFirstNumber(string value)
     {
         var first = value.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
         return long.TryParse(first, out var number) ? number : -1;

@@ -43,7 +43,7 @@ internal sealed class WindowsMachineDetector : IMachineDetector
     {
         var processor = await ReadProcessorAsync();
         var modules = await ReadMemoryModulesAsync();
-        var arguments = PowerShell.Arguments(PhysicalDisks.Command);
+        var arguments = PowerShell.FormatArguments(PhysicalDisks.Command);
         var diskQuery = await _commands.RunAsync(PowerShell.FileName, arguments, PowerShell.Timeout);
         var logicalProcessors = Environment.ProcessorCount;
         var cpu = processor.Select(found => WmiHardware.ToMachineCpu(found, logicalProcessors));
@@ -90,15 +90,15 @@ internal sealed class WindowsMachineDetector : IMachineDetector
 #if WINDOWS
     /// <summary>The first <c>Win32_Processor</c>; none when WMI lists none.</summary>
     private static Task<Result<Option<WmiProcessor>, string>> ReadProcessorAsync() =>
-        QueryWmiAsync("SELECT * FROM Win32_Processor", FirstProcessor);
+        QueryWmiAsync("SELECT * FROM Win32_Processor", ReadFirstProcessor);
 
     private static Task<Result<IReadOnlyList<WmiMemoryModule>, string>> ReadMemoryModulesAsync() =>
-        QueryWmiAsync("SELECT * FROM Win32_PhysicalMemory", MemoryModules);
+        QueryWmiAsync("SELECT * FROM Win32_PhysicalMemory", ReadMemoryModules);
 
     private static Task<Result<IReadOnlyList<WmiDiskDrive>, string>> ReadDiskDrivesAsync() =>
-        QueryWmiAsync("SELECT * FROM Win32_DiskDrive", DiskDrives);
+        QueryWmiAsync("SELECT * FROM Win32_DiskDrive", ReadDiskDrives);
 
-    private static Option<WmiProcessor> FirstProcessor(IReadOnlyList<ManagementBaseObject> processors)
+    private static Option<WmiProcessor> ReadFirstProcessor(IReadOnlyList<ManagementBaseObject> processors)
     {
         if (processors.Count == 0)
         {
@@ -113,10 +113,10 @@ internal sealed class WindowsMachineDetector : IMachineDetector
         return new Option<WmiProcessor>.Some(processor);
     }
 
-    private static IReadOnlyList<WmiMemoryModule> MemoryModules(IReadOnlyList<ManagementBaseObject> modules) =>
-        modules.Select(MemoryModule).ToList();
+    private static IReadOnlyList<WmiMemoryModule> ReadMemoryModules(IReadOnlyList<ManagementBaseObject> modules) =>
+        modules.Select(ReadMemoryModule).ToList();
 
-    private static WmiMemoryModule MemoryModule(ManagementBaseObject module)
+    private static WmiMemoryModule ReadMemoryModule(ManagementBaseObject module)
     {
         var bytes = ReadBytes(module, "Capacity");
         var speed = ReadText(module, "Speed");
@@ -125,10 +125,10 @@ internal sealed class WindowsMachineDetector : IMachineDetector
         return new WmiMemoryModule(bytes, speed, type, manufacturer);
     }
 
-    private static IReadOnlyList<WmiDiskDrive> DiskDrives(IReadOnlyList<ManagementBaseObject> drives) =>
-        drives.Select(DiskDrive).ToList();
+    private static IReadOnlyList<WmiDiskDrive> ReadDiskDrives(IReadOnlyList<ManagementBaseObject> drives) =>
+        drives.Select(ReadDiskDrive).ToList();
 
-    private static WmiDiskDrive DiskDrive(ManagementBaseObject drive)
+    private static WmiDiskDrive ReadDiskDrive(ManagementBaseObject drive)
     {
         var model = ReadText(drive, "Model");
         var bytes = ReadBytes(drive, "Size");
@@ -172,13 +172,13 @@ internal sealed class WindowsMachineDetector : IMachineDetector
     private static long ReadBytes(ManagementBaseObject item, string property) =>
         Convert.ToInt64(item[property] ?? 0L, CultureInfo.InvariantCulture);
 #else
-    private static Task<Result<Option<WmiProcessor>, string>> ReadProcessorAsync() => NotBuiltOnWindowsAsync<Option<WmiProcessor>>();
+    private static Task<Result<Option<WmiProcessor>, string>> ReadProcessorAsync() => FailNotBuiltOnWindowsAsync<Option<WmiProcessor>>();
 
-    private static Task<Result<IReadOnlyList<WmiMemoryModule>, string>> ReadMemoryModulesAsync() => NotBuiltOnWindowsAsync<IReadOnlyList<WmiMemoryModule>>();
+    private static Task<Result<IReadOnlyList<WmiMemoryModule>, string>> ReadMemoryModulesAsync() => FailNotBuiltOnWindowsAsync<IReadOnlyList<WmiMemoryModule>>();
 
-    private static Task<Result<IReadOnlyList<WmiDiskDrive>, string>> ReadDiskDrivesAsync() => NotBuiltOnWindowsAsync<IReadOnlyList<WmiDiskDrive>>();
+    private static Task<Result<IReadOnlyList<WmiDiskDrive>, string>> ReadDiskDrivesAsync() => FailNotBuiltOnWindowsAsync<IReadOnlyList<WmiDiskDrive>>();
 
-    private static Task<Result<T, string>> NotBuiltOnWindowsAsync<T>()
+    private static Task<Result<T, string>> FailNotBuiltOnWindowsAsync<T>()
     {
         Result<T, string> failure = new Result<T, string>.Failure("WMI isn't available: this build wasn't made on Windows");
         return Task.FromResult(failure);

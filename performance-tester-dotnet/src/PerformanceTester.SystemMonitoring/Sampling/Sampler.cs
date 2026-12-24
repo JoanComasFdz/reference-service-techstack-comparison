@@ -35,7 +35,7 @@ internal static class Sampler
     {
         var cpu = read.Cpu.Match(
             counters => previousCpu.Match(
-                previous => CpuUsage.Between(previous.Value, counters.Value),
+                previous => CpuUsage.CalculateBetween(previous.Value, counters.Value),
                 none => 0.0),
             percent => percent.Value);
         // The operating system reports these: CpuUsage clamps the CPU share to 0-100, Windows reports a load from 0 to
@@ -51,13 +51,13 @@ internal static class Sampler
     private static SamplerStep DecideStarting(SamplerState.Starting starting, Observation observation) =>
         observation.Match(
             read => StartFromBaseline(read),
-            unreadable => StartingUnreadable(starting, unreadable.Reason),
+            unreadable => DecideStartingUnreadable(starting, unreadable.Reason),
             cancelled => StopWithoutActions());
 
     private static SamplerStep DecideSampling(SamplerState.Sampling sampling, Observation observation) =>
         observation.Match(
             read => KeepSamplingWithSample(sampling, read),
-            unreadable => SamplingUnreadable(sampling, unreadable.Reason),
+            unreadable => DecideSamplingUnreadable(sampling, unreadable.Reason),
             cancelled => StopWithoutActions());
 
     private static SamplerStep StartFromBaseline(Observation.Read read)
@@ -67,14 +67,14 @@ internal static class Sampler
         return new SamplerStep.KeepSampling(sampling, []);
     }
 
-    private static SamplerStep StartingUnreadable(SamplerState.Starting starting, string reason)
+    private static SamplerStep DecideStartingUnreadable(SamplerState.Starting starting, string reason)
     {
         var failedInARow = starting.FailedInARow.Next();
         var next = new SamplerState.Starting(failedInARow);
         return SkipOrStop(next, failedInARow, reason);
     }
 
-    private static SamplerStep SamplingUnreadable(SamplerState.Sampling sampling, string reason)
+    private static SamplerStep DecideSamplingUnreadable(SamplerState.Sampling sampling, string reason)
     {
         var failedInARow = sampling.FailedInARow.Next();
         var next = sampling with { FailedInARow = failedInARow };
@@ -102,12 +102,12 @@ internal static class Sampler
         var metrics = ToMetrics(read, sampling.PreviousCpu);
         var previousCpu = ToCounters(read.Cpu);
         var next = new SamplerState.Sampling(previousCpu, count, FailedReads.None);
-        var actions = Recorded(metrics, count);
+        var actions = ToRecordActions(metrics, count);
         return new SamplerStep.KeepSampling(next, actions);
     }
 
     /// <summary>Record the sample and report it; the first sample also releases the caller.</summary>
-    private static IReadOnlyList<SamplerAction> Recorded(SystemMetrics metrics, SampleCount count)
+    private static IReadOnlyList<SamplerAction> ToRecordActions(SystemMetrics metrics, SampleCount count)
     {
         var record = new SamplerAction.RecordSample(metrics);
         var collected = new SystemMonitorProgress.SampleCollected(count);

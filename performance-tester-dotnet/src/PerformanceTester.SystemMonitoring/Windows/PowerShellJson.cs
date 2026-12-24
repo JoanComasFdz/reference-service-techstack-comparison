@@ -15,7 +15,7 @@ internal static class PowerShellJson
     /// <param name="output">What the query printed.</param>
     /// <param name="what">What the objects are, for the failure ("disk").</param>
     /// <param name="read">Reads one object; its values are gone once this returns.</param>
-    public static Result<IReadOnlyList<T>, string> Objects<T>(string output, string what, Func<JsonElement, T> read)
+    public static Result<IReadOnlyList<T>, string> ParseObjects<T>(string output, string what, Func<JsonElement, T> read)
     {
         try
         {

@@ -62,8 +62,8 @@ internal static class WmiHardware
     private static MachineCpu ToMachineCpu(WmiProcessor processor, int logicalProcessors)
     {
         var model = processor.Name.ValueOr(Undetected.CpuModel);
-        var cores = processor.NumberOfCores.Match(some => Whole(some.Value, 1), none => 1);
-        var speed = processor.MaxClockSpeed.Match(some => Whole(some.Value, 0), none => 0);
+        var cores = processor.NumberOfCores.Match(some => ParseWhole(some.Value, 1), none => 1);
+        var speed = processor.MaxClockSpeed.Match(some => ParseWhole(some.Value, 0), none => 0);
         return new MachineCpu
         {
             Model = ControlCharacters.Clean(model),
@@ -73,7 +73,7 @@ internal static class WmiHardware
         };
     }
 
-    private static int Whole(string text, int otherwise)
+    private static int ParseWhole(string text, int otherwise)
     {
         return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : otherwise;
     }

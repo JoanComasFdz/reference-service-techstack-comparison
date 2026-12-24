@@ -21,11 +21,11 @@ internal static class PhysicalMemory
     /// </summary>
     public static Result<MachineRam, string> Parse(string output)
     {
-        var read = PowerShellJson.Objects(output, "memory module", Module);
+        var read = PowerShellJson.ParseObjects(output, "memory module", ToMemoryModule);
         return read.Select(modules => ToMachineRam(modules));
     }
 
-    private static MemoryModule Module(JsonElement element)
+    private static MemoryModule ToMemoryModule(JsonElement element)
     {
         var bytes = PowerShellJson.ReadNumber(element, "Capacity");
         var speed = PowerShellJson.ReadNumber(element, "Speed");

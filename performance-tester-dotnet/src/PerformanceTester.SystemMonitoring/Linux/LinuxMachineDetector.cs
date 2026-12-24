@@ -46,7 +46,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
         var logicalProcessors = Environment.ProcessorCount;
         var kernelVersion = Environment.OSVersion.Version.ToString();
         var distroName = osRelease.Match(
-            read => OsRelease.DistroName(read.Value),
+            read => OsRelease.ReadDistroName(read.Value),
             unreadable => new Option<string>.None());
         var cpu = cpuinfo.Select(text => ProcCpuinfo.Parse(text, logicalProcessors));
         var fromProc = from text in meminfo
@@ -119,7 +119,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
 
     private Task<Result<string, string>> RunPowerShellAsync(string command)
     {
-        var arguments = PowerShell.Arguments(command);
+        var arguments = PowerShell.FormatArguments(command);
         return _commands.RunAsync(PowerShell.FileName, arguments, PowerShell.Timeout);
     }
 

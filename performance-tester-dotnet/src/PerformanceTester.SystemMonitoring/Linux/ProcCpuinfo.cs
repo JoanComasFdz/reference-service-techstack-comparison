@@ -20,7 +20,7 @@ internal static class ProcCpuinfo
     /// <param name="logicalProcessors">The logical processors the runtime sees, which the file isn't asked for.</param>
     public static MachineCpu Parse(string text, int logicalProcessors)
     {
-        var pairs = TextLines.Pairs(text, ':');
+        var pairs = TextLines.SplitPairs(text, ':');
         var model = pairs
             .Where(pair => pair.Key == "model name")
             .Select(pair => ControlCharacters.Clean(pair.Value))
@@ -28,7 +28,7 @@ internal static class ProcCpuinfo
             .First();
         var speedMhz = pairs
             .Where(pair => pair.Key == "cpu MHz")
-            .Select(pair => Megahertz(pair.Value))
+            .Select(pair => ParseMegahertz(pair.Value))
             .FirstOrDefault(mhz => mhz is not null);
         var packages = pairs
             .Where(pair => pair.Key == "physical id")
@@ -46,7 +46,7 @@ internal static class ProcCpuinfo
 
     // "\t\t: 3686.400" → 3686.4, in every culture; null when it isn't a number. Null, not an Option: MachineCpu.SpeedMhz is
     // the report's JSON field, where null is left out.
-    private static double? Megahertz(string value)
+    private static double? ParseMegahertz(string value)
     {
         var trimmed = value.Trim();
         return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var mhz) ? mhz : null;

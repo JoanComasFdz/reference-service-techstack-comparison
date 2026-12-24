@@ -28,7 +28,7 @@ public sealed class SamplerTests
         return new Observation.Read(at, cpu, Memory);
     }
 
-    private static SamplerState.Sampling SamplingAfter(int count)
+    private static SamplerState.Sampling BuildSamplingAfter(int count)
     {
         var samples = SampleCount.Parse(count).OrThrow();
         return new SamplerState.Sampling(BaselineCpu, samples, FailedReads.None);
@@ -38,7 +38,7 @@ public sealed class SamplerTests
     private static readonly FailedReads TwoFailed = OneFailed.Next();
     private static readonly SamplerAction.LogReadSkipped FirstSkipped = new("Couldn't read /proc/stat: denied", OneFailed);
 
-    private static IReadOnlyList<SamplerAction> StoppedBecauseUnreadable()
+    private static IReadOnlyList<SamplerAction> BuildStoppedBecauseUnreadable()
     {
         var failed = new SystemMonitorProgress.Failed("Couldn't read /proc/stat: denied");
         return
@@ -87,7 +87,7 @@ public sealed class SamplerTests
 
         var step = Sampler.Decide(starting, Unreadable);
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
-        var expected = StoppedBecauseUnreadable();
+        var expected = BuildStoppedBecauseUnreadable();
         Assert.Equal(expected, stop.Actions);
     }
 
@@ -118,7 +118,7 @@ public sealed class SamplerTests
     public void Decide_WhenTheFirstSampleIsRead_ShouldRecordItReportItAndReleaseTheCaller()
     {
         // 1000 ticks since the baseline, 500 of them idle: 50 %. 500 ms after the start.
-        var sampling = SamplingAfter(0);
+        var sampling = BuildSamplingAfter(0);
         var read = ReadCounters(2000, 1300, atMs: 500);
         var one = SampleCount.Parse(1).OrThrow();
         var cpu = CpuPercent.Parse(50.0).OrThrow();
@@ -149,7 +149,7 @@ public sealed class SamplerTests
     [Fact]
     public void Decide_WhenALaterSampleIsRead_ShouldNotReleaseTheCallerAgain()
     {
-        var sampling = SamplingAfter(4);
+        var sampling = BuildSamplingAfter(4);
         var read = ReadCounters(2000, 1300, atMs: 2500);
         var step = Sampler.Decide(sampling, read);
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
@@ -174,7 +174,7 @@ public sealed class SamplerTests
     [Fact]
     public void Decide_WhenSamplingAndUnreadable_ShouldKeepTheBaselineAndLogIt()
     {
-        var sampling = SamplingAfter(5);
+        var sampling = BuildSamplingAfter(5);
         var expectedState = sampling with { FailedInARow = OneFailed };
         IReadOnlyList<SamplerAction> expected = [FirstSkipped];
 
@@ -187,11 +187,11 @@ public sealed class SamplerTests
     [Fact]
     public void Decide_WhenSamplingAndTheThirdReadInARowIsUnreadable_ShouldStopAndReportIt()
     {
-        var sampling = SamplingAfter(5) with { FailedInARow = TwoFailed };
+        var sampling = BuildSamplingAfter(5) with { FailedInARow = TwoFailed };
 
         var step = Sampler.Decide(sampling, Unreadable);
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
-        var expected = StoppedBecauseUnreadable();
+        var expected = BuildStoppedBecauseUnreadable();
         Assert.Equal(expected, stop.Actions);
     }
 
@@ -199,7 +199,7 @@ public sealed class SamplerTests
     public void Decide_WhenReadAfterAFailedRead_ShouldMeasureTheCpuSinceTheLastReadThatWorked()
     {
         // The read at 500 ms failed: 1000 ticks since the baseline at 0 ms, 250 of them idle, give 75 % over 1 s.
-        var sampling = SamplingAfter(1) with { FailedInARow = OneFailed };
+        var sampling = BuildSamplingAfter(1) with { FailedInARow = OneFailed };
         var read = ReadCounters(2000, 1050, atMs: 1000);
 
         var step = Sampler.Decide(sampling, read);
@@ -213,7 +213,7 @@ public sealed class SamplerTests
     [Fact]
     public void Decide_WhenSamplingAndCancelled_ShouldStopWithoutAFinalSample()
     {
-        var sampling = SamplingAfter(5);
+        var sampling = BuildSamplingAfter(5);
         var step = Sampler.Decide(sampling, Cancelled);
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
         Assert.Empty(stop.Actions);

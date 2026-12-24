@@ -24,7 +24,7 @@ public sealed class PowerShellSessionTests(ITestOutputHelper output) : Integrati
 
     private static readonly TimeSpan FiveSeconds = TimeSpan.FromSeconds(5);
 
-    private static bool PwshIsInstalled()
+    private static bool IsPwshInstalled()
     {
         var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
         var folders = path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
@@ -35,7 +35,7 @@ public sealed class PowerShellSessionTests(ITestOutputHelper output) : Integrati
     [Fact]
     public async Task AskAsync_ShouldAnswerEachQuestionFromTheSameProcess()
     {
-        if (!PwshIsInstalled())
+        if (!IsPwshInstalled())
         {
             return;
         }
@@ -51,7 +51,7 @@ public sealed class PowerShellSessionTests(ITestOutputHelper output) : Integrati
     public async Task AskAsync_WithTheWindowsScriptOffWindows_ShouldAnswerWithTheError()
     {
         // Get-CimInstance doesn't exist off Windows: the script reports the failure and keeps answering.
-        if (!PwshIsInstalled() || OperatingSystem.IsWindows())
+        if (!IsPwshInstalled() || OperatingSystem.IsWindows())
         {
             return;
         }
@@ -65,7 +65,7 @@ public sealed class PowerShellSessionTests(ITestOutputHelper output) : Integrati
     [Fact]
     public async Task AskAsync_WhenPowerShellExits_ShouldFailWithWhatItSaid()
     {
-        if (!PwshIsInstalled())
+        if (!IsPwshInstalled())
         {
             return;
         }
@@ -77,7 +77,7 @@ public sealed class PowerShellSessionTests(ITestOutputHelper output) : Integrati
     [Fact]
     public async Task AskAsync_WhenPowerShellDoesNotAnswerInTime_ShouldStopItAndFail()
     {
-        if (!PwshIsInstalled())
+        if (!IsPwshInstalled())
         {
             return;
         }
