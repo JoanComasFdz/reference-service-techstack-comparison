@@ -44,9 +44,9 @@ public sealed class QueueCleaner : IDisposable
 
     private async Task<Result<IReadOnlyList<string>, string>> ListQueuesAsync(CancellationToken cancellationToken)
     {
-        var url = _api.QueuesUrl();
+        var url = _api.BuildQueuesUrl();
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = _api.Authorization();
+        request.Headers.Authorization = _api.BuildAuthorization();
         try
         {
             using var response = await _http.SendAsync(request, cancellationToken);
@@ -78,7 +78,7 @@ public sealed class QueueCleaner : IDisposable
     {
         var url = _api.PurgeUrl(queue);
         using var request = new HttpRequestMessage(HttpMethod.Delete, url);
-        request.Headers.Authorization = _api.Authorization();
+        request.Headers.Authorization = _api.BuildAuthorization();
         try
         {
             using var response = await _http.SendAsync(request, cancellationToken);

@@ -22,7 +22,7 @@ public static class EventConsumerProgressQueries
     /// <summary>
     /// Whether <typeparamref name="TFirst"/> was reported, and <typeparamref name="TThen"/> after it.
     /// </summary>
-    public static bool ReportedInOrder<TFirst, TThen>(IReadOnlyList<EventConsumerProgress> received)
+    public static bool HasReportedInOrder<TFirst, TThen>(IReadOnlyList<EventConsumerProgress> received)
         where TFirst : EventConsumerProgress
         where TThen : EventConsumerProgress
     {

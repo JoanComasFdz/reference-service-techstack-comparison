@@ -8,7 +8,7 @@ public sealed class StatusChangesTests
     public void DeviceIds_ShouldBeDevice001ToDevice999()
     {
         var indexes = Enumerable.Range(0, StatusChanges.DeviceCount);
-        var values = indexes.Select(StatusChanges.DeviceId).ToList();
+        var values = indexes.Select(StatusChanges.FormatDeviceId).ToList();
         Assert.Equal(999, values.Count);
         Assert.Equal("DEVICE-001", values[0]);
         Assert.Equal("DEVICE-999", values[^1]);

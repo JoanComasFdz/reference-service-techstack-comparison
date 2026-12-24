@@ -11,7 +11,7 @@ public sealed class ListeningProcessQueryTests
     private static readonly ListeningProcessQuery Ss = new ListeningProcessQuery.Ss(Port8094);
     private static readonly ListeningProcessQuery GetNetTcpConnection = new ListeningProcessQuery.GetNetTcpConnection(Port8094);
 
-    private static Option<ProcessId> Pid(int value)
+    private static Option<ProcessId> ToPid(int value)
     {
         var processId = ProcessId.Parse(value).OrThrow();
         return new Option<ProcessId>.Some(processId);
@@ -56,7 +56,7 @@ public sealed class ListeningProcessQueryTests
     [InlineData("  4242  \n", 4242)]
     public void ParseOutput_ForLsof_ShouldTakeTheFirstPid(string printed, int expected)
     {
-        var expectedPid = Pid(expected);
+        var expectedPid = ToPid(expected);
 
         var parsed = Lsof.ParseOutput(printed);
         Assert.Equal(expectedPid, parsed);
@@ -69,7 +69,7 @@ public sealed class ListeningProcessQueryTests
             State  Recv-Q Send-Q Local Address:Port Peer Address:Port Process
             LISTEN 0      512          0.0.0.0:8094      0.0.0.0:*     users:(("goReferenceServ",pid=31337,fd=7))
             """;
-        var expected = Pid(31337);
+        var expected = ToPid(31337);
 
         var parsed = Ss.ParseOutput(printed);
         Assert.Equal(expected, parsed);
@@ -78,7 +78,7 @@ public sealed class ListeningProcessQueryTests
     [Fact]
     public void ParseOutput_ForGetNetTcpConnection_ShouldReadTheOwningProcess()
     {
-        var expected = Pid(5120);
+        var expected = ToPid(5120);
 
         var parsed = GetNetTcpConnection.ParseOutput("5120\r\n");
         Assert.Equal(expected, parsed);

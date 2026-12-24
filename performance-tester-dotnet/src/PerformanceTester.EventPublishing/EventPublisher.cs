@@ -180,7 +180,7 @@ public sealed class EventPublisher
         for (var published = 1; published <= count.Value; published++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var body = NextEventBody(random);
+            var body = BuildEventBody(random);
             var publishing = channel.BasicPublishAsync(
                 exchange: Exchange.CachedName,
                 routingKey: Exchange.CachedRoutingKey,
@@ -207,10 +207,10 @@ public sealed class EventPublisher
     /// A new event for the next device and status change <paramref name="random"/> picks, serialized. The event ID
     /// and the clock are read here; <see cref="InstrumentStatusChangedEvent.Create"/> builds the event from them.
     /// </summary>
-    private static ReadOnlyMemory<byte> NextEventBody(Random random)
+    private static ReadOnlyMemory<byte> BuildEventBody(Random random)
     {
         var deviceIndex = random.Next(StatusChanges.DeviceCount);
-        var deviceId = StatusChanges.DeviceId(deviceIndex);
+        var deviceId = StatusChanges.FormatDeviceId(deviceIndex);
         var transitionIndex = random.Next(StatusChanges.Transitions.Count);
         var transition = StatusChanges.Transitions[transitionIndex];
         var id = Guid.NewGuid();

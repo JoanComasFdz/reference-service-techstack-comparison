@@ -16,7 +16,7 @@ public sealed class SamplerTests
     private static readonly CpuSample Baseline = new(TimeSpan.Zero, Start);
     private static readonly Win32Exception AccessDenied = new(13, "Permission denied");
 
-    private static Observation.Running RunningAt(int cpuMilliseconds, int elapsedMilliseconds)
+    private static Observation.Running BuildRunningAt(int cpuMilliseconds, int elapsedMilliseconds)
     {
         var cpuTime = TimeSpan.FromMilliseconds(cpuMilliseconds);
         var readAt = Start.AddMilliseconds(elapsedMilliseconds);
@@ -28,7 +28,7 @@ public sealed class SamplerTests
 
     private static SampleCount Count(int count) => SampleCount.Parse(count).OrThrow();
 
-    private static SamplerState.Sampling SamplingAfter(int count)
+    private static SamplerState.Sampling BuildSamplingAfter(int count)
     {
         var samples = Count(count);
         return new SamplerState.Sampling(Baseline, samples);
@@ -40,7 +40,7 @@ public sealed class SamplerTests
     public void Decide_WhenStartingAndRunning_ShouldKeepSamplingFromTheBaselineWithoutActions()
     {
         var starting = new SamplerState.Starting();
-        var reading = RunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 0);
+        var reading = BuildRunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 0);
         var step = Sampler.Decide(starting, reading, Target);
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
         var expected = new SamplerState.Sampling(reading.Cpu, SampleCount.Zero);
@@ -90,8 +90,8 @@ public sealed class SamplerTests
     [Fact]
     public void Decide_WhenFirstSample_ShouldRecordReportBothEventsThenReleaseTheCaller()
     {
-        var state = SamplingAfter(0);
-        var reading = RunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
+        var state = BuildSamplingAfter(0);
+        var reading = BuildRunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
         var step = Sampler.Decide(state, reading, Target);
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
         var one = Count(1);
@@ -113,8 +113,8 @@ public sealed class SamplerTests
     [Fact]
     public void Decide_WhenLaterSample_ShouldRecordAndReportOnlySampleCollected()
     {
-        var state = SamplingAfter(2);
-        var reading = RunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
+        var state = BuildSamplingAfter(2);
+        var reading = BuildRunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
         var step = Sampler.Decide(state, reading, Target);
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
         var three = Count(3);
@@ -133,7 +133,7 @@ public sealed class SamplerTests
     [Fact]
     public void Decide_WhenSamplingAndExited_ShouldStopAndReportExitedWithTheCount()
     {
-        var state = SamplingAfter(5);
+        var state = BuildSamplingAfter(5);
         var exited = new Observation.Exited();
         var step = Sampler.Decide(state, exited, Target);
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
@@ -150,7 +150,7 @@ public sealed class SamplerTests
     [Fact]
     public void Decide_WhenSamplingAndUnreadable_ShouldKeepTheSameStateAndLog()
     {
-        var state = SamplingAfter(5);
+        var state = BuildSamplingAfter(5);
         var unreadable = new Observation.Unreadable(AccessDenied);
         var step = Sampler.Decide(state, unreadable, Target);
         var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
@@ -162,7 +162,7 @@ public sealed class SamplerTests
     [Fact]
     public void Decide_WhenSamplingAndCancelled_ShouldStopWithoutActions()
     {
-        var state = SamplingAfter(5);
+        var state = BuildSamplingAfter(5);
         var cancelled = new Observation.Cancelled();
         var step = Sampler.Decide(state, cancelled, Target);
         var stop = Assert.IsType<SamplerStep.StopSampling>(step);
@@ -174,7 +174,7 @@ public sealed class SamplerTests
     [Fact]
     public void ToProcessMetrics_ShouldRoundCpuAndMemoryAndKeepTheReadingTime()
     {
-        var reading = RunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
+        var reading = BuildRunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
         var readAt = Start.AddMilliseconds(300);
         var cpu = CpuPercent.Parse(33.33).OrThrow();
         var memory = MemoryMB.Parse(143.05).OrThrow();

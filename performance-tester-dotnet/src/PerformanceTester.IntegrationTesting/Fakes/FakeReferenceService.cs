@@ -101,7 +101,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
     {
         _output = output;
         _rabbitMqConnectionString = rabbitMqConnectionString;
-        Port = port ?? FreePort();
+        Port = port ?? FindFreePort();
         Database = database;
         if (postgresConnectionString is not null)
         {
@@ -369,7 +369,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
             var receivedAt = DateTimeOffset.UtcNow;
             try
             {
-                var delay = _answerDelay + SlowStart(received);
+                var delay = _answerDelay + CalculateSlowStart(received);
                 await Task.Delay(delay, _stopping.Token);
                 Burn(_cpuPerEvent);
             }
@@ -412,7 +412,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
     }
 
     /// <summary>How much longer than at full speed it takes to answer its <paramref name="received"/>th event (<see cref="StartsSlowly"/>).</summary>
-    private TimeSpan SlowStart(int received)
+    private TimeSpan CalculateSlowStart(int received)
     {
         if (received >= _slowEvents)
         {
@@ -425,13 +425,13 @@ public sealed class FakeReferenceService : IAsyncDisposable
 
     private async Task PublishKpiAsync(IChannel channel)
     {
-        var kpi = KpiEvent();
+        var kpi = BuildKpiEvent();
         var body = _formatter.EncodeStructuredModeMessage(kpi, out var contentType);
         var properties = new BasicProperties { ContentType = contentType.ToString(), DeliveryMode = DeliveryModes.Persistent };
         await channel.BasicPublishAsync(Exchange, OutputRoutingKey, mandatory: false, properties, body);
     }
 
-    private static CloudEvent KpiEvent()
+    private static CloudEvent BuildKpiEvent()
     {
         var id = Guid.NewGuid();
         var time = DateTimeOffset.UtcNow;
@@ -491,7 +491,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
         if (fails)
         {
             Interlocked.Increment(ref _readsFailed);
-            return Failure();
+            return Fail();
         }
 
         var stored = await HasStoredAnyAsync(requestAborted);
@@ -535,7 +535,7 @@ public sealed class FakeReferenceService : IAsyncDisposable
         Interlocked.Increment(ref _requestsReceived);
         if (_failsEveryWrite)
         {
-            return Failure();
+            return Fail();
         }
 
         if (_writesWithoutId)
@@ -566,10 +566,10 @@ public sealed class FakeReferenceService : IAsyncDisposable
         await insert.ExecuteNonQueryAsync();
     }
 
-    private static IResult Failure() =>
+    private static IResult Fail() =>
         Results.Text("""{"error":"fake failure"}""", "application/json", statusCode: StatusCodes.Status500InternalServerError);
 
-    private static int FreePort()
+    private static int FindFreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();

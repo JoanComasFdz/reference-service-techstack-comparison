@@ -16,7 +16,7 @@ public static class DockerMonitoringAssertions
         this AssertingThat<DockerMonitoringSystem> assertingThat,
         ContainerName containerName)
     {
-        var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
+        var metrics = assertingThat.InstanceToAssert.ReadSamples(containerName);
         Assert.NotEmpty(metrics);
 
         return assertingThat;
@@ -49,7 +49,7 @@ public static class DockerMonitoringAssertions
         this AssertingThat<DockerMonitoringSystem> assertingThat,
         ContainerName containerName)
     {
-        var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
+        var metrics = assertingThat.InstanceToAssert.ReadSamples(containerName);
         Assert.Empty(metrics);
 
         return assertingThat;
@@ -60,7 +60,7 @@ public static class DockerMonitoringAssertions
         ContainerName containerName,
         int expectedMinimum)
     {
-        var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
+        var metrics = assertingThat.InstanceToAssert.ReadSamples(containerName);
         Assert.True(metrics.Count >= expectedMinimum, $"{containerName} expected >= {expectedMinimum} samples, got {metrics.Count}");
 
         return assertingThat;
@@ -73,7 +73,7 @@ public static class DockerMonitoringAssertions
         this AssertingThat<DockerMonitoringSystem> assertingThat,
         ContainerName containerName)
     {
-        var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
+        var metrics = assertingThat.InstanceToAssert.ReadSamples(containerName);
         foreach (var metric in metrics)
         {
             Assert.True(metric.CpuPercent <= 1000, $"{containerName} CPU% exceeds reasonable bound, got {metric.CpuPercent}");
@@ -86,7 +86,7 @@ public static class DockerMonitoringAssertions
         this AssertingThat<DockerMonitoringSystem> assertingThat,
         ContainerName containerName)
     {
-        var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
+        var metrics = assertingThat.InstanceToAssert.ReadSamples(containerName);
         foreach (var metric in metrics)
         {
             Assert.True(metric.MemoryMB > 0, $"{containerName} Memory must be > 0 MB, got {metric.MemoryMB}");
@@ -100,7 +100,7 @@ public static class DockerMonitoringAssertions
         this AssertingThat<DockerMonitoringSystem> assertingThat,
         ContainerName containerName)
     {
-        var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
+        var metrics = assertingThat.InstanceToAssert.ReadSamples(containerName);
         var timestamps = metrics.Select(m => m.Timestamp).ToList();
         var ordered = timestamps.OrderBy(t => t).ToList();
         Assert.Equal(ordered, timestamps);
@@ -118,7 +118,7 @@ public static class DockerMonitoringAssertions
         DateTime from,
         DateTime to)
     {
-        var metrics = assertingThat.InstanceToAssert.SamplesOf(containerName);
+        var metrics = assertingThat.InstanceToAssert.ReadSamples(containerName);
         Assert.NotEmpty(metrics);
         Assert.All(metrics, m =>
         {

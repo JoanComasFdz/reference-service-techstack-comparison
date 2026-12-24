@@ -98,11 +98,11 @@ public sealed class DockerMonitor
             .Select(result => result.Match(success => string.Empty, failure => failure.Error))
             .Where(error => error.Length > 0)
             .ToList();
-        var all = AllSampled(errors);
+        var all = CheckAllSampled(errors);
         signalFirstSample(all);
     }
 
-    private static Result<Unit, string> AllSampled(IReadOnlyList<string> errors)
+    private static Result<Unit, string> CheckAllSampled(IReadOnlyList<string> errors)
     {
         if (errors.Count == 0)
         {

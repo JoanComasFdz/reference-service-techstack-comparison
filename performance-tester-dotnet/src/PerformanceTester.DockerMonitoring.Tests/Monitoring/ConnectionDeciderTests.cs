@@ -15,40 +15,40 @@ public sealed class ConnectionDeciderTests
     private static readonly TimeSpan FourSeconds = TimeSpan.FromSeconds(4);
     private static readonly DateTime ReadAt = new(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc);
 
-    private static SampleCount Samples(int count) => SampleCount.Parse(count).OrThrow();
+    private static SampleCount ParseSamples(int count) => SampleCount.Parse(count).OrThrow();
 
-    private static AttemptCount Attempts(int count) => AttemptCount.Parse(count).OrThrow();
+    private static AttemptCount ParseAttempts(int count) => AttemptCount.Parse(count).OrThrow();
 
-    private static DockerMetrics Metrics()
+    private static DockerMetrics BuildMetrics()
     {
         var cpu = CpuPercent.Parse(12.5).OrThrow();
         var memory = MemoryMB.Parse(256).OrThrow();
         return new DockerMetrics(ReadAt, OldId, Postgres, cpu, memory);
     }
 
-    private static ConnectionState.Connecting ConnectingAfter(int failures, int samples)
+    private static ConnectionState.Connecting BuildConnectingAfter(int failures, int samples)
     {
-        var failed = Attempts(failures);
-        var collected = Samples(samples);
+        var failed = ParseAttempts(failures);
+        var collected = ParseSamples(samples);
         return new ConnectionState.Connecting(OldId, failed, FourSeconds, collected);
     }
 
-    private static ConnectionState.Reconnecting ReconnectingAfter(int failures)
+    private static ConnectionState.Reconnecting BuildReconnectingAfter(int failures)
     {
-        var failed = Attempts(failures);
-        var collected = Samples(3);
+        var failed = ParseAttempts(failures);
+        var collected = ParseSamples(3);
         return new ConnectionState.Reconnecting(failed, FourSeconds, collected);
     }
 
-    private static ConnectionState.Streaming StreamingAfter(int samples)
+    private static ConnectionState.Streaming BuildStreamingAfter(int samples)
     {
-        var collected = Samples(samples);
+        var collected = ParseSamples(samples);
         return new ConnectionState.Streaming(Stream, collected);
     }
 
     private static MonitorAction ReportCompleted(int samples)
     {
-        var collected = Samples(samples);
+        var collected = ParseSamples(samples);
         var completed = new DockerMonitorProgress.MonitoringCompleted(Postgres, collected);
         return new MonitorAction.Report(completed);
     }
@@ -101,12 +101,12 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenConnectedForTheFirstTime_ShouldStreamRecordTheSampleAndSignalTheFirstSample()
     {
-        var connecting = ConnectingAfter(failures: 0, samples: 0);
-        var first = Metrics();
+        var connecting = BuildConnectingAfter(failures: 0, samples: 0);
+        var first = BuildMetrics();
         var received = new StreamRead.Received(first);
         var step = ConnectionDecider.Decide(connecting, Stream, received, Postgres);
         var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
-        var one = Samples(1);
+        var one = ParseSamples(1);
         var expectedState = new ConnectionState.Streaming(Stream, one);
         var connectedProgress = new DockerMonitorProgress.Connected(Postgres);
         var sampleProgress = new DockerMonitorProgress.SampleCollected(Postgres, one);
@@ -124,12 +124,12 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenReconnectedAfterEarlierSamples_ShouldNotSignalTheFirstSampleAgain()
     {
-        var connecting = ConnectingAfter(failures: 2, samples: 5);
-        var first = Metrics();
+        var connecting = BuildConnectingAfter(failures: 2, samples: 5);
+        var first = BuildMetrics();
         var received = new StreamRead.Received(first);
         var step = ConnectionDecider.Decide(connecting, Stream, received, Postgres);
         var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
-        var six = Samples(6);
+        var six = ParseSamples(6);
         var connectedProgress = new DockerMonitorProgress.Connected(Postgres);
         var sampleProgress = new DockerMonitorProgress.SampleCollected(Postgres, six);
         IReadOnlyList<MonitorAction> expected =
@@ -144,12 +144,12 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenConnectingDrops_ShouldCountOneMoreFailureAndWaitTheCurrentBackoff()
     {
-        var connecting = ConnectingAfter(failures: 2, samples: 3);
+        var connecting = BuildConnectingAfter(failures: 2, samples: 3);
         var error = new Option<Exception>.Some(StreamError);
         var dropped = new StreamRead.Dropped(error);
         var step = ConnectionDecider.Decide(connecting, Stream, dropped, Postgres);
         var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
-        var three = Attempts(3);
+        var three = ParseAttempts(3);
         var expectedState = new ConnectionState.Reconnecting(three, connecting.Backoff, connecting.Samples);
         var disconnected = new DockerMonitorProgress.Disconnected(Postgres, three, connecting.Backoff);
         IReadOnlyList<MonitorAction> expectedActions =
@@ -164,12 +164,12 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenConnectingDropsPastTheLimit_ShouldGiveUpAndReportFailed()
     {
-        var connecting = ConnectingAfter(failures: ReconnectPolicy.MaxAttempts.Value, samples: 3);
+        var connecting = BuildConnectingAfter(failures: ReconnectPolicy.MaxAttempts.Value, samples: 3);
         var noError = new Option<Exception>.None();
         var dropped = new StreamRead.Dropped(noError);
         var step = ConnectionDecider.Decide(connecting, Stream, dropped, Postgres);
         var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
-        var eleven = Attempts(11);
+        var eleven = ParseAttempts(11);
         var failed = new DockerMonitorProgress.Failed(Postgres, "Connection failed permanently after 11 attempts");
         IReadOnlyList<MonitorAction> expected =
         [
@@ -182,7 +182,7 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenConnectingIsCancelled_ShouldStopAndReportTheSamplesSoFar()
     {
-        var connecting = ConnectingAfter(failures: 1, samples: 3);
+        var connecting = BuildConnectingAfter(failures: 1, samples: 3);
         var cancelled = new StreamRead.Cancelled();
         var step = ConnectionDecider.Decide(connecting, Stream, cancelled, Postgres);
         var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
@@ -195,12 +195,12 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenStreamingReceives_ShouldKeepStreamingAndRecordTheSample()
     {
-        var streaming = StreamingAfter(samples: 4);
-        var metrics = Metrics();
+        var streaming = BuildStreamingAfter(samples: 4);
+        var metrics = BuildMetrics();
         var received = new StreamRead.Received(metrics);
         var step = ConnectionDecider.Decide(streaming, received, Postgres);
         var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
-        var five = Samples(5);
+        var five = ParseSamples(5);
         var expectedState = new ConnectionState.Streaming(Stream, five);
         var sampleProgress = new DockerMonitorProgress.SampleCollected(Postgres, five);
         IReadOnlyList<MonitorAction> expectedActions =
@@ -215,12 +215,12 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenStreamingDrops_ShouldReconnectAfterTheInitialBackoffCountingOneFailure()
     {
-        var streaming = StreamingAfter(samples: 4);
+        var streaming = BuildStreamingAfter(samples: 4);
         var noError = new Option<Exception>.None();
         var dropped = new StreamRead.Dropped(noError);
         var step = ConnectionDecider.Decide(streaming, dropped, Postgres);
         var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
-        var one = Attempts(1);
+        var one = ParseAttempts(1);
         var expected = new ConnectionState.Reconnecting(one, ReconnectPolicy.InitialBackoff, streaming.Samples);
         Assert.Equal(expected, keep.State);
     }
@@ -228,7 +228,7 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenStreamingIsCancelled_ShouldStopAndReportTheSamples()
     {
-        var streaming = StreamingAfter(samples: 4);
+        var streaming = BuildStreamingAfter(samples: 4);
         var cancelled = new StreamRead.Cancelled();
         var step = ConnectionDecider.Decide(streaming, cancelled, Postgres);
         var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
@@ -241,7 +241,7 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenTheWaitElapsesAndTheContainerIsFoundAgain_ShouldConnectToItWithALongerBackoff()
     {
-        var reconnecting = ReconnectingAfter(failures: 2);
+        var reconnecting = BuildReconnectingAfter(failures: 2);
         var resolved = new Resolution.Resolved(NewId);
         var step = ConnectionDecider.Decide(reconnecting, resolved, Postgres);
         var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
@@ -256,11 +256,11 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenTheWaitElapsesAndTheContainerIsNotFound_ShouldCountOneMoreFailureAndWaitALongerBackoff()
     {
-        var reconnecting = ReconnectingAfter(failures: 2);
+        var reconnecting = BuildReconnectingAfter(failures: 2);
         var notFound = new Resolution.NotFound("No such container");
         var step = ConnectionDecider.Decide(reconnecting, notFound, Postgres);
         var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
-        var three = Attempts(3);
+        var three = ParseAttempts(3);
         var backoff = FourSeconds * 2;
         var expectedState = new ConnectionState.Reconnecting(three, backoff, reconnecting.Samples);
         var disconnected = new DockerMonitorProgress.Disconnected(Postgres, three, backoff);
@@ -276,11 +276,11 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenTheContainerIsNotFoundPastTheLimit_ShouldGiveUpAndReportFailed()
     {
-        var reconnecting = ReconnectingAfter(failures: ReconnectPolicy.MaxAttempts.Value);
+        var reconnecting = BuildReconnectingAfter(failures: ReconnectPolicy.MaxAttempts.Value);
         var notFound = new Resolution.NotFound("No such container");
         var step = ConnectionDecider.Decide(reconnecting, notFound, Postgres);
         var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
-        var eleven = Attempts(11);
+        var eleven = ParseAttempts(11);
         var failed = new DockerMonitorProgress.Failed(Postgres, "Connection failed permanently after 11 attempts");
         IReadOnlyList<MonitorAction> expected =
         [
@@ -293,7 +293,7 @@ public sealed class ConnectionDeciderTests
     [Fact]
     public void Decide_WhenReconnectingIsCancelled_ShouldStopAndReportTheSamples()
     {
-        var reconnecting = ReconnectingAfter(failures: 2);
+        var reconnecting = BuildReconnectingAfter(failures: 2);
         var cancelled = new Resolution.Cancelled();
         var step = ConnectionDecider.Decide(reconnecting, cancelled, Postgres);
         var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);

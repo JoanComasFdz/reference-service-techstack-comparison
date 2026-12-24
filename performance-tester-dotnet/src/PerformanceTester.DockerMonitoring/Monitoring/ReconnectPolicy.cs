@@ -26,7 +26,7 @@ internal static class ReconnectPolicy
     /// <summary>
     /// The backoff after <paramref name="current"/>: doubled, at most <see cref="MaxBackoff"/>.
     /// </summary>
-    public static TimeSpan NextBackoff(TimeSpan current)
+    public static TimeSpan CalculateNextBackoff(TimeSpan current)
     {
         var doubled = current * 2;
         return doubled < MaxBackoff ? doubled : MaxBackoff;

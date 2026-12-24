@@ -39,7 +39,7 @@ internal sealed record ManagementApi(Uri BaseUrl, string User, string Password, 
     }
 
     /// <summary>The URL listing the vhost's queues.</summary>
-    public Uri QueuesUrl()
+    public Uri BuildQueuesUrl()
     {
         var vhost = Uri.EscapeDataString(Vhost);
         return new Uri($"{BaseUrl}/queues/{vhost}");
@@ -54,7 +54,7 @@ internal sealed record ManagementApi(Uri BaseUrl, string User, string Password, 
     }
 
     /// <summary>The <c>Authorization: Basic …</c> header for <see cref="User"/> and <see cref="Password"/>.</summary>
-    public AuthenticationHeaderValue Authorization()
+    public AuthenticationHeaderValue BuildAuthorization()
     {
         var credentials = Encoding.UTF8.GetBytes($"{User}:{Password}");
         var token = Convert.ToBase64String(credentials);

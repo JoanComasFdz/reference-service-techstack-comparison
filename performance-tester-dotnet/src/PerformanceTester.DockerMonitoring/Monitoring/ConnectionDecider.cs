@@ -53,7 +53,7 @@ internal static class ConnectionDecider
     public static MonitorStep Decide(ConnectionState.Reconnecting state, Resolution resolution, ContainerName containerName) =>
         resolution.Match(
             resolved => Reconnect(state, resolved.ContainerId, containerName),
-            notFound => NotFoundOnReconnect(state, notFound.Error, containerName),
+            notFound => DecideNotFoundOnReconnect(state, notFound.Error, containerName),
             cancelled => Complete(state.Samples, containerName));
 
     private static MonitorStep ConnectFirstTime(ContainerId containerId, ContainerName containerName)
@@ -136,13 +136,13 @@ internal static class ConnectionDecider
         return Disconnect(firstFailure, backoff, state.Samples, log, containerName);
     }
 
-    private static MonitorStep NotFoundOnReconnect(
+    private static MonitorStep DecideNotFoundOnReconnect(
         ConnectionState.Reconnecting state,
         string error,
         ContainerName containerName)
     {
         var failures = state.Failures.Next();
-        var backoff = ReconnectPolicy.NextBackoff(state.Backoff);
+        var backoff = ReconnectPolicy.CalculateNextBackoff(state.Backoff);
         var log = new MonitorAction.LogNotFoundOnReconnect(error, failures, backoff);
         return Disconnect(failures, backoff, state.Samples, log, containerName);
     }
@@ -189,7 +189,7 @@ internal static class ConnectionDecider
         ContainerId containerId,
         ContainerName containerName)
     {
-        var backoff = ReconnectPolicy.NextBackoff(state.Backoff);
+        var backoff = ReconnectPolicy.CalculateNextBackoff(state.Backoff);
         var connecting = new ConnectionState.Connecting(containerId, state.Failures, backoff, state.Samples);
         var progress = new DockerMonitorProgress.Connecting(containerName, state.Failures);
         IReadOnlyList<MonitorAction> actions = [new MonitorAction.Report(progress)];

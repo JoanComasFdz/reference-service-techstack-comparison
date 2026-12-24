@@ -26,7 +26,7 @@ public sealed class PostgresConnectionStringTests
     {
         var connectionString = PostgresConnectionString.Parse(Server).OrThrow();
         var databaseName = DatabaseName.Parse("go_db").OrThrow();
-        var forDatabase = connectionString.ForDatabase(databaseName);
+        var forDatabase = connectionString.TargetDatabase(databaseName);
         Assert.Equal("Host=localhost;Port=5432;Username=admin;Password=secret;Database=go_db", forDatabase);
     }
 
