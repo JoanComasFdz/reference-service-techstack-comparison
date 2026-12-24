@@ -10,7 +10,7 @@ public sealed class OsReleaseTests
     {
         var expected = new Option<string>.Some("Ubuntu 24.04.5 LTS");
 
-        var name = OsRelease.DistroName(Samples.OsReleaseUbuntu);
+        var name = OsRelease.ReadDistroName(Samples.OsReleaseUbuntu);
         Assert.Equal(expected, name);
     }
 
@@ -21,7 +21,7 @@ public sealed class OsReleaseTests
     [InlineData("NAME=\"Alpine Linux\"\nID=alpine\nVERSION_ID=3.20.3\nPRETTY_NAME=\"Alpine Linux v3.20\"\n", "Alpine Linux v3.20")]
     public void DistroName_WithoutAPrettyName_ShouldUseTheNameAndVersion(string text, string expected)
     {
-        var name = OsRelease.DistroName(text);
+        var name = OsRelease.ReadDistroName(text);
         var some = Assert.IsType<Option<string>.Some>(name);
         Assert.Equal(expected, some.Value);
     }
@@ -32,14 +32,14 @@ public sealed class OsReleaseTests
         const string text = "# Rocky\nNAME=\"Rocky Linux\"\nPRETTY_NAME=\"Rocky Linux 9.4 (Blue Onyx)\"\nPRETTY_NAME=\"Rocky Linux 9.4\"\n";
         var expected = new Option<string>.Some("Rocky Linux 9.4");
 
-        var name = OsRelease.DistroName(text);
+        var name = OsRelease.ReadDistroName(text);
         Assert.Equal(expected, name);
     }
 
     [Fact]
     public void DistroName_WithoutAName_ShouldBeNone()
     {
-        var name = OsRelease.DistroName("ID=unknown\n");
+        var name = OsRelease.ReadDistroName("ID=unknown\n");
         Assert.IsType<Option<string>.None>(name);
     }
 }

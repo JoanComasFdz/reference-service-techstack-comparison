@@ -12,7 +12,7 @@ public sealed class WslKernelTests
     [InlineData(Samples.VersionWsl1, true, "WSL2")]
     public void Version_OnAMicrosoftKernel_ShouldTellWsl1FromWsl2(string procVersion, bool runWslExists, string expected)
     {
-        var version = WslKernel.Version(procVersion, runWslExists);
+        var version = WslKernel.ReadVersion(procVersion, runWslExists);
         var some = Assert.IsType<Option<string>.Some>(version);
         Assert.Equal(expected, some.Value);
     }
@@ -20,7 +20,7 @@ public sealed class WslKernelTests
     [Fact]
     public void Version_OnAnotherKernel_ShouldBeNone()
     {
-        var version = WslKernel.Version(Samples.VersionUbuntu, runWslExists: true);
+        var version = WslKernel.ReadVersion(Samples.VersionUbuntu, runWslExists: true);
         Assert.IsType<Option<string>.None>(version);
     }
 

@@ -17,11 +17,11 @@ internal static class OsRelease
     /// or <c>NAME</c> alone. None when there is no name at all. A key given twice takes its last value, as a shell
     /// sourcing the file would. The values are cleaned of control characters.
     /// </summary>
-    public static Option<string> DistroName(string text)
+    public static Option<string> ReadDistroName(string text)
     {
-        var values = TextLines.Pairs(text, '=')
+        var values = TextLines.SplitPairs(text, '=')
             .GroupBy(pair => pair.Key, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => LastValue(group), StringComparer.Ordinal);
+            .ToDictionary(group => group.Key, group => ReadLastValue(group), StringComparer.Ordinal);
         var prettyName = values.GetValueOrDefault("PRETTY_NAME", string.Empty);
         var name = values.GetValueOrDefault("NAME", string.Empty);
         var versionId = values.GetValueOrDefault("VERSION_ID", string.Empty);
@@ -41,7 +41,7 @@ internal static class OsRelease
     }
 
     // A key given twice takes its last value, unquoted and cleaned of control characters.
-    private static string LastValue(IGrouping<string, KeyValuePair<string, string>> group)
+    private static string ReadLastValue(IGrouping<string, KeyValuePair<string, string>> group)
     {
         var unquoted = group.Last().Value.Trim('"');
         return ControlCharacters.Clean(unquoted);

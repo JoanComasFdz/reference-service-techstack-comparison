@@ -17,7 +17,7 @@ internal static class TextLines
     /// The <c>key: value</c> or <c>key=value</c> pairs of <paramref name="text"/>, split at the first
     /// <paramref name="separator"/>, the key trimmed, in the file's order; lines without it are left out.
     /// </summary>
-    public static IReadOnlyList<KeyValuePair<string, string>> Pairs(string text, char separator) =>
+    public static IReadOnlyList<KeyValuePair<string, string>> SplitPairs(string text, char separator) =>
         Split(text)
             .Select(line => line.Split(separator, 2))
             .Where(parts => parts.Length == 2)

@@ -12,5 +12,5 @@ internal static class PowerShell
     public static TimeSpan Timeout { get; } = TimeSpan.FromSeconds(10);
 
     /// <summary>The arguments that run <paramref name="command"/> without loading the user's profile.</summary>
-    public static string Arguments(string command) => $"-NoProfile -Command \"{command}\"";
+    public static string FormatArguments(string command) => $"-NoProfile -Command \"{command}\"";
 }

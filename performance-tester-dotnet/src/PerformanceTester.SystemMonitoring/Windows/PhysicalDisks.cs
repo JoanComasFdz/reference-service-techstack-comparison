@@ -35,8 +35,8 @@ internal static class PhysicalDisks
     /// </summary>
     public static Result<IReadOnlyList<MachineDisk>, string> Parse(string output)
     {
-        var read = PowerShellJson.Objects(output, "disk", ToPhysicalDisk);
-        return read.Select(disks => Listed(disks));
+        var read = PowerShellJson.ParseObjects(output, "disk", ToPhysicalDisk);
+        return read.Select(disks => ToMachineDisks(disks));
     }
 
     private static PhysicalDisk ToPhysicalDisk(JsonElement element)
@@ -54,7 +54,7 @@ internal static class PhysicalDisks
         return names.GetValueOrDefault(text, text);
     }
 
-    private static IReadOnlyList<MachineDisk> Listed(IReadOnlyList<PhysicalDisk> disks) =>
+    private static IReadOnlyList<MachineDisk> ToMachineDisks(IReadOnlyList<PhysicalDisk> disks) =>
         disks
             .Where(disk => DiskSize.IsListed(disk.Bytes))
             .Where(disk => !disk.FriendlyName.Contains("Virtual", StringComparison.OrdinalIgnoreCase))

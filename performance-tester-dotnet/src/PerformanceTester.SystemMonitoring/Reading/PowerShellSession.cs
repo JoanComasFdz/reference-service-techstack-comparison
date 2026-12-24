@@ -101,8 +101,8 @@ internal sealed class PowerShellSession(string script, ILogger logger) : IAsyncD
         // Anything other than cancellation is unexpected: let it propagate.
         var answer = await answering;
         return await answer.Match(
-            line => AnsweredAsync(line.Value),
-            exited => ExitedAsync());
+            line => SucceedAsync(line.Value),
+            exited => FailExitedAsync());
     }
 
     /// <summary>The script's next line; none when PowerShell has exited.</summary>
@@ -124,7 +124,7 @@ internal sealed class PowerShellSession(string script, ILogger logger) : IAsyncD
         return line is { } text ? new Option<string>.Some(text) : new Option<string>.None();
     }
 
-    private static Task<Result<string, string>> AnsweredAsync(string line)
+    private static Task<Result<string, string>> SucceedAsync(string line)
     {
         var answered = new Result<string, string>.Success(line);
         return Task.FromResult<Result<string, string>>(answered);
@@ -136,7 +136,7 @@ internal sealed class PowerShellSession(string script, ILogger logger) : IAsyncD
         return Task.FromResult<Result<string, string>>(failed);
     }
 
-    private async Task<Result<string, string>> ExitedAsync()
+    private async Task<Result<string, string>> FailExitedAsync()
     {
         await StopAsync();
         var errors = ReadErrors();

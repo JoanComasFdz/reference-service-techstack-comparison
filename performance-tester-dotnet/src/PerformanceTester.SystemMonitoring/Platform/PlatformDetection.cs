@@ -63,7 +63,7 @@ internal static class PlatformDetection
         var procVersion = ReadIfPresent(WslKernel.Path);
         var runWslExists = Directory.Exists(WslKernel.RunWslPath);
         return procVersion.Match(
-            found => WslKernel.Version(found.Value, runWslExists),
+            found => WslKernel.ReadVersion(found.Value, runWslExists),
             none => new Option<string>.None());
     }
 
@@ -114,7 +114,7 @@ internal static class PlatformDetection
     {
         var installed = PowerShellPaths.Where(File.Exists);
         var candidates = PowerShellOnPath.Concat(installed);
-        var working = candidates.FirstOrDefault(candidate => Runs(candidate, commands));
+        var working = candidates.FirstOrDefault(candidate => CanRun(candidate, commands));
         return working is null ? new Option<string>.None() : new Option<string>.Some(working);
     }
 
@@ -122,7 +122,7 @@ internal static class PlatformDetection
     /// Whether <paramref name="powerShell"/> starts and exits cleanly within 5 s. Waits for it: the platform is
     /// detected once, while the services are registered, before anything else runs.
     /// </summary>
-    private static bool Runs(string powerShell, CommandRunner commands)
+    private static bool CanRun(string powerShell, CommandRunner commands)
     {
         var run = commands.RunAsync(powerShell, "-NoProfile -Command \"exit 0\"", PowerShellTimeout).GetAwaiter().GetResult();
         return run is Result<string, string>.Success;

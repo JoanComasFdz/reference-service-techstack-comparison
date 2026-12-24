@@ -15,7 +15,7 @@ public sealed class CpuUsageTests
     {
         var previous = new CpuCounters(previousTotal, previousIdle);
         var current = new CpuCounters(total, idle);
-        var percent = CpuUsage.Between(previous, current);
+        var percent = CpuUsage.CalculateBetween(previous, current);
         Assert.Equal(expected, percent);
     }
 
@@ -24,7 +24,7 @@ public sealed class CpuUsageTests
     {
         var previous = new CpuCounters(1000, 500);
         var current = new CpuCounters(1100, 700);
-        var percent = CpuUsage.Between(previous, current);
+        var percent = CpuUsage.CalculateBetween(previous, current);
         Assert.Equal(0.0, percent);
     }
 }
