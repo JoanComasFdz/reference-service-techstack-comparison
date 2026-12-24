@@ -1,8 +1,8 @@
 using System.CommandLine;
 using PerformanceTester.Cli.Ending;
-using PerformanceTester.Cli.Hosting;
 using PerformanceTester.Cli.Screen;
 using PerformanceTester.Infrastructure.Text;
+using PerformanceTester.Reporting;
 using PerformanceTester.Reporting.ValueObjects;
 
 namespace PerformanceTester.Cli.Comparing;
@@ -11,8 +11,10 @@ namespace PerformanceTester.Cli.Comparing;
 /// The <c>compare</c> command: writes one comparison of every test report in a results folder.
 /// </summary>
 /// <remarks>
-/// Shell: gathers the folder, parses it (it must exist), then either shows why it was rejected or compares in a host
-/// built with Reporting only: comparing never touches RabbitMQ or PostgreSQL.
+/// Shell: gathers the folder, parses it (it must exist), then either shows why it was rejected or reads the reports and
+/// writes their comparison through Reporting's static <see cref="TestReportLoader"/> and
+/// <see cref="ComparisonReportGenerator"/>, letting the pure <see cref="CompareOutput"/> decide what to show. It needs no
+/// host: comparing has no service to resolve and never touches RabbitMQ or PostgreSQL.
 /// </remarks>
 internal sealed class CompareCommand : Command
 {
@@ -22,13 +24,11 @@ internal sealed class CompareCommand : Command
         Description = "Folder containing test result JSON files"
     };
 
-    private readonly CommandHost _host;
     private readonly ConsoleScreen _screen;
 
-    public CompareCommand(CommandHost host, ConsoleScreen screen)
+    public CompareCommand(ConsoleScreen screen)
         : base("compare", "Generate comparison report from test results")
     {
-        _host = host;
         _screen = screen;
         Options.Add(_folder);
         SetAction(RunAsync);
@@ -46,10 +46,67 @@ internal sealed class CompareCommand : Command
         return (int)exitCode;
     }
 
-    private Task<ExitCode> CompareAsync(ResultsSourceFolder folder, CancellationToken cancellationToken) =>
-        _host.RunAsync<ComparisonRunner>(
-            services => services.AddComparisonRunner(),
-            runner => runner.RunAsync(folder, cancellationToken));
+    /// <summary>Compares the reports in <paramref name="folder"/>; returns how the CLI ends.</summary>
+    private async Task<ExitCode> CompareAsync(ResultsSourceFolder folder, CancellationToken cancellationToken)
+    {
+        var outcome = await ReadAndWriteAsync(folder, cancellationToken);
+        var ending = CompareOutput.Ending(outcome, folder);
+        _screen.Print(ending.Lines);
+        return ending.ExitCode;
+    }
+
+    /// <summary>
+    /// Reads the reports, then writes their comparison. Cancelling throws out of the reading or the writing: caught
+    /// here, once, as <see cref="CompareOutcome.Cancelled"/>.
+    /// </summary>
+    private static async Task<CompareOutcome> ReadAndWriteAsync(ResultsSourceFolder folder, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var loaded = await TestReportLoader.LoadFromFolderAsync(folder, cancellationToken);
+            return await loaded.Match(
+                success => CompareLoadedAsync(success.Value, folder, cancellationToken),
+                failure => Unreadable(failure.Error));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new CompareOutcome.Cancelled();
+        }
+    }
+
+    private static Task<CompareOutcome> CompareLoadedAsync(
+        IReadOnlyList<TestReport> loaded,
+        ResultsSourceFolder folder,
+        CancellationToken cancellationToken)
+    {
+        var toCompare = ReportsToCompare.Parse(loaded);
+        return toCompare.Match(
+            success => WriteAsync(success.Value, folder, cancellationToken),
+            failure => NothingToCompare());
+    }
+
+    private static async Task<CompareOutcome> WriteAsync(
+        ReportsToCompare reports,
+        ResultsSourceFolder folder,
+        CancellationToken cancellationToken)
+    {
+        var written = await ComparisonReportGenerator.GenerateComparisonReportAsync(folder, reports, cancellationToken);
+        return written.Match<CompareOutcome>(
+            path => new CompareOutcome.Saved(reports, path.Value),
+            failure => new CompareOutcome.Unwritable(reports, failure.Error));
+    }
+
+    private static Task<CompareOutcome> Unreadable(string reason)
+    {
+        CompareOutcome unreadable = new CompareOutcome.Unreadable(reason);
+        return Task.FromResult(unreadable);
+    }
+
+    private static Task<CompareOutcome> NothingToCompare()
+    {
+        CompareOutcome nothing = new CompareOutcome.NothingToCompare();
+        return Task.FromResult(nothing);
+    }
 
     private Task<ExitCode> RejectedAsync(string reason)
     {

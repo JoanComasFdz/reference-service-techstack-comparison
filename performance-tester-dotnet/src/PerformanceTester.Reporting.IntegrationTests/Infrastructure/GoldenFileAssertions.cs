@@ -14,13 +14,13 @@ internal static class GoldenFileAssertions
     /// of <c>GoldenFiles/{goldenName}/</c>, with the same text.
     /// </summary>
     public static async Task WritesTheGoldenFiles(
-        this AssertingThat<ReportGenerator> assertingThat,
+        this AssertingThat<Reporting> assertingThat,
         string directory,
         TestReport report,
         string goldenName)
     {
         var folder = ResultsOutputFolder.Parse(directory).OrThrow();
-        var written = await assertingThat.InstanceToAssert.GenerateReportAsync(folder, report);
+        var written = await ReportGenerator.GenerateReportAsync(folder, report);
         Assert.IsType<Result<Unit, string>.Success>(written);
         GoldenFiles.AssertMatch(goldenName, directory);
     }
@@ -30,13 +30,13 @@ internal static class GoldenFileAssertions
     /// comparison of <c>GoldenFiles/{goldenName}/</c>, with the same text apart from when and on which .NET it was made.
     /// </summary>
     public static async Task WritesTheGoldenComparison(
-        this AssertingThat<ComparisonReportGenerator> assertingThat,
+        this AssertingThat<Reporting> assertingThat,
         string directory,
         ReportsToCompare reports,
         string goldenName)
     {
         var folder = ResultsSourceFolder.Parse(directory).OrThrow();
-        var written = await assertingThat.InstanceToAssert.GenerateComparisonReportAsync(folder, reports);
+        var written = await ComparisonReportGenerator.GenerateComparisonReportAsync(folder, reports);
         Assert.IsType<Result<FilePath, string>.Success>(written);
         GoldenFiles.AssertMatch(goldenName, directory);
     }

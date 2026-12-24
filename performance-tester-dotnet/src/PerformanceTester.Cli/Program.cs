@@ -65,7 +65,7 @@ public static class Program
         var appConfiguration = AppConfiguration.Parse(values);
         var host = new CommandHost(configuration, screen);
         var test = new TestCommand(host, screen, appConfiguration);
-        var compare = new CompareCommand(host, screen);
+        var compare = new CompareCommand(screen);
         var rootCommand = new RootCommand("Performance testing tool for microservice comparison");
         rootCommand.Subcommands.Add(test);
         rootCommand.Subcommands.Add(compare);

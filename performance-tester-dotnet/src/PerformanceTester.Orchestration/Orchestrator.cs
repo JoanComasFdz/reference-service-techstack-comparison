@@ -62,7 +62,6 @@ public sealed class Orchestrator
     private readonly ApiLoadTester _apiLoadTester;
     private readonly ApiWarmup _apiWarmup;
     private readonly IMachineDetector _machineDetector;
-    private readonly ReportGenerator _reportGenerator;
     private readonly ChartGenerator _chartGenerator;
     private readonly ILogger<Orchestrator> _logger;
 
@@ -80,7 +79,6 @@ public sealed class Orchestrator
         ApiLoadTester apiLoadTester,
         ApiWarmup apiWarmup,
         IMachineDetector machineDetector,
-        ReportGenerator reportGenerator,
         ChartGenerator chartGenerator,
         ILogger<Orchestrator> logger)
     {
@@ -96,7 +94,6 @@ public sealed class Orchestrator
         _apiLoadTester = apiLoadTester;
         _apiWarmup = apiWarmup;
         _machineDetector = machineDetector;
-        _reportGenerator = reportGenerator;
         _chartGenerator = chartGenerator;
         _logger = logger;
     }
@@ -759,7 +756,7 @@ public sealed class Orchestrator
     private async Task<Result<TestReport, string>> WriteReportAsync(TestReport report, TestConfiguration config, CancellationToken cancellationToken)
     {
         _logger.LogInformation("Generating JSON reports to {Folder}", config.ResultsFolder);
-        var written = await _reportGenerator.GenerateReportAsync(config.ResultsFolder, report, cancellationToken);
+        var written = await ReportGenerator.GenerateReportAsync(config.ResultsFolder, report, cancellationToken);
         return await written.BindAsync(_ => WriteChartAsync(report, config, cancellationToken));
     }
 

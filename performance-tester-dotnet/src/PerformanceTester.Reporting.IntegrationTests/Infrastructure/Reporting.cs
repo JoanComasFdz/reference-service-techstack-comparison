@@ -8,7 +8,7 @@ namespace PerformanceTester.Reporting.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// Facade class that wraps IHost and exposes Reporting services for testing.
-/// This class encapsulates all DI setup logic and provides easy access to production services.
+/// This class encapsulates all DI setup logic. Reporting's other classes are static: tests call them directly, and assert on this facade.
 /// </summary>
 public sealed class Reporting : IDisposable
 {
@@ -18,21 +18,6 @@ public sealed class Reporting : IDisposable
     /// Logger for chart generation and other reporting operations.
     /// </summary>
     public ILogger Logger { get; private set; } = null!;
-
-    /// <summary>
-    /// Report generator for creating JSON test reports.
-    /// </summary>
-    public ReportGenerator ReportGenerator { get; private set; } = null!;
-
-    /// <summary>
-    /// Comparison report generator for creating comparison reports from multiple test results.
-    /// </summary>
-    public ComparisonReportGenerator ComparisonReportGenerator { get; private set; } = null!;
-
-    /// <summary>
-    /// Reads reports back from a results folder.
-    /// </summary>
-    public TestReportLoader TestReportLoader { get; private set; } = null!;
 
     /// <summary>
     /// Draws charts.
@@ -50,9 +35,6 @@ public sealed class Reporting : IDisposable
 
         // Resolve services
         Logger = _host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Reporting");
-        ReportGenerator = _host.Services.GetRequiredService<ReportGenerator>();
-        ComparisonReportGenerator = _host.Services.GetRequiredService<ComparisonReportGenerator>();
-        TestReportLoader = _host.Services.GetRequiredService<TestReportLoader>();
         ChartGenerator = _host.Services.GetRequiredService<ChartGenerator>();
     }
 

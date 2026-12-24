@@ -9,13 +9,13 @@ namespace PerformanceTester.Reporting;
 /// Writes a test's report to the results folder as one JSON file (<see cref="ReportFiles"/> decides its name and
 /// content).
 /// </summary>
-public sealed class ReportGenerator
+public static class ReportGenerator
 {
     /// <summary>
     /// Writes the report's file to <paramref name="outputFolder"/>, creating it if needed.
     /// </summary>
     /// <returns>A failure, with the reason, when the folder or the file can't be written.</returns>
-    public async Task<Result<Unit, string>> GenerateReportAsync(
+    public static async Task<Result<Unit, string>> GenerateReportAsync(
         ResultsOutputFolder outputFolder,
         TestReport testReport,
         CancellationToken cancellationToken = default)

@@ -9,7 +9,7 @@ namespace PerformanceTester.Reporting;
 /// Reads back the reports <see cref="ReportGenerator"/> wrote to a results folder, with the samples the comparison
 /// uses. Counterpart of <see cref="ReportGenerator"/>.
 /// </summary>
-public sealed class TestReportLoader
+public static class TestReportLoader
 {
     /// <summary>
     /// Reads every report in <paramref name="sourceFolder"/>, oldest file name first. No report is an empty list.
@@ -18,7 +18,7 @@ public sealed class TestReportLoader
     /// A failure, with the file and the reason, when a report can't be read: its file (or, for a legacy report, one of
     /// its supplementary files) is missing or isn't valid JSON, or the folder can't be read.
     /// </returns>
-    public async Task<Result<IReadOnlyList<TestReport>, string>> LoadFromFolderAsync(
+    public static async Task<Result<IReadOnlyList<TestReport>, string>> LoadFromFolderAsync(
         ResultsSourceFolder sourceFolder,
         CancellationToken cancellationToken = default)
     {

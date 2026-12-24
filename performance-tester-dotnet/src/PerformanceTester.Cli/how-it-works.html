@@ -239,16 +239,16 @@
     <h3>Act (shell)</h3>
     <ul>
       <li><code>CommandHost</code> builds a host with only this command's services. Nothing in it is hosted, so it is never started.</li>
-      <li><code>TestRunner</code> runs the <code>Orchestrator</code>; <code>ConsoleScreen</code> writes the lines;
+      <li><code>TestCommand</code> runs the <code>Orchestrator</code> the host resolves; <code>ConsoleScreen</code> writes the lines;
         the exit code goes back to the shell.</li>
     </ul>
   </div>
 </div>
 <p>
   The <code>compare</code> command is the same shape: <code>CompareCommand</code> parses the folder (it must exist),
-  <code>ComparisonRunner</code> reads the reports and writes the comparison through Reporting, and the pure
-  <code>CompareOutput</code> turns its <code>CompareOutcome</code> into lines and an exit code. Its host has Reporting
-  only, so it never needs RabbitMQ or PostgreSQL.
+  then reads the reports and writes the comparison through Reporting's static <code>TestReportLoader</code> and
+  <code>ComparisonReportGenerator</code>, and the pure <code>CompareOutput</code> turns its <code>CompareOutcome</code>
+  into lines and an exit code. It needs no host, so it never touches RabbitMQ or PostgreSQL.
 </p>
 
 <h2>A test run's progress line</h2>
@@ -353,12 +353,11 @@
     <tr><td><code>Hosting/CommandHost.cs</code></td><td><span class="pill shell">shell</span></td><td>A host per command, with only its services; resolves the command's runner.</td></tr>
     <tr><td><code>Hosting/ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td>What each command's host registers.</td></tr>
     <tr><td><code>Configuration/AppConfiguration.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>Connection strings and containers, and <code>Parse</code>.</td></tr>
-    <tr><td><code>Testing/TestCommand.cs</code></td><td><span class="pill shell">shell</span></td><td>The <code>test</code> command: options and action.</td></tr>
+    <tr><td><code>Testing/TestCommand.cs</code></td><td><span class="pill shell">shell</span></td><td>The <code>test</code> command: options and action; runs the orchestrator, drives the progress line, prints the ending.</td></tr>
     <tr><td><code>Testing/TestOptions.cs</code></td><td><span class="pill pure">pure</span></td><td>Options and configuration into a <code>TestRequest</code>.</td></tr>
-    <tr><td><code>Testing/TestRunner.cs</code></td><td><span class="pill shell">shell</span></td><td>Runs the orchestrator, drives the progress line, prints the ending.</td></tr>
     <tr><td><code>Testing/TestOutput.cs</code>, <code>ConfigurationTable.cs</code>, <code>ResultsTable.cs</code>, <code>Durations.cs</code></td><td><span class="pill pure">pure</span></td><td>The lines the test command prints, and its exit code.</td></tr>
     <tr><td><code>Testing/TestOptionValues.cs</code>, <code>TestRequest.cs</code>, <code>TestOutcome.cs</code></td><td><span class="pill data">data</span></td><td>The typed options, the validated request, how the run ended.</td></tr>
-    <tr><td><code>Comparing/CompareCommand.cs</code>, <code>ComparisonRunner.cs</code></td><td><span class="pill shell">shell</span></td><td>The <code>compare</code> command, and the comparison.</td></tr>
+    <tr><td><code>Comparing/CompareCommand.cs</code></td><td><span class="pill shell">shell</span></td><td>The <code>compare</code> command: reads the reports and writes the comparison.</td></tr>
     <tr><td><code>Comparing/CompareOutput.cs</code></td><td><span class="pill pure">pure</span></td><td>The lines and the exit code of each <code>CompareOutcome</code> (data).</td></tr>
     <tr><td><code>Progress/ProgressBar.cs</code></td><td><span class="pill pure">pure</span></td><td><code>TestRunProgress</code> into show, hide or leave the progress line.</td></tr>
     <tr><td><code>Screen/ConsoleScreen.cs</code>, <code>ProgressAwareConsoleSink.cs</code></td><td><span class="pill shell">shell</span></td><td>The one console, shared by the log and the commands.</td></tr>
@@ -419,7 +418,7 @@
     options: { x: 200, y: 146, w: 146, h: 46, kind: "pure", t: "TestOptions.Parse", s: "or the folder's Parse" },
     request: { x: 200, y: 216, w: 146, h: 46, kind: "data", t: "TestRequest", s: "or the folder" },
     host: { x: 14, y: 216, w: 146, h: 46, kind: "shell", t: "CommandHost", s: "a host per command" },
-    runner: { x: 14, y: 286, w: 146, h: 46, kind: "shell", t: "TestRunner", s: "or ComparisonRunner" },
+    runner: { x: 14, y: 286, w: 146, h: 46, kind: "shell", t: "TestCommand", s: "runs it, or CompareCommand" },
     orchestrator: { x: 200, y: 286, w: 146, h: 46, kind: "os", t: "Orchestrator", s: "or Reporting" },
     outcome: { x: 14, y: 356, w: 146, h: 46, kind: "data", t: "TestOutcome", s: "or CompareOutcome" },
     progress: { x: 200, y: 356, w: 146, h: 46, kind: "pure", t: "ProgressBar.For", s: "TestRunProgress → line" },
@@ -456,8 +455,8 @@
       ["e5", "<code>TestCommand</code> gathers each option's value, cleaned of control characters, and calls <code>TestOptions.Parse</code> (pure)."],
       ["e6", "Every option is valid: a <code>TestRequest</code>, with where PostgreSQL and RabbitMQ are and the run's <code>TestConfiguration</code>. The API's and the containers' options were parsed by Orchestration (<code>ApiSettings.Parse</code>, <code>ContainerOverrides.Parse</code>): the CLI never sees a slice's types."],
       ["e7", "Only now is anything built: <code>CommandHost</code> builds a host with Orchestration's services. It never starts it: nothing in it is hosted."],
-      ["e8", "The host resolves <code>TestRunner</code>, which prints the settings and starts the progress line."],
-      ["e9", "<code>TestRunner</code> runs the <code>Orchestrator</code>: Setup (find the service, then connect the event consumer; an unreachable RabbitMQ fails here), Warmup, EventTest, ApiTest, WriteApiTest, Teardown (disconnects the publisher and the consumer), Reporting."],
+      ["e8", "The host resolves the <code>Orchestrator</code>; <code>TestCommand</code> prints the settings and starts the progress line."],
+      ["e9", "<code>TestCommand</code> runs the <code>Orchestrator</code>: Setup (find the service, then connect the event consumer; an unreachable RabbitMQ fails here), Warmup, EventTest, ApiTest, WriteApiTest, Teardown (disconnects the publisher and the consumer), Reporting."],
       ["e10", "While it runs, the orchestrator reports <code>TestRunProgress</code>: <code>ProgressBar.For</code> (pure) decides to show, hide or leave the line."],
       ["e11", "<code>ProgressLine.Transition</code> (pure) decides what that does to the console in the current state: erase, write."],
       ["e12", "<code>ConsoleScreen</code> carries it out, under one lock shared with the log, so the line stays at the bottom."],
@@ -481,12 +480,12 @@
       ["e3", "System.CommandLine calls <code>CompareCommand</code>'s action."],
       ["e5", "<code>CompareCommand</code> cleans the folder and parses it: it must exist."],
       ["e6", "The folder exists."],
-      ["e7", "<code>CommandHost</code> builds a host with Reporting only: no RabbitMQ, no PostgreSQL."],
-      ["e8", "The host resolves <code>ComparisonRunner</code>."],
+      ["e7", "No host: comparing resolves no service and never touches RabbitMQ or PostgreSQL."],
+      ["e8", "<code>CompareCommand</code> calls Reporting's static <code>TestReportLoader</code> and <code>ComparisonReportGenerator</code>."],
       ["e9", "It reads every report in the folder and writes the comparison through Reporting."],
       ["e13", "How it went, as a <code>CompareOutcome</code>: saved, unwritable, nothing to compare, unreadable or cancelled."],
       ["e14", "<code>CompareOutput.Ending</code> (pure): <code>Loaded 3 test report(s)</code>, <code>[OK] Comparison report saved to: …</code>, exit 0."],
-      ["e15", "<code>ConsoleScreen</code> writes them; the host is disposed."],
+      ["e15", "<code>ConsoleScreen</code> writes them."],
       ["e16", "Your terminal shows them, and the shell gets exit code 0."],
     ],
   };
@@ -852,8 +851,8 @@
   ];
   // Each step: what happens, and either a console command or a TestRunProgress for ProgressBar.For.
   const script = [
-    { say: "TestRunner prints the settings (Print); no run yet, so they are written as they are.", command: { kind: "print", lines: configLines } },
-    { say: "TestRunner starts the progress line (StartProgress).", command: { kind: "start" } },
+    { say: "TestCommand prints the settings (Print); no run yet, so they are written as they are.", command: { kind: "print", lines: configLines } },
+    { say: "TestCommand starts the progress line (StartProgress).", command: { kind: "start" } },
     { say: "A log line: nothing shown, so it is just written.", command: { kind: "log", message: "[10:00:01 INF] Service discovered: PID 4242" } },
     { say: "PhaseStarted(EventTest): ProgressBar.For says hide; nothing is shown, so nothing happens.", progress: { type: "PhaseStarted", phase: "EventTest" } },
     { say: "EventsConsumed(1,200 of 10,000): show the event line.", progress: { type: "EventsConsumed", received: 1200, expected: 10000 } },
@@ -865,7 +864,7 @@
     { say: "ApiRequestsCounted(22.5 of 30 s, 9,050 requests): replace it.", progress: { type: "ApiRequestsCounted", elapsed: 22.5, duration: 30, requests: 9050 } },
     { say: "PhaseCompleted(ApiTest): hide.", progress: { type: "PhaseCompleted", phase: "ApiTest" } },
     { say: "PhaseStarted(Teardown): another phase; ProgressBar.For leaves the line as it is.", progress: { type: "PhaseStarted", phase: "Teardown" } },
-    { say: "The run ended: TestRunner stops the progress line (StopProgress), whatever ended it.", command: { kind: "stop" } },
+    { say: "The run ended: TestCommand stops the progress line (StopProgress), whatever ended it.", command: { kind: "stop" } },
     { say: "TestOutput.Ending's lines are printed (Print); exit code 0.", command: { kind: "print", lines: resultLines } },
   ];
 
@@ -919,7 +918,7 @@
       header = "ProgressBar.For(" + step.progress.type + ") → " + (decided ? describe(decided) : "leave it (no command)");
       command = decided;
     } else {
-      header = "TestRunner → " + describe(command);
+      header = "TestCommand → " + describe(command);
     }
     const fresh = new Set();
     let actionText = "no actions";

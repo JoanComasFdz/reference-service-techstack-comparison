@@ -17,13 +17,13 @@ internal static class ReportingAssertions
     /// <paramref name="expectedFileName"/>, and lists every run's service.
     /// </summary>
     public static async Task WritesTheComparisonAs(
-        this AssertingThat<ComparisonReportGenerator> assertingThat,
+        this AssertingThat<Reporting> assertingThat,
         ResultsSourceFolder folder,
         ReportsToCompare reports,
         string expectedFileName)
     {
         var expectedPath = Path.Combine(folder.Value, expectedFileName);
-        var written = await assertingThat.InstanceToAssert.GenerateComparisonReportAsync(folder, reports);
+        var written = await ComparisonReportGenerator.GenerateComparisonReportAsync(folder, reports);
         var path = written.OrThrow().Value;
         Assert.Equal(expectedPath, path);
         var markdown = await File.ReadAllTextAsync(path);
@@ -35,12 +35,12 @@ internal static class ReportingAssertions
     /// a failure value, not an exception.
     /// </summary>
     public static async Task FailsToWriteTheComparison(
-        this AssertingThat<ComparisonReportGenerator> assertingThat,
+        this AssertingThat<Reporting> assertingThat,
         ResultsSourceFolder folder,
         ReportsToCompare reports,
         string expectedReason)
     {
-        var written = await assertingThat.InstanceToAssert.GenerateComparisonReportAsync(folder, reports);
+        var written = await ComparisonReportGenerator.GenerateComparisonReportAsync(folder, reports);
         var failure = Assert.IsType<Result<FilePath, string>.Failure>(written);
         Assert.Contains(expectedReason, failure.Error);
     }

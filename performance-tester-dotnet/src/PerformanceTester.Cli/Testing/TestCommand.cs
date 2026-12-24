@@ -2,9 +2,11 @@ using System.CommandLine;
 using PerformanceTester.Cli.Configuration;
 using PerformanceTester.Cli.Ending;
 using PerformanceTester.Cli.Hosting;
+using PerformanceTester.Cli.Progress;
 using PerformanceTester.Cli.Screen;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Text;
+using PerformanceTester.Orchestration;
 using FlagOption = System.CommandLine.Option<bool>;
 using NumberOption = System.CommandLine.Option<int>;
 using OptionalText = PerformanceTester.Functional.Option<string>;
@@ -17,7 +19,7 @@ namespace PerformanceTester.Cli.Testing;
 /// </summary>
 /// <remarks>
 /// Shell: gathers the options, parses them with the configuration (<see cref="TestOptions.Parse"/>, pure), then either
-/// shows why they were rejected or runs the test in a host built for it. Everything is validated before a host is built,
+/// shows why they were rejected or runs the <see cref="Orchestrator"/> in a host built for it and shows the run. Everything is validated before a host is built,
 /// so rejected input shows only the reasons, every one at once.
 /// </remarks>
 internal sealed class TestCommand : Command
@@ -198,9 +200,62 @@ internal sealed class TestCommand : Command
     }
 
     private Task<ExitCode> RunTestAsync(TestRequest request, CancellationToken cancellationToken) =>
-        _host.RunAsync<TestRunner>(
-            services => services.AddTestRunner(request),
-            runner => runner.RunAsync(request.Test, cancellationToken));
+        _host.RunAsync<Orchestrator>(
+            services => services.AddTestRun(request),
+            orchestrator => ShowTestAsync(orchestrator, request.Test, cancellationToken));
+
+    /// <summary>
+    /// Runs the test <paramref name="config"/> describes and shows it: the settings, the progress line while it runs,
+    /// then the results or why it stopped (the pure <see cref="TestOutput"/> and <see cref="ProgressBar"/> decide what
+    /// to write). The Orchestrator logs a failure itself.
+    /// </summary>
+    private async Task<ExitCode> ShowTestAsync(Orchestrator orchestrator, TestConfiguration config, CancellationToken cancellationToken)
+    {
+        var configuration = TestOutput.Configuration(config);
+        _screen.Print(configuration);
+        var start = new ScreenCommand.StartProgress();
+        _screen.Apply(start);
+        TestOutcome outcome;
+        try
+        {
+            outcome = await MeasureAsync(orchestrator, config, cancellationToken);
+        }
+        finally
+        {
+            // Whatever ended the run, the progress line goes before anything else is written.
+            var stop = new ScreenCommand.StopProgress();
+            _screen.Apply(stop);
+        }
+
+        var ending = TestOutput.Ending(outcome, config);
+        _screen.Print(ending.Lines);
+        return ending.ExitCode;
+    }
+
+    /// <summary>
+    /// The run, as an outcome. Cancelling throws out of the orchestrator (after its teardown): caught here, once, as
+    /// <see cref="TestOutcome.Cancelled"/>.
+    /// </summary>
+    private async Task<TestOutcome> MeasureAsync(Orchestrator orchestrator, TestConfiguration config, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var run = await orchestrator.RunAsync(config, ShowProgress, cancellationToken);
+            return run.Match<TestOutcome>(
+                report => new TestOutcome.Measured(report.Value),
+                failure => new TestOutcome.Failed(failure.Error));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new TestOutcome.Cancelled();
+        }
+    }
+
+    private void ShowProgress(TestRunProgress progress)
+    {
+        var command = ProgressBar.For(progress);
+        command.Tap(_screen.Apply);
+    }
 
     private Task<ExitCode> RejectedAsync(IReadOnlyList<string> reasons)
     {
