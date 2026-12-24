@@ -42,7 +42,7 @@ public class VhostIsolatedSystem : ContainerSystem
     /// <param name="testClassName">Name of the test class, to make the vhost recognisable in the Management UI</param>
     /// <param name="baseConnectionString">Base RabbitMQ connection string (without vhost)</param>
     /// <param name="managementPort">RabbitMQ Management API port</param>
-    internal async Task SetupVhostAsync(
+    internal async Task SetUpVhostAsync(
         string testClassName,
         string baseConnectionString,
         int managementPort)
@@ -64,7 +64,7 @@ public class VhostIsolatedSystem : ContainerSystem
     /// <summary>
     /// Called by ContainerIntegrationTestBase to clean up vhost after DisposeAsync.
     /// </summary>
-    internal async Task TeardownVhostAsync()
+    internal async Task TearDownVhostAsync()
     {
         if (string.IsNullOrEmpty(VhostName) || string.IsNullOrEmpty(BaseConnectionString))
         {

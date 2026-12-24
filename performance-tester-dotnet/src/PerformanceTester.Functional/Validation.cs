@@ -32,7 +32,7 @@ public static class Validation
         Result<B, TError> b,
         Func<A, B, R> build)
     {
-        IReadOnlyList<TError> errors = [.. Errors(a), .. Errors(b)];
+        IReadOnlyList<TError> errors = [.. CollectErrors(a), .. CollectErrors(b)];
         if (errors.Count > 0)
         {
             return new Result<R, IReadOnlyList<TError>>.Failure(errors);
@@ -51,7 +51,7 @@ public static class Validation
         Result<C, TError> c,
         Func<A, B, C, R> build)
     {
-        IReadOnlyList<TError> errors = [.. Errors(a), .. Errors(b), .. Errors(c)];
+        IReadOnlyList<TError> errors = [.. CollectErrors(a), .. CollectErrors(b), .. CollectErrors(c)];
         if (errors.Count > 0)
         {
             return new Result<R, IReadOnlyList<TError>>.Failure(errors);
@@ -71,7 +71,7 @@ public static class Validation
         Result<D, TError> d,
         Func<A, B, C, D, R> build)
     {
-        IReadOnlyList<TError> errors = [.. Errors(a), .. Errors(b), .. Errors(c), .. Errors(d)];
+        IReadOnlyList<TError> errors = [.. CollectErrors(a), .. CollectErrors(b), .. CollectErrors(c), .. CollectErrors(d)];
         if (errors.Count > 0)
         {
             return new Result<R, IReadOnlyList<TError>>.Failure(errors);
@@ -92,7 +92,7 @@ public static class Validation
         Result<E, TError> e,
         Func<A, B, C, D, E, R> build)
     {
-        IReadOnlyList<TError> errors = [.. Errors(a), .. Errors(b), .. Errors(c), .. Errors(d), .. Errors(e)];
+        IReadOnlyList<TError> errors = [.. CollectErrors(a), .. CollectErrors(b), .. CollectErrors(c), .. CollectErrors(d), .. CollectErrors(e)];
         if (errors.Count > 0)
         {
             return new Result<R, IReadOnlyList<TError>>.Failure(errors);
@@ -114,7 +114,7 @@ public static class Validation
         Result<F, TError> f,
         Func<A, B, C, D, E, F, R> build)
     {
-        IReadOnlyList<TError> errors = [.. Errors(a), .. Errors(b), .. Errors(c), .. Errors(d), .. Errors(e), .. Errors(f)];
+        IReadOnlyList<TError> errors = [.. CollectErrors(a), .. CollectErrors(b), .. CollectErrors(c), .. CollectErrors(d), .. CollectErrors(e), .. CollectErrors(f)];
         if (errors.Count > 0)
         {
             return new Result<R, IReadOnlyList<TError>>.Failure(errors);
@@ -137,7 +137,7 @@ public static class Validation
         Result<G, TError> g,
         Func<A, B, C, D, E, F, G, R> build)
     {
-        IReadOnlyList<TError> errors = [.. Errors(a), .. Errors(b), .. Errors(c), .. Errors(d), .. Errors(e), .. Errors(f), .. Errors(g)];
+        IReadOnlyList<TError> errors = [.. CollectErrors(a), .. CollectErrors(b), .. CollectErrors(c), .. CollectErrors(d), .. CollectErrors(e), .. CollectErrors(f), .. CollectErrors(g)];
         if (errors.Count > 0)
         {
             return new Result<R, IReadOnlyList<TError>>.Failure(errors);
@@ -161,7 +161,7 @@ public static class Validation
         Result<H, TError> h,
         Func<A, B, C, D, E, F, G, H, R> build)
     {
-        IReadOnlyList<TError> errors = [.. Errors(a), .. Errors(b), .. Errors(c), .. Errors(d), .. Errors(e), .. Errors(f), .. Errors(g), .. Errors(h)];
+        IReadOnlyList<TError> errors = [.. CollectErrors(a), .. CollectErrors(b), .. CollectErrors(c), .. CollectErrors(d), .. CollectErrors(e), .. CollectErrors(f), .. CollectErrors(g), .. CollectErrors(h)];
         if (errors.Count > 0)
         {
             return new Result<R, IReadOnlyList<TError>>.Failure(errors);
@@ -179,7 +179,7 @@ public static class Validation
         groups.SelectMany(group => group).ToList();
 
     /// <summary>The failure of <paramref name="result"/>, if it is one.</summary>
-    private static IEnumerable<TError> Errors<T, TError>(Result<T, TError> result)
+    private static IEnumerable<TError> CollectErrors<T, TError>(Result<T, TError> result)
     {
         return result is Result<T, TError>.Failure failure ? [failure.Error] : [];
     }

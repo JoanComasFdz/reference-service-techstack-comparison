@@ -49,30 +49,30 @@ internal sealed record EventTracking(
     {
         if (tick.Received >= Expected.Value)
         {
-            var final = Flushed(tick.Now, tick.Received);
+            var final = Flush(tick.Now, tick.Received);
             return new TrackingDecision.Reached(final, tick.Received);
         }
 
         var quiet = tick.Now - tick.LastEventAt;
         if (quiet > InactivityTimeout)
         {
-            var reason = TimeoutReason(tick.Received);
+            var reason = DescribeTimeout(tick.Received);
             return new TrackingDecision.TimedOut(this, tick.Received, reason);
         }
 
-        var next = Sampled(tick.Now, tick.Received);
+        var next = RecordSample(tick.Now, tick.Received);
         return new TrackingDecision.Waiting(next, tick.Received);
     }
 
     /// <summary>The failure message for an inactivity timeout, as Orchestration reports it.</summary>
-    public string TimeoutReason(int received) => string.Create(
+    public string DescribeTimeout(int received) => string.Create(
         CultureInfo.InvariantCulture,
         $"Inactivity timeout expired: No events received for {InactivityTimeout.TotalSeconds}s (received {received}/{Expected})");
 
     /// <summary>Samples the current window when it has lasted <see cref="SamplingInterval"/> and has new events.</summary>
-    private EventTracking Sampled(DateTimeOffset now, int received)
+    private EventTracking RecordSample(DateTimeOffset now, int received)
     {
-        var window = WindowEndingSample(Samples.Count);
+        var window = FindWindowEndingSample(Samples.Count);
         var length = now - window.StartedAt;
         if (received == window.CountAtStart || length < SamplingInterval)
         {
@@ -93,9 +93,9 @@ internal sealed record EventTracking(
     /// within 1 ms read as 50,000 events/s) and would set the peak. Without an earlier sample, the short window is
     /// sampled on its own.
     /// </remarks>
-    private EventTracking Flushed(DateTimeOffset now, int received)
+    private EventTracking Flush(DateTimeOffset now, int received)
     {
-        var window = WindowEndingSample(Samples.Count);
+        var window = FindWindowEndingSample(Samples.Count);
         if (received == window.CountAtStart)
         {
             return this;
@@ -116,7 +116,7 @@ internal sealed record EventTracking(
         }
 
         var lastIndex = Samples.Count - 1;
-        var joined = WindowEndingSample(lastIndex);
+        var joined = FindWindowEndingSample(lastIndex);
         var merged = joined.Close(now, received, now - joined.StartedAt);
         return this with { Samples = Samples.SetItem(lastIndex, merged) };
     }
@@ -125,7 +125,7 @@ internal sealed record EventTracking(
     /// The window that the sample at <paramref name="index"/> covers, or will cover: it starts where the sample before
     /// it ends, or at the start.
     /// </summary>
-    private Window WindowEndingSample(int index)
+    private Window FindWindowEndingSample(int index)
     {
         if (index == 0)
         {

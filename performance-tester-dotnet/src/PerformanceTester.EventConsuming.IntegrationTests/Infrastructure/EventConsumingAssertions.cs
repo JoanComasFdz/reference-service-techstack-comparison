@@ -110,7 +110,7 @@ public static class EventConsumingAssertions
         this AssertingThat<ProgressRecorder<EventConsumerProgress>> assertingThat)
     {
         var received = assertingThat.InstanceToAssert.Received;
-        var inOrder = EventConsumerProgressQueries.ReportedInOrder<EventConsumerProgress.TrackingStarted, EventConsumerProgress.TargetReached>(received);
+        var inOrder = EventConsumerProgressQueries.HasReportedInOrder<EventConsumerProgress.TrackingStarted, EventConsumerProgress.TargetReached>(received);
         Assert.True(inOrder, $"Expected TrackingStarted then TargetReached, but received: {string.Join(", ", received.Select(p => p.GetType().Name))}");
         return assertingThat;
     }

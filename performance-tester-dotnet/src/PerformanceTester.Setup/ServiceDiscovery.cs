@@ -39,7 +39,7 @@ public sealed class ServiceDiscovery
         CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Searching for service on port {Port} (timeout: {Timeout}s)", port, timeout.TotalSeconds);
-        var maxAttempts = Retry.AttemptsWithin(timeout, CheckInterval);
+        var maxAttempts = Retry.CountAttemptsWithin(timeout, CheckInterval);
         var found = await Retry.RunUntilSuccessAsync(
             (attempt, ct) => FindOnceAsync(port, ct),
             maxAttempts,

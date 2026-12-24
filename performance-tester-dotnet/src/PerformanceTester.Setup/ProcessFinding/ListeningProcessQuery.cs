@@ -54,17 +54,17 @@ internal partial record ListeningProcessQuery
     /// </summary>
     public Option<ProcessId> ParseOutput(string text) =>
         Match(
-            lsof => FirstLine(text),
-            ss => PidField(text),
-            getNetTcpConnection => FirstLine(text));
+            lsof => ParseFirstLine(text),
+            ss => ParsePidField(text),
+            getNetTcpConnection => ParseFirstLine(text));
 
-    private static Option<ProcessId> FirstLine(string text)
+    private static Option<ProcessId> ParseFirstLine(string text)
     {
         var lines = text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         return lines.Length > 0 ? ToProcessId(lines[0]) : new Option<ProcessId>.None();
     }
 
-    private static Option<ProcessId> PidField(string text)
+    private static Option<ProcessId> ParsePidField(string text)
     {
         var match = PidPattern().Match(text);
         return match.Success ? ToProcessId(match.Groups[1].Value) : new Option<ProcessId>.None();

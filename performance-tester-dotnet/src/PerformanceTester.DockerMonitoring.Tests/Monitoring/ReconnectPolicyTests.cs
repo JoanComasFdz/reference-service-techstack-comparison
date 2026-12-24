@@ -27,7 +27,7 @@ public sealed class ReconnectPolicyTests
         var current = TimeSpan.FromSeconds(currentSeconds);
         var expected = TimeSpan.FromSeconds(expectedSeconds);
 
-        var next = ReconnectPolicy.NextBackoff(current);
+        var next = ReconnectPolicy.CalculateNextBackoff(current);
         Assert.Equal(expected, next);
     }
 }

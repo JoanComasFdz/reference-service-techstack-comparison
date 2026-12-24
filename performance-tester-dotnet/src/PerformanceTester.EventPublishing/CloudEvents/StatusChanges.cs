@@ -21,5 +21,5 @@ internal static class StatusChanges
     ];
 
     /// <summary>The ID of the device at <paramref name="index"/>, 0 to <see cref="DeviceCount"/> - 1: <c>DEVICE-001</c> for 0.</summary>
-    public static string DeviceId(int index) => $"DEVICE-{index + 1:D3}";
+    public static string FormatDeviceId(int index) => $"DEVICE-{index + 1:D3}";
 }

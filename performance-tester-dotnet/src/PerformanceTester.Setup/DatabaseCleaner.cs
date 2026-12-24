@@ -42,7 +42,7 @@ public sealed class DatabaseCleaner
             success => success.Value
                 ? TruncateWithRetryAsync(databaseName, cancellationToken)
                 : FailNotFound(databaseName),
-            failure => Unreachable(failure.Error));
+            failure => FailUnreachable(failure.Error));
     }
 
     private async Task<Result<bool, NpgsqlException>> CheckDatabaseExistsAsync(
@@ -85,7 +85,7 @@ public sealed class DatabaseCleaner
     {
         try
         {
-            var databaseConnectionString = _connectionString.ForDatabase(databaseName);
+            var databaseConnectionString = _connectionString.TargetDatabase(databaseName);
             await using var connection = new NpgsqlConnection(databaseConnectionString);
             await connection.OpenAsync(cancellationToken);
             var tables = await ListTablesAsync(connection, cancellationToken);
@@ -146,7 +146,7 @@ public sealed class DatabaseCleaner
         return Fail(notFound);
     }
 
-    private Task<Result<Unit, ClearDatabaseError>> Unreachable(NpgsqlException error)
+    private Task<Result<Unit, ClearDatabaseError>> FailUnreachable(NpgsqlException error)
     {
         var unreachable = new ClearDatabaseError.ServerUnreachable(error);
         return Fail(unreachable);

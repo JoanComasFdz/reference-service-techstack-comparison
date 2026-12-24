@@ -34,7 +34,7 @@ public sealed class DockerMonitoringSystem : SystemBase
     public IReadOnlyList<DockerMetrics> Samples { get; private set; } = [];
 
     /// <summary>The samples of <paramref name="containerName"/>, oldest first.</summary>
-    public IReadOnlyList<DockerMetrics> SamplesOf(ContainerName containerName) =>
+    public IReadOnlyList<DockerMetrics> ReadSamples(ContainerName containerName) =>
         Samples.Where(sample => sample.ContainerName.Value == containerName.Value).ToList();
 
     /// <summary>

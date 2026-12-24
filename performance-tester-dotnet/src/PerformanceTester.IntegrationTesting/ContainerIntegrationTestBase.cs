@@ -31,7 +31,7 @@ public abstract class ContainerIntegrationTestBase<TSystem> : IntegrationTestBas
         if (System is VhostIsolatedSystem vhostSystem)
         {
             var testClassName = GetType().Name;
-            await vhostSystem.SetupVhostAsync(
+            await vhostSystem.SetUpVhostAsync(
                 testClassName,
                 s_containers.RabbitMqConnectionString,
                 s_containers.RabbitMqManagementPort);
@@ -59,7 +59,7 @@ public abstract class ContainerIntegrationTestBase<TSystem> : IntegrationTestBas
         if (System is VhostIsolatedSystem vhostSystem)
         {
             Output.WriteLine($"[VHOST] Tearing down vhost: {vhostSystem.VhostName}");
-            await vhostSystem.TeardownVhostAsync();
+            await vhostSystem.TearDownVhostAsync();
         }
     }
 }

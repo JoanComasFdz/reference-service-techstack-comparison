@@ -29,7 +29,7 @@ public sealed class RetryTests
     {
         var timeout = TimeSpan.FromMilliseconds(timeoutMs);
         var interval = TimeSpan.FromMilliseconds(intervalMs);
-        var attempts = Retry.AttemptsWithin(timeout, interval);
+        var attempts = Retry.CountAttemptsWithin(timeout, interval);
         Assert.Equal(expected, attempts);
     }
 

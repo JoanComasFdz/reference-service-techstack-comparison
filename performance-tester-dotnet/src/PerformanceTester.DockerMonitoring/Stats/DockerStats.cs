@@ -17,7 +17,7 @@ internal static class DockerStats
     /// first push has no previous CPU reading (<c>PreCPUStats</c> is zeroed), and Docker.DotNet models every field as
     /// nullable, so an incomplete push is skipped rather than measured. A push that does not say how many CPUs the
     /// container can use is skipped too: without that count the CPU share cannot be scaled, and reporting 0 % would
-    /// let an unmeasured container win the CPU ranking. The sample is timestamped with <see cref="SampledAt"/>.
+    /// let an unmeasured container win the CPU ranking. The sample is timestamped with <see cref="ReadSampledAt"/>.
     /// </summary>
     public static Option<DockerMetrics> ToMetrics(
         ContainerStatsResponse stats,
@@ -40,7 +40,7 @@ internal static class DockerStats
         // neither can be negative.
         var cpu = CpuPercent.Parse(cpuPercent).OrThrow();
         var memory = MemoryMB.Parse(memoryMegabytes).OrThrow();
-        var readAt = SampledAt(stats, receivedAt);
+        var readAt = ReadSampledAt(stats, receivedAt);
         var sampledAt = new DateTimeOffset(readAt);
         var metrics = new DockerMetrics(sampledAt, containerId, containerName, cpu, memory);
         return new Option<DockerMetrics>.Some(metrics);
@@ -54,7 +54,7 @@ internal static class DockerStats
     /// Docker's own time is used because the time a push is received depends on when the tester gets to it,
     /// not when the container was measured. Docker sends the field in UTC; a value without a kind is taken as UTC.
     /// </remarks>
-    public static DateTime SampledAt(ContainerStatsResponse stats, DateTime receivedAt)
+    public static DateTime ReadSampledAt(ContainerStatsResponse stats, DateTime receivedAt)
     {
         return stats.Read.Kind switch
         {

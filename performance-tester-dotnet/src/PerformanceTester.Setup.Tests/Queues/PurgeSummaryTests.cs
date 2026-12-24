@@ -5,13 +5,13 @@ namespace PerformanceTester.Setup.Tests.Queues;
 
 public sealed class PurgeSummaryTests
 {
-    private static QueuePurge Purged(string queue)
+    private static QueuePurge BuildPurged(string queue)
     {
         var none = new Option<string>.None();
         return new QueuePurge(queue, none);
     }
 
-    private static QueuePurge NotPurged(string queue, string error)
+    private static QueuePurge BuildNotPurged(string queue, string error)
     {
         var some = new Option<string>.Some(error);
         return new QueuePurge(queue, some);
@@ -20,7 +20,7 @@ public sealed class PurgeSummaryTests
     [Fact]
     public void Of_WhenEveryQueueWasPurged_ShouldSucceed()
     {
-        QueuePurge[] purges = [Purged("go"), Purged("rust")];
+        QueuePurge[] purges = [BuildPurged("go"), BuildPurged("rust")];
         var summary = PurgeSummary.Summarize(purges);
         Assert.IsType<Result<Unit, string>.Success>(summary);
     }
@@ -35,7 +35,7 @@ public sealed class PurgeSummaryTests
     [Fact]
     public void Of_WhenSomeQueuesFailed_ShouldNameEachWithItsReason()
     {
-        QueuePurge[] purges = [Purged("go"), NotPurged("rust", "404 Not Found"), NotPurged("bun", "timed out")];
+        QueuePurge[] purges = [BuildPurged("go"), BuildNotPurged("rust", "404 Not Found"), BuildNotPurged("bun", "timed out")];
         var summary = PurgeSummary.Summarize(purges);
         var failure = Assert.IsType<Result<Unit, string>.Failure>(summary);
         Assert.Equal("Failed to purge 2 of 3 queues: rust (404 Not Found), bun (timed out)", failure.Error);

@@ -12,21 +12,21 @@ public sealed class DockerStatsTests
     private static readonly ContainerName RabbitMq = ContainerName.Parse("performance-tester-rabbitmq").OrThrow();
     private static readonly DateTime ReadAt = new(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc);
 
-    private static CPUStats Cpu(ulong totalUsage, ulong systemUsage, uint onlineCpus, IList<ulong>? perCpuUsage = null)
+    private static CPUStats BuildCpu(ulong totalUsage, ulong systemUsage, uint onlineCpus, IList<ulong>? perCpuUsage = null)
     {
         var usage = new CPUUsage { TotalUsage = totalUsage, PercpuUsage = perCpuUsage };
         return new CPUStats { CPUUsage = usage, SystemUsage = systemUsage, OnlineCPUs = onlineCpus };
     }
 
     // By default: 200 of 1,000 system ticks on 4 CPUs = 80%. Memory: 256 MiB, with no breakdown.
-    private static ContainerStatsResponse Stats(
+    private static ContainerStatsResponse BuildStats(
         ulong cpuDelta = 200,
         ulong systemDelta = 1_000,
         ulong previousSystemUsage = 1_000,
         IDictionary<string, ulong>? memoryBreakdown = null)
     {
-        var current = Cpu(totalUsage: 100 + cpuDelta, systemUsage: previousSystemUsage + systemDelta, onlineCpus: 4);
-        var previous = Cpu(totalUsage: 100, systemUsage: previousSystemUsage, onlineCpus: 4);
+        var current = BuildCpu(totalUsage: 100 + cpuDelta, systemUsage: previousSystemUsage + systemDelta, onlineCpus: 4);
+        var previous = BuildCpu(totalUsage: 100, systemUsage: previousSystemUsage, onlineCpus: 4);
         var memory = new MemoryStats { Usage = 256 * 1024 * 1024, Stats = memoryBreakdown };
         return new ContainerStatsResponse
         {
@@ -40,7 +40,7 @@ public sealed class DockerStatsTests
     [Fact]
     public void CalculateCpuPercent_ShouldScaleTheCpuShareByTheOnlineCpus()
     {
-        var stats = Stats();
+        var stats = BuildStats();
         var percent = DockerStats.CalculateCpuPercent(stats);
         Assert.Equal(80.0, percent);
     }
@@ -48,7 +48,7 @@ public sealed class DockerStatsTests
     [Fact]
     public void CalculateCpuPercent_WhenTheCpuUsageDidNotGrow_ShouldBeZero()
     {
-        var stats = Stats(cpuDelta: 0);
+        var stats = BuildStats(cpuDelta: 0);
         var percent = DockerStats.CalculateCpuPercent(stats);
         Assert.Equal(0.0, percent);
     }
@@ -56,7 +56,7 @@ public sealed class DockerStatsTests
     [Fact]
     public void CalculateCpuPercent_WhenTheSystemUsageDidNotGrow_ShouldBeZero()
     {
-        var stats = Stats(systemDelta: 0);
+        var stats = BuildStats(systemDelta: 0);
         var percent = DockerStats.CalculateCpuPercent(stats);
         Assert.Equal(0.0, percent);
     }
@@ -65,7 +65,7 @@ public sealed class DockerStatsTests
     public void CountOnlineCpus_ShouldUseTheOnlineCpus()
     {
         IList<ulong> perCpuUsage = [1, 2];
-        var cpu = Cpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 4, perCpuUsage: perCpuUsage);
+        var cpu = BuildCpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 4, perCpuUsage: perCpuUsage);
         var count = DockerStats.CountOnlineCpus(cpu);
         Assert.Equal(4u, count);
     }
@@ -74,7 +74,7 @@ public sealed class DockerStatsTests
     public void CountOnlineCpus_WhenTheOnlineCpusAreMissing_ShouldCountThePerCpuUsage()
     {
         IList<ulong> perCpuUsage = [1, 2, 3];
-        var cpu = Cpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0, perCpuUsage: perCpuUsage);
+        var cpu = BuildCpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0, perCpuUsage: perCpuUsage);
         var count = DockerStats.CountOnlineCpus(cpu);
         Assert.Equal(3u, count);
     }
@@ -82,7 +82,7 @@ public sealed class DockerStatsTests
     [Fact]
     public void CountOnlineCpus_WhenDockerReportsNoCpus_ShouldBeZero()
     {
-        var cpu = Cpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0);
+        var cpu = BuildCpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0);
         var count = DockerStats.CountOnlineCpus(cpu);
         Assert.Equal(0u, count);
     }
@@ -90,9 +90,9 @@ public sealed class DockerStatsTests
     [Fact]
     public void CalculateCpuPercent_WhenTheOnlineCpusAreMissing_ShouldScaleByThePerCpuUsage()
     {
-        var stats = Stats();
+        var stats = BuildStats();
         IList<ulong> perCpuUsage = [150, 150];
-        stats.CPUStats = Cpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0, perCpuUsage: perCpuUsage);
+        stats.CPUStats = BuildCpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0, perCpuUsage: perCpuUsage);
         var percent = DockerStats.CalculateCpuPercent(stats);
         Assert.Equal(40.0, percent);
     }
@@ -100,8 +100,8 @@ public sealed class DockerStatsTests
     [Fact]
     public void ToMetrics_WhenDockerReportsNoCpus_ShouldSkipThePush()
     {
-        var stats = Stats();
-        stats.CPUStats = Cpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0);
+        var stats = BuildStats();
+        stats.CPUStats = BuildCpu(totalUsage: 300, systemUsage: 2_000, onlineCpus: 0);
         var converted = DockerStats.ToMetrics(stats, Id, RabbitMq, ReadAt);
         Assert.IsType<Option<DockerMetrics>.None>(converted);
     }
@@ -109,7 +109,7 @@ public sealed class DockerStatsTests
     [Fact]
     public void ToMetrics_ShouldConvertCpuAndMemory()
     {
-        var stats = Stats();
+        var stats = BuildStats();
         var cpu = CpuPercent.Parse(80.0).OrThrow();
         var memory = MemoryMB.Parse(256.0).OrThrow();
         var metrics = new DockerMetrics(ReadAt, Id, RabbitMq, cpu, memory);
@@ -123,7 +123,7 @@ public sealed class DockerStatsTests
     public void ToMetrics_ShouldLeaveOutTheInactivePageCache()
     {
         var breakdown = new Dictionary<string, ulong> { ["inactive_file"] = 56 * 1024 * 1024 };
-        var stats = Stats(memoryBreakdown: breakdown);
+        var stats = BuildStats(memoryBreakdown: breakdown);
         var cpu = CpuPercent.Parse(80.0).OrThrow();
         var memory = MemoryMB.Parse(200.0).OrThrow();
         var metrics = new DockerMetrics(ReadAt, Id, RabbitMq, cpu, memory);
@@ -167,7 +167,7 @@ public sealed class DockerStatsTests
     [Fact]
     public void ToMetrics_WhenThereIsNoPreviousReading_ShouldSkipThePush()
     {
-        var stats = Stats(previousSystemUsage: 0);
+        var stats = BuildStats(previousSystemUsage: 0);
         var converted = DockerStats.ToMetrics(stats, Id, RabbitMq, ReadAt);
         Assert.IsType<Option<DockerMetrics>.None>(converted);
     }
@@ -175,7 +175,7 @@ public sealed class DockerStatsTests
     [Fact]
     public void ToMetrics_WhenThereIsNoMemoryUsage_ShouldSkipThePush()
     {
-        var stats = Stats();
+        var stats = BuildStats();
         stats.MemoryStats = null;
         var converted = DockerStats.ToMetrics(stats, Id, RabbitMq, ReadAt);
         Assert.IsType<Option<DockerMetrics>.None>(converted);
@@ -184,7 +184,7 @@ public sealed class DockerStatsTests
     [Fact]
     public void ToMetrics_ShouldTimestampWithDockersReadTime()
     {
-        var stats = Stats();
+        var stats = BuildStats();
         var dockerRead = ReadAt.AddMilliseconds(-250);
         stats.Read = dockerRead;
         var converted = DockerStats.ToMetrics(stats, Id, RabbitMq, ReadAt);
@@ -195,17 +195,17 @@ public sealed class DockerStatsTests
     [Fact]
     public void SampledAt_WhenDockerLeavesOutTheReadTime_ShouldUseTheReceivedTime()
     {
-        var stats = Stats();
-        var sampledAt = DockerStats.SampledAt(stats, ReadAt);
+        var stats = BuildStats();
+        var sampledAt = DockerStats.ReadSampledAt(stats, ReadAt);
         Assert.Equal(ReadAt, sampledAt);
     }
 
     [Fact]
     public void SampledAt_WhenTheReadTimeHasNoKind_ShouldTakeItAsUtc()
     {
-        var stats = Stats();
+        var stats = BuildStats();
         stats.Read = new DateTime(2026, 12, 16, 23, 59, 59, DateTimeKind.Unspecified);
-        var sampledAt = DockerStats.SampledAt(stats, ReadAt);
+        var sampledAt = DockerStats.ReadSampledAt(stats, ReadAt);
         var expected = new DateTime(2026, 12, 16, 23, 59, 59, DateTimeKind.Utc);
         Assert.Equal(expected, sampledAt);
         Assert.Equal(DateTimeKind.Utc, sampledAt.Kind);
@@ -214,10 +214,10 @@ public sealed class DockerStatsTests
     [Fact]
     public void SampledAt_WhenTheReadTimeIsLocal_ShouldConvertItToUtc()
     {
-        var stats = Stats();
+        var stats = BuildStats();
         var utc = new DateTime(2026, 12, 16, 23, 59, 59, DateTimeKind.Utc);
         stats.Read = utc.ToLocalTime();
-        var sampledAt = DockerStats.SampledAt(stats, ReadAt);
+        var sampledAt = DockerStats.ReadSampledAt(stats, ReadAt);
         Assert.Equal(utc, sampledAt);
         Assert.Equal(DateTimeKind.Utc, sampledAt.Kind);
     }

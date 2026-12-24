@@ -27,9 +27,9 @@ public static class DockerMonitorProgressQueries
         where TProgress : DockerMonitorProgress =>
         received
             .OfType<TProgress>()
-            .Any(progress => ContainerNameOf(progress) == containerName.Value);
+            .Any(progress => ReadContainerName(progress) == containerName.Value);
 
-    private static string ContainerNameOf(DockerMonitorProgress progress) =>
+    private static string ReadContainerName(DockerMonitorProgress progress) =>
         progress.Match(
             monitoringRequested => monitoringRequested.ContainerName.Value,
             connecting => connecting.ContainerName.Value,

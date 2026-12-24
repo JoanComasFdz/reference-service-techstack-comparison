@@ -325,7 +325,7 @@
 </p>
 <pre class="code">for (var published = 1; published &lt;= count.Value; published++)
 {
-    var body = NextEventBody(random);                  // gather (seeded picks, GUID, clock) + pure Create, Serialize
+    var body = BuildEventBody(random);                  // gather (seeded picks, GUID, clock) + pure Create, Serialize
     inFlight.Add(channel.BasicPublishAsync(…, body));  // act: started, not awaited yet
     if (inFlight.Count == BatchSize)                   // 100 in flight: wait for all of them
     {
@@ -442,7 +442,7 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>EventPublisher.cs</code></td><td><span class="pill shell">shell</span></td><td>The connection (a private field), connect, publish with pipelined batches, disconnect. Reads the seeded picks (same sequence every call), the GUID and the clock. Its constant <code>EventType</code> is what the test report records.</td></tr>
   <tr><td><code>CloudEvents/InstrumentStatusChangedEvent.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Create</code>: the CloudEvent from a device, a status change, an ID and a time. <code>Serialize</code>: its JSON body.</td></tr>
-  <tr><td><code>CloudEvents/StatusChanges.cs</code></td><td><span class="pill data">data</span></td><td>The 999 devices (<code>DeviceId(index)</code> gives <code>DEVICE-NNN</code>) and the six status changes the publisher picks from, as pairs of <code>IDLE</code>, <code>RUNNING</code> and <code>ERROR</code>.</td></tr>
+  <tr><td><code>CloudEvents/StatusChanges.cs</code></td><td><span class="pill data">data</span></td><td>The 999 devices (<code>FormatDeviceId(index)</code> gives <code>DEVICE-NNN</code>) and the six status changes the publisher picks from, as pairs of <code>IDLE</code>, <code>RUNNING</code> and <code>ERROR</code>.</td></tr>
   <tr><td><code>Metrics/Throughput.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Measure</code>: the metrics for a count and an elapsed time.</td></tr>
   <tr><td><code>RabbitMq/BrokerErrors.cs</code></td><td><span class="pill pure">pure</span></td><td><code>IsExpected</code>: which exceptions mean the broker is unreachable or the connection closed.</td></tr>
   <tr><td><code>RabbitMq/Exchange.cs</code></td><td><span class="pill data">data</span></td><td>The exchange name and routing key, also pre-encoded for publishing.</td></tr>
