@@ -9,7 +9,7 @@ public sealed class ComparisonMarkdownTests
     private static readonly Version Runtime = new(11, 0, 1);
 
     [Fact]
-    public void FileName_ShouldCarryTheLatestRunsDateInTheGregorianCalendar()
+    public void ToFileName_ShouldCarryTheLatestRunsDateInTheGregorianCalendar()
     {
         var first = Runs.Of("go", runtime: 30, cpu: 10);
         var later = first.TestDate.AddMinutes(5);
@@ -22,7 +22,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_ShouldHaveTheSectionsInOrder()
+    public void Render_ShouldHaveTheSectionsInOrder()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var reports = Runs.ToCompare(go);
@@ -50,7 +50,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_WhenARunHasAWriteTest_ShouldRankOnlyTheRunsThatHaveOne()
+    public void Render_WhenARunHasAWriteTest_ShouldRankOnlyTheRunsThatHaveOne()
     {
         var goRun = Runs.Of("go", runtime: 30, cpu: 10);
         var go = Runs.WithWriteTest(goRun, requests: 600, rate: 300);
@@ -70,7 +70,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_WhenARunRecordedItsWarmup_ShouldShowOnlyTheRunsThatDid()
+    public void Render_WhenARunRecordedItsWarmup_ShouldShowOnlyTheRunsThatDid()
     {
         var goRun = Runs.Of("go", runtime: 30, cpu: 10);
         var go = Runs.WithWarmup(goRun);
@@ -86,7 +86,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_WhenNoRunRecordedItsWarmup_ShouldLeaveTheWarmupOut()
+    public void Render_WhenNoRunRecordedItsWarmup_ShouldLeaveTheWarmupOut()
     {
         var old = Runs.Of("python", runtime: 40, cpu: 10);
         var reports = Runs.ToCompare(old);
@@ -96,7 +96,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_ShouldBeTheSameInEveryCulture()
+    public void Render_ShouldBeTheSameInEveryCulture()
     {
         var go = Runs.Of("go", runtime: 30.5, cpu: 10.25);
         var rust = Runs.Of("rust", runtime: 20.75, cpu: 4.5);
@@ -110,7 +110,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_WhenARunWasAborted_ShouldNameItAndWhyBelowTheOverview()
+    public void Render_WhenARunWasAborted_ShouldNameItAndWhyBelowTheOverview()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var abortedRun = Runs.Of("rust", runtime: 2, cpu: 1);
@@ -126,7 +126,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_WhenARunFailedTooManyReads_ShouldNameItAndHowManyBelowTheOverview()
+    public void Render_WhenARunFailedTooManyReads_ShouldNameItAndHowManyBelowTheOverview()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var failingRun = Runs.Of("rust", runtime: 2, cpu: 1);
@@ -142,7 +142,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_WhenAServiceDidntStoreEveryEvent_ShouldNameItAndGiveItNoMedal()
+    public void Render_WhenAServiceDidntStoreEveryEvent_ShouldNameItAndGiveItNoMedal()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var lossyRun = Runs.Of("rust", runtime: 2, cpu: 1);
@@ -160,7 +160,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_WhenAMonitorStoppedEarly_ShouldNameItAndGiveItNoMedal()
+    public void Render_WhenAMonitorStoppedEarly_ShouldNameItAndGiveItNoMedal()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var exitedRun = Runs.Of("rust", runtime: 2, cpu: 1);
@@ -177,7 +177,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_WhenARunHadOtherSettings_ShouldNameWhatDiffersAndDescribeTheOthersMachine()
+    public void Render_WhenARunHadOtherSettings_ShouldNameWhatDiffersAndDescribeTheOthersMachine()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var rust = Runs.Of("rust", runtime: 20, cpu: 10);
@@ -202,7 +202,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_WhenNoRunWasAborted_ShouldHaveNoAbortWarning()
+    public void Render_WhenNoRunWasAborted_ShouldHaveNoAbortWarning()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var reports = Runs.ToCompare(go);
@@ -215,7 +215,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_WhenAReportHoldsALineBreak_ShouldThrow()
+    public void Render_WhenAReportHoldsALineBreak_ShouldThrow()
     {
         // Text is cleaned where it enters; a report built in memory with a line break is a bug in its caller.
         var broken = Runs.Of("my\nservice", runtime: 30, cpu: 10);
@@ -225,7 +225,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_ShouldSayWhatTheComparisonIsForBelowTheHeading()
+    public void Render_ShouldSayWhatTheComparisonIsForBelowTheHeading()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var reports = Runs.ToCompare(go);
@@ -237,7 +237,7 @@ public sealed class ComparisonMarkdownTests
     }
 
     [Fact]
-    public void Lines_WhenTheRunsUsedSeveralWorkers_ShouldSayTheyGoBeyondTheBaseline()
+    public void Render_WhenTheRunsUsedSeveralWorkers_ShouldSayTheyGoBeyondTheBaseline()
     {
         var goRun = Runs.Of("go", runtime: 30, cpu: 10);
         var configuration = goRun.Configuration with { ApiConcurrentWorkers = 4 };

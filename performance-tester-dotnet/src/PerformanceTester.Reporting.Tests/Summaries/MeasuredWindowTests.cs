@@ -5,7 +5,7 @@ namespace PerformanceTester.Reporting.Tests.Summaries;
 public sealed class MeasuredWindowTests
 {
     [Fact]
-    public void Samples_ShouldKeepOnlyThoseFromTheEventTestStartToTheApiTestEnd()
+    public void SelectInside_ShouldKeepOnlyThoseFromTheEventTestStartToTheApiTestEnd()
     {
         // The report's window runs from 5.12345 s to 41 s; the first sample is inside it, with no interval before it.
         var report = Reports.WithSamples();
@@ -17,7 +17,7 @@ public sealed class MeasuredWindowTests
     }
 
     [Fact]
-    public void Samples_WhenTheRunHasAWriteApiTest_ShouldEndWithIt()
+    public void SelectInside_WhenTheRunHasAWriteApiTest_ShouldEndWithIt()
     {
         var report = Reports.WithSamples();
         var phases = report.PhaseTimestamps with { Phase4Start = 42, Phase4End = 72 };
@@ -31,7 +31,7 @@ public sealed class MeasuredWindowTests
     }
 
     [Fact]
-    public void Samples_ShouldLeaveOutThePausesBetweenThePhases()
+    public void SelectInside_ShouldLeaveOutThePausesBetweenThePhases()
     {
         // The event test ends at 10 s and the read API test starts at 11 s: 10.5 is in the pause.
         var report = Reports.WithSamples();
@@ -43,7 +43,7 @@ public sealed class MeasuredWindowTests
     }
 
     [Fact]
-    public void Samples_ShouldLeaveOutTheFirstSampleWhoseIntervalStartsInAPause()
+    public void SelectInside_ShouldLeaveOutTheFirstSampleWhoseIntervalStartsInAPause()
     {
         // 11.5 is inside the read API test, but its interval starts at 10.5, in the pause before it.
         var report = Reports.WithSamples();
@@ -55,7 +55,7 @@ public sealed class MeasuredWindowTests
     }
 
     [Fact]
-    public void Samples_WhenThePhasesTouch_ShouldKeepTheSampleWhoseIntervalCrossesThem()
+    public void SelectInside_WhenThePhasesTouch_ShouldKeepTheSampleWhoseIntervalCrossesThem()
     {
         var report = Reports.WithSamples();
         var phases = report.PhaseTimestamps with { Phase3Start = 10 };
@@ -67,7 +67,7 @@ public sealed class MeasuredWindowTests
     }
 
     [Fact]
-    public void Samples_WhenNoIntervalIsInside_ShouldKeepThoseTakenInside()
+    public void SelectInside_WhenNoIntervalIsInside_ShouldKeepThoseTakenInside()
     {
         // Each sample's interval starts before its phase: samples further apart than the phases are long.
         var report = Reports.WithSamples();
@@ -79,7 +79,7 @@ public sealed class MeasuredWindowTests
     }
 
     [Fact]
-    public void Samples_WhenNoneIsInsideTheWindow_ShouldKeepThemAll()
+    public void SelectInside_WhenNoneIsInsideTheWindow_ShouldKeepThemAll()
     {
         var report = Reports.WithSamples();
         double[] elapsed = [1, 2, 50];

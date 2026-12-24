@@ -6,7 +6,7 @@ namespace PerformanceTester.Reporting.Tests.Charts;
 public sealed class LegendsTests
 {
     [Fact]
-    public void Throughput_ShouldListTheSummaryWithAPoint()
+    public void DescribeThroughput_ShouldListTheSummaryWithAPoint()
     {
         var summary = new ThroughputSummary
         {
@@ -26,7 +26,7 @@ public sealed class LegendsTests
     }
 
     [Fact]
-    public void Resource_ShouldListTheSummaryWithTheUnit()
+    public void DescribeResource_ShouldListTheSummaryWithTheUnit()
     {
         var summary = new ResourceSummary { Avg = 25.3, Min = 18.2, Max = 42.1, Mode = 24, Unit = "%" };
         const string expected = "CPU %\nAvg: 25.3 %\nMin: 18.2 %\nMax: 42.1 %\nMode: 24 %\n";

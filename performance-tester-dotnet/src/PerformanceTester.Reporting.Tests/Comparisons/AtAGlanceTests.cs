@@ -5,7 +5,7 @@ namespace PerformanceTester.Reporting.Tests.Comparisons;
 public sealed class AtAGlanceTests
 {
     [Fact]
-    public void Lines_ShouldListTheRunsByNameWithTheirPlaceOnEachMeasure()
+    public void Render_ShouldListTheRunsByNameWithTheirPlaceOnEachMeasure()
     {
         var rustReport = Runs.Of("rust", runtime: 20, cpu: 10);
         var rustEvents = Runs.WithEventsAverage(rustReport, average: 400, margin: 0);
@@ -21,7 +21,7 @@ public sealed class AtAGlanceTests
     }
 
     [Fact]
-    public void Lines_WhenARunIsNotRanked_ShouldShowItsValueWithoutAPlace()
+    public void Render_WhenARunIsNotRanked_ShouldShowItsValueWithoutAPlace()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var goEvents = Runs.WithEventsAverage(goReport, average: 500, margin: 0);
@@ -36,7 +36,7 @@ public sealed class AtAGlanceTests
     }
 
     [Fact]
-    public void Lines_WhenARunsWarmupWasNotSteady_ShouldMarkItsTimeLostAndGiveItNoPlace()
+    public void Render_WhenARunsWarmupWasNotSteady_ShouldMarkItsTimeLostAndGiveItNoPlace()
     {
         var goReport = Runs.Of("go", runtime: 30, cpu: 10);
         var go = Runs.WithWarmup(goReport);
@@ -50,7 +50,7 @@ public sealed class AtAGlanceTests
     }
 
     [Fact]
-    public void Lines_WhenARunHasNoWarmupOrWriteTest_ShouldShowNotMeasured()
+    public void Render_WhenARunHasNoWarmupOrWriteTest_ShouldShowNotMeasured()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         IReadOnlyList<RunMetrics> runs = [Metrics.Measure(go)];

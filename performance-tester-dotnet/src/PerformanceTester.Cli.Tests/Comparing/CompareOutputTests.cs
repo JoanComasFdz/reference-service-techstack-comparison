@@ -17,7 +17,7 @@ public sealed class CompareOutputTests
     private static readonly ReportsToCompare Two = ReportsToCompare.Parse(TwoReports).OrThrow();
 
     [Fact]
-    public void Ending_WhenSaved_ShouldSayHowManyReportsAndWhere()
+    public void DescribeEnding_WhenSaved_ShouldSayHowManyReportsAndWhere()
     {
         var path = FilePath.Parse("./test-results/comparison.md").OrThrow();
         var saved = new CompareOutcome.Saved(Two, path);
@@ -30,7 +30,7 @@ public sealed class CompareOutputTests
     }
 
     [Fact]
-    public void Ending_WhenTheComparisonCantBeWritten_ShouldSayWhyAndExitWith1()
+    public void DescribeEnding_WhenTheComparisonCantBeWritten_ShouldSayWhyAndExitWith1()
     {
         var unwritable = new CompareOutcome.Unwritable(Two, "disk full");
         IReadOnlyList<string> expected = ["  Loaded 2 test report(s)", "{Red:[ERROR] Error writing the comparison: disk full}"];
@@ -42,7 +42,7 @@ public sealed class CompareOutputTests
     }
 
     [Fact]
-    public void Ending_WhenThereIsNothingToCompare_ShouldWarnWithAHint()
+    public void DescribeEnding_WhenThereIsNothingToCompare_ShouldWarnWithAHint()
     {
         var nothing = new CompareOutcome.NothingToCompare();
         IReadOnlyList<string> expected =
@@ -58,7 +58,7 @@ public sealed class CompareOutputTests
     }
 
     [Fact]
-    public void Ending_WhenAReportCantBeRead_ShouldSayWhy()
+    public void DescribeEnding_WhenAReportCantBeRead_ShouldSayWhy()
     {
         var unreadable = new CompareOutcome.Unreadable("test-report-1.json isn't valid JSON");
         IReadOnlyList<string> expected = ["{Red:[ERROR] Error reading the reports: test-report-1.json isn't valid JSON}"];
@@ -70,7 +70,7 @@ public sealed class CompareOutputTests
     }
 
     [Fact]
-    public void Ending_WhenCancelled_ShouldWarnAndExitWith130()
+    public void DescribeEnding_WhenCancelled_ShouldWarnAndExitWith130()
     {
         var cancelled = new CompareOutcome.Cancelled();
         IReadOnlyList<string> expected = ["{Yellow:[WARN] Operation cancelled by user}"];

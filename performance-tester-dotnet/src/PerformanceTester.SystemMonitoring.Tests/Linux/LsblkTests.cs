@@ -5,7 +5,7 @@ namespace PerformanceTester.SystemMonitoring.Tests.Linux;
 public sealed class LsblkTests
 {
     [Fact]
-    public void Disks_ShouldListTheLargeDisksWithTheirTypeFromTheName()
+    public void ParseDisks_ShouldListTheLargeDisksWithTheirTypeFromTheName()
     {
         MachineDisk[] expected =
         [
@@ -20,7 +20,7 @@ public sealed class LsblkTests
     }
 
     [Fact]
-    public void Disks_ShouldWriteSizesWithAPointWhateverTheCulture()
+    public void ParseDisks_ShouldWriteSizesWithAPointWhateverTheCulture()
     {
         string[] expected = ["1.0T", "1.0T"];
 
@@ -33,7 +33,7 @@ public sealed class LsblkTests
     [InlineData("")]
     [InlineData("sda\n")]
     [InlineData("sda unknown disk\n")]
-    public void Disks_WithoutAUsableLine_ShouldBeEmpty(string output)
+    public void ParseDisks_WithoutAUsableLine_ShouldBeEmpty(string output)
     {
         var disks = Lsblk.ParseDisks(output);
         Assert.Empty(disks);

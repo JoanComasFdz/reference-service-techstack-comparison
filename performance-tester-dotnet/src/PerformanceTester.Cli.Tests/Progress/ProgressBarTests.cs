@@ -90,7 +90,7 @@ public sealed class ProgressBarTests
     }
 
     [Fact]
-    public void EventLine_UnderAGermanCulture_ShouldStillUseCommasBetweenThousands()
+    public void FormatEventLine_UnderAGermanCulture_ShouldStillUseCommasBetweenThousands()
     {
         var expected = "  Event Processing: ██░░░░░░░░░░░░░░░░░░  1,234/12,345 events";
 
@@ -99,7 +99,7 @@ public sealed class ProgressBarTests
     }
 
     [Fact]
-    public void RequestLine_UnderAGermanCulture_ShouldStillUseAPointForDecimals()
+    public void FormatRequestLine_UnderAGermanCulture_ShouldStillUseAPointForDecimals()
     {
         var expected = "  API Testing: █████░░░░░░░░░░░░░░░  2.5/10.0s (12345 req)";
 
@@ -113,7 +113,7 @@ public sealed class ProgressBarTests
     [InlineData(100, 100, 20)]
     [InlineData(150, 100, 20)]
     [InlineData(5, 0, 0)]
-    public void Bar_ShouldFillTheShareOfTwentyCharacters(double current, double total, int filled)
+    public void DrawBar_ShouldFillTheShareOfTwentyCharacters(double current, double total, int filled)
     {
         var filledPart = new string('█', filled);
         var emptyPart = new string('░', 20 - filled);

@@ -5,7 +5,7 @@ namespace PerformanceTester.Reporting.Tests.Comparisons;
 public sealed class MedalsTests
 {
     [Fact]
-    public void HighestFirst_WithoutMargins_ShouldGiveEachDistinctValueItsOwnPlace()
+    public void PlaceHighestFirst_WithoutMargins_ShouldGiveEachDistinctValueItsOwnPlace()
     {
         IReadOnlyList<Estimate> estimates = [ToExactEstimate(10), ToExactEstimate(30), ToExactEstimate(30), ToExactEstimate(20), ToExactEstimate(40)];
         int[] expected = [0, 1, 1, 2, 3];
@@ -16,7 +16,7 @@ public sealed class MedalsTests
     }
 
     [Fact]
-    public void LowestFirst_WithTwoDistinctValues_ShouldHaveTwoPlaces()
+    public void PlaceLowestFirst_WithTwoDistinctValues_ShouldHaveTwoPlaces()
     {
         IReadOnlyList<Estimate> estimates = [ToExactEstimate(5), ToExactEstimate(1), ToExactEstimate(5)];
         double[] expectedValues = [1, 5, 5];
@@ -30,7 +30,7 @@ public sealed class MedalsTests
     }
 
     [Fact]
-    public void HighestFirst_WithAGapWithinTheNoise_ShouldShareThePlace()
+    public void PlaceHighestFirst_WithAGapWithinTheNoise_ShouldShareThePlace()
     {
         // 1608.45 vs 1596.10: a gap of 12.35, the noise √(37² + 41²) ≈ 55.
         var first = new Estimate(1608.45, 37);
@@ -44,7 +44,7 @@ public sealed class MedalsTests
     }
 
     [Fact]
-    public void HighestFirst_WithAGapBeyondTheNoise_ShouldOpenTheNextPlace()
+    public void PlaceHighestFirst_WithAGapBeyondTheNoise_ShouldOpenTheNextPlace()
     {
         // A gap of 60, the noise √(30² + 40²) = 50.
         var first = new Estimate(1000, 30);
@@ -58,7 +58,7 @@ public sealed class MedalsTests
     }
 
     [Fact]
-    public void HighestFirst_ShouldCompareEachValueWithItsPlacesFirstValue()
+    public void PlaceHighestFirst_ShouldCompareEachValueWithItsPlacesFirstValue()
     {
         // 96 is within the noise of 100 and shares gold; 92 is within the noise of 96, but not of 100, so it opens silver.
         var leader = new Estimate(100, 3);
@@ -73,7 +73,7 @@ public sealed class MedalsTests
     }
 
     [Fact]
-    public void LowestFirst_WithTinyValuesWithoutMargins_ShouldGiveEachItsOwnPlace()
+    public void PlaceLowestFirst_WithTinyValuesWithoutMargins_ShouldGiveEachItsOwnPlace()
     {
         // CPU ms per call: 0.0108 is 7 % above 0.0101, so it takes silver, not a second gold.
         IReadOnlyList<Estimate> estimates = [ToExactEstimate(0.0200), ToExactEstimate(0.0150), ToExactEstimate(0.0108), ToExactEstimate(0.0101)];
@@ -85,7 +85,7 @@ public sealed class MedalsTests
     }
 
     [Fact]
-    public void HighestFirst_WithValuesWithin0Point1PercentWithoutMargins_ShouldShareThePlace()
+    public void PlaceHighestFirst_WithValuesWithin0Point1PercentWithoutMargins_ShouldShareThePlace()
     {
         // 10000 and 9995 differ by 0.05 % of the larger; 9980 by 0.2 %.
         IReadOnlyList<Estimate> estimates = [ToExactEstimate(9980), ToExactEstimate(9995), ToExactEstimate(10000)];
@@ -97,7 +97,7 @@ public sealed class MedalsTests
     }
 
     [Fact]
-    public void HighestFirst_ShouldLeaveOutMissingValues()
+    public void PlaceHighestFirst_ShouldLeaveOutMissingValues()
     {
         IReadOnlyList<Estimate> estimates = [ToExactEstimate(double.NaN), ToExactEstimate(3)];
 
@@ -134,7 +134,7 @@ public sealed class MedalsTests
     }
 
     [Fact]
-    public void HighestFirst_WhenTheLeadersMarginIsUnknown_ShouldShareItsPlaceHoweverLargeTheGap()
+    public void PlaceHighestFirst_WhenTheLeadersMarginIsUnknown_ShouldShareItsPlaceHoweverLargeTheGap()
     {
         // 1000 events/s from a 2-window event test, its noise unknown: 600 can't be told apart from it.
         var leader = new Estimate(1000, double.NaN);
@@ -148,7 +148,7 @@ public sealed class MedalsTests
     }
 
     [Fact]
-    public void LowestFirst_WhenAFollowersMarginIsUnknown_ShouldShareThePlaceButNotWidenItForTheNext()
+    public void PlaceLowestFirst_WhenAFollowersMarginIsUnknown_ShouldShareThePlaceButNotWidenItForTheNext()
     {
         // 2 has an unknown margin, so it shares 1's place; 3 is compared with 1, the place's first value, and its gap
         // of 2 is beyond their noise, √(0.5² + 0.5²) ≈ 0.71, so it opens the next place.

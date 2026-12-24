@@ -5,7 +5,7 @@ namespace PerformanceTester.Reporting.Tests.Comparisons;
 public sealed class MonitorGapsTests
 {
     [Fact]
-    public void Incomplete_WhenTheReportPredatesTheCoverage_ShouldBeNone()
+    public void DescribeIncomplete_WhenTheReportPredatesTheCoverage_ShouldBeNone()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var report = go with { Monitoring = null };
@@ -15,7 +15,7 @@ public sealed class MonitorGapsTests
     }
 
     [Fact]
-    public void Incomplete_WhenEveryMonitorCoveredTheWindow_ShouldBeNone()
+    public void DescribeIncomplete_WhenEveryMonitorCoveredTheWindow_ShouldBeNone()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var report = Runs.WithServiceCoverage(go, samples: 60, largestGap: MonitorGaps.MaxGapSeconds, stopReason: null);
@@ -25,7 +25,7 @@ public sealed class MonitorGapsTests
     }
 
     [Fact]
-    public void Incomplete_WhenAMonitorLeftALongerGap_ShouldSaySo()
+    public void DescribeIncomplete_WhenAMonitorLeftALongerGap_ShouldSaySo()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var report = Runs.WithServiceCoverage(go, samples: 40, largestGap: 10.04, stopReason: null);
@@ -36,7 +36,7 @@ public sealed class MonitorGapsTests
     }
 
     [Fact]
-    public void Incomplete_WhenAMonitorStoppedOnItsOwn_ShouldSayWhyEvenWithoutALongGap()
+    public void DescribeIncomplete_WhenAMonitorStoppedOnItsOwn_ShouldSayWhyEvenWithoutALongGap()
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var report = Runs.WithServiceCoverage(go, samples: 59, largestGap: 0.5, stopReason: "the process exited");
@@ -47,7 +47,7 @@ public sealed class MonitorGapsTests
     }
 
     [Fact]
-    public void Incomplete_WhenOnlyAContainerMonitorStoppedOrLeftAGap_ShouldBeNone()
+    public void DescribeIncomplete_WhenOnlyAContainerMonitorStoppedOrLeftAGap_ShouldBeNone()
     {
         // None of the containers' figures is ranked, so their gaps leave the ranking right.
         var go = Runs.Of("go", runtime: 30, cpu: 10);

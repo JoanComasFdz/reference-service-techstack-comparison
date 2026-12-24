@@ -22,7 +22,7 @@ public sealed class ReconnectPolicyTests
     [InlineData(8, 16)]
     [InlineData(16, 30)]
     [InlineData(30, 30)]
-    public void NextBackoff_ShouldDoubleUpToTheMaximum(int currentSeconds, int expectedSeconds)
+    public void CalculateNextBackoff_ShouldDoubleUpToTheMaximum(int currentSeconds, int expectedSeconds)
     {
         var current = TimeSpan.FromSeconds(currentSeconds);
         var expected = TimeSpan.FromSeconds(expectedSeconds);

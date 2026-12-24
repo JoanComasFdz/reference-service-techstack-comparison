@@ -63,7 +63,7 @@ public sealed class ManagementApiTests
     }
 
     [Fact]
-    public void Authorization_ShouldBeBasicWithTheCredentials()
+    public void BuildAuthorization_ShouldBeBasicWithTheCredentials()
     {
         var connectionString = ParseAmqp("amqp://admin:secret@localhost:5672");
         var api = ManagementApi.Parse(connectionString, StandardPort).OrThrow();

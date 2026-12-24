@@ -22,7 +22,7 @@ public sealed class PostgresConnectionStringTests
     }
 
     [Fact]
-    public void ForDatabase_ShouldKeepTheServerAndSwitchTheDatabase()
+    public void TargetDatabase_ShouldKeepTheServerAndSwitchTheDatabase()
     {
         var connectionString = PostgresConnectionString.Parse(Server).OrThrow();
         var databaseName = DatabaseName.Parse("go_db").OrThrow();

@@ -5,7 +5,7 @@ namespace PerformanceTester.Cli.Tests.Screen;
 public sealed class ConsoleLinesTests
 {
     [Fact]
-    public void Heading_ShouldBeAnEmptyLineThenTheTitleInCyan()
+    public void FormatHeading_ShouldBeAnEmptyLineThenTheTitleInCyan()
     {
         IReadOnlyList<string> expected = ["", "{Cyan:=== Test Results ===}"];
 
@@ -31,7 +31,7 @@ public sealed class ConsoleLinesTests
     }
 
     [Fact]
-    public void Row_ShouldPadItsLabelToTwentyCharactersInDarkGrey()
+    public void FormatRow_ShouldPadItsLabelToTwentyCharactersInDarkGrey()
     {
         var expected = "{DarkGray:  Events              }10,000";
 
@@ -41,7 +41,7 @@ public sealed class ConsoleLinesTests
     }
 
     [Fact]
-    public void Row_WhenTheLabelIsEmpty_ShouldBeAnEmptyLine()
+    public void FormatRow_WhenTheLabelIsEmpty_ShouldBeAnEmptyLine()
     {
         var row = ConsoleLines.FormatRow("", "");
         var shown = Shown.ReadText(row);

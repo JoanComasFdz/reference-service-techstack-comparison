@@ -7,7 +7,7 @@ public sealed class TestEnvironmentTests
     private static readonly Version Runtime = new(11, 0, 1);
 
     [Fact]
-    public void Lines_ShouldDescribeTheMachineAndTheRuns()
+    public void Render_ShouldDescribeTheMachineAndTheRuns()
     {
         // The run ends when the last run ends: 3,665 s after the first one started, plus its 20 s.
         var first = Runs.Of("go", runtime: 30, cpu: 10);
@@ -41,7 +41,7 @@ public sealed class TestEnvironmentTests
     }
 
     [Fact]
-    public void Lines_UnderWsl_ShouldListTheWindowsHostsDrives()
+    public void Render_UnderWsl_ShouldListTheWindowsHostsDrives()
     {
         var report = Runs.Of("go", runtime: 30, cpu: 10);
         var ram = new RamInfo { TotalGb = 31.25, Type = "DDR5", Speed = "5200 MHz", Manufacturer = "G.Skill" };

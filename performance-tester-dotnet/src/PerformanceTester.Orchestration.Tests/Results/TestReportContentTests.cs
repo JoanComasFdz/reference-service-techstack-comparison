@@ -132,7 +132,7 @@ public sealed class TestReportContentTests
     [Theory]
     [InlineData(1, 4, 25.0)]
     [InlineData(0, 0, 0.0)]
-    public void Percentage_ShouldBeZeroWithoutATotal(int part, int total, double expected)
+    public void CalculatePercentage_ShouldBeZeroWithoutATotal(int part, int total, double expected)
     {
         var percentage = TestReportContent.CalculatePercentage(part, total);
         Assert.Equal(expected, percentage);

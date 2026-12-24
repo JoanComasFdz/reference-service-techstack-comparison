@@ -7,7 +7,7 @@ public sealed class StoredWorkTests
     [Theory]
     [InlineData(100)]
     [InlineData(null)]
-    public void Mismatches_WhenEveryEventIsStoredOrTheRowsWerentCounted_ShouldBeNone(int? stored)
+    public void FindMismatches_WhenEveryEventIsStoredOrTheRowsWerentCounted_ShouldBeNone(int? stored)
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var report = Runs.WithEventsStored(go, stored);
@@ -19,7 +19,7 @@ public sealed class StoredWorkTests
     [Theory]
     [InlineData(99)]
     [InlineData(200)]
-    public void Mismatches_WhenTheRowsArentOnePerEvent_ShouldSaySo(int stored)
+    public void FindMismatches_WhenTheRowsArentOnePerEvent_ShouldSaySo(int stored)
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var report = Runs.WithEventsStored(go, stored);
@@ -34,7 +34,7 @@ public sealed class StoredWorkTests
     [InlineData(605)]
     [InlineData(610)]
     [InlineData(611)]
-    public void Mismatches_WhenTheWriteRowsLieBetweenTheSuccessfulWritesAndTheRequestsPlusOnePerWorker_ShouldBeNone(int stored)
+    public void FindMismatches_WhenTheWriteRowsLieBetweenTheSuccessfulWritesAndTheRequestsPlusOnePerWorker_ShouldBeNone(int stored)
     {
         // 610 requests, 600 of them successful, 1 worker: a failed request may have stored its row, and so may the one
         // the worker had in flight when k6 stopped.
@@ -50,7 +50,7 @@ public sealed class StoredWorkTests
     [Theory]
     [InlineData(599)]
     [InlineData(612)]
-    public void Mismatches_WhenTheWriteRowsAreFewerThanTheSuccessfulWritesOrMoreThanTheRequestsPlusOnePerWorker_ShouldSaySo(int stored)
+    public void FindMismatches_WhenTheWriteRowsAreFewerThanTheSuccessfulWritesOrMoreThanTheRequestsPlusOnePerWorker_ShouldSaySo(int stored)
     {
         var go = Runs.Of("go", runtime: 30, cpu: 10);
         var written = Runs.WithWriteTest(go, requests: 610, rate: 300);

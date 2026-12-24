@@ -15,7 +15,7 @@ public sealed class WarmupCostTests
     }
 
     [Fact]
-    public void Measure_WhenAtFullSpeedFromTheFirstBatch_ShouldLoseNothing()
+    public void Calculate_WhenAtFullSpeedFromTheFirstBatch_ShouldLoseNothing()
     {
         var batches = BuildBatches(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
 
@@ -27,7 +27,7 @@ public sealed class WarmupCostTests
     }
 
     [Fact]
-    public void Measure_ShouldBeTheTimeTakenMinusTheTimeAtFullSpeed()
+    public void Calculate_ShouldBeTheTimeTakenMinusTheTimeAtFullSpeed()
     {
         // Full speed is 500 events/s (the last 6 batches take 1 s): 6,000 events take 12 s at full speed, they took 15 s.
         var batches = BuildBatches(3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
@@ -39,7 +39,7 @@ public sealed class WarmupCostTests
     }
 
     [Fact]
-    public void Measure_WhenTheSteadyBatchesVary_ShouldGiveAMarginThatGrowsWithTheBatchesRun()
+    public void Calculate_WhenTheSteadyBatchesVary_ShouldGiveAMarginThatGrowsWithTheBatchesRun()
     {
         // The last 6 batches vary by ±0.1 s around 1 s: what's lost is noise, within the margin.
         var twelve = BuildBatches(1, 1, 1, 1, 1, 1, 0.9, 1.1, 0.9, 1.1, 0.9, 1.1);
@@ -54,7 +54,7 @@ public sealed class WarmupCostTests
     }
 
     [Fact]
-    public void Measure_WithFewerThanTwoWindowsOfBatches_ShouldBeUnknown()
+    public void Calculate_WithFewerThanTwoWindowsOfBatches_ShouldBeUnknown()
     {
         var batches = BuildBatches(2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
 
@@ -63,7 +63,7 @@ public sealed class WarmupCostTests
     }
 
     [Fact]
-    public void Measure_WithNoBatch_ShouldBeUnknown()
+    public void Calculate_WithNoBatch_ShouldBeUnknown()
     {
         // A skipped warmup (--warmup-events 0 or --warmup-api-calls 0) measured nothing: it mustn't read as 0 s lost.
         var cost = WarmupCost.Calculate([]);

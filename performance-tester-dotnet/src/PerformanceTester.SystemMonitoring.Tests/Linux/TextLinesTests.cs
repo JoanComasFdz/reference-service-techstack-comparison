@@ -14,7 +14,7 @@ public sealed class TextLinesTests
     }
 
     [Fact]
-    public void Pairs_ShouldSplitAtTheFirstSeparatorAndTrimTheKey()
+    public void SplitPairs_ShouldSplitAtTheFirstSeparatorAndTrimTheKey()
     {
         KeyValuePair<string, string>[] expected = [KeyValuePair.Create("model name", "\tx: y")];
 
