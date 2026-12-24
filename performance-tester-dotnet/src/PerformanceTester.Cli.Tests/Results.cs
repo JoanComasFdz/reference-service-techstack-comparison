@@ -8,7 +8,7 @@ namespace PerformanceTester.Cli.Tests;
 internal static class Results
 {
     /// <summary>The error; throws, naming the value, when <paramref name="result"/> is a success.</summary>
-    public static E ErrorOf<T, E>(Result<T, E> result) =>
+    public static E ReadError<T, E>(Result<T, E> result) =>
         result.Match(
             success => throw new InvalidOperationException($"Expected a failure, but it succeeded: {success.Value}"),
             failure => failure.Error);

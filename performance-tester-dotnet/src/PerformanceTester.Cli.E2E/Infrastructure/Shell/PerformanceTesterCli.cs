@@ -26,11 +26,11 @@ public sealed class PerformanceTesterCli : IAsyncDisposable
         _currentFolder = currentFolder;
         _environment = environment;
         _output = output;
-        Help = new Help(FinishedRun);
-        ConfigurationTable = new ConfigurationTable(FinishedRun);
-        ResultsTable = new ResultsTable(FinishedRun);
-        Messages = new Messages(FinishedRun);
-        Exit = new Exit(FinishedRun);
+        Help = new Help(ReadFinishedRun);
+        ConfigurationTable = new ConfigurationTable(ReadFinishedRun);
+        ResultsTable = new ResultsTable(ReadFinishedRun);
+        Messages = new Messages(ReadFinishedRun);
+        Exit = new Exit(ReadFinishedRun);
     }
 
     /// <summary>The help a command (or the tool) prints for <c>--help</c>.</summary>
@@ -77,7 +77,7 @@ public sealed class PerformanceTesterCli : IAsyncDisposable
     }
 
     // Snapshots don't wait: a scenario waits until the CLI finished before it reads.
-    private CliRun FinishedRun()
+    private CliRun ReadFinishedRun()
     {
         return _run is { HasFinished: true } run
             ? run

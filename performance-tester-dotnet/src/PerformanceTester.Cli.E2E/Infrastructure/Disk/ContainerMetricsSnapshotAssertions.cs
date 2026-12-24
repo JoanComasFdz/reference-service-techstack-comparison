@@ -13,7 +13,7 @@ public static class ContainerMetricsSnapshotAssertions
             var report = monitored.FirstOrDefault(m => m.Container == container);
             Assert.True(
                 report is { Samples: > 0 } && IsDockerId(report.Id),
-                $"The reports name {Listed(monitored)}, but \"{container.ToShownText()}\" with its " +
+                $"The reports name {FormatList(monitored)}, but \"{container.ToShownText()}\" with its " +
                 "container id and its samples was expected.");
         }
 
@@ -26,7 +26,7 @@ public static class ContainerMetricsSnapshotAssertions
         return id.Length is 12 or 64 && id.All(Uri.IsHexDigit);
     }
 
-    private static string Listed(IReadOnlyList<MonitoredContainer> monitored)
+    private static string FormatList(IReadOnlyList<MonitoredContainer> monitored)
     {
         if (monitored.Count == 0)
         {

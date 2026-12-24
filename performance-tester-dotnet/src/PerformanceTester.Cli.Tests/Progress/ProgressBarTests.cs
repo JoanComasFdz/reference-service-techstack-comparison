@@ -94,7 +94,7 @@ public sealed class ProgressBarTests
     {
         var expected = "  Event Processing: ██░░░░░░░░░░░░░░░░░░  1,234/12,345 events";
 
-        var line = Cultures.Under(Cultures.German, () => ProgressBar.EventLine(1234, 12345));
+        var line = Cultures.Under(Cultures.German, () => ProgressBar.FormatEventLine(1234, 12345));
         Assert.Equal(expected, line);
     }
 
@@ -103,7 +103,7 @@ public sealed class ProgressBarTests
     {
         var expected = "  API Testing: █████░░░░░░░░░░░░░░░  2.5/10.0s (12345 req)";
 
-        var line = Cultures.Under(Cultures.German, () => ProgressBar.RequestLine(2.5, 10, 12345));
+        var line = Cultures.Under(Cultures.German, () => ProgressBar.FormatRequestLine(2.5, 10, 12345));
         Assert.Equal(expected, line);
     }
 
@@ -119,7 +119,7 @@ public sealed class ProgressBarTests
         var emptyPart = new string('░', 20 - filled);
         var expected = filledPart + emptyPart;
 
-        var bar = ProgressBar.Bar(current, total);
+        var bar = ProgressBar.DrawBar(current, total);
         Assert.Equal(expected, bar);
     }
 }

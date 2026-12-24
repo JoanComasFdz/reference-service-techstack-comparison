@@ -9,7 +9,7 @@ public static class HelpSnapshotAssertions
         var shown = assertingThat.InstanceToAssert.Commands;
         Assert.True(
             shown.SequenceEqual(expected),
-            $"The help lists the commands {Names(shown)}, but {Names(expected)} were expected.");
+            $"The help lists the commands {FormatNames(shown)}, but {FormatNames(expected)} were expected.");
         return assertingThat;
     }
 
@@ -22,7 +22,7 @@ public static class HelpSnapshotAssertions
         var missing = expected.Where(option => !shown.Contains(option)).ToList();
         Assert.True(
             missing.Count == 0,
-            $"The help lists the options {Shown(shown)}, but {Shown(missing)} were expected too.");
+            $"The help lists the options {FormatShown(shown)}, but {FormatShown(missing)} were expected too.");
         return assertingThat;
     }
 
@@ -35,13 +35,13 @@ public static class HelpSnapshotAssertions
         return assertingThat;
     }
 
-    private static string Names(IEnumerable<Command> commands)
+    private static string FormatNames(IEnumerable<Command> commands)
     {
         var names = commands.Select(command => $"\"{command.ToShownText()}\"");
         return string.Join(", ", names);
     }
 
-    private static string Shown(IEnumerable<Option> options)
+    private static string FormatShown(IEnumerable<Option> options)
     {
         var shown = options.Select(option => option.ToShownValue() is { } value
             ? $"\"{option.ToName()} [default: {value}]\""

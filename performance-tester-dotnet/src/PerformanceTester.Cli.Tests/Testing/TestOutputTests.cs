@@ -6,7 +6,7 @@ namespace PerformanceTester.Cli.Tests.Testing;
 
 public sealed class TestOutputTests
 {
-    private static readonly TestConfiguration Config = Settings.Test(Settings.Defaults);
+    private static readonly TestConfiguration Config = Settings.ParseTest(Settings.Defaults);
 
     [Fact]
     public void Configuration_ShouldShowTheSettingsInTheInvariantCulture()
@@ -31,14 +31,14 @@ public sealed class TestOutputTests
         ];
 
         var lines = Cultures.Under(Cultures.German, () => TestOutput.DescribeConfiguration(Config));
-        var shown = Shown.Texts(lines);
+        var shown = Shown.ReadTexts(lines);
         Assert.Equal(expected, shown);
     }
 
     [Fact]
     public void Ending_WhenTheRunIsMeasured_ShouldShowTheResultsAndWhereTheReportsAre()
     {
-        var report = Reports.Measured();
+        var report = Reports.BuildMeasured();
         var measured = new TestOutcome.Measured(report);
         IReadOnlyList<string> expected =
         [
@@ -68,7 +68,7 @@ public sealed class TestOutputTests
         ];
 
         var ending = Cultures.Under(Cultures.German, () => TestOutput.DescribeEnding(measured, Config));
-        var shown = Shown.Texts(ending.Lines);
+        var shown = Shown.ReadTexts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Success, ending.ExitCode);
     }
@@ -77,7 +77,7 @@ public sealed class TestOutputTests
     public void Ending_WhenTheWriteApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAreAndExitWith4()
     {
         var writeApi = Reports.WriteApi with { WasAborted = true };
-        var measuredReport = Reports.Measured();
+        var measuredReport = Reports.BuildMeasured();
         var results = measuredReport.Results with { Phase4WriteApi = writeApi };
         var report = measuredReport with { Results = results };
         var measured = new TestOutcome.Measured(report);
@@ -88,7 +88,7 @@ public sealed class TestOutputTests
         ];
 
         var ending = TestOutput.DescribeEnding(measured, Config);
-        var shown = Shown.Texts(ending.Lines).TakeLast(2);
+        var shown = Shown.ReadTexts(ending.Lines).TakeLast(2);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Partial, ending.ExitCode);
     }
@@ -97,7 +97,7 @@ public sealed class TestOutputTests
     public void Ending_WhenTheApiTestWasAborted_ShouldWarnBeforeWhereTheReportsAreAndExitWith4()
     {
         var api = Reports.Api with { WasAborted = true };
-        var measuredReport = Reports.Measured();
+        var measuredReport = Reports.BuildMeasured();
         var results = measuredReport.Results with { Phase3Api = api };
         var report = measuredReport with { Results = results };
         var measured = new TestOutcome.Measured(report);
@@ -108,7 +108,7 @@ public sealed class TestOutputTests
         ];
 
         var ending = TestOutput.DescribeEnding(measured, Config);
-        var shown = Shown.Texts(ending.Lines).TakeLast(2);
+        var shown = Shown.ReadTexts(ending.Lines).TakeLast(2);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Partial, ending.ExitCode);
     }
@@ -121,7 +121,7 @@ public sealed class TestOutputTests
         IReadOnlyList<string> expected = ["{Red:[ERROR] Setup failed: No service found on port 8080 within 00:00:30}"];
 
         var ending = TestOutput.DescribeEnding(failed, Config);
-        var shown = Shown.Texts(ending.Lines);
+        var shown = Shown.ReadTexts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.TestFailed, ending.ExitCode);
     }
@@ -133,7 +133,7 @@ public sealed class TestOutputTests
         IReadOnlyList<string> expected = ["{Yellow:[WARN] Test cancelled by user}"];
 
         var ending = TestOutput.DescribeEnding(cancelled, Config);
-        var shown = Shown.Texts(ending.Lines);
+        var shown = Shown.ReadTexts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Cancelled, ending.ExitCode);
     }
@@ -149,7 +149,7 @@ public sealed class TestOutputTests
         ];
 
         var ending = TestOutput.DescribeRejected(reasons);
-        var shown = Shown.Texts(ending.Lines);
+        var shown = Shown.ReadTexts(ending.Lines);
         Assert.Equal(expected, shown);
         Assert.Equal(ExitCode.Error, ending.ExitCode);
     }

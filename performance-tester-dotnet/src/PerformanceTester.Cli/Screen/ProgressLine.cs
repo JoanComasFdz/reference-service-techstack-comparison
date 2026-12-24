@@ -18,33 +18,33 @@ internal static class ProgressLine
     /// <summary>The next state, and what to do to the console, when <paramref name="command"/> comes in <paramref name="state"/>.</summary>
     public static ScreenStep Transition(ProgressLineState state, ScreenCommand command) =>
         state.Match(
-            notStarted => BeforeTheRun(notStarted, command),
-            active => WhileActive(active, command),
-            stopped => AfterTheRun(stopped, command));
+            notStarted => DecideBeforeTheRun(notStarted, command),
+            active => DecideWhileActive(active, command),
+            stopped => DecideAfterTheRun(stopped, command));
 
-    private static ScreenStep BeforeTheRun(ProgressLineState.NotStarted notStarted, ScreenCommand command) =>
+    private static ScreenStep DecideBeforeTheRun(ProgressLineState.NotStarted notStarted, ScreenCommand command) =>
         command.Match(
-            print => Written(notStarted, print.Lines),
+            print => Write(notStarted, print.Lines),
             log => LogWithoutProgress(notStarted, log.Message),
             startProgress => Start(),
-            showProgress => NoChange(notStarted),
-            hideProgress => NoChange(notStarted),
-            stopProgress => NoChange(notStarted));
+            showProgress => KeepState(notStarted),
+            hideProgress => KeepState(notStarted),
+            stopProgress => KeepState(notStarted));
 
-    private static ScreenStep AfterTheRun(ProgressLineState.Stopped stopped, ScreenCommand command) =>
+    private static ScreenStep DecideAfterTheRun(ProgressLineState.Stopped stopped, ScreenCommand command) =>
         command.Match(
-            print => Written(stopped, print.Lines),
+            print => Write(stopped, print.Lines),
             log => LogWithoutProgress(stopped, log.Message),
-            startProgress => NoChange(stopped),
-            showProgress => NoChange(stopped),
-            hideProgress => NoChange(stopped),
-            stopProgress => NoChange(stopped));
+            startProgress => KeepState(stopped),
+            showProgress => KeepState(stopped),
+            hideProgress => KeepState(stopped),
+            stopProgress => KeepState(stopped));
 
-    private static ScreenStep WhileActive(ProgressLineState.Active active, ScreenCommand command) =>
+    private static ScreenStep DecideWhileActive(ProgressLineState.Active active, ScreenCommand command) =>
         command.Match(
-            print => Above(active, print.Lines),
+            print => WriteAbove(active, print.Lines),
             log => LogAbove(active, log.Message),
-            startProgress => NoChange(active),
+            startProgress => KeepState(active),
             showProgress => Show(active, showProgress.Line),
             hideProgress => Hide(active),
             stopProgress => Stop(active));
@@ -53,34 +53,34 @@ internal static class ProgressLine
     {
         var none = new Option<string>.None();
         var active = new ProgressLineState.Active(none);
-        return NoActions(active);
+        return MoveTo(active);
     }
 
     private static ScreenStep LogWithoutProgress(ProgressLineState state, string message)
     {
-        var line = ConsoleLines.Plain(message);
+        var line = ConsoleLines.FormatPlain(message);
         IReadOnlyList<ConsoleLine> lines = [line];
-        return Written(state, lines);
+        return Write(state, lines);
     }
 
     private static ScreenStep LogAbove(ProgressLineState.Active active, string message)
     {
-        var line = ConsoleLines.Plain(message);
+        var line = ConsoleLines.FormatPlain(message);
         IReadOnlyList<ConsoleLine> lines = [line];
-        return Above(active, lines);
+        return WriteAbove(active, lines);
     }
 
     /// <summary><paramref name="lines"/> written above the progress line shown, if any.</summary>
-    private static ScreenStep Above(ProgressLineState.Active active, IReadOnlyList<ConsoleLine> lines) =>
+    private static ScreenStep WriteAbove(ProgressLineState.Active active, IReadOnlyList<ConsoleLine> lines) =>
         active.Shown.Match(
-            shown => AboveShown(active, lines, shown.Value),
-            none => Written(active, lines));
+            shown => WriteAboveShown(active, lines, shown.Value),
+            none => Write(active, lines));
 
-    private static ScreenStep AboveShown(ProgressLineState.Active active, IReadOnlyList<ConsoleLine> lines, string shown)
+    private static ScreenStep WriteAboveShown(ProgressLineState.Active active, IReadOnlyList<ConsoleLine> lines, string shown)
     {
-        var progress = ConsoleLines.Plain(shown);
+        var progress = ConsoleLines.FormatPlain(shown);
         var rewritten = new ScreenAction.Write(progress);
-        var writes = Writes(lines);
+        var writes = ToWrites(lines);
         IReadOnlyList<ScreenAction> actions = [Erase, .. writes, rewritten];
         return new ScreenStep(active, actions);
     }
@@ -89,7 +89,7 @@ internal static class ProgressLine
     {
         var shown = new Option<string>.Some(line);
         var next = new ProgressLineState.Active(shown);
-        var progress = ConsoleLines.Plain(line);
+        var progress = ConsoleLines.FormatPlain(line);
         var write = new ScreenAction.Write(progress);
         IReadOnlyList<ScreenAction> actions = active.Shown.Match<IReadOnlyList<ScreenAction>>(
             some => [Erase, write],
@@ -117,18 +117,18 @@ internal static class ProgressLine
             some => [Erase],
             none => []);
 
-    private static ScreenStep Written(ProgressLineState state, IReadOnlyList<ConsoleLine> lines)
+    private static ScreenStep Write(ProgressLineState state, IReadOnlyList<ConsoleLine> lines)
     {
-        var writes = Writes(lines);
+        var writes = ToWrites(lines);
         return new ScreenStep(state, writes);
     }
 
-    private static IReadOnlyList<ScreenAction> Writes(IReadOnlyList<ConsoleLine> lines) =>
+    private static IReadOnlyList<ScreenAction> ToWrites(IReadOnlyList<ConsoleLine> lines) =>
         lines.Select(line => (ScreenAction)new ScreenAction.Write(line)).ToList();
 
-    private static ScreenStep NoChange(ProgressLineState state) => NoActions(state);
+    private static ScreenStep KeepState(ProgressLineState state) => MoveTo(state);
 
-    private static ScreenStep NoActions(ProgressLineState state)
+    private static ScreenStep MoveTo(ProgressLineState state)
     {
         IReadOnlyList<ScreenAction> none = [];
         return new ScreenStep(state, none);

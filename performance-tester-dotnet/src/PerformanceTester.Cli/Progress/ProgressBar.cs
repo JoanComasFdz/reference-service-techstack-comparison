@@ -27,35 +27,35 @@ internal static class ProgressBar
     /// <summary>What <paramref name="progress"/> does to the progress line: show a line, hide it, or nothing.</summary>
     public static Option<ScreenCommand> Render(TestRunProgress progress) =>
         progress.Match(
-            started => ForPhase(started.Phase),
+            started => RenderPhase(started.Phase),
             consumed => RenderEvents(consumed.Received.Value, consumed.Expected.Value),
-            counted => Requests(counted.Elapsed.TotalSeconds, counted.Duration.TotalSeconds, counted.Requests),
-            completed => ForPhase(completed.Phase),
-            failed => ForPhase(failed.Phase));
+            counted => RenderRequests(counted.Elapsed.TotalSeconds, counted.Duration.TotalSeconds, counted.Requests),
+            completed => RenderPhase(completed.Phase),
+            failed => RenderPhase(failed.Phase));
 
     /// <summary>
     /// <c>  Event Processing: ██████░░░░░░░░░░░░░░  3,000/10,000 events</c>, in the invariant culture.
     /// </summary>
-    public static string EventLine(int received, int expected)
+    public static string FormatEventLine(int received, int expected)
     {
         var counts = string.Create(CultureInfo.InvariantCulture, $"{received:N0}/{expected:N0} events");
-        return Line("Event Processing", received, expected, counts);
+        return FormatLine("Event Processing", received, expected, counts);
     }
 
     /// <summary>
     /// <c>  API Testing: ██████████░░░░░░░░░░  15.0/30.0s (1523 req)</c>, in the invariant culture.
     /// </summary>
-    public static string RequestLine(double elapsedSeconds, double durationSeconds, int requests)
+    public static string FormatRequestLine(double elapsedSeconds, double durationSeconds, int requests)
     {
         var counts = string.Create(CultureInfo.InvariantCulture, $"{elapsedSeconds:F1}/{durationSeconds:F1}s ({requests} req)");
-        return Line("API Testing", elapsedSeconds, durationSeconds, counts);
+        return FormatLine("API Testing", elapsedSeconds, durationSeconds, counts);
     }
 
     /// <summary>
     /// The bar: <see cref="Width"/> characters, the share of <paramref name="current"/> in <paramref name="total"/>
     /// filled (at most all of them; none when the total isn't positive).
     /// </summary>
-    public static string Bar(double current, double total)
+    public static string DrawBar(double current, double total)
     {
         var percent = total > 0 ? Math.Min(100, current / total * 100) : 0;
         var filled = (int)Math.Round(percent / 100 * Width);
@@ -64,7 +64,7 @@ internal static class ProgressBar
         return filledPart + emptyPart;
     }
 
-    private static Option<ScreenCommand> ForPhase(TestPhase phase)
+    private static Option<ScreenCommand> RenderPhase(TestPhase phase)
     {
         return phase is TestPhase.EventTest or TestPhase.ApiTest or TestPhase.WriteApiTest ? Hide : NoChange;
     }
@@ -76,18 +76,18 @@ internal static class ProgressBar
             return Hide;
         }
 
-        var line = EventLine(received, expected);
+        var line = FormatEventLine(received, expected);
         return Show(line);
     }
 
-    private static Option<ScreenCommand> Requests(double elapsedSeconds, double durationSeconds, int requests)
+    private static Option<ScreenCommand> RenderRequests(double elapsedSeconds, double durationSeconds, int requests)
     {
         if (!IsWaiting(elapsedSeconds, durationSeconds))
         {
             return Hide;
         }
 
-        var line = RequestLine(elapsedSeconds, durationSeconds, requests);
+        var line = FormatRequestLine(elapsedSeconds, durationSeconds, requests);
         return Show(line);
     }
 
@@ -100,14 +100,14 @@ internal static class ProgressBar
     }
 
     // A total that isn't positive shows the phase's name only.
-    private static string Line(string phase, double current, double total, string counts)
+    private static string FormatLine(string phase, double current, double total, string counts)
     {
         if (total <= 0)
         {
             return $"  {phase}: ";
         }
 
-        var bar = Bar(current, total);
+        var bar = DrawBar(current, total);
         return $"  {phase}: {bar}  {counts}";
     }
 }

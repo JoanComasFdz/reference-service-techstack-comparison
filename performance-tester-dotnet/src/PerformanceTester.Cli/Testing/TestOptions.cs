@@ -25,20 +25,20 @@ internal static class TestOptions
         Result<AppConfiguration, IReadOnlyList<string>> configuration,
         TestOptionValues typed)
     {
-        var app = configuration.MapError(ConfigurationErrors);
-        var service = Service(typed);
+        var app = configuration.MapError(PrefixConfigurationErrors);
+        var service = ParseService(typed);
         var api = ApiSettings.Parse(typed.ApiDuration, typed.ApiWorkers, typed.MaxApiFailures);
         var warmup = ParseWarmup(typed);
         var containers = ContainerOverrides.Parse(typed.RabbitMqContainer, typed.PostgresContainer);
-        var request = Validation.Combine(app, service, api, warmup, containers, Request);
+        var request = Validation.Combine(app, service, api, warmup, containers, BuildRequest);
         return request.MapError(Validation.Flatten);
     }
 
-    private static IReadOnlyList<string> ConfigurationErrors(IReadOnlyList<string> reasons) =>
+    private static IReadOnlyList<string> PrefixConfigurationErrors(IReadOnlyList<string> reasons) =>
         reasons.Select(reason => $"Configuration error: {reason}").ToList();
 
     /// <summary>The event test and the service under test: what is published, where, and how long to wait.</summary>
-    private static Result<ServiceOptions, IReadOnlyList<string>> Service(TestOptionValues typed)
+    private static Result<ServiceOptions, IReadOnlyList<string>> ParseService(TestOptionValues typed)
     {
         var events = EventCount.Parse(typed.Events);
         var port = Port.Parse(typed.Port);
@@ -64,7 +64,7 @@ internal static class TestOptions
         return Validation.Combine(events, apiCalls, inactivityTimeout, (e, a, i) => new WarmupOptions(e, a, i, typed.WarmupFixed));
     }
 
-    private static TestRequest Request(
+    private static TestRequest BuildRequest(
         AppConfiguration app,
         ServiceOptions service,
         ApiSettings api,

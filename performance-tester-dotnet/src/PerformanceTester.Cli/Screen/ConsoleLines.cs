@@ -12,10 +12,10 @@ internal static class ConsoleLines
     private static readonly Option<ConsoleColor> NoColor = new Option<ConsoleColor>.None();
 
     /// <summary>An empty line.</summary>
-    public static ConsoleLine Blank { get; } = Plain(string.Empty);
+    public static ConsoleLine Blank { get; } = FormatPlain(string.Empty);
 
     /// <summary><paramref name="text"/> as it is, in the terminal's colour.</summary>
-    public static ConsoleLine Plain(string text)
+    public static ConsoleLine FormatPlain(string text)
     {
         var part = new ConsoleText(text, NoColor);
         IReadOnlyList<ConsoleText> parts = [part];
@@ -23,23 +23,23 @@ internal static class ConsoleLines
     }
 
     /// <summary>A section's title, <c>=== title ===</c> in cyan, after an empty line.</summary>
-    public static IReadOnlyList<ConsoleLine> Heading(string title)
+    public static IReadOnlyList<ConsoleLine> FormatHeading(string title)
     {
-        var heading = Colored($"=== {title} ===", ConsoleColor.Cyan);
+        var heading = Color($"=== {title} ===", ConsoleColor.Cyan);
         return [Blank, heading];
     }
 
     /// <summary>A detail, indented by two spaces.</summary>
-    public static ConsoleLine Info(string message) => Plain($"  {message}");
+    public static ConsoleLine FormatInfo(string message) => FormatPlain($"  {message}");
 
     /// <summary><c>[OK] message</c> in green.</summary>
-    public static ConsoleLine Success(string message) => Colored($"[OK] {message}", ConsoleColor.Green);
+    public static ConsoleLine FormatSuccess(string message) => Color($"[OK] {message}", ConsoleColor.Green);
 
     /// <summary><c>[WARN] message</c> in yellow.</summary>
-    public static ConsoleLine Warning(string message) => Colored($"[WARN] {message}", ConsoleColor.Yellow);
+    public static ConsoleLine FormatWarning(string message) => Color($"[WARN] {message}", ConsoleColor.Yellow);
 
     /// <summary><c>[ERROR] message</c> in red.</summary>
-    public static ConsoleLine Error(string message) => Colored($"[ERROR] {message}", ConsoleColor.Red);
+    public static ConsoleLine FormatError(string message) => Color($"[ERROR] {message}", ConsoleColor.Red);
 
     /// <summary>
     /// A table row: the label indented by two spaces and padded to 20 characters, in dark grey, then the value. An empty
@@ -59,7 +59,7 @@ internal static class ConsoleLines
         return new ConsoleLine(parts);
     }
 
-    private static ConsoleLine Colored(string text, ConsoleColor color)
+    private static ConsoleLine Color(string text, ConsoleColor color)
     {
         var some = new Option<ConsoleColor>.Some(color);
         var part = new ConsoleText(text, some);

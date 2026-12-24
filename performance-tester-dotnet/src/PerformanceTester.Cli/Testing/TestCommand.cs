@@ -152,15 +152,15 @@ internal sealed class TestCommand : Command
         var apiDuration = ReadText(parseResult, _apiDuration);
         var apiWorkers = parseResult.GetValue(_apiWorkers);
         var port = parseResult.GetValue(_port);
-        var database = OptionalTextOf(parseResult, _database);
+        var database = ReadOptionalText(parseResult, _database);
         var resultsFolder = ReadText(parseResult, _resultsFolder);
         var warmupEvents = parseResult.GetValue(_warmupEvents);
         var warmupApiCalls = parseResult.GetValue(_warmupApiCalls);
         var warmupFixed = parseResult.GetValue(_warmupFixed);
         var inactivityTimeout = ReadText(parseResult, _inactivityTimeout);
         var warmupInactivityTimeout = ReadText(parseResult, _warmupInactivityTimeout);
-        var rabbitMqContainer = OptionalTextOf(parseResult, _rabbitMqContainer);
-        var postgresContainer = OptionalTextOf(parseResult, _postgresContainer);
+        var rabbitMqContainer = ReadOptionalText(parseResult, _rabbitMqContainer);
+        var postgresContainer = ReadOptionalText(parseResult, _postgresContainer);
         var maxApiFailures = parseResult.GetValue(_maxApiFailures);
         return new TestOptionValues(
             events,
@@ -187,7 +187,7 @@ internal sealed class TestCommand : Command
     }
 
     // System.CommandLine gives null for an option without a default that wasn't typed.
-    private static OptionalText OptionalTextOf(ParseResult parseResult, TextOption option)
+    private static OptionalText ReadOptionalText(ParseResult parseResult, TextOption option)
     {
         var value = parseResult.GetValue(option);
         if (value is null)

@@ -9,8 +9,8 @@ public sealed class ConsoleLinesTests
     {
         IReadOnlyList<string> expected = ["", "{Cyan:=== Test Results ===}"];
 
-        var heading = ConsoleLines.Heading("Test Results");
-        var shown = Shown.Texts(heading);
+        var heading = ConsoleLines.FormatHeading("Test Results");
+        var shown = Shown.ReadTexts(heading);
         Assert.Equal(expected, shown);
     }
 
@@ -21,12 +21,12 @@ public sealed class ConsoleLinesTests
 
         IReadOnlyList<ConsoleLine> lines =
         [
-            ConsoleLines.Success("done"),
-            ConsoleLines.Warning("careful"),
-            ConsoleLines.Error("broken"),
-            ConsoleLines.Info("detail"),
+            ConsoleLines.FormatSuccess("done"),
+            ConsoleLines.FormatWarning("careful"),
+            ConsoleLines.FormatError("broken"),
+            ConsoleLines.FormatInfo("detail"),
         ];
-        var shown = Shown.Texts(lines);
+        var shown = Shown.ReadTexts(lines);
         Assert.Equal(expected, shown);
     }
 
@@ -36,7 +36,7 @@ public sealed class ConsoleLinesTests
         var expected = "{DarkGray:  Events              }10,000";
 
         var row = ConsoleLines.FormatRow("Events", "10,000");
-        var shown = Shown.Text(row);
+        var shown = Shown.ReadText(row);
         Assert.Equal(expected, shown);
     }
 
@@ -44,7 +44,7 @@ public sealed class ConsoleLinesTests
     public void Row_WhenTheLabelIsEmpty_ShouldBeAnEmptyLine()
     {
         var row = ConsoleLines.FormatRow("", "");
-        var shown = Shown.Text(row);
+        var shown = Shown.ReadText(row);
         Assert.Equal("", shown);
     }
 }

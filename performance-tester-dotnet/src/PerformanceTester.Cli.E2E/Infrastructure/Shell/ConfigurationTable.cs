@@ -10,7 +10,7 @@ public sealed class ConfigurationTable
     public Task<ConfigurationTableSnapshot> ReadAsync()
     {
         var lines = _run().Lines;
-        var settings = OutputLines.Table(lines, "Performance Test Configuration")
+        var settings = OutputLines.ReadTable(lines, "Performance Test Configuration")
             .Select(row => Option.ReadConfigurationRow(row.Label, row.Value))
             .ToList();
         var snapshot = new ConfigurationTableSnapshot(settings);
