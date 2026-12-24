@@ -224,7 +224,7 @@ internal static class GoldenReports
     /// <summary><paramref name="report"/> with the summary the test stores for it.</summary>
     private static TestReport Summarised(TestReport report)
     {
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         return report with { Summary = summary };
     }
 

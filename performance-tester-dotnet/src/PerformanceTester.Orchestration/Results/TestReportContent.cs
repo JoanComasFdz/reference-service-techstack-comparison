@@ -4,6 +4,7 @@ using PerformanceTester.DockerMonitoring;
 using PerformanceTester.DockerMonitoring.ValueObjects;
 using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Messaging;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.Run;
@@ -45,11 +46,11 @@ internal static class TestReportContent
     {
         var start = run.TestStartTime;
         var totalDuration = run.TestEndTime - start;
-        var phaseTimestamps = PhaseTimestampsOf(run);
-        var monitoredProcess = MonitoredProcessOf(run, config, processMetrics);
-        var configuration = ConfigurationOf(config);
-        var results = ResultsOf(run, config);
-        var systemInfo = SystemInfoOf(machine);
+        var phaseTimestamps = ToPhaseTimestamps(run);
+        var monitoredProcess = ToMonitoredProcess(run, config, processMetrics);
+        var configuration = ToReportConfiguration(config);
+        var results = ToTestResults(run, config);
+        var systemInfo = ToSystemInfo(machine);
         var rabbitMqName = config.Containers.RabbitMqName.ToContainerName();
         var postgresName = config.Containers.PostgresName.ToContainerName();
         var measured = new TestReport
@@ -69,8 +70,8 @@ internal static class TestReportContent
             SystemResourceSamples = systemMetrics.Select(metrics => SystemSample(metrics, start)).ToList(),
             RabbitMqResourceSamples = rabbitMqMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
             PostgresResourceSamples = postgresMetrics.Select(metrics => ContainerSample(metrics, start)).ToList(),
-            RabbitMqContainerInfo = ContainerInfoOf(rabbitMqName, rabbitMqMetrics),
-            PostgresContainerInfo = ContainerInfoOf(postgresName, postgresMetrics),
+            RabbitMqContainerInfo = ToContainerInfo(rabbitMqName, rabbitMqMetrics),
+            PostgresContainerInfo = ToContainerInfo(postgresName, postgresMetrics),
         };
         var stops = run.Samples.Stops;
         var rabbitMqStop = stops.Container(config.Containers.RabbitMq);
@@ -88,7 +89,7 @@ internal static class TestReportContent
     /// When the publisher (phase 1), the consumer (phase 2), the API test (phase 3) and the write API test (phase 4) ran,
     /// in seconds since the run started. Publishing and consuming start together; publishing ends after its own duration.
     /// </summary>
-    private static PhaseTimestamps PhaseTimestampsOf(RunResult run)
+    private static PhaseTimestamps ToPhaseTimestamps(RunResult run)
     {
         var start = run.TestStartTime;
         var eventTestStart = (run.EventTest.Start - start).TotalSeconds;
@@ -109,7 +110,7 @@ internal static class TestReportContent
     /// The service: its name from the first process sample ("unknown" without one), its PID and port, and the step its
     /// CPU time was counted in.
     /// </summary>
-    private static MonitoredProcess MonitoredProcessOf(RunResult run, TestConfiguration config, IReadOnlyCollection<ProcessMetrics> processMetrics)
+    private static MonitoredProcess ToMonitoredProcess(RunResult run, TestConfiguration config, IReadOnlyCollection<ProcessMetrics> processMetrics)
     {
         var name = processMetrics.FirstOrDefault()?.ProcessName.Value ?? "unknown";
         return new MonitoredProcess
@@ -121,7 +122,7 @@ internal static class TestReportContent
         };
     }
 
-    private static ReportConfiguration ConfigurationOf(TestConfiguration config)
+    private static ReportConfiguration ToReportConfiguration(TestConfiguration config)
     {
         var apiDuration = DurationText.Format(config.Api.Duration);
         return new ReportConfiguration
@@ -140,7 +141,7 @@ internal static class TestReportContent
         };
     }
 
-    private static TestResults ResultsOf(RunResult run, TestConfiguration config)
+    private static TestResults ToTestResults(RunResult run, TestConfiguration config)
     {
         var publish = new PublishResults
         {
@@ -155,11 +156,11 @@ internal static class TestReportContent
             EventsStored = run.EventTest.StoredRows.Value,
             CpuSeconds = run.EventTest.CpuTime.TotalSeconds,
         };
-        var api = ApiResultsOf(run.ApiTest);
-        var writeApi = ApiResultsOf(run.WriteApiTest.Api) with { RowsStored = run.WriteApiTest.StoredRows.Value };
+        var api = ToApiResults(run.ApiTest);
+        var writeApi = ToApiResults(run.WriteApiTest.Api) with { RowsStored = run.WriteApiTest.StoredRows.Value };
         return new TestResults
         {
-            Phase0Warmup = WarmupResultsOf(run.Warmup, config.WarmupMode),
+            Phase0Warmup = ToWarmupResults(run.Warmup, config.WarmupMode),
             Phase1Publish = publish,
             Phase2Consume = consume,
             Phase3Api = api,
@@ -167,11 +168,11 @@ internal static class TestReportContent
         };
     }
 
-    private static WarmupResults WarmupResultsOf(WarmupOutput warmup, WarmupMode mode)
+    private static WarmupResults ToWarmupResults(WarmupOutput warmup, WarmupMode mode)
     {
-        var eventsLost = WarmupCost.Of(warmup.Events.Batches);
-        var apiLost = WarmupCost.Of(warmup.ApiCalls.Batches);
-        var writeApiLost = WarmupCost.Of(warmup.WriteApiCalls.Batches);
+        var eventsLost = WarmupCost.Measure(warmup.Events.Batches);
+        var apiLost = WarmupCost.Measure(warmup.ApiCalls.Batches);
+        var writeApiLost = WarmupCost.Measure(warmup.WriteApiCalls.Batches);
         return new WarmupResults
         {
             Mode = mode is WarmupMode.Fixed ? "fixed" : "until-steady",
@@ -184,22 +185,28 @@ internal static class TestReportContent
             WriteApiCalls = warmup.WriteApiCalls.Count,
             WriteApiSteady = warmup.WriteApiCalls.Steady,
             WriteApiSeconds = warmup.WriteApiCalls.Duration.TotalSeconds,
-            EventsLostSeconds = eventsLost?.LostSeconds,
-            EventsLostMarginSeconds = eventsLost?.MarginSeconds,
-            EventsBatches = BatchesOf(warmup.Events),
-            ApiLostSeconds = apiLost?.LostSeconds,
-            ApiLostMarginSeconds = apiLost?.MarginSeconds,
-            ApiBatches = BatchesOf(warmup.ApiCalls),
-            WriteApiLostSeconds = writeApiLost?.LostSeconds,
-            WriteApiLostMarginSeconds = writeApiLost?.MarginSeconds,
-            WriteApiBatches = BatchesOf(warmup.WriteApiCalls),
+            EventsLostSeconds = ToLostSeconds(eventsLost),
+            EventsLostMarginSeconds = ToMarginSeconds(eventsLost),
+            EventsBatches = ToBatchResults(warmup.Events),
+            ApiLostSeconds = ToLostSeconds(apiLost),
+            ApiLostMarginSeconds = ToMarginSeconds(apiLost),
+            ApiBatches = ToBatchResults(warmup.ApiCalls),
+            WriteApiLostSeconds = ToLostSeconds(writeApiLost),
+            WriteApiLostMarginSeconds = ToMarginSeconds(writeApiLost),
+            WriteApiBatches = ToBatchResults(warmup.WriteApiCalls),
         };
     }
 
-    private static IReadOnlyList<WarmupBatchResult> BatchesOf(WarmupAmount amount) =>
+    private static double? ToLostSeconds(Option<WarmupCost> cost) =>
+        cost.Match<double?>(some => some.Value.LostSeconds, _ => null);
+
+    private static double? ToMarginSeconds(Option<WarmupCost> cost) =>
+        cost.Match<double?>(some => some.Value.MarginSeconds, _ => null);
+
+    private static IReadOnlyList<WarmupBatchResult> ToBatchResults(WarmupAmount amount) =>
         [.. amount.Batches.Select(batch => new WarmupBatchResult { Units = batch.Size, Seconds = batch.Took.TotalSeconds })];
 
-    private static ApiResults ApiResultsOf(ApiTestOutput output)
+    private static ApiResults ToApiResults(ApiTestOutput output)
     {
         var result = output.Result;
         var total = result.TotalRequests.Value;
@@ -275,7 +282,7 @@ internal static class TestReportContent
     /// The monitored container: the name it was monitored by, and the short Docker id (as <c>docker ps</c> shows it)
     /// its samples carry; "unknown" when it gave no sample.
     /// </summary>
-    private static ContainerInfo ContainerInfoOf(ContainerName containerName, IReadOnlyCollection<DockerMetrics> metrics)
+    private static ContainerInfo ToContainerInfo(ContainerName containerName, IReadOnlyCollection<DockerMetrics> metrics)
     {
         var id = metrics.FirstOrDefault()?.ContainerId.Value;
         var shortId = id is null ? "unknown" : id[..Math.Min(ShortContainerIdLength, id.Length)];
@@ -287,18 +294,18 @@ internal static class TestReportContent
     }
 
     /// <summary>The machine, as the report's main file writes it.</summary>
-    private static SystemInfo SystemInfoOf(Machine machine) => new()
+    private static SystemInfo ToSystemInfo(Machine machine) => new()
     {
         Os = machine.Os,
         OsRelease = machine.OsRelease,
         OsVersion = machine.OsVersion,
         WslVersion = machine.WslVersion,
-        Cpu = CpuInfoOf(machine.Cpu),
-        Ram = RamInfoOf(machine.Ram),
-        Disks = machine.Disks.Select(DiskInfoOf).ToList(),
+        Cpu = ToCpuInfo(machine.Cpu),
+        Ram = ToRamInfo(machine.Ram),
+        Disks = machine.Disks.Select(ToDiskInfo).ToList(),
     };
 
-    private static CpuInfo CpuInfoOf(MachineCpu cpu) => new()
+    private static CpuInfo ToCpuInfo(MachineCpu cpu) => new()
     {
         Model = cpu.Model,
         LogicalProcessors = cpu.LogicalProcessors,
@@ -306,7 +313,7 @@ internal static class TestReportContent
         SpeedMhz = cpu.SpeedMhz,
     };
 
-    private static RamInfo RamInfoOf(MachineRam ram) => new()
+    private static RamInfo ToRamInfo(MachineRam ram) => new()
     {
         TotalGb = ram.TotalGb,
         Speed = ram.Speed,
@@ -314,7 +321,7 @@ internal static class TestReportContent
         Manufacturer = ram.Manufacturer,
     };
 
-    private static DiskInfo DiskInfoOf(MachineDisk disk) => new()
+    private static DiskInfo ToDiskInfo(MachineDisk disk) => new()
     {
         Name = disk.Name,
         Size = disk.Size,

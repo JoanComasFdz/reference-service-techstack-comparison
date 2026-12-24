@@ -15,7 +15,7 @@ internal static class RunSummaries
     /// phase and per unit of work, from the CPU times its results hold, and the CPU and memory of the service, the machine
     /// and both containers over the measured window (<see cref="MeasuredWindow"/>).
     /// </summary>
-    public static RunSummary Of(TestReport report)
+    public static RunSummary Summarize(TestReport report)
     {
         var eventsAverage = Throughputs.Events(report);
         var events = Throughput(report.EventsThroughputSamples, eventsAverage);
@@ -57,7 +57,7 @@ internal static class RunSummaries
     private static ThroughputSummary Throughput(IReadOnlyList<ThroughputMetricSample> samples, ThroughputSummary summary)
     {
         var rates = samples.Select(sample => sample.Rate).ToList();
-        var margin = MeanMargin.Of(rates);
+        var margin = MeanMargin.Calculate(rates);
         var ramp = Ramp.Percent(rates);
         var roundedMargin = Rounded(margin, 2);
         var roundedRamp = Math.Round(ramp, 1);
@@ -88,8 +88,8 @@ internal static class RunSummaries
         var write = WriteCpu(report);
         return new CpuPerWork
         {
-            EventsPercent = PercentOf(eventsCpuSeconds, eventsSeconds),
-            ApiPercent = PercentOf(apiCpuSeconds, apiSeconds),
+            EventsPercent = CalculatePercent(eventsCpuSeconds, eventsSeconds),
+            ApiPercent = CalculatePercent(apiCpuSeconds, apiSeconds),
             MsPerEvent = Rounded(msPerEvent, 4),
             MsPerEventMargin = Rounded(msPerEventMargin, 4),
             MsPerCall = Rounded(msPerCall, 4),
@@ -116,7 +116,7 @@ internal static class RunSummaries
         var margin = RelativeMargin(report, start, end);
         var ticks = TickMarginMs(report, writeApi.SuccessCount);
         var msPerWriteMargin = margin * msPerWrite + ticks;
-        var percent = PercentOf(writeApi.CpuSeconds, end - start);
+        var percent = CalculatePercent(writeApi.CpuSeconds, end - start);
         var roundedMsPerWrite = Rounded(msPerWrite, 4);
         var roundedMargin = Rounded(msPerWriteMargin, 4);
         return (percent, roundedMsPerWrite, roundedMargin);
@@ -144,7 +144,7 @@ internal static class RunSummaries
         var samples = MeasuredWindow.Inside(report.ProcessResourceSamples, sample => sample.ElapsedSeconds, phase)
             .Select(sample => sample.CpuPercent)
             .ToList();
-        var margin = MeanMargin.Of(samples);
+        var margin = MeanMargin.Calculate(samples);
         var mean = SampleStatistics.CalculateAverage(samples);
         return Scaled(margin, mean, 1);
     }
@@ -174,7 +174,7 @@ internal static class RunSummaries
     /// The CPU time over the phase's duration, in percent (100 % is one core), rounded to 2 decimals; null without
     /// either.
     /// </summary>
-    private static double? PercentOf(double? cpuSeconds, double phaseSeconds)
+    private static double? CalculatePercent(double? cpuSeconds, double phaseSeconds)
     {
         return cpuSeconds is { } seconds && phaseSeconds > 0 ? Math.Round(seconds / phaseSeconds * 100, 2) : null;
     }

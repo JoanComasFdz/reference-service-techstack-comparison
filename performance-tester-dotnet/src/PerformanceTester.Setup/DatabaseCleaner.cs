@@ -89,7 +89,7 @@ public sealed class DatabaseCleaner
             await using var connection = new NpgsqlConnection(databaseConnectionString);
             await connection.OpenAsync(cancellationToken);
             var tables = await ListTablesAsync(connection, cancellationToken);
-            var statement = TruncateStatement.For(tables);
+            var statement = TruncateStatement.Write(tables);
             await statement.Match(
                 some => ExecuteAsync(connection, some.Value, tables.Count, cancellationToken),
                 none => LogNoTables());

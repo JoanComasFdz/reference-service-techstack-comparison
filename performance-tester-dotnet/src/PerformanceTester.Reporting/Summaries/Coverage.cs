@@ -10,16 +10,16 @@ namespace PerformanceTester.Reporting.Summaries;
 internal static class Coverage
 {
     /// <summary>The coverage of the process, system and both container monitors in <paramref name="report"/>.</summary>
-    public static MonitoringCoverage Of(TestReport report, MonitorStopReasons stops)
+    public static MonitoringCoverage Calculate(TestReport report, MonitorStopReasons stops)
     {
         var serviceTimes = report.ProcessResourceSamples.Select(sample => sample.ElapsedSeconds);
-        var service = Of(report, serviceTimes, stops.Service);
+        var service = Calculate(report, serviceTimes, stops.Service);
         var systemTimes = report.SystemResourceSamples.Select(sample => sample.ElapsedSeconds);
-        var system = Of(report, systemTimes, stops.System);
+        var system = Calculate(report, systemTimes, stops.System);
         var rabbitMqTimes = report.RabbitMqResourceSamples.Select(sample => sample.ElapsedSeconds);
-        var rabbitMq = Of(report, rabbitMqTimes, stops.RabbitMq);
+        var rabbitMq = Calculate(report, rabbitMqTimes, stops.RabbitMq);
         var postgresTimes = report.PostgresResourceSamples.Select(sample => sample.ElapsedSeconds);
-        var postgres = Of(report, postgresTimes, stops.Postgres);
+        var postgres = Calculate(report, postgresTimes, stops.Postgres);
         return new MonitoringCoverage { Service = service, System = system, RabbitMq = rabbitMq, Postgres = postgres };
     }
 
@@ -27,7 +27,7 @@ internal static class Coverage
     /// The coverage of one monitor's samples, taken at <paramref name="elapsedSeconds"/>: how many lie inside the
     /// measured window, and the longest stretch of it without one, the window's ends included.
     /// </summary>
-    public static MonitorCoverage Of(TestReport report, IEnumerable<double> elapsedSeconds, Option<string> stopReason)
+    public static MonitorCoverage Calculate(TestReport report, IEnumerable<double> elapsedSeconds, Option<string> stopReason)
     {
         var start = MeasuredWindow.Start(report);
         var end = MeasuredWindow.End(report);

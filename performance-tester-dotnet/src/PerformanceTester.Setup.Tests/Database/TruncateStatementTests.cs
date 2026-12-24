@@ -9,7 +9,7 @@ public sealed class TruncateStatementTests
     public void For_ShouldTruncateEveryTableQuotedWithCascade()
     {
         string[] tables = ["instrument_status", "kpi"];
-        var statement = TruncateStatement.For(tables);
+        var statement = TruncateStatement.Write(tables);
         var expected = new Option<string>.Some("TRUNCATE TABLE \"instrument_status\", \"kpi\" CASCADE");
         Assert.Equal(expected, statement);
     }
@@ -17,7 +17,7 @@ public sealed class TruncateStatementTests
     [Fact]
     public void For_WhenThereAreNoTables_ShouldBeNone()
     {
-        var statement = TruncateStatement.For([]);
+        var statement = TruncateStatement.Write([]);
         Assert.IsType<Option<string>.None>(statement);
     }
 

@@ -29,7 +29,7 @@ internal partial record ListeningProcessQuery
     /// The commands to try on <paramref name="platform"/>, in order: on Linux <c>lsof</c>, then <c>ss</c> (lsof is
     /// missing from some minimal images); on Windows <c>Get-NetTCPConnection</c>.
     /// </summary>
-    public static IReadOnlyList<ListeningProcessQuery> For(SupportedPlatform platform, Port port) =>
+    public static IReadOnlyList<ListeningProcessQuery> Choose(SupportedPlatform platform, Port port) =>
         platform.Match<IReadOnlyList<ListeningProcessQuery>>(
             windows: _ => [new GetNetTcpConnection(port)],
             linux: _ => [new Lsof(port), new Ss(port)]);

@@ -1,4 +1,5 @@
 using MathNet.Numerics.Distributions;
+using PerformanceTester.Functional;
 using PerformanceTester.Orchestration.Run;
 
 namespace PerformanceTester.Orchestration.Warmup;
@@ -17,15 +18,15 @@ namespace PerformanceTester.Orchestration.Warmup;
 internal sealed record WarmupCost(double LostSeconds, double MarginSeconds)
 {
     /// <summary>
-    /// The time lost over <paramref name="batches"/>, oldest first; null (not measured) with fewer than two windows of
+    /// The time lost over <paramref name="batches"/>, oldest first; none (not measured) with fewer than two windows of
     /// batches (as <see cref="SteadyRate.IsSteady"/>, too few to tell what full speed is), and so with none: a part
     /// that was skipped didn't lose 0 s, it never measured what the service pays before full speed.
     /// </summary>
-    public static WarmupCost? Of(IReadOnlyList<WarmupBatch> batches)
+    public static Option<WarmupCost> Measure(IReadOnlyList<WarmupBatch> batches)
     {
         if (batches.Count < 2 * SteadyRate.Window)
         {
-            return null;
+            return new Option<WarmupCost>.None();
         }
 
         var lastWindow = batches.Skip(batches.Count - SteadyRate.Window).ToList();
@@ -36,7 +37,8 @@ internal sealed record WarmupCost(double LostSeconds, double MarginSeconds)
         var lost = took - (units / fullSpeed);
         var residuals = lastWindow.Select(batch => batch.Took.TotalSeconds - (batch.Size / fullSpeed)).ToList();
         var margin = Margin(residuals, batches.Count);
-        return new WarmupCost(lost, margin);
+        var cost = new WarmupCost(lost, margin);
+        return new Option<WarmupCost>.Some(cost);
     }
 
     private static double Margin(IReadOnlyList<double> residuals, int batchCount)

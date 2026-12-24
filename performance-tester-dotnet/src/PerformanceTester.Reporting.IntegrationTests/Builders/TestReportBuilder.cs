@@ -233,7 +233,7 @@ public class TestReportBuilder
             PostgresResourceSamples = postgresSamples
         };
         // The summary the test stores, from the report as built.
-        var summary = RunSummaries.Of(report);
+        var summary = RunSummaries.Summarize(report);
         return report with { Summary = summary };
     }
 }

@@ -9,7 +9,7 @@ public sealed class TextLinesTests
     {
         string[] expected = ["a", "b", "c", "d"];
 
-        var lines = TextLines.Of("a\nb\r\nc\rd");
+        var lines = TextLines.Split("a\nb\r\nc\rd");
         Assert.Equal(expected, lines);
     }
 

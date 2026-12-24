@@ -62,14 +62,14 @@ public sealed class RabbitMqConnectionStringTests
     [Fact]
     public void From_ShouldEscapeTheCredentialsAndTheVhost()
     {
-        var connectionString = From("user@site", "p:ss/word@x", "broker", "test vhost").OrThrow();
+        var connectionString = ParseParts("user@site", "p:ss/word@x", "broker", "test vhost").OrThrow();
         Assert.Equal("amqp://user%40site:p%3Ass%2Fword%40x@broker:5672/test%20vhost", connectionString.Value);
     }
 
     [Fact]
     public void From_WithTheDefaultVhost_ShouldLeaveThePathOut()
     {
-        var connectionString = From("admin", "admin", "localhost", "/").OrThrow();
+        var connectionString = ParseParts("admin", "admin", "localhost", "/").OrThrow();
         Assert.Equal("amqp://admin:admin@localhost:5672", connectionString.Value);
     }
 
@@ -80,17 +80,17 @@ public sealed class RabbitMqConnectionStringTests
     [InlineData("bro ker")]
     public void From_WhenTheHostIsNotJustAHost_ShouldFail(string host)
     {
-        var connectionString = From("admin", "admin", host, "/");
+        var connectionString = ParseParts("admin", "admin", host, "/");
         var failure = Assert.IsType<Result<RabbitMqConnectionString, string>.Failure>(connectionString);
         Assert.Equal($"RabbitMQ host '{host}' is not a valid host name or address", failure.Error);
     }
 
-    private static Result<RabbitMqConnectionString, string> From(string user, string password, string host, string vhost)
+    private static Result<RabbitMqConnectionString, string> ParseParts(string user, string password, string host, string vhost)
     {
         var username = Username.Parse(user).OrThrow();
         var secret = Password.Parse(password).OrThrow();
         var hostName = HostName.Parse(host).OrThrow();
         var port = Port.Parse(5672).OrThrow();
-        return RabbitMqConnectionString.From(username, secret, hostName, port, vhost);
+        return RabbitMqConnectionString.Parse(username, secret, hostName, port, vhost);
     }
 }
