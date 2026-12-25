@@ -28,7 +28,7 @@ internal static class PublishWhileTracking
         var tracking = track(stopTracking.Token);
         var publishing = StartAsync(publish);
         await ((Task)publishing).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        var publishFailed = !publishing.IsCompletedSuccessfully || publishing.Result is Result<TPublished, string>.Failure;
+        var publishFailed = !publishing.IsCompletedSuccessfully || publishing.Result.Match(succeeded => false, failed => true);
         if (publishFailed)
         {
             await stopTracking.CancelAsync();

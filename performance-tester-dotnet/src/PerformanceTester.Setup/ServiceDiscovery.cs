@@ -61,17 +61,32 @@ public sealed class ServiceDiscovery
         }
 
         var queries = ListeningProcessQuery.Choose(_platform, port);
-        foreach (var query in queries)
+        var found = await FindFirstAsync(queries, cancellationToken);
+        return found.Match(
+            some => new Result<ProcessId, string>.Success(some.Value),
+            none => FailNoProcessFound(port));
+    }
+
+    private static Result<ProcessId, string> FailNoProcessFound(Port port) =>
+        new Result<ProcessId, string>.Failure($"No process found listening on port {port}");
+
+    /// <summary>
+    /// The process ID the first of <paramref name="queries"/> found: each next query is a fallback, run only when the
+    /// ones before it found nothing.
+    /// </summary>
+    private async Task<Option<ProcessId>> FindFirstAsync(IEnumerable<ListeningProcessQuery> queries, CancellationToken cancellationToken)
+    {
+        var remaining = queries.ToList();
+        if (remaining.Count == 0)
         {
-            var processId = await RunAsync(query, cancellationToken);
-            // The next query is a fallback: run it only when this one found nothing.
-            if (processId is Option<ProcessId>.Some some)
-            {
-                return new Result<ProcessId, string>.Success(some.Value);
-            }
+            return new Option<ProcessId>.None();
         }
 
-        return new Result<ProcessId, string>.Failure($"No process found listening on port {port}");
+        var processId = await RunAsync(remaining[0], cancellationToken);
+        var rest = remaining.Skip(1);
+        return await processId.Match(
+            some => Task.FromResult(processId),
+            none => FindFirstAsync(rest, cancellationToken));
     }
 
     private static bool IsListening(Port port)

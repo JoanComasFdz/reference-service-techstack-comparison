@@ -104,10 +104,11 @@ internal sealed class DockerStatsClient : IDisposable
         {
             var receivedAt = RunClock.UtcNow.UtcDateTime;
             var metrics = DockerStats.ToMetrics(stats, containerId, containerName, receivedAt);
-            // A type test instead of Match: C# doesn't allow yield return inside a lambda.
-            if (metrics is Option<DockerMetrics>.Some some)
+            // Zero or one, to yield outside a lambda: C# doesn't allow yield return inside one.
+            IReadOnlyList<DockerMetrics> complete = metrics.Match<IReadOnlyList<DockerMetrics>>(some => [some.Value], none => []);
+            foreach (var metric in complete)
             {
-                yield return some.Value;
+                yield return metric;
             }
         }
     }

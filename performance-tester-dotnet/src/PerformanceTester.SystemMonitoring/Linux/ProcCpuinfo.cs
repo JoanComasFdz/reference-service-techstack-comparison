@@ -30,8 +30,9 @@ internal static class ProcCpuinfo
         var unknownSpeed = new Option<double>.None();
         var speedMhz = pairs
             .Where(pair => pair.Key == "cpu MHz")
-            .Select(pair => ParseMegahertz(pair.Value))
-            .FirstOrDefault(mhz => mhz is Option<double>.Some, unknownSpeed);
+            .Choose(pair => ParseMegahertz(pair.Value))
+            .Select(mhz => (Option<double>)mhz)
+            .FirstOrDefault(unknownSpeed);
         var packages = pairs
             .Where(pair => pair.Key == "physical id")
             .Select(pair => pair.Value.Trim())
