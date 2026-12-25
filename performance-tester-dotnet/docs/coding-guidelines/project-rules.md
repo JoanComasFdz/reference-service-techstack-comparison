@@ -4,8 +4,9 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 
 ## Exceptions to the baseline
 
-- **Absence is `Option<T>`** (`PerformanceTester.Functional`), not `T?`. `T?` stays at framework boundaries, where an API returns or expects `null`; convert where the value enters the slice's own code. Reporting's plain-number types are the report file's shape, so they keep `T?` for an unknown number, as the JSON's `null`.
+- **Absence is `Option<T>`** (`PerformanceTester.Functional`), not `T?`. `T?` stays at framework boundaries, where an API returns or expects `null`; convert where the value enters the slice's own code. Reporting's plain-number types are the report file's shape, so they keep `T?` for an unknown number, as the JSON's `null`, and so do the `Summaries/` functions that compute their fields; the comparison turns them into `Option` where it reads them. `K6OutputLines`' buffer returns `string?` from `TakeLine` and `TakeRest`, as `ReadLine` does: it runs on every line k6 writes.
 - **E2E scenarios may pass several arguments on one continuation line,** so the call reads like the command a user types ([E2E rules](../../src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md)).
+- **Two `InternalsVisibleTo` grants go to a component-test project:** SystemMonitoring's, so its tests drive the internal `PowerShellSession` against a real PowerShell, and Reporting's, so its tests build a report's summary with the internal `Summaries/`.
 - **`PerformanceTester.Analyzers` follows Roslyn's conventions** (visitor classes, `switch` over syntax kinds), not the data and pure-function rules: Roslyn's API shapes that code.
 
 ## Duplication
@@ -25,6 +26,7 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 ## Results
 
 - **`Result` and `Option` come from `PerformanceTester.Functional`.** Use `Match` or the combinators (`ValueOr`, `OrThrow`, `MapError`, `Ensure`, `Tap`, the LINQ railway); `IsSuccess` and the like are internal. A missing combinator is added to `Functional`.
+- **The baseline's `Map` and `Bind` are LINQ's `Select` and `SelectMany`,** so a railway reads as a query (`from … in … select`); `BindAsync` chains a step that returns a `Task<Result>`.
 - **A side effect on one case is `Tap`,** not a `Match` with an empty arm.
 - **`using static` shortens construction** in a file that builds `Result`s: `using static PerformanceTester.Functional.Result<System.TimeSpan, DurationParseError>;` then `return new Success(…)`. Fully qualify the types.
 
@@ -36,7 +38,6 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 - **A pure function that builds a value object may be a static method on it** (`ServiceName.FromCommandLine`).
 - **`ToString()` returns the underlying value;** unwrap `.Value` only where a primitive-typed API needs it.
 - **Identical validation is shared through a family:** a non-sealed base record with a `protected` constructor and `protected static Parse<T>`, and one `sealed record` per concept, when the concepts could be swapped by mistake. The base is `abstract`.
-- **A trivial value object has no unit test;** test only complex parsing.
 
 ## Shell classes
 
