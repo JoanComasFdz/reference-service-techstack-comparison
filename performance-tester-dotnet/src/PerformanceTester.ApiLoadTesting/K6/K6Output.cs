@@ -49,12 +49,23 @@ internal static class K6Output
         }
 
         var leading = ReadLeadingMetric(line);
-        if (leading is Option<string>.Some { Value: var metric } && !IsUsed(metric))
+        return leading.Match(named => ParseNamedPoint(line, named.Value), unnamed => ParseJson(line));
+    }
+
+    /// <summary>A line that starts with a metric's name: skipped when the tester doesn't use it, parsed otherwise.</summary>
+    private static Result<K6Point, ParseLineError> ParseNamedPoint(string line, string metric)
+    {
+        if (!IsUsed(metric))
         {
             var unused = new ParseLineError.IrrelevantMetric(metric);
             return new Failure(unused);
         }
 
+        return ParseJson(line);
+    }
+
+    private static Result<K6Point, ParseLineError> ParseJson(string line)
+    {
         try
         {
             using var document = JsonDocument.Parse(line);

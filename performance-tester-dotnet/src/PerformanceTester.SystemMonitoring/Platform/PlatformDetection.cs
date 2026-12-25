@@ -125,6 +125,6 @@ internal static class PlatformDetection
     private static bool CanRun(string powerShell, CommandRunner commands)
     {
         var run = commands.RunAsync(powerShell, "-NoProfile -Command \"exit 0\"", PowerShellTimeout).GetAwaiter().GetResult();
-        return run is Result<string, string>.Success;
+        return run.Match(succeeded => true, failed => false);
     }
 }

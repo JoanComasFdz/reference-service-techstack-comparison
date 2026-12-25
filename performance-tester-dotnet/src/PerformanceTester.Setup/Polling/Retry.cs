@@ -38,7 +38,9 @@ internal static class Retry
         {
             cancellationToken.ThrowIfCancellationRequested();
             var result = await attempt(number, cancellationToken);
-            if (result is Result<T, TError>.Success || number >= maxAttempts)
+            var last = number >= maxAttempts;
+            var finished = result.Match(succeeded => true, failed => last);
+            if (finished)
             {
                 return result;
             }

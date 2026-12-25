@@ -59,7 +59,8 @@ public sealed class EventConsumer
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
     public async Task<Result<Unit, string>> ConnectAsync(CancellationToken cancellationToken = default)
     {
-        if (_connection is Option<ChannelConnection<IConnection, IChannel>>.Some)
+        var connected = _connection.Match(open => true, closed => false);
+        if (connected)
         {
             _logger.LogWarning("EventConsumer already connected to RabbitMQ");
             return new Result<Unit, string>.Success(Unit.Value);
