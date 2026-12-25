@@ -362,9 +362,11 @@ public sealed class Orchestrator
                        from writeApiCalls in RunInBatchesAsync("write API calls", apiPlan, size => CallApiAsync(write, size, cancellationToken))
                        from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database during warmup", cancellationToken)
                        from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues during warmup", cancellationToken)
-                       let end = RunClock.UtcNow.UtcDateTime
-                       select new WarmupOutput(start, end, events, apiCalls, writeApiCalls);
-        return await warmedUp;
+                       select (Events: events, ApiCalls: apiCalls, WriteApiCalls: writeApiCalls);
+        var amounts = await warmedUp;
+        var end = RunClock.UtcNow.UtcDateTime;
+        return from amount in amounts
+               select new WarmupOutput(start, end, amount.Events, amount.ApiCalls, amount.WriteApiCalls);
     }
 
     /// <summary>
