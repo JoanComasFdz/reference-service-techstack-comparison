@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
@@ -16,7 +18,7 @@ internal static class Tables
     public static readonly Column Process = new Column.Plain("Process", FormatProcessName);
 
     /// <summary>The margin of a value counted, not sampled (an error percentage), taken as exact: it shares a medal only with the same value.</summary>
-    private static readonly Func<RunMetrics, double> Exact = _ => 0;
+    private static readonly Func<RunMetrics, Option<double>> Exact = _ => 0.0;
 
     private static readonly IReadOnlyList<string> RunsNotes =
     [
@@ -67,9 +69,9 @@ internal static class Tables
     [
         Process,
         new Column.Ranked("Lost (s)*", run => run.WarmupLostSeconds, run => run.WarmupLostMarginSeconds, FormatTwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true, Ranks: run => run.IsWarmupLostRanked),
-        new Column.Plain("Events Lost (s)", run => FormatTwoDecimals(run.Report.Results.Phase0Warmup?.EventsLostSeconds ?? double.NaN)),
-        new Column.Plain("Read Lost (s)", run => FormatTwoDecimals(run.Report.Results.Phase0Warmup?.ApiLostSeconds ?? double.NaN)),
-        new Column.Plain("Write Lost (s)", run => FormatTwoDecimals(run.Report.Results.Phase0Warmup?.WriteApiLostSeconds ?? double.NaN)),
+        new Column.Plain("Events Lost (s)", run => FormatTwoDecimals(run.Report.Results.Phase0Warmup?.EventsLostSeconds)),
+        new Column.Plain("Read Lost (s)", run => FormatTwoDecimals(run.Report.Results.Phase0Warmup?.ApiLostSeconds)),
+        new Column.Plain("Write Lost (s)", run => FormatTwoDecimals(run.Report.Results.Phase0Warmup?.WriteApiLostSeconds)),
         new Column.Plain("Ran (s)**", run => FormatTwoDecimals(run.WarmupSeconds)),
         new Column.Plain("Events***", run => FormatWarmupEvents(run.Report.Results.Phase0Warmup)),
         new Column.Plain("Read Calls***", run => FormatWarmupApiCalls(run.Report.Results.Phase0Warmup)),
@@ -123,9 +125,9 @@ internal static class Tables
         new Column.Plain("Min (calls/s)*", run => FormatTwoDecimals(run.Api.MinRate)),
         new Column.Plain("Std Dev**", run => FormatTwoDecimals(run.Api.StdDevRate)),
         new Column.Plain("CV%***", run => FormatOneDecimal(run.Api.CvRate)),
-        new Column.Plain("Avg Response Time (ms)****", run => FormatTwoDecimals(run.Report.Results.Phase3Api.AvgResponseTimeMs ?? double.NaN)),
-        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase3Api.P95MarginMs ?? double.NaN, FormatTwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
-        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase3Api.P99MarginMs ?? double.NaN, FormatTwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
+        new Column.Plain("Avg Response Time (ms)****", run => FormatTwoDecimals(run.Report.Results.Phase3Api.AvgResponseTimeMs)),
+        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase3Api.P95ResponseTimeMs.ToOption(), run => run.Report.Results.Phase3Api.P95MarginMs.ToOption(), FormatTwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
+        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase3Api.P99ResponseTimeMs.ToOption(), run => run.Report.Results.Phase3Api.P99MarginMs.ToOption(), FormatTwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
         new Column.Plain("Ramp %†", run => FormatOneDecimal(run.ApiRamp)),
     ];
 
@@ -147,9 +149,9 @@ internal static class Tables
         new Column.Plain("Min (calls/s)*", run => FormatTwoDecimals(run.WriteApi.MinRate)),
         new Column.Plain("Std Dev**", run => FormatTwoDecimals(run.WriteApi.StdDevRate)),
         new Column.Plain("CV%***", run => FormatOneDecimal(run.WriteApi.CvRate)),
-        new Column.Plain("Avg Response Time (ms)****", run => FormatTwoDecimals(run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs ?? double.NaN)),
-        new Column.Ranked("P95 (ms)", run => run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase4WriteApi?.P95MarginMs ?? double.NaN, FormatTwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
-        new Column.Ranked("P99 (ms)", run => run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs ?? double.NaN, run => run.Report.Results.Phase4WriteApi?.P99MarginMs ?? double.NaN, FormatTwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
+        new Column.Plain("Avg Response Time (ms)****", run => FormatTwoDecimals(run.Report.Results.Phase4WriteApi?.AvgResponseTimeMs)),
+        new Column.Ranked("P95 (ms)", run => (run.Report.Results.Phase4WriteApi?.P95ResponseTimeMs).ToOption(), run => (run.Report.Results.Phase4WriteApi?.P95MarginMs).ToOption(), FormatTwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
+        new Column.Ranked("P99 (ms)", run => (run.Report.Results.Phase4WriteApi?.P99ResponseTimeMs).ToOption(), run => (run.Report.Results.Phase4WriteApi?.P99MarginMs).ToOption(), FormatTwoDecimals, Medals.PlaceLowestFirst, AbsoluteMargin: true),
         new Column.Plain("Ramp %†", run => FormatOneDecimal(run.WriteApiRamp)),
     ];
 
@@ -238,16 +240,16 @@ internal static class Tables
         SystemWideNotes);
 
     /// <summary>
-    /// <paramref name="runs"/> by <paramref name="measure"/>, lowest first, with the runs that have no value (NaN, not
-    /// measured) last: <c>OrderBy</c> alone puts NaN first, at the top of a "lower is better" table.
+    /// <paramref name="runs"/> by <paramref name="measure"/>, lowest first, with the runs that have no value (not
+    /// measured) last.
     /// </summary>
-    private static IEnumerable<RunMetrics> SortLowestFirst(IEnumerable<RunMetrics> runs, Func<RunMetrics, double> measure) =>
-        runs.OrderBy(run => IsUnmeasured(run, measure)).ThenBy(measure);
+    private static IEnumerable<RunMetrics> SortLowestFirst(IEnumerable<RunMetrics> runs, Func<RunMetrics, Option<double>> measure) =>
+        runs.OrderBy(run => ToSortKey(run, measure));
 
-    private static bool IsUnmeasured(RunMetrics run, Func<RunMetrics, double> measure)
+    private static (bool Unmeasured, double Value) ToSortKey(RunMetrics run, Func<RunMetrics, Option<double>> measure)
     {
         var value = measure(run);
-        return double.IsNaN(value);
+        return value.Match(measured => (false, measured.Value), unmeasured => (true, 0.0));
     }
 
     private static string FormatProcessName(RunMetrics run)
@@ -290,9 +292,17 @@ internal static class Tables
 
     private static string MarkUnsteady(int count, bool steady) => steady ? Formatting.FormatCount(count) : $"{Formatting.FormatCount(count)}!";
 
-    private static string FormatOneDecimal(double value) => Formatting.FormatNumber(value, 1);
+    private static string FormatOneDecimal(Option<double> value) => Formatting.FormatNumber(value, 1);
+
+    private static string FormatTwoDecimals(Option<double> value) => Formatting.FormatNumber(value, 2);
 
     private static string FormatTwoDecimals(double value) => Formatting.FormatNumber(value, 2);
+
+    private static string FormatTwoDecimals(double? value)
+    {
+        var known = value.ToOption();
+        return Formatting.FormatNumber(known, 2);
+    }
 
     private static string FormatThreeDecimals(double value) => Formatting.FormatNumber(value, 3);
 

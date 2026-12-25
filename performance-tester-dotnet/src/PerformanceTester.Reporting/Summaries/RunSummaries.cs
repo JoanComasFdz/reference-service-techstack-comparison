@@ -60,8 +60,8 @@ internal static class RunSummaries
         var margin = MeanMargin.Calculate(rates);
         var ramp = Ramp.CalculatePercent(rates);
         var roundedMargin = RoundKnown(margin, 2);
-        var roundedRamp = Math.Round(ramp, 1);
-        return summary with { Margin = roundedMargin, RampPercent = double.IsNaN(ramp) ? null : roundedRamp };
+        var roundedRamp = RoundKnown(ramp, 1);
+        return summary with { Margin = roundedMargin, RampPercent = roundedRamp };
     }
 
     /// <summary>
@@ -153,14 +153,19 @@ internal static class RunSummaries
     /// <paramref name="margin"/> of <paramref name="value"/>, as the same share of <paramref name="derived"/>, a value
     /// computed in proportion to it; null when the margin is unknown, 0 when the value is zero or not measured.
     /// </summary>
-    private static double? ScaleMargin(double? margin, double value, double derived)
+    private static double? ScaleMargin(double? margin, double? value, double derived)
     {
         if (margin is not { } known)
         {
             return null;
         }
 
-        var scaled = known / value * derived;
+        if (value is not { } measured)
+        {
+            return 0;
+        }
+
+        var scaled = known / measured * derived;
         return double.IsFinite(scaled) ? Math.Abs(scaled) : 0;
     }
 

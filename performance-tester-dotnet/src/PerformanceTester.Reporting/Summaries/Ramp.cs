@@ -10,20 +10,20 @@ internal static class Ramp
 
     /// <summary>
     /// How much lower the average of the first 10 % of <paramref name="rates"/> (oldest first, zero rates left out) is
-    /// than the average of their second half, in percent of the second half. Negative when the start was faster. NaN
+    /// than the average of their second half, in percent of the second half. Negative when the start was faster. Null
     /// with fewer than 10 rates, or when the second half averages zero.
     /// </summary>
-    public static double CalculatePercent(IEnumerable<double> rates)
+    public static double? CalculatePercent(IEnumerable<double> rates)
     {
         var nonZero = rates.Where(rate => rate > 0).ToList();
         if (nonZero.Count < 10)
         {
-            return double.NaN;
+            return null;
         }
 
         var startCount = Math.Max(1, (int)(nonZero.Count * StartShare));
         var start = nonZero.Take(startCount).Average();
         var secondHalf = nonZero.Skip(nonZero.Count / 2).Average();
-        return secondHalf > 0 ? (secondHalf - start) / secondHalf * 100 : double.NaN;
+        return secondHalf > 0 ? (secondHalf - start) / secondHalf * 100 : null;
     }
 }

@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace PerformanceTester.Reporting.Comparisons;
 /// the noise of the two runs wins no medal over the other, and values without a margin (exact: a margin of 0) share a
 /// place only when they are the same, to within 0.1 % of the larger: a relative tolerance, so tiny values (CPU ms per
 /// call, sub-millisecond latencies) that differ by more than that never share one. A value whose margin is unknown
-/// (NaN: too few samples to estimate it) always shares the place: the gap can't be told from noise, however large it
+/// (none: too few samples to estimate it) always shares the place: the gap can't be told from noise, however large it
 /// looks.
 /// </summary>
 internal static class Medals
@@ -17,17 +19,17 @@ internal static class Medals
 
     private static readonly IReadOnlyList<string> Symbols = ["🥇", "🥈", "🥉"];
 
-    /// <summary>The podium of a column where higher is better (throughput, total requests). Missing values (NaN) take no place.</summary>
+    /// <summary>The podium of a column where higher is better (throughput, total requests). Only measured values have an estimate.</summary>
     public static Podium PlaceHighestFirst(IEnumerable<Estimate> estimates)
     {
-        var sorted = estimates.Where(IsKnown).OrderByDescending(estimate => estimate.Value);
+        var sorted = estimates.OrderByDescending(estimate => estimate.Value);
         return Place(sorted);
     }
 
-    /// <summary>The podium of a column where lower is better (runtime, resources, response time). Missing values (NaN) take no place.</summary>
+    /// <summary>The podium of a column where lower is better (runtime, resources, response time). Only measured values have an estimate.</summary>
     public static Podium PlaceLowestFirst(IEnumerable<Estimate> estimates)
     {
-        var sorted = estimates.Where(IsKnown).OrderBy(estimate => estimate.Value);
+        var sorted = estimates.OrderBy(estimate => estimate.Value);
         return Place(sorted);
     }
 
@@ -71,18 +73,19 @@ internal static class Medals
     /// </summary>
     private static bool IsWithinNoise(Estimate first, Estimate second)
     {
-        if (double.IsNaN(first.Margin) || double.IsNaN(second.Margin))
-        {
-            return true;
-        }
+        var margins = from firstMargin in first.Margin
+                      from secondMargin in second.Margin
+                      select (First: firstMargin, Second: secondMargin);
+        return margins.Match(known => IsWithinMargins(first, second, known.Value), unknown => true);
+    }
 
+    private static bool IsWithinMargins(Estimate first, Estimate second, (double First, double Second) margins)
+    {
         var gap = Math.Abs(first.Value - second.Value);
-        var noise = Math.Sqrt((first.Margin * first.Margin) + (second.Margin * second.Margin));
+        var noise = Math.Sqrt((margins.First * margins.First) + (margins.Second * margins.Second));
         var firstSize = Math.Abs(first.Value);
         var secondSize = Math.Abs(second.Value);
         var tolerance = RelativeTolerance * Math.Max(firstSize, secondSize);
         return gap <= noise + tolerance;
     }
-
-    private static bool IsKnown(Estimate estimate) => !double.IsNaN(estimate.Value);
 }

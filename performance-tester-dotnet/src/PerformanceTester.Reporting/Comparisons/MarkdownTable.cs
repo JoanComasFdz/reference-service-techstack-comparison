@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
@@ -43,7 +45,7 @@ internal static class MarkdownTable
 
     private static IReadOnlyList<string> FormatRankedCells(Column.Ranked column, IReadOnlyList<RunMetrics> runs)
     {
-        var complete = runs.Where(run => run.IsRanked && IsRankedIn(column, run)).Select(run => ToEstimate(column, run));
+        var complete = runs.Where(run => run.IsRanked && IsRankedIn(column, run)).Choose(run => ToEstimate(column, run));
         var podium = column.Rank(complete);
         return runs.Select(run => FormatRankedCell(column, run, podium)).ToList();
     }
@@ -51,10 +53,15 @@ internal static class MarkdownTable
     private static string FormatRankedCell(Column.Ranked column, RunMetrics run, Podium podium)
     {
         var estimate = ToEstimate(column, run);
+        return estimate.Match(measured => FormatMeasuredCell(column, run, measured.Value, podium), unmeasured => "N/A");
+    }
+
+    private static string FormatMeasuredCell(Column.Ranked column, RunMetrics run, Estimate estimate, Podium podium)
+    {
         var text = FormatEstimate(column, estimate);
         if (!IsRankedIn(column, run))
         {
-            return double.IsFinite(estimate.Value) ? $"{text}!" : text;
+            return $"{text}!";
         }
 
         return run.IsRanked ? Medals.Award(text, estimate, podium) : text;
@@ -63,11 +70,12 @@ internal static class MarkdownTable
     /// <summary>Whether <paramref name="column"/> ranks <paramref name="run"/>'s value (<see cref="Column.Ranked.Ranks"/>).</summary>
     private static bool IsRankedIn(Column.Ranked column, RunMetrics run) => column.Ranks?.Invoke(run) ?? true;
 
-    private static Estimate ToEstimate(Column.Ranked column, RunMetrics run)
+    /// <summary>The run's value in <paramref name="column"/>, with its margin; none when it wasn't measured.</summary>
+    private static Option<Estimate> ToEstimate(Column.Ranked column, RunMetrics run)
     {
         var value = column.Value(run);
         var margin = column.Margin(run);
-        return new Estimate(value, margin);
+        return value.Select(measured => new Estimate(measured, margin));
     }
 
     /// <summary>
@@ -77,24 +85,24 @@ internal static class MarkdownTable
     private static string FormatEstimate(Column.Ranked column, Estimate estimate)
     {
         var value = column.Text(estimate.Value);
-        if (double.IsNaN(estimate.Margin))
-        {
-            return double.IsFinite(estimate.Value) ? $"{value} ±?" : value;
-        }
+        return estimate.Margin.Match(known => FormatKnownMargin(column, estimate.Value, value, known.Value), unknown => $"{value} ±?");
+    }
 
+    private static string FormatKnownMargin(Column.Ranked column, double estimate, string value, double margin)
+    {
         if (column.AbsoluteMargin)
         {
-            return estimate.Margin > 0 && double.IsFinite(estimate.Value) ? $"{value} ±{column.Text(estimate.Margin)}" : value;
+            return margin > 0 ? $"{value} ±{column.Text(margin)}" : value;
         }
 
-        var percent = estimate.Margin / Math.Abs(estimate.Value) * 100;
-        if (estimate.Margin <= 0 || !double.IsFinite(percent))
+        var percent = margin / Math.Abs(estimate) * 100;
+        if (margin <= 0 || !double.IsFinite(percent))
         {
             return value;
         }
 
-        var margin = Formatting.FormatNumber(percent, 1);
-        return $"{value} ±{margin}%";
+        var shown = Formatting.FormatNumber(percent, 1);
+        return $"{value} ±{shown}%";
     }
 
     private static string FormatNumberedRow(int index, IReadOnlyList<IReadOnlyList<string>> columns)

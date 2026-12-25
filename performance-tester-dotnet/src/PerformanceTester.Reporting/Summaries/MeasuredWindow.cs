@@ -36,7 +36,7 @@ internal static class MeasuredWindow
     {
         var merged = MergeWindows(windows);
         var ordered = samples.OrderBy(elapsedSeconds).ToList();
-        var previous = ordered.Select(elapsedSeconds).Prepend(double.NaN);
+        var previous = ordered.Select(sample => (double?)elapsedSeconds(sample)).Prepend(null);
         return ordered
             .Zip(previous, (sample, before) => (Sample: sample, At: elapsedSeconds(sample), Before: before))
             .Where(sample => merged.Any(window => Covers(window, sample.At, sample.Before)))
@@ -71,11 +71,11 @@ internal static class MeasuredWindow
 
     /// <summary>
     /// Whether a sample taken at <paramref name="at"/> lies in <paramref name="window"/> with its interval: the sample
-    /// before it, at <paramref name="before"/>, too. The first sample (NaN before it) needs only its own time inside.
+    /// before it, at <paramref name="before"/>, too. The first sample (none before it) needs only its own time inside.
     /// </summary>
-    private static bool Covers((double Start, double End) window, double at, double before)
+    private static bool Covers((double Start, double End) window, double at, double? before)
     {
-        return at >= window.Start && at <= window.End && (double.IsNaN(before) || before >= window.Start);
+        return at >= window.Start && at <= window.End && (before is not { } earlier || earlier >= window.Start);
     }
 
     /// <summary>The windows in start order, each one that overlaps the one before joined into it.</summary>
