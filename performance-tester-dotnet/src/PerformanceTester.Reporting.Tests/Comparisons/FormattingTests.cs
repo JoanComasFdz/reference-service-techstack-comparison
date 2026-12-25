@@ -1,3 +1,4 @@
+using PerformanceTester.Functional;
 using PerformanceTester.Reporting.Comparisons;
 
 namespace PerformanceTester.Reporting.Tests.Comparisons;
@@ -19,6 +20,15 @@ public sealed class FormattingTests
         public void NotAFiniteNumber_IsNotAvailable(double value)
         {
             var text = Formatting.FormatNumber(value, 2);
+            Assert.Equal("N/A", text);
+        }
+
+        [Fact]
+        public void NotMeasured_IsNotAvailable()
+        {
+            var unmeasured = new Option<double>.None();
+
+            var text = Formatting.FormatNumber(unmeasured, 2);
             Assert.Equal("N/A", text);
         }
     }

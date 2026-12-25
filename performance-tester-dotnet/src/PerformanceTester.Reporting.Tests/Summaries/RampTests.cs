@@ -7,12 +7,12 @@ public sealed class RampTests
     public sealed class CalculatePercent
     {
         [Fact]
-        public void FewerThanTenRates_IsNaN()
+        public void FewerThanTenRates_IsUnknown()
         {
             IReadOnlyList<double> rates = [100, 200, 300];
 
             var ramp = Ramp.CalculatePercent(rates);
-            Assert.True(double.IsNaN(ramp));
+            Assert.Null(ramp);
         }
 
         [Fact]

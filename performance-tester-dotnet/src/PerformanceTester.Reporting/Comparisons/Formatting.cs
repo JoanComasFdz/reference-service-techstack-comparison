@@ -1,4 +1,5 @@
 using System.Globalization;
+using PerformanceTester.Functional;
 
 namespace PerformanceTester.Reporting.Comparisons;
 
@@ -17,6 +18,10 @@ internal static class Formatting
             ? "N/A"
             : value.ToString($"F{decimals}", CultureInfo.InvariantCulture);
     }
+
+    /// <summary>The value with <paramref name="decimals"/> digits after the point; "N/A" when it wasn't measured.</summary>
+    public static string FormatNumber(Option<double> value, int decimals) =>
+        value.Match(measured => FormatNumber(measured.Value, decimals), unmeasured => "N/A");
 
     /// <summary>A whole number, without separators.</summary>
     public static string FormatCount(int value) => value.ToString(CultureInfo.InvariantCulture);

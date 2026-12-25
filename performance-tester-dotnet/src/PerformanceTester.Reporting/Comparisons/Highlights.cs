@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
@@ -14,7 +16,7 @@ internal static class Highlights
     /// <summary>The section's lines.</summary>
     /// <param name="runs">The runs compared, one per report in <see cref="ValueObjects.ReportsToCompare"/>, so at least one.</param>
     /// <remarks>
-    /// A run without a value (NaN: its monitor collected no sample) can't take a highlight, and neither can a run that
+    /// A run without a value (its monitor collected no sample) can't take a highlight, and neither can a run that
     /// isn't ranked (<see cref="RunMetrics.IsRanked"/>: aborted, or failing too many requests); when no run is left,
     /// the line says "not measured".
     /// </remarks>
@@ -70,7 +72,7 @@ internal static class Highlights
 
     private static IReadOnlyList<string> HighlightLeastWarmupLost(IReadOnlyList<RunMetrics> runs)
     {
-        var recorded = runs.Where(run => !double.IsNaN(run.WarmupLostSeconds)).ToList();
+        var recorded = runs.Choose(run => run.WarmupLostSeconds.Select(_ => run)).ToList();
         if (recorded.Count == 0)
         {
             return [];
@@ -88,66 +90,53 @@ internal static class Highlights
 
     /// <summary>
     /// The highlight line for the best run on <paramref name="measure"/> ± <paramref name="margin"/>, among the runs
-    /// that have a value (not NaN), with the runs that share its place (<paramref name="rank"/>) named as tied: "within
-    /// noise", or "noise unknown" when one of them has no margin (NaN, <see cref="Medals"/>). The value is written with
+    /// that have a value, with the runs that share its place (<paramref name="rank"/>) named as tied: "within noise", or
+    /// "noise unknown" when one of them has no margin (<see cref="Medals"/>). The value is written with
     /// <paramref name="text"/>.
     /// </summary>
     private static string DescribeBest(
         IReadOnlyList<RunMetrics> runs,
-        Func<RunMetrics, double> measure,
-        Func<RunMetrics, double> margin,
+        Func<RunMetrics, Option<double>> measure,
+        Func<RunMetrics, Option<double>> margin,
         Func<IEnumerable<Estimate>, Podium> rank,
         string title,
         Func<double, string> text)
     {
-        var measured = runs.Where(run => run.IsRanked && IsMeasured(run, measure)).ToList();
+        var measured = runs.Where(run => run.IsRanked).Choose(run => ToMeasuredRun(run, measure, margin)).ToList();
         if (measured.Count == 0)
         {
             return $"- **{title}:** not measured";
         }
 
-        var estimates = measured.Select(run => ToEstimate(run, measure, margin)).ToList();
+        var estimates = measured.Select(candidate => candidate.Estimate);
         var podium = rank(estimates);
         var bestEstimate = podium.Placings[0].Estimate;
         var gold = podium.Placings.Where(placing => placing.Place == 0).Select(placing => placing.Estimate).ToList();
         var winners = measured
-            .Where((_, index) => gold.Contains(estimates[index]))
-            .OrderBy(run => CalculateDistance(measure, run, bestEstimate))
+            .Where(candidate => gold.Contains(candidate.Estimate))
+            .OrderBy(candidate => Math.Abs(candidate.Estimate.Value - bestEstimate.Value))
             .ToList();
         var best = winners[0];
-        var bestValue = measure(best);
-        var value = text(bestValue);
-        var tied = winners.Skip(1).Select(run => run.Report.MonitoredProcess.Name).ToList();
-        var unknown = winners.Any(run => HasUnknownMargin(run, margin));
+        var value = text(best.Estimate.Value);
+        var tied = winners.Skip(1).Select(candidate => candidate.Run.Report.MonitoredProcess.Name).ToList();
+        var unknown = winners.Any(candidate => HasUnknownMargin(candidate.Estimate));
         var reason = unknown ? "noise unknown" : "within noise";
         var ties = tied.Count == 0 ? string.Empty : $" (tied with {string.Join(", ", tied)}: {reason})";
-        return $"- **{title}:** {best.Report.MonitoredProcess.Name} - {value}{ties}";
+        return $"- **{title}:** {best.Run.Report.MonitoredProcess.Name} - {value}{ties}";
     }
 
-    private static double CalculateDistance(Func<RunMetrics, double> measure, RunMetrics run, Estimate best)
-    {
-        var gap = measure(run) - best.Value;
-        return Math.Abs(gap);
-    }
-
-    private static Estimate ToEstimate(RunMetrics run, Func<RunMetrics, double> measure, Func<RunMetrics, double> margin)
+    /// <summary>The run with its value and margin; none when it wasn't measured.</summary>
+    private static Option<(RunMetrics Run, Estimate Estimate)> ToMeasuredRun(
+        RunMetrics run,
+        Func<RunMetrics, Option<double>> measure,
+        Func<RunMetrics, Option<double>> margin)
     {
         var value = measure(run);
         var spread = margin(run);
-        return new Estimate(value, spread);
+        return value.Select(measured => (run, new Estimate(measured, spread)));
     }
 
-    private static bool HasUnknownMargin(RunMetrics run, Func<RunMetrics, double> margin)
-    {
-        var spread = margin(run);
-        return double.IsNaN(spread);
-    }
-
-    private static bool IsMeasured(RunMetrics run, Func<RunMetrics, double> measure)
-    {
-        var value = measure(run);
-        return !double.IsNaN(value);
-    }
+    private static bool HasUnknownMargin(Estimate estimate) => estimate.Margin.Match(known => false, unknown => true);
 
     private static string FormatEventsPerSecond(double value) => $"{Formatting.FormatNumber(value, 2)} events/s";
 

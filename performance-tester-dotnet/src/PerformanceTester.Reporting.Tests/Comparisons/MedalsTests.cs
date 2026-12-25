@@ -1,10 +1,13 @@
+using PerformanceTester.Functional;
 using PerformanceTester.Reporting.Comparisons;
 
 namespace PerformanceTester.Reporting.Tests.Comparisons;
 
 public sealed class MedalsTests
 {
-    private static Estimate ToExactEstimate(double value) => new(value, 0);
+    private static readonly Option<double> Unknown = new Option<double>.None();
+
+    private static Estimate ToExactEstimate(double value) => new(value, 0.0);
 
     public sealed class PlaceHighestFirst
     {
@@ -75,20 +78,10 @@ public sealed class MedalsTests
         }
 
         [Fact]
-        public void MissingValues_AreLeftOut()
-        {
-            IReadOnlyList<Estimate> estimates = [ToExactEstimate(double.NaN), ToExactEstimate(3)];
-
-            var podium = Medals.PlaceHighestFirst(estimates);
-            var placing = Assert.Single(podium.Placings);
-            Assert.Equal(3, placing.Estimate.Value);
-        }
-
-        [Fact]
         public void TheLeadersMarginIsUnknown_SharesItsPlaceHoweverLargeTheGap()
         {
             // 1000 events/s from a 2-window event test, its noise unknown: 600 can't be told apart from it.
-            var leader = new Estimate(1000, double.NaN);
+            var leader = new Estimate(1000, Unknown);
             var far = new Estimate(600, 5);
             IReadOnlyList<Estimate> estimates = [far, leader];
             int[] expected = [0, 0];
@@ -133,7 +126,7 @@ public sealed class MedalsTests
             // 2 has an unknown margin, so it shares 1's place; 3 is compared with 1, the place's first value, and its gap
             // of 2 is beyond their noise, √(0.5² + 0.5²) ≈ 0.71, so it opens the next place.
             var first = new Estimate(1, 0.5);
-            var unknown = new Estimate(2, double.NaN);
+            var unknown = new Estimate(2, Unknown);
             var third = new Estimate(3, 0.5);
             IReadOnlyList<Estimate> estimates = [third, unknown, first];
             int[] expected = [0, 0, 1];

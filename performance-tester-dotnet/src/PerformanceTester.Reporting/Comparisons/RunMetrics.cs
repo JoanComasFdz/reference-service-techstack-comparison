@@ -1,10 +1,12 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
 /// What the comparison ranks for one run, as its report stores it (<see cref="RunSummary"/>): its report, the
-/// summaries of its throughput, and the averages and peaks of the service's and the machine's resources (NaN when not
+/// summaries of its throughput, and the averages and peaks of the service's and the machine's resources (none when not
 /// measured). The service's CPU is also given per phase, and as the CPU time it spent per event, per read call and per
-/// write call (NaN when there is nothing to divide by, or no write test). Each throughput's ramp says whether the service was still warming up during
+/// write call (none when there is nothing to divide by, or no write test). Each throughput's ramp says whether the service was still warming up during
 /// that phase (<see cref="ThroughputSummary.RampPercent"/>). <see cref="Margins"/> says how far each ranked average
 /// could be off.
 /// </summary>
@@ -22,22 +24,22 @@ internal sealed record RunMetrics(
     ThroughputSummary Events,
     ThroughputSummary Api,
     ThroughputSummary WriteApi,
-    double AverageCpu,
-    double PeakCpu,
-    double AverageMemory,
-    double PeakMemory,
-    double AverageSystemCpu,
-    double PeakSystemCpu,
-    double AverageSystemMemory,
-    double EventsCpu,
-    double ApiCpu,
-    double CpuMsPerEvent,
-    double CpuMsPerCall,
-    double WriteApiCpu,
-    double CpuMsPerWrite,
-    double EventsRamp,
-    double ApiRamp,
-    double WriteApiRamp,
+    Option<double> AverageCpu,
+    Option<double> PeakCpu,
+    Option<double> AverageMemory,
+    Option<double> PeakMemory,
+    Option<double> AverageSystemCpu,
+    Option<double> PeakSystemCpu,
+    Option<double> AverageSystemMemory,
+    Option<double> EventsCpu,
+    Option<double> ApiCpu,
+    Option<double> CpuMsPerEvent,
+    Option<double> CpuMsPerCall,
+    Option<double> WriteApiCpu,
+    Option<double> CpuMsPerWrite,
+    Option<double> EventsRamp,
+    Option<double> ApiRamp,
+    Option<double> WriteApiRamp,
     RunMargins Margins)
 {
     /// <summary>
@@ -55,34 +57,36 @@ internal sealed record RunMetrics(
     public const double MemoryMarginShare = 0.03;
 
     /// <summary>The margin of <see cref="AverageMemory"/>, <see cref="MemoryMarginShare"/> of it.</summary>
-    public double AverageMemoryMargin => AverageMemory * MemoryMarginShare;
+    public Option<double> AverageMemoryMargin => AverageMemory.Select(memory => memory * MemoryMarginShare);
 
     /// <summary>The margin of <see cref="PeakMemory"/>, <see cref="MemoryMarginShare"/> of it.</summary>
-    public double PeakMemoryMargin => PeakMemory * MemoryMarginShare;
+    public Option<double> PeakMemoryMargin => PeakMemory.Select(memory => memory * MemoryMarginShare);
 
     /// <summary>
-    /// How long the warmup took to reach a steady rate, its events, read calls and write calls together; NaN in a
+    /// How long the warmup took to reach a steady rate, its events, read calls and write calls together; none in a
     /// report from before the warmup was recorded.
     /// </summary>
-    public double WarmupSeconds
+    public Option<double> WarmupSeconds
     {
         get
         {
-            return Report.Results.Phase0Warmup is { } warmup ? warmup.EventsSeconds + warmup.ApiSeconds + warmup.WriteApiSeconds : double.NaN;
+            return Report.Results.Phase0Warmup is { } warmup
+                ? warmup.EventsSeconds + warmup.ApiSeconds + warmup.WriteApiSeconds
+                : new Option<double>.None();
         }
     }
 
     /// <summary>
     /// The seconds the warmup lost because the service wasn't yet at full speed, its events, read calls and write calls
-    /// together (<see cref="WarmupResults"/>); NaN when a part's time lost wasn't recorded.
+    /// together (<see cref="WarmupResults"/>); none when a part's time lost wasn't recorded.
     /// </summary>
-    public double WarmupLostSeconds
+    public Option<double> WarmupLostSeconds
     {
         get
         {
             return Report.Results.Phase0Warmup is { EventsLostSeconds: { } events, ApiLostSeconds: { } api, WriteApiLostSeconds: { } write }
                 ? events + api + write
-                : double.NaN;
+                : new Option<double>.None();
         }
     }
 
@@ -180,12 +184,12 @@ internal sealed record RunMetrics(
     /// </summary>
     public double ApiErrorPercent => CalculateErrorPercent(Report.Results.Phase3Api);
 
-    /// <summary>The write API test's failed requests as a percentage of its requests; NaN without a write test.</summary>
-    public double WriteApiErrorPercent
+    /// <summary>The write API test's failed requests as a percentage of its requests; none without a write test.</summary>
+    public Option<double> WriteApiErrorPercent
     {
         get
         {
-            return Report.Results.Phase4WriteApi is { } write ? CalculateErrorPercent(write) : double.NaN;
+            return Report.Results.Phase4WriteApi is { } write ? CalculateErrorPercent(write) : new Option<double>.None();
         }
     }
 

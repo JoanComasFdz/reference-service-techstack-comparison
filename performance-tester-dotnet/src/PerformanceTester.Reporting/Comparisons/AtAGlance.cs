@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.Reporting.Comparisons;
 
 /// <summary>
@@ -44,31 +46,36 @@ internal static class AtAGlance
     private static Column.Plain PlaceColumn(
         IReadOnlyList<RunMetrics> runs,
         string header,
-        Func<RunMetrics, double> measure,
-        Func<RunMetrics, double> margin,
+        Func<RunMetrics, Option<double>> measure,
+        Func<RunMetrics, Option<double>> margin,
         Func<IEnumerable<Estimate>, Podium> rank,
         int decimals,
         Func<RunMetrics, bool>? ranks = null)
     {
         var fit = ranks ?? (_ => true);
-        var ranked = runs.Where(run => run.IsRanked && fit(run)).Select(run => ToEstimate(run, measure, margin));
+        var ranked = runs.Where(run => run.IsRanked && fit(run)).Choose(run => ToEstimate(run, measure, margin));
         var podium = rank(ranked);
         return new Column.Plain(header, run => FormatCell(run, measure, margin, podium, decimals, fit));
     }
 
     private static string FormatCell(
         RunMetrics run,
-        Func<RunMetrics, double> measure,
-        Func<RunMetrics, double> margin,
+        Func<RunMetrics, Option<double>> measure,
+        Func<RunMetrics, Option<double>> margin,
         Podium podium,
         int decimals,
         Func<RunMetrics, bool> fit)
     {
         var estimate = ToEstimate(run, measure, margin);
+        return estimate.Match(measured => FormatMeasuredCell(run, measured.Value, podium, decimals, fit), unmeasured => "N/A");
+    }
+
+    private static string FormatMeasuredCell(RunMetrics run, Estimate estimate, Podium podium, int decimals, Func<RunMetrics, bool> fit)
+    {
         var text = Formatting.FormatNumber(estimate.Value, decimals);
         if (!fit(run))
         {
-            return double.IsFinite(estimate.Value) ? $"{text}!" : text;
+            return $"{text}!";
         }
 
         if (!run.IsRanked)
@@ -80,10 +87,10 @@ internal static class AtAGlance
         return place == 0 ? text : $"{text} #{Formatting.FormatCount(place)}";
     }
 
-    private static Estimate ToEstimate(RunMetrics run, Func<RunMetrics, double> measure, Func<RunMetrics, double> margin)
+    private static Option<Estimate> ToEstimate(RunMetrics run, Func<RunMetrics, Option<double>> measure, Func<RunMetrics, Option<double>> margin)
     {
         var value = measure(run);
         var spread = margin(run);
-        return new Estimate(value, spread);
+        return value.Select(measured => new Estimate(measured, spread));
     }
 }

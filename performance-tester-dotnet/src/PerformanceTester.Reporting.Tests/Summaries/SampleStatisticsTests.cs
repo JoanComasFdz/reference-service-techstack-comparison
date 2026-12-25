@@ -69,20 +69,10 @@ public sealed class SampleStatisticsTests
     public sealed class CalculateAverage
     {
         [Fact]
-        public void NoValues_IsNaN()
+        public void NoValues_IsUnknown()
         {
             var average = SampleStatistics.CalculateAverage([]);
-            Assert.True(double.IsNaN(average));
-        }
-    }
-
-    public sealed class CalculateMax
-    {
-        [Fact]
-        public void NoValues_IsNaN()
-        {
-            var max = SampleStatistics.CalculateMax([]);
-            Assert.True(double.IsNaN(max));
+            Assert.Null(average);
         }
     }
 }

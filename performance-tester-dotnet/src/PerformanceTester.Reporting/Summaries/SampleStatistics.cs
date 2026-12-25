@@ -10,15 +10,14 @@ internal static class SampleStatistics
 {
     /// <summary>
     /// Calculates average (mean) of values.
-    /// Returns NaN if collection is empty: nothing was measured, which is not the same as 0, and must not win a
-    /// "lower is better" medal (the comparison skips NaN).
+    /// Returns null if collection is empty: nothing was measured, which is not the same as 0.
     /// </summary>
-    public static double CalculateAverage(IEnumerable<double> values)
+    public static double? CalculateAverage(IEnumerable<double> values)
     {
         var valuesList = values.ToList();
         if (valuesList.Count == 0)
         {
-            return double.NaN;
+            return null;
         }
 
         return valuesList.Average();
@@ -109,21 +108,6 @@ internal static class SampleStatistics
     }
 
     /// <summary>
-    /// Calculates maximum value.
-    /// Returns NaN if collection is empty (nothing was measured; see <see cref="CalculateAverage"/>).
-    /// </summary>
-    public static double CalculateMax(IEnumerable<double> values)
-    {
-        var valuesList = values.ToList();
-        if (valuesList.Count == 0)
-        {
-            return double.NaN;
-        }
-
-        return valuesList.Max();
-    }
-
-    /// <summary>
     /// The mean time per event or call in milliseconds, 1000.0 / averageRate (1000 events/s is 1.0 ms).
     /// Not a measured response time. Returns 0.0 if average rate is zero.
     /// </summary>
@@ -167,7 +151,7 @@ internal static class SampleStatistics
         }
 
         var rates = samples.Select(sample => sample.Rate).ToList();
-        var peakRate = CalculateMax(rates);
+        var peakRate = rates.Max();
         var minRate = CalculateMinExcludingZeros(rates); // Excludes zeros
         var stdDevRate = CalculateStandardDeviation(rates);
         var cvRate = CalculateCoefficientOfVariation(rates);
@@ -207,7 +191,7 @@ internal static class SampleStatistics
             };
         }
 
-        var avg = CalculateAverage(valuesList);
+        var avg = valuesList.Average();
         var min = valuesList.Min();
         var max = valuesList.Max();
         var mode = CalculateMode(valuesList);

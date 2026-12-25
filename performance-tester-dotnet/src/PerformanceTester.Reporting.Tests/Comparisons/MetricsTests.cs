@@ -1,3 +1,4 @@
+using PerformanceTester.Functional;
 using PerformanceTester.Reporting.Comparisons;
 using PerformanceTester.Reporting.Tests.Files;
 
@@ -54,13 +55,13 @@ public sealed class MetricsTests
             Assert.Equal(50.0004, run.Events.AvgRate);
             Assert.Equal(119.996, run.Api.AvgRate);
             Assert.Equal(0, run.Events.PeakRate);
-            Assert.True(double.IsNaN(run.AverageCpu));
-            Assert.True(double.IsNaN(run.PeakCpu));
-            Assert.True(double.IsNaN(run.AverageMemory));
-            Assert.True(double.IsNaN(run.PeakMemory));
-            Assert.True(double.IsNaN(run.PeakSystemCpu));
-            Assert.True(double.IsNaN(run.CpuMsPerEvent));
-            Assert.True(double.IsNaN(run.EventsRamp));
+            Assert.IsType<Option<double>.None>(run.AverageCpu);
+            Assert.IsType<Option<double>.None>(run.PeakCpu);
+            Assert.IsType<Option<double>.None>(run.AverageMemory);
+            Assert.IsType<Option<double>.None>(run.PeakMemory);
+            Assert.IsType<Option<double>.None>(run.PeakSystemCpu);
+            Assert.IsType<Option<double>.None>(run.CpuMsPerEvent);
+            Assert.IsType<Option<double>.None>(run.EventsRamp);
         }
     }
 }
