@@ -35,4 +35,4 @@ How performance-tester-dotnet is cut into projects, folders and files. It adds t
 
 ## The test run
 
-- **The run is forward-only:** Setup, Warmup, EventTest, ApiTest, WriteApiTest, Teardown, Reporting, as one `Result` railway of effects: nothing is decided between the phases, every failure ends the run, and stopping halfway does no harm (the baseline's *Failures*).
+- **The run is forward-only:** Setup, Warmup, EventTest, ApiTest, WriteApiTest, then Reporting, as one `Result` railway of effects: nothing is decided between the phases, every failure ends the run, and stopping halfway does no harm (the baseline's *Failures*). Teardown is not part of the chain: it always runs once the measured phases end, in a `finally`.
