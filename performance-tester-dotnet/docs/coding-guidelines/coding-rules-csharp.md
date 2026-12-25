@@ -13,6 +13,7 @@ The first five sections can be checked by reading the code. The last one can't, 
 - **Name data with nouns, functions with verbs, private helpers included.** `Cart`, `CalculateTotal`, never `Total`. `Is`/`Has`/`Can` predicates, `ToX`/`FromX` conversions and an `Of` that always builds its own type (`Cart.Of(lines)`) count as verbs. Exceptions: names a language or framework gives you (`ToString()`), and DSLs (`From`, `Where`, `Given`). ([Axiom 2][A2])
 - **A primitive with rules is a value object, parsed where it enters.** A private constructor and a `Parse` that returns a `Result`. Code past the boundary takes the value object and never validates again. ([Axiom 19][A19])
 - **A value object is a `sealed record` with a private constructor.** Declare it without a positional parameter list, whose constructor would be public. ([Axiom 19][A19])
+- **Code that works with any member of a value-object family takes a `sealed record` of its own,** which each member converts to explicitly (`ToContainerName()`); never the shared base. Code that branches on the member takes a union. ([Axiom 19][A19], [Axiom 22][A22])
 - **Cases with different data are a discriminated union.** An `abstract record` parent, one `sealed record` per case, each with only its own fields. Never a status enum plus nullable fields. Constants without data stay an `enum`. ([Axiom 22][A22], [Axiom 23][A23])
 
 ## Pure functions
@@ -34,12 +35,12 @@ The first five sections can be checked by reading the code. The last one can't, 
 ## Failures
 
 - **Expected failures are returned, unexpected ones are thrown.** A failure that is a normal outcome is a `Result`; a bug or a broken invariant throws. Where you wrap an API that throws, catch its expected exceptions there, once, and return them as a `Result`. ([Axiom 17][A17l])
-- **`Result`s are composed, not checked.** `Map`, `Bind` and `MapError`, never nested `if (result.IsSuccess)`. Steps that can fail form a railway: the first failure skips the rest. A process that only moves forward is a railway too, even when its steps are effects. ([Axiom 18][A18], [Axiom 20][A20])
+- **`Result`s are composed, not checked.** `Map`, `Bind` and `MapError`, never nested `if (result.IsSuccess)`. Steps that can fail form a railway: the first failure skips the rest. Effects are chained the same way only when nothing is decided between them, every failure ends the process, and stopping halfway does no harm. Otherwise it is a sandwich or a loop. ([Axiom 18][A18], [Axiom 20][A20])
 - **Independent validation errors are accumulated** with `Combine`, not stopped at the first. ([Axiom 21][A21])
 
 ## Core and shell
 
-- **A unit of work is one sandwich: gather, decide, act.** Impure reads, then pure calls, then impure writes, with no effect between the pure calls. ([Axiom 13][A13])
+- **A unit of work is one sandwich: gather, decide, act.** Impure reads, then pure calls, then impure writes, with no effect between the pure calls. The exception is a chain of effects with nothing to decide (see *Failures*). ([Axiom 13][A13])
 - **The framework shapes the shell's entry points; these rules shape what runs inside them.** The shell is ordinary object-oriented code: classes, constructor injection, and state where state is needed. ([Axiom 13][A13])
 - **The shell is all the code with effects; an entry point is only where the framework calls it.** Keep effects in the entry point until a part earns its own home: it holds state between calls, hides a system owned by others, names a query that is hard to read, is a library's API, or is a unit of work that several entry points repeat or that is the whole application behind its entry point (a use case). That home is a static method that takes values and dependencies, never the framework's own types, or a concrete class when it holds state or many dependencies; it has no interface for a single implementation, each call to it is one gather or act step except a use case, which runs a whole unit of work, and a use case never calls another. ([Axiom 13][A13])
 - **A decision about what should happen returns an action union;** the shell carries it out. ([Axiom 24][A24])

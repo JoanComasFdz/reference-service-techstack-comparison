@@ -35,7 +35,7 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 - **No back doors.** A value derived from a valid one comes from an operation that can't fail (`SampleCount.Zero`, `count.Next()`). A value whose source guarantees the rule is `Parse(…).OrThrow()`, with a comment that says why it can't fail; tests build values the same way. Input that can be invalid is parsed and its `Result` composed.
 - **A pure function that builds a value object may be a static method on it** (`ServiceName.FromCommandLine`).
 - **`ToString()` returns the underlying value;** unwrap `.Value` only where a primitive-typed API needs it.
-- **Identical validation is shared through a family:** a non-sealed base record with a `protected` constructor and `protected static Parse<T>`, and one `sealed record` per concept, when the concepts could be swapped by mistake. The base is `abstract` and never a parameter type: code that works with any member takes a sealed type of its own, which each member converts to.
+- **Identical validation is shared through a family:** a non-sealed base record with a `protected` constructor and `protected static Parse<T>`, and one `sealed record` per concept, when the concepts could be swapped by mistake. The base is `abstract`.
 - **A trivial value object has no unit test;** test only complex parsing.
 
 ## Shell classes
