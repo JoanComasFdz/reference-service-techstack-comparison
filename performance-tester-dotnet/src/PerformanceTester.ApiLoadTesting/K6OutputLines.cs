@@ -47,7 +47,7 @@ internal static class K6OutputLines
     /// <summary>
     /// The bytes read and not yet given back as lines: at most one unfinished line between two reads.
     /// </summary>
-    internal sealed class LineBuffer
+    private sealed class LineBuffer
     {
         private const int InitialSize = 64 * 1024;
 

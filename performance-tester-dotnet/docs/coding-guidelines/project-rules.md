@@ -15,8 +15,7 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 
 ## Names
 
-- **A name never mentions logging, tracing or metrics.** Logs are added and changed in the shell as production, performance and other issues need them, so a name says what the function does without them: a helper that logs and returns an outcome is named after the outcome (`Succeed`, `FailNotFound`).
-- **The exception: a predeclared log method** (`[LoggerMessage]`, which .NET recommends where logging is hot: it parses the template once and doesn't box the arguments) is named `Log` and its event (`LogConnectionLost`). It only logs, so it is a log statement with a name, not a helper.
+- **A helper that logs and returns an outcome is named after the outcome** (`Succeed`, `FailNotFound`), as the baseline's rule on logging in names asks.
 - **A phase of the run is `Run` and its name** (`RunEventTestAsync`, `RunWarmupAsync`); a part of one gets its own verb (`WarmUpDockerAsync`).
 
 ## Loops
