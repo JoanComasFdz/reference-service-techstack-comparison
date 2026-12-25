@@ -117,14 +117,14 @@ internal static class LoadTestSummary
     /// its distances to the ends of its distribution-free 95 % interval, the order statistics whose ranks are
     /// n·p ∓ 1.96·√(n·p·(1 − p)) (the normal approximation of the binomial count of times below the true percentile).
     /// Rounded up to two decimals, and at least 0.01 ms: the times are kept to two decimals, so two percentiles one step
-    /// apart can't be told apart. Null when an end of the interval falls outside the times: too few requests (at the
+    /// apart can't be told apart. None when an end of the interval falls outside the times: too few requests (at the
     /// 99th percentile, fewer than about 400) to bound the slowest ones.
     /// </summary>
     /// <remarks>
     /// It takes the requests as independent, as <c>MeanMargin</c> does after its correction: it covers the noise
     /// inside one run, not what changes from one run to the next.
     /// </remarks>
-    private static ResponseTimeMs? CalculatePercentileMargin(IReadOnlyList<double> sorted, double percentile)
+    private static Option<ResponseTimeMs> CalculatePercentileMargin(IReadOnlyList<double> sorted, double percentile)
     {
         var count = sorted.Count;
         var expected = count * percentile;
@@ -133,7 +133,7 @@ internal static class LoadTestSummary
         var upperRank = (int)Math.Ceiling(expected + spread);
         if (lowerRank < 1 || upperRank > count)
         {
-            return null;
+            return new Option<ResponseTimeMs>.None();
         }
 
         var rank = (int)Math.Ceiling(expected) - 1;
@@ -145,7 +145,8 @@ internal static class LoadTestSummary
         var roundedUp = Math.Ceiling(widest * 100) / 100;
         var margin = Math.Max(roundedUp, 0.01);
         // Distances between sorted times, so not negative.
-        return ResponseTimeMs.Parse(margin).OrThrow();
+        var marginMs = ResponseTimeMs.Parse(margin).OrThrow();
+        return new Option<ResponseTimeMs>.Some(marginMs);
     }
 
     /// <summary>

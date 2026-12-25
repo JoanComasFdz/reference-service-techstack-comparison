@@ -34,7 +34,7 @@ public sealed class RowCounter
     {
         try
         {
-            var databaseConnectionString = _connectionString.TargetDatabase(databaseName);
+            var databaseConnectionString = _connectionString.SwitchDatabase(databaseName);
             await using var connection = new NpgsqlConnection(databaseConnectionString);
             await connection.OpenAsync(cancellationToken);
             await using var command = new NpgsqlCommand(CountStatement.AllTables, connection);

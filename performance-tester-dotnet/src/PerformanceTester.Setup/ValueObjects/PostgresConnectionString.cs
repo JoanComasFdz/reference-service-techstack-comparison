@@ -44,7 +44,7 @@ public sealed record PostgresConnectionString : NonEmptyString
     }
 
     /// <summary>The same server, user and options, connected to <paramref name="databaseName"/>.</summary>
-    public string TargetDatabase(DatabaseName databaseName)
+    public string SwitchDatabase(DatabaseName databaseName)
     {
         var builder = new NpgsqlConnectionStringBuilder(Value) { Database = databaseName.Value };
         return builder.ConnectionString;

@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.SystemMonitoring;
 
 /// <summary>
@@ -22,8 +24,8 @@ public sealed record MachineCpu
     public required int PhysicalProcessors { get; init; }
 
     /// <summary>
-    /// The speed in MHz, or null when it isn't known: on Linux the first processor's current speed, on Windows the
+    /// The speed in MHz, or none when it isn't known: on Linux the first processor's current speed, on Windows the
     /// maximum.
     /// </summary>
-    public double? SpeedMhz { get; init; }
+    public Option<double> SpeedMhz { get; init; } = new Option<double>.None();
 }

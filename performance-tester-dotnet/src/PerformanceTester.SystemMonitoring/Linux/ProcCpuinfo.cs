@@ -1,3 +1,4 @@
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Text;
 
 namespace PerformanceTester.SystemMonitoring.Linux;
@@ -26,10 +27,11 @@ internal static class ProcCpuinfo
             .Select(pair => ControlCharacters.Clean(pair.Value))
             .DefaultIfEmpty(Hardware.Undetected.CpuModel)
             .First();
+        var unknownSpeed = new Option<double>.None();
         var speedMhz = pairs
             .Where(pair => pair.Key == "cpu MHz")
             .Select(pair => ParseMegahertz(pair.Value))
-            .FirstOrDefault(mhz => mhz is not null);
+            .FirstOrDefault(mhz => mhz is Option<double>.Some, unknownSpeed);
         var packages = pairs
             .Where(pair => pair.Key == "physical id")
             .Select(pair => pair.Value.Trim())
@@ -44,11 +46,12 @@ internal static class ProcCpuinfo
         };
     }
 
-    // "\t\t: 3686.400" → 3686.4, in every culture; null when it isn't a number. Null, not an Option: MachineCpu.SpeedMhz is
-    // the report's JSON field, where null is left out.
-    private static double? ParseMegahertz(string value)
+    // "\t\t: 3686.400" → 3686.4, in every culture; none when it isn't a number.
+    private static Option<double> ParseMegahertz(string value)
     {
         var trimmed = value.Trim();
-        return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var mhz) ? mhz : null;
+        return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var mhz)
+            ? new Option<double>.Some(mhz)
+            : new Option<double>.None();
     }
 }

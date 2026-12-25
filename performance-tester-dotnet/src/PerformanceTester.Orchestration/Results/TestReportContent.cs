@@ -227,8 +227,8 @@ internal static class TestReportContent
             AvgResponseTimeMs = result.AverageRequestDurationMs.Value,
             P95ResponseTimeMs = result.P95RequestDurationMs.Value,
             P99ResponseTimeMs = result.P99RequestDurationMs.Value,
-            P95MarginMs = result.P95MarginMs?.Value,
-            P99MarginMs = result.P99MarginMs?.Value,
+            P95MarginMs = result.P95MarginMs.Select(margin => margin.Value).ToNullable(),
+            P99MarginMs = result.P99MarginMs.Select(margin => margin.Value).ToNullable(),
             WasAborted = result.Outcome is ApiLoadTestOutcome.Aborted,
             AbortReason = abortReason,
             CpuSeconds = output.CpuTime.TotalSeconds,
@@ -299,7 +299,7 @@ internal static class TestReportContent
         Os = machine.Os,
         OsRelease = machine.OsRelease,
         OsVersion = machine.OsVersion,
-        WslVersion = machine.WslVersion,
+        WslVersion = machine.WslVersion.ToNullable(),
         Cpu = ToCpuInfo(machine.Cpu),
         Ram = ToRamInfo(machine.Ram),
         Disks = machine.Disks.Select(ToDiskInfo).ToList(),
@@ -310,15 +310,15 @@ internal static class TestReportContent
         Model = cpu.Model,
         LogicalProcessors = cpu.LogicalProcessors,
         PhysicalProcessors = cpu.PhysicalProcessors,
-        SpeedMhz = cpu.SpeedMhz,
+        SpeedMhz = cpu.SpeedMhz.ToNullable(),
     };
 
     private static RamInfo ToRamInfo(MachineRam ram) => new()
     {
         TotalGb = ram.TotalGb,
-        Speed = ram.Speed,
-        Type = ram.Type,
-        Manufacturer = ram.Manufacturer,
+        Speed = ram.Speed.ToNullable(),
+        Type = ram.Type.ToNullable(),
+        Manufacturer = ram.Manufacturer.ToNullable(),
     };
 
     private static DiskInfo ToDiskInfo(MachineDisk disk) => new()
@@ -326,6 +326,6 @@ internal static class TestReportContent
         Name = disk.Name,
         Size = disk.Size,
         Type = disk.Type,
-        Model = disk.Model,
+        Model = disk.Model.ToNullable(),
     };
 }

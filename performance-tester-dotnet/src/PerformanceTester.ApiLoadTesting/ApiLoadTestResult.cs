@@ -1,4 +1,5 @@
 using PerformanceTester.ApiLoadTesting.ValueObjects;
+using PerformanceTester.Functional;
 
 namespace PerformanceTester.ApiLoadTesting;
 
@@ -35,11 +36,11 @@ public sealed record ApiLoadTestResult(
     /// <summary>
     /// How far <see cref="P95RequestDurationMs"/> could be off from this run's own requests: the larger distance from it
     /// to an end of the distribution-free 95 % interval of the percentile, from the order statistics of the successful requests' times
-    /// (<see cref="Summary.LoadTestSummary"/>), never less than 0.01 ms, the resolution the times are kept with. Null
+    /// (<see cref="Summary.LoadTestSummary"/>), never less than 0.01 ms, the resolution the times are kept with. None
     /// when there are too few requests to bound it.
     /// </summary>
-    public ResponseTimeMs? P95MarginMs { get; init; }
+    public Option<ResponseTimeMs> P95MarginMs { get; init; } = new Option<ResponseTimeMs>.None();
 
     /// <summary>The same for <see cref="P99RequestDurationMs"/>.</summary>
-    public ResponseTimeMs? P99MarginMs { get; init; }
+    public Option<ResponseTimeMs> P99MarginMs { get; init; } = new Option<ResponseTimeMs>.None();
 }

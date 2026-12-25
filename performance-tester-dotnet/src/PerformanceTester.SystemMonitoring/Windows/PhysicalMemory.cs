@@ -38,14 +38,26 @@ internal static class PhysicalMemory
     {
         var first = modules[0];
         var totalGb = modules.Sum(module => module.Bytes) / 1024.0 / 1024.0 / 1024.0;
-        var speed = first.SpeedMhz > 0 ? string.Create(CultureInfo.InvariantCulture, $"{first.SpeedMhz} MHz") : null;
+        var speed = DescribeSpeed(first.SpeedMhz);
         var type = MemoryType.FromSmbios(first.SmbiosMemoryType);
         return new MachineRam
         {
             TotalGb = Math.Round(totalGb, 2),
             Speed = speed,
-            Type = type.Match<string?>(some => some.Value, none => null),
-            Manufacturer = first.Manufacturer.Match<string?>(some => ControlCharacters.Clean(some.Value), none => null),
+            Type = type,
+            Manufacturer = first.Manufacturer.Select(ControlCharacters.Clean),
         };
+    }
+
+    // "5200 MHz"; none when Windows doesn't give it (0).
+    private static Option<string> DescribeSpeed(long speedMhz)
+    {
+        if (speedMhz <= 0)
+        {
+            return new Option<string>.None();
+        }
+
+        var text = string.Create(CultureInfo.InvariantCulture, $"{speedMhz} MHz");
+        return new Option<string>.Some(text);
     }
 }

@@ -48,9 +48,10 @@ internal static class K6Output
             return new Failure(empty);
         }
 
-        if (ReadLeadingMetric(line) is { } leading && !IsUsed(leading))
+        var leading = ReadLeadingMetric(line);
+        if (leading is Option<string>.Some { Value: var metric } && !IsUsed(metric))
         {
-            var unused = new ParseLineError.IrrelevantMetric(leading);
+            var unused = new ParseLineError.IrrelevantMetric(metric);
             return new Failure(unused);
         }
 
@@ -99,19 +100,19 @@ internal static class K6Output
     }
 
     /// <summary>
-    /// The metric's name when <paramref name="line"/> starts the way k6 starts a point's line; null otherwise, and the
+    /// The metric's name when <paramref name="line"/> starts the way k6 starts a point's line; none otherwise, and the
     /// line is parsed in full.
     /// </summary>
-    private static string? ReadLeadingMetric(string line)
+    private static Option<string> ReadLeadingMetric(string line)
     {
         if (!line.StartsWith(PointPrefix, StringComparison.Ordinal))
         {
-            return null;
+            return new Option<string>.None();
         }
 
         var nameStart = PointPrefix.Length;
         var nameLength = line.AsSpan(nameStart).IndexOf('"');
-        return nameLength < 0 ? null : line.Substring(nameStart, nameLength);
+        return nameLength < 0 ? new Option<string>.None() : line.Substring(nameStart, nameLength);
     }
 
     private static bool IsUsed(string metric) => metric is "http_reqs" or "http_req_duration" or "vus";

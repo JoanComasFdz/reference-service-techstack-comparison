@@ -1,4 +1,5 @@
 using PerformanceTester.ApiLoadTesting.K6;
+using PerformanceTester.Functional;
 
 namespace PerformanceTester.ApiLoadTesting.Reading;
 
@@ -36,24 +37,26 @@ internal static class OutputReader
 
     private static ReadingState CountUnreadable(ReadingState state, ParseLineError error)
     {
-        return FindUnreadableLine(error) is null ? state : state with { Unreadable = state.Unreadable.Next() };
+        var unreadable = FindUnreadableLine(error);
+        return unreadable.Match(some => state with { Unreadable = state.Unreadable.Next() }, none => state);
     }
 
     private static IReadOnlyList<ReadingAction> FlagUnreadable(ParseLineError error)
     {
-        return FindUnreadableLine(error) is { } line ? [new ReadingAction.LogUnreadable(line)] : NothingToKeep;
+        var unreadable = FindUnreadableLine(error);
+        return unreadable.Match<IReadOnlyList<ReadingAction>>(some => [new ReadingAction.LogUnreadable(some.Value)], none => NothingToKeep);
     }
 
     /// <summary>
     /// The line when <paramref name="error"/> says it was meant to be read but couldn't be: it isn't JSON, or it is a
     /// point without a time or a number. k6 writes nothing else to its output, so such a line is a measurement lost,
-    /// perhaps a request. Null for the lines skipped on purpose.
+    /// perhaps a request. None for the lines skipped on purpose.
     /// </summary>
-    private static string? FindUnreadableLine(ParseLineError error) => error.Match<string?>(
-        emptyLine => null,
+    private static Option<string> FindUnreadableLine(ParseLineError error) => error.Match<Option<string>>(
+        emptyLine => new Option<string>.None(),
         invalidJson => invalidJson.Line,
-        notAPoint => null,
-        irrelevantMetric => null,
+        notAPoint => new Option<string>.None(),
+        irrelevantMetric => new Option<string>.None(),
         malformedPoint => malformedPoint.Line);
 
     private static IReadOnlyList<ReadingAction> Keep(K6Point point) => [new ReadingAction.KeepPoint(point)];

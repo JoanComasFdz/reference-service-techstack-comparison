@@ -1,12 +1,11 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.SystemMonitoring;
 
 /// <summary>
 /// The machine the tester runs on, as <see cref="IMachineDetector"/> detected it. Orchestration copies it into the
 /// report's <c>SystemInfo</c>.
 /// </summary>
-/// <remarks>
-/// Its optional values are <c>null</c>, not <c>Option</c>, as in the report file's JSON that it becomes.
-/// </remarks>
 public sealed record Machine
 {
     /// <summary>
@@ -26,10 +25,10 @@ public sealed record Machine
     public required string OsVersion { get; init; }
 
     /// <summary>
-    /// "WSL1" or "WSL2" under WSL, otherwise null. Under WSL2, <see cref="Ram"/> and <see cref="Disks"/> are the Windows
+    /// "WSL1" or "WSL2" under WSL, otherwise none. Under WSL2, <see cref="Ram"/> and <see cref="Disks"/> are the Windows
     /// host's.
     /// </summary>
-    public string? WslVersion { get; init; }
+    public Option<string> WslVersion { get; init; } = new Option<string>.None();
 
     /// <summary>
     /// CPU information.

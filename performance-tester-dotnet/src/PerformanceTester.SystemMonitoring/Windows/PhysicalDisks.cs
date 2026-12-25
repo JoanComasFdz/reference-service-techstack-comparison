@@ -66,6 +66,6 @@ internal static class PhysicalDisks
         Name = disk.FriendlyName.Length > 0 ? disk.FriendlyName : UnknownName,
         Size = DiskSize.Format(disk.Bytes),
         Type = DiskType.FromMediaAndBus(disk.MediaType, disk.BusType),
-        Model = disk.FriendlyName.Length > 0 ? disk.FriendlyName : null,
+        Model = disk.FriendlyName.Length > 0 ? new Option<string>.Some(disk.FriendlyName) : new Option<string>.None(),
     };
 }

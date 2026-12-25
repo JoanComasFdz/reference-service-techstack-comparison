@@ -85,7 +85,7 @@ public sealed class DatabaseCleaner
     {
         try
         {
-            var databaseConnectionString = _connectionString.TargetDatabase(databaseName);
+            var databaseConnectionString = _connectionString.SwitchDatabase(databaseName);
             await using var connection = new NpgsqlConnection(databaseConnectionString);
             await connection.OpenAsync(cancellationToken);
             var tables = await ListTablesAsync(connection, cancellationToken);
