@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
@@ -62,9 +63,15 @@ public sealed class ApiWarmup : IDisposable
             _logger.LogWarning("Warmup: {Failed} {Api} calls of the batch failed", failed, name);
         }
 
-        return unansweredInARow < MaxUnansweredInARow
-            ? new Result<int, string>.Success(failed)
-            : new Result<int, string>.Failure($"{unansweredInARow} {name} calls in a row got no answer within {CallTimeout.TotalSeconds:F0} s");
+        if (unansweredInARow < MaxUnansweredInARow)
+        {
+            return new Result<int, string>.Success(failed);
+        }
+
+        var failure = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{unansweredInARow} {name} calls in a row got no answer within {CallTimeout.TotalSeconds:F0} s");
+        return new Result<int, string>.Failure(failure);
     }
 
     /// <inheritdoc/>

@@ -65,7 +65,6 @@ internal sealed class WindowsMachineDetector : IMachineDetector
             Os = Os,
             OsRelease = release,
             OsVersion = Environment.OSVersion.VersionString,
-            WslVersion = null,
             Cpu = cpuInfo,
             Ram = ramInfo,
             Disks = disks,

@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.SystemMonitoring;
 
 /// <summary>
@@ -24,7 +26,7 @@ public sealed record MachineDisk
     public required string Type { get; init; }
 
     /// <summary>
-    /// Its model on Windows, or null when it isn't known (always on Linux).
+    /// Its model on Windows, or none when it isn't known (always on Linux).
     /// </summary>
-    public string? Model { get; init; }
+    public Option<string> Model { get; init; } = new Option<string>.None();
 }

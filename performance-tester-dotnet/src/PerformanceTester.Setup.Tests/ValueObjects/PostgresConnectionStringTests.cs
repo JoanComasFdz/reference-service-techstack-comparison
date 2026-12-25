@@ -24,14 +24,14 @@ public sealed class PostgresConnectionStringTests
         }
     }
 
-    public sealed class TargetDatabase
+    public sealed class SwitchDatabase
     {
         [Fact]
         public void OtherDatabase_KeepsTheServerAndSwitchesTheDatabase()
         {
             var connectionString = PostgresConnectionString.Parse(Server).OrThrow();
             var databaseName = DatabaseName.Parse("go_db").OrThrow();
-            var forDatabase = connectionString.TargetDatabase(databaseName);
+            var forDatabase = connectionString.SwitchDatabase(databaseName);
             Assert.Equal("Host=localhost;Port=5432;Username=admin;Password=secret;Database=go_db", forDatabase);
         }
     }

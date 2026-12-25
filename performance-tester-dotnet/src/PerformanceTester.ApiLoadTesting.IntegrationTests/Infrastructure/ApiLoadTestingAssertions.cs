@@ -133,8 +133,8 @@ public static class ApiLoadTestingAssertions
             Assert.True(onTheRightSide, $"Expected {name} {side} {extraMs} ms with {slowShare:P0} of the reads slow, got {ms} ms");
         }
 
-        Assert.NotNull(result.P95MarginMs);
-        Assert.NotNull(result.P99MarginMs);
+        Assert.IsType<Option<ResponseTimeMs>.Some>(result.P95MarginMs);
+        Assert.IsType<Option<ResponseTimeMs>.Some>(result.P99MarginMs);
     }
 
     /// <summary>

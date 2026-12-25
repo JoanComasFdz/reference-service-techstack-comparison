@@ -60,7 +60,6 @@ internal sealed class LinuxMachineDetector : IMachineDetector
             ? await ReadHostDisksAsync()
             : await ReadDisksFromLsblkAsync();
         var release = distroName.ValueOr(kernelVersion);
-        var wsl = _wslVersion.Match<string?>(some => some.Value, none => null);
         var undetectedCpu = Undetected.BuildCpu(logicalProcessors);
         var cpuInfo = ValueOrUndetected(cpu, "CPU", undetectedCpu);
         return new Machine
@@ -68,7 +67,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
             Os = Os,
             OsRelease = release,
             OsVersion = Environment.OSVersion.VersionString,
-            WslVersion = wsl,
+            WslVersion = _wslVersion,
             Cpu = cpuInfo,
             Ram = ramInfo,
             Disks = disks,

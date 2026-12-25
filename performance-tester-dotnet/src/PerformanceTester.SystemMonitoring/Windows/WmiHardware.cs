@@ -42,9 +42,9 @@ internal static class WmiHardware
         var ram = new MachineRam
         {
             TotalGb = Math.Round(totalGb, 2),
-            Speed = first.Speed.Match<string?>(some => $"{some.Value} MHz", none => null),
-            Type = type.Match<string?>(some => some.Value, none => null),
-            Manufacturer = first.Manufacturer.Match<string?>(some => ControlCharacters.Clean(some.Value), none => null),
+            Speed = first.Speed.Select(speed => $"{speed} MHz"),
+            Type = type,
+            Manufacturer = first.Manufacturer.Select(ControlCharacters.Clean),
         };
         return new Result<MachineRam, string>.Success(ram);
     }
@@ -69,7 +69,7 @@ internal static class WmiHardware
             Model = ControlCharacters.Clean(model),
             LogicalProcessors = logicalProcessors,
             PhysicalProcessors = cores,
-            SpeedMhz = speed > 0 ? speed : null,
+            SpeedMhz = speed > 0 ? new Option<double>.Some(speed) : new Option<double>.None(),
         };
     }
 
@@ -80,11 +80,11 @@ internal static class WmiHardware
 
     private static MachineDisk ToDiskInfo(WmiDiskDrive drive)
     {
-        var model = drive.Model.Match<string?>(some => ControlCharacters.Clean(some.Value), none => null);
+        var model = drive.Model.Select(ControlCharacters.Clean);
         var mediaType = drive.MediaType.ValueOr(string.Empty);
         return new MachineDisk
         {
-            Name = model ?? "Unknown Disk",
+            Name = model.ValueOr("Unknown Disk"),
             Size = DiskSize.Format(drive.Bytes),
             Type = DiskType.FromWmiMediaType(mediaType),
             Model = model,

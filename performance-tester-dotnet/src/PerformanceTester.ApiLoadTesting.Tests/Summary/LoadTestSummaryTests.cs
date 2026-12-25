@@ -159,8 +159,8 @@ public sealed class LoadTestSummaryTests
             var points = Enumerable.Range(1, 1000).SelectMany(milliseconds => BuildRequests(1, atMs: 0, milliseconds)).ToList();
 
             var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
-            var p95Margin = Assert.IsType<ResponseTimeMs>(result.P95MarginMs);
-            var p99Margin = Assert.IsType<ResponseTimeMs>(result.P99MarginMs);
+            var p95Margin = Assert.IsType<Option<ResponseTimeMs>.Some>(result.P95MarginMs).Value;
+            var p99Margin = Assert.IsType<Option<ResponseTimeMs>.Some>(result.P99MarginMs).Value;
             Assert.Equal(14, p95Margin.Value);
             Assert.Equal(7, p99Margin.Value);
         }
@@ -173,9 +173,9 @@ public sealed class LoadTestSummaryTests
             var points = Enumerable.Range(1, 100).SelectMany(milliseconds => BuildRequests(1, atMs: 0, milliseconds)).ToList();
 
             var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
-            var p95Margin = Assert.IsType<ResponseTimeMs>(result.P95MarginMs);
+            var p95Margin = Assert.IsType<Option<ResponseTimeMs>.Some>(result.P95MarginMs).Value;
             Assert.Equal(5, p95Margin.Value);
-            Assert.Null(result.P99MarginMs);
+            Assert.IsType<Option<ResponseTimeMs>.None>(result.P99MarginMs);
         }
 
         [Fact]
@@ -185,8 +185,8 @@ public sealed class LoadTestSummaryTests
             var points = BuildRequests(1000, atMs: 0, milliseconds: 0.5).ToList();
 
             var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(1), Completed);
-            var p95Margin = Assert.IsType<ResponseTimeMs>(result.P95MarginMs);
-            var p99Margin = Assert.IsType<ResponseTimeMs>(result.P99MarginMs);
+            var p95Margin = Assert.IsType<Option<ResponseTimeMs>.Some>(result.P95MarginMs).Value;
+            var p99Margin = Assert.IsType<Option<ResponseTimeMs>.Some>(result.P99MarginMs).Value;
             Assert.Equal(0.01, p95Margin.Value);
             Assert.Equal(0.01, p99Margin.Value);
         }
