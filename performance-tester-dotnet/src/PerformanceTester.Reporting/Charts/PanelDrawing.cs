@@ -29,7 +29,8 @@ internal static class PanelDrawing
         var plot = new Plot();
         ConfigureAxisLabel(plot.Axes.Left, panel.Left);
         panel.Right.Tap(right => ConfigureAxisLabel(plot.Axes.Right, right));
-        if (panel.Series.Count == 0 && panel.Right is Functional.Option<AxisLabel>.Some)
+        var hasRightAxis = panel.Right.Match(some => true, none => false);
+        if (panel.Series.Count == 0 && hasRightAxis)
         {
             // An empty resource panel keeps both axes, with a default range, so the panels line up.
             plot.Axes.Left.IsVisible = true;

@@ -105,11 +105,13 @@ public sealed class ApiWarmup : IDisposable
     private async Task<HttpResponseMessage> SendAsync(LoadRequest request, CancellationToken cancellationToken)
     {
         var url = request.Target.Value;
-        if (request is LoadRequest.Read)
-        {
-            return await _client.GetAsync(url, cancellationToken);
-        }
+        return await request.Match(
+            read => _client.GetAsync(url, cancellationToken),
+            write => PostWriteAsync(url, cancellationToken));
+    }
 
+    private async Task<HttpResponseMessage> PostWriteAsync(string url, CancellationToken cancellationToken)
+    {
         using var content = new StringContent(WriteBody, Encoding.UTF8, "application/json");
         return await _client.PostAsync(url, content, cancellationToken);
     }

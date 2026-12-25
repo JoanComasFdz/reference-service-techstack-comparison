@@ -38,7 +38,8 @@ The first five sections can be checked by reading the code. The last one can't, 
 ## Failures
 
 - **Expected failures are returned, unexpected ones are thrown.** A failure that is a normal outcome is a `Result`; a bug or a broken invariant throws. Where you wrap an API that throws, catch its expected exceptions there, once, and return them as a `Result`. ([Axiom 17][A17l])
-- **`Result`s are composed, not checked.** `Map`, `Bind` and `MapError`, never nested `if (result.IsSuccess)`. Steps that can fail form a railway: the first failure skips the rest. Effects are chained the same way only when nothing is decided between them, every failure ends the process, and stopping halfway does no harm. Otherwise it is a sandwich or a loop. ([Axiom 18][A18], [Axiom 20][A20])
+- **`Result`s are composed, not checked.** `Map`, `Bind` and `MapError`, never `if (result.IsSuccess)`. Steps that can fail form a railway: the first failure skips the rest. Effects are chained the same way only when nothing is decided between them, every failure ends the process, and stopping halfway does no harm. Otherwise it is a sandwich or a loop. ([Axiom 18][A18], [Axiom 20][A20])
+- **A type pattern on one case of a `Result` or an `Option` is the same check.** `result is Success<T, E>` drops the failure without saying so. Use `Match`, also for a yes/no question. The pattern stays in the type's own functions (`Map`, `Combine`), in a test that asserts the case, and around a `yield return`, which a lambda can't hold. ([Axiom 18][A18])
 - **Independent validation errors are accumulated** with `Combine`, not stopped at the first. ([Axiom 21][A21])
 
 ## Core and shell
