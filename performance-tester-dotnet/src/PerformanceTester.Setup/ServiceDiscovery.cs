@@ -76,17 +76,17 @@ public sealed class ServiceDiscovery
     /// </summary>
     private async Task<Option<ProcessId>> FindFirstAsync(IEnumerable<ListeningProcessQuery> queries, CancellationToken cancellationToken)
     {
-        var remaining = queries.ToList();
-        if (remaining.Count == 0)
+        foreach (var query in queries)
         {
-            return new Option<ProcessId>.None();
+            var processId = await RunAsync(query, cancellationToken);
+            var found = processId.Match(some => true, none => false);
+            if (found)
+            {
+                return processId;
+            }
         }
 
-        var processId = await RunAsync(remaining[0], cancellationToken);
-        var rest = remaining.Skip(1);
-        return await processId.Match(
-            some => Task.FromResult(processId),
-            none => FindFirstAsync(rest, cancellationToken));
+        return new Option<ProcessId>.None();
     }
 
     private static bool IsListening(Port port)
