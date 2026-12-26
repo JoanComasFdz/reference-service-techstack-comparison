@@ -10,8 +10,32 @@ namespace PerformanceTester.DockerMonitoring.Monitoring;
 /// Monitors one container: the shell around <see cref="ConnectionDecider"/>. Each turn of its loop observes what
 /// the current state calls for, lets the decider choose the next step, and carries out the actions it returned.
 /// </summary>
-internal sealed class ContainerMonitor
+internal sealed partial class ContainerMonitor
 {
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Warming up Docker API for container {ContainerName}...")]
+    private partial void LogWarmingUp(ContainerName containerName);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Docker API warmup complete for container {ContainerName}")]
+    private partial void LogWarmedUp(ContainerName containerName);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Docker monitor completed for container {ContainerName}: {SampleCount} samples")]
+    private partial void LogMonitoringCompleted(ContainerName containerName, int sampleCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to resolve container {ContainerName}: {Reason}")]
+    private partial void LogResolveFailed(ContainerName containerName, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Stream failed for container {ContainerName}, retrying in {RetrySeconds:F1}s (retry {Attempt}/{MaxAttempts})")]
+    private partial void LogStreamFailed(Exception exception, ContainerName containerName, double retrySeconds, AttemptCount attempt, AttemptCount maxAttempts);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Stream ended for container {ContainerName}, retrying in {RetrySeconds:F1}s (retry {Attempt}/{MaxAttempts})")]
+    private partial void LogStreamEnded(ContainerName containerName, double retrySeconds, AttemptCount attempt, AttemptCount maxAttempts);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Container {ContainerName} not found when reconnecting ({Reason}), retrying in {RetrySeconds:F1}s (retry {Attempt}/{MaxAttempts})")]
+    private partial void LogNotFoundOnReconnect(ContainerName containerName, string reason, double retrySeconds, AttemptCount attempt, AttemptCount maxAttempts);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Streaming failed permanently for container {ContainerName} after {Attempts} failed attempts in a row")]
+    private partial void LogGaveUp(ContainerName containerName, AttemptCount attempts);
+
     private readonly ContainerName _containerName;
     private readonly DockerStatsClient _client;
     private readonly ILogger _logger;
@@ -33,12 +57,12 @@ internal sealed class ContainerMonitor
     /// </summary>
     public async Task WarmUpAsync(CancellationToken ct)
     {
-        _logger.LogDebug("Warming up Docker API for container {ContainerName}...", _containerName);
+        LogWarmingUp(_containerName);
         var containerId = await _client.GetContainerIdAsync(_containerName, ct);
         await containerId.Match(
             found => ReadSnapshotAsync(found.Value, ct),
             notFound => Task.CompletedTask);
-        _logger.LogDebug("Docker API warmup complete for container {ContainerName}", _containerName);
+        LogWarmedUp(_containerName);
     }
 
     /// <summary>
@@ -69,10 +93,7 @@ internal sealed class ContainerMonitor
             var stoppedEarly = new Result<Unit, string>.Failure(
                 $"Docker monitoring of container {_containerName.Value} stopped before collecting a sample");
             firstSample.TrySetResult(stoppedEarly);
-            _logger.LogInformation(
-                "Docker monitor completed for container {ContainerName}: {Count} samples",
-                _containerName,
-                samples.Count);
+            LogMonitoringCompleted(_containerName, samples.Count);
         }
 
         return samples;
@@ -130,35 +151,12 @@ internal sealed class ContainerMonitor
                 recordSample => samples.Add(recordSample.Metrics),
                 report => reportProgress(report.Progress),
                 signalFirstSample => firstSample.TrySetResult(Sampled),
-                logResolveFailed => _logger.LogWarning(
-                    "Failed to resolve container {ContainerName}: {Error}",
-                    _containerName,
-                    logResolveFailed.Error),
+                logResolveFailed => LogResolveFailed(_containerName, logResolveFailed.Error),
                 logDisconnected => logDisconnected.Error.Match(
-                    error => _logger.LogWarning(
-                        error.Value,
-                        "Stream failed for container {ContainerName}, retrying in {Delay:F1}s (retry {Count}/{Max})",
-                        _containerName,
-                        logDisconnected.RetryIn.TotalSeconds,
-                        logDisconnected.Failures,
-                        ReconnectPolicy.MaxAttempts),
-                    ended => _logger.LogWarning(
-                        "Stream ended for container {ContainerName}, retrying in {Delay:F1}s (retry {Count}/{Max})",
-                        _containerName,
-                        logDisconnected.RetryIn.TotalSeconds,
-                        logDisconnected.Failures,
-                        ReconnectPolicy.MaxAttempts)),
-                logNotFoundOnReconnect => _logger.LogWarning(
-                    "Container {ContainerName} not found when reconnecting ({Error}), retrying in {Delay:F1}s (retry {Count}/{Max})",
-                    _containerName,
-                    logNotFoundOnReconnect.Error,
-                    logNotFoundOnReconnect.RetryIn.TotalSeconds,
-                    logNotFoundOnReconnect.Failures,
-                    ReconnectPolicy.MaxAttempts),
-                logGaveUp => _logger.LogError(
-                    "Streaming failed permanently for container {ContainerName} after {Attempts} failed attempts in a row",
-                    _containerName,
-                    logGaveUp.Attempts));
+                    error => LogStreamFailed(error.Value, _containerName, logDisconnected.RetryIn.TotalSeconds, logDisconnected.Failures, ReconnectPolicy.MaxAttempts),
+                    ended => LogStreamEnded(_containerName, logDisconnected.RetryIn.TotalSeconds, logDisconnected.Failures, ReconnectPolicy.MaxAttempts)),
+                logNotFoundOnReconnect => LogNotFoundOnReconnect(_containerName, logNotFoundOnReconnect.Error, logNotFoundOnReconnect.RetryIn.TotalSeconds, logNotFoundOnReconnect.Failures, ReconnectPolicy.MaxAttempts),
+                logGaveUp => LogGaveUp(_containerName, logGaveUp.Attempts));
         }
     }
 

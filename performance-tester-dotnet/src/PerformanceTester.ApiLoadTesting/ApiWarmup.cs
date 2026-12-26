@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
@@ -15,8 +16,20 @@ namespace PerformanceTester.ApiLoadTesting;
 /// a row got no answer, the batch stops and fails. One <see cref="HttpClient"/> serves every call, so connections are
 /// reused like k6's.
 /// </remarks>
-public sealed class ApiWarmup : IDisposable
+public sealed partial class ApiWarmup : IDisposable
 {
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Warmup: {Failed} {Api} calls of the batch failed")]
+    private partial void LogBatchCallsFailed(int failed, string api);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Warmup {Api} call {Call} failed with status {StatusCode}")]
+    private partial void LogCallRefused(string api, int call, HttpStatusCode statusCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Warmup {Api} call {Call} failed")]
+    private partial void LogCallFailed(Exception exception, string api, int call);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Warmup {Api} call {Call} timed out")]
+    private partial void LogCallTimedOut(Exception exception, string api, int call);
+
     // One instrument.status.changed event, in the shape the tester publishes, for the write API's warmup calls. k6's
     // script builds its own per call (K6Script), with a random device and status.
     private const string WriteBody = """
@@ -60,7 +73,7 @@ public sealed class ApiWarmup : IDisposable
 
         if (failed > 0)
         {
-            _logger.LogWarning("Warmup: {Failed} {Api} calls of the batch failed", failed, name);
+            LogBatchCallsFailed(failed, name);
         }
 
         if (unansweredInARow < MaxUnansweredInARow)
@@ -84,20 +97,20 @@ public sealed class ApiWarmup : IDisposable
             using var response = await SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogWarning("Warmup {Api} call {Index} failed with status {StatusCode}", name, call, response.StatusCode);
+                LogCallRefused(name, call, response.StatusCode);
             }
 
             return response.IsSuccessStatusCode ? Answer.Succeeded : Answer.Failed;
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogWarning(ex, "Warmup {Api} call {Index} failed", name, call);
+            LogCallFailed(ex, name, call);
             return Answer.None;
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             // HttpClient reports its own timeout as a cancellation; the caller's cancellation still propagates.
-            _logger.LogWarning(ex, "Warmup {Api} call {Index} timed out", name, call);
+            LogCallTimedOut(ex, name, call);
             return Answer.None;
         }
     }

@@ -20,8 +20,14 @@ namespace PerformanceTester.SystemMonitoring.Windows;
 /// symbol). Built elsewhere, the CPU and RAM are unknown and the disks come from PowerShell alone.
 /// </remarks>
 [SupportedOSPlatform("windows")]
-internal sealed class WindowsMachineDetector : IMachineDetector
+internal sealed partial class WindowsMachineDetector : IMachineDetector
 {
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't list the disks with PowerShell, asking WMI instead: {Reason}")]
+    private partial void LogPowerShellDisksUnread(string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't detect the machine's {Part}, the report leaves it unknown: {Reason}")]
+    private partial void LogPartUndetected(string part, string reason);
+
     private const string Os = "Windows";
 
     private readonly CommandRunner _commands;
@@ -73,7 +79,7 @@ internal sealed class WindowsMachineDetector : IMachineDetector
 
     private async Task<IReadOnlyList<MachineDisk>> ReadDisksFromWmiAsync(string powerShellFailure)
     {
-        _logger.LogWarning("Couldn't list the disks with PowerShell, asking WMI instead: {Reason}", powerShellFailure);
+        LogPowerShellDisksUnread(powerShellFailure);
         var drives = await ReadDiskDrivesAsync();
         var disks = drives.Select(WmiHardware.ToMachineDisks);
         return ValueOrUndetected(disks, "disks", []);
@@ -82,7 +88,7 @@ internal sealed class WindowsMachineDetector : IMachineDetector
     private T ValueOrUndetected<T>(Result<T, string> detected, string part, T undetected) =>
         detected.ValueOr(error =>
         {
-            _logger.LogWarning("Couldn't detect the machine's {Part}, the report leaves it unknown: {Reason}", part, error);
+            LogPartUndetected(part, error);
             return undetected;
         });
 

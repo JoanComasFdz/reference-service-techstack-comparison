@@ -24,8 +24,35 @@ namespace PerformanceTester.EventConsuming;
 /// <see cref="EventTracking.Decide"/> say whether to keep waiting (and sample the throughput), succeed or time out.
 /// One tracking call at a time, and one caller connects and disconnects it.
 /// </remarks>
-public sealed class EventConsumer
+public sealed partial class EventConsumer
 {
+    [LoggerMessage(Level = LogLevel.Warning, Message = "EventConsumer already connected to RabbitMQ")]
+    private partial void LogAlreadyConnected();
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "EventConsumer connecting to RabbitMQ at {ConnectionString}")]
+    private partial void LogConnecting(RabbitMqConnectionString connectionString);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "✓ Consuming queue '{QueueName}', bound to '{Exchange}' with routing key '{RoutingKey}'")]
+    private partial void LogConsuming(QueueName queueName, string exchange, string routingKey);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "=== Starting event tracking: expecting {EventCount} events, inactivity timeout: {TimeoutSeconds}s ===")]
+    private partial void LogTrackingStarted(EventCount eventCount, double timeoutSeconds);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "✓ Target count reached: {Received}/{EventCount} events")]
+    private partial void LogTargetReached(int received, EventCount eventCount);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Could not acknowledge an event: the channel is closed")]
+    private partial void LogAcknowledgementSkipped(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "EventConsumer disconnecting from RabbitMQ...")]
+    private partial void LogDisconnecting();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "RabbitMQ connection was already closed")]
+    private partial void LogConnectionAlreadyClosed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "✓ EventConsumer disconnected")]
+    private partial void LogDisconnected();
+
     /// <summary>The queue the consumer declares and reads, unless <c>AddEventConsuming</c> is given another.</summary>
     public const string DefaultQueueName = "performancetesterdotnet";
 
@@ -62,7 +89,7 @@ public sealed class EventConsumer
         var connected = _connection.Match(open => true, closed => false);
         if (connected)
         {
-            _logger.LogWarning("EventConsumer already connected to RabbitMQ");
+            LogAlreadyConnected();
             return new Result<Unit, string>.Success(Unit.Value);
         }
 
@@ -72,12 +99,10 @@ public sealed class EventConsumer
         }
         catch (BrokerUnreachableException ex)
         {
-            _logger.LogError(ex, "EventConsumer can't reach RabbitMQ");
             return new Result<Unit, string>.Failure($"RabbitMQ can't be reached: {ex.Message}");
         }
         catch (Exception ex) when (BrokerErrors.IsClosed(ex))
         {
-            _logger.LogError(ex, "RabbitMQ closed the EventConsumer's connection while it subscribed");
             return new Result<Unit, string>.Failure($"RabbitMQ closed the connection: {ex.Message}");
         }
 
@@ -117,10 +142,7 @@ public sealed class EventConsumer
         CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(inactivityTimeout, TimeSpan.Zero);
-        _logger.LogInformation(
-            "=== Starting event tracking: expecting {Count} events, inactivity timeout: {Timeout}s ===",
-            expectedCount,
-            inactivityTimeout.TotalSeconds);
+        LogTrackingStarted(expectedCount, inactivityTimeout.TotalSeconds);
         var startedAt = RunClock.UtcNow;
         var countAtStart = Volatile.Read(ref _received);
         // The callback wakes the loop at the target, so the call returns when the last event arrives, not at the next
@@ -219,7 +241,7 @@ public sealed class EventConsumer
 
     private Result<IReadOnlyList<EventThroughputSample>, string> Complete(TrackingDecision.Reached reached, Action<EventConsumerProgress> reportProgress)
     {
-        _logger.LogInformation("✓ Target count reached: {Current}/{Expected} events", reached.Received, reached.Final.Expected);
+        LogTargetReached(reached.Received, reached.Final.Expected);
         // A count of received events is never negative.
         var received = EventCount.Parse(reached.Received).OrThrow();
         var progress = new EventConsumerProgress.TargetReached(received);
@@ -229,7 +251,6 @@ public sealed class EventConsumer
 
     private Result<IReadOnlyList<EventThroughputSample>, string> Fail(TrackingDecision.TimedOut timedOut, Action<EventConsumerProgress> reportProgress)
     {
-        _logger.LogError("❌ {Reason}", timedOut.Reason);
         // A count of received events is never negative.
         var received = EventCount.Parse(timedOut.Received).OrThrow();
         var progress = new EventConsumerProgress.TimedOut(received, timedOut.Final.Expected);
@@ -246,23 +267,19 @@ public sealed class EventConsumer
         catch (Exception ex) when (BrokerErrors.IsClosed(ex))
         {
             // The channel closed while disconnecting; the broker redelivers unacknowledged events to the next consumer.
-            _logger.LogDebug(ex, "Could not acknowledge an event: the channel is closed");
+            LogAcknowledgementSkipped(ex);
         }
     }
 
     private async Task OpenAsync(CancellationToken cancellationToken)
     {
-        _logger.LogInformation("EventConsumer connecting to RabbitMQ at {ConnectionString}", _connectionString);
+        LogConnecting(_connectionString);
         var factory = new ConnectionFactory { Uri = _connectionString.ToUri() };
         var connection = await factory.CreateConnectionAsync(cancellationToken);
         var channel = await ChannelOpening.OpenOrCloseAsync(connection, SubscribeAsync, cancellationToken);
         var opened = new ChannelConnection<IConnection, IChannel>(connection, channel);
         _connection = new Option<ChannelConnection<IConnection, IChannel>>.Some(opened);
-        _logger.LogInformation(
-            "✓ Consuming queue '{Queue}', bound to '{Exchange}' with routing key '{RoutingKey}'",
-            _queueName,
-            ReferenceServiceExchange.Name,
-            Subscription.RoutingKey);
+        LogConsuming(_queueName, ReferenceServiceExchange.Name, Subscription.RoutingKey);
     }
 
     private async Task<IChannel> SubscribeAsync(IConnection connection, CancellationToken cancellationToken)
@@ -305,7 +322,7 @@ public sealed class EventConsumer
 
     private async Task CloseAsync(ChannelConnection<IConnection, IChannel> open)
     {
-        _logger.LogInformation("EventConsumer disconnecting from RabbitMQ...");
+        LogDisconnecting();
         try
         {
             await open.Channel.CloseAsync();
@@ -314,13 +331,13 @@ public sealed class EventConsumer
         catch (Exception ex) when (BrokerErrors.IsClosed(ex))
         {
             // The broker or the network closed it first: there is nothing left to close.
-            _logger.LogWarning(ex, "RabbitMQ connection was already closed");
+            LogConnectionAlreadyClosed(ex);
         }
         finally
         {
             await open.DisposeAsync();
         }
 
-        _logger.LogInformation("✓ EventConsumer disconnected");
+        LogDisconnected();
     }
 }

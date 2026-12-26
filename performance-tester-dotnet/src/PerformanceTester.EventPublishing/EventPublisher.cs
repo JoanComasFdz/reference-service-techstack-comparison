@@ -17,8 +17,38 @@ namespace PerformanceTester.EventPublishing;
 /// Call <see cref="ConnectAsync"/> once, then <see cref="PublishEventsAsync"/> as often as needed, then
 /// <see cref="DisconnectAsync"/>. The connection and its channel are kept between calls.
 /// </remarks>
-public sealed class EventPublisher
+public sealed partial class EventPublisher
 {
+    [LoggerMessage(Level = LogLevel.Information, Message = "=== Publishing {EventCount} events ===")]
+    private partial void LogPublishingStarted(EventCount eventCount);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Published {EventCount} events in {DurationSeconds:F2}s ({EventsPerSecond:F2} events/sec)")]
+    private partial void LogEventsPublished(EventCount eventCount, double durationSeconds, double eventsPerSecond);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Published {Published}/{EventCount} events")]
+    private partial void LogPublishingProgressed(int published, EventCount eventCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Already connected to RabbitMQ")]
+    private partial void LogAlreadyConnected();
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Connecting to RabbitMQ at {ConnectionString}")]
+    private partial void LogConnecting(RabbitMqConnectionString connectionString);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "RabbitMQ publisher channel created and exchange '{Exchange}' declared")]
+    private partial void LogChannelOpened(string exchange);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Not connected, nothing to disconnect")]
+    private partial void LogNothingToDisconnect();
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Disconnecting from RabbitMQ")]
+    private partial void LogDisconnecting();
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "RabbitMQ connection closed")]
+    private partial void LogConnectionClosed();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "RabbitMQ connection was already closed")]
+    private partial void LogConnectionAlreadyClosed(Exception exception);
+
     /// <summary>The CloudEvents <c>type</c> of the events published, also their routing key.</summary>
     public const string EventType = InstrumentStatusChangedEvent.Type;
 
@@ -74,7 +104,7 @@ public sealed class EventPublisher
         CancellationToken cancellationToken = default)
     {
         var channel = RequireChannel();
-        _logger.LogInformation("=== Publishing {Count} events ===", count);
+        LogPublishingStarted(count);
         var start = RunClock.UtcNow;
         try
         {
@@ -82,18 +112,12 @@ public sealed class EventPublisher
         }
         catch (Exception ex) when (BrokerErrors.IsExpected(ex))
         {
-            var failedAfter = RunClock.UtcNow - start;
-            _logger.LogError(ex, "Failed to publish events after {Duration:F2}s", failedAfter.TotalSeconds);
             return new Result<PublishMetrics, string>.Failure($"Failed to publish events: {ex.Message}");
         }
 
         var duration = RunClock.UtcNow - start;
         var metrics = Throughput.Measure(count, duration);
-        _logger.LogInformation(
-            "Published {Count} events in {Duration:F2}s ({Throughput:F2} events/sec)",
-            metrics.EventCount,
-            metrics.Duration.TotalSeconds,
-            metrics.EventsPerSecond.Value);
+        LogEventsPublished(metrics.EventCount, metrics.Duration.TotalSeconds, metrics.EventsPerSecond.Value);
         return new Result<PublishMetrics, string>.Success(metrics);
     }
 
@@ -112,7 +136,7 @@ public sealed class EventPublisher
                 some => CloseAsync(some.Value, cancellationToken),
                 none =>
                 {
-                    _logger.LogDebug("Not connected, nothing to disconnect");
+                    LogNothingToDisconnect();
                     return Task.CompletedTask;
                 });
         }
@@ -124,14 +148,14 @@ public sealed class EventPublisher
 
     private Task<Result<Unit, string>> KeepConnection()
     {
-        _logger.LogWarning("Already connected to RabbitMQ");
+        LogAlreadyConnected();
         var connected = new Result<Unit, string>.Success(Unit.Value);
         return Task.FromResult<Result<Unit, string>>(connected);
     }
 
     private async Task<Result<Unit, string>> OpenAsync(CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Connecting to RabbitMQ at {ConnectionString}", _connectionString);
+        LogConnecting(_connectionString);
         var factory = new ConnectionFactory { Uri = _connectionString.ToUri() };
         try
         {
@@ -142,11 +166,10 @@ public sealed class EventPublisher
         }
         catch (Exception ex) when (BrokerErrors.IsExpected(ex))
         {
-            _logger.LogError(ex, "Failed to connect to RabbitMQ");
             return new Result<Unit, string>.Failure($"Failed to connect to RabbitMQ: {ex.Message}");
         }
 
-        _logger.LogInformation("RabbitMQ publisher channel created and exchange '{Exchange}' declared", Exchange.Name);
+        LogChannelOpened(Exchange.Name);
         return new Result<Unit, string>.Success(Unit.Value);
     }
 
@@ -196,7 +219,7 @@ public sealed class EventPublisher
 
             if (published % ProgressLogInterval == 0)
             {
-                _logger.LogDebug("Published {Current}/{Total} events", published, count);
+                LogPublishingProgressed(published, count);
             }
         }
 
@@ -231,17 +254,17 @@ public sealed class EventPublisher
 
     private async Task CloseAsync(ChannelConnection<IConnection, IChannel> open, CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Disconnecting from RabbitMQ");
+        LogDisconnecting();
         try
         {
             await open.Channel.CloseAsync(cancellationToken);
             await open.Connection.CloseAsync(cancellationToken);
-            _logger.LogInformation("RabbitMQ connection closed");
+            LogConnectionClosed();
         }
         catch (Exception ex) when (BrokerErrors.IsExpected(ex))
         {
             // The broker or the network closed it first: there is nothing left to close.
-            _logger.LogWarning(ex, "RabbitMQ connection was already closed");
+            LogConnectionAlreadyClosed(ex);
         }
         finally
         {
