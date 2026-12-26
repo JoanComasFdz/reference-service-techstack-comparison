@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.Cli.E2E.Infrastructure.Shell;
 
 public static class ResultsTableSnapshotAssertions
@@ -13,8 +15,9 @@ public static class ResultsTableSnapshotAssertions
                      ("API Throughput", results.ApiThroughput)
                  })
         {
+            var aboveZero = throughput.Match(some => some.Value > 0, none => false);
             Assert.True(
-                throughput > 0,
+                aboveZero,
                 $"The results show {phase} \"{results.Shown.GetValueOrDefault(phase, "(no row)")}\", " +
                 "but a throughput above zero was expected.");
         }
@@ -26,8 +29,9 @@ public static class ResultsTableSnapshotAssertions
         this AssertingThat<ResultsTableSnapshot> assertingThat)
     {
         var results = assertingThat.InstanceToAssert;
+        var everyCallSucceeded = results.SuccessRate.Match(some => some.Value == 100, none => false);
         Assert.True(
-            results.SuccessRate == 100,
+            everyCallSucceeded,
             $"The results show Success Rate \"{results.Shown.GetValueOrDefault("Success Rate", "(no row)")}\", " +
             "but \"100.0%\" was expected.");
         return assertingThat;

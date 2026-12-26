@@ -5,14 +5,17 @@ namespace PerformanceTester.Cli.E2E.Infrastructure.Shell;
 /// <summary>What <c>--help</c> prints: a description, the commands, and the options with their defaults.</summary>
 public sealed partial class Help
 {
-    private readonly Func<CliRun> _run;
+    private readonly PerformanceTesterCli _cli;
 
-    internal Help(Func<CliRun> run) => _run = run;
+    internal Help(PerformanceTesterCli cli) => _cli = cli;
 
     public HelpSnapshot Read()
     {
-        var lines = _run().Lines;
-        var description = OutputLines.ReadSection(lines, "Description:").FirstOrDefault()?.Trim() ?? string.Empty;
+        var lines = _cli.ReadFinishedRun().Lines;
+        var description = OutputLines.ReadSection(lines, "Description:")
+            .Select(line => line.Trim())
+            .DefaultIfEmpty(string.Empty)
+            .First();
         var commands = OutputLines.ReadSection(lines, "Commands:")
             .Select(line =>
             {
@@ -23,13 +26,27 @@ public sealed partial class Help
         var options = OutputLines.ReadSection(lines, "Options:")
             .Select(line => OptionLine().Match(line))
             .Where(match => match.Success)
-            .Select(match => Option.Read(
-                match.Groups["name"].Value,
-                match.Groups["default"].Success ? match.Groups["default"].Value : null))
+            .Select(ReadOption)
             .ToList();
 
         var snapshot = new HelpSnapshot(description, commands, options);
         return snapshot;
+    }
+
+    private static Option ReadOption(Match match)
+    {
+        var name = match.Groups["name"].Value;
+        var shownDefault = ReadDefault(match);
+        return Option.Read(name, shownDefault);
+    }
+
+    // The [default: …] the line shows; none for a flag or an option without a default.
+    private static PerformanceTester.Functional.Option<string> ReadDefault(Match match)
+    {
+        var shown = match.Groups["default"];
+        return shown.Success
+            ? new PerformanceTester.Functional.Option<string>.Some(shown.Value)
+            : new PerformanceTester.Functional.Option<string>.None();
     }
 
     // "  -e, --events <events>   Number of events … [default: 10000]"

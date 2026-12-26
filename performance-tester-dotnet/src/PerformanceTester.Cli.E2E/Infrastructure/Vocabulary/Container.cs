@@ -28,6 +28,10 @@ public partial record Container
 
     public static Container Read(string shown)
     {
-        return s_known.FirstOrDefault(container => container.ToShownText() == shown) ?? new Unlisted(shown);
+        var unlisted = new Unlisted(shown);
+        return s_known
+            .Where(container => container.ToShownText() == shown)
+            .DefaultIfEmpty(unlisted)
+            .First();
     }
 }

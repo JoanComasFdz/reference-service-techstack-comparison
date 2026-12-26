@@ -39,6 +39,10 @@ public partial record ExitStatus
 
     public static ExitStatus Read(int code)
     {
-        return s_known.FirstOrDefault(status => status.ToCode() == code) ?? new Unlisted(code);
+        var unlisted = new Unlisted(code);
+        return s_known
+            .Where(status => status.ToCode() == code)
+            .DefaultIfEmpty(unlisted)
+            .First();
     }
 }
