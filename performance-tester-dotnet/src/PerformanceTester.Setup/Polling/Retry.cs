@@ -26,8 +26,23 @@ internal static class Retry
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">When <paramref name="maxAttempts"/> is less than 1.</exception>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    public static Task<Result<T, TError>> RunUntilSuccessAsync<T, TError>(
+        Func<int, CancellationToken, Task<Result<T, TError>>> attempt,
+        int maxAttempts,
+        TimeSpan interval,
+        CancellationToken cancellationToken) =>
+        RunUntilSuccessAsync(attempt, error => true, maxAttempts, interval, cancellationToken);
+
+    /// <summary>
+    /// Runs <paramref name="attempt"/> up to <paramref name="maxAttempts"/> times, waiting
+    /// <paramref name="interval"/> after each failure that <paramref name="isRetried"/> accepts, and returns the first
+    /// success, the first failure it doesn't accept, or the last failure. The attempt receives its number, from 1.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">When <paramref name="maxAttempts"/> is less than 1.</exception>
+    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
     public static async Task<Result<T, TError>> RunUntilSuccessAsync<T, TError>(
         Func<int, CancellationToken, Task<Result<T, TError>>> attempt,
+        Func<TError, bool> isRetried,
         int maxAttempts,
         TimeSpan interval,
         CancellationToken cancellationToken)
@@ -39,7 +54,7 @@ internal static class Retry
             cancellationToken.ThrowIfCancellationRequested();
             var result = await attempt(number, cancellationToken);
             var last = number >= maxAttempts;
-            var finished = result.Match(succeeded => true, failed => last);
+            var finished = result.Match(succeeded => true, failed => last || !isRetried(failed.Error));
             if (finished)
             {
                 return result;

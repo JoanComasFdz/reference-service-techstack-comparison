@@ -10,7 +10,7 @@ namespace PerformanceTester.Setup;
 [Union]
 public partial record ClearDatabaseError
 {
-    /// <summary>The PostgreSQL server couldn't be reached to check that the database exists.</summary>
+    /// <summary>The PostgreSQL server couldn't be reached, or refused the connection.</summary>
     public partial record ServerUnreachable(NpgsqlException Error);
 
     /// <summary>The database doesn't exist on the server.</summary>

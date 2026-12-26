@@ -324,10 +324,12 @@
 <!-- ============================================================ -->
 <h2>3. Clearing the database</h2>
 <p>
-  <code>ClearAsync(databaseName)</code> first checks that the database exists, then truncates every table of its
-  <code>public</code> schema in one statement. The services create their tables on startup, so the names are
-  discovered each time, never hard-coded. A PostgreSQL error is retried once, 2 seconds later. Each way it can end is a
-  case of <code>ClearDatabaseError</code>, not an exception:
+  <code>ClearAsync(databaseName)</code> connects to the database itself, then truncates every table of its
+  <code>public</code> schema in one statement. It doesn't ask first whether the database exists: PostgreSQL refuses the
+  connection with 3D000 when it doesn't, so the answer can't go stale between asking and connecting. The services
+  create their tables on startup, so the names are discovered each time, never hard-coded. A failed truncate is retried
+  once, 2 seconds later, on a new connection; a missing database or an unreachable server isn't retried. Each way it can
+  end is a case of <code>ClearDatabaseError</code>, not an exception:
 </p>
 <p class="hint">
   <code>RowCounter.CountAsync(databaseName)</code> reads the same tables back: one query (<code>Database/CountStatement</code>)
@@ -348,9 +350,9 @@
     <button id="db-go" class="primary">▶ ClearAsync</button>
   </div>
   <div class="flow">
-    <span class="node os" id="db-n-exists">database exists?</span><span class="arrowtxt">→</span>
-    <span class="node os" id="db-n-t1">attempt 1: list tables, TRUNCATE</span><span class="arrowtxt">→ wait 2 s →</span>
-    <span class="node os" id="db-n-t2">attempt 2</span><span class="arrowtxt">→</span>
+    <span class="node os" id="db-n-exists">attempt 1: connect</span><span class="arrowtxt">→</span>
+    <span class="node os" id="db-n-t1">list tables, TRUNCATE</span><span class="arrowtxt">→ wait 2 s →</span>
+    <span class="node os" id="db-n-t2">attempt 2: connect again, TRUNCATE</span><span class="arrowtxt">→</span>
     <span class="node" id="db-n-end">Result</span>
   </div>
   <div id="db-out"></div>
@@ -406,7 +408,8 @@ odd"name</textarea>
 <p>
   Both the process search and the database clearing use <code>Retry.RunUntilSuccessAsync(attempt, maxAttempts,
   interval)</code>: run the attempt; if it fails, wait, and run it again, up to <code>maxAttempts</code> times; return
-  the first success or the last failure. It is a plain loop: the next wait only starts if another attempt is needed, and there is no wait after the last one. The process search
+  the first success or the last failure. The database clearing also passes <code>isRetried</code>, so a failure that
+  another attempt can't fix (a missing database, an unreachable server) is returned at once. It is a plain loop: the next wait only starts if another attempt is needed, and there is no wait after the last one. The process search
   turns its timeout into attempts with <code>Retry.CountAttemptsWithin(timeout, interval)</code>:
   <code>⌈timeout / interval⌉</code>, at least one. No clock is read, so a slow attempt doesn't lose a later one.
 </p>

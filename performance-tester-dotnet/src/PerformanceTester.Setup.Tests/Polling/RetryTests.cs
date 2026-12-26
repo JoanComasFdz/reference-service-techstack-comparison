@@ -99,6 +99,27 @@ public sealed class RetryTests
         }
 
         [Fact]
+        public async Task FailureThatIsNotRetried_ReturnsItAfterOneAttempt()
+        {
+            int[] onlyTheFirst = [1];
+
+            var attempts = new List<int>();
+            var result = await Retry.RunUntilSuccessAsync(
+                (attempt, _) =>
+                {
+                    attempts.Add(attempt);
+                    return Fail("final");
+                },
+                error => error != "final",
+                maxAttempts: 5,
+                OneMillisecond,
+                CancellationToken.None);
+            var failure = Assert.IsType<Result<int, string>.Failure>(result);
+            Assert.Equal("final", failure.Error);
+            Assert.Equal(onlyTheFirst, attempts);
+        }
+
+        [Fact]
         public async Task SlowAttempts_StillRunMaxAttempts()
         {
             var attempts = 0;
