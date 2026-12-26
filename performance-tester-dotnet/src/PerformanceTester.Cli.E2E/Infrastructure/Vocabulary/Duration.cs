@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.Cli.E2E.Infrastructure.Vocabulary;
 
 /// <summary>
@@ -13,20 +15,21 @@ public static class Duration
         _ => $"{duration.TotalSeconds:0}s"
     };
 
-    /// <summary>The duration shown as <paramref name="shown"/>, or null when it isn't one.</summary>
-    public static TimeSpan? Read(string shown)
+    /// <summary>The duration shown as <paramref name="shown"/>; none when it isn't one.</summary>
+    public static Option<TimeSpan> Read(string shown)
     {
         if (shown.Length < 2 || !int.TryParse(shown[..^1], out var amount))
         {
-            return null;
+            return new Option<TimeSpan>.None();
         }
 
-        return shown[^1] switch
+        Option<TimeSpan> unit = shown[^1] switch
         {
-            's' => TimeSpan.FromSeconds(amount),
-            'm' => TimeSpan.FromMinutes(amount),
-            'h' => TimeSpan.FromHours(amount),
-            _ => null
+            's' => new Option<TimeSpan>.Some(TimeSpan.FromSeconds(1)),
+            'm' => new Option<TimeSpan>.Some(TimeSpan.FromMinutes(1)),
+            'h' => new Option<TimeSpan>.Some(TimeSpan.FromHours(1)),
+            _ => new Option<TimeSpan>.None()
         };
+        return unit.Select(one => one * amount);
     }
 }

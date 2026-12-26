@@ -28,6 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\PerformanceTester.Functional\PerformanceTester.Functional.csproj" />
     <ProjectReference Include="..\PerformanceTester.IntegrationTesting\PerformanceTester.IntegrationTesting.csproj" />
     <!-- Built before the scenarios run them; never referenced as an assembly: a scenario only runs the executable. -->
     <ProjectReference Include="..\PerformanceTester.Cli\PerformanceTester.Cli.csproj" ReferenceOutputAssembly="false" />

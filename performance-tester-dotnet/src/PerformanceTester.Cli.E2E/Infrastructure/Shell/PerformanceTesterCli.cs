@@ -26,11 +26,11 @@ public sealed class PerformanceTesterCli : IAsyncDisposable
         _currentFolder = currentFolder;
         _environment = environment;
         _output = output;
-        Help = new Help(ReadFinishedRun);
-        ConfigurationTable = new ConfigurationTable(ReadFinishedRun);
-        ResultsTable = new ResultsTable(ReadFinishedRun);
-        Messages = new Messages(ReadFinishedRun);
-        Exit = new Exit(ReadFinishedRun);
+        Help = new Help(this);
+        ConfigurationTable = new ConfigurationTable(this);
+        ResultsTable = new ResultsTable(this);
+        Messages = new Messages(this);
+        Exit = new Exit(this);
     }
 
     /// <summary>The help a command (or the tool) prints for <c>--help</c>.</summary>
@@ -76,8 +76,11 @@ public sealed class PerformanceTesterCli : IAsyncDisposable
         _run = CliRun.Start(s_dotnet, s_cliPath, arguments, _currentFolder, _environment, _output);
     }
 
-    // Snapshots don't wait: a scenario waits until the CLI finished before it reads.
-    private CliRun ReadFinishedRun()
+    /// <summary>
+    /// The run the parts read: the latest, once it has finished. Snapshots don't wait: a scenario waits until the CLI
+    /// finished before it reads.
+    /// </summary>
+    internal CliRun ReadFinishedRun()
     {
         return _run is { HasFinished: true } run
             ? run

@@ -24,6 +24,10 @@ public partial record Command
     /// <summary>The command the CLI shows as <paramref name="shown"/>; derived from <see cref="ToShownText"/>.</summary>
     public static Command Read(string shown)
     {
-        return s_known.FirstOrDefault(command => command.ToShownText() == shown) ?? new Unlisted(shown);
+        var unlisted = new Unlisted(shown);
+        return s_known
+            .Where(command => command.ToShownText() == shown)
+            .DefaultIfEmpty(unlisted)
+            .First();
     }
 }
