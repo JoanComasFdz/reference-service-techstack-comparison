@@ -23,11 +23,11 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var configuration = await Terminal.PerformanceTester.ConfigurationTable.ReadAsync();
-        var results = await Terminal.PerformanceTester.ResultsTable.ReadAsync();
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var folder = await ResultsFolder.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var configuration = Terminal.PerformanceTester.ConfigurationTable.Read();
+        var results = Terminal.PerformanceTester.ResultsTable.Read();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var folder = ResultsFolder.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         var inactivityTimeout = new Option.InactivityTimeout(TimeSpan.FromMinutes(2));
         Asserting.That(configuration).ShowsTheSettings(
             events, apiDuration, port, database, resultsFolder, warmupEvents, warmupApiCalls, inactivityTimeout);
@@ -61,7 +61,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 
         // Then
         var containers = await ResultsFolder.ReadContainerMetricsAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         var theTestRabbitMq = new Container.TheTestRabbitMq();
         var theTestPostgres = new Container.TheTestPostgres();
         Asserting.That(containers).MonitoredTheContainers(theTestRabbitMq, theTestPostgres);
@@ -108,7 +108,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 
         // Then
         var containers = await ResultsFolder.ReadContainerMetricsAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(containers).MonitoredTheContainers(theTestRabbitMq, theTestPostgres);
         var success = new ExitStatus.Success();
         Asserting.That(exit).ExitedWith(success);
@@ -137,9 +137,9 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 
         // Then
         // The run still completes: its reports record the abort, and its API numbers are partial, so it exits 4.
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var folder = await ResultsFolder.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var folder = ResultsFolder.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheWarning("API test aborted after 3 consecutive failed requests")
             .ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}");
