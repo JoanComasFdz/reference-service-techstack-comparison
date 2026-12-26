@@ -15,8 +15,17 @@ namespace PerformanceTester.SystemMonitoring.Linux;
 /// PowerShell, because WSL only sees its virtual machine's; when PowerShell can't tell, they come from
 /// <c>/proc/meminfo</c> and <c>lsblk</c> as on Linux. Shell code: the pure parsers decide what the text says.
 /// </summary>
-internal sealed class LinuxMachineDetector : IMachineDetector
+internal sealed partial class LinuxMachineDetector : IMachineDetector
 {
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't read the Windows host's RAM, reading WSL's instead: {Reason}")]
+    private partial void LogHostRamUnread(string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't read the Windows host's disks, listing WSL's instead: {Reason}")]
+    private partial void LogHostDisksUnread(string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't detect the machine's {Part}, the report leaves it unknown: {Reason}")]
+    private partial void LogPartUndetected(string part, string reason);
+
     private const string Os = "Linux";
 
     private readonly Option<string> _wslVersion;
@@ -86,7 +95,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
 
     private MachineRam ReadRamFromProc(string hostFailure, Result<MachineRam, string> fromProc)
     {
-        _logger.LogWarning("Couldn't read the Windows host's RAM, reading WSL's instead: {Reason}", hostFailure);
+        LogHostRamUnread(hostFailure);
         return ValueOrUndetected(fromProc, "RAM", Undetected.Ram);
     }
 
@@ -105,7 +114,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
 
     private Task<IReadOnlyList<MachineDisk>> ReadDisksFromLsblkAsync(string hostFailure)
     {
-        _logger.LogWarning("Couldn't read the Windows host's disks, listing WSL's instead: {Reason}", hostFailure);
+        LogHostDisksUnread(hostFailure);
         return ReadDisksFromLsblkAsync();
     }
 
@@ -139,7 +148,7 @@ internal sealed class LinuxMachineDetector : IMachineDetector
     private T ValueOrUndetected<T>(Result<T, string> detected, string part, T undetected) =>
         detected.ValueOr(error =>
         {
-            _logger.LogWarning("Couldn't detect the machine's {Part}, the report leaves it unknown: {Reason}", part, error);
+            LogPartUndetected(part, error);
             return undetected;
         });
 }

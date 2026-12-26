@@ -17,8 +17,14 @@ namespace PerformanceTester.SystemMonitoring.Reading;
 /// later. After a failure (it couldn't start, exited, or didn't answer in time) the process is stopped, and the next
 /// question starts a new one.
 /// </remarks>
-internal sealed class PowerShellSession(string script, ILogger logger) : IAsyncDisposable
+internal sealed partial class PowerShellSession(string script, ILogger logger) : IAsyncDisposable
 {
+    [LoggerMessage(Level = LogLevel.Information, Message = "Started PowerShell at {Path} (process {ProcessId}) to query the Windows host")]
+    private partial void LogPowerShellStarted(string path, int processId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "PowerShell exited before it could be stopped")]
+    private partial void LogPowerShellAlreadyExited(Exception exception);
+
     private static readonly TimeSpan ExitGrace = TimeSpan.FromSeconds(2);
 
     private readonly StringBuilder _errors = new();
@@ -79,7 +85,7 @@ internal sealed class PowerShellSession(string script, ILogger logger) : IAsyncD
 
         process.BeginErrorReadLine();
         _process = new Option<Process>.Some(process);
-        logger.LogInformation("Started PowerShell at {Path} (process {Pid}) to query the Windows host", powerShellPath, process.Id);
+        LogPowerShellStarted(powerShellPath, process.Id);
         return new Result<Process, string>.Success(process);
     }
 
@@ -209,7 +215,7 @@ internal sealed class PowerShellSession(string script, ILogger logger) : IAsyncD
             catch (InvalidOperationException ex)
             {
                 // It exited between the wait and the kill: nothing left to stop.
-                logger.LogDebug(ex, "PowerShell exited before it could be stopped");
+                LogPowerShellAlreadyExited(ex);
             }
         }
     }

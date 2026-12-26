@@ -12,8 +12,14 @@ namespace PerformanceTester.DockerMonitoring;
 /// <see cref="StartAsync"/> starts a recording of every container; stopping it returns their samples. A dropped stream
 /// is reconnected with backoff.
 /// </remarks>
-public sealed class DockerMonitor
+public sealed partial class DockerMonitor
 {
+    [LoggerMessage(Level = LogLevel.Information, Message = "Docker monitoring requested, waiting for the first sample of each container...")]
+    private partial void LogMonitoringRequested();
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "First Docker samples collected")]
+    private partial void LogFirstSamplesCollected();
+
     private readonly IReadOnlyList<ContainerMonitor> _containers;
     private readonly ILogger<DockerMonitor> _logger;
 
@@ -50,14 +56,12 @@ public sealed class DockerMonitor
         CancellationToken cancellationToken = default)
     {
         ReportRequested(reportProgress);
-        _logger.LogInformation("Docker monitoring requested, waiting for the first sample of each container...");
+        LogMonitoringRequested();
         var started = await Recording<IReadOnlyList<DockerMetrics>>.StartAsync(
             "Docker monitoring",
             (signal, stopping) => MonitorAllAsync(reportProgress, signal, stopping),
             cancellationToken);
-        started.Match(
-            success => _logger.LogInformation("First Docker samples collected"),
-            failure => _logger.LogError("Docker monitoring failed: {Error}", failure.Error));
+        started.Tap(_ => LogFirstSamplesCollected());
         return started;
     }
 

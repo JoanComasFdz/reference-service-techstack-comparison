@@ -18,8 +18,35 @@ namespace PerformanceTester.ProcessMonitoring;
 /// recording also ends on its own when the process exits or can't be read, and keeps what it sampled until then.
 /// <see cref="ReadCpuTime"/> reads the process's total CPU time once, for the CPU a phase used between two reads.
 /// </remarks>
-public sealed class ProcessMonitor
+public sealed partial class ProcessMonitor
 {
+    [LoggerMessage(Level = LogLevel.Information, Message = "Monitoring requested for PID {ProcessId}, waiting for first sample...")]
+    private partial void LogMonitoringRequested(ProcessId processId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "First sample collected for PID {ProcessId}")]
+    private partial void LogFirstSampleCollected(ProcessId processId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "PID {ProcessId} has used {CpuSeconds} s of CPU")]
+    private partial void LogCpuTimeRead(ProcessId processId, double cpuSeconds);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Monitoring process: {ProcessName} (PID: {ProcessId})")]
+    private partial void LogMonitoringProcess(ServiceName processName, ProcessId processId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sampling ended for PID {ProcessId}")]
+    private partial void LogSamplingEnded(ProcessId processId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "ProcessMonitor completed: {SampleCount} samples collected")]
+    private partial void LogMonitoringCompleted(SampleCount sampleCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Process {ProcessId} has exited")]
+    private partial void LogProcessExited(ProcessId processId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error reading process {ProcessId}")]
+    private partial void LogProcessReadFailed(Exception exception, ProcessId processId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Process {ProcessId} not found")]
+    private partial void LogProcessNotFound(ProcessId processId);
+
     private readonly SamplingInterval _samplingInterval;
     private readonly ILogger<ProcessMonitor> _logger;
     private static readonly Result<Unit, string> Sampled = new Result<Unit, string>.Success(Unit.Value);
@@ -52,14 +79,12 @@ public sealed class ProcessMonitor
     {
         var requested = new ProcessMonitorProgress.MonitoringRequested(processId);
         reportProgress(requested);
-        _logger.LogInformation("Monitoring requested for PID {ProcessId}, waiting for first sample...", processId);
+        LogMonitoringRequested(processId);
         var started = await Recording<IReadOnlyList<ProcessMetrics>>.StartAsync(
             $"Process monitoring of PID {processId.Value}",
             (signal, stop) => MonitorAsync(processId, reportProgress, signal, stop),
             cancellationToken);
-        started.Match(
-            success => _logger.LogInformation("First sample collected for PID {ProcessId}", processId),
-            failure => _logger.LogError("Process monitoring failed for PID {ProcessId}: {Error}", processId, failure.Error));
+        started.Tap(_ => LogFirstSampleCollected(processId));
         return started;
     }
 
@@ -79,9 +104,7 @@ public sealed class ProcessMonitor
     public Result<TimeSpan, string> ReadCpuTime(ProcessId processId)
     {
         var read = ReadTotalProcessorTime(processId);
-        read.Match(
-            success => _logger.LogDebug("PID {ProcessId} has used {CpuSeconds} s of CPU", processId, success.Value.TotalSeconds),
-            failure => _logger.LogError("Couldn't read the CPU time of PID {ProcessId}: {Error}", processId, failure.Error));
+        read.Tap(cpuTime => LogCpuTimeRead(processId, cpuTime.TotalSeconds));
         return read;
     }
 
@@ -103,7 +126,7 @@ public sealed class ProcessMonitor
 
         // A count of stored samples is never negative.
         var count = SampleCount.Parse(samples.Count).OrThrow();
-        _logger.LogInformation("ProcessMonitor completed: {Count} samples collected", count);
+        LogMonitoringCompleted(count);
         var stopped = new ProcessMonitorProgress.MonitoringStopped(processId, count);
         reportProgress(stopped);
         return samples;
@@ -131,7 +154,7 @@ public sealed class ProcessMonitor
         var cpuCount = CpuCount.Parse(Environment.ProcessorCount).OrThrow();
         var processName = ServiceName.FromCommandLine(operatingSystemName, commandLine);
         var target = new SamplingTarget(processId, processName, cpuCount);
-        _logger.LogInformation("Monitoring process: {ProcessName} (PID: {ProcessId})", processName, processId);
+        LogMonitoringProcess(processName, processId);
 
         var starting = new SamplerState.Starting();
         SamplerStep step = new SamplerStep.KeepSampling(starting, []);
@@ -143,7 +166,7 @@ public sealed class ProcessMonitor
             CarryOut(actions, reportProgress, signalFirstSample, samples);
         }
 
-        _logger.LogInformation("Sampling ended for PID {ProcessId}", processId);
+        LogSamplingEnded(processId);
     }
 
     private void CarryOut(
@@ -158,14 +181,14 @@ public sealed class ProcessMonitor
                 recordSample => samples.Add(recordSample.Metrics),
                 report => reportProgress(report.Progress),
                 signal => signalFirstSample(Sampled),
-                logProcessExited => _logger.LogWarning("Process {ProcessId} has exited", logProcessExited.ProcessId),
-                logReadFailed => _logger.LogError(logReadFailed.Error, "Error reading process {ProcessId}", logReadFailed.ProcessId));
+                logProcessExited => LogProcessExited(logProcessExited.ProcessId),
+                logReadFailed => LogProcessReadFailed(logReadFailed.Error, logReadFailed.ProcessId));
         }
     }
 
     private Task ReportProcessNotFound(ProcessId processId, Action<ProcessMonitorProgress> reportProgress)
     {
-        _logger.LogError("Process {ProcessId} not found", processId);
+        LogProcessNotFound(processId);
         var notFound = new ProcessMonitorProgress.ProcessNotFound(processId);
         reportProgress(notFound);
 

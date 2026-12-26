@@ -20,8 +20,41 @@ namespace PerformanceTester.ApiLoadTesting;
 /// Each run finds k6, writes a script for the run, runs k6 and reads its JSON output while it runs, then summarises.
 /// k6 must be installed (on the <c>PATH</c>, in <c>~/.local/bin</c> or in <c>/usr/local/bin</c>).
 /// </remarks>
-public sealed class ApiLoadTester
+public sealed partial class ApiLoadTester
 {
+    [LoggerMessage(Level = LogLevel.Information, Message = "=== Starting API test: {Method} {Url}, duration: {Duration}, VUs: {VirtualUsers}, maxConsecutiveFailures: {FailureLimit} ===")]
+    private partial void LogTestStarting(string method, TargetUrl url, LoadDuration duration, VirtualUsers virtualUsers, ConsecutiveFailureLimit failureLimit);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Test completed: {TotalRequests} requests, {FailedRequests} failed")]
+    private partial void LogTestCompleted(RequestCount totalRequests, RequestCount failedRequests);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Test aborted: {TotalRequests} requests, {FailedRequests} failed, reason: {Reason}")]
+    private partial void LogTestAborted(RequestCount totalRequests, RequestCount failedRequests, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "k6 found: {Path}")]
+    private partial void LogK6Found(string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Generated k6 script: {Path}")]
+    private partial void LogScriptWritten(string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't delete the k6 script: {Path}")]
+    private partial void LogScriptNotDeleted(Exception exception, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Starting k6: k6 run --quiet --summary-mode=disabled --out json=- {Path}")]
+    private partial void LogK6Starting(string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{UnreadableLines} lines of k6's output couldn't be read: their measurements, perhaps requests, are missing from the results")]
+    private partial void LogOutputUnreadable(int unreadableLines);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "k6 exited with code {ExitCode}")]
+    private partial void LogK6Exited(int exitCode);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Unreadable k6 output line: {Line}")]
+    private partial void LogUnreadableLine(string line);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "k6: {Line}")]
+    private partial void LogK6ErrorLine(string line);
+
     private readonly ILogger<ApiLoadTester> _logger;
 
     internal ApiLoadTester(ILogger<ApiLoadTester> logger)
@@ -59,28 +92,13 @@ public sealed class ApiLoadTester
         Action<ApiLoadTesterProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation(
-            "=== Starting API test: {Method} {Url}, duration: {Duration}, VUs: {VUs}, maxConsecutiveFailures: {MaxFailures} ===",
-            request.Method,
-            request.Target,
-            duration,
-            virtualUsers,
-            failureLimit);
+        LogTestStarting(request.Method, request.Target, duration, virtualUsers, failureLimit);
         var script = K6Script.Render(request, duration, virtualUsers, failureLimit);
         var k6 = await FindK6Async(cancellationToken);
         var result = await k6.BindAsync(k6Path => RunScriptAsync(k6Path, script, scriptDirectory, duration, reportProgress, cancellationToken));
-        result.Match(
-            success => success.Value.Outcome.Match(
-                completed => _logger.LogInformation(
-                    "Test completed: {TotalRequests} requests, {FailedRequests} failed",
-                    success.Value.TotalRequests,
-                    success.Value.FailedRequests),
-                aborted => _logger.LogWarning(
-                    "Test aborted: {TotalRequests} requests, {FailedRequests} failed, reason: {AbortReason}",
-                    success.Value.TotalRequests,
-                    success.Value.FailedRequests,
-                    aborted.Reason)),
-            failure => _logger.LogError("API test failed: {Reason}", failure.Error));
+        result.Tap(test => test.Outcome.Match(
+            completed => LogTestCompleted(test.TotalRequests, test.FailedRequests),
+            aborted => LogTestAborted(test.TotalRequests, test.FailedRequests, aborted.Reason)));
         return result;
     }
 
@@ -114,7 +132,7 @@ public sealed class ApiLoadTester
 
     private Result<string, string> Succeed(string k6Path)
     {
-        _logger.LogDebug("k6 found: {Path}", k6Path);
+        LogK6Found(k6Path);
         return new Result<string, string>.Success(k6Path);
     }
 
@@ -183,7 +201,7 @@ public sealed class ApiLoadTester
         {
             scriptFile.Directory?.Create();
             await File.WriteAllTextAsync(scriptFile.FullName, script, cancellationToken);
-            _logger.LogInformation("Generated k6 script: {ScriptPath}", scriptFile.FullName);
+            LogScriptWritten(scriptFile.FullName);
             return new Result<FileInfo, string>.Success(scriptFile);
         }
         catch (Exception ex) when (FileErrors.IsExpected(ex))
@@ -200,7 +218,7 @@ public sealed class ApiLoadTester
         }
         catch (Exception ex) when (FileErrors.IsExpected(ex))
         {
-            _logger.LogWarning(ex, "Couldn't delete the k6 script: {ScriptPath}", scriptFile.FullName);
+            LogScriptNotDeleted(ex, scriptFile.FullName);
         }
     }
 
@@ -236,7 +254,7 @@ public sealed class ApiLoadTester
         // k6 reports its usage to Grafana by default: a benchmark run sends nothing anywhere but the service.
         startInfo.Environment["K6_NO_USAGE_REPORT"] = "true";
         using var process = new Process { StartInfo = startInfo };
-        _logger.LogInformation("Starting k6: k6 run --quiet --summary-mode=disabled --out json=- {ScriptPath}", scriptFile.FullName);
+        LogK6Starting(scriptFile.FullName);
         process.Start();
         var startedAt = RunClock.UtcNow;
         try
@@ -258,15 +276,13 @@ public sealed class ApiLoadTester
             await process.WaitForExitAsync(CancellationToken.None);
             if (state.Unreadable.Value > 0)
             {
-                _logger.LogWarning(
-                    "{UnreadableLines} lines of k6's output couldn't be read: their measurements, perhaps requests, are missing from the results",
-                    state.Unreadable.Value);
+                LogOutputUnreadable(state.Unreadable.Value);
             }
 
             var endedAt = RunClock.UtcNow;
             var errorText = await errorOutput;
             cancellationToken.ThrowIfCancellationRequested();
-            _logger.LogInformation("k6 exited with code {ExitCode}", process.ExitCode);
+            LogK6Exited(process.ExitCode);
             var finished = new ApiLoadTesterProgress.TestFinished(state.Requests, state.Failed);
             reportProgress(finished);
             var outcome = K6Exit.Interpret(process.ExitCode, errorText);
@@ -287,7 +303,7 @@ public sealed class ApiLoadTester
             action.Match(
                 keepPoint => points.Add(keepPoint.Point),
                 report => reportProgress(report.Progress),
-                logUnreadable => _logger.LogDebug("Unreadable k6 output line: {Line}", logUnreadable.Line));
+                logUnreadable => LogUnreadableLine(logUnreadable.Line));
         }
     }
 
@@ -299,7 +315,7 @@ public sealed class ApiLoadTester
         var text = new StringBuilder();
         while (await errorOutput.ReadLineAsync() is { } line)
         {
-            _logger.LogDebug("k6: {Line}", line);
+            LogK6ErrorLine(line);
             text.AppendLine(line);
         }
 
