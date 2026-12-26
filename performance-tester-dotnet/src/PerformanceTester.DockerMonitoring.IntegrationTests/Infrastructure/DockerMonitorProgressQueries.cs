@@ -21,6 +21,21 @@ public static class DockerMonitorProgressQueries
             .Max();
 
     /// <summary>
+    /// Whether at least <paramref name="minimumCount"/> samples were reported for each of <paramref name="first"/> and
+    /// <paramref name="second"/>.
+    /// </summary>
+    public static bool HasSamplesOfBoth(
+        IReadOnlyList<DockerMonitorProgress> received,
+        ContainerName first,
+        ContainerName second,
+        int minimumCount)
+    {
+        var firstCount = CountSamples(received, first);
+        var secondCount = CountSamples(received, second);
+        return firstCount >= minimumCount && secondCount >= minimumCount;
+    }
+
+    /// <summary>
     /// Whether progress of type <typeparamref name="TProgress"/> was reported for <paramref name="containerName"/>.
     /// </summary>
     public static bool HasReported<TProgress>(IReadOnlyList<DockerMonitorProgress> received, ContainerName containerName)

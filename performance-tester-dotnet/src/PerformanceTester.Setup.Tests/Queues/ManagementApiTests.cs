@@ -8,18 +8,33 @@ public sealed class ManagementApiTests
 {
     private static readonly Port StandardPort = Port.Parse(15672).OrThrow();
 
-    [Fact]
-    public void QueueAndPurgeUrls_EscapeTheVhostAndTheQueueName()
+    private static RabbitMqConnectionString ParseAmqp(string value) => RabbitMqConnectionString.Parse(value).OrThrow();
+
+    public sealed class BuildQueuesUrl
     {
-        var connectionString = ParseAmqp("amqp://admin:secret@localhost:5672");
-        var api = ManagementApi.Parse(connectionString, StandardPort).OrThrow();
-        var queues = api.BuildQueuesUrl();
-        var purge = api.BuildPurgeUrl("queue.with space");
-        Assert.Equal("http://localhost:15672/api/queues/%2F", queues.AbsoluteUri);
-        Assert.Equal("http://localhost:15672/api/queues/%2F/queue.with%20space/contents", purge.AbsoluteUri);
+        [Fact]
+        public void TheDefaultVhost_IsEscaped()
+        {
+            var connectionString = ParseAmqp("amqp://admin:secret@localhost:5672");
+            var api = ManagementApi.Parse(connectionString, StandardPort).OrThrow();
+
+            var queues = api.BuildQueuesUrl();
+            Assert.Equal("http://localhost:15672/api/queues/%2F", queues.AbsoluteUri);
+        }
     }
 
-    private static RabbitMqConnectionString ParseAmqp(string value) => RabbitMqConnectionString.Parse(value).OrThrow();
+    public sealed class BuildPurgeUrl
+    {
+        [Fact]
+        public void TheVhostAndTheQueueName_AreEscaped()
+        {
+            var connectionString = ParseAmqp("amqp://admin:secret@localhost:5672");
+            var api = ManagementApi.Parse(connectionString, StandardPort).OrThrow();
+
+            var purge = api.BuildPurgeUrl("queue.with space");
+            Assert.Equal("http://localhost:15672/api/queues/%2F/queue.with%20space/contents", purge.AbsoluteUri);
+        }
+    }
 
     public sealed class Parse
     {
