@@ -12,8 +12,8 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var help = await Terminal.PerformanceTester.Help.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var help = Terminal.PerformanceTester.Help.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         var test = new Command.Test();
         var compare = new Command.Compare();
         Asserting.That(help)
@@ -37,8 +37,8 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var help = await Terminal.PerformanceTester.Help.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var help = Terminal.PerformanceTester.Help.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         var folder = new Option.Folder("./test-results");
         Asserting.That(help).ListsTheOptionsWithTheirDefaults(folder, helpOption);
         var success = new ExitStatus.Success();
@@ -55,8 +55,8 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var help = await Terminal.PerformanceTester.Help.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var help = Terminal.PerformanceTester.Help.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         var events = new Option.Events(10_000);
         var apiDuration = new Option.ApiDuration(TimeSpan.FromSeconds(30));
         var apiWorkers = new Option.ApiWorkers(1);
@@ -93,8 +93,8 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var help = await Terminal.PerformanceTester.Help.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var help = Terminal.PerformanceTester.Help.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         var folder = new Option.Folder("./test-results");
         Asserting.That(help).ListsTheOptionsWithTheirDefaults(folder, helpOption);
         var success = new ExitStatus.Success();
@@ -110,8 +110,8 @@ public sealed class HelpTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var help = await Terminal.PerformanceTester.Help.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var help = Terminal.PerformanceTester.Help.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         var test = new Command.Test();
         var compare = new Command.Compare();
         Asserting.That(help).ListsTheCommands(test, compare);

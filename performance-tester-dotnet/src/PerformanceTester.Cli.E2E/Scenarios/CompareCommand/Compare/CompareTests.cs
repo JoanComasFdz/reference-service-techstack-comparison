@@ -16,9 +16,9 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var folder = await ResultsFolder.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var folder = ResultsFolder.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsASuccessStartingWith($"Comparison report saved to: {ResultsFolder.Path}")
             .ShowsNoLoggedError();
@@ -44,9 +44,9 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var folder = await ResultsFolder.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var folder = ResultsFolder.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages).ShowsNoLoggedError();
         Asserting.That(folder).HasAComparisonSummary();
         var success = new ExitStatus.Success();
@@ -66,8 +66,8 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheWarning($"No test report files found in: {ResultsFolder.Path}")
             .ShowsNoLoggedError();
@@ -88,8 +88,8 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheError($"Results folder not found: {ResultsFolder.Path}")
             .ShowsNoLoggedError();

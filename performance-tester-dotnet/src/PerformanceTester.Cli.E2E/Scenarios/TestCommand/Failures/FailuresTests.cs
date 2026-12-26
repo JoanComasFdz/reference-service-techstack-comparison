@@ -18,9 +18,9 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var folder = await ResultsFolder.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var folder = ResultsFolder.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages).ShowsAnErrorStartingWith($"Setup failed: No service found on port {ReferenceService.Port}");
         Asserting.That(folder).HasNoReports();
         var testFailed = new ExitStatus.TestFailed();
@@ -44,9 +44,9 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var folder = await ResultsFolder.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var folder = ResultsFolder.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages).ShowsAnErrorStartingWith("Setup failed: RabbitMQ can't be reached");
         Asserting.That(folder).HasNoReports();
         var testFailed = new ExitStatus.TestFailed();
@@ -75,8 +75,8 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages).ShowsAnErrorStartingWith("EventTest failed:");
         var testFailed = new ExitStatus.TestFailed();
         Asserting.That(exit).ExitedWith(testFailed);

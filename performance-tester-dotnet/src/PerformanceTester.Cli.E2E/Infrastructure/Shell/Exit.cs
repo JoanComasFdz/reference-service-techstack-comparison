@@ -7,11 +7,11 @@ public sealed class Exit
 
     internal Exit(Func<CliRun> run) => _run = run;
 
-    public Task<ExitSnapshot> ReadAsync()
+    public ExitSnapshot Read()
     {
         var exitCode = _run().ExitCode;
         var status = ExitStatus.Read(exitCode);
         var snapshot = new ExitSnapshot(status);
-        return Task.FromResult(snapshot);
+        return snapshot;
     }
 }

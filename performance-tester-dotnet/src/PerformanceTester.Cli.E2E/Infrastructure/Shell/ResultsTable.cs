@@ -9,7 +9,7 @@ public sealed class ResultsTable
 
     internal ResultsTable(Func<CliRun> run) => _run = run;
 
-    public Task<ResultsTableSnapshot> ReadAsync()
+    public ResultsTableSnapshot Read()
     {
         var lines = _run().Lines;
         var rows = OutputLines.ReadTable(lines, "Test Results").ToDictionary(row => row.Label, row => row.Value);
@@ -23,7 +23,7 @@ public sealed class ResultsTable
             ConsumeThroughput: consumeThroughput,
             ApiThroughput: apiThroughput,
             SuccessRate: successRate);
-        return Task.FromResult(snapshot);
+        return snapshot;
     }
 
     // "871.1 events/sec", "1,177.8 req/sec", "100.0%": the number the row starts with.
