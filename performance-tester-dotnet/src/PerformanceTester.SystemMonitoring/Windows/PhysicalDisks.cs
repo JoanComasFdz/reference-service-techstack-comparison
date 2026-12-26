@@ -12,8 +12,6 @@ internal static class PhysicalDisks
     /// <summary>The query.</summary>
     public const string Command = "Get-PhysicalDisk | Select-Object FriendlyName, Size, MediaType, BusType | ConvertTo-Json";
 
-    private const string UnknownName = "Unknown Disk";
-
     // Some PowerShell versions print the storage module's enumerations as their numbers.
     private static readonly IReadOnlyDictionary<string, string> MediaTypeNames = new Dictionary<string, string>
     {
@@ -29,8 +27,8 @@ internal static class PhysicalDisks
     };
 
     /// <summary>
-    /// Each disk of at least <see cref="DiskSize.MinimumGb"/> that isn't virtual (a name with "Virtual"), with its type
-    /// from the media and the bus. Its name is cleaned of control characters; a disk without one is "Unknown Disk",
+    /// Each disk of at least <see cref="DiskSize.MinimumGb"/> that isn't virtual (<see cref="VirtualDisks"/>), with its type
+    /// from the media and the bus. Its name is cleaned of control characters; a disk without one is <see cref="Undetected.DiskName"/>,
     /// with no model. Empty when every disk is small or virtual. Fails when the output isn't JSON or lists no disk.
     /// </summary>
     public static Result<IReadOnlyList<MachineDisk>, string> Parse(string output)
@@ -58,13 +56,13 @@ internal static class PhysicalDisks
     private static IReadOnlyList<MachineDisk> ToMachineDisks(IReadOnlyList<PhysicalDisk> disks) =>
         disks
             .Where(disk => DiskSize.IsListed(disk.Bytes))
-            .Where(disk => !disk.FriendlyName.Contains("Virtual", StringComparison.OrdinalIgnoreCase))
+            .Where(disk => !VirtualDisks.IsVirtual(disk.FriendlyName))
             .Select(ToDiskInfo)
             .ToList();
 
     private static MachineDisk ToDiskInfo(PhysicalDisk disk) => new()
     {
-        Name = disk.FriendlyName.Length > 0 ? disk.FriendlyName : UnknownName,
+        Name = disk.FriendlyName.Length > 0 ? disk.FriendlyName : Undetected.DiskName,
         Size = DiskSize.Format(disk.Bytes),
         Type = DiskType.FromMediaAndBus(disk.MediaType, disk.BusType),
         Model = disk.FriendlyName.Length > 0 ? new Option<string>.Some(disk.FriendlyName) : new Option<string>.None(),

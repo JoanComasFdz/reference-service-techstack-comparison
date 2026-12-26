@@ -534,7 +534,7 @@
 </div>
 <p class="hint">
   Which disks are listed: whole disks of at least 500 GB (GiB), so boot, recovery and USB drives are left out; on
-  Windows, not the virtual ones (a name with "Virtual"). The size is in "G" below 1000 GiB and in "T" from there, where
+  Windows, not the virtual ones (a name with "Virtual"), whether PowerShell or WMI listed them. The size is in "G" below 1000 GiB and in "T" from there, where
   T is 1000 GiB: a 2 TB disk is "1.9T".
 </p>
 <div class="note warn">
@@ -569,8 +569,9 @@
   <tr><td><code>Linux/ProcCpuinfo.cs</code>, <code>OsRelease.cs</code>, <code>Lsblk.cs</code>, <code>TextLines.cs</code></td><td><span class="pill pure">pure</span></td><td>What each file or command's text says; splitting text into lines and <code>key: value</code> pairs.</td></tr>
   <tr><td><code>Windows/WindowsMachineDetector.cs</code></td><td><span class="pill shell">shell</span></td><td>Asks WMI for the CPU and RAM, and PowerShell (or WMI) for the disks.</td></tr>
   <tr><td><code>Windows/PhysicalDisks.cs</code>, <code>PhysicalMemory.cs</code>, <code>PowerShellJson.cs</code>, <code>PowerShell.cs</code>, <code>WmiHardware.cs</code></td><td><span class="pill pure">pure</span></td><td>The PowerShell queries and what their JSON says (one object or an array); what WMI's answers say.</td></tr>
-  <tr><td><code>Windows/PhysicalDisk.cs</code>, <code>MemoryModule.cs</code>, <code>WmiProcessor.cs</code>, <code>WmiMemoryModule.cs</code>, <code>WmiDiskDrive.cs</code></td><td><span class="pill data">data</span></td><td>A disk, a memory module or a processor as Windows describes it.</td></tr>
-  <tr><td><code>Hardware/DiskSize.cs</code>, <code>DiskType.cs</code>, <code>MemoryType.cs</code>, <code>Undetected.cs</code></td><td><span class="pill pure">pure</span></td><td>Which disks are listed and how their size is written; the disk and memory types; what an undetected part looks like.</td></tr>
+  <tr><td><code>Windows/PhysicalDisk.cs</code>, <code>WmiProcessor.cs</code>, <code>WmiMemoryModule.cs</code>, <code>WmiDiskDrive.cs</code></td><td><span class="pill data">data</span></td><td>A disk, a memory module or a processor as Windows describes it.</td></tr>
+  <tr><td><code>Hardware/DiskSize.cs</code>, <code>VirtualDisks.cs</code>, <code>DiskType.cs</code>, <code>MemoryType.cs</code>, <code>MemoryModules.cs</code>, <code>Undetected.cs</code></td><td><span class="pill pure">pure</span></td><td>Which disks are listed and how their size is written; the disk and memory types; the RAM a list of modules makes, the same from WMI and from PowerShell; what an undetected part looks like.</td></tr>
+  <tr><td><code>Hardware/MemoryModule.cs</code></td><td><span class="pill data">data</span></td><td>A memory module as <code>Win32_PhysicalMemory</code> describes it.</td></tr>
 </table>
 </div>
 <p class="hint">The pure code has unit tests in <code>PerformanceTester.SystemMonitoring.Tests</code>, the machine's parsers with outputs copied from real machines; the shell is covered by the integration tests, which read the real system and detect the machine they run on.</p>

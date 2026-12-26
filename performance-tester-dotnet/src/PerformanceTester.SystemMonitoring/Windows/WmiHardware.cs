@@ -21,42 +21,25 @@ internal static class WmiHardware
             none => Undetected.BuildCpu(logicalProcessors));
 
     /// <summary>
-    /// The total of the modules' capacities in GB (GiB), rounded to two decimals, and the first module's speed
-    /// ("4800 MHz", as WMI gives it), type (when its code is known) and manufacturer (cleaned of control characters).
-    /// Fails without a module.
+    /// The RAM the modules make (<see cref="MemoryModules.ToMachineRam"/>), their speed and type read from WMI's text
+    /// (0, unknown, when it isn't a number). Fails without a module.
     /// </summary>
     public static Result<MachineRam, string> ParseRam(IReadOnlyList<WmiMemoryModule> modules)
     {
-        if (modules.Count == 0)
-        {
-            return new Result<MachineRam, string>.Failure("WMI listed no memory module");
-        }
-
-        var first = modules[0];
-        var totalGb = modules.Sum(module => module.Bytes) / 1024.0 / 1024.0 / 1024.0;
-        var type = first.SmbiosMemoryType.Match(
-            some => long.TryParse(some.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var code)
-                ? MemoryType.FromSmbios(code)
-                : new Option<string>.None(),
-            none => new Option<string>.None());
-        var ram = new MachineRam
-        {
-            TotalGb = Math.Round(totalGb, 2),
-            Speed = first.Speed.Select(speed => $"{speed} MHz"),
-            Type = type,
-            Manufacturer = first.Manufacturer.Select(ControlCharacters.Clean),
-        };
-        return new Result<MachineRam, string>.Success(ram);
+        var read = modules.Select(ToMemoryModule).ToList();
+        return MemoryModules.ToMachineRam(read, "WMI");
     }
 
     /// <summary>
-    /// Each drive of at least <see cref="DiskSize.MinimumGb"/>, named after its model (cleaned of control characters;
-    /// "Unknown Disk" without one), its type from WMI's media type.
+    /// Each drive of at least <see cref="DiskSize.MinimumGb"/> that isn't virtual (<see cref="VirtualDisks"/>), named
+    /// after its model (cleaned of control characters; <see cref="Undetected.DiskName"/> without one), its type from
+    /// WMI's media type.
     /// </summary>
     public static IReadOnlyList<MachineDisk> ToMachineDisks(IReadOnlyList<WmiDiskDrive> drives) =>
         drives
             .Where(drive => DiskSize.IsListed(drive.Bytes))
             .Select(ToDiskInfo)
+            .Where(disk => !VirtualDisks.IsVirtual(disk.Name))
             .ToList();
 
     private static MachineCpu ToMachineCpu(WmiProcessor processor, int logicalProcessors)
@@ -73,9 +56,22 @@ internal static class WmiHardware
         };
     }
 
+    private static MemoryModule ToMemoryModule(WmiMemoryModule module)
+    {
+        var speed = module.Speed.Match(some => ParseLong(some.Value), none => 0L);
+        var type = module.SmbiosMemoryType.Match(some => ParseLong(some.Value), none => 0L);
+        return new MemoryModule(module.Bytes, speed, type, module.Manufacturer);
+    }
+
     private static int ParseWhole(string text, int otherwise)
     {
         return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : otherwise;
+    }
+
+    // 0, unknown, when it isn't a number.
+    private static long ParseLong(string text)
+    {
+        return long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : 0;
     }
 
     private static MachineDisk ToDiskInfo(WmiDiskDrive drive)
@@ -84,7 +80,7 @@ internal static class WmiHardware
         var mediaType = drive.MediaType.ValueOr(string.Empty);
         return new MachineDisk
         {
-            Name = model.ValueOr("Unknown Disk"),
+            Name = model.ValueOr(Undetected.DiskName),
             Size = DiskSize.Format(drive.Bytes),
             Type = DiskType.FromWmiMediaType(mediaType),
             Model = model,

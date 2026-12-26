@@ -6,7 +6,7 @@ namespace PerformanceTester.Reporting.Summaries;
 internal static class Ramp
 {
     /// <summary>The share of the samples, from the start, that counts as the phase's start: 10 %.</summary>
-    private const double StartShare = 0.1;
+    public const double StartShare = 0.1;
 
     /// <summary>
     /// How much lower the average of the first 10 % of <paramref name="rates"/> (oldest first, zero rates left out) is

@@ -23,7 +23,6 @@ public sealed class ProcessMonitor
     private readonly SamplingInterval _samplingInterval;
     private readonly ILogger<ProcessMonitor> _logger;
     private static readonly Result<Unit, string> Sampled = new Result<Unit, string>.Success(Unit.Value);
-    private const double BytesPerMegabyte = 1024.0 * 1024.0;
 
     /// <summary>
     /// Creates a monitor that samples every <paramref name="samplingInterval"/>.
@@ -226,7 +225,7 @@ public sealed class ProcessMonitor
             process.Refresh();
             var cpu = new CpuSample(process.TotalProcessorTime, RunClock.UtcNow);
             // The operating system never reports negative memory or a negative thread count.
-            var memory = MemoryMB.Parse(process.WorkingSet64 / BytesPerMegabyte).OrThrow();
+            var memory = MemoryMB.ParseBytes(process.WorkingSet64).OrThrow();
             var threadCount = ThreadCount.Parse(process.Threads.Count).OrThrow();
             return new Observation.Running(cpu, memory, threadCount);
         }

@@ -1,9 +1,9 @@
 using PerformanceTester.Functional;
 
-namespace PerformanceTester.SystemMonitoring.Windows;
+namespace PerformanceTester.SystemMonitoring.Hardware;
 
 /// <summary>
-/// A memory module as <c>Win32_PhysicalMemory</c> describes it.
+/// A memory module as <c>Win32_PhysicalMemory</c> describes it, whether WMI or PowerShell read it.
 /// </summary>
 /// <param name="Bytes">Its capacity; 0 when it isn't given.</param>
 /// <param name="SpeedMhz">Its speed; 0 when it isn't given.</param>

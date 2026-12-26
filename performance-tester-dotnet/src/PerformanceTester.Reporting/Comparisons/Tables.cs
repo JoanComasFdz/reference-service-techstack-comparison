@@ -1,4 +1,5 @@
 using PerformanceTester.Functional;
+using PerformanceTester.Reporting.Summaries;
 
 namespace PerformanceTester.Reporting.Comparisons;
 
@@ -26,25 +27,39 @@ internal static class Tables
         "**Events Stored: the rows in the service's database after the event test, which started empty: one per event when the service stored every event it answered. N/A for reports written before they were counted.",
     ];
 
+    // The notes the events, read API and write API tables share, and the numbers in them from the constants that decide them.
+
+    private const string StdDevNote = "**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.";
+
+    private const string CvNote = "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.";
+
+    private static readonly string RampNote = string.Create(
+        CultureInfo.InvariantCulture,
+        $"†Ramp %: how much slower the first {Ramp.StartShare * 100:0.#} % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.");
+
     private static readonly IReadOnlyList<string> EventsNotes =
     [
         "Avg (events/s) is ranked; Peak and Min are not: each is one 500 ms window, a single sample with no margin, so a medal on it would rank one lucky or unlucky half-second.",
         "*Min (events/s): Lowest throughput recorded during testing (excludes zero values).",
-        "**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.",
-        "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.",
-        "†Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.",
+        StdDevNote,
+        CvNote,
+        RampNote,
     ];
+
+    private static readonly string ErrorsNote = string.Create(
+        CultureInfo.InvariantCulture,
+        $"Errors and Error %: the failed requests (an unexpected status, or no answer), and their share of all requests, which is ranked: runs of different lengths make different counts. A run with more than {RunMetrics.MaxErrorPercent:0.###} % failed requests gets no medal: the service was failing, not just slow.");
 
     private static readonly IReadOnlyList<string> ApiNotes =
     [
         "Avg (calls/s) is ranked; Successful Requests, Peak and Min (calls/s) and Avg Response Time are not. With one worker, each call starts when the previous one has answered, so calls per second is one second divided by the average response time, and the successful requests are that rate times the test's duration: one result, written several ways, that wins one medal. P95 and P99 are ranked: they show the slowest calls, which the average hides.",
         "*Min (calls/s): Lowest throughput recorded during testing (excludes zero values). Not ranked: P99 already shows the slow end.",
-        "**Std Dev: Standard deviation of the throughput. Not ranked: it shows whether a service runs steadily or in bursts, and a slower service varies less.",
-        "***CV%: Coefficient of variation (std dev / mean × 100), the variation relative to the average. Not ranked, for the same reason.",
+        StdDevNote,
+        CvNote,
         "Successful Requests, Avg, Peak and Min (calls/s) and the response times count the successful requests only: a failed request, such as a 500 or a 404, is the cheapest answer a server can give. Reports written before this counted every request.",
-        "Errors and Error %: the failed requests (an unexpected status, or no answer), and their share of all requests, which is ranked: runs of different lengths make different counts. A run with more than 0.1 % failed requests gets no medal: the service was failing, not just slow.",
+        ErrorsNote,
         "****Response times as k6 measured them, per request, kept to 0.01 ms. N/A for reports written before they were recorded. P95 and P99 carry ± in ms: the 95 % interval of the percentile from the run's own requests (its order statistics), at least 0.01 ms; ±? when there were too few requests to bound it (or in a report from before it was recorded), and then it shares its place.",
-        "†Ramp %: how much slower the first 10 % of the samples were than the second half. Above 5 %, the service was still warming up during the measured phase, and its averages include that.",
+        RampNote,
     ];
 
     private static readonly IReadOnlyList<Column> RunsColumns =

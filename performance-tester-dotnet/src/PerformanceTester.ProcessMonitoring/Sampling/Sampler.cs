@@ -38,7 +38,8 @@ internal static class Sampler
 
     /// <summary>
     /// Builds the sample for <paramref name="reading"/>, with CPU usage measured since
-    /// <paramref name="previousCpu"/>. CPU and memory are rounded to two decimals.
+    /// <paramref name="previousCpu"/>. CPU is rounded to two decimals; memory already is
+    /// (<see cref="MemoryMB.ParseBytes"/>).
     /// </summary>
     public static ProcessMetrics ToProcessMetrics(
         Observation.Running reading,
@@ -47,16 +48,14 @@ internal static class Sampler
     {
         var cpuPercent = CpuUsage.CalculatePercent(previousCpu, reading.Cpu, target.CpuCount);
         var cpuRounded = Math.Round(cpuPercent.Value, 2);
-        var memoryRounded = Math.Round(reading.Memory.Value, 2);
         // Rounding a non-negative value keeps it non-negative.
         var roundedCpu = CpuPercent.Parse(cpuRounded).OrThrow();
-        var roundedMemory = MemoryMB.Parse(memoryRounded).OrThrow();
         return new ProcessMetrics(
             Timestamp: reading.Cpu.Timestamp,
             ProcessId: target.ProcessId,
             ProcessName: target.ServiceName,
             CpuPercent: roundedCpu,
-            MemoryMB: roundedMemory,
+            MemoryMB: reading.Memory,
             ThreadCount: reading.ThreadCount);
     }
 
