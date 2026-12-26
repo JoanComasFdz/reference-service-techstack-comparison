@@ -93,11 +93,6 @@ internal static class PlatformDetection
     {
         try
         {
-            if (!File.Exists(path))
-            {
-                return new Option<string>.None();
-            }
-
             var text = File.ReadAllText(path);
             return new Option<string>.Some(text);
         }
@@ -112,8 +107,7 @@ internal static class PlatformDetection
     /// </summary>
     private static Option<string> FindPowerShell(CommandRunner commands)
     {
-        var installed = PowerShellPaths.Where(File.Exists);
-        var candidates = PowerShellOnPath.Concat(installed);
+        var candidates = PowerShellOnPath.Concat(PowerShellPaths);
         var working = candidates.FirstOrDefault(candidate => CanRun(candidate, commands));
         return working is null ? new Option<string>.None() : new Option<string>.Some(working);
     }

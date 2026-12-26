@@ -106,13 +106,25 @@ public static class TestReportLoader
         {
             var supplementaryName = LegacyReportFiles.ToSupplementaryName(name, suffix);
             var path = Path.Combine(folder, supplementaryName);
-            if (File.Exists(path))
-            {
-                legacyFiles[suffix] = await File.ReadAllTextAsync(path, cancellationToken);
-            }
+            var text = await ReadIfPresentAsync(path, cancellationToken);
+            text.Tap(found => legacyFiles[suffix] = found);
         }
 
         return ReportFiles.Read(name, json, legacyFiles);
+    }
+
+    /// <summary>The text of <paramref name="path"/>; none when there is no such file (a new-format report).</summary>
+    private static async Task<Option<string>> ReadIfPresentAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var text = await File.ReadAllTextAsync(path, cancellationToken);
+            return new Option<string>.Some(text);
+        }
+        catch (FileNotFoundException)
+        {
+            return new Option<string>.None();
+        }
     }
 
     private static bool IsReport(string path)
