@@ -15,12 +15,23 @@ public static class TestReportLoader
     /// Reads every report in <paramref name="sourceFolder"/>, oldest file name first. No report is an empty list.
     /// </summary>
     /// <returns>
-    /// A failure, with the file and the reason, when a report can't be read: its file (or, for a legacy report, one of
-    /// its supplementary files) is missing or isn't valid JSON, or the folder can't be read.
+    /// <see cref="LoadError.FolderNotFound"/> when the folder isn't there; <see cref="LoadError.Unreadable"/>, with the
+    /// file and the reason, when a report can't be read: its file (or, for a legacy report, one of its supplementary
+    /// files) is missing or isn't valid JSON, or the folder can't be read.
     /// </returns>
-    public static async Task<Result<IReadOnlyList<TestReport>, string>> LoadFromFolderAsync(
+    public static async Task<Result<IReadOnlyList<TestReport>, LoadError>> LoadFromFolderAsync(
         ResultsSourceFolder sourceFolder,
         CancellationToken cancellationToken = default)
+    {
+        var listed = ListReportFiles(sourceFolder);
+        return await listed.BindAsync(reportFiles => LoadAllAsync(sourceFolder, reportFiles, cancellationToken));
+    }
+
+    /// <summary>
+    /// The report files in <paramref name="sourceFolder"/>, oldest file name first. Whether the folder exists is found
+    /// out here, by listing it, not checked before.
+    /// </summary>
+    private static Result<IReadOnlyList<string>, LoadError> ListReportFiles(ResultsSourceFolder sourceFolder)
     {
         try
         {
@@ -28,19 +39,46 @@ public static class TestReportLoader
                 .Where(path => IsReport(path))
                 .Order(StringComparer.Ordinal)
                 .ToList();
+            return new Result<IReadOnlyList<string>, LoadError>.Success(reportFiles);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            var notFound = new LoadError.FolderNotFound(sourceFolder);
+            return new Result<IReadOnlyList<string>, LoadError>.Failure(notFound);
+        }
+        catch (Exception ex) when (FileErrors.IsExpected(ex))
+        {
+            var unreadable = new LoadError.Unreadable($"Couldn't read the reports in {sourceFolder}: {ex.Message}");
+            return new Result<IReadOnlyList<string>, LoadError>.Failure(unreadable);
+        }
+    }
+
+    /// <summary>
+    /// Reads <paramref name="reportFiles"/> in order; the first that can't be read stops the rest.
+    /// </summary>
+    private static async Task<Result<IReadOnlyList<TestReport>, LoadError>> LoadAllAsync(
+        ResultsSourceFolder sourceFolder,
+        IReadOnlyList<string> reportFiles,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
             Result<IReadOnlyList<TestReport>, string> loaded = new Result<IReadOnlyList<TestReport>, string>.Success([]);
             foreach (var reportFile in reportFiles)
             {
                 loaded = await loaded.BindAsync(reports => AppendAsync(reports, reportFile, cancellationToken));
             }
 
-            return loaded;
+            return loaded.MapError(ToUnreadable);
         }
         catch (Exception ex) when (FileErrors.IsExpected(ex))
         {
-            return new Result<IReadOnlyList<TestReport>, string>.Failure($"Couldn't read the reports in {sourceFolder}: {ex.Message}");
+            var unreadable = new LoadError.Unreadable($"Couldn't read the reports in {sourceFolder}: {ex.Message}");
+            return new Result<IReadOnlyList<TestReport>, LoadError>.Failure(unreadable);
         }
     }
+
+    private static LoadError ToUnreadable(string reason) => new LoadError.Unreadable(reason);
 
     /// <summary>
     /// The reports read so far, and the one in <paramref name="reportFile"/>.

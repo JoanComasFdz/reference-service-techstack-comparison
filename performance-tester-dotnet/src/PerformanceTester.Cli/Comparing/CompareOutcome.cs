@@ -18,7 +18,10 @@ internal partial record CompareOutcome
     /// <summary>The folder holds no report.</summary>
     partial record NothingToCompare;
 
-    /// <summary>A report couldn't be read.</summary>
+    /// <summary>The folder isn't there.</summary>
+    partial record FolderNotFound;
+
+    /// <summary>The folder or a report in it couldn't be read.</summary>
     partial record Unreadable(string Reason);
 
     /// <summary>The user pressed Ctrl+C.</summary>

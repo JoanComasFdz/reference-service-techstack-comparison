@@ -47,7 +47,7 @@ It shows the settings, runs Setup → Warmup → EventTest → ApiTest → Write
 
 ### `compare`
 
-`-f, --folder` (default `./test-results`, must exist): reads every report in it and writes `test-report-<timestamp>-summary.md` next to them. It needs neither RabbitMQ nor PostgreSQL.
+`-f, --folder` (default `./test-results`; a folder that isn't there ends with `Results folder not found`, exit 1): reads every report in it and writes `test-report-<timestamp>-summary.md` next to them. It needs neither RabbitMQ nor PostgreSQL.
 
 ### Configuration
 

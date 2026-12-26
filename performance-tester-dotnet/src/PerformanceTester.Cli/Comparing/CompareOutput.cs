@@ -10,7 +10,7 @@ namespace PerformanceTester.Cli.Comparing;
 /// </summary>
 internal static class CompareOutput
 {
-    /// <summary>The folder was rejected (empty, or not found): why, and exit 1. Nothing ran.</summary>
+    /// <summary>The folder was rejected (empty): why, and exit 1. Nothing ran.</summary>
     public static CommandEnding DescribeRejected(string reason)
     {
         var error = ConsoleLines.FormatError(reason);
@@ -19,14 +19,16 @@ internal static class CompareOutput
     }
 
     /// <summary>
-    /// After the comparison: how many reports it read and where it wrote (exit 0), why it couldn't (exit 1), that
-    /// there was nothing to compare (exit 1), or that the user cancelled it (exit 130).
+    /// After the comparison: how many reports it read and where it wrote (exit 0), that the folder isn't there, why it
+    /// couldn't read or write (exit 1), that there was nothing to compare (exit 1), or that the user cancelled it
+    /// (exit 130).
     /// </summary>
     public static CommandEnding DescribeEnding(CompareOutcome outcome, ResultsSourceFolder folder) =>
         outcome.Match(
             saved => DescribeSaved(saved),
             unwritable => DescribeUnwritable(unwritable),
             nothingToCompare => DescribeNothingToCompare(folder),
+            folderNotFound => DescribeError($"Results folder not found: {folder}"),
             unreadable => DescribeError($"Error reading the reports: {unreadable.Reason}"),
             cancelled => DescribeCancelled());
 

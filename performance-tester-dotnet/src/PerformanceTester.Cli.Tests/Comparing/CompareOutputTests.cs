@@ -8,7 +8,7 @@ namespace PerformanceTester.Cli.Tests.Comparing;
 
 public sealed class CompareOutputTests
 {
-    // The folder this test runs in exists.
+    // "." isn't empty.
     private static readonly ResultsSourceFolder Folder = ResultsSourceFolder.Parse(".").OrThrow();
 
     private static readonly IReadOnlyList<TestReport> TwoReports = [Reports.BuildMeasured(), Reports.BuildMeasured()];
@@ -54,6 +54,18 @@ public sealed class CompareOutputTests
             ];
 
             var ending = CompareOutput.DescribeEnding(nothing, Folder);
+            var shown = Shown.ReadTexts(ending.Lines);
+            Assert.Equal(expected, shown);
+            Assert.Equal(ExitCode.Error, ending.ExitCode);
+        }
+
+        [Fact]
+        public void TheFolderIsNotThere_SaysItWasNotFoundAndExitsWith1()
+        {
+            var folderNotFound = new CompareOutcome.FolderNotFound();
+            IReadOnlyList<string> expected = ["{Red:[ERROR] Results folder not found: .}"];
+
+            var ending = CompareOutput.DescribeEnding(folderNotFound, Folder);
             var shown = Shown.ReadTexts(ending.Lines);
             Assert.Equal(expected, shown);
             Assert.Equal(ExitCode.Error, ending.ExitCode);

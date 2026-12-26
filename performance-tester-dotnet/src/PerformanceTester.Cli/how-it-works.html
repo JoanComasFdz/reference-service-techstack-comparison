@@ -245,7 +245,7 @@
   </div>
 </div>
 <p>
-  The <code>compare</code> command is the same shape: <code>CompareCommand</code> parses the folder (it must exist),
+  The <code>compare</code> command is the same shape: <code>CompareCommand</code> parses the folder (a path that isn't empty; whether it exists shows when it is read),
   then reads the reports and writes the comparison through Reporting's static <code>TestReportLoader</code> and
   <code>ComparisonReportGenerator</code>, and the pure <code>CompareOutput</code> turns its <code>CompareOutcome</code>
   into lines and an exit code. It needs no host, so it never touches RabbitMQ or PostgreSQL.
@@ -478,8 +478,8 @@
     compare: [
       ["e1", "You type <code>performance-tester compare --folder ./test-results</code>. <code>Program.Main</code> reads the configuration (compare doesn't use it)."],
       ["e3", "System.CommandLine calls <code>CompareCommand</code>'s action."],
-      ["e5", "<code>CompareCommand</code> cleans the folder and parses it: it must exist."],
-      ["e6", "The folder exists."],
+      ["e5", "<code>CompareCommand</code> cleans the folder and parses it: the path must not be empty. Whether the folder exists shows when the reports are read, which ends with <code>[ERROR] Results folder not found</code> if it isn't there."],
+      ["e6", "The path isn't empty."],
       ["e7", "No host: comparing resolves no service and never touches RabbitMQ or PostgreSQL."],
       ["e8", "<code>CompareCommand</code> calls Reporting's static <code>TestReportLoader</code> and <code>ComparisonReportGenerator</code>."],
       ["e9", "It reads every report in the folder and writes the comparison through Reporting."],
@@ -753,7 +753,7 @@
         showLines(clTerminal, [L.error(folder.error)], 1);
         return;
       }
-      clParsed.textContent = "folder = " + folder.value + "\n(assumed to exist; else: [ERROR] Results folder not found: " + folder.value + ")";
+      clParsed.textContent = "folder = " + folder.value + "\n(only the path is checked; reading it finds out whether it exists, else: [ERROR] Results folder not found: " + folder.value + ")";
       showLines(clTerminal, [L.info("Loaded 3 test report(s)"), L.success("Comparison report saved to: " + folder.value + "/test-report-<timestamp>-summary.md")], 0);
       return;
     }
