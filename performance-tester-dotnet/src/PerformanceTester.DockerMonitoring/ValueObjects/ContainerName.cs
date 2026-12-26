@@ -18,5 +18,8 @@ public sealed record ContainerName : NonEmptyString
     public static Result<ContainerName, string> Parse(string value) => Parse(value, "Container name", v => new ContainerName(v));
 
     /// <summary>The same name, already checked: the source's own rule is this one's.</summary>
-    internal static ContainerName Of(NonEmptyString name) => new(name.Value);
+    internal static ContainerName Of(RabbitMqContainerName name) => new(name.Value);
+
+    /// <summary>The same name, already checked: the source's own rule is this one's.</summary>
+    internal static ContainerName Of(PostgresContainerName name) => new(name.Value);
 }

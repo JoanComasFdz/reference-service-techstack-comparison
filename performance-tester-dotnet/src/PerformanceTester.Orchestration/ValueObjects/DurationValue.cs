@@ -2,7 +2,7 @@ using PerformanceTester.Functional;
 
 namespace PerformanceTester.Orchestration.ValueObjects;
 
-public record DurationValue
+public abstract record DurationValue
 {
     public TimeSpan Value { get; }
     protected DurationValue(TimeSpan value) => Value = value;

@@ -29,8 +29,10 @@ public sealed class ManagementApiTests
             var connectionString = ParseAmqp("amqp://admin:secret@localhost:5672");
             var api = ManagementApi.Parse(connectionString, StandardPort).OrThrow();
             var expectedUrl = new Uri("http://localhost:15672/api");
-            var expected = new ManagementApi(expectedUrl, "admin", "secret", "/");
-            Assert.Equal(expected, api);
+            Assert.Equal(expectedUrl, api.BaseUrl);
+            Assert.Equal("admin", api.User);
+            Assert.Equal("secret", api.Password);
+            Assert.Equal("/", api.Vhost);
         }
 
         [Fact]

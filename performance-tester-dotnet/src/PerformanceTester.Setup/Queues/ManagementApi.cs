@@ -8,12 +8,28 @@ namespace PerformanceTester.Setup.Queues;
 /// <summary>
 /// Where and how to call the RabbitMQ Management HTTP API for one vhost, worked out from the AMQP connection string.
 /// </summary>
-/// <param name="BaseUrl">The API root, such as <c>http://localhost:15672/api</c>.</param>
-/// <param name="User">The user name from the connection string.</param>
-/// <param name="Password">The password from the connection string.</param>
-/// <param name="Vhost">The vhost from the connection string's path, <c>/</c> when it has none.</param>
-internal sealed record ManagementApi(Uri BaseUrl, string User, string Password, string Vhost)
+internal sealed record ManagementApi
 {
+    private ManagementApi(Uri baseUrl, string user, string password, string vhost)
+    {
+        BaseUrl = baseUrl;
+        User = user;
+        Password = password;
+        Vhost = vhost;
+    }
+
+    /// <summary>The API root, such as <c>http://localhost:15672/api</c>.</summary>
+    public Uri BaseUrl { get; }
+
+    /// <summary>The user name from the connection string.</summary>
+    public string User { get; }
+
+    /// <summary>The password from the connection string.</summary>
+    public string Password { get; }
+
+    /// <summary>The vhost from the connection string's path, <c>/</c> when it has none.</summary>
+    public string Vhost { get; }
+
     /// <summary>
     /// Works out the API from <paramref name="connectionString"/> (<c>amqp://user:password@host:port/vhost</c>), on
     /// the same host at <paramref name="managementPort"/>. Fails when the connection string has no user and password.

@@ -6,7 +6,7 @@ namespace PerformanceTester.Setup.ValueObjects;
 /// <summary>
 /// How many rows a database's tables hold: zero or more.
 /// </summary>
-public sealed record RowCount : NonNegative<int>
+public sealed record RowCount : NonNegative<int, RowCount>
 {
     private RowCount(int value) : base(value) { }
 
