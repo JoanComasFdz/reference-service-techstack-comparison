@@ -16,6 +16,7 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 ## Names
 
 - **A helper that logs and returns an outcome is named after the outcome** (`Succeed`, `FailNotFound`), as the baseline's rule on logging in names asks.
+- **A `[GeneratedRegex]` method is named after what it matches** (`PidPattern`, `TestAbortedLine`), as a constant is.
 - **A phase of the run is `Run` and its name** (`RunEventTestAsync`, `RunWarmupAsync`); a part of one gets its own verb (`WarmUpDockerAsync`).
 
 ## Loops
