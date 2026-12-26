@@ -24,7 +24,7 @@ await consumer.DisconnectAsync();      // safe when not connected; it can connec
 
 - `AddEventConsuming` throws `ArgumentException` for a connection string that isn't an `amqp://` or `amqps://` URI, or an empty queue name.
 - `ConnectAsync` fails (`RabbitMQ can't be reached: …`) when RabbitMQ can't be reached, and does nothing when already connected. It binds the queue before it returns, so call it before anyone publishes. One caller connects and disconnects it.
-- `TrackEventsAsync` throws `ArgumentOutOfRangeException` for a negative timeout (a bug in the caller) and `OperationCanceledException` when its token is cancelled. One tracking call at a time.
+- `TrackEventsAsync` takes the shared kernel's `InactivityTimeout` (parsed from `30s`, `2m`, …, so never negative) and throws `OperationCanceledException` when its token is cancelled. One tracking call at a time.
 
 ## Tracking
 

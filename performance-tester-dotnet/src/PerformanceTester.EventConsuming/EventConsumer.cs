@@ -133,16 +133,14 @@ public sealed partial class EventConsumer
     /// Success with the call's throughput samples, oldest first, when the count is reached; a failure saying how many
     /// arrived when the timeout expired.
     /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException">When <paramref name="inactivityTimeout"/> is negative.</exception>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
     public async Task<Result<IReadOnlyList<EventThroughputSample>, string>> TrackEventsAsync(
         EventCount expectedCount,
-        TimeSpan inactivityTimeout,
+        InactivityTimeout inactivityTimeout,
         Action<EventConsumerProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(inactivityTimeout, TimeSpan.Zero);
-        LogTrackingStarted(expectedCount, inactivityTimeout.TotalSeconds);
+        LogTrackingStarted(expectedCount, inactivityTimeout.Value.TotalSeconds);
         var startedAt = RunClock.UtcNow;
         var countAtStart = Volatile.Read(ref _received);
         // The callback wakes the loop at the target, so the call returns when the last event arrives, not at the next
@@ -154,7 +152,7 @@ public sealed partial class EventConsumer
         reportProgress(started);
         try
         {
-            var tracking = EventTracking.Start(expectedCount, inactivityTimeout, startedAt);
+            var tracking = EventTracking.Start(expectedCount, inactivityTimeout.Value, startedAt);
             var decision = await TrackAsync(tracking, countAtStart, signal, reportProgress, cancellationToken);
             return decision.Match(
                 waiting => throw new UnreachableException("Tracking only ends when reached or timed out"),

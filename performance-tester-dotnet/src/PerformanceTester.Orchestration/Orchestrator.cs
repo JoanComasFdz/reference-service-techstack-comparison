@@ -401,7 +401,7 @@ public sealed class Orchestrator
         // A batch is never negative: RunInBatchesAsync only runs one while events remain.
         var count = EventCount.Parse(size).OrThrow();
         var warmedUp = await PublishWhileTracking.RunAsync(
-            trackingToken => _eventConsumer.TrackEventsAsync(count, config.WarmupInactivityTimeout.Value, _ => { }, trackingToken),
+            trackingToken => _eventConsumer.TrackEventsAsync(count, config.WarmupInactivityTimeout, _ => { }, trackingToken),
             () => _eventPublisher.PublishEventsAsync(count, cancellationToken).MapError(error => $"Warmup: {error}"),
             (_, _) => Unit.Value,
             cancellationToken);
@@ -545,7 +545,7 @@ public sealed class Orchestrator
         }
 
         return PublishWhileTracking.RunAsync(
-            trackingToken => _eventConsumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout.Value, RelayEventProgress, trackingToken),
+            trackingToken => _eventConsumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout, RelayEventProgress, trackingToken),
             () => _eventPublisher.PublishEventsAsync(config.EventCount, cancellationToken),
             (published, samples) => new ConsumedEvents(published, samples),
             cancellationToken);

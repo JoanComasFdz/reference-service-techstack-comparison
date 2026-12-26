@@ -1,8 +1,8 @@
 using PerformanceTester.Functional;
-using PerformanceTester.Orchestration.ValueObjects;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Testing;
 
-namespace PerformanceTester.Orchestration.Tests.ValueObjects;
+namespace PerformanceTester.Infrastructure.Tests.Time;
 
 public sealed class DurationTextTests
 {

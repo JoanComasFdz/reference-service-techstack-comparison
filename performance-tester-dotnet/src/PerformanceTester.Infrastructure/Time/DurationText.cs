@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using PerformanceTester.Functional;
 
-namespace PerformanceTester.Orchestration.ValueObjects;
+namespace PerformanceTester.Infrastructure.Time;
 
 /// <summary>
 /// A duration as the user types it: <c>&lt;number&gt;&lt;unit&gt;</c> (<c>30s</c>, <c>5m</c>, <c>2h</c>). Read with

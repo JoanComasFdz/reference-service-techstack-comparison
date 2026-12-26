@@ -1,5 +1,6 @@
 using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Orchestration.ValueObjects;
 
 namespace PerformanceTester.Orchestration;

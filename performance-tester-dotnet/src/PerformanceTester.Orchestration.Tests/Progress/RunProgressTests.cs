@@ -60,7 +60,8 @@ public sealed class RunProgressTests
         public void TrackingStartsOrTimesOut_ReportsNothing()
         {
             var now = LastReport.AddSeconds(5);
-            var started = new EventConsumerProgress.TrackingStarted(Hundred, TimeSpan.FromSeconds(30));
+            var timeout = InactivityTimeout.Parse("30s").OrThrow();
+            var started = new EventConsumerProgress.TrackingStarted(Hundred, timeout);
             var timedOut = new EventConsumerProgress.TimedOut(Forty, Hundred);
             var expected = new EventProgressStep(LastReport, Nothing);
 

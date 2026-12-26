@@ -18,6 +18,11 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     private const string ExchangeName = "referenceservice.comparison";
     private const string RoutingKey = "instrument.status.changed";
 
+    // Typed durations, so they parse.
+    private static readonly InactivityTimeout TwoSeconds = InactivityTimeout.Parse("2s").OrThrow();
+    private static readonly InactivityTimeout TenSeconds = InactivityTimeout.Parse("10s").OrThrow();
+    private static readonly InactivityTimeout ThirtySeconds = InactivityTimeout.Parse("30s").OrThrow();
+
     // A queue per test, so tests can run in parallel.
     private static string GenerateQueueName() => $"performancetesterdotnet-{Guid.NewGuid():N}";
 
@@ -37,7 +42,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
         // 200 events, so the 500 ms sampling interval yields throughput samples.
         var eventCount = EventCount.Parse(200).OrThrow();
         await StartConsumingAsync();
-        var tracking = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
+        var tracking = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, ThirtySeconds, _ => { });
 
         await System.PublishEvents(eventCount);
         var samples = await Asserting.That(tracking).Succeeds();
@@ -53,7 +58,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
         await StartConsumingAsync();
 
         await Asserting.That(System.EventConsuming.Consumer)
-            .TimesOutTracking(eventCount, inactivityTimeout: TimeSpan.FromSeconds(2), expectedReceivedCount: 0);
+            .TimesOutTracking(eventCount, inactivityTimeout: TwoSeconds, expectedReceivedCount: 0);
 
         await System.EventConsuming.StopAsync();
     }
@@ -64,7 +69,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
         var none = EventCount.Parse(0).OrThrow();
         await StartConsumingAsync();
         var progress = new ProgressRecorder<EventConsumerProgress>();
-        var tracking = System.EventConsuming.Consumer.TrackEventsAsync(none, TimeSpan.FromSeconds(30), progress.Report);
+        var tracking = System.EventConsuming.Consumer.TrackEventsAsync(none, ThirtySeconds, progress.Report);
         await Asserting.That(tracking).Succeeds();
 
         Asserting.That(progress).ReportedStartedThenReached();
@@ -80,7 +85,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
         var one = EventCount.Parse(1).OrThrow();
         await StartConsumingAsync();
         var progress = new ProgressRecorder<EventConsumerProgress>();
-        var tracking = System.EventConsuming.Consumer.TrackEventsAsync(expected, TimeSpan.FromSeconds(10), progress.Report);
+        var tracking = System.EventConsuming.Consumer.TrackEventsAsync(expected, TenSeconds, progress.Report);
         await progress.WaitUntilAsync(EventConsumerProgressQueries.HasReported<EventConsumerProgress.TrackingStarted>, TimeSpan.FromSeconds(10));
 
         for (var published = 1; published <= eventCount; published++)
@@ -102,29 +107,20 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     }
 
     [Fact]
-    public async Task TrackingWithANegativeTimeout_Throws()
-    {
-        var queueName = GenerateQueueName();
-        System.CreateEventConsuming(queueName);
-        var negative = TimeSpan.FromSeconds(-1);
-        await Asserting.That(System.EventConsuming.Consumer).ThrowsArgumentOutOfRangeForTimeout(negative);
-    }
-
-    [Fact]
     public async Task TrackingAgainAfterAnIdleGap_ReturnsSamplesOfTheNewCallOnly()
     {
         // A warmup run, then an idle gap, then the measured run: what the Orchestrator does. The measured run's first
         // sample must not span the gap (it used to report one event over the gap, about 0.1 events/s).
         var eventCount = EventCount.Parse(200).OrThrow();
         await StartConsumingAsync();
-        var warmup = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
+        var warmup = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, ThirtySeconds, _ => { });
         await System.PublishEvents(eventCount);
         await Asserting.That(warmup).Succeeds();
         await Task.Delay(TimeSpan.FromSeconds(3));
 
         // The consumer stamps its samples with RunClock, so the call's start is read from the same clock.
         var trackingStartedAt = RunClock.UtcNow;
-        var measured = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
+        var measured = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, ThirtySeconds, _ => { });
         await System.PublishEvents(eventCount);
         var samples = await Asserting.That(measured).Succeeds();
 
@@ -138,7 +134,7 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
         var eventCount = EventCount.Parse(200).OrThrow();
         await StartConsumingAsync();
         var progress = new ProgressRecorder<EventConsumerProgress>();
-        var tracking = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), progress.Report);
+        var tracking = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, ThirtySeconds, progress.Report);
         await progress.WaitUntilAsync(EventConsumerProgressQueries.HasReported<EventConsumerProgress.TrackingStarted>, TimeSpan.FromSeconds(10));
 
         await System.PublishEvents(eventCount);
@@ -166,13 +162,13 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
     {
         var eventCount = EventCount.Parse(20).OrThrow();
         await StartConsumingAsync();
-        var first = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
+        var first = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, ThirtySeconds, _ => { });
         await System.PublishEvents(eventCount);
         await Asserting.That(first).Succeeds();
         await System.EventConsuming.StopAsync();
 
         await System.EventConsuming.StartAsync();
-        var second = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
+        var second = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, ThirtySeconds, _ => { });
         await System.PublishEvents(eventCount);
 
         await Asserting.That(second).Succeeds();

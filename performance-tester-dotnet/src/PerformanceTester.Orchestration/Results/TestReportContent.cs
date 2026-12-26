@@ -6,6 +6,7 @@ using PerformanceTester.EventConsuming;
 using PerformanceTester.EventPublishing;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Messaging;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.Run;
 using PerformanceTester.Orchestration.ValueObjects;

@@ -82,25 +82,13 @@ public static class EventConsumingAssertions
     public static async Task TimesOutTracking(
         this AssertingThat<EventConsumer> assertingThat,
         EventCount expectedCount,
-        TimeSpan inactivityTimeout,
+        InactivityTimeout inactivityTimeout,
         int expectedReceivedCount)
     {
         var tracked = await assertingThat.InstanceToAssert.TrackEventsAsync(expectedCount, inactivityTimeout, _ => { });
         var failure = Assert.IsType<Result<IReadOnlyList<EventThroughputSample>, string>.Failure>(tracked);
         Assert.Contains("Inactivity timeout expired", failure.Error);
         Assert.Contains($"{expectedReceivedCount}/{expectedCount}", failure.Error);
-    }
-
-    /// <summary>
-    /// Asserts that tracking with <paramref name="invalidTimeout"/> throws <see cref="ArgumentOutOfRangeException"/>.
-    /// </summary>
-    public static async Task ThrowsArgumentOutOfRangeForTimeout(
-        this AssertingThat<EventConsumer> assertingThat,
-        TimeSpan invalidTimeout)
-    {
-        var ten = EventCount.Parse(10).OrThrow();
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => assertingThat.InstanceToAssert.TrackEventsAsync(ten, invalidTimeout, _ => { }));
     }
 
     /// <summary>
