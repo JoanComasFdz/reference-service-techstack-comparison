@@ -4,20 +4,60 @@ namespace PerformanceTester.Cli.Tests.Screen;
 
 public sealed class ConsoleLinesTests
 {
-    [Fact]
-    public void EachMessage_HasItsTagAndColour()
+    public sealed class FormatSuccess
     {
-        IReadOnlyList<string> expected = ["{Green:[OK] done}", "{Yellow:[WARN] careful}", "{Red:[ERROR] broken}", "  detail"];
+        [Fact]
+        public void AMessage_IsTaggedOkInGreen()
+        {
+            IReadOnlyList<string> expected = ["{Green:[OK] done}"];
 
-        IReadOnlyList<ConsoleLine> lines =
-        [
-            ConsoleLines.FormatSuccess("done"),
-            ConsoleLines.FormatWarning("careful"),
-            ConsoleLines.FormatError("broken"),
-            ConsoleLines.FormatInfo("detail"),
-        ];
-        var shown = Shown.ReadTexts(lines);
-        Assert.Equal(expected, shown);
+            var line = ConsoleLines.FormatSuccess("done");
+            IReadOnlyList<ConsoleLine> lines = [line];
+            var shown = Shown.ReadTexts(lines);
+            Assert.Equal(expected, shown);
+        }
+    }
+
+    public sealed class FormatWarning
+    {
+        [Fact]
+        public void AMessage_IsTaggedWarnInYellow()
+        {
+            IReadOnlyList<string> expected = ["{Yellow:[WARN] careful}"];
+
+            var line = ConsoleLines.FormatWarning("careful");
+            IReadOnlyList<ConsoleLine> lines = [line];
+            var shown = Shown.ReadTexts(lines);
+            Assert.Equal(expected, shown);
+        }
+    }
+
+    public sealed class FormatError
+    {
+        [Fact]
+        public void AMessage_IsTaggedErrorInRed()
+        {
+            IReadOnlyList<string> expected = ["{Red:[ERROR] broken}"];
+
+            var line = ConsoleLines.FormatError("broken");
+            IReadOnlyList<ConsoleLine> lines = [line];
+            var shown = Shown.ReadTexts(lines);
+            Assert.Equal(expected, shown);
+        }
+    }
+
+    public sealed class FormatInfo
+    {
+        [Fact]
+        public void AMessage_IsIndentedWithoutATag()
+        {
+            IReadOnlyList<string> expected = ["  detail"];
+
+            var line = ConsoleLines.FormatInfo("detail");
+            IReadOnlyList<ConsoleLine> lines = [line];
+            var shown = Shown.ReadTexts(lines);
+            Assert.Equal(expected, shown);
+        }
     }
 
     public sealed class FormatHeading

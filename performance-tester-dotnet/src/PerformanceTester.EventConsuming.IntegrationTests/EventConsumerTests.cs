@@ -1,6 +1,7 @@
 using JoanComasFdz.AssertingThat;
 using PerformanceTester.EventConsuming.IntegrationTests.Infrastructure;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.IntegrationTesting.Progress;
 using Xunit;
@@ -121,7 +122,8 @@ public sealed class EventConsumerTests(ITestOutputHelper output) : IntegrationTe
         await Asserting.That(warmup).Succeeds();
         await Task.Delay(TimeSpan.FromSeconds(3));
 
-        var trackingStartedAt = DateTimeOffset.UtcNow;
+        // The consumer stamps its samples with RunClock, so the call's start is read from the same clock.
+        var trackingStartedAt = RunClock.UtcNow;
         var measured = System.EventConsuming.Consumer.TrackEventsAsync(eventCount, TimeSpan.FromSeconds(30), _ => { });
         await System.PublishEvents(eventCount);
         var samples = await Asserting.That(measured).Succeeds();

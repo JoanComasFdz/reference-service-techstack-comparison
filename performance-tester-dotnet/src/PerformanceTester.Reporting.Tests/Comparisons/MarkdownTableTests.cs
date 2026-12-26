@@ -79,7 +79,7 @@ public sealed class MarkdownTableTests
         }
 
         [Fact]
-        public void TheEvents_AMarginIsUnknown_ShowsItAsUnknownAndSharesTheMedal()
+        public void TheEventsMarginIsUnknown_ShowsItAsUnknownAndSharesTheMedal()
         {
             // An event test too short to estimate its noise (a few 500 ms windows): its 100 events/s shows ±?, not as
             // exact, and the 60 events/s run shares its gold instead of losing to it on a gap nobody can size.
@@ -111,7 +111,7 @@ public sealed class MarkdownTableTests
         }
 
         [Fact]
-        public void TheApi_PercentilesAreOneStepApart_SharesTheMedal()
+        public void TheApiPercentilesAreOneStepApart_SharesTheMedal()
         {
             // 0.12 against 0.13 ms is an 8 % gap, but one step of the 0.01 ms the times are kept to: within their margins.
             var goReport = Runs.Of("go", runtime: 30, cpu: 10);
@@ -234,7 +234,7 @@ public sealed class MarkdownTableTests
         }
 
         [Fact]
-        public void TheCpu_AFasterServiceUsesMoreCpuPercent_RanksItFirstOnTheCostOfItsWork()
+        public void AFasterServiceUsesMoreCpuPercent_RanksItFirstOnTheCostOfItsWork()
         {
             // dotnet runs at twice python's CPU % or more, but does the events in 1 s instead of 4.88 s and answers four
             // times the calls: 0.4 × 1 s / 100 = 4 ms an event and 0.8 × 30 s / 12,000 = 2 ms a call. The slower python
@@ -326,7 +326,7 @@ public sealed class MarkdownTableTests
         }
 
         [Fact]
-        public void TheWarmup_APartWasNotSteady_MarksItAndDoesNotRankItsLowerBound()
+        public void AWarmupPartWasNotSteady_MarksItAndDoesNotRankItsLowerBound()
         {
             // Rust's read warmup stopped at its limit before it was steady: its 0.85 s lost is a lower bound, so it can't
             // beat Go's 2.00 s, measured to full speed.
@@ -342,7 +342,7 @@ public sealed class MarkdownTableTests
         }
 
         [Fact]
-        public void TheWarmup_APartLostLessThanZeroBeyondItsMargin_MarksItAndDoesNotRankIt()
+        public void AWarmupPartLostLessThanZeroBeyondItsMargin_MarksItAndDoesNotRankIt()
         {
             // Rust's events lost -3 s ± 0.3: its last batches were slower than its first, so its full speed isn't one.
             // -2.25 s would win; it is shown, not ranked. -0.2 s ± 0.3 is noise around zero, and still ranked.
@@ -358,7 +358,7 @@ public sealed class MarkdownTableTests
         }
 
         [Fact]
-        public void TheWarmup_TheTimeLostIsWithinTheNoise_SharesTheMedal()
+        public void TheWarmupTimeLostIsWithinTheNoise_SharesTheMedal()
         {
             var goReport = Runs.Of("go", runtime: 30, cpu: 10);
             var go = Runs.WithWarmup(goReport, eventsLost: 0.1);
@@ -375,7 +375,7 @@ public sealed class MarkdownTableTests
         }
 
         [Fact]
-        public void TheWarmup_TheTimeLostWasNotRecorded_ShowsNotMeasuredLast()
+        public void TheWarmupTimeLostWasNotRecorded_ShowsNotMeasuredLast()
         {
             var goReport = Runs.Of("go", runtime: 30, cpu: 10);
             var go = Runs.WithWarmup(goReport);
@@ -520,7 +520,7 @@ public sealed class MarkdownTableTests
         }
 
         [Fact]
-        public void TheMachine_ARunWasAborted_KeepsTheRunOrder()
+        public void AnAbortedRunOnTheMachineTable_KeepsTheRunOrder()
         {
             var goReport = Runs.Of("go", runtime: 30, cpu: 10);
             var first = Runs.MarkAborted(goReport, "the service is down");
