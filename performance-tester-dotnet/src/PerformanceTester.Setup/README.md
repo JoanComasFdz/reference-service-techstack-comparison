@@ -48,6 +48,7 @@ var purged = await queueCleaner.ClearAllAsync(ct);                   // Result<U
 | Path | Role |
 |---|---|
 | `ServiceDiscovery.cs`, `DatabaseCleaner.cs`, `RowCounter.cs`, `QueueCleaner.cs` | Shells: the four public classes of the run. Each reads from the outside world (the OS, PostgreSQL, the Management API), calls pure code, and returns a `Result`. |
+| `DatabaseCleanerLogs.cs` | The log events of `DatabaseCleaner`: one `[LoggerMessage]` extension method on `ILogger` per event. |
 | `ClearDatabaseError.cs` | Public data: why clearing a database failed. |
 | `ServiceCollectionExtensions.cs` | `AddSetup(…)`: takes both connection strings and the Management API port already parsed, detects the platform, works out the Management API, then registers the four classes and Infrastructure's `CommandRunner` (if no slice has yet). |
 | `ProcessFinding/` | `ListeningProcessQuery` (pure union: the command for each platform and how to read its output), `SupportedPlatform` (union: Linux or Windows, detected once by `AddSetup`). |

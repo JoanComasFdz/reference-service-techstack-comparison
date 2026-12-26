@@ -445,6 +445,7 @@
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>Orchestrator.cs</code></td><td><span class="pill shell">shell</span></td><td>The run: the railway, <code>RunPhaseAsync</code>, one private method per phase, Teardown in a <code>finally</code>.</td></tr>
+  <tr><td><code>OrchestratorLogs.cs</code></td><td><span class="pill shell">shell</span></td><td>The log events of <code>Orchestrator</code>: one <code>[LoggerMessage]</code> extension method on <code>ILogger</code> per event.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddOrchestration</code>: every slice, and <code>Orchestrator</code>.</td></tr>
   <tr><td><code>TestConfiguration.cs</code>, <code>TestRunProgress.cs</code>, <code>TestRunError.cs</code>, <code>TestPhase.cs</code>, <code>WarmupMode.cs</code></td><td><span class="pill data">data</span></td><td>The settings; the progress union; the failure; the phases; whether the warmup stops once steady or runs to its limits.</td></tr>
   <tr><td><code>ApiSettings.cs</code>, <code>MonitoredContainers.cs</code>, <code>ContainerOverrides.cs</code>, <code>PostgresServer.cs</code></td><td><span class="pill data">data</span></td><td>The API tests' settings, the containers to monitor, the containers a run names instead, the PostgreSQL server: each parsed here from plain values into the slices' own value objects, so the CLI never needs a slice's type.</td></tr>

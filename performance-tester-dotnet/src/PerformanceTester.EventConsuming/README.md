@@ -48,6 +48,7 @@ The call returns its own samples when it reaches the target; the consumer keeps 
 | Path | Role |
 |---|---|
 | `EventConsumer.cs` | Shell: `ConnectAsync` / `DisconnectAsync`, counts events on RabbitMQ's callback (no lock: `Interlocked`), and runs the tracking loop on a 500 ms `PeriodicTimer`. Keeps the samples. Its constants `DefaultQueueName` and `EventType` (`instrumentstatus.kpi.updated`) are what the test report records. |
+| `EventConsumerLogs.cs` | The log events of `EventConsumer`: one `[LoggerMessage]` extension method on `ILogger` per event. |
 | `EventConsumerProgress.cs`, `EventThroughputSample.cs` | Public data: the progress events, and one throughput sample. |
 | `ServiceCollectionExtensions.cs` | `AddEventConsuming(connectionString, queueName)`. |
 | `Tracking/` | `EventTracking` (pure: the call, its samples, and what `Decide` decides at each tick), `Tick` (record: the count and the last event's time, read at a tick), `TrackingDecision` (union: waiting, reached, timed out), `TargetSignal` (wakes the loop at the target). |

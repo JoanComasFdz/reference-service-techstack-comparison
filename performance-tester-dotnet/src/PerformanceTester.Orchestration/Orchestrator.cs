@@ -39,131 +39,8 @@ namespace PerformanceTester.Orchestration;
 /// parameters of each run. The event consumer connects in Setup and disconnects in Teardown, so the Orchestrator can
 /// run again; one run at a time.
 /// </remarks>
-public sealed partial class Orchestrator
+public sealed class Orchestrator
 {
-    [LoggerMessage(Level = LogLevel.Information, Message = "Starting performance test run {TestRunId} for service on port {Port}")]
-    private partial void LogRunStarting(Guid testRunId, Port port);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Performance test run {TestRunId} completed successfully in {DurationSeconds:F2}s")]
-    private partial void LogRunCompleted(Guid testRunId, double durationSeconds);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Performance test run {TestRunId} failed in {Phase}: {Reason}")]
-    private partial void LogRunFailed(Guid testRunId, TestPhase phase, string reason);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Stopping the monitors' recordings...")]
-    private partial void LogStoppingRecordings();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Discovering service process...")]
-    private partial void LogDiscoveringService();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Service discovered: PID {ProcessId}")]
-    private partial void LogServiceDiscovered(ProcessId processId);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Connecting the event consumer...")]
-    private partial void LogConnectingConsumer();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Event consumer connected")]
-    private partial void LogConsumerConnected();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Warming up Docker API...")]
-    private partial void LogWarmingUpDocker();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Docker API warmup complete")]
-    private partial void LogDockerWarmedUp();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Clearing database {DatabaseName}...")]
-    private partial void LogClearingDatabase(DatabaseName databaseName);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Clearing RabbitMQ queues...")]
-    private partial void LogClearingQueues();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Connecting to RabbitMQ event publisher...")]
-    private partial void LogConnectingPublisher();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Warmup: {Done} of up to {Limit} {Part}")]
-    private partial void LogWarmupBatchDone(int done, int limit, string part);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Warmup: {Part} done after {Count} in {DurationSeconds:F1}s, rate steady: {Steady}")]
-    private partial void LogWarmupPartDone(string part, int count, double durationSeconds, bool steady);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Event throughput test complete: {EventCount} events in {DurationSeconds:F2}s ({EventsPerSecond:F2} events/s)")]
-    private partial void LogEventTestCompleted(EventCount eventCount, double durationSeconds, double eventsPerSecond);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Publishing: {EventCount} events in {DurationSeconds:F2}s ({EventsPerSecond:F2} events/s)")]
-    private partial void LogEventsPublished(EventCount eventCount, double durationSeconds, double eventsPerSecond);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "The service used {CpuSeconds:F3}s of CPU in the event test")]
-    private partial void LogEventTestCpuUsed(double cpuSeconds);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Event test: the service's CPU time is only {Steps:F0} steps of the {StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures")]
-    private partial void LogEventTestCpuCoarse(double steps, double stepMilliseconds, double errorPercent);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The service stored {Rows} rows for {EventCount} events: the comparison won't rank this run")]
-    private partial void LogEventsNotAllStored(RowCount rows, EventCount eventCount);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Starting event throughput test with {EventCount} events")]
-    private partial void LogEventTestStarting(EventCount eventCount);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Starting process monitoring for PID {ProcessId}...")]
-    private partial void LogStartingProcessMonitoring(ProcessId processId);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Starting system-wide monitoring (CPU: {CpuCount} cores, WSL2: {IsWsl2})...")]
-    private partial void LogStartingSystemMonitoring(CpuCount cpuCount, bool isWsl2);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Starting Docker container monitors...")]
-    private partial void LogStartingDockerMonitoring();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "API test complete: {Requests} requests in {DurationSeconds:F2}s ({RequestsPerSecond:F2} req/s, {Failures} failures)")]
-    private partial void LogApiTestCompleted(RequestCount requests, double durationSeconds, double requestsPerSecond, RequestCount failures);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "API test response times: P95={P95Milliseconds:F2}ms, P99={P99Milliseconds:F2}ms")]
-    private partial void LogApiTestResponseTimes(double p95Milliseconds, double p99Milliseconds);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "API test: the service used {CpuSeconds:F3}s of CPU")]
-    private partial void LogApiTestCpuUsed(double cpuSeconds);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "API test: the service's CPU time is only {Steps:F0} steps of the {StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures")]
-    private partial void LogApiTestCpuCoarse(double steps, double stepMilliseconds, double errorPercent);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Write API test complete: {Requests} requests in {DurationSeconds:F2}s ({RequestsPerSecond:F2} req/s, {Failures} failures)")]
-    private partial void LogWriteApiTestCompleted(RequestCount requests, double durationSeconds, double requestsPerSecond, RequestCount failures);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Write API test response times: P95={P95Milliseconds:F2}ms, P99={P99Milliseconds:F2}ms")]
-    private partial void LogWriteApiTestResponseTimes(double p95Milliseconds, double p99Milliseconds);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Write API test: the service used {CpuSeconds:F3}s of CPU")]
-    private partial void LogWriteApiTestCpuUsed(double cpuSeconds);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Write API test: the service's CPU time is only {Steps:F0} steps of the {StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures")]
-    private partial void LogWriteApiTestCpuCoarse(double steps, double stepMilliseconds, double errorPercent);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Write API test: the service stored {Rows} rows for {Successful} successful writes")]
-    private partial void LogWritesStored(RowCount rows, int successful);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Pausing {DurationSeconds:F1}s before the {Part}")]
-    private partial void LogSettling(double durationSeconds, string part);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Starting {Part} for {DurationSeconds}s with {Workers} worker(s)")]
-    private partial void LogApiLoadStarting(string part, double durationSeconds, int workers);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Disconnecting from RabbitMQ event publisher...")]
-    private partial void LogDisconnectingPublisher();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Disconnecting the event consumer...")]
-    private partial void LogDisconnectingConsumer();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Teardown complete")]
-    private partial void LogTeardownCompleted();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Metrics collected: {ThroughputSamples} throughput samples, {ProcessSamples} process samples, {SystemSamples} system samples, {RabbitMqSamples} RabbitMQ samples, {PostgresSamples} PostgreSQL samples")]
-    private partial void LogMetricsCollected(int throughputSamples, int processSamples, int systemSamples, int rabbitMqSamples, int postgresSamples);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Generating JSON reports to {Folder}")]
-    private partial void LogWritingReport(ResultsOutputFolder folder);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Generating chart to {Folder}")]
-    private partial void LogWritingChart(ResultsOutputFolder folder);
-
     private static readonly TimeSpan ServiceDiscoveryTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan QueueRecoveryDelay = TimeSpan.FromMilliseconds(500);
 
@@ -234,7 +111,7 @@ public sealed partial class Orchestrator
     {
         var testRunId = Guid.NewGuid();
         using var runContext = LogContext.PushProperty("TestRunId", testRunId);
-        LogRunStarting(testRunId, config.ServicePort);
+        _logger.LogRunStarting(testRunId, config.ServicePort);
         Result<RunResult, TestRunError> measured = new Result<RunResult, TestRunError>.Failure(Stopped);
         try
         {
@@ -253,8 +130,8 @@ public sealed partial class Orchestrator
             _ => ToPhaseCompleted(TestPhase.Reporting, "Report generation complete"),
             reportProgress));
         reported.Match(
-            report => LogRunCompleted(testRunId, report.Value.TotalRuntimeSeconds),
-            failure => LogRunFailed(testRunId, failure.Error.Phase, failure.Error.Message));
+            report => _logger.LogRunCompleted(testRunId, report.Value.TotalRuntimeSeconds),
+            failure => _logger.LogRunFailed(testRunId, failure.Error.Phase, failure.Error.Message));
         return reported;
     }
 
@@ -318,7 +195,7 @@ public sealed partial class Orchestrator
                            reportProgress)
                        select (eventTest, apiTest, writeApiTest);
         var phases = await measured;
-        LogStoppingRecordings();
+        _logger.LogStoppingRecordings();
         var samples = await recordings.StopAsync();
         return phases.Select(phase => new RecordedPhases(phase.eventTest, phase.apiTest, phase.writeApiTest, samples));
     }
@@ -412,9 +289,9 @@ public sealed partial class Orchestrator
 
     private async Task<Result<ProcessId, string>> FindServiceAsync(TestConfiguration config, CancellationToken cancellationToken)
     {
-        LogDiscoveringService();
+        _logger.LogDiscoveringService();
         var found = await _serviceDiscovery.FindProcessIdAsync(config.ServicePort, ServiceDiscoveryTimeout, cancellationToken);
-        found.Tap(LogServiceDiscovered);
+        found.Tap(_logger.LogServiceDiscovered);
         return found;
     }
 
@@ -424,23 +301,23 @@ public sealed partial class Orchestrator
     /// <returns>A failure when RabbitMQ can't be reached.</returns>
     private async Task<Result<Unit, string>> StartConsumerAsync(CancellationToken cancellationToken)
     {
-        LogConnectingConsumer();
+        _logger.LogConnectingConsumer();
         var connected = await _eventConsumer.ConnectAsync(cancellationToken);
-        connected.Tap(_ => LogConsumerConnected());
+        connected.Tap(_ => _logger.LogConsumerConnected());
         return await connected.BindAsync(_ => WarmUpDockerAsync(cancellationToken));
     }
 
     private async Task<Result<Unit, string>> WarmUpDockerAsync(CancellationToken cancellationToken)
     {
-        LogWarmingUpDocker();
+        _logger.LogWarmingUpDocker();
         await _dockerMonitor.WarmUpAsync(cancellationToken);
-        LogDockerWarmedUp();
+        _logger.LogDockerWarmedUp();
         return new Result<Unit, string>.Success(Unit.Value);
     }
 
     private Task<Result<Unit, string>> ClearDatabaseAsync(TestConfiguration config, string failurePrefix, CancellationToken cancellationToken)
     {
-        LogClearingDatabase(config.DatabaseName);
+        _logger.LogClearingDatabase(config.DatabaseName);
         return _databaseCleaner.ClearAsync(config.DatabaseName, cancellationToken)
             .MapError(error => $"{failurePrefix} '{config.DatabaseName}': {error.Describe()}");
     }
@@ -448,7 +325,7 @@ public sealed partial class Orchestrator
     /// <summary>Purges the queues, then gives the consumers a moment to recover.</summary>
     private async Task<Result<Unit, string>> ClearQueuesAsync(string failurePrefix, CancellationToken cancellationToken)
     {
-        LogClearingQueues();
+        _logger.LogClearingQueues();
         var cleared = await _queueCleaner.ClearAllAsync(cancellationToken).MapError(error => $"{failurePrefix}: {error}");
         await Task.Delay(QueueRecoveryDelay, cancellationToken);
         return cleared;
@@ -456,7 +333,7 @@ public sealed partial class Orchestrator
 
     private Task<Result<Unit, string>> ConnectPublisherAsync(CancellationToken cancellationToken)
     {
-        LogConnectingPublisher();
+        _logger.LogConnectingPublisher();
         return _eventPublisher.ConnectAsync(cancellationToken);
     }
 
@@ -504,11 +381,11 @@ public sealed partial class Orchestrator
             var finished = RunClock.UtcNow;
             var took = ran.Select(_ => finished - started);
             step = WarmupBatcher.Decide(plan, run.State, run.Size, took);
-            LogWarmupBatchDone(run.State.Done + run.Size, plan.Limit, what);
+            _logger.LogWarmupBatchDone(run.State.Done + run.Size, plan.Limit, what);
         }
 
         var outcome = step.Match(run => throw new UnreachableException("The loop only ends on a Stopped step"), stopped => stopped.Outcome);
-        outcome.Tap(amount => LogWarmupPartDone(what, amount.Count, amount.Duration.TotalSeconds, amount.Steady));
+        outcome.Tap(amount => _logger.LogWarmupPartDone(what, amount.Count, amount.Duration.TotalSeconds, amount.Steady));
         return outcome;
     }
 
@@ -559,15 +436,15 @@ public sealed partial class Orchestrator
         {
             var duration = output.End - output.Start;
             var eventsPerSecond = config.EventCount.Value / duration.TotalSeconds;
-            LogEventTestCompleted(config.EventCount, duration.TotalSeconds, eventsPerSecond);
-            LogEventsPublished(output.PublishMetrics.EventCount, output.PublishMetrics.Duration.TotalSeconds, output.PublishMetrics.EventsPerSecond.Value);
-            LogEventTestCpuUsed(output.CpuTime.TotalSeconds);
+            _logger.LogEventTestCompleted(config.EventCount, duration.TotalSeconds, eventsPerSecond);
+            _logger.LogEventsPublished(output.PublishMetrics.EventCount, output.PublishMetrics.Duration.TotalSeconds, output.PublishMetrics.EventsPerSecond.Value);
+            _logger.LogEventTestCpuUsed(output.CpuTime.TotalSeconds);
             var coarse = CpuClockSteps.FindCoarse(output.CpuTime, ProcessMonitor.CpuTimeResolution);
-            coarse.Tap(found => LogEventTestCpuCoarse(found.Steps, ProcessMonitor.CpuTimeResolution.TotalMilliseconds, found.ErrorPercent));
+            coarse.Tap(found => _logger.LogEventTestCpuCoarse(found.Steps, ProcessMonitor.CpuTimeResolution.TotalMilliseconds, found.ErrorPercent));
             var complete = StoredEvents.IsComplete(output.StoredRows, config.EventCount);
             if (!complete)
             {
-                LogEventsNotAllStored(output.StoredRows, config.EventCount);
+                _logger.LogEventsNotAllStored(output.StoredRows, config.EventCount);
             }
         });
         return measured;
@@ -583,7 +460,7 @@ public sealed partial class Orchestrator
         TestConfiguration config,
         CancellationToken cancellationToken)
     {
-        LogEventTestStarting(config.EventCount);
+        _logger.LogEventTestStarting(config.EventCount);
         return from process in StartProcessRecordingAsync(processId, recordings, cancellationToken)
                from system in StartSystemRecordingAsync(recordings, cancellationToken)
                from docker in StartDockerRecordingAsync(recordings, cancellationToken)
@@ -595,7 +472,7 @@ public sealed partial class Orchestrator
         MonitorRecordings recordings,
         CancellationToken cancellationToken)
     {
-        LogStartingProcessMonitoring(processId);
+        _logger.LogStartingProcessMonitoring(processId);
         var started = await _processMonitor.StartAsync(processId, recordings.Stops.Report, cancellationToken)
             .MapError(error => $"Process monitoring failed: {error}");
         started.Tap(recordings.Add);
@@ -604,7 +481,7 @@ public sealed partial class Orchestrator
 
     private async Task<Result<Unit, string>> StartSystemRecordingAsync(MonitorRecordings recordings, CancellationToken cancellationToken)
     {
-        LogStartingSystemMonitoring(_systemMonitor.CpuCount, _systemMonitor.IsWsl2);
+        _logger.LogStartingSystemMonitoring(_systemMonitor.CpuCount, _systemMonitor.IsWsl2);
         var started = await _systemMonitor.StartAsync(recordings.Stops.Report, cancellationToken)
             .MapError(error => $"System monitoring failed: {error}");
         started.Tap(recordings.Add);
@@ -613,7 +490,7 @@ public sealed partial class Orchestrator
 
     private async Task<Result<Unit, string>> StartDockerRecordingAsync(MonitorRecordings recordings, CancellationToken cancellationToken)
     {
-        LogStartingDockerMonitoring();
+        _logger.LogStartingDockerMonitoring();
         var started = await _dockerMonitor.StartAsync(recordings.Stops.Report, cancellationToken)
             .MapError(error => $"Docker monitoring failed: {error}");
         started.Tap(recordings.Add);
@@ -676,11 +553,11 @@ public sealed partial class Orchestrator
         var measured = await tested;
         measured.Tap(output =>
         {
-            LogApiTestCompleted(output.Result.TotalRequests, output.Result.TotalDuration.TotalSeconds, output.Result.RequestsPerSecond.Value, output.Result.FailedRequests);
-            LogApiTestResponseTimes(output.Result.P95RequestDurationMs.Value, output.Result.P99RequestDurationMs.Value);
-            LogApiTestCpuUsed(output.CpuTime.TotalSeconds);
+            _logger.LogApiTestCompleted(output.Result.TotalRequests, output.Result.TotalDuration.TotalSeconds, output.Result.RequestsPerSecond.Value, output.Result.FailedRequests);
+            _logger.LogApiTestResponseTimes(output.Result.P95RequestDurationMs.Value, output.Result.P99RequestDurationMs.Value);
+            _logger.LogApiTestCpuUsed(output.CpuTime.TotalSeconds);
             var coarse = CpuClockSteps.FindCoarse(output.CpuTime, ProcessMonitor.CpuTimeResolution);
-            coarse.Tap(found => LogApiTestCpuCoarse(found.Steps, ProcessMonitor.CpuTimeResolution.TotalMilliseconds, found.ErrorPercent));
+            coarse.Tap(found => _logger.LogApiTestCpuCoarse(found.Steps, ProcessMonitor.CpuTimeResolution.TotalMilliseconds, found.ErrorPercent));
         });
         return measured;
     }
@@ -706,13 +583,13 @@ public sealed partial class Orchestrator
         var written = await tested;
         written.Tap(output =>
         {
-            LogWriteApiTestCompleted(output.Api.Result.TotalRequests, output.Api.Result.TotalDuration.TotalSeconds, output.Api.Result.RequestsPerSecond.Value, output.Api.Result.FailedRequests);
-            LogWriteApiTestResponseTimes(output.Api.Result.P95RequestDurationMs.Value, output.Api.Result.P99RequestDurationMs.Value);
-            LogWriteApiTestCpuUsed(output.Api.CpuTime.TotalSeconds);
+            _logger.LogWriteApiTestCompleted(output.Api.Result.TotalRequests, output.Api.Result.TotalDuration.TotalSeconds, output.Api.Result.RequestsPerSecond.Value, output.Api.Result.FailedRequests);
+            _logger.LogWriteApiTestResponseTimes(output.Api.Result.P95RequestDurationMs.Value, output.Api.Result.P99RequestDurationMs.Value);
+            _logger.LogWriteApiTestCpuUsed(output.Api.CpuTime.TotalSeconds);
             var coarse = CpuClockSteps.FindCoarse(output.Api.CpuTime, ProcessMonitor.CpuTimeResolution);
-            coarse.Tap(found => LogWriteApiTestCpuCoarse(found.Steps, ProcessMonitor.CpuTimeResolution.TotalMilliseconds, found.ErrorPercent));
+            coarse.Tap(found => _logger.LogWriteApiTestCpuCoarse(found.Steps, ProcessMonitor.CpuTimeResolution.TotalMilliseconds, found.ErrorPercent));
             var successful = output.Api.Result.TotalRequests.Value - output.Api.Result.FailedRequests.Value;
-            LogWritesStored(output.StoredRows, successful);
+            _logger.LogWritesStored(output.StoredRows, successful);
         });
         return written;
     }
@@ -723,7 +600,7 @@ public sealed partial class Orchestrator
     /// </summary>
     private async Task<Result<Unit, string>> SettleAsync(string phase, CancellationToken cancellationToken)
     {
-        LogSettling(SettleTime.TotalSeconds, phase);
+        _logger.LogSettling(SettleTime.TotalSeconds, phase);
         await Task.Delay(SettleTime, cancellationToken);
         return new Result<Unit, string>.Success(Unit.Value);
     }
@@ -736,7 +613,7 @@ public sealed partial class Orchestrator
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        LogApiLoadStarting(name, config.Api.Duration.TotalSeconds, config.Api.Workers);
+        _logger.LogApiLoadStarting(name, config.Api.Duration.TotalSeconds, config.Api.Workers);
         var scriptDirectory = new DirectoryInfo(config.ResultsFolder.Value);
         var run = await _apiLoadTester.RunAsync(
             request,
@@ -793,11 +670,11 @@ public sealed partial class Orchestrator
         using var phaseContext = LogContext.PushProperty("Phase", TestPhase.Teardown);
         var started = new TestRunProgress.PhaseStarted(TestPhase.Teardown, "Disconnecting publisher and event consumer");
         measured.Tap(_ => reportProgress(started));
-        LogDisconnectingPublisher();
+        _logger.LogDisconnectingPublisher();
         await _eventPublisher.DisconnectAsync(CancellationToken.None);
-        LogDisconnectingConsumer();
+        _logger.LogDisconnectingConsumer();
         await _eventConsumer.DisconnectAsync();
-        LogTeardownCompleted();
+        _logger.LogTeardownCompleted();
         var completed = ToPhaseCompleted(TestPhase.Teardown, "Teardown complete");
         measured.Tap(_ => reportProgress(completed));
     }
@@ -817,7 +694,7 @@ public sealed partial class Orchestrator
         var postgresName = config.Containers.PostgresName.ToContainerName();
         var rabbitMqMetrics = run.Samples.SelectContainer(rabbitMqName);
         var postgresMetrics = run.Samples.SelectContainer(postgresName);
-        LogMetricsCollected(throughputSamples.Count, processMetrics.Count, systemMetrics.Count, rabbitMqMetrics.Count, postgresMetrics.Count);
+        _logger.LogMetricsCollected(throughputSamples.Count, processMetrics.Count, systemMetrics.Count, rabbitMqMetrics.Count, postgresMetrics.Count);
         var machine = await _machineDetector.GetMachineAsync();
         var report = TestReportContent.Build(run, config, processMetrics, systemMetrics, rabbitMqMetrics, postgresMetrics, machine);
         return await WriteReportAsync(report, config, cancellationToken);
@@ -825,14 +702,14 @@ public sealed partial class Orchestrator
 
     private async Task<Result<TestReport, string>> WriteReportAsync(TestReport report, TestConfiguration config, CancellationToken cancellationToken)
     {
-        LogWritingReport(config.ResultsFolder);
+        _logger.LogWritingReport(config.ResultsFolder);
         var written = await ReportGenerator.GenerateReportAsync(config.ResultsFolder, report, cancellationToken);
         return await written.BindAsync(_ => WriteChartAsync(report, config, cancellationToken));
     }
 
     private async Task<Result<TestReport, string>> WriteChartAsync(TestReport report, TestConfiguration config, CancellationToken cancellationToken)
     {
-        LogWritingChart(config.ResultsFolder);
+        _logger.LogWritingChart(config.ResultsFolder);
         var written = await _chartGenerator.GenerateChartAsync(config.ResultsFolder, report, cancellationToken);
         return written.Select(_ => report);
     }

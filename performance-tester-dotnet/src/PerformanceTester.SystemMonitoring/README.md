@@ -67,6 +67,7 @@ The loop is a state machine. `Starting` reads the system at once, for the CPU ba
 | Path | Role |
 |---|---|
 | `SystemMonitor.cs` | Shell: the public slice class. `StartAsync` starts a recording whose loop observes what the state calls for (read `/proc`, or ask the PowerShell session), calls `Sampler.Decide` and carries out the actions; it keeps its samples and returns them when the recording stops. |
+| `SystemMonitorLogs.cs` | The log events of `SystemMonitor`: one `[LoggerMessage]` extension method on `ILogger` per event. |
 | `SystemMetrics.cs`, `SystemMonitorProgress.cs` | Public data: one sample, and the progress events. |
 | `IMachineDetector.cs`, `Machine.cs`, `MachineCpu.cs`, `MachineRam.cs`, `MachineDisk.cs` | The detector's interface and the machine it describes (public data). |
 | `ServiceCollectionExtensions.cs` | `AddSystemMonitoring()` and `AddSystemMonitoring(SamplingInterval)`: registers `DetectedPlatform` (from `PlatformDetection`, run on first resolve), `SystemMonitor` and the platform's `IMachineDetector`. |

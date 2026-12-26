@@ -48,6 +48,7 @@ A recording is one measured window: each `StartAsync` starts a new one, so there
 | Path | Role |
 |---|---|
 | `ProcessMonitor.cs` | Shell: the public slice class. `StartAsync` starts a recording whose loop opens the process, then samples: observe what the state calls for, call `Sampler.Decide`, carry out the actions it returns. The loop keeps its samples and returns them when the recording stops. |
+| `ProcessMonitorLogs.cs` | The log events of `ProcessMonitor`: one `[LoggerMessage]` extension method on `ILogger` per event. |
 | `ProcessMetrics.cs`, `ProcessMonitorProgress.cs` | Public data: one sample, and the progress events. |
 | `ServiceCollectionExtensions.cs` | `AddProcessMonitoring()` and `AddProcessMonitoring(SamplingInterval)`. |
 | `Sampling/` | The sampler state machine. `Sampler.cs` and `CpuUsage.cs` are pure (`Sampler.Decide` holds the loop's whole decision table); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions; `CpuSample` and `SamplingTarget` are records. |

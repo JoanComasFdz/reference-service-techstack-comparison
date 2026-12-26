@@ -12,26 +12,8 @@ namespace PerformanceTester.Setup;
 /// Empties a service's database between test runs: every table in the <c>public</c> schema, discovered at run time,
 /// so no table names are hard-coded. The tables themselves are kept; the services create them on startup.
 /// </summary>
-public sealed partial class DatabaseCleaner
+public sealed class DatabaseCleaner
 {
-    [LoggerMessage(Level = LogLevel.Information, Message = "=== Clearing database: {DatabaseName} ===")]
-    private partial void LogClearing(DatabaseName databaseName);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "No tables found (normal for an empty database)")]
-    private partial void LogNoTables();
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Attempt {Attempt}/{MaxAttempts} to clear the database failed")]
-    private partial void LogAttemptFailed(Exception exception, int attempt, int maxAttempts);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Executing: {Statement}")]
-    private partial void LogExecuting(string statement);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Truncated {TableCount} tables")]
-    private partial void LogTruncated(int tableCount);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "✓ Database {DatabaseName} cleared successfully")]
-    private partial void LogCleared(DatabaseName databaseName);
-
     private const int MaxAttempts = 2;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(2);
 
@@ -54,7 +36,7 @@ public sealed partial class DatabaseCleaner
         DatabaseName databaseName,
         CancellationToken cancellationToken = default)
     {
-        LogClearing(databaseName);
+        _logger.LogClearing(databaseName);
         var exists = await CheckDatabaseExistsAsync(databaseName, cancellationToken);
         return await exists.Match(
             success => success.Value
@@ -112,14 +94,14 @@ public sealed partial class DatabaseCleaner
                 some => ExecuteAsync(connection, some.Value, tables.Count, cancellationToken),
                 none =>
                 {
-                    LogNoTables();
+                    _logger.LogNoTables();
                     return Task.CompletedTask;
                 });
             return new Result<Unit, NpgsqlException>.Success(Unit.Value);
         }
         catch (NpgsqlException ex)
         {
-            LogAttemptFailed(ex, attempt, MaxAttempts);
+            _logger.LogAttemptFailed(ex, attempt, MaxAttempts);
             return new Result<Unit, NpgsqlException>.Failure(ex);
         }
     }
@@ -146,15 +128,15 @@ public sealed partial class DatabaseCleaner
         int tableCount,
         CancellationToken cancellationToken)
     {
-        LogExecuting(statement);
+        _logger.LogExecuting(statement);
         await using var command = new NpgsqlCommand(statement, connection);
         await command.ExecuteNonQueryAsync(cancellationToken);
-        LogTruncated(tableCount);
+        _logger.LogTruncated(tableCount);
     }
 
     private Result<Unit, ClearDatabaseError> Succeed(DatabaseName databaseName)
     {
-        LogCleared(databaseName);
+        _logger.LogCleared(databaseName);
         return new Result<Unit, ClearDatabaseError>.Success(Unit.Value);
     }
 
