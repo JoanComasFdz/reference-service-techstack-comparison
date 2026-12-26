@@ -76,7 +76,7 @@ public sealed class QueueCleaner : IDisposable
 
     private async Task<QueuePurge> PurgeAsync(string queue, CancellationToken cancellationToken)
     {
-        var url = _api.PurgeUrl(queue);
+        var url = _api.BuildPurgeUrl(queue);
         using var request = new HttpRequestMessage(HttpMethod.Delete, url);
         request.Headers.Authorization = _api.BuildAuthorization();
         try

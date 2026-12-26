@@ -50,7 +50,7 @@ public static class ServiceCollectionExtensions
         Port rabbitMqManagementPort,
         MonitoredContainers containers)
     {
-        var postgresConnectionString = PostgresConnectionString.From(postgres.Host, postgres.Port, postgres.Database, postgres.Username, postgres.Password);
+        var postgresConnectionString = PostgresConnectionString.Of(postgres.Host, postgres.Port, postgres.Database, postgres.Username, postgres.Password);
 
         // Setup
         services.AddSetup(

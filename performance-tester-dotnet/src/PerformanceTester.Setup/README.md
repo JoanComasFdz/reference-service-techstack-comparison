@@ -12,8 +12,8 @@ What the test run needs around the service under test: find its process, empty i
 ## Usage
 
 ```csharp
-var postgres = PostgresConnectionString.From(host, port, database, username, password);      // or .Parse(text)
-var rabbitMq = RabbitMqConnectionString.Parse("amqp://admin:admin@localhost:5672").OrThrow(); // or .From(...)
+var postgres = PostgresConnectionString.Of(host, port, database, username, password);      // or .Parse(text)
+var rabbitMq = RabbitMqConnectionString.Parse("amqp://admin:admin@localhost:5672").OrThrow(); // or .Parse(user, password, host, port, vhost)
 builder.Services.AddSetup(postgres, rabbitMq, managementPort);   // managementPort: the Management API's Port
 var host = builder.Build();
 

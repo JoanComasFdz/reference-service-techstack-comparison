@@ -1,6 +1,8 @@
 using System.Text;
 
-namespace PerformanceTester.ApiLoadTesting.Tests;
+using PerformanceTester.ApiLoadTesting.K6;
+
+namespace PerformanceTester.ApiLoadTesting.Tests.K6;
 
 public sealed class K6OutputLinesTests
 {

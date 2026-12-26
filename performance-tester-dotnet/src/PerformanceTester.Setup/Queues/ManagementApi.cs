@@ -62,7 +62,7 @@ internal sealed record ManagementApi
     }
 
     /// <summary>The URL whose DELETE empties <paramref name="queueName"/>.</summary>
-    public Uri PurgeUrl(string queueName)
+    public Uri BuildPurgeUrl(string queueName)
     {
         var vhost = Uri.EscapeDataString(Vhost);
         var queue = Uri.EscapeDataString(queueName);

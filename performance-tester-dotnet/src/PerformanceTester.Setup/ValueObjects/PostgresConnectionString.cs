@@ -25,7 +25,7 @@ public sealed record PostgresConnectionString : NonEmptyString
     /// <paramref name="username"/>. Built by Npgsql, which quotes each value, so a <c>;</c> or <c>=</c> in the
     /// password stays part of the password.
     /// </summary>
-    public static PostgresConnectionString From(
+    public static PostgresConnectionString Of(
         HostName host,
         Port port,
         DatabaseName database,

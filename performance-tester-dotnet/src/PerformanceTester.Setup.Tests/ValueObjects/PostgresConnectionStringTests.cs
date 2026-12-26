@@ -59,7 +59,7 @@ public sealed class PostgresConnectionStringTests
             var user = Username.Parse("admin").OrThrow();
             var secret = Password.Parse(password).OrThrow();
 
-            var connectionString = PostgresConnectionString.From(host, port, database, user, secret);
+            var connectionString = PostgresConnectionString.Of(host, port, database, user, secret);
             var parsed = new NpgsqlConnectionStringBuilder(connectionString.Value);
             Assert.Equal(password, parsed.Password);
             Assert.Equal("db", parsed.Host);
