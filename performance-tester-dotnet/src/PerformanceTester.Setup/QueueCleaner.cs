@@ -10,8 +10,20 @@ namespace PerformanceTester.Setup;
 /// Empties every RabbitMQ queue in the vhost between test runs, through the Management HTTP API, so messages left
 /// over from one run can't reach the next. The queues themselves are kept.
 /// </summary>
-public sealed class QueueCleaner : IDisposable
+public sealed partial class QueueCleaner : IDisposable
 {
+    [LoggerMessage(Level = LogLevel.Information, Message = "Clearing RabbitMQ queues through {Api}")]
+    private partial void LogClearing(ManagementApi api);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Found {QueueCount} queues: {QueueNames}")]
+    private partial void LogQueuesFound(int queueCount, string queueNames);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Purged all {QueueCount} queues")]
+    private partial void LogQueuesPurged(int queueCount);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Purged queue {QueueName}")]
+    private partial void LogQueuePurged(string queueName);
+
     private readonly ManagementApi _api;
     private readonly ILogger<QueueCleaner> _logger;
     private readonly HttpClient _http = new();
@@ -32,7 +44,7 @@ public sealed class QueueCleaner : IDisposable
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
     public async Task<Result<Unit, string>> ClearAllAsync(CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation("Clearing RabbitMQ queues through {Api}", _api);
+        LogClearing(_api);
         var listed = await ListQueuesAsync(cancellationToken);
         return await listed.Match(
             success => PurgeAllAsync(success.Value, cancellationToken),
@@ -64,13 +76,11 @@ public sealed class QueueCleaner : IDisposable
     private async Task<Result<Unit, string>> PurgeAllAsync(IReadOnlyList<string> queues, CancellationToken cancellationToken)
     {
         var queueNames = string.Join(", ", queues);
-        _logger.LogInformation("Found {QueueCount} queues: {QueueNames}", queues.Count, queueNames);
+        LogQueuesFound(queues.Count, queueNames);
         var purging = queues.Select(queue => PurgeAsync(queue, cancellationToken));
         var purges = await Task.WhenAll(purging);
         var summary = PurgeSummary.Summarize(purges);
-        summary.Match(
-            success => _logger.LogInformation("Purged all {QueueCount} queues", purges.Length),
-            failure => _logger.LogWarning("{Error}", failure.Error));
+        summary.Tap(_ => LogQueuesPurged(purges.Length));
         return summary;
     }
 
@@ -83,7 +93,7 @@ public sealed class QueueCleaner : IDisposable
         {
             using var response = await _http.SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
-            _logger.LogDebug("Purged queue {Queue}", queue);
+            LogQueuePurged(queue);
             var purged = new Option<string>.None();
             return new QueuePurge(queue, purged);
         }
@@ -108,7 +118,6 @@ public sealed class QueueCleaner : IDisposable
 
     private Task<Result<Unit, string>> FailListing(string error)
     {
-        _logger.LogError("Failed to clear RabbitMQ queues: {Error}", error);
         var failure = new Result<Unit, string>.Failure(error);
         return Task.FromResult<Result<Unit, string>>(failure);
     }

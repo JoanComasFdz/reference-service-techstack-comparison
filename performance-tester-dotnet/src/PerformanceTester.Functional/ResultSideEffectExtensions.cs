@@ -10,7 +10,7 @@ public static class ResultSideEffectExtensions
     /// <summary>
     /// Runs <paramref name="onSuccess"/> for its side effect when the result is a success; the result flows through unchanged.
     /// <code>
-    /// found.Tap(processId => logger.LogInformation("Service discovered: PID {ProcessId}", processId.Value));
+    /// found.Tap(LogServiceDiscovered);
     /// </code>
     /// </summary>
     public static Result<T, E> Tap<T, E>(this Result<T, E> result, Action<T> onSuccess)

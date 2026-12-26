@@ -12,8 +12,26 @@ namespace PerformanceTester.Setup;
 /// Empties a service's database between test runs: every table in the <c>public</c> schema, discovered at run time,
 /// so no table names are hard-coded. The tables themselves are kept; the services create them on startup.
 /// </summary>
-public sealed class DatabaseCleaner
+public sealed partial class DatabaseCleaner
 {
+    [LoggerMessage(Level = LogLevel.Information, Message = "=== Clearing database: {DatabaseName} ===")]
+    private partial void LogClearing(DatabaseName databaseName);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No tables found (normal for an empty database)")]
+    private partial void LogNoTables();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Attempt {Attempt}/{MaxAttempts} to clear the database failed")]
+    private partial void LogAttemptFailed(Exception exception, int attempt, int maxAttempts);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Executing: {Statement}")]
+    private partial void LogExecuting(string statement);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Truncated {TableCount} tables")]
+    private partial void LogTruncated(int tableCount);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "✓ Database {DatabaseName} cleared successfully")]
+    private partial void LogCleared(DatabaseName databaseName);
+
     private const int MaxAttempts = 2;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(2);
 
@@ -36,7 +54,7 @@ public sealed class DatabaseCleaner
         DatabaseName databaseName,
         CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation("=== Clearing database: {DatabaseName} ===", databaseName);
+        LogClearing(databaseName);
         var exists = await CheckDatabaseExistsAsync(databaseName, cancellationToken);
         return await exists.Match(
             success => success.Value
@@ -94,14 +112,14 @@ public sealed class DatabaseCleaner
                 some => ExecuteAsync(connection, some.Value, tables.Count, cancellationToken),
                 none =>
                 {
-                    _logger.LogDebug("No tables found (normal for an empty database)");
+                    LogNoTables();
                     return Task.CompletedTask;
                 });
             return new Result<Unit, NpgsqlException>.Success(Unit.Value);
         }
         catch (NpgsqlException ex)
         {
-            _logger.LogWarning(ex, "Attempt {Attempt}/{MaxAttempts} to clear the database failed", attempt, MaxAttempts);
+            LogAttemptFailed(ex, attempt, MaxAttempts);
             return new Result<Unit, NpgsqlException>.Failure(ex);
         }
     }
@@ -128,15 +146,15 @@ public sealed class DatabaseCleaner
         int tableCount,
         CancellationToken cancellationToken)
     {
-        _logger.LogDebug("Executing: {Statement}", statement);
+        LogExecuting(statement);
         await using var command = new NpgsqlCommand(statement, connection);
         await command.ExecuteNonQueryAsync(cancellationToken);
-        _logger.LogDebug("Truncated {TableCount} tables", tableCount);
+        LogTruncated(tableCount);
     }
 
     private Result<Unit, ClearDatabaseError> Succeed(DatabaseName databaseName)
     {
-        _logger.LogInformation("✓ Database {DatabaseName} cleared successfully", databaseName);
+        LogCleared(databaseName);
         return new Result<Unit, ClearDatabaseError>.Success(Unit.Value);
     }
 
@@ -155,15 +173,11 @@ public sealed class DatabaseCleaner
     private Result<Unit, ClearDatabaseError> FailAfterRetries(NpgsqlException last)
     {
         var exhausted = new ClearDatabaseError.RetriesExhausted(MaxAttempts, last);
-        var reason = exhausted.Describe();
-        _logger.LogError(last, "Failed to clear the database: {Reason}", reason);
         return new Result<Unit, ClearDatabaseError>.Failure(exhausted);
     }
 
     private Task<Result<Unit, ClearDatabaseError>> Fail(ClearDatabaseError error)
     {
-        var reason = error.Describe();
-        _logger.LogError("Failed to clear the database: {Reason}", reason);
         var failure = new Result<Unit, ClearDatabaseError>.Failure(error);
         return Task.FromResult<Result<Unit, ClearDatabaseError>>(failure);
     }

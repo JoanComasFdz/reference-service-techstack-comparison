@@ -12,8 +12,11 @@ namespace PerformanceTester.Setup;
 /// <see cref="DatabaseCleaner"/> empties. Each service stores one row per event and per write, so after a measured
 /// phase that started from an empty database the count says whether the service did the work it answered for.
 /// </summary>
-public sealed class RowCounter
+public sealed partial class RowCounter
 {
+    [LoggerMessage(Level = LogLevel.Information, Message = "Database {DatabaseName} holds {Rows} rows")]
+    private partial void LogRowsCounted(DatabaseName databaseName, RowCount rows);
+
     private readonly PostgresConnectionString _connectionString;
     private readonly ILogger<RowCounter> _logger;
 
@@ -43,7 +46,6 @@ public sealed class RowCounter
         }
         catch (NpgsqlException ex)
         {
-            _logger.LogError(ex, "Failed to count the rows of {DatabaseName}", databaseName);
             return new Result<RowCount, string>.Failure($"Failed to count the rows of '{databaseName}': {ex.Message}");
         }
     }
@@ -53,7 +55,7 @@ public sealed class RowCounter
         // The query always returns one non-negative bigint; a count past int's range is clamped, it can't match a run's.
         var rows = counted is long value ? Math.Min(value, int.MaxValue) : 0;
         var count = RowCount.Parse((int)rows).OrThrow();
-        _logger.LogInformation("Database {DatabaseName} holds {Rows} rows", databaseName, count);
+        LogRowsCounted(databaseName, count);
         return new Result<RowCount, string>.Success(count);
     }
 }

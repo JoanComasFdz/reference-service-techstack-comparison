@@ -29,13 +29,33 @@ public static class MessagesSnapshotAssertions
         string expected) =>
         ShowsOneStartingWith(assertingThat, "[ERROR]", assertingThat.InstanceToAssert.Errors, expected);
 
-    /// <summary>Nothing but the CLI's own message: no log error, no exception.</summary>
-    public static AssertingThat<MessagesSnapshot> ShowsNoLoggedError(this AssertingThat<MessagesSnapshot> assertingThat)
+    /// <summary>The one [ERROR] line <paramref name="expected"/>, and no other.</summary>
+    public static AssertingThat<MessagesSnapshot> ShowsOnlyTheError(
+        this AssertingThat<MessagesSnapshot> assertingThat,
+        string expected) =>
+        ShowsOnlyTheErrors(assertingThat, expected);
+
+    /// <summary>Every [ERROR] line in <paramref name="expected"/>, in any order, and no other.</summary>
+    public static AssertingThat<MessagesSnapshot> ShowsOnlyTheErrors(
+        this AssertingThat<MessagesSnapshot> assertingThat,
+        params string[] expected)
     {
-        var logged = assertingThat.InstanceToAssert.LoggedErrors;
+        var shown = assertingThat.InstanceToAssert.Errors;
+        var shownSorted = shown.Order(StringComparer.Ordinal);
+        var expectedSorted = expected.Order(StringComparer.Ordinal);
+        var expectedText = Quote(expected);
         Assert.True(
-            logged.Count == 0,
-            $"The terminal shows the logged errors {Quote(logged)}, but none was expected.");
+            shownSorted.SequenceEqual(expectedSorted),
+            $"The terminal shows the [ERROR] lines {Quote(shown)}, but only {expectedText} was expected.");
+        return assertingThat;
+    }
+
+    public static AssertingThat<MessagesSnapshot> ShowsNoError(this AssertingThat<MessagesSnapshot> assertingThat)
+    {
+        var shown = assertingThat.InstanceToAssert.Errors;
+        Assert.True(
+            shown.Count == 0,
+            $"The terminal shows the [ERROR] lines {Quote(shown)}, but none was expected.");
         return assertingThat;
     }
 
