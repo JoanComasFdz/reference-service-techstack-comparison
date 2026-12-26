@@ -37,14 +37,14 @@ public sealed class ResultsFolder
     }
 
     /// <summary>The files in it.</summary>
-    public Task<ResultsFolderSnapshot> ReadAsync()
+    public ResultsFolderSnapshot Read()
     {
         var names = Directory.Exists(Path)
             ? Directory.GetFiles(Path).Select(System.IO.Path.GetFileName).OfType<string>().Order().ToList()
             : [];
         var files = names.Select(ReportFile.Read).ToList();
         var snapshot = new ResultsFolderSnapshot(names, files);
-        return Task.FromResult(snapshot);
+        return snapshot;
     }
 
     private IEnumerable<string> ListReports()

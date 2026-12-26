@@ -58,7 +58,11 @@ internal sealed partial class CliRun : IAsyncDisposable
         return run;
     }
 
-    public bool HasFinished => _process.HasExited;
+    /// <summary>
+    /// Whether the CLI exited and every line it wrote has been read in. An exit alone isn't enough: the last lines can
+    /// still be on their way, until <see cref="WaitUntilFinishedAsync"/> drains them.
+    /// </summary>
+    public bool HasFinished { get; private set; }
 
     public async Task WaitUntilFinishedAsync()
     {
@@ -66,6 +70,7 @@ internal sealed partial class CliRun : IAsyncDisposable
         await _process.WaitForExitAsync(timeout.Token);
         // The exit can come before the last lines are read: WaitForExit() drains them.
         _process.WaitForExit();
+        HasFinished = true;
         _output.WriteLine($"[exit {_process.ExitCode}]");
     }
 
