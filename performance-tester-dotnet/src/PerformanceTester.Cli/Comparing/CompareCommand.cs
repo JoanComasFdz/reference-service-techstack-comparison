@@ -11,7 +11,7 @@ namespace PerformanceTester.Cli.Comparing;
 /// The <c>compare</c> command: writes one comparison of every test report in a results folder.
 /// </summary>
 /// <remarks>
-/// Shell: gathers the folder, parses it (it must exist), then either shows why it was rejected or reads the reports and
+/// Shell: gathers the folder, parses it (it must not be empty; whether it exists shows when it is read), then either shows why it was rejected or reads the reports and
 /// writes their comparison through Reporting's static <see cref="TestReportLoader"/> and
 /// <see cref="ComparisonReportGenerator"/>, letting the pure <see cref="CompareOutput"/> decide what to show. It needs no
 /// host: comparing has no service to resolve and never touches RabbitMQ or PostgreSQL.
@@ -66,7 +66,7 @@ internal sealed class CompareCommand : Command
             var loaded = await TestReportLoader.LoadFromFolderAsync(folder, cancellationToken);
             return await loaded.Match(
                 success => CompareLoadedAsync(success.Value, folder, cancellationToken),
-                failure => FailUnreadable(failure.Error));
+                failure => FailLoading(failure.Error));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -96,10 +96,12 @@ internal sealed class CompareCommand : Command
             failure => new CompareOutcome.Unwritable(reports, failure.Error));
     }
 
-    private static Task<CompareOutcome> FailUnreadable(string reason)
+    private static Task<CompareOutcome> FailLoading(LoadError error)
     {
-        CompareOutcome unreadable = new CompareOutcome.Unreadable(reason);
-        return Task.FromResult(unreadable);
+        var outcome = error.Match<CompareOutcome>(
+            folderNotFound => new CompareOutcome.FolderNotFound(),
+            unreadable => new CompareOutcome.Unreadable(unreadable.Reason));
+        return Task.FromResult(outcome);
     }
 
     private static Task<CompareOutcome> FailNothingToCompare()

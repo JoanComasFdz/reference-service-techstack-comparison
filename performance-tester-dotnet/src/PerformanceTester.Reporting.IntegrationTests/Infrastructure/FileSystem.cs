@@ -54,10 +54,11 @@ public sealed class FileSystem
     }
 
     /// <summary>
-    /// A folder the test has created, to read reports from and write their comparison to.
+    /// A folder to read reports from and write their comparison to: one the test has created, or a path it chose that
+    /// isn't there.
     /// </summary>
     public ResultsSourceFolder ToSourceFolder(string directory) =>
-        // The test created the folder, so it exists.
+        // The test chose the path, so it isn't empty.
         ResultsSourceFolder.Parse(directory).OrThrow();
 
     /// <summary>

@@ -377,7 +377,9 @@
   <code>LegacyReportFiles</code> takes its samples from the supplementary files next to it (the events and API
   throughput, process and system files are needed; a report from before the write API test has no
   <code>write-api-throughput</code> file, and reads back without a write test), and leaves their summaries out. Then <code>ReportText.Clean</code> turns each run of control characters in its text into a space: a
-  file someone edited can't put a line break in a name. The first report that can't be read stops the load with its reason. Only the file's name is matched, never the
+  file someone edited can't put a line break in a name. The first report that can't be read stops the load with its reason (<code>LoadError.Unreadable</code>). A folder
+  that isn't there is found out by listing it, not checked before, since it can be gone by then:
+  <code>LoadError.FolderNotFound</code>. Only the file's name is matched, never the
   folder's. Pick what the folder holds:
 </p>
 <div class="panel">
@@ -589,7 +591,7 @@
   <tr><td><code>Comparisons/Metrics.cs</code>, <code>TestEnvironment.cs</code>, <code>AtAGlance.cs</code>, <code>Highlights.cs</code></td><td><span class="pill pure">pure</span></td><td>A run's numbers; the machine and runs section; the runs side by side with their places; the best run on five measures, and on the write API's throughput and the warmup.</td></tr>
   <tr><td><code>Comparisons/Tables.cs</code>, <code>MarkdownTable.cs</code>, <code>Medals.cs</code>, <code>Formatting.cs</code></td><td><span class="pill pure">pure</span></td><td>The tables as data; writing a table; the podium and its medals; numbers, dates and durations in the invariant culture.</td></tr>
   <tr><td><code>ValueObjects/FilePath.cs</code>, <code>Line.cs</code></td><td><span class="pill data">data</span></td><td>A file the slice wrote (the chart, the comparison); one line of text, without a line break.</td></tr>
-  <tr><td><code>ValueObjects/ResultsOutputFolder.cs</code>, <code>ResultsSourceFolder.cs</code>, <code>FolderPath.cs</code>, <code>ExistingFolderPath.cs</code></td><td><span class="pill data">data</span></td><td>The folder a report is written to; the folder reports are read from, which must exist; their bases.</td></tr>
+  <tr><td><code>ValueObjects/ResultsOutputFolder.cs</code>, <code>ResultsSourceFolder.cs</code>, <code>FolderPath.cs</code></td><td><span class="pill data">data</span></td><td>The folder a report is written to; the folder reports are read from; their base, a path that isn't empty. Whether a folder exists is found out where it is read or written.</td></tr>
   <tr><td><code>Files/ReportText.cs</code></td><td><span class="pill pure">pure</span></td><td>Cleans the text of a report read back: control characters become spaces.</td></tr>
   <tr><td><code>ValueObjects/ReportsToCompare.cs</code></td><td><span class="pill data">data</span></td><td>The reports to compare: <code>Parse</code> fails when there is none, so the comparison never gets an empty list.</td></tr>
   <tr><td><code>Comparisons/RunMetrics.cs</code>, <code>Table.cs</code>, <code>Column.cs</code>, <code>Podium.cs</code></td><td><span class="pill data">data</span></td><td>A run's numbers; a table; a column (a union: shown as it is, or ranked); the best three values.</td></tr>
@@ -756,20 +758,25 @@
   const FOLDER = [`${RUNS[0]}.json`, `${LEGACY}.json`, ...SUFFIXES.map(s => `${LEGACY}.${s}.json`), "test-report-20261217_093011-summary.md"];
   $("ld-names").innerHTML = FOLDER.map((name, i) =>
     `<label class="${isReport(name) ? "main" : "supp"}"><input type="checkbox" data-i="${i}" checked> ${esc(name)}</label>`).join("") +
-    '<label><input type="checkbox" id="ld-corrupt"> the go run\'s file is truncated</label>';
+    '<label><input type="checkbox" id="ld-corrupt"> the go run\'s file is truncated</label>' +
+    '<label><input type="checkbox" id="ld-gone"> the folder isn\'t there</label>';
   $("ld-go").addEventListener("click", () => {
     const present = new Set([...document.querySelectorAll("#ld-names input[data-i]")].filter(c => c.checked).map(c => FOLDER[Number(c.dataset.i)]));
     const mains = [...present].filter(isReport).sort();
     const lines = [];
+    if ($("ld-gone").checked) {
+      $("ld-out").innerHTML = `<div class="result fail">${esc('Failure(FolderNotFound(./test-results))')}</div>`;
+      return;
+    }
     for (const main of mains) {
       if (main.includes("-go") && $("ld-corrupt").checked) {
-        $("ld-out").innerHTML = `<div class="result fail">${esc(`Failure("${main} isn't a valid report file: Expected depth to be zero at the end of the JSON payload…")`)}</div>`;
+        $("ld-out").innerHTML = `<div class="result fail">${esc(`Failure(Unreadable("${main} isn't a valid report file: Expected depth to be zero at the end of the JSON payload…"))`)}</div>`;
         return;
       }
       const legacy = main.startsWith(LEGACY);
       const missing = legacy ? NEEDED.map(s => main.replace(".json", `.${s}.json`)).find(name => !present.has(name)) : undefined;
       if (missing) {
-        $("ld-out").innerHTML = `<div class="result fail">${esc(`Failure("${missing} is missing")`)}</div>`;
+        $("ld-out").innerHTML = `<div class="result fail">${esc(`Failure(Unreadable("${missing} is missing"))`)}</div>`;
         return;
       }
       lines.push(main.replace("test-report-", "").replace(".json", ""));
