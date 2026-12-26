@@ -12,7 +12,7 @@ public sealed partial class Messages
 
     internal Messages(Func<CliRun> run) => _run = run;
 
-    public Task<MessagesSnapshot> ReadAsync()
+    public MessagesSnapshot Read()
     {
         var lines = _run().Lines;
         var successes = SelectTagged(lines, "[OK] ");
@@ -27,7 +27,7 @@ public sealed partial class Messages
             Warnings: warnings,
             Errors: errors,
             LoggedErrors: loggedErrors);
-        return Task.FromResult(snapshot);
+        return snapshot;
     }
 
     private static List<string> SelectTagged(IReadOnlyList<string> lines, string tag) =>

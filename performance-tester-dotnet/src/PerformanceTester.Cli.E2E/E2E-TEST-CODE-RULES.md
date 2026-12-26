@@ -32,11 +32,11 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var configuration = await Terminal.PerformanceTester.ConfigurationTable.ReadAsync();
-        var results = await Terminal.PerformanceTester.ResultsTable.ReadAsync();
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var folder = await ResultsFolder.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var configuration = Terminal.PerformanceTester.ConfigurationTable.Read();
+        var results = Terminal.PerformanceTester.ResultsTable.Read();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var folder = ResultsFolder.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         var inactivityTimeout = new Option.InactivityTimeout(TimeSpan.FromMinutes(2));
         Asserting.That(configuration).ShowsTheSettings(
             events, apiDuration, port, database, resultsFolder, warmupEvents, warmupApiCalls, inactivityTimeout);
@@ -76,12 +76,12 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 
 `Infrastructure/Shell/` models the terminal as the user uses it: its environment, and the CLI in it.
 
-- **`Terminal`**: the shell. `Export(variable, value)` is `export NAME=value`. It changes the shell, not a process, so it is the one member that isn't async.
+- **`Terminal`**: the shell. `Export(variable, value)` is `export NAME=value`. It changes the shell, not a process, so it isn't async.
 - **`Terminal.PerformanceTester`**: the CLI. One class per part of its output the user reads: `Help`, `ConfigurationTable`, `ResultsTable`, `Messages` (the `[OK]`, `[WARN]` and `[ERROR]` lines and the log's errors) and `Exit` (the exit code).
-- Every member that touches the CLI is async, with an `Async` suffix:
+- Acting on the CLI and waiting for it are async, with an `Async` suffix; reading what it showed isn't, because by then the output is in memory:
   - **Act:** `RunAsync(command, options…)` types the command and presses Enter.
   - **Wait:** `WaitUntilFinishedAsync()` waits until the prompt is back.
-  - **Read:** `ReadAsync()` returns an immutable record snapshot of that part: vocabulary values (rule e) where it shows one kind of thing (an option, a command, an exit status), the shown text where it composes a line.
+  - **Read:** `Read()` returns an immutable record snapshot of that part: vocabulary values (rule e) where it shows one kind of thing (an option, a command, an exit status), the shown text where it composes a line.
 - Snapshots don't wait: a scenario waits until the CLI has finished before it reads, and a read before that throws.
 - Parsing the output is private to the part that shows it (`OutputLines`, with the progress line's cursor movements removed). A scenario never sees a raw line.
 
