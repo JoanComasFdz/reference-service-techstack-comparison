@@ -2,7 +2,7 @@ using PerformanceTester.Functional;
 
 namespace PerformanceTester.Reporting.ValueObjects;
 
-public record FolderPath
+public abstract record FolderPath
 {
     public string Value { get; }
     protected FolderPath(string value) => Value = value;

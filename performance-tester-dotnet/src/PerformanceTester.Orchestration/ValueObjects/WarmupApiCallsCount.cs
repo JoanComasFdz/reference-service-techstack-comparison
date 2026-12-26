@@ -8,7 +8,7 @@ namespace PerformanceTester.Orchestration.ValueObjects;
 /// <summary>
 /// Value object representing the number of API calls during warmup, for each API: 0 to 200,000.
 /// </summary>
-public sealed record WarmupApiCallsCount : NonNegative<int>
+public sealed record WarmupApiCallsCount : NonNegative<int, WarmupApiCallsCount>
 {
     /// <summary>The most API calls a warmup makes.</summary>
     public const int Maximum = 200000;

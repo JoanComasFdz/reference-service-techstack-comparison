@@ -6,10 +6,9 @@ using static PerformanceTester.Functional.Result<PerformanceTester.Orchestration
 namespace PerformanceTester.Orchestration.ValueObjects;
 
 /// <summary>
-/// Event count for the warmup phase: 0 to 100,000. Inherits from <see cref="EventCount"/> so it can be passed
-/// wherever an <see cref="EventCount"/> is expected.
+/// Event count for the warmup phase: 0 to 100,000.
 /// </summary>
-public sealed record WarmupEventsCount : EventCount
+public sealed record WarmupEventsCount : NonNegative<int, WarmupEventsCount>
 {
     /// <summary>The most events a warmup publishes.</summary>
     public const int Maximum = 100000;
@@ -17,10 +16,9 @@ public sealed record WarmupEventsCount : EventCount
     private WarmupEventsCount(int value) : base(value) { }
 
     /// <summary>
-    /// Parses <paramref name="value"/>. Fails when it is outside 0 to <see cref="Maximum"/>. Hides
-    /// <see cref="EventCount.Parse(int)"/>, so <c>WarmupEventsCount.Parse</c> returns a warmup count.
+    /// Parses <paramref name="value"/>. Fails when it is outside 0 to <see cref="Maximum"/>.
     /// </summary>
-    public static new Result<WarmupEventsCount, string> Parse(int value)
+    public static Result<WarmupEventsCount, string> Parse(int value)
     {
         if (value is < 0 or > Maximum)
         {

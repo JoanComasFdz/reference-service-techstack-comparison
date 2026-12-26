@@ -6,7 +6,7 @@ namespace PerformanceTester.SystemMonitoring.ValueObjects;
 /// <summary>
 /// The share of the system's memory in use, in percent. Never negative.
 /// </summary>
-public sealed record MemoryPercent : NonNegative<double>
+public sealed record MemoryPercent : NonNegative<double, MemoryPercent>
 {
     private MemoryPercent(double value) : base(value) { }
 
