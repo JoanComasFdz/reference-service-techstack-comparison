@@ -11,8 +11,17 @@ namespace PerformanceTester.Setup;
 /// <summary>
 /// Finds the process of the service under test: the one listening on its port.
 /// </summary>
-public sealed class ServiceDiscovery
+public sealed partial class ServiceDiscovery
 {
+    [LoggerMessage(Level = LogLevel.Information, Message = "Searching for service on port {Port} (timeout: {TimeoutSeconds}s)")]
+    private partial void LogSearching(Port port, double timeoutSeconds);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The query found no process: {Reason}")]
+    private partial void LogQueryFoundNothing(string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Found service on port {Port}: PID {ProcessId}")]
+    private partial void LogServiceFound(Port port, ProcessId processId);
+
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(5);
 
@@ -38,7 +47,7 @@ public sealed class ServiceDiscovery
         TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation("Searching for service on port {Port} (timeout: {Timeout}s)", port, timeout.TotalSeconds);
+        LogSearching(port, timeout.TotalSeconds);
         var maxAttempts = Retry.CountAttemptsWithin(timeout, CheckInterval);
         var found = await Retry.RunUntilSuccessAsync(
             (attempt, ct) => FindOnceAsync(port, ct),
@@ -106,19 +115,18 @@ public sealed class ServiceDiscovery
 
     private Option<ProcessId> IgnoreFailedQuery(string failure)
     {
-        _logger.LogDebug("The query found no process: {Reason}", failure);
+        LogQueryFoundNothing(failure);
         return new Option<ProcessId>.None();
     }
 
     private Result<ProcessId, string> Succeed(Port port, ProcessId processId)
     {
-        _logger.LogInformation("Found service on port {Port}: PID {ProcessId}", port, processId);
+        LogServiceFound(port, processId);
         return new Result<ProcessId, string>.Success(processId);
     }
 
     private Result<ProcessId, string> FailNotFound(Port port, TimeSpan timeout)
     {
-        _logger.LogWarning("Service not found on port {Port} after {Timeout}s", port, timeout.TotalSeconds);
         return new Result<ProcessId, string>.Failure($"No service found on port {port} within {timeout}");
     }
 }

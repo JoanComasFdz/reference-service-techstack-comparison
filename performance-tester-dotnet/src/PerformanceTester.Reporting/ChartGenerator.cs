@@ -14,8 +14,11 @@ namespace PerformanceTester.Reporting;
 /// The chart is drawn from the report's samples, in memory; it doesn't read the report's files. A report read back with
 /// <see cref="TestReportLoader"/> draws the same chart, shifted by up to 1 s: <c>test_date</c> is stored to the second.
 /// </remarks>
-public sealed class ChartGenerator
+public sealed partial class ChartGenerator
 {
+    [LoggerMessage(Level = LogLevel.Information, Message = "Metrics chart saved to: {Path}")]
+    private partial void LogChartWritten(string path);
+
     private readonly ILogger<ChartGenerator> _logger;
 
     /// <summary>Creates the generator; <see cref="ServiceCollectionExtensions.AddReporting"/> registers it.</summary>
@@ -42,7 +45,7 @@ public sealed class ChartGenerator
         {
             Directory.CreateDirectory(outputFolder.Value);
             await File.WriteAllBytesAsync(path, png, cancellationToken);
-            _logger.LogInformation("Metrics chart saved to: {OutputPath}", path);
+            LogChartWritten(path);
             // The file was just written there, so the path is valid.
             var written = FilePath.Parse(path).OrThrow();
             return new Result<FilePath, string>.Success(written);

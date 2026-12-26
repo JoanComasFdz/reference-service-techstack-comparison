@@ -21,8 +21,7 @@ public sealed class EnvironmentTests(ITestOutputHelper output) : BaseE2E(output)
         var messages = Terminal.PerformanceTester.Messages.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
-            .ShowsTheError("Configuration error: Port must be a number (got: 'abc')")
-            .ShowsNoLoggedError();
+            .ShowsOnlyTheError("Configuration error: Port must be a number (got: 'abc')");
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }

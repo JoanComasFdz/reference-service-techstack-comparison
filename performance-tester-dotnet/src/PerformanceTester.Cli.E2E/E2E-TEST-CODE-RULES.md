@@ -77,7 +77,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 `Infrastructure/Shell/` models the terminal as the user uses it: its environment, and the CLI in it.
 
 - **`Terminal`**: the shell. `Export(variable, value)` is `export NAME=value`. It changes the shell, not a process, so it isn't async.
-- **`Terminal.PerformanceTester`**: the CLI. One class per part of its output the user reads: `Help`, `ConfigurationTable`, `ResultsTable`, `Messages` (the `[OK]`, `[WARN]` and `[ERROR]` lines and the log's errors) and `Exit` (the exit code).
+- **`Terminal.PerformanceTester`**: the CLI. One class per part of its output the user reads: `Help`, `ConfigurationTable`, `ResultsTable`, `Messages` (the `[OK]`, `[WARN]` and `[ERROR]` lines) and `Exit` (the exit code).
 - Acting on the CLI and waiting for it are async, with an `Async` suffix; reading what it showed isn't, because by then the output is in memory:
   - **Act:** `RunAsync(command, options…)` types the command and presses Enter.
   - **Wait:** `WaitUntilFinishedAsync()` waits until the prompt is back.
@@ -88,7 +88,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 ## d. Assertions
 
 - Each snapshot record has its own static `<Type>Assertions` class next to it (`ExitSnapshotAssertions.cs` next to `ExitSnapshot.cs`), with extension methods on `AssertingThat<T>` in the CLI's language: `ListsTheCommands(…)`, `ShowsTheSettings(…)`, `ExitedWith(…)`, `HasTheReportsOfOneTestRun()`; never `TextIs(…)`.
-- "Must not be there" has its own assertion: `ShowsNoLoggedError()`, `HasNoReports()`.
+- "Must not be there" has its own assertion: `ShowsNoError()`, `HasNoReports()`.
 - They return the `AssertingThat<T>` for chaining and use xUnit's `Assert` inside. Their message says what the user sees against what was expected: "The CLI exited with 3, but 0 was expected."
 
 ## e. Vocabulary

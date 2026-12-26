@@ -42,7 +42,7 @@ public sealed class PerformanceTesterCli : IAsyncDisposable
     /// <summary>"=== Test Results ===": what <c>test</c> measured.</summary>
     public ResultsTable ResultsTable { get; }
 
-    /// <summary>The [OK], [WARN] and [ERROR] lines, and the log's errors.</summary>
+    /// <summary>The [OK], [WARN] and [ERROR] lines.</summary>
     public Messages Messages { get; }
 
     /// <summary>How the CLI ended: its exit code.</summary>
