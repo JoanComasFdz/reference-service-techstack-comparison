@@ -9,7 +9,7 @@ public sealed partial class Help
 
     internal Help(Func<CliRun> run) => _run = run;
 
-    public Task<HelpSnapshot> ReadAsync()
+    public HelpSnapshot Read()
     {
         var lines = _run().Lines;
         var description = OutputLines.ReadSection(lines, "Description:").FirstOrDefault()?.Trim() ?? string.Empty;
@@ -29,7 +29,7 @@ public sealed partial class Help
             .ToList();
 
         var snapshot = new HelpSnapshot(description, commands, options);
-        return Task.FromResult(snapshot);
+        return snapshot;
     }
 
     // "  -e, --events <events>   Number of events … [default: 10000]"

@@ -13,8 +13,8 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheError("--database is required: the PostgreSQL database of the service under test (for example go_db)")
             .ShowsNoLoggedError();
@@ -32,8 +32,8 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheError("Event count cannot be negative (got: -5)")
             .ShowsNoLoggedError();
@@ -51,8 +51,8 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheError("Invalid API duration format: 'banana'. Expected format: <number><unit> (e.g., 30s, 5m, 2h)")
             .ShowsNoLoggedError();
@@ -70,8 +70,8 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheError("Invalid API duration: '999999999h' is too long")
             .ShowsNoLoggedError();
@@ -91,8 +91,8 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheError("Invalid API duration: '0s' is too short")
             .ShowsNoLoggedError();
@@ -111,8 +111,8 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheError("Event count cannot be negative (got: -5)")
             .ShowsTheError("Port must be between 1 and 65535 (got: 70000)")
@@ -132,8 +132,8 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheError("Warmup event count must be between 0 and 100000 (got: 200000)")
             .ShowsNoLoggedError();
@@ -151,8 +151,8 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheError("Port must be between 1 and 65535 (got: 70000)")
             .ShowsNoLoggedError();

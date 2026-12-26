@@ -18,8 +18,8 @@ public sealed class EnvironmentTests(ITestOutputHelper output) : BaseE2E(output)
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
-        var messages = await Terminal.PerformanceTester.Messages.ReadAsync();
-        var exit = await Terminal.PerformanceTester.Exit.ReadAsync();
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheError("Configuration error: Port must be a number (got: 'abc')")
             .ShowsNoLoggedError();
