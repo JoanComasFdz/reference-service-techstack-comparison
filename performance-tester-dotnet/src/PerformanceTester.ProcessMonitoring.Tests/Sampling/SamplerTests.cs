@@ -27,7 +27,7 @@ public sealed class SamplerTests
         var cpuTime = TimeSpan.FromMilliseconds(cpuMilliseconds);
         var readAt = Start.AddMilliseconds(elapsedMilliseconds);
         var cpu = new CpuSample(cpuTime, readAt);
-        var memory = MemoryMB.Parse(150_000_000 / (1024.0 * 1024.0)).OrThrow();
+        var memory = MemoryMB.ParseBytes(150_000_000).OrThrow();
         var threads = ThreadCount.Parse(12).OrThrow();
         return new Observation.Running(cpu, memory, threads);
     }
@@ -183,7 +183,7 @@ public sealed class SamplerTests
         // ---- ToProcessMetrics ----
 
         [Fact]
-        public void AReading_RoundsCpuAndMemoryAndKeepsTheReadingTime()
+        public void AReading_RoundsCpuAndKeepsTheMemoryAndTheReadingTime()
         {
             var reading = BuildRunningAt(cpuMilliseconds: 100, elapsedMilliseconds: 300);
             var readAt = Start.AddMilliseconds(300);

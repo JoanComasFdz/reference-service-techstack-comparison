@@ -10,7 +10,6 @@ namespace PerformanceTester.DockerMonitoring.Stats;
 /// </summary>
 internal static class DockerStats
 {
-    private const double BytesPerMegabyte = 1024.0 * 1024.0;
 
     /// <summary>
     /// Builds the metrics for <paramref name="stats"/>, or returns <c>None</c> when the push is incomplete. Docker's
@@ -35,11 +34,10 @@ internal static class DockerStats
 
         var cpuPercent = CalculateCpuPercent(stats);
         var memoryBytes = CalculateMemoryBytes(memoryUsage, stats.MemoryStats.Stats);
-        var memoryMegabytes = Math.Round(memoryBytes / BytesPerMegabyte, 2);
         // The CPU formula returns 0 unless both deltas are positive, and memory usage is unsigned:
         // neither can be negative.
         var cpu = CpuPercent.Parse(cpuPercent).OrThrow();
-        var memory = MemoryMB.Parse(memoryMegabytes).OrThrow();
+        var memory = MemoryMB.ParseBytes(memoryBytes).OrThrow();
         var readAt = ReadSampledAt(stats, receivedAt);
         var sampledAt = new DateTimeOffset(readAt);
         var metrics = new DockerMetrics(sampledAt, containerId, containerName, cpu, memory);

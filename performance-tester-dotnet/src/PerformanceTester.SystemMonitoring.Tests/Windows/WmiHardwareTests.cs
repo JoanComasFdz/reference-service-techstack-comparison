@@ -55,6 +55,20 @@ public sealed class WmiHardwareTests
         }
 
         [Fact]
+        public void ASpeedOf0OrNotANumber_LeavesTheSpeedAndTypeOut()
+        {
+            // As from PowerShell: both paths describe the modules with MemoryModules.
+            var zero = new Option<string>.Some("0");
+            var text = new Option<string>.Some("unknown");
+            var module = new WmiMemoryModule(17179869184, zero, text, None);
+            IReadOnlyList<WmiMemoryModule> modules = [module];
+            var expected = new MachineRam { TotalGb = 16.0 };
+
+            var ram = WmiHardware.ParseRam(modules).OrThrow();
+            Assert.Equal(expected, ram);
+        }
+
+        [Fact]
         public void WithoutAModule_Fails()
         {
             var ram = WmiHardware.ParseRam([]);
@@ -65,7 +79,7 @@ public sealed class WmiHardwareTests
     public sealed class ToMachineDisks
     {
         [Fact]
-        public void SeveralDrives_ListsTheLargeOnesWithTheirTypeFromTheMediaType()
+        public void SeveralDrives_ListsTheLargeOnesThatAreNotVirtualWithTheirTypeFromTheMediaType()
         {
             var model = new Option<string>.Some("Samsung SSD 870 EVO 1TB      ");
             var fixedMedia = new Option<string>.Some("Fixed hard disk media");
@@ -73,7 +87,9 @@ public sealed class WmiHardwareTests
             var large = new WmiDiskDrive(model, 1000202273280, fixedMedia);
             var small = new WmiDiskDrive(model, 64023257088, removable);
             var unnamed = new WmiDiskDrive(None, 2000396321280, None);
-            IReadOnlyList<WmiDiskDrive> drives = [large, small, unnamed];
+            var virtualModel = new Option<string>.Some("Microsoft Virtual Disk");
+            var virtualDisk = new WmiDiskDrive(virtualModel, 1099511627776, fixedMedia);
+            IReadOnlyList<WmiDiskDrive> drives = [large, small, unnamed, virtualDisk];
             MachineDisk[] expected =
             [
                 new() { Name = "Samsung SSD 870 EVO 1TB", Size = "931.5G", Type = "HDD", Model = "Samsung SSD 870 EVO 1TB" },
