@@ -18,7 +18,7 @@ internal static class Tables
     public static readonly Column Process = new Column.Plain("Process", FormatProcessName);
 
     /// <summary>The margin of a value counted, not sampled (an error percentage), taken as exact: it shares a medal only with the same value.</summary>
-    private static readonly Func<RunMetrics, Option<double>> Exact = _ => 0.0;
+    private static Option<double> TakeNoMargin(RunMetrics run) => 0.0;
 
     private static readonly IReadOnlyList<string> RunsNotes =
     [
@@ -119,7 +119,7 @@ internal static class Tables
         Process,
         new Column.Plain("Successful Requests", run => Formatting.FormatCount(run.Report.Results.Phase3Api.SuccessCount)),
         new Column.Plain("Errors", run => Formatting.FormatCount(run.Report.Results.Phase3Api.ErrorCount)),
-        new Column.Ranked("Error %", run => run.ApiErrorPercent, Exact, FormatTwoDecimals, Medals.PlaceLowestFirst),
+        new Column.Ranked("Error %", run => run.ApiErrorPercent, TakeNoMargin, FormatTwoDecimals, Medals.PlaceLowestFirst),
         new Column.Ranked("Avg (calls/s)", run => run.Api.AvgRate, run => run.Margins.ApiRate, FormatTwoDecimals, Medals.PlaceHighestFirst),
         new Column.Plain("Peak (calls/s)", run => FormatTwoDecimals(run.Api.PeakRate)),
         new Column.Plain("Min (calls/s)*", run => FormatTwoDecimals(run.Api.MinRate)),
@@ -143,7 +143,7 @@ internal static class Tables
         Process,
         new Column.Plain("Successful Requests", run => Formatting.FormatCount(run.Report.Results.Phase4WriteApi?.SuccessCount ?? 0)),
         new Column.Plain("Errors", run => Formatting.FormatCount(run.Report.Results.Phase4WriteApi?.ErrorCount ?? 0)),
-        new Column.Ranked("Error %", run => run.WriteApiErrorPercent, Exact, FormatTwoDecimals, Medals.PlaceLowestFirst),
+        new Column.Ranked("Error %", run => run.WriteApiErrorPercent, TakeNoMargin, FormatTwoDecimals, Medals.PlaceLowestFirst),
         new Column.Ranked("Avg (calls/s)", run => run.WriteApi.AvgRate, run => run.Margins.WriteApiRate, FormatTwoDecimals, Medals.PlaceHighestFirst),
         new Column.Plain("Peak (calls/s)", run => FormatTwoDecimals(run.WriteApi.PeakRate)),
         new Column.Plain("Min (calls/s)*", run => FormatTwoDecimals(run.WriteApi.MinRate)),

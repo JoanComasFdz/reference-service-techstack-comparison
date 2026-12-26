@@ -14,7 +14,7 @@ public sealed class ManagementApiTests
         var connectionString = ParseAmqp("amqp://admin:secret@localhost:5672");
         var api = ManagementApi.Parse(connectionString, StandardPort).OrThrow();
         var queues = api.BuildQueuesUrl();
-        var purge = api.PurgeUrl("queue.with space");
+        var purge = api.BuildPurgeUrl("queue.with space");
         Assert.Equal("http://localhost:15672/api/queues/%2F", queues.AbsoluteUri);
         Assert.Equal("http://localhost:15672/api/queues/%2F/queue.with%20space/contents", purge.AbsoluteUri);
     }

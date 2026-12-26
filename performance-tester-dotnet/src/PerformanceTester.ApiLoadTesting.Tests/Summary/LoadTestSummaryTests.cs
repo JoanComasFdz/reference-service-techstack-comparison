@@ -264,6 +264,25 @@ public sealed class LoadTestSummaryTests
         }
 
         [Fact]
+        public void RequestsTimedAtTheSampleTime_CountInThatSample()
+        {
+            // Several requests share the sample's time: all of them count, none of the later ones.
+            List<K6Point> points =
+            [
+                .. BuildRequests(2, atMs: 500),
+                .. BuildRequests(3, atMs: 1000),
+                .. BuildRequests(4, atMs: 1001),
+                BuildUsers(1, atMs: 1000),
+                BuildUsers(1, atMs: 2000),
+            ];
+            int[] counts = [5, 9];
+
+            var result = LoadTestSummary.Summarize(points, Start, TimeSpan.FromSeconds(2), Completed);
+            var cumulative = result.ThroughputSamples.Select(sample => sample.CumulativeRequestCount.Value);
+            Assert.Equal(counts, cumulative);
+        }
+
+        [Fact]
         public void TwoSamplesShareATime_GivesTheSecondNoRate()
         {
             List<K6Point> points = [BuildUsers(1, atMs: 1000), .. BuildRequests(3, atMs: 1000), BuildUsers(1, atMs: 1000)];

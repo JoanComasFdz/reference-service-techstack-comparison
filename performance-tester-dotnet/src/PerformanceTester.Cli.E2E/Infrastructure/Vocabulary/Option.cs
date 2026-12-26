@@ -87,7 +87,7 @@ public partial record Option
     /// <summary>What the user types for this option.</summary>
     public IEnumerable<string> ToArguments()
     {
-        return ToShownValue() is { } value ? [ToName(), Unformatted(value)] : [ToName()];
+        return ToShownValue() is { } value ? [ToName(), RemoveThousandsSeparators(value)] : [ToName()];
     }
 
     private static RabbitMqContainer ReadRabbitMqContainer(string shown)
@@ -108,7 +108,7 @@ public partial record Option
     /// </summary>
     public static Option Read(string name, string? shown)
     {
-        var value = shown is null ? null : Unformatted(shown);
+        var value = shown is null ? null : RemoveThousandsSeparators(shown);
         Option? read = (name, value) switch
         {
             ("--help", null) => new Help(),
@@ -175,5 +175,5 @@ public partial record Option
 
     private static string Grouped(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
-    private static string Unformatted(string shown) => shown.Replace(",", string.Empty, StringComparison.Ordinal);
+    private static string RemoveThousandsSeparators(string shown) => shown.Replace(",", string.Empty, StringComparison.Ordinal);
 }

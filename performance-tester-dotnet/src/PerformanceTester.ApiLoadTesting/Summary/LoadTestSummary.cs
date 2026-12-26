@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using PerformanceTester.ApiLoadTesting.K6;
 using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.Functional;
@@ -41,11 +42,11 @@ internal static class LoadTestSummary
             .ToList();
         var made = points.OfType<K6Point.RequestMade>().ToList();
         var requestTimes = made.Select(request => request.Time.ToUniversalTime()).Order().ToList();
-        var successTimes = made.Where(request => request.Succeeded).Select(request => request.Time.ToUniversalTime()).Order().ToList();
+        var successTimes = made.Where(request => request.Succeeded).Select(request => request.Time.ToUniversalTime()).Order().ToImmutableArray();
         var totalRequests = requestTimes.Count;
-        var failedRequests = totalRequests - successTimes.Count;
+        var failedRequests = totalRequests - successTimes.Length;
         var average = responseTimes.Count > 0 ? responseTimes.Average() : 0;
-        var duration = LoadDuration(requestTimes, wallDuration);
+        var duration = MeasureRequestSpan(requestTimes, wallDuration);
         var requestsPerSecond = CalculateOverallRate(successTimes, duration);
         // Counts of what k6 reported, and rounded rates and times built from them, can't be negative. A response
         // time k6 reported negative would be a bug in k6.
@@ -80,7 +81,7 @@ internal static class LoadTestSummary
     /// From the first request to the last; with fewer than two requests there is no such time, and it is
     /// <paramref name="wallDuration"/>.
     /// </summary>
-    private static TimeSpan LoadDuration(IReadOnlyList<DateTimeOffset> requestTimes, TimeSpan wallDuration)
+    private static TimeSpan MeasureRequestSpan(IReadOnlyList<DateTimeOffset> requestTimes, TimeSpan wallDuration)
     {
         return requestTimes.Count >= 2 ? requestTimes[^1] - requestTimes[0] : wallDuration;
     }
@@ -157,7 +158,7 @@ internal static class LoadTestSummary
     /// </summary>
     private static IReadOnlyList<ApiThroughputSample> BuildThroughputSamples(
         IReadOnlyList<K6Point> points,
-        IReadOnlyList<DateTimeOffset> sortedRequestTimes,
+        ImmutableArray<DateTimeOffset> sortedRequestTimes,
         DateTimeOffset startedAt)
     {
         var snapshots = points
@@ -165,13 +166,13 @@ internal static class LoadTestSummary
             .Select(sampled => ToThroughputSample(sampled, sortedRequestTimes))
             .OrderBy(sample => sample.Timestamp)
             .ToList();
-        var first = sortedRequestTimes.Count > 0 ? (sortedRequestTimes[0], 1) : (startedAt, 0);
+        var first = sortedRequestTimes.Length > 0 ? (sortedRequestTimes[0], 1) : (startedAt, 0);
         var previous = snapshots.Select(sample => (sample.Timestamp, sample.CumulativeRequestCount.Value)).Prepend(first);
         return snapshots.Zip(previous, WithRate).ToList();
     }
 
     /// <summary>The sample without its rate: the successful requests timed at or before it.</summary>
-    private static ApiThroughputSample ToThroughputSample(K6Point.VirtualUsersSampled sampled, IReadOnlyList<DateTimeOffset> sortedRequestTimes)
+    private static ApiThroughputSample ToThroughputSample(K6Point.VirtualUsersSampled sampled, ImmutableArray<DateTimeOffset> sortedRequestTimes)
     {
         var at = sampled.Time.ToUniversalTime();
         // A count of list entries and k6's count of running virtual users can't be negative.
@@ -181,25 +182,19 @@ internal static class LoadTestSummary
         return new ApiThroughputSample(at, RequestsPerSecond.Zero, requests, virtualUsers);
     }
 
-    /// <summary>How many of <paramref name="sorted"/> are at or before <paramref name="time"/>, by binary search.</summary>
-    private static int CountAtOrBefore(IReadOnlyList<DateTimeOffset> sorted, DateTimeOffset time)
-    {
-        var low = 0;
-        var high = sorted.Count;
-        while (low < high)
-        {
-            var middle = low + ((high - low) / 2);
-            if (sorted[middle] <= time)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                high = middle;
-            }
-        }
+    /// <summary>Orders a time at or before the searched one first, and never answers "equal".</summary>
+    private static readonly Comparer<DateTimeOffset> AtOrBeforeFirst =
+        Comparer<DateTimeOffset>.Create((element, searched) => element <= searched ? -1 : 1);
 
-        return low;
+    /// <summary>
+    /// How many of <paramref name="sorted"/> are at or before <paramref name="time"/>, by binary search. The comparer
+    /// never answers "equal", so the search never stops on one of several equal times: it ends past the last of them,
+    /// and the complement of its result is that position.
+    /// </summary>
+    private static int CountAtOrBefore(ImmutableArray<DateTimeOffset> sorted, DateTimeOffset time)
+    {
+        var position = ImmutableArray.BinarySearch(sorted, time, AtOrBeforeFirst);
+        return ~position;
     }
 
     private static ApiThroughputSample WithRate(ApiThroughputSample sample, (DateTimeOffset Time, int Requests) previous)

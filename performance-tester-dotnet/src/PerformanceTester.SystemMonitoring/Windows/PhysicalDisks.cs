@@ -41,7 +41,8 @@ internal static class PhysicalDisks
 
     private static PhysicalDisk ToPhysicalDisk(JsonElement element)
     {
-        var name = PowerShellJson.ReadText(element, "FriendlyName").Match(some => ControlCharacters.Clean(some.Value), none => string.Empty);
+        var friendlyName = PowerShellJson.ReadText(element, "FriendlyName");
+        var name = friendlyName.Match(some => ControlCharacters.Clean(some.Value), none => string.Empty);
         var bytes = PowerShellJson.ReadNumber(element, "Size");
         var mediaType = ReadName(element, "MediaType", MediaTypeNames);
         var busType = ReadName(element, "BusType", BusTypeNames);

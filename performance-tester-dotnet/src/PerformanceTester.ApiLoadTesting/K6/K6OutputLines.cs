@@ -1,7 +1,6 @@
 using System.Text;
-using PerformanceTester.ApiLoadTesting.K6;
 
-namespace PerformanceTester.ApiLoadTesting;
+namespace PerformanceTester.ApiLoadTesting.K6;
 
 /// <summary>
 /// Reads k6's output as bytes and gives back, as strings, only the lines that may hold a measurement the load test
