@@ -20,7 +20,9 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 
 ## Loops
 
-- **A loop is a Stateful Shell** ([Axiom 27](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-27-stateful-shell.md)): each turn gathers what the current state needs, calls a pure `Decide(state, observation)` that returns the next step and an action union, and carries those out. The shell has no `if` on what it observed. ProcessMonitoring's `Sampler` is the reference.
+- **A long-running loop is a Stateful Shell** ([Axiom 27](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-27-stateful-shell.md)): the monitors, the event tracker, the warmup batches and the progress line. Each turn gathers what the current state needs, calls a pure `Decide(state, observation)` that returns the next step and an action union, and carries those out. The shell has no `if` on what it observed. ProcessMonitoring's `Sampler` is the reference.
+- **"The first one that works" is a lazy async query,** not a loop: `ToAsyncEnumerable()`, then `Select` or `Where` with the effect, then `FirstOrDefaultAsync` (`ServiceDiscovery.FindFirstAsync`, `ApiLoadTester.FindK6Async`). The next candidate runs only when the ones before it failed.
+- **A loop inside one call stays a plain loop** when its shape is one LINQ doesn't name: waiting between attempts (`Retry`), counting failures in a row (`ApiWarmup`), sending in batches (`EventPublisher`).
 
 ## Results
 

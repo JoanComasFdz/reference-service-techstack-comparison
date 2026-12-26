@@ -99,15 +99,27 @@ public sealed class ApiLoadTester
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var userBin = Path.Combine(home, ".local", "bin", "k6");
         string[] candidates = ["k6", userBin, "/usr/local/bin/k6"];
-        foreach (var candidate in candidates)
-        {
-            if (await CanRunAsync(candidate, cancellationToken))
-            {
-                _logger.LogDebug("k6 found: {Path}", candidate);
-                return new Result<string, string>.Success(candidate);
-            }
-        }
+        var notFound = new Option<string>.None();
+        var found = await candidates
+            .ToAsyncEnumerable()
+            .Where(async (string candidate, CancellationToken token) => await CanRunAsync(candidate, token))
+            .Select(ToFound)
+            .FirstOrDefaultAsync(notFound, cancellationToken);
+        return found.Match(
+            some => Succeed(some.Value),
+            none => FailNotFound(candidates));
+    }
 
+    private static Option<string> ToFound(string k6Path) => new Option<string>.Some(k6Path);
+
+    private Result<string, string> Succeed(string k6Path)
+    {
+        _logger.LogDebug("k6 found: {Path}", k6Path);
+        return new Result<string, string>.Success(k6Path);
+    }
+
+    private static Result<string, string> FailNotFound(IReadOnlyList<string> candidates)
+    {
         var tried = string.Join(", ", candidates);
         return new Result<string, string>.Failure(
             $"k6 was not found (tried {tried}). Install it: https://grafana.com/docs/k6/latest/set-up/install-k6/");
