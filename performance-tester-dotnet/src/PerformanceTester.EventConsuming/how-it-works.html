@@ -285,10 +285,10 @@
 <!-- ============================================================ -->
 <h2>2. Lifecycle</h2>
 <ol>
-  <li><strong>Connect.</strong> <code>ConnectAsync</code> connects, declares the exchange and the queue, binds them, and starts consuming, <em>before</em> it returns. So the queue is bound before anyone publishes, and no event is dropped for want of a queue. If RabbitMQ can't be reached, or closes the connection while it sets up (<code>BrokerErrors.IsClosed</code>: the broker closed it, or the network broke, including a <code>SocketException</code>), it returns a failure.</li>
+  <li><strong>Connect.</strong> <code>EventConsumer.ConnectAsync</code> returns a <code>ConsumerConnection</code>: it connects, declares the exchange and the queue, binds them, and starts consuming, <em>before</em> it returns. So the queue is bound before anyone publishes, and no event is dropped for want of a queue. If RabbitMQ can't be reached, or closes the connection while it sets up (<code>BrokerErrors.IsClosed</code>: the broker closed it, or the network broke, including a <code>SocketException</code>), it returns a failure. Each call opens a new connection, whose count starts at zero; only a connection can track, so tracking before connecting can't be written.</li>
   <li><strong>Consuming.</strong> Every event is counted and acknowledged. The service may publish before anyone tracks: those events count towards nothing.</li>
-  <li><strong>Tracking.</strong> Orchestration calls <code>TrackEventsAsync</code> twice: for the warmup, then for the measured test. Each call counts and samples only the events that arrive while it runs, and returns its samples when it reaches the target. The consumer keeps none, so the warmup's samples can't leak into the measured test.</li>
-  <li><strong>Disconnect.</strong> <code>DisconnectAsync</code> closes the channel and the connection. The consumer can connect again.</li>
+  <li><strong>Tracking.</strong> Orchestration calls the connection's <code>TrackEventsAsync</code> twice: for the warmup, then for the measured test. Each call counts and samples only the events that arrive while it runs, and returns its samples when it reaches the target. The consumer keeps none, so the warmup's samples can't leak into the measured test.</li>
+  <li><strong>Close.</strong> The connection's <code>DisposeAsync</code> closes the channel and the connection. The consumer can open a new one.</li>
 </ol>
 
 <!-- ============================================================ -->
@@ -376,8 +376,9 @@
 <div class="panel">
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
-  <tr><td><code>EventConsumer.cs</code></td><td><span class="pill shell">shell</span></td><td><code>ConnectAsync</code> / <code>DisconnectAsync</code>, counts events on the callback (<code>Interlocked</code>, no lock), runs the tracking loop on a 500&nbsp;ms <code>PeriodicTimer</code>, keeps the samples. Its constants <code>DefaultQueueName</code> and <code>EventType</code> are what the test report records.</td></tr>
-  <tr><td><code>EventConsumerLogs.cs</code></td><td><span class="pill shell">shell</span></td><td>The log events of <code>EventConsumer</code>: one <code>[LoggerMessage]</code> extension method on <code>ILogger</code> per event.</td></tr>
+  <tr><td><code>EventConsumer.cs</code></td><td><span class="pill shell">shell</span></td><td><code>ConnectAsync</code>: opens a connection, subscribes the queue, and hands it over as a <code>ConsumerConnection</code>. Its constants <code>DefaultQueueName</code> and <code>EventType</code> are what the test report records.</td></tr>
+  <tr><td><code>ConsumerConnection.cs</code></td><td><span class="pill shell">shell</span></td><td>One open connection: runs the tracking loop on a 500&nbsp;ms <code>PeriodicTimer</code> and closes the connection.</td></tr>
+  <tr><td><code>RabbitMq/Deliveries.cs</code></td><td><span class="pill shell">shell</span></td><td>RabbitMQ's callback: counts events (<code>Interlocked</code>, no lock), acknowledges them, and wakes the loop at the target.</td></tr>
   <tr><td><code>Tracking/EventTracking.cs</code></td><td><span class="pill pure">pure</span></td><td>The call (expected, timeout, start, samples so far) and what <code>Decide</code> says at a tick: Waiting (sampling the window when due), Reached (sampling the last window) or TimedOut.</td></tr>
   <tr><td><code>Tracking/Tick.cs</code>, <code>TrackingDecision.cs</code></td><td><span class="pill data">data</span></td><td>What the loop read at a tick (now, events received, last event time); the union Waiting, Reached, TimedOut.</td></tr>
   <tr><td><code>Tracking/TargetSignal.cs</code></td><td><span class="pill shell">shell</span></td><td>Completes when the callback's count reaches the call's target, to wake the loop before the next tick.</td></tr>

@@ -14,16 +14,18 @@ Consumes the events the service under test publishes after processing each one (
 ```csharp
 builder.Services.AddEventConsuming(rabbitMqConnectionString); // a RabbitMqConnectionString; optional 2nd: the queue name (default EventConsumer.DefaultQueueName, "performancetesterdotnet")
 var consumer = builder.Build().Services.GetRequiredService<EventConsumer>();
-var connected = await consumer.ConnectAsync(ct);   // Result<Unit, string>: connected, queue bound, consuming; or why not
-var tracked = await consumer.TrackEventsAsync(count, inactivityTimeout, progress => { /* EventConsumerProgress */ }, ct);
+var connected = await consumer.ConnectAsync(ct);   // Result<ConsumerConnection, string>: connected, queue bound, consuming; or why not
+// then, on the connection:
+var tracked = await connection.TrackEventsAsync(count, inactivityTimeout, progress => { /* EventConsumerProgress */ }, ct);
 // Result<IReadOnlyList<EventThroughputSample>, string>: the call's throughput samples, oldest first, when count
 // events arrived; a failure when none arrived for inactivityTimeout
 
-await consumer.DisconnectAsync();      // safe when not connected; it can connect again after
+await connection.DisposeAsync();      // the consumer can open a new connection after
 ```
 
 - `AddEventConsuming` throws `ArgumentException` for a connection string that isn't an `amqp://` or `amqps://` URI, or an empty queue name.
-- `ConnectAsync` fails (`RabbitMQ can't be reached: …`) when RabbitMQ can't be reached, and does nothing when already connected. It binds the queue before it returns, so call it before anyone publishes. One caller connects and disconnects it.
+- `ConnectAsync` fails (`RabbitMQ can't be reached: …`) when RabbitMQ can't be reached. It binds the queue before it returns, so call it before anyone publishes. Each call opens a new connection, with its own count starting at zero, which its caller owns and disposes.
+- Tracking needs a connection, so it can't be called before connecting or after closing.
 - `TrackEventsAsync` takes the shared kernel's `InactivityTimeout` (parsed from `30s`, `2m`, …, so never negative) and throws `OperationCanceledException` when its token is cancelled. One tracking call at a time.
 
 ## Tracking
@@ -47,12 +49,12 @@ The call returns its own samples when it reaches the target; the consumer keeps 
 
 | Path | Role |
 |---|---|
-| `EventConsumer.cs` | Shell: `ConnectAsync` / `DisconnectAsync`, counts events on RabbitMQ's callback (no lock: `Interlocked`), and runs the tracking loop on a 500 ms `PeriodicTimer`. Keeps the samples. Its constants `DefaultQueueName` and `EventType` (`instrumentstatus.kpi.updated`) are what the test report records. |
-| `EventConsumerLogs.cs` | The log events of `EventConsumer`: one `[LoggerMessage]` extension method on `ILogger` per event. |
+| `EventConsumer.cs` | Shell: `ConnectAsync` opens a connection, subscribes the queue and hands it over as a `ConsumerConnection`. Its constants `DefaultQueueName` and `EventType` (`instrumentstatus.kpi.updated`) are what the test report records. |
+| `ConsumerConnection.cs` | Shell: one open connection; runs the tracking loop on a 500 ms `PeriodicTimer` and closes the connection (`DisposeAsync`). |
 | `EventConsumerProgress.cs`, `EventThroughputSample.cs` | Public data: the progress events, and one throughput sample. |
 | `ServiceCollectionExtensions.cs` | `AddEventConsuming(connectionString, queueName)`. |
 | `Tracking/` | `EventTracking` (pure: the call, its samples, and what `Decide` decides at each tick), `Tick` (record: the count and the last event's time, read at a tick), `TrackingDecision` (union: waiting, reached, timed out), `TargetSignal` (wakes the loop at the target). |
-| `RabbitMq/` | `Subscription` (routing key, prefetch), `BrokerErrors` (pure: which RabbitMQ.Client and network exceptions mean the connection closed, turned into failures; the same list as EventPublishing's, which it can't share). The exchange name (`ReferenceServiceExchange`) and the connection-and-channel owner (`ChannelConnection`) come from `PerformanceTester.Infrastructure`, shared with EventPublishing. |
+| `RabbitMq/` | `Deliveries` (counts events on RabbitMQ's callback, no lock: `Interlocked`, and wakes the loop at the target), `Subscription` (routing key, prefetch), `BrokerErrors` (pure: which RabbitMQ.Client and network exceptions mean the connection closed, turned into failures; the same list as EventPublishing's, which it can't share). The exchange name (`ReferenceServiceExchange`) and the connection-and-channel owner (`ChannelConnection`) come from `PerformanceTester.Infrastructure`, shared with EventPublishing. |
 | `ValueObjects/` | `QueueName`. `RabbitMqConnectionString` and `EventCount` come from `PerformanceTester.Infrastructure`. |
 
 The pure code is unit-tested in `PerformanceTester.EventConsuming.Tests`. Integration tests (`PerformanceTester.EventConsuming.IntegrationTests`) consume from a Testcontainers RabbitMQ, publishing with the production EventPublisher.

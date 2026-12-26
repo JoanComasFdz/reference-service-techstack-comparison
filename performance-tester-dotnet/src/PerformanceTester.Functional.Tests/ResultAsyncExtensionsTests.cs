@@ -114,6 +114,41 @@ public sealed class ResultAsyncExtensionsTests
         }
     }
 
+    public sealed class TapFailureAsync
+    {
+        [Fact]
+        public async Task Failure_RunsActionWithTheErrorAndPassesItThrough()
+        {
+            var captured = "";
+            Result<int, string> failure = new Result<int, string>.Failure("e");
+
+            var result = await failure.TapFailureAsync(error =>
+            {
+                captured = error;
+                return Task.CompletedTask;
+            });
+
+            Assert.Equal("e", captured);
+            Assert.True(result.IsFailure);
+        }
+
+        [Fact]
+        public async Task Success_DoesNotRunAction()
+        {
+            var actionRan = false;
+            Result<int, string> success = new Result<int, string>.Success(7);
+
+            var result = await success.TapFailureAsync(_ =>
+            {
+                actionRan = true;
+                return Task.CompletedTask;
+            });
+
+            Assert.False(actionRan);
+            Assert.Equal(7, result.SuccessValue);
+        }
+    }
+
     public sealed class MapError
     {
         [Fact]

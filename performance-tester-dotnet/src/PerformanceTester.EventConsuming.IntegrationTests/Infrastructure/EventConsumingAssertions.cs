@@ -7,7 +7,7 @@ using Xunit;
 namespace PerformanceTester.EventConsuming.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Assertions on <see cref="EventConsumer"/>, on its facade, and on the progress it reported.
+/// Assertions on a <see cref="ConsumerConnection"/>, on the consumer's facade, and on the progress it reported.
 /// </summary>
 public static class EventConsumingAssertions
 {
@@ -56,8 +56,8 @@ public static class EventConsumingAssertions
     public static AssertingThat<EventConsuming> FailedToConnectBecauseRabbitMqIsUnreachable(this AssertingThat<EventConsuming> assertingThat)
     {
         var connected = assertingThat.InstanceToAssert.Connected;
-        var outcome = Assert.IsType<Option<Result<Unit, string>>.Some>(connected).Value;
-        var failure = Assert.IsType<Result<Unit, string>.Failure>(outcome);
+        var outcome = Assert.IsType<Option<Result<ConsumerConnection, string>>.Some>(connected).Value;
+        var failure = Assert.IsType<Result<ConsumerConnection, string>.Failure>(outcome);
         Assert.StartsWith("RabbitMQ can't be reached", failure.Error, StringComparison.Ordinal);
         return assertingThat;
     }
@@ -80,7 +80,7 @@ public static class EventConsumingAssertions
     /// received <paramref name="expectedReceivedCount"/>: a failure value, not an exception.
     /// </summary>
     public static async Task TimesOutTracking(
-        this AssertingThat<EventConsumer> assertingThat,
+        this AssertingThat<ConsumerConnection> assertingThat,
         EventCount expectedCount,
         InactivityTimeout inactivityTimeout,
         int expectedReceivedCount)

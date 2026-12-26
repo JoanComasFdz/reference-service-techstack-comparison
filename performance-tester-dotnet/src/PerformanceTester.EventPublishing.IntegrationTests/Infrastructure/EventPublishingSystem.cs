@@ -8,19 +8,18 @@ using PerformanceTester.IntegrationTesting.Logging;
 namespace PerformanceTester.EventPublishing.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// System under test for EventPublishing integration tests: the production <see cref="EventPublisher"/>, built
-/// through <c>AddEventPublishing</c> and connected to the test's RabbitMQ vhost.
+/// System under test for EventPublishing integration tests: a connection of the production
+/// <see cref="EventPublisher"/>, built through <c>AddEventPublishing</c>, to the test's RabbitMQ vhost.
 /// </summary>
 public sealed class EventPublishingSystem : IntegrationTesting.VhostIsolatedSystem
 {
     private readonly List<IHost> _hosts = [];
 
-    /// <summary>The publisher under test, already connected.</summary>
-    public EventPublisher Publisher { get; private set; } = null!;
+    /// <summary>The connection under test, already open.</summary>
+    public PublisherConnection Publisher { get; private set; } = null!;
 
     /// <summary>
-    /// A second publisher for <paramref name="connectionString"/>, not connected, for tests of connecting and of
-    /// publishing without a connection.
+    /// A second publisher for <paramref name="connectionString"/>, not connected, for tests of connecting.
     /// </summary>
     public EventPublisher CreateUnconnectedPublisher(string connectionString)
     {
@@ -32,16 +31,16 @@ public sealed class EventPublishingSystem : IntegrationTesting.VhostIsolatedSyst
     {
         await base.InitializeSystemAsync();
         var host = BuildHost(base.RabbitMQ.ConnectionString);
-        Publisher = host.Services.GetRequiredService<EventPublisher>();
-        var connected = await Publisher.ConnectAsync();
-        connected.Match(
-            success => Unit.Value,
+        var publisher = host.Services.GetRequiredService<EventPublisher>();
+        var connected = await publisher.ConnectAsync();
+        Publisher = connected.Match(
+            success => success.Value,
             failure => throw new InvalidOperationException($"Test setup: {failure.Error}"));
     }
 
     public override void Dispose()
     {
-        Publisher?.DisconnectAsync().GetAwaiter().GetResult();
+        Publisher?.DisposeAsync().AsTask().GetAwaiter().GetResult();
         foreach (var host in _hosts)
         {
             host.Dispose();

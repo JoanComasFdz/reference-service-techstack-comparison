@@ -25,16 +25,16 @@ public sealed class EventConsumingSystem : IntegrationTesting.VhostIsolatedSyste
     public EventConsuming EventConsuming { get; private set; } = null!;
 
     /// <summary>
-    /// The production EventPublisher, connected, for test setup (publishing CloudEvents to consume).
+    /// A connection of the production EventPublisher, for test setup (publishing CloudEvents to consume).
     /// </summary>
-    public EventPublisher EventPublisher { get; private set; } = null!;
+    public PublisherConnection Publisher { get; private set; } = null!;
 
     /// <summary>
     /// Publishes <paramref name="count"/> CloudEvents to RabbitMQ for test setup. Fails the test if publishing fails.
     /// </summary>
     public async Task PublishEvents(EventCount count, CancellationToken cancellationToken = default)
     {
-        var published = await EventPublisher.PublishEventsAsync(count, cancellationToken);
+        var published = await Publisher.PublishEventsAsync(count, cancellationToken);
         published.Match(
             success => Unit.Value,
             failure => throw new InvalidOperationException($"Test setup: {failure.Error}"));
@@ -76,16 +76,17 @@ public sealed class EventConsumingSystem : IntegrationTesting.VhostIsolatedSyste
 
         _eventPublisherHost = builder.Build();
 
-        this.EventPublisher = _eventPublisherHost.Services.GetRequiredService<EventPublisher>();
-        var connected = await this.EventPublisher.ConnectAsync();
-        connected.Match(
-            success => Unit.Value,
+        var eventPublisher = _eventPublisherHost.Services.GetRequiredService<EventPublisher>();
+        var connected = await eventPublisher.ConnectAsync();
+        this.Publisher = connected.Match(
+            success => success.Value,
             failure => throw new InvalidOperationException($"Test setup: {failure.Error}"));
     }
 
     public override void Dispose()
     {
         EventConsuming?.Dispose();
+        Publisher?.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _eventPublisherHost?.Dispose();
         base.Dispose();
     }

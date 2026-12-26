@@ -112,17 +112,20 @@ public sealed class Orchestrator
         var testRunId = Guid.NewGuid();
         using var runContext = LogContext.PushProperty("TestRunId", testRunId);
         _logger.LogRunStarting(testRunId, config.ServicePort);
-        Result<RunResult, TestRunError> measured = new Result<RunResult, TestRunError>.Failure(Stopped);
-        try
-        {
-            measured = await MeasureAsync(testRunId, config, reportProgress, cancellationToken);
-        }
-        finally
-        {
-            // Not cancellable: the publisher and the consumer must disconnect, whatever ended the run.
-            await RunTeardownAsync(measured, reportProgress);
-        }
-
+        var testStartTime = RunClock.UtcNow.UtcDateTime;
+        var setUp = await RunPhaseAsync(
+            TestPhase.Setup,
+            "Starting service discovery and infrastructure setup",
+            () => RunSetupAsync(config, cancellationToken),
+            found => ToPhaseCompleted(TestPhase.Setup, $"Setup complete, service PID: {found.ProcessId}"),
+            reportProgress);
+        var measured = await setUp.BindAsync(service => MeasureThenTearDownAsync(
+            testRunId,
+            testStartTime,
+            config,
+            service,
+            reportProgress,
+            cancellationToken));
         var reported = await measured.BindAsync(run => RunPhaseAsync(
             TestPhase.Reporting,
             "Starting metrics collection and report generation",
@@ -137,29 +140,50 @@ public sealed class Orchestrator
 
     private static readonly TestRunError Stopped = new(TestPhase.Setup, "The run stopped before it was measured");
 
-    /// <summary>The measured part of the run: Setup → Warmup → EventTest → ApiTest → WriteApiTest.</summary>
-    private Task<Result<RunResult, TestRunError>> MeasureAsync(
+    /// <summary>
+    /// Measures the service Setup connected to, then tears down: Teardown closes both connections whatever ended the
+    /// measured phases, a failure or a cancellation included.
+    /// </summary>
+    private async Task<Result<RunResult, TestRunError>> MeasureThenTearDownAsync(
         Guid testRunId,
+        DateTime testStartTime,
         TestConfiguration config,
+        ServiceUnderTest service,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        var testStartTime = RunClock.UtcNow.UtcDateTime;
+        Result<RunResult, TestRunError> measured = new Result<RunResult, TestRunError>.Failure(Stopped);
+        try
+        {
+            measured = await MeasureAsync(testRunId, testStartTime, config, service, reportProgress, cancellationToken);
+        }
+        finally
+        {
+            // Not cancellable: the publisher and the consumer must disconnect, whatever ended the run.
+            await RunTeardownAsync(measured, service, reportProgress);
+        }
+
+        return measured;
+    }
+
+    /// <summary>The measured part of the run: Warmup → EventTest → ApiTest → WriteApiTest.</summary>
+    private Task<Result<RunResult, TestRunError>> MeasureAsync(
+        Guid testRunId,
+        DateTime testStartTime,
+        TestConfiguration config,
+        ServiceUnderTest service,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
         var warmupStarting = DescribeWarmupStart(config);
-        return from processId in RunPhaseAsync(
-                   TestPhase.Setup,
-                   "Starting service discovery and infrastructure setup",
-                   () => RunSetupAsync(config, cancellationToken),
-                   pid => ToPhaseCompleted(TestPhase.Setup, $"Setup complete, service PID: {pid}"),
-                   reportProgress)
-               from warmup in RunPhaseAsync(
+        return from warmup in RunPhaseAsync(
                    TestPhase.Warmup,
                    warmupStarting,
-                   () => RunWarmupAsync(config, cancellationToken),
+                   () => RunWarmupAsync(config, service, cancellationToken),
                    ToWarmupCompleted,
                    reportProgress)
-               from recorded in RecordAsync(processId, config, reportProgress, cancellationToken)
-               select new RunResult(testRunId, testStartTime, processId, warmup, recorded.EventTest, recorded.ApiTest, recorded.WriteApiTest, recorded.Samples);
+               from recorded in RecordAsync(service, config, reportProgress, cancellationToken)
+               select new RunResult(testRunId, testStartTime, service.ProcessId, warmup, recorded.EventTest, recorded.ApiTest, recorded.WriteApiTest, recorded.Samples);
     }
 
     /// <summary>
@@ -167,18 +191,19 @@ public sealed class Orchestrator
     /// stop right after the write API test, or as soon as a phase fails or the run is cancelled.
     /// </summary>
     private async Task<Result<RecordedPhases, TestRunError>> RecordAsync(
-        ProcessId processId,
+        ServiceUnderTest service,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
+        var processId = service.ProcessId;
         var apiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting API test for {config.Api.Duration.TotalSeconds}s");
         var writeApiTestStarting = string.Create(CultureInfo.InvariantCulture, $"Starting write API test for {config.Api.Duration.TotalSeconds}s");
         await using var recordings = new MonitorRecordings();
         var measured = from eventTest in RunPhaseAsync(
                            TestPhase.EventTest,
                            $"Starting event test with {config.EventCount} events",
-                           () => RunEventTestAsync(processId, recordings, config, reportProgress, cancellationToken),
+                           () => RunEventTestAsync(service, recordings, config, reportProgress, cancellationToken),
                            ToEventTestCompleted,
                            reportProgress)
                        from apiTest in RunPhaseAsync(
@@ -279,13 +304,51 @@ public sealed class Orchestrator
 
     // ---- Setup ----
 
-    private Task<Result<ProcessId, string>> RunSetupAsync(TestConfiguration config, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// Finds the service, connects the event consumer, then prepares the rest. Setup hands over both connections only
+    /// when it succeeds; otherwise it has closed the consumer's itself.
+    /// </summary>
+    private Task<Result<ServiceUnderTest, string>> RunSetupAsync(
+        TestConfiguration config,
+        CancellationToken cancellationToken) =>
         from processId in FindServiceAsync(config, cancellationToken)
-        from consumerStarted in StartConsumerAsync(cancellationToken)
-        from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database", cancellationToken)
-        from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues", cancellationToken)
-        from connected in ConnectPublisherAsync(cancellationToken)
-        select processId;
+        from consumer in ConnectConsumerAsync(cancellationToken)
+        from service in PrepareOrDisconnectAsync(processId, consumer, config, cancellationToken)
+        select service;
+
+    /// <summary>
+    /// Warms Docker up, clears the database and the queues, and connects the publisher. When any of them fails, or the
+    /// run is cancelled, it closes <paramref name="consumer"/>: no Teardown runs for a run that wasn't set up.
+    /// </summary>
+    private async Task<Result<ServiceUnderTest, string>> PrepareOrDisconnectAsync(
+        ProcessId processId,
+        ConsumerConnection consumer,
+        TestConfiguration config,
+        CancellationToken cancellationToken)
+    {
+        Result<ServiceUnderTest, string> prepared = new Result<ServiceUnderTest, string>.Failure("Setup was cancelled");
+        try
+        {
+            prepared = await (
+                from dockerWarmedUp in WarmUpDockerAsync(cancellationToken)
+                from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database", cancellationToken)
+                from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues", cancellationToken)
+                from publisher in ConnectPublisherAsync(cancellationToken)
+                select new ServiceUnderTest(processId, consumer, publisher));
+            return prepared;
+        }
+        finally
+        {
+            // Not cancellable: the consumer must disconnect, whatever stopped Setup.
+            await prepared.TapFailureAsync(_ => DisconnectConsumerAsync(consumer));
+        }
+    }
+
+    private async Task DisconnectConsumerAsync(ConsumerConnection consumer)
+    {
+        _logger.LogSetupDisconnectingConsumer();
+        await consumer.DisposeAsync();
+    }
 
     private async Task<Result<ProcessId, string>> FindServiceAsync(TestConfiguration config, CancellationToken cancellationToken)
     {
@@ -295,16 +358,14 @@ public sealed class Orchestrator
         return found;
     }
 
-    /// <summary>
-    /// Connects the event consumer to RabbitMQ; then warms up the Docker API, whose first call is slow.
-    /// </summary>
+    /// <summary>Connects the event consumer to RabbitMQ: from here on, it counts the service's events.</summary>
     /// <returns>A failure when RabbitMQ can't be reached.</returns>
-    private async Task<Result<Unit, string>> StartConsumerAsync(CancellationToken cancellationToken)
+    private async Task<Result<ConsumerConnection, string>> ConnectConsumerAsync(CancellationToken cancellationToken)
     {
         _logger.LogConnectingConsumer();
         var connected = await _eventConsumer.ConnectAsync(cancellationToken);
         connected.Tap(_ => _logger.LogConsumerConnected());
-        return await connected.BindAsync(_ => WarmUpDockerAsync(cancellationToken));
+        return connected;
     }
 
     private async Task<Result<Unit, string>> WarmUpDockerAsync(CancellationToken cancellationToken)
@@ -331,7 +392,7 @@ public sealed class Orchestrator
         return cleared;
     }
 
-    private Task<Result<Unit, string>> ConnectPublisherAsync(CancellationToken cancellationToken)
+    private Task<Result<PublisherConnection, string>> ConnectPublisherAsync(CancellationToken cancellationToken)
     {
         _logger.LogConnectingPublisher();
         return _eventPublisher.ConnectAsync(cancellationToken);
@@ -344,14 +405,17 @@ public sealed class Orchestrator
     /// its rate is steady or it reaches its limit (<see cref="SteadyRate"/>; with <see cref="WarmupMode.Fixed"/>, always
     /// to the limit). Then clears the database and the queues again, so the measured test starts empty.
     /// </summary>
-    private async Task<Result<WarmupOutput, string>> RunWarmupAsync(TestConfiguration config, CancellationToken cancellationToken)
+    private async Task<Result<WarmupOutput, string>> RunWarmupAsync(
+        TestConfiguration config,
+        ServiceUnderTest service,
+        CancellationToken cancellationToken)
     {
         var start = RunClock.UtcNow.UtcDateTime;
         var eventsPlan = new WarmupPlan(config.WarmupEventCount.Value, SteadyRate.EventBatch, config.WarmupMode);
         var apiPlan = new WarmupPlan(config.WarmupApiCallCount.Value, SteadyRate.ApiCallBatch, config.WarmupMode);
         var read = new LoadRequest.Read(config.ApiUrl);
         var write = new LoadRequest.Write(config.WriteApiUrl);
-        var warmedUp = from events in RunInBatchesAsync("events", eventsPlan, size => WarmUpEventsAsync(config, size, cancellationToken))
+        var warmedUp = from events in RunInBatchesAsync("events", eventsPlan, size => WarmUpEventsAsync(config, service, size, cancellationToken))
                        from apiCalls in RunInBatchesAsync("API calls", apiPlan, size => CallApiAsync(read, size, cancellationToken))
                        from writeApiCalls in RunInBatchesAsync("write API calls", apiPlan, size => CallApiAsync(write, size, cancellationToken))
                        from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database during warmup", cancellationToken)
@@ -390,13 +454,17 @@ public sealed class Orchestrator
     }
 
     /// <summary>Publishes <paramref name="size"/> events and waits until the service has consumed them.</summary>
-    private async Task<Result<Unit, string>> WarmUpEventsAsync(TestConfiguration config, int size, CancellationToken cancellationToken)
+    private async Task<Result<Unit, string>> WarmUpEventsAsync(
+        TestConfiguration config,
+        ServiceUnderTest service,
+        int size,
+        CancellationToken cancellationToken)
     {
         // A batch is never negative: RunInBatchesAsync only runs one while events remain.
         var count = EventCount.Parse(size).OrThrow();
         var warmedUp = await PublishWhileTracking.RunAsync(
-            trackingToken => _eventConsumer.TrackEventsAsync(count, config.WarmupInactivityTimeout, _ => { }, trackingToken),
-            () => _eventPublisher.PublishEventsAsync(count, cancellationToken).MapError(error => $"Warmup: {error}"),
+            trackingToken => service.Consumer.TrackEventsAsync(count, config.WarmupInactivityTimeout, _ => { }, trackingToken),
+            () => service.Publisher.PublishEventsAsync(count, cancellationToken).MapError(error => $"Warmup: {error}"),
             (_, _) => Unit.Value,
             cancellationToken);
         return warmedUp.Select(_ => Unit.Value);
@@ -419,15 +487,16 @@ public sealed class Orchestrator
     /// measured window (<see cref="MeasureInWindowAsync{T}"/>); then counts the rows the service stored.
     /// </summary>
     private async Task<Result<EventTestOutput, string>> RunEventTestAsync(
-        ProcessId processId,
+        ServiceUnderTest service,
         MonitorRecordings recordings,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
+        var processId = service.ProcessId;
         var tested = from settled in SettleAsync("event test", cancellationToken)
                      from recording in StartRecordingsAsync(processId, recordings, config, cancellationToken)
-                     from events in MeasureInWindowAsync(processId, () => PublishAndTrackAsync(config, reportProgress, cancellationToken))
+                     from events in MeasureInWindowAsync(processId, () => PublishAndTrackAsync(service, config, reportProgress, cancellationToken))
                      from rows in CountStoredEventsAsync(config, cancellationToken)
                      let consumed = events.Output
                      select new EventTestOutput(consumed.Published, events.Start, events.End, events.CpuTime, rows, consumed.ThroughputSamples);
@@ -502,6 +571,7 @@ public sealed class Orchestrator
     /// publish stops the wait at once (<see cref="PublishWhileTracking"/>).
     /// </summary>
     private Task<Result<ConsumedEvents, string>> PublishAndTrackAsync(
+        ServiceUnderTest service,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
@@ -521,8 +591,8 @@ public sealed class Orchestrator
         }
 
         return PublishWhileTracking.RunAsync(
-            trackingToken => _eventConsumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout, RelayEventProgress, trackingToken),
-            () => _eventPublisher.PublishEventsAsync(config.EventCount, cancellationToken),
+            trackingToken => service.Consumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout, RelayEventProgress, trackingToken),
+            () => service.Publisher.PublishEventsAsync(config.EventCount, cancellationToken),
             (published, samples) => new ConsumedEvents(published, samples),
             cancellationToken);
     }
@@ -661,19 +731,21 @@ public sealed class Orchestrator
     // ---- Teardown ----
 
     /// <summary>
-    /// Disconnects the publisher and the event consumer. The monitors' recordings
+    /// Disconnects the publisher, then the event consumer. The monitors' recordings
     /// stopped already, at the end of the write API test. Reported as a phase only after a measured run; after a
     /// failure or a cancellation it is cleanup.
     /// </summary>
-    private async Task RunTeardownAsync(Result<RunResult, TestRunError> measured, Action<TestRunProgress> reportProgress)
+    private async Task RunTeardownAsync(
+        Result<RunResult, TestRunError> measured,
+        ServiceUnderTest service,
+        Action<TestRunProgress> reportProgress)
     {
         using var phaseContext = LogContext.PushProperty("Phase", TestPhase.Teardown);
         var started = new TestRunProgress.PhaseStarted(TestPhase.Teardown, "Disconnecting publisher and event consumer");
         measured.Tap(_ => reportProgress(started));
-        _logger.LogDisconnectingPublisher();
-        await _eventPublisher.DisconnectAsync(CancellationToken.None);
-        _logger.LogDisconnectingConsumer();
-        await _eventConsumer.DisconnectAsync();
+        _logger.LogDisconnecting();
+        await service.Publisher.DisposeAsync();
+        await service.Consumer.DisposeAsync();
         _logger.LogTeardownCompleted();
         var completed = ToPhaseCompleted(TestPhase.Teardown, "Teardown complete");
         measured.Tap(_ => reportProgress(completed));

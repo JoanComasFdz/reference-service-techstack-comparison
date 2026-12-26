@@ -16,15 +16,16 @@ builder.Services.AddEventPublishing(rabbitMqConnectionString); // a RabbitMqConn
 var host = builder.Build();
 
 var publisher = host.Services.GetRequiredService<EventPublisher>();
-var connected = await publisher.ConnectAsync(ct);          // Result<Unit, string>
-var published = await publisher.PublishEventsAsync(count, ct); // Result<PublishMetrics, string>
-await publisher.DisconnectAsync(ct);
+var connected = await publisher.ConnectAsync(ct);               // Result<PublisherConnection, string>
+// then, on the connection:
+var published = await connection.PublishEventsAsync(count, ct); // Result<PublishMetrics, string>
+await connection.DisposeAsync();
 ```
 
 - `AddEventPublishing` throws `ArgumentException` when the connection string is empty or not an `amqp://` or `amqps://` URI: the host can't run without one.
-- `ConnectAsync` returns a failure when the broker can't be reached, refuses the credentials, or closes the connection. A second call does nothing.
-- `PublishEventsAsync` returns a failure when the connection closes while publishing. It throws `InvalidOperationException` when called before a successful `ConnectAsync` (a bug in the caller), and `OperationCanceledException` when its token is cancelled.
-- `DisconnectAsync` is safe to call when not connected, and more than once.
+- `ConnectAsync` returns the open connection, or a failure when the broker can't be reached, refuses the credentials, or closes the connection. Each call opens a new connection, which its caller owns and disposes.
+- Publishing needs a connection, so it can't be called before connecting: there is no "not connected" case. `PublishEventsAsync` returns a failure when the connection closes while publishing, and throws `OperationCanceledException` when its token is cancelled.
+- `DisposeAsync` closes the channel and the connection; one the broker already closed is logged, not thrown.
 
 ## The events
 
@@ -42,8 +43,9 @@ await publisher.DisconnectAsync(ct);
 
 | Path | Role |
 |---|---|
-| `EventPublisher.cs` | Shell: holds the connection, opens and closes it, and publishes. Draws the device and status change (from a `Random` with a fixed seed, new for every call), the event ID and time, then hands them to the pure event builder. Its constant `EventType` (`instrument.status.changed`) is what the test report records. |
-| `EventPublisherLogs.cs` | The log events of `EventPublisher`: one `[LoggerMessage]` extension method on `ILogger` per event. |
+| `EventPublisher.cs` | Shell: opens a connection (`ConnectAsync`) and hands it over as a `PublisherConnection`. |
+| `PublisherConnection.cs` | Shell: one open connection; publishes on it and closes it (`DisposeAsync`). Draws the device and status change (from a `Random` with a fixed seed, new for every call), the event ID and time, then hands them to the pure event builder. Its constant `EventType` (`instrument.status.changed`) is what the test report records. |
+| `PublisherConnectionLogs.cs` | The log events of `PublisherConnection`: one `[LoggerMessage]` extension method on `ILogger` per event. |
 | `PublishMetrics.cs` | Public data: how a publish run went. |
 | `ServiceCollectionExtensions.cs` | `AddEventPublishing(connectionString)`. |
 | `CloudEvents/` | `InstrumentStatusChangedEvent` (pure: builds and serializes the event), `StatusChanges` (the device count, `DEVICE-NNN` IDs, and the six status changes as string pairs to pick from). |

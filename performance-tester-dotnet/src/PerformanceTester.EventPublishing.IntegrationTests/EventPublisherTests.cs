@@ -90,29 +90,6 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     }
 
     [Fact]
-    public async Task PublishingWhenNotConnected_ThrowsInvalidOperationException()
-    {
-        var publisher = System.CreateUnconnectedPublisher(System.RabbitMQ.ConnectionString);
-        await Asserting.That(publisher).ThrowsNotConnectedWhenPublishing();
-    }
-
-    [Fact]
-    public async Task PublishingAfterDisconnecting_ThrowsInvalidOperationException()
-    {
-        var publisher = System.CreateUnconnectedPublisher(System.RabbitMQ.ConnectionString);
-        await Asserting.That(publisher).Connects();
-        await publisher.DisconnectAsync();
-        await publisher.DisconnectAsync(); // a second disconnect does nothing
-        await Asserting.That(publisher).ThrowsNotConnectedWhenPublishing();
-    }
-
-    [Fact]
-    public async Task ConnectingWhenAlreadyConnected_Succeeds()
-    {
-        await Asserting.That(System.Publisher).Connects();
-    }
-
-    [Fact]
     public async Task ConnectingToAnUnreachableBroker_Fails()
     {
         var publisher = System.CreateUnconnectedPublisher(UnreachableBroker);

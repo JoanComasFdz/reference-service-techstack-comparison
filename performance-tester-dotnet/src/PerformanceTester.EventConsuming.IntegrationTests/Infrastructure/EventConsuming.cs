@@ -9,11 +9,12 @@ namespace PerformanceTester.EventConsuming.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// The production <see cref="EventConsumer"/>, resolved from a host built through <c>AddEventConsuming</c> (never
-/// started: nothing in it is hosted). The tests connect and disconnect it.
+/// started: nothing in it is hosted), and the connection a test opened with it.
 /// </summary>
 public sealed class EventConsuming : IDisposable
 {
     private readonly IHost _host;
+    private Option<ConsumerConnection> _connection = new Option<ConsumerConnection>.None();
 
     /// <summary>
     /// The consumer under test.
@@ -21,9 +22,18 @@ public sealed class EventConsuming : IDisposable
     public EventConsumer Consumer { get; }
 
     /// <summary>
+    /// The connection <see cref="StartAsync"/> opened; throws when none is open.
+    /// </summary>
+    public ConsumerConnection Connection =>
+        _connection.Match(
+            some => some.Value,
+            none => throw new InvalidOperationException("Test setup: the consumer isn't connected"));
+
+    /// <summary>
     /// What the last <see cref="ConnectAsync"/> returned; none before the first.
     /// </summary>
-    public Option<Result<Unit, string>> Connected { get; private set; } = new Option<Result<Unit, string>>.None();
+    public Option<Result<ConsumerConnection, string>> Connected { get; private set; } =
+        new Option<Result<ConsumerConnection, string>>.None();
 
     public EventConsuming(
         string rabbitMQConnectionString,
@@ -38,12 +48,14 @@ public sealed class EventConsuming : IDisposable
     }
 
     /// <summary>
-    /// Connects the consumer and keeps what it returned in <see cref="Connected"/>.
+    /// Connects the consumer, keeps what it returned in <see cref="Connected"/> and the connection in
+    /// <see cref="Connection"/>.
     /// </summary>
-    public async Task<Result<Unit, string>> ConnectAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<ConsumerConnection, string>> ConnectAsync(CancellationToken cancellationToken = default)
     {
         var connected = await Consumer.ConnectAsync(cancellationToken);
-        Connected = new Option<Result<Unit, string>>.Some(connected);
+        Connected = new Option<Result<ConsumerConnection, string>>.Some(connected);
+        connected.Tap(connection => _connection = new Option<ConsumerConnection>.Some(connection));
         return connected;
     }
 
@@ -59,14 +71,20 @@ public sealed class EventConsuming : IDisposable
     }
 
     /// <summary>
-    /// Disconnects the consumer.
+    /// Closes the open connection, if there is one.
     /// </summary>
-    public Task StopAsync() => Consumer.DisconnectAsync();
+    public async Task StopAsync()
+    {
+        var open = _connection;
+        _connection = new Option<ConsumerConnection>.None();
+        await open.Match(
+            some => some.Value.DisposeAsync().AsTask(),
+            none => Task.CompletedTask);
+    }
 
     public void Dispose()
     {
-        // Safe when not connected, or already disconnected.
-        Consumer.DisconnectAsync().GetAwaiter().GetResult();
+        StopAsync().GetAwaiter().GetResult();
         _host.Dispose();
     }
 }

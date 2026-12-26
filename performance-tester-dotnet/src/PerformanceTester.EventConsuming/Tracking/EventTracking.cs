@@ -6,7 +6,7 @@ using PerformanceTester.Infrastructure.ValueObjects;
 namespace PerformanceTester.EventConsuming.Tracking;
 
 /// <summary>
-/// One call to <see cref="EventConsumer.TrackEventsAsync"/>: how many events it waits for, how long it waits for the
+/// One call to <see cref="ConsumerConnection.TrackEventsAsync"/>: how many events it waits for, how long it waits for the
 /// next one, and the throughput samples taken so far. <see cref="Decide"/> moves it on at each tick.
 /// </summary>
 /// <remarks>
