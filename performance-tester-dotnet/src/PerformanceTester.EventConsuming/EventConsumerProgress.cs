@@ -4,7 +4,7 @@ using PerformanceTester.Infrastructure.ValueObjects;
 namespace PerformanceTester.EventConsuming;
 
 /// <summary>
-/// What happens while <see cref="EventConsumer.TrackEventsAsync"/> waits for events, reported to its progress
+/// What happens while <see cref="ConsumerConnection.TrackEventsAsync"/> waits for events, reported to its progress
 /// callback.
 /// </summary>
 [Union]

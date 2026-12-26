@@ -304,11 +304,6 @@ public sealed partial class ProcessMonitor
     private static IReadOnlyList<string> ReadCommandLine(ProcessId processId)
     {
         var path = $"/proc/{processId.Value}/cmdline";
-        if (!File.Exists(path))
-        {
-            return [];
-        }
-
         try
         {
             return File.ReadAllText(path).Split('\0', StringSplitOptions.RemoveEmptyEntries);

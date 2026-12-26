@@ -55,57 +55,65 @@ public sealed partial class DatabaseCleaner
         CancellationToken cancellationToken = default)
     {
         LogClearing(databaseName);
-        var exists = await CheckDatabaseExistsAsync(databaseName, cancellationToken);
-        return await exists.Match(
-            success => success.Value
-                ? TruncateWithRetryAsync(databaseName, cancellationToken)
-                : FailNotFound(databaseName),
-            failure => FailUnreachable(failure.Error));
+        var opened = await OpenAsync(databaseName, cancellationToken);
+        return await opened.Match(
+            success => TruncateWithRetryAsync(success.Value, databaseName, cancellationToken),
+            failure => Fail(failure.Error));
     }
 
-    private async Task<Result<bool, NpgsqlException>> CheckDatabaseExistsAsync(
+    /// <summary>
+    /// Connects to <paramref name="databaseName"/> itself: PostgreSQL answers 3D000 when it doesn't exist.
+    /// </summary>
+    private async Task<Result<NpgsqlConnection, ClearDatabaseError>> OpenAsync(
         DatabaseName databaseName,
         CancellationToken cancellationToken)
     {
+        var connectionString = _connectionString.SwitchDatabase(databaseName);
+        var connection = new NpgsqlConnection(connectionString);
         try
         {
-            await using var connection = new NpgsqlConnection(_connectionString.Value);
             await connection.OpenAsync(cancellationToken);
-            await using var command = new NpgsqlCommand("SELECT 1 FROM pg_database WHERE datname = @name", connection);
-            command.Parameters.AddWithValue("@name", databaseName.Value);
-            var found = await command.ExecuteScalarAsync(cancellationToken);
-            return new Result<bool, NpgsqlException>.Success(found is not null);
+            return new Result<NpgsqlConnection, ClearDatabaseError>.Success(connection);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.InvalidCatalogName)
+        {
+            await connection.DisposeAsync();
+            var notFound = new ClearDatabaseError.DatabaseNotFound(databaseName);
+            return new Result<NpgsqlConnection, ClearDatabaseError>.Failure(notFound);
         }
         catch (NpgsqlException ex)
         {
-            return new Result<bool, NpgsqlException>.Failure(ex);
+            await connection.DisposeAsync();
+            var unreachable = new ClearDatabaseError.ServerUnreachable(ex);
+            return new Result<NpgsqlConnection, ClearDatabaseError>.Failure(unreachable);
         }
     }
 
     private async Task<Result<Unit, ClearDatabaseError>> TruncateWithRetryAsync(
+        NpgsqlConnection connection,
         DatabaseName databaseName,
         CancellationToken cancellationToken)
     {
-        var truncated = await Retry.RunUntilSuccessAsync(
-            (attempt, ct) => TruncateAllTablesAsync(databaseName, attempt, ct),
-            MaxAttempts,
-            RetryDelay,
-            cancellationToken);
-        return truncated.Match<Result<Unit, ClearDatabaseError>>(
-            success => Succeed(databaseName),
-            failure => FailAfterRetries(failure.Error));
+        await using (connection)
+        {
+            var truncated = await Retry.RunUntilSuccessAsync(
+                (attempt, ct) => TruncateAllTablesAsync(connection, attempt, ct),
+                MaxAttempts,
+                RetryDelay,
+                cancellationToken);
+            return truncated.Match<Result<Unit, ClearDatabaseError>>(
+                success => Succeed(databaseName),
+                failure => FailAfterRetries(failure.Error));
+        }
     }
 
     private async Task<Result<Unit, NpgsqlException>> TruncateAllTablesAsync(
-        DatabaseName databaseName,
+        NpgsqlConnection connection,
         int attempt,
         CancellationToken cancellationToken)
     {
         try
         {
-            var databaseConnectionString = _connectionString.SwitchDatabase(databaseName);
-            await using var connection = new NpgsqlConnection(databaseConnectionString);
-            await connection.OpenAsync(cancellationToken);
             var tables = await ListTablesAsync(connection, cancellationToken);
             var statement = TruncateStatement.Write(tables);
             await statement.Match(
@@ -156,18 +164,6 @@ public sealed partial class DatabaseCleaner
     {
         LogCleared(databaseName);
         return new Result<Unit, ClearDatabaseError>.Success(Unit.Value);
-    }
-
-    private Task<Result<Unit, ClearDatabaseError>> FailNotFound(DatabaseName databaseName)
-    {
-        var notFound = new ClearDatabaseError.DatabaseNotFound(databaseName);
-        return Fail(notFound);
-    }
-
-    private Task<Result<Unit, ClearDatabaseError>> FailUnreachable(NpgsqlException error)
-    {
-        var unreachable = new ClearDatabaseError.ServerUnreachable(error);
-        return Fail(unreachable);
     }
 
     private Result<Unit, ClearDatabaseError> FailAfterRetries(NpgsqlException last)
