@@ -44,6 +44,19 @@ public static class ResultAsyncExtensions
         return new Result<U, E>.Failure(((Result<T, E>.Failure)result).Error);
     }
 
+    /// <summary>Runs <paramref name="onFailure"/> for its side effect when the result is a failure; the result flows through unchanged.</summary>
+    public static async Task<Result<T, E>> TapFailureAsync<T, E>(
+        this Result<T, E> result,
+        Func<E, Task> onFailure)
+    {
+        if (result is Result<T, E>.Failure failure)
+        {
+            await onFailure(failure.Error);
+        }
+
+        return result;
+    }
+
     /// <summary>Runs <paramref name="onSuccess"/> for its side effect when the awaited result is a success; the value flows through unchanged.</summary>
     public static async Task<Result<T, E>> Tap<T, E>(
         this Task<Result<T, E>> resultTask,
