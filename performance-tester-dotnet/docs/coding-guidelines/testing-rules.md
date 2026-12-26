@@ -25,7 +25,7 @@ Tests are named by what they test, as [Chapter 4 of the Coding Playbook](https:/
   - A component test names what the caller of its API sees, in a class named after the component: `EventConsumerTests.TrackingWhenNoEventsArrive_FailsWithTheInactivityTimeout`.
   - A product test (an E2E scenario) turns around: what the user achieves, then the situation (`UserIsToldTheRunFailed_OnAPortNoServiceListensOn`). `ScenarioShapeTests` checks the two parts.
 - **A test class is named after the type it tests,** `EventConsumerTests` for `EventConsumer`, in the folder that mirrors the type's. (checked)
-- **In a component or product test, assertions are `JoanComasFdz.AssertingThat` extensions on the object under test** (`AssertingThat<EventConsumer>`, `AssertingThat<PostgreSQL>`), not on the values it returns; xUnit's `Assert` is used inside them. A function test uses xUnit's `Assert`. No FluentAssertions.
+- **In a component or product test, assertions are `JoanComasFdz.AssertingThat` extensions on the object under test** (`AssertingThat<EventConsumer>`, `AssertingThat<PostgreSQL>`), or on the value the call under test returned (`AssertingThat<TestReport>`, what `Succeeds()` hands back), never on a value the test gathered itself; xUnit's `Assert` is used inside them. A function test uses xUnit's `Assert`. No FluentAssertions.
 - **A slice's progress is observed through `ProgressRecorder<T>`** (`PerformanceTester.IntegrationTesting`): pass `recorder.Report` as the callback, then `await recorder.WaitUntilAsync(condition)`. No hand-written locks or `TaskCompletionSource` waiters.
 - **Wait conditions are pure queries over what was received,** in a static class in the test project (`ProcessMonitorProgressQueries.CountSamples(received) >= 5`). Assertions on progress use the same queries.
 - **Culture independence is checked with `Cultures.Under`** (`PerformanceTester.Testing`), never a hand-written `try`/`finally` around `CultureInfo.CurrentCulture`.
@@ -48,7 +48,7 @@ public static async Task DatabaseTableHasRows(
 await Asserting.That(System.PostgreSQL).DatabaseTableHasRows(dbName, "test_table");
 ```
 
-not `Asserting.That(rowCount).HasRows()`. The same goes for a slice (`Asserting.That(System.EventConsuming.Consumer).HasValidThroughputSamples()`), for the task of a call that returns a `Result` (`await Asserting.That(tracking).Succeeds()`) and for a `ProgressRecorder<T>`.
+not `Asserting.That(rowCount).HasRows()`: the row count is something the test gathered, not what the call under test returned. The same goes for a slice (`Asserting.That(System.EventConsuming.Consumer).HasValidThroughputSamples()`), for the task of a call that returns a `Result` (`await Asserting.That(tracking).Succeeds()`) and for a `ProgressRecorder<T>`.
 
 ## How the tests run
 
