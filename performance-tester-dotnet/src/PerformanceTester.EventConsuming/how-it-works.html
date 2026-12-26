@@ -377,6 +377,7 @@
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>EventConsumer.cs</code></td><td><span class="pill shell">shell</span></td><td><code>ConnectAsync</code> / <code>DisconnectAsync</code>, counts events on the callback (<code>Interlocked</code>, no lock), runs the tracking loop on a 500&nbsp;ms <code>PeriodicTimer</code>, keeps the samples. Its constants <code>DefaultQueueName</code> and <code>EventType</code> are what the test report records.</td></tr>
+  <tr><td><code>EventConsumerLogs.cs</code></td><td><span class="pill shell">shell</span></td><td>The log events of <code>EventConsumer</code>: one <code>[LoggerMessage]</code> extension method on <code>ILogger</code> per event.</td></tr>
   <tr><td><code>Tracking/EventTracking.cs</code></td><td><span class="pill pure">pure</span></td><td>The call (expected, timeout, start, samples so far) and what <code>Decide</code> says at a tick: Waiting (sampling the window when due), Reached (sampling the last window) or TimedOut.</td></tr>
   <tr><td><code>Tracking/Tick.cs</code>, <code>TrackingDecision.cs</code></td><td><span class="pill data">data</span></td><td>What the loop read at a tick (now, events received, last event time); the union Waiting, Reached, TimedOut.</td></tr>
   <tr><td><code>Tracking/TargetSignal.cs</code></td><td><span class="pill shell">shell</span></td><td>Completes when the callback's count reaches the call's target, to wake the loop before the next tick.</td></tr>

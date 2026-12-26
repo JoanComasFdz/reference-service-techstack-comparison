@@ -438,6 +438,7 @@ odd"name</textarea>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>ServiceDiscovery.cs</code></td><td><span class="pill shell">shell</span></td><td>Checks the port, runs the commands, retries every second.</td></tr>
   <tr><td><code>DatabaseCleaner.cs</code></td><td><span class="pill shell">shell</span></td><td>Checks the database exists, lists its tables, truncates them, retries once.</td></tr>
+  <tr><td><code>DatabaseCleanerLogs.cs</code></td><td><span class="pill shell">shell</span></td><td>The log events of <code>DatabaseCleaner</code>: one <code>[LoggerMessage]</code> extension method on <code>ILogger</code> per event.</td></tr>
   <tr><td><code>RowCounter.cs</code></td><td><span class="pill shell">shell</span></td><td>Counts the rows of every table in one query.</td></tr>
   <tr><td><code>QueueCleaner.cs</code></td><td><span class="pill shell">shell</span></td><td>Lists the queues and purges them in parallel, over HTTP.</td></tr>
   <tr><td><code>ClearDatabaseError.cs</code></td><td><span class="pill data">data</span></td><td>Union: why clearing failed, with <code>Describe()</code>.</td></tr>

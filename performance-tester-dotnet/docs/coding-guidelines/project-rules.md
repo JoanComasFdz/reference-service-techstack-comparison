@@ -50,6 +50,15 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 - **The run's cancellation throws** `OperationCanceledException`, documented with `<exception>`; only the CLI catches it, to report the command as cancelled.
 - **The one catch-all** fails whoever waits on the work (a `TaskCompletionSource`) and rethrows.
 
+## Logging
+
+- **A log event is a `[LoggerMessage]` method.** A class with up to 5 keeps them as `private partial void Log…`, in one block at the top of the class, before its fields, never interleaved with the code that calls them. A class with 6 or more moves them to a sibling file, `<Class>Logs.cs`: an `internal static partial class <Class>Logs` of `ILogger` extension methods, called as `_logger.LogRunStarting(…)` (`OrchestratorLogs`, `ApiLoadTesterLogs`).
+- **No Log method is shared:** two places that log, even with the same words, have two methods (`LogEventTestCpuCoarse`, `LogApiTestCpuCoarse`).
+- **A field's name says its unit** when it has one (`{DurationSeconds}`, `{TimeoutSeconds}`); a value object field logs its `ToString()`, which never shows a password.
+- **A failure a slice returns is logged once,** by the Orchestrator's `LogRunFailed` where the run ends; the slice doesn't log it too. A failure the slice handles itself (a retry, a skipped read) is logged by the slice.
+- **The log file adds the run and the phase** to every line of a test run (`[run <id>] [<Phase>]`, from the `TestRunId` and `Phase` the Orchestrator pushes into the log context); the terminal shows the line without them.
+- **`Program`'s one bootstrap line uses Serilog's static `Log`:** it is written before a host, and so an `ILogger`, exists.
+
 ## Arguments
 
 Code reads top to bottom, so an argument that computes something gets its own line first, in tests too. This widens the baseline's "gather, decide and act never share a line".

@@ -466,6 +466,7 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>DockerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The public slice class: <code>StartAsync</code> starts a recording that runs every container's monitor, and returns their samples when stopped.</td></tr>
   <tr><td><code>Monitoring/ContainerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>One container: the loop (gather, call <code>ConnectionDecider.Decide</code>, carry out the actions), the first-sample signal, the samples.</td></tr>
+  <tr><td><code>Monitoring/ContainerMonitorLogs.cs</code></td><td><span class="pill shell">shell</span></td><td>The log events of <code>ContainerMonitor</code>: one <code>[LoggerMessage]</code> extension method on <code>ILogger</code> per event.</td></tr>
   <tr><td><code>Monitoring/ConnectionDecider.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>, one overload per state: the whole decision table of section 3.</td></tr>
   <tr><td><code>Monitoring/ReconnectPolicy.cs</code></td><td><span class="pill pure">pure</span></td><td>Initial and maximum backoff, maximum attempts, <code>CanRetry</code>, <code>CalculateNextBackoff</code>.</td></tr>
   <tr><td><code>Monitoring/ConnectionState.cs</code></td><td><span class="pill data">data</span></td><td>Union of the states the loop acts on: Starting, Connecting, Streaming, Reconnecting.</td></tr>

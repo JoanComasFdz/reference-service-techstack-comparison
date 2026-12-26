@@ -36,7 +36,7 @@ public sealed class DatabaseCleaner
         DatabaseName databaseName,
         CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation("=== Clearing database: {DatabaseName} ===", databaseName);
+        _logger.LogClearing(databaseName);
         var exists = await CheckDatabaseExistsAsync(databaseName, cancellationToken);
         return await exists.Match(
             success => success.Value
@@ -94,14 +94,14 @@ public sealed class DatabaseCleaner
                 some => ExecuteAsync(connection, some.Value, tables.Count, cancellationToken),
                 none =>
                 {
-                    _logger.LogDebug("No tables found (normal for an empty database)");
+                    _logger.LogNoTables();
                     return Task.CompletedTask;
                 });
             return new Result<Unit, NpgsqlException>.Success(Unit.Value);
         }
         catch (NpgsqlException ex)
         {
-            _logger.LogWarning(ex, "Attempt {Attempt}/{MaxAttempts} to clear the database failed", attempt, MaxAttempts);
+            _logger.LogAttemptFailed(ex, attempt, MaxAttempts);
             return new Result<Unit, NpgsqlException>.Failure(ex);
         }
     }
@@ -128,15 +128,15 @@ public sealed class DatabaseCleaner
         int tableCount,
         CancellationToken cancellationToken)
     {
-        _logger.LogDebug("Executing: {Statement}", statement);
+        _logger.LogExecuting(statement);
         await using var command = new NpgsqlCommand(statement, connection);
         await command.ExecuteNonQueryAsync(cancellationToken);
-        _logger.LogDebug("Truncated {TableCount} tables", tableCount);
+        _logger.LogTruncated(tableCount);
     }
 
     private Result<Unit, ClearDatabaseError> Succeed(DatabaseName databaseName)
     {
-        _logger.LogInformation("✓ Database {DatabaseName} cleared successfully", databaseName);
+        _logger.LogCleared(databaseName);
         return new Result<Unit, ClearDatabaseError>.Success(Unit.Value);
     }
 
@@ -155,15 +155,11 @@ public sealed class DatabaseCleaner
     private Result<Unit, ClearDatabaseError> FailAfterRetries(NpgsqlException last)
     {
         var exhausted = new ClearDatabaseError.RetriesExhausted(MaxAttempts, last);
-        var reason = exhausted.Describe();
-        _logger.LogError(last, "Failed to clear the database: {Reason}", reason);
         return new Result<Unit, ClearDatabaseError>.Failure(exhausted);
     }
 
     private Task<Result<Unit, ClearDatabaseError>> Fail(ClearDatabaseError error)
     {
-        var reason = error.Describe();
-        _logger.LogError("Failed to clear the database: {Reason}", reason);
         var failure = new Result<Unit, ClearDatabaseError>.Failure(error);
         return Task.FromResult<Result<Unit, ClearDatabaseError>>(failure);
     }

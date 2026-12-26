@@ -51,6 +51,7 @@ k6's usage report to Grafana is turned off (`K6_NO_USAGE_REPORT`). Its error out
 | Path | Role |
 |---|---|
 | `ApiLoadTester.cs` | Shell: finds k6, writes the script, runs k6 and reads its output line by line through `OutputReader.Decide`, carries out the actions, kills k6 when the run ends early. |
+| `ApiLoadTesterLogs.cs` | The log events of `ApiLoadTester`: one `[LoggerMessage]` extension method on `ILogger` per event. |
 | `LoadRequest.cs` | Public data: what to send (union: `Read` or `Write`, each with its URL). |
 | `ApiLoadTestResult.cs`, `ApiThroughputSample.cs`, `ApiLoadTestOutcome.cs`, `ApiLoadTesterProgress.cs` | Public data: the result, its samples, how the run ended (union), and the progress events (union). |
 | `ApiWarmup.cs` | Shell: the unmeasured warmup before the tests. `CallAsync(request, count, ct)` sends a `LoadRequest` `count` times, one call at a time, with one `HttpClient` (no k6): `GET` for a read, `POST` of one fixed `instrument.status.changed` event for a write. Each call waits up to 2 s (`CallTimeout`). A failed or timed-out call is logged and counted (it returns how many failed), never thrown; but after 10 calls in a row got no answer (`MaxUnansweredInARow`: a connection error or a timeout, not an error status), the batch stops and returns a failure, so a hung service fails the warmup in about 20 s. Cancelling `ct` throws. |

@@ -489,6 +489,7 @@
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>ProcessMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The public slice class: <code>StartAsync</code> starts a recording whose loop opens the process, runs (observe, call <code>Sampler.Decide</code>, carry out the actions) and returns its samples when stopped.</td></tr>
+  <tr><td><code>ProcessMonitorLogs.cs</code></td><td><span class="pill shell">shell</span></td><td>The log events of <code>ProcessMonitor</code>: one <code>[LoggerMessage]</code> extension method on <code>ILogger</code> per event.</td></tr>
   <tr><td><code>Sampling/Sampler.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>: the whole decision table of the loop. <code>ToProcessMetrics</code>: builds a rounded sample.</td></tr>
   <tr><td><code>Sampling/CpuUsage.cs</code></td><td><span class="pill pure">pure</span></td><td>The CPU percentage between two readings.</td></tr>
   <tr><td><code>ValueObjects/ServiceName.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>A non-empty service name on one line (control characters become spaces), and the pure <code>FromCommandLine</code> that picks it from the command line.</td></tr>

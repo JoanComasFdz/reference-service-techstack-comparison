@@ -20,26 +20,8 @@ namespace PerformanceTester.SystemMonitoring;
 /// containers, and queries the Windows host on Windows and from WSL2, through one PowerShell process that lives as
 /// long as the recording.
 /// </remarks>
-public sealed partial class SystemMonitor
+public sealed class SystemMonitor
 {
-    [LoggerMessage(Level = LogLevel.Information, Message = "System monitoring requested, waiting for the first sample... Source: {Source}")]
-    private partial void LogMonitoringRequested(string source);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "First system sample collected")]
-    private partial void LogFirstSampleCollected();
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "SystemMonitor sampling every {IntervalMilliseconds} ms, CPU cores: {CpuCount}")]
-    private partial void LogSamplingStarted(double intervalMilliseconds, CpuCount cpuCount);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "SystemMonitor completed: {SampleCount} samples collected")]
-    private partial void LogMonitoringCompleted(SampleCount sampleCount);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "SYSTEM MONITORING FAILED, stopping the system monitor: {Reason}")]
-    private partial void LogMonitoringFailed(string reason);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "System read failed ({FailedInARow} of {Limit} in a row), skipping it: {Reason}")]
-    private partial void LogReadSkipped(FailedReads failedInARow, FailedReads limit, string reason);
-
     private readonly SystemSource _source;
     private readonly SamplingInterval _samplingInterval;
     private readonly ILogger<SystemMonitor> _logger;
@@ -75,12 +57,12 @@ public sealed partial class SystemMonitor
         var requested = new SystemMonitorProgress.MonitoringRequested();
         reportProgress(requested);
         var source = _source.Describe();
-        LogMonitoringRequested(source);
+        _logger.LogMonitoringRequested(source);
         var started = await Recording<IReadOnlyList<SystemMetrics>>.StartAsync(
             "System monitoring",
             (signal, stopping) => MonitorAsync(reportProgress, signal, stopping),
             cancellationToken);
-        started.Tap(_ => LogFirstSampleCollected());
+        started.Tap(_ => _logger.LogFirstSampleCollected());
         return started;
     }
 
@@ -89,7 +71,7 @@ public sealed partial class SystemMonitor
         Action<Result<Unit, string>> signalFirstSample,
         CancellationToken stopping)
     {
-        LogSamplingStarted(_samplingInterval.Value.TotalMilliseconds, CpuCount);
+        _logger.LogSamplingStarted(_samplingInterval.Value.TotalMilliseconds, CpuCount);
         var samples = new List<SystemMetrics>();
         using (var timer = new PeriodicTimer(_samplingInterval.Value))
         {
@@ -107,7 +89,7 @@ public sealed partial class SystemMonitor
 
         // A count of stored samples is never negative.
         var count = SampleCount.Parse(samples.Count).OrThrow();
-        LogMonitoringCompleted(count);
+        _logger.LogMonitoringCompleted(count);
         var stopped = new SystemMonitorProgress.MonitoringStopped(count);
         reportProgress(stopped);
         return samples;
@@ -209,8 +191,8 @@ public sealed partial class SystemMonitor
                 report => reportProgress(report.Progress),
                 signal => Signal(signalFirstSample),
                 failFirstSample => Fail(signalFirstSample, failFirstSample.Reason),
-                logReadFailed => LogMonitoringFailed(logReadFailed.Reason),
-                logReadSkipped => LogReadSkipped(logReadSkipped.FailedInARow, FailedReads.Limit, logReadSkipped.Reason));
+                logReadFailed => _logger.LogMonitoringFailed(logReadFailed.Reason),
+                logReadSkipped => _logger.LogReadSkipped(logReadSkipped.FailedInARow, FailedReads.Limit, logReadSkipped.Reason));
         }
     }
 

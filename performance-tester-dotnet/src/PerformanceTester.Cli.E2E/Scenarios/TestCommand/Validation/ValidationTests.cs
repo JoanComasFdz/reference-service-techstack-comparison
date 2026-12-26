@@ -16,8 +16,7 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         var messages = Terminal.PerformanceTester.Messages.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
-            .ShowsTheError("--database is required: the PostgreSQL database of the service under test (for example go_db)")
-            .ShowsNoLoggedError();
+            .ShowsOnlyTheError("--database is required: the PostgreSQL database of the service under test (for example go_db)");
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }
@@ -28,15 +27,15 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         // When
         var test = new Command.Test();
         var events = new Option.Events(-5);
-        await Terminal.PerformanceTester.RunAsync(test, events);
+        var database = new Option.Database(ReferenceService.Database);
+        await Terminal.PerformanceTester.RunAsync(test, events, database);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var messages = Terminal.PerformanceTester.Messages.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
-            .ShowsTheError("Event count cannot be negative (got: -5)")
-            .ShowsNoLoggedError();
+            .ShowsOnlyTheError("Event count cannot be negative (got: -5)");
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }
@@ -47,15 +46,15 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         // When
         var test = new Command.Test();
         var apiDuration = new Option.Unlisted("--api-duration", "banana");
-        await Terminal.PerformanceTester.RunAsync(test, apiDuration);
+        var database = new Option.Database(ReferenceService.Database);
+        await Terminal.PerformanceTester.RunAsync(test, apiDuration, database);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var messages = Terminal.PerformanceTester.Messages.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
-            .ShowsTheError("Invalid API duration format: 'banana'. Expected format: <number><unit> (e.g., 30s, 5m, 2h)")
-            .ShowsNoLoggedError();
+            .ShowsOnlyTheError("Invalid API duration format: 'banana'. Expected format: <number><unit> (e.g., 30s, 5m, 2h)");
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }
@@ -66,15 +65,15 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         // When
         var test = new Command.Test();
         var apiDuration = new Option.Unlisted("--api-duration", "999999999h");
-        await Terminal.PerformanceTester.RunAsync(test, apiDuration);
+        var database = new Option.Database(ReferenceService.Database);
+        await Terminal.PerformanceTester.RunAsync(test, apiDuration, database);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var messages = Terminal.PerformanceTester.Messages.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
-            .ShowsTheError("Invalid API duration: '999999999h' is too long")
-            .ShowsNoLoggedError();
+            .ShowsOnlyTheError("Invalid API duration: '999999999h' is too long");
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }
@@ -94,8 +93,7 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         var messages = Terminal.PerformanceTester.Messages.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
-            .ShowsTheError("Invalid API duration: '0s' is too short")
-            .ShowsNoLoggedError();
+            .ShowsOnlyTheError("Invalid API duration: '0s' is too short");
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }
@@ -113,11 +111,10 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         // Then
         var messages = Terminal.PerformanceTester.Messages.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
-        Asserting.That(messages)
-            .ShowsTheError("Event count cannot be negative (got: -5)")
-            .ShowsTheError("Port must be between 1 and 65535 (got: 70000)")
-            .ShowsTheError("--database is required: the PostgreSQL database of the service under test (for example go_db)")
-            .ShowsNoLoggedError();
+        Asserting.That(messages).ShowsOnlyTheErrors(
+            "Event count cannot be negative (got: -5)",
+            "Port must be between 1 and 65535 (got: 70000)",
+            "--database is required: the PostgreSQL database of the service under test (for example go_db)");
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }
@@ -128,15 +125,15 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         // When
         var test = new Command.Test();
         var warmupEvents = new Option.WarmupEvents(200_000);
-        await Terminal.PerformanceTester.RunAsync(test, warmupEvents);
+        var database = new Option.Database(ReferenceService.Database);
+        await Terminal.PerformanceTester.RunAsync(test, warmupEvents, database);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var messages = Terminal.PerformanceTester.Messages.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
-            .ShowsTheError("Warmup event count must be between 0 and 100000 (got: 200000)")
-            .ShowsNoLoggedError();
+            .ShowsOnlyTheError("Warmup event count must be between 0 and 100000 (got: 200000)");
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }
@@ -147,15 +144,15 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         // When
         var test = new Command.Test();
         var port = new Option.Port(70_000);
-        await Terminal.PerformanceTester.RunAsync(test, port);
+        var database = new Option.Database(ReferenceService.Database);
+        await Terminal.PerformanceTester.RunAsync(test, port, database);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
         var messages = Terminal.PerformanceTester.Messages.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
-            .ShowsTheError("Port must be between 1 and 65535 (got: 70000)")
-            .ShowsNoLoggedError();
+            .ShowsOnlyTheError("Port must be between 1 and 65535 (got: 70000)");
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }

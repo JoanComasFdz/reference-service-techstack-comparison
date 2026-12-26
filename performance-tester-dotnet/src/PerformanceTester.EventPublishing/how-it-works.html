@@ -441,6 +441,7 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>EventPublisher.cs</code></td><td><span class="pill shell">shell</span></td><td>The connection (a private field), connect, publish with pipelined batches, disconnect. Reads the seeded picks (same sequence every call), the GUID and the clock. Its constant <code>EventType</code> is what the test report records.</td></tr>
+  <tr><td><code>EventPublisherLogs.cs</code></td><td><span class="pill shell">shell</span></td><td>The log events of <code>EventPublisher</code>: one <code>[LoggerMessage]</code> extension method on <code>ILogger</code> per event.</td></tr>
   <tr><td><code>CloudEvents/InstrumentStatusChangedEvent.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Create</code>: the CloudEvent from a device, a status change, an ID and a time. <code>Serialize</code>: its JSON body.</td></tr>
   <tr><td><code>CloudEvents/StatusChanges.cs</code></td><td><span class="pill data">data</span></td><td>The 999 devices (<code>FormatDeviceId(index)</code> gives <code>DEVICE-NNN</code>) and the six status changes the publisher picks from, as pairs of <code>IDLE</code>, <code>RUNNING</code> and <code>ERROR</code>.</td></tr>
   <tr><td><code>Metrics/Throughput.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Measure</code>: the metrics for a count and an elapsed time.</td></tr>

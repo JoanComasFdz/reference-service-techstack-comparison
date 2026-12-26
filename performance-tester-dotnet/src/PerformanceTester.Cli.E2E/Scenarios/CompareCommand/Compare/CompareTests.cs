@@ -21,7 +21,7 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsASuccessStartingWith($"Comparison report saved to: {ResultsFolder.Path}")
-            .ShowsNoLoggedError();
+            .ShowsNoError();
         Asserting.That(folder).HasAComparisonSummary();
         var success = new ExitStatus.Success();
         Asserting.That(exit).ExitedWith(success);
@@ -47,7 +47,7 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         var messages = Terminal.PerformanceTester.Messages.Read();
         var folder = ResultsFolder.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
-        Asserting.That(messages).ShowsNoLoggedError();
+        Asserting.That(messages).ShowsNoError();
         Asserting.That(folder).HasAComparisonSummary();
         var success = new ExitStatus.Success();
         Asserting.That(exit).ExitedWith(success);
@@ -70,7 +70,7 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheWarning($"No test report files found in: {ResultsFolder.Path}")
-            .ShowsNoLoggedError();
+            .ShowsNoError();
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }
@@ -91,8 +91,7 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
         var messages = Terminal.PerformanceTester.Messages.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
-            .ShowsTheError($"Results folder not found: {ResultsFolder.Path}")
-            .ShowsNoLoggedError();
+            .ShowsOnlyTheError($"Results folder not found: {ResultsFolder.Path}");
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }
