@@ -1,5 +1,6 @@
 using System.Globalization;
 using PerformanceTester.Cli.Screen;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.Orchestration;
 using PerformanceTester.Orchestration.ValueObjects;
 

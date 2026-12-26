@@ -365,9 +365,9 @@
 </div>
 <div class="note">
   <strong>A timeout is a value, not an exception.</strong> A service that stops processing is an outcome the run
-  expects, so <code>TrackEventsAsync</code> returns <code>Result&lt;Unit, string&gt;</code>. A negative timeout is a
-  bug in the caller and throws <code>ArgumentOutOfRangeException</code>; cancelling the token throws
-  <code>OperationCanceledException</code>.
+  expects, so <code>TrackEventsAsync</code> returns <code>Result&lt;Unit, string&gt;</code>. The timeout is an
+  <code>InactivityTimeout</code>, parsed from what the user typed, so it can't be negative; cancelling the token
+  throws <code>OperationCanceledException</code>.
 </div>
 
 <!-- ============================================================ -->

@@ -11,7 +11,7 @@ namespace PerformanceTester.EventConsuming;
 public partial record EventConsumerProgress
 {
     /// <summary>Tracking started: it waits for <paramref name="Expected"/> events.</summary>
-    partial record TrackingStarted(EventCount Expected, TimeSpan InactivityTimeout);
+    partial record TrackingStarted(EventCount Expected, InactivityTimeout InactivityTimeout);
 
     /// <summary>An event arrived: <paramref name="Received"/> of <paramref name="Expected"/> so far.</summary>
     partial record EventReceived(EventCount Received, EventCount Expected);
