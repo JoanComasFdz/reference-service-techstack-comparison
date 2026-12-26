@@ -15,7 +15,7 @@ public static class EventPublishingAssertions
     /// <summary>
     /// Asserts that publishing <paramref name="count"/> events succeeds, reports that count, and took some time.
     /// </summary>
-    public static async Task PublishesEvents(this AssertingThat<EventPublisher> assertingThat, EventCount count)
+    public static async Task PublishesEvents(this AssertingThat<PublisherConnection> assertingThat, EventCount count)
     {
         var metrics = await PublishSuccessfullyAsync(assertingThat.InstanceToAssert, count);
         Assert.True(metrics.Duration > TimeSpan.Zero, $"Expected a positive duration, but was {metrics.Duration}");
@@ -26,7 +26,7 @@ public static class EventPublishingAssertions
     /// <paramref name="minimumEventsPerSecond"/> or more.
     /// </summary>
     public static async Task PublishesEventsAtLeastAt(
-        this AssertingThat<EventPublisher> assertingThat,
+        this AssertingThat<PublisherConnection> assertingThat,
         EventCount count,
         double minimumEventsPerSecond)
     {
@@ -39,7 +39,7 @@ public static class EventPublishingAssertions
     /// <summary>
     /// Asserts that publishing no events succeeds, with a count and a throughput of 0.
     /// </summary>
-    public static async Task PublishesNothing(this AssertingThat<EventPublisher> assertingThat)
+    public static async Task PublishesNothing(this AssertingThat<PublisherConnection> assertingThat)
     {
         var none = EventCount.Parse(0).OrThrow();
         var metrics = await PublishSuccessfullyAsync(assertingThat.InstanceToAssert, none);
@@ -51,34 +51,12 @@ public static class EventPublishingAssertions
     /// exception) when <paramref name="cancellationToken"/> is cancelled while publishing.
     /// </summary>
     public static async Task ThrowsOperationCanceledWhilePublishing(
-        this AssertingThat<EventPublisher> assertingThat,
+        this AssertingThat<PublisherConnection> assertingThat,
         EventCount count,
         CancellationToken cancellationToken)
     {
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => assertingThat.InstanceToAssert.PublishEventsAsync(count, cancellationToken));
-    }
-
-    /// <summary>
-    /// Asserts that publishing throws <see cref="InvalidOperationException"/> because the publisher isn't connected.
-    /// </summary>
-    public static async Task ThrowsNotConnectedWhenPublishing(this AssertingThat<EventPublisher> assertingThat)
-    {
-        var one = EventCount.Parse(1).OrThrow();
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => assertingThat.InstanceToAssert.PublishEventsAsync(one));
-        Assert.Contains("Not connected", exception.Message);
-    }
-
-    /// <summary>
-    /// Asserts that connecting succeeds.
-    /// </summary>
-    public static async Task Connects(this AssertingThat<EventPublisher> assertingThat)
-    {
-        var connected = await assertingThat.InstanceToAssert.ConnectAsync();
-        connected.Match(
-            success => Unit.Value,
-            failure => throw new Xunit.Sdk.XunitException($"Expected to connect, but failed: {failure.Error}"));
     }
 
     /// <summary>
@@ -120,7 +98,7 @@ public static class EventPublishingAssertions
     /// <paramref name="queueName"/>, which must be bound to the exchange and empty.
     /// </summary>
     public static async Task PublishesTheSameContentEveryCall(
-        this AssertingThat<EventPublisher> assertingThat,
+        this AssertingThat<PublisherConnection> assertingThat,
         IChannel channel,
         string queueName,
         EventCount count)
@@ -177,7 +155,7 @@ public static class EventPublishingAssertions
 
     private sealed record PublishedEvent(string Id, EventContent Content);
 
-    private static async Task<PublishMetrics> PublishSuccessfullyAsync(EventPublisher publisher, EventCount count)
+    private static async Task<PublishMetrics> PublishSuccessfullyAsync(PublisherConnection publisher, EventCount count)
     {
         var published = await publisher.PublishEventsAsync(count);
         var metrics = published.Match(

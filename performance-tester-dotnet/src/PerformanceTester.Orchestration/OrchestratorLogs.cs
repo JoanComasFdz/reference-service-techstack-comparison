@@ -114,11 +114,11 @@ internal static partial class OrchestratorLogs
     [LoggerMessage(Level = LogLevel.Information, Message = "Starting {Part} for {DurationSeconds}s with {Workers} worker(s)")]
     public static partial void LogApiLoadStarting(this ILogger logger, string part, double durationSeconds, int workers);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Disconnecting from RabbitMQ event publisher...")]
-    public static partial void LogDisconnectingPublisher(this ILogger logger);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Disconnecting the publisher, then the event consumer...")]
+    public static partial void LogDisconnecting(this ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Disconnecting the event consumer...")]
-    public static partial void LogDisconnectingConsumer(this ILogger logger);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Setup stopped: disconnecting the event consumer...")]
+    public static partial void LogSetupDisconnectingConsumer(this ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Teardown complete")]
     public static partial void LogTeardownCompleted(this ILogger logger);
