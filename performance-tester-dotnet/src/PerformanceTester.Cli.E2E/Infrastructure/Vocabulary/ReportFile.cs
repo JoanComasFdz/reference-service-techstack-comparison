@@ -33,9 +33,11 @@ public partial record ReportFile
     public static ReportFile Read(string fileName)
     {
         var comparisonSummary = new ComparisonSummary();
+        var unlisted = new Unlisted(fileName);
         return OfATestRun.Append(comparisonSummary)
-                   .OrderByDescending(file => file.ToShownText().Length)
-                   .FirstOrDefault(file => fileName.EndsWith(file.ToShownText(), StringComparison.Ordinal))
-               ?? new Unlisted(fileName);
+            .OrderByDescending(file => file.ToShownText().Length)
+            .Where(file => fileName.EndsWith(file.ToShownText(), StringComparison.Ordinal))
+            .DefaultIfEmpty(unlisted)
+            .First();
     }
 }

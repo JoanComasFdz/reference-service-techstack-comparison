@@ -1,5 +1,6 @@
 using System.Globalization;
 using Dunet;
+using PerformanceTester.Functional;
 
 namespace PerformanceTester.Cli.E2E.Infrastructure.Vocabulary;
 
@@ -41,10 +42,13 @@ public partial record Option
     public partial record Folder(string Path);
 
     /// <summary>
-    /// An option exactly as typed or shown, value included (<c>--events</c> / <c>-5</c>, or a configuration row the
+    /// An option exactly as typed or shown, with its value (<c>--events</c> / <c>-5</c>, or a configuration row the
     /// CLI shows in a form no case reads).
     /// </summary>
-    public partial record Unlisted(string Name, string? Value);
+    public partial record Unlisted(string Name, string Value);
+
+    /// <summary>An option without a value that no case names (<c>--bogus</c>).</summary>
+    public partial record UnlistedFlag(string Name);
 
     /// <summary>The option's name, the only place the names live.</summary>
     public string ToName() => Match(
@@ -63,31 +67,131 @@ public partial record Option
         postgresContainer => "--postgres-container",
         maxApiFailures => "--max-api-failures",
         folder => "--folder",
-        unlisted => unlisted.Name);
+        unlisted => unlisted.Name,
+        unlistedFlag => unlistedFlag.Name);
 
-    /// <summary>The option's value as the user types it and the CLI shows it; null for a flag.</summary>
-    public string? ToShownValue() => Match<string?>(
-        help => null,
-        events => Grouped(events.Count),
-        apiDuration => Duration.ToShownText(apiDuration.Duration),
-        apiWorkers => Grouped(apiWorkers.Count),
-        port => port.Number.ToString(CultureInfo.InvariantCulture),
-        database => database.Name,
-        resultsFolder => resultsFolder.Path,
-        warmupEvents => Grouped(warmupEvents.Count),
-        warmupApiCalls => Grouped(warmupApiCalls.Count),
-        inactivityTimeout => Duration.ToShownText(inactivityTimeout.Duration),
-        warmupInactivityTimeout => Duration.ToShownText(warmupInactivityTimeout.Duration),
-        rabbitMqContainer => rabbitMqContainer.Container.ToShownText(),
-        postgresContainer => postgresContainer.Container.ToShownText(),
-        maxApiFailures => Grouped(maxApiFailures.Count),
-        folder => folder.Path,
-        unlisted => unlisted.Value);
+    /// <summary>The option's value as the user types it and the CLI shows it; none for a flag.</summary>
+    public PerformanceTester.Functional.Option<string> ToShownValue() => Match(
+        help => ShowNothing(),
+        events => ShowCount(events.Count),
+        apiDuration => ShowDuration(apiDuration.Duration),
+        apiWorkers => ShowCount(apiWorkers.Count),
+        port => ShowNumber(port.Number),
+        database => Show(database.Name),
+        resultsFolder => Show(resultsFolder.Path),
+        warmupEvents => ShowCount(warmupEvents.Count),
+        warmupApiCalls => ShowCount(warmupApiCalls.Count),
+        inactivityTimeout => ShowDuration(inactivityTimeout.Duration),
+        warmupInactivityTimeout => ShowDuration(warmupInactivityTimeout.Duration),
+        rabbitMqContainer => ShowContainer(rabbitMqContainer.Container),
+        postgresContainer => ShowContainer(postgresContainer.Container),
+        maxApiFailures => ShowCount(maxApiFailures.Count),
+        folder => Show(folder.Path),
+        unlisted => Show(unlisted.Value),
+        unlistedFlag => ShowNothing());
 
     /// <summary>What the user types for this option.</summary>
     public IEnumerable<string> ToArguments()
     {
-        return ToShownValue() is { } value ? [ToName(), RemoveThousandsSeparators(value)] : [ToName()];
+        var name = ToName();
+        var value = ToShownValue();
+        return value.Match<IEnumerable<string>>(
+            some => [name, RemoveThousandsSeparators(some.Value)],
+            none => [name]);
+    }
+
+    /// <summary>
+    /// The option named <paramref name="name"/> with the value shown as <paramref name="shown"/> (none for a flag), the
+    /// reverse of <see cref="ToName"/> and <see cref="ToShownValue"/>: a value the option's case can't hold stays
+    /// Unlisted, as the CLI showed it, so a failing assertion names it.
+    /// </summary>
+    public static Option Read(string name, PerformanceTester.Functional.Option<string> shown) =>
+        shown.Match(
+            some => ReadValued(name, some.Value),
+            none => ReadFlag(name));
+
+    /// <summary>The option a configuration table row shows; the reverse of <see cref="ToConfigurationLabel"/>.</summary>
+    public static Option ReadConfigurationRow(string label, string shown)
+    {
+        var unlisted = new Unlisted(label, shown);
+        return s_configurationRows
+            .Where(candidate => IsShownIn(candidate, label))
+            .Select(row => ReadValued(row.ToName(), shown))
+            .DefaultIfEmpty(unlisted)
+            .First();
+    }
+
+    /// <summary>The row the configuration table shows this option's value in; none when it shows none.</summary>
+    public PerformanceTester.Functional.Option<string> ToConfigurationLabel() => Match(
+        help => ShowNothing(),
+        events => Show("Events"),
+        apiDuration => Show("API Duration"),
+        apiWorkers => Show("API Workers"),
+        port => Show("Port"),
+        database => Show("Database"),
+        resultsFolder => Show("Results Folder"),
+        warmupEvents => Show("Warmup Events"),
+        warmupApiCalls => Show("Warmup API Calls"),
+        inactivityTimeout => Show("Inactivity Timeout"),
+        warmupInactivityTimeout => ShowNothing(),
+        rabbitMqContainer => ShowNothing(),
+        postgresContainer => ShowNothing(),
+        maxApiFailures => ShowNothing(),
+        folder => ShowNothing(),
+        unlisted => ShowNothing(),
+        unlistedFlag => ShowNothing());
+
+    private static readonly Option[] s_configurationRows =
+    [
+        new Events(0), new ApiDuration(TimeSpan.Zero), new ApiWorkers(0), new Port(0), new Database(""),
+        new ResultsFolder(""), new WarmupEvents(0), new WarmupApiCalls(0), new InactivityTimeout(TimeSpan.Zero)
+    ];
+
+    private static bool IsShownIn(Option option, string label)
+    {
+        var row = option.ToConfigurationLabel();
+        return row.Match(some => some.Value == label, none => false);
+    }
+
+    private static Option ReadFlag(string name) => name switch
+    {
+        "--help" => new Help(),
+        _ => new UnlistedFlag(name)
+    };
+
+    private static Option ReadValued(string name, string shown)
+    {
+        var value = RemoveThousandsSeparators(shown);
+        var unlisted = new Unlisted(name, shown);
+        return name switch
+        {
+            "--events" => ReadCount(value, unlisted, n => new Events(n)),
+            "--api-duration" => ReadDuration(value, unlisted, d => new ApiDuration(d)),
+            "--api-workers" => ReadCount(value, unlisted, n => new ApiWorkers(n)),
+            "--port" => ReadCount(value, unlisted, n => new Port(n)),
+            "--database" => new Database(value),
+            "--results-folder" => new ResultsFolder(value),
+            "--warmup-events" => ReadCount(value, unlisted, n => new WarmupEvents(n)),
+            "--warmup-api-calls" => ReadCount(value, unlisted, n => new WarmupApiCalls(n)),
+            "--inactivity-timeout" => ReadDuration(value, unlisted, d => new InactivityTimeout(d)),
+            "--warmup-inactivity-timeout" => ReadDuration(value, unlisted, d => new WarmupInactivityTimeout(d)),
+            "--rabbitmq-container" => ReadRabbitMqContainer(value),
+            "--postgres-container" => ReadPostgresContainer(value),
+            "--max-api-failures" => ReadCount(value, unlisted, n => new MaxApiFailures(n)),
+            "--folder" => new Folder(value),
+            _ => unlisted
+        };
+    }
+
+    private static Option ReadCount(string value, Unlisted unlisted, Func<int, Option> toOption)
+    {
+        return int.TryParse(value, out var count) ? toOption(count) : unlisted;
+    }
+
+    private static Option ReadDuration(string value, Unlisted unlisted, Func<TimeSpan, Option> toOption)
+    {
+        var duration = Duration.Read(value);
+        return duration.Match(some => toOption(some.Value), none => unlisted);
     }
 
     private static RabbitMqContainer ReadRabbitMqContainer(string shown)
@@ -102,78 +206,33 @@ public partial record Option
         return new PostgresContainer(container);
     }
 
-    /// <summary>
-    /// The option named <paramref name="name"/> with the value shown as <paramref name="shown"/>, the reverse of
-    /// <see cref="ToName"/> and <see cref="ToShownValue"/>: a value the option's case can't hold stays Unlisted.
-    /// </summary>
-    public static Option Read(string name, string? shown)
+    private static PerformanceTester.Functional.Option<string> ShowCount(int value)
     {
-        var value = shown is null ? null : RemoveThousandsSeparators(shown);
-        Option? read = (name, value) switch
-        {
-            ("--help", null) => new Help(),
-            ("--events", { } v) when int.TryParse(v, out var n) => new Events(n),
-            ("--api-duration", { } v) when Duration.Read(v) is { } d => new ApiDuration(d),
-            ("--api-workers", { } v) when int.TryParse(v, out var n) => new ApiWorkers(n),
-            ("--port", { } v) when int.TryParse(v, out var n) => new Port(n),
-            ("--database", { } v) => new Database(v),
-            ("--results-folder", { } v) => new ResultsFolder(v),
-            ("--warmup-events", { } v) when int.TryParse(v, out var n) => new WarmupEvents(n),
-            ("--warmup-api-calls", { } v) when int.TryParse(v, out var n) => new WarmupApiCalls(n),
-            ("--inactivity-timeout", { } v) when Duration.Read(v) is { } d => new InactivityTimeout(d),
-            ("--warmup-inactivity-timeout", { } v) when Duration.Read(v) is { } d => new WarmupInactivityTimeout(d),
-            ("--rabbitmq-container", { } v) => ReadRabbitMqContainer(v),
-            ("--postgres-container", { } v) => ReadPostgresContainer(v),
-            ("--max-api-failures", { } v) when int.TryParse(v, out var n) => new MaxApiFailures(n),
-            ("--folder", { } v) => new Folder(v),
-            _ => null
-        };
-
-        // A value the option's case can't hold stays as the CLI showed it, so a failing assertion names it.
-        return read ?? new Unlisted(name, shown);
+        var grouped = value.ToString("N0", CultureInfo.InvariantCulture);
+        return Show(grouped);
     }
 
-    /// <summary>The row the configuration table shows this option's value in; null when it shows none.</summary>
-    public string? ToConfigurationLabel() => Match<string?>(
-        help => null,
-        events => "Events",
-        apiDuration => "API Duration",
-        apiWorkers => "API Workers",
-        port => "Port",
-        database => "Database",
-        resultsFolder => "Results Folder",
-        warmupEvents => "Warmup Events",
-        warmupApiCalls => "Warmup API Calls",
-        inactivityTimeout => "Inactivity Timeout",
-        warmupInactivityTimeout => null,
-        rabbitMqContainer => null,
-        postgresContainer => null,
-        maxApiFailures => null,
-        folder => null,
-        unlisted => null);
-
-    private static readonly Option[] s_configurationRows =
-    [
-        new Events(0), new ApiDuration(TimeSpan.Zero), new ApiWorkers(0), new Port(0), new Database(""),
-        new ResultsFolder(""), new WarmupEvents(0), new WarmupApiCalls(0), new InactivityTimeout(TimeSpan.Zero)
-    ];
-
-    /// <summary>
-    /// The option a configuration table row shows; derived from <see cref="ToConfigurationLabel"/> and
-    /// <see cref="Read(string, string?)"/>.
-    /// </summary>
-    public static Option ReadConfigurationRow(string label, string shown)
+    private static PerformanceTester.Functional.Option<string> ShowNumber(int value)
     {
-        if (s_configurationRows.FirstOrDefault(candidate => candidate.ToConfigurationLabel() == label) is { } row)
-        {
-            var name = row.ToName();
-            return Read(name, shown);
-        }
-
-        return new Unlisted(label, shown);
+        var text = value.ToString(CultureInfo.InvariantCulture);
+        return Show(text);
     }
 
-    private static string Grouped(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+    private static PerformanceTester.Functional.Option<string> ShowDuration(TimeSpan duration)
+    {
+        var text = Duration.ToShownText(duration);
+        return Show(text);
+    }
+
+    private static PerformanceTester.Functional.Option<string> ShowContainer(Container container)
+    {
+        var text = container.ToShownText();
+        return Show(text);
+    }
+
+    private static PerformanceTester.Functional.Option<string> Show(string value) => new PerformanceTester.Functional.Option<string>.Some(value);
+
+    private static PerformanceTester.Functional.Option<string> ShowNothing() => new PerformanceTester.Functional.Option<string>.None();
 
     private static string RemoveThousandsSeparators(string shown) => shown.Replace(",", string.Empty, StringComparison.Ordinal);
 }

@@ -43,9 +43,9 @@ public static class HelpSnapshotAssertions
 
     private static string FormatShown(IEnumerable<Option> options)
     {
-        var shown = options.Select(option => option.ToShownValue() is { } value
-            ? $"\"{option.ToName()} [default: {value}]\""
-            : $"\"{option.ToName()}\"");
+        var shown = options.Select(option => option.ToShownValue().Match(
+            some => $"\"{option.ToName()} [default: {some.Value}]\"",
+            none => $"\"{option.ToName()}\""));
         return string.Join(", ", shown);
     }
 }

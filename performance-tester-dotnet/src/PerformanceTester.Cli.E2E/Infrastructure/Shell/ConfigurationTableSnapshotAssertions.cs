@@ -1,3 +1,5 @@
+using PerformanceTester.Functional;
+
 namespace PerformanceTester.Cli.E2E.Infrastructure.Shell;
 
 public static class ConfigurationTableSnapshotAssertions
@@ -9,12 +11,17 @@ public static class ConfigurationTableSnapshotAssertions
         var shown = assertingThat.InstanceToAssert.Settings;
         foreach (var setting in expected)
         {
-            var row = setting.ToConfigurationLabel();
-            var shownInRow = shown.FirstOrDefault(option => option.ToName() == setting.ToName());
+            var name = setting.ToName();
+            var row = setting.ToConfigurationLabel().ValueOr(name);
+            var inRow = shown.Where(option => option.ToName() == name).ToList();
+            var shownValue = inRow
+                .Select(option => option.ToShownValue().ValueOr(string.Empty))
+                .DefaultIfEmpty("(no row)")
+                .First();
+            var expectedValue = setting.ToShownValue().ValueOr(string.Empty);
             Assert.True(
-                shownInRow == setting,
-                $"The configuration table shows {row} \"{shownInRow?.ToShownValue() ?? "(no row)"}\", " +
-                $"but \"{setting.ToShownValue()}\" was expected.");
+                inRow.Contains(setting),
+                $"The configuration table shows {row} \"{shownValue}\", but \"{expectedValue}\" was expected.");
         }
 
         return assertingThat;

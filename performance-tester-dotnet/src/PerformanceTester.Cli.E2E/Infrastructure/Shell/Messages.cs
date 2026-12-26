@@ -8,13 +8,13 @@ namespace PerformanceTester.Cli.E2E.Infrastructure.Shell;
 /// </summary>
 public sealed partial class Messages
 {
-    private readonly Func<CliRun> _run;
+    private readonly PerformanceTesterCli _cli;
 
-    internal Messages(Func<CliRun> run) => _run = run;
+    internal Messages(PerformanceTesterCli cli) => _cli = cli;
 
-    public Task<MessagesSnapshot> ReadAsync()
+    public MessagesSnapshot Read()
     {
-        var lines = _run().Lines;
+        var lines = _cli.ReadFinishedRun().Lines;
         var successes = SelectTagged(lines, "[OK] ");
         var warnings = SelectTagged(lines, "[WARN] ");
         var errors = SelectTagged(lines, "[ERROR] ");
@@ -27,7 +27,7 @@ public sealed partial class Messages
             Warnings: warnings,
             Errors: errors,
             LoggedErrors: loggedErrors);
-        return Task.FromResult(snapshot);
+        return snapshot;
     }
 
     private static List<string> SelectTagged(IReadOnlyList<string> lines, string tag) =>
