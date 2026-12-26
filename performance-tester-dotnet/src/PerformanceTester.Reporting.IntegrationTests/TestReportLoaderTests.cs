@@ -187,6 +187,28 @@ public sealed class TestReportLoaderTests : IntegrationTest
     }
 
     [Fact]
+    public async Task LoadingAFolderThatIsNotThere_FailsWithFolderNotFound()
+    {
+        // Arrange - a path inside a fresh folder, so nothing is there
+        var parent = System.FileSystem.CreateTempDirectory("loader-missing");
+        var missing = Path.Combine(parent, "not-there");
+        var sourceFolder = System.FileSystem.ToSourceFolder(missing);
+
+        try
+        {
+            // Act
+            var loading = TestReportLoader.LoadFromFolderAsync(sourceFolder);
+
+            // Assert
+            await Asserting.That(loading).FailsBecauseTheFolderIsMissing(sourceFolder);
+        }
+        finally
+        {
+            System.FileSystem.DeleteTempDirectory(parent);
+        }
+    }
+
+    [Fact]
     public async Task LoadingALegacyReportThatMissesASupplementaryFile_SaysSo()
     {
         var directory = System.FileSystem.CreateLegacyReportDirectory("one-run");
