@@ -789,7 +789,7 @@
       L.row("Inactivity Timeout", formatDuration(p.inactivity)),
       L.blank(),
       ...L.heading("Running Performance Test"),
-      L.plain("[10:00:00 INF] Starting performance test run … for service on port " + p.port),
+      L.plain("[10:00:00 INF] Starting performance test run … with tester 1.0.0+…: port " + p.port + ", database " + p.database + ", …"),
       L.plain("… then the run, and how it ends (see below)"),
     ];
     clTerminal.innerHTML = "";

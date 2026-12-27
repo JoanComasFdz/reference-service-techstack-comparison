@@ -25,7 +25,7 @@ internal sealed partial class WindowsMachineDetector : IMachineDetector
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't list the disks with PowerShell, asking WMI instead: {Reason}")]
     private partial void LogPowerShellDisksUnread(string reason);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't detect the machine's {Part}, the report leaves it unknown: {Reason}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't detect the Windows machine's {Part}, the report leaves it unknown: {Reason}")]
     private partial void LogPartUndetected(string part, string reason);
 
     private const string Os = "Windows";

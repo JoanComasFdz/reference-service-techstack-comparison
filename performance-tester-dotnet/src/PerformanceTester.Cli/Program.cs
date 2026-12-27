@@ -54,7 +54,6 @@ public static class Program
         int exitCode;
         try
         {
-            Log.Information("Performance Tester starting...");
             var configuration = ReadConfiguration();
             exitCode = await configuration.Match(
                 success => RunAsync(args, success.Value, screen),

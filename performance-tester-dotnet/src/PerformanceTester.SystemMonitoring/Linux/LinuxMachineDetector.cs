@@ -23,7 +23,7 @@ internal sealed partial class LinuxMachineDetector : IMachineDetector
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't read the Windows host's disks, listing WSL's instead: {Reason}")]
     private partial void LogHostDisksUnread(string reason);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't detect the machine's {Part}, the report leaves it unknown: {Reason}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't detect the Linux machine's {Part}, the report leaves it unknown: {Reason}")]
     private partial void LogPartUndetected(string part, string reason);
 
     private const string Os = "Linux";

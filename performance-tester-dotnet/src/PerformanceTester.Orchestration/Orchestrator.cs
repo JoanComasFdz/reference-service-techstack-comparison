@@ -111,7 +111,44 @@ public sealed class Orchestrator
     {
         var testRunId = Guid.NewGuid();
         using var runContext = LogContext.PushProperty("TestRunId", testRunId);
-        _logger.LogRunStarting(testRunId, config.ServicePort);
+        _logger.LogRunStarting(
+            testRunId,
+            TesterVersion.Current,
+            config.ServicePort,
+            config.DatabaseName,
+            config.EventCount,
+            config.Api.Duration.TotalSeconds,
+            config.Api.Workers,
+            config.WarmupMode,
+            config.WarmupEventCount,
+            config.WarmupApiCallCount,
+            config.InactivityTimeout.Value.TotalSeconds,
+            config.ResultsFolder);
+        try
+        {
+            var reported = await MeasureAndReportAsync(testRunId, config, reportProgress, cancellationToken);
+            reported.Match(
+                report => _logger.LogRunCompleted(testRunId, report.Value.TotalRuntimeSeconds),
+                failure => _logger.LogRunFailed(testRunId, failure.Error.Phase, failure.Error.Message));
+            return reported;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Not a failure, so the CLI, which catches it for good, only shows it: this is its one line, the run's
+            // last, written while the run's id is still in the log context. Without it, the log would end at
+            // Teardown, as a crash would.
+            _logger.LogRunCancelled(testRunId);
+            throw;
+        }
+    }
+
+    /// <summary>Setup, the measured phases and Teardown, then Reporting: the run's railway.</summary>
+    private async Task<Result<TestReport, TestRunError>> MeasureAndReportAsync(
+        Guid testRunId,
+        TestConfiguration config,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
         var testStartTime = RunClock.UtcNow.UtcDateTime;
         var setUp = await RunPhaseAsync(
             TestPhase.Setup,
@@ -132,9 +169,6 @@ public sealed class Orchestrator
             () => ReportAsync(run, config, cancellationToken),
             _ => ToPhaseCompleted(TestPhase.Reporting, "Report generation complete"),
             reportProgress));
-        reported.Match(
-            report => _logger.LogRunCompleted(testRunId, report.Value.TotalRuntimeSeconds),
-            failure => _logger.LogRunFailed(testRunId, failure.Error.Phase, failure.Error.Message));
         return reported;
     }
 

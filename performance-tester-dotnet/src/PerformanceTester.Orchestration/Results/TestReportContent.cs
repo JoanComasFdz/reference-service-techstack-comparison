@@ -27,13 +27,6 @@ internal static class TestReportContent
     private const int ShortContainerIdLength = 12;
 
     /// <summary>
-    /// This tester's informational version: the SDK appends the commit it was built from ("1.0.0+f817ba8c…") when it
-    /// builds from a git checkout.
-    /// </summary>
-    private static readonly string TesterVersion =
-        typeof(TestReportContent).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
-
-    /// <summary>
     /// The report for <paramref name="run"/>.
     /// </summary>
     public static TestReport Build(
@@ -62,7 +55,7 @@ internal static class TestReportContent
             MonitoredProcess = monitoredProcess,
             System = systemInfo,
             Configuration = configuration,
-            TesterVersion = TesterVersion,
+            TesterVersion = TesterVersion.Current,
             Results = results,
             EventsThroughputSamples = run.EventTest.ThroughputSamples.Select(sample => ToEventSample(sample, start)).ToList(),
             ApiThroughputSamples = run.ApiTest.Result.ThroughputSamples.Select(sample => ToApiSample(sample, start)).ToList(),

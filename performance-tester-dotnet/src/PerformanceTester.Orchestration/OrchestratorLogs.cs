@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PerformanceTester.ApiLoadTesting.ValueObjects;
 using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.Orchestration.ValueObjects;
 using PerformanceTester.Reporting.ValueObjects;
 using PerformanceTester.Setup.ValueObjects;
 
@@ -9,8 +10,24 @@ namespace PerformanceTester.Orchestration;
 /// <summary>The log events of <see cref="Orchestrator"/>.</summary>
 internal static partial class OrchestratorLogs
 {
-    [LoggerMessage(Level = LogLevel.Information, Message = "Starting performance test run {TestRunId} for service on port {Port}")]
-    public static partial void LogRunStarting(this ILogger logger, Guid testRunId, Port port);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Starting performance test run {TestRunId} with tester {TesterVersion}: port {Port}, database {Database}, {EventCount} events, API tests of {ApiDurationSeconds}s with {Workers} workers, warmup {WarmupMode} (up to {WarmupEvents} events, {WarmupApiCalls} calls), inactivity timeout {InactivityTimeoutSeconds}s, results in {ResultsFolder}")]
+    public static partial void LogRunStarting(
+        this ILogger logger,
+        Guid testRunId,
+        string testerVersion,
+        Port port,
+        DatabaseName database,
+        EventCount eventCount,
+        double apiDurationSeconds,
+        int workers,
+        WarmupMode warmupMode,
+        WarmupEventsCount warmupEvents,
+        WarmupApiCallsCount warmupApiCalls,
+        double inactivityTimeoutSeconds,
+        ResultsOutputFolder resultsFolder);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Performance test run {TestRunId} was cancelled")]
+    public static partial void LogRunCancelled(this ILogger logger, Guid testRunId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Performance test run {TestRunId} completed successfully in {DurationSeconds:F2}s")]
     public static partial void LogRunCompleted(this ILogger logger, Guid testRunId, double durationSeconds);

@@ -61,8 +61,6 @@ internal sealed class CommandHost
         loggerConfig
             .ReadFrom.Configuration(configuration)
             .WriteTo.Sink(sink)
-            .Enrich.FromLogContext()
-            .Enrich.WithMachineName()
-            .Enrich.WithThreadId();
+            .Enrich.FromLogContext();
     }
 }
