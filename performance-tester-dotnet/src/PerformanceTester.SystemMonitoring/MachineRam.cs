@@ -8,7 +8,7 @@ namespace PerformanceTester.SystemMonitoring;
 public sealed record MachineRam
 {
     /// <summary>
-    /// The total capacity in GB (GiB), rounded to two decimals; 0 when it couldn't be read.
+    /// The total capacity in GB (GiB), rounded to two decimals.
     /// </summary>
     public required double TotalGb { get; init; }
 

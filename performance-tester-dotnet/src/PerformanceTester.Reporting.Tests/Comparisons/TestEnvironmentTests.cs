@@ -43,6 +43,50 @@ public sealed class TestEnvironmentTests
         }
 
         [Fact]
+        public void UnderWsl2WithoutTheHost_SaysTheRamAndDrivesAreWsls()
+        {
+            var report = Runs.Of("go", runtime: 30, cpu: 10);
+            var ram = new RamInfo { TotalGb = 15.31 };
+            IReadOnlyList<DiskInfo> disks = [new DiskInfo { Name = "sdd", Size = "1.0T", Type = "SSD", Model = "Virtual Disk" }];
+            var system = report.System with
+            {
+                WslVersion = "WSL2",
+                OsRelease = "",
+                Ram = ram,
+                RamSource = HardwareSource.Wsl,
+                Disks = disks,
+                DisksSource = HardwareSource.Wsl,
+            };
+            var withSystem = report with { System = system };
+            var reports = Runs.ToCompare(withSystem);
+            string[] expected =
+            [
+                "- **Total Memory:** 15.31 GB (WSL's share, not the Windows host's)",
+                "- **Platform:** Linux",
+                "- **.NET Version:** 11.0.1",
+                "- **Tester Commit:** not recorded",
+                "",
+                "**Storage (1 drive(s) seen by WSL, not the Windows host's):**",
+            ];
+
+            var lines = TestEnvironment.Render(reports, reports.Value[0], Runtime);
+            Assert.Equal(expected, lines.Skip(5).Take(expected.Length));
+        }
+
+        [Fact]
+        public void RamThatCouldNotBeRead_IsShownAsUnknown()
+        {
+            var report = Runs.Of("go", runtime: 30, cpu: 10);
+            var system = report.System with { Ram = null };
+            var withSystem = report with { System = system };
+            var reports = Runs.ToCompare(withSystem);
+            string[] expected = ["- **Total Memory:** Unknown"];
+
+            var lines = TestEnvironment.Render(reports, reports.Value[0], Runtime);
+            Assert.Equal(expected, lines.Skip(5).Take(expected.Length));
+        }
+
+        [Fact]
         public void UnderWsl_ListsTheWindowsHostsDrives()
         {
             var report = Runs.Of("go", runtime: 30, cpu: 10);

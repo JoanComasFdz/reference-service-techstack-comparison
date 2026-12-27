@@ -19,7 +19,9 @@ internal static class GoldenReports
         WslVersion = "WSL2",
         Cpu = new CpuInfo { Model = "Intel(R) Core(TM) Ultra 7 255H", LogicalProcessors = 16, PhysicalProcessors = 1, SpeedMhz = 3686.4 },
         Ram = new RamInfo { TotalGb = 15.31 },
+        RamSource = HardwareSource.Wsl,
         Disks = [new DiskInfo { Name = "sdd", Size = "1.0T", Type = "SSD", Model = "Virtual Disk" }],
+        DisksSource = HardwareSource.Wsl,
     };
 
     private static readonly PhaseTimestamps Phases = new()
@@ -122,7 +124,7 @@ internal static class GoldenReports
     }
 
     /// <summary>
-    /// <see cref="BuildOneRun"/> as a tester from before the CPU times (and their clock's step), the warmup's batches and time lost, and the summary wrote it: the legacy report files hold
+    /// <see cref="BuildOneRun"/> as a tester from before the CPU times (and their clock's step), the hardware sources, the warmup's batches and time lost, and the summary wrote it: the legacy report files hold
     /// this.
     /// </summary>
     public static TestReport BuildLegacyOneRun()
@@ -146,7 +148,8 @@ internal static class GoldenReports
         };
         var results = measured.Results with { Phase0Warmup = warmup, Phase2Consume = consume, Phase3Api = api, Phase4WriteApi = writeApi };
         var process = measured.MonitoredProcess with { CpuTimeResolutionMs = null };
-        return measured with { MonitoredProcess = process, Results = results };
+        var system = measured.System with { RamSource = null, DisksSource = null };
+        return measured with { MonitoredProcess = process, System = system, Results = results };
     }
 
     private static TestReport BuildMeasured() => new()

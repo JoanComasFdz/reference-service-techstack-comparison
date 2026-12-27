@@ -32,7 +32,7 @@ internal static class Comparability
         var warmupApiCalls = FormatCountOrNotRecorded(configuration.WarmupApiCalls);
         var tester = ReadTesterCommit(report.TesterVersion);
         var cores = Formatting.FormatCount(system.Cpu.LogicalProcessors);
-        var memory = Formatting.FormatNumber(system.Ram.TotalGb, 0);
+        var memory = system.Ram is null ? NotRecorded : Formatting.FormatNumber(system.Ram.TotalGb, 0);
         var platform = $"{system.Os} {system.OsRelease} {system.WslVersion}".Trim();
         return
         [

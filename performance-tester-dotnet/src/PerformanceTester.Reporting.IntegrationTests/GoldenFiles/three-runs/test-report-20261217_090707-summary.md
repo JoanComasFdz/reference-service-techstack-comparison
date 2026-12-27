@@ -11,12 +11,12 @@
 **Hardware & System:**
 - **CPU Model:** Intel(R) Core(TM) Ultra 7 255H
 - **CPU Cores:** 16 cores
-- **Total Memory:** 15.31 GB
+- **Total Memory:** 15.31 GB (WSL's share, not the Windows host's)
 - **Platform:** Linux 6.6.87.2-microsoft-standard-WSL2
 - **.NET Version:** {dotnet version}
 - **Tester Commit:** not recorded
 
-**Storage (1 physical drive(s) on Windows host):**
+**Storage (1 drive(s) seen by WSL, not the Windows host's):**
 
 **Drive 1:** sdd
 - **Type:** SSD

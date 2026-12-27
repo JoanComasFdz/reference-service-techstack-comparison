@@ -22,7 +22,10 @@ internal static class MachineDetectorAssertions
         Assert.NotEmpty(machine.OsRelease);
         Assert.NotEmpty(machine.OsVersion);
         Assert.True(machine.Cpu.LogicalProcessors > 0);
-        Assert.True(machine.Ram.TotalGb > 0);
+        var totalGb = machine.Ram.Match(
+            some => some.Value.TotalGb,
+            none => 0.0);
+        Assert.True(totalGb > 0, "The RAM couldn't be read.");
     }
 
     /// <summary>
@@ -46,7 +49,10 @@ internal static class MachineDetectorAssertions
     public static async Task DescribesTheRam(this AssertingThat<IMachineDetector> assertingThat)
     {
         var machine = await assertingThat.InstanceToAssert.GetMachineAsync();
-        Assert.InRange(machine.Ram.TotalGb, 0.01, 9999.99);
+        var totalGb = machine.Ram.Match(
+            some => some.Value.TotalGb,
+            none => 0.0);
+        Assert.InRange(totalGb, 0.01, 9999.99);
     }
 
     /// <summary>

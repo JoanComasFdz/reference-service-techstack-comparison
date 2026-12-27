@@ -34,8 +34,10 @@ public sealed class TestReportContentTests
         OsVersion = "Unix 6.6.87.2",
         WslVersion = "WSL2",
         Cpu = Cpu,
-        Ram = Ram,
+        Ram = new Option<MachineRam>.Some(Ram),
+        RamSource = SystemMonitoring.HardwareSource.WindowsHost,
         Disks = [Disk],
+        DisksSource = SystemMonitoring.HardwareSource.WindowsHost,
     };
 
     private static TestConfiguration BuildConfig()
@@ -162,11 +164,27 @@ public sealed class TestReportContentTests
                 WslVersion = "WSL2",
                 Cpu = cpu,
                 Ram = ram,
+                RamSource = Reporting.HardwareSource.WindowsHost,
                 Disks = [disk],
+                DisksSource = Reporting.HardwareSource.WindowsHost,
             };
 
             var report = BuildReport(run, [], []);
             Assert.Equivalent(expected, report.System, strict: true);
+        }
+
+        [Fact]
+        public void RamThatCouldNotBeRead_IsLeftOutAndSaysWhereItWasAsked()
+        {
+            var completed = new ApiLoadTestOutcome.Completed();
+            var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
+            var unknownRam = new Option<MachineRam>.None();
+            var machine = Machine with { Ram = unknownRam, RamSource = SystemMonitoring.HardwareSource.Wsl };
+            var config = BuildConfig();
+
+            var report = TestReportContent.Build(run, config, [], [], [], [], machine);
+            Assert.Null(report.System.Ram);
+            Assert.Equal(Reporting.HardwareSource.Wsl, report.System.RamSource);
         }
 
         [Fact]

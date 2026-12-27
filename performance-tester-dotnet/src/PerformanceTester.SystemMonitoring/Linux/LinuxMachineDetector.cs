@@ -13,7 +13,7 @@ namespace PerformanceTester.SystemMonitoring.Linux;
 /// Detects a Linux machine: reads <c>/etc/os-release</c>, <c>/proc/cpuinfo</c> and <c>/proc/meminfo</c>, and runs
 /// <c>lsblk</c>. The WSL version is the one <see cref="PlatformDetection"/> found. Under WSL2 the RAM and the disks are the Windows host's, asked of
 /// PowerShell, because WSL only sees its virtual machine's; when PowerShell can't tell, they come from
-/// <c>/proc/meminfo</c> and <c>lsblk</c> as on Linux. Shell code: the pure parsers decide what the text says.
+/// <c>/proc/meminfo</c> and <c>lsblk</c> as on Linux, and the machine says so (<see cref="HardwareSource.Wsl"/>). Shell code: the pure parsers decide what the text says.
 /// </summary>
 internal sealed partial class LinuxMachineDetector : IMachineDetector
 {
@@ -60,14 +60,17 @@ internal sealed partial class LinuxMachineDetector : IMachineDetector
         var cpu = cpuinfo.Select(text => ProcCpuinfo.Parse(text, logicalProcessors));
         var fromProc = from text in meminfo
                        from ram in ProcMeminfo.ParseRam(text)
-                       select ram;
+                       select (Option<MachineRam>)new Option<MachineRam>.Some(ram);
         var onWsl2 = WslKernel.IsWsl2(_wslVersion);
-        var ramInfo = onWsl2
+        var ownSource = _wslVersion.Match(
+            some => HardwareSource.Wsl,
+            none => HardwareSource.ThisMachine);
+        var ramRead = onWsl2
             ? await ReadHostRamAsync(fromProc)
-            : ValueOrUndetected(fromProc, "RAM", Undetected.Ram);
-        var disks = onWsl2
+            : ReadRamFromProc(fromProc, ownSource);
+        var disksListed = onWsl2
             ? await ReadHostDisksAsync()
-            : await ReadDisksFromLsblkAsync();
+            : await ReadDisksFromLsblkAsync(ownSource);
         var release = distroName.ValueOr(kernelVersion);
         var undetectedCpu = Undetected.BuildCpu(logicalProcessors);
         var cpuInfo = ValueOrUndetected(cpu, "CPU", undetectedCpu);
@@ -78,29 +81,43 @@ internal sealed partial class LinuxMachineDetector : IMachineDetector
             OsVersion = Environment.OSVersion.VersionString,
             WslVersion = _wslVersion,
             Cpu = cpuInfo,
-            Ram = ramInfo,
-            Disks = disks,
+            Ram = ramRead.Ram,
+            RamSource = ramRead.Source,
+            Disks = disksListed.Disks,
+            DisksSource = disksListed.Source,
         };
     }
 
     /// <summary>The Windows host's RAM under WSL2, or what <c>/proc/meminfo</c> says when PowerShell can't tell.</summary>
-    private async Task<MachineRam> ReadHostRamAsync(Result<MachineRam, string> fromProc)
+    private async Task<ReadRam> ReadHostRamAsync(Result<Option<MachineRam>, string> fromProc)
     {
         var query = await RunPowerShellAsync(PhysicalMemory.Command);
         var fromHost = from output in query
                        from ram in PhysicalMemory.Parse(output)
-                       select ram;
-        return fromHost.ValueOr(error => ReadRamFromProc(error, fromProc));
+                       select ReadOnHost(ram);
+        return fromHost.ValueOr(error => ReadRamFromProcInstead(error, fromProc));
     }
 
-    private MachineRam ReadRamFromProc(string hostFailure, Result<MachineRam, string> fromProc)
+    private static ReadRam ReadOnHost(MachineRam ram)
+    {
+        var known = new Option<MachineRam>.Some(ram);
+        return new ReadRam(known, HardwareSource.WindowsHost);
+    }
+
+    private ReadRam ReadRamFromProcInstead(string hostFailure, Result<Option<MachineRam>, string> fromProc)
     {
         LogHostRamUnread(hostFailure);
-        return ValueOrUndetected(fromProc, "RAM", Undetected.Ram);
+        return ReadRamFromProc(fromProc, HardwareSource.Wsl);
+    }
+
+    private ReadRam ReadRamFromProc(Result<Option<MachineRam>, string> fromProc, HardwareSource source)
+    {
+        var ram = ValueOrUndetected(fromProc, "RAM", Undetected.Ram);
+        return new ReadRam(ram, source);
     }
 
     /// <summary>The Windows host's disks under WSL2, or what <c>lsblk</c> lists when PowerShell can't tell.</summary>
-    private async Task<IReadOnlyList<MachineDisk>> ReadHostDisksAsync()
+    private async Task<ListedDisks> ReadHostDisksAsync()
     {
         var query = await RunPowerShellAsync(PhysicalDisks.Command);
         var fromHost = from output in query
@@ -108,21 +125,28 @@ internal sealed partial class LinuxMachineDetector : IMachineDetector
                        select disks;
         var listed = fromHost.Ensure(disks => disks.Count > 0, disks => "no disk is large enough and not virtual");
         return await listed.Match(
-            success => Task.FromResult(success.Value),
-            failure => ReadDisksFromLsblkAsync(failure.Error));
+            success => ListOnHost(success.Value),
+            failure => ReadDisksFromLsblkInsteadAsync(failure.Error));
     }
 
-    private Task<IReadOnlyList<MachineDisk>> ReadDisksFromLsblkAsync(string hostFailure)
+    private static Task<ListedDisks> ListOnHost(IReadOnlyList<MachineDisk> disks)
+    {
+        var listed = new ListedDisks(disks, HardwareSource.WindowsHost);
+        return Task.FromResult(listed);
+    }
+
+    private Task<ListedDisks> ReadDisksFromLsblkInsteadAsync(string hostFailure)
     {
         LogHostDisksUnread(hostFailure);
-        return ReadDisksFromLsblkAsync();
+        return ReadDisksFromLsblkAsync(HardwareSource.Wsl);
     }
 
-    private async Task<IReadOnlyList<MachineDisk>> ReadDisksFromLsblkAsync()
+    private async Task<ListedDisks> ReadDisksFromLsblkAsync(HardwareSource source)
     {
         var listed = await _commands.RunAsync(Lsblk.FileName, Lsblk.Arguments, Lsblk.Timeout);
         var disks = listed.Select(Lsblk.ParseDisks);
-        return ValueOrUndetected(disks, "disks", []);
+        var found = ValueOrUndetected(disks, "disks", []);
+        return new ListedDisks(found, source);
     }
 
     private Task<Result<string, string>> RunPowerShellAsync(string command)
@@ -151,4 +175,10 @@ internal sealed partial class LinuxMachineDetector : IMachineDetector
             LogPartUndetected(part, error);
             return undetected;
         });
+
+    /// <summary>The RAM, and where it was read.</summary>
+    private sealed record ReadRam(Option<MachineRam> Ram, HardwareSource Source);
+
+    /// <summary>The disks, and where they were listed.</summary>
+    private sealed record ListedDisks(IReadOnlyList<MachineDisk> Disks, HardwareSource Source);
 }
