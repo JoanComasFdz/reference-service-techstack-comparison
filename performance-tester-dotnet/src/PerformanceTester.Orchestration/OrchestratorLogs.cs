@@ -80,10 +80,10 @@ internal static partial class OrchestratorLogs
     [LoggerMessage(Level = LogLevel.Information, Message = "The service used {CpuSeconds:F3}s of CPU in the event test")]
     public static partial void LogEventTestCpuUsed(this ILogger logger, double cpuSeconds);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Event test: the service's CPU time is only {Steps:F0} steps of the {StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Event test: the service's CPU time is only {Steps:F0} steps of the {StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures")]
     public static partial void LogEventTestCpuCoarse(this ILogger logger, double steps, double stepMilliseconds, double errorPercent);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The service stored {Rows} rows for {EventCount} events: the comparison won't rank this run")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "The service stored {Rows} rows for {EventCount} events: the comparison won't rank this run")]
     public static partial void LogEventsNotAllStored(this ILogger logger, RowCount rows, EventCount eventCount);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Starting event throughput test with {EventCount} events")]
@@ -107,7 +107,7 @@ internal static partial class OrchestratorLogs
     [LoggerMessage(Level = LogLevel.Information, Message = "API test: the service used {CpuSeconds:F3}s of CPU")]
     public static partial void LogApiTestCpuUsed(this ILogger logger, double cpuSeconds);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "API test: the service's CPU time is only {Steps:F0} steps of the {StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "API test: the service's CPU time is only {Steps:F0} steps of the {StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures")]
     public static partial void LogApiTestCpuCoarse(this ILogger logger, double steps, double stepMilliseconds, double errorPercent);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Write API test complete: {Requests} requests in {DurationSeconds:F2}s ({RequestsPerSecond:F2} req/s, {Failures} failures)")]
@@ -119,7 +119,7 @@ internal static partial class OrchestratorLogs
     [LoggerMessage(Level = LogLevel.Information, Message = "Write API test: the service used {CpuSeconds:F3}s of CPU")]
     public static partial void LogWriteApiTestCpuUsed(this ILogger logger, double cpuSeconds);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Write API test: the service's CPU time is only {Steps:F0} steps of the {StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Write API test: the service's CPU time is only {Steps:F0} steps of the {StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures")]
     public static partial void LogWriteApiTestCpuCoarse(this ILogger logger, double steps, double stepMilliseconds, double errorPercent);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Write API test: the service stored {Rows} rows for {Successful} successful writes")]
