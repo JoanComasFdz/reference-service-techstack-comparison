@@ -26,4 +26,15 @@ public static class ConfigurationTableSnapshotAssertions
 
         return assertingThat;
     }
+
+    /// <summary>No configuration table: the CLI rejected the command before it started a test.</summary>
+    public static AssertingThat<ConfigurationTableSnapshot> IsNotShown(
+        this AssertingThat<ConfigurationTableSnapshot> assertingThat)
+    {
+        var shown = assertingThat.InstanceToAssert.Settings;
+        Assert.True(
+            shown.Count == 0,
+            $"The terminal shows a configuration table with {shown.Count} settings, but none was expected.");
+        return assertingThat;
+    }
 }

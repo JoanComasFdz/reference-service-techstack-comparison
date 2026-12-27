@@ -8,4 +8,8 @@ public sealed record ResultsTableSnapshot(
     Option<double> PublishThroughput,
     Option<double> ConsumeThroughput,
     Option<double> ApiThroughput,
-    Option<double> SuccessRate);
+    Option<double> TotalRequests,
+    Option<double> SuccessRate,
+    Option<double> WriteThroughput,
+    Option<double> WriteRequests,
+    Option<double> WriteSuccessRate);

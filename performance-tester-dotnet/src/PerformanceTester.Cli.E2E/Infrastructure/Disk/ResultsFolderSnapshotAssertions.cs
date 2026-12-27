@@ -17,6 +17,27 @@ public static class ResultsFolderSnapshotAssertions
         return assertingThat;
     }
 
+    /// <summary>The reports of one test run and the comparison summary of that run, and nothing else.</summary>
+    public static AssertingThat<ResultsFolderSnapshot> HasTheReportsOfOneTestRunAndTheirComparison(
+        this AssertingThat<ResultsFolderSnapshot> assertingThat)
+    {
+        var folder = assertingThat.InstanceToAssert;
+        var summary = new ReportFile.ComparisonSummary();
+        var reports = folder.Files.Where(file => file != summary).Select(file => file.ToShownText()).Order();
+        var runs = folder.Files.Zip(folder.FileNames)
+            .Where(pair => pair.First != summary)
+            .Select(pair => ToRunName(pair.Second))
+            .Distinct()
+            .ToList();
+        var summaries = folder.Files.Count(file => file == summary);
+        var ofATestRun = ReportFile.OfATestRun.Select(file => file.ToShownText()).Order();
+        Assert.True(
+            reports.SequenceEqual(ofATestRun) && runs.Count == 1 && summaries == 1,
+            $"The results folder has {FormatList(folder.FileNames)}, but the {ReportFile.OfATestRun.Count} reports " +
+            "of one test run and one comparison summary were expected.");
+        return assertingThat;
+    }
+
     public static AssertingThat<ResultsFolderSnapshot> HasAComparisonSummary(
         this AssertingThat<ResultsFolderSnapshot> assertingThat)
     {

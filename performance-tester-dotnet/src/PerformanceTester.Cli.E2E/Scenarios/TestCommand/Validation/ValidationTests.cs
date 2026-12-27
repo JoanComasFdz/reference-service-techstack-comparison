@@ -86,14 +86,19 @@ public sealed class ValidationTests(ITestOutputHelper output) : BaseE2E(output)
         var port = new Option.Port(ReferenceService.Port);
         var database = new Option.Database(ReferenceService.Database);
         var apiDuration = new Option.Unlisted("--api-duration", "0s");
-        await Terminal.PerformanceTester.RunAsync(test, port, database, apiDuration);
+        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
+        await Terminal.PerformanceTester.RunAsync(test, port, database, apiDuration, resultsFolder);
         await Terminal.PerformanceTester.WaitUntilFinishedAsync();
 
         // Then
+        var configuration = Terminal.PerformanceTester.ConfigurationTable.Read();
         var messages = Terminal.PerformanceTester.Messages.Read();
+        var folder = ResultsFolder.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
+        Asserting.That(configuration).IsNotShown();
         Asserting.That(messages)
             .ShowsOnlyTheError("Invalid API duration: '0s' is too short");
+        Asserting.That(folder).HasNoReports();
         var rejected = new ExitStatus.Rejected();
         Asserting.That(exit).ExitedWith(rejected);
     }

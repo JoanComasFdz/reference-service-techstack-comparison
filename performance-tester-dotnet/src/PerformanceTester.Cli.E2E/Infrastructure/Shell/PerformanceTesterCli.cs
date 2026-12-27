@@ -66,6 +66,17 @@ public sealed class PerformanceTesterCli : IAsyncDisposable
     public Task WaitUntilFinishedAsync() =>
         (_run ?? throw new InvalidOperationException("The CLI wasn't run.")).WaitUntilFinishedAsync();
 
+    /// <summary>
+    /// Waits until the progress shows the read API test running ("API Testing: …"): Setup, the warmup and the event
+    /// test are done, so Teardown has connections to close.
+    /// </summary>
+    public Task WaitUntilTheApiTestRunsAsync() =>
+        (_run ?? throw new InvalidOperationException("The CLI wasn't run.")).WaitUntilShownAsync("API Testing:");
+
+    /// <summary>Presses Ctrl+C in the terminal. It only sends a signal, so it isn't async: wait for the CLI to end.</summary>
+    public void PressCtrlC() =>
+        (_run ?? throw new InvalidOperationException("The CLI wasn't run.")).Interrupt();
+
     private async Task StartAsync(IEnumerable<string> arguments)
     {
         if (_run is not null)

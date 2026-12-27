@@ -21,7 +21,9 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
         var messages = Terminal.PerformanceTester.Messages.Read();
         var folder = ResultsFolder.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
-        Asserting.That(messages).ShowsAnErrorStartingWith($"Setup failed: No service found on port {ReferenceService.Port}");
+        Asserting.That(messages)
+            .ShowsOnlyAnErrorStartingWith($"Setup failed: No service found on port {ReferenceService.Port}")
+            .ShowsNoOtherWarning();
         Asserting.That(folder).HasNoReports();
         var testFailed = new ExitStatus.TestFailed();
         Asserting.That(exit).ExitedWith(testFailed);
@@ -47,7 +49,9 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
         var messages = Terminal.PerformanceTester.Messages.Read();
         var folder = ResultsFolder.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
-        Asserting.That(messages).ShowsAnErrorStartingWith("Setup failed: RabbitMQ can't be reached");
+        Asserting.That(messages)
+            .ShowsOnlyAnErrorStartingWith("Setup failed: RabbitMQ can't be reached")
+            .ShowsNoOtherWarning();
         Asserting.That(folder).HasNoReports();
         var testFailed = new ExitStatus.TestFailed();
         Asserting.That(exit).ExitedWith(testFailed);
@@ -76,8 +80,12 @@ public sealed class FailuresTests(ITestOutputHelper output) : BaseE2E(output)
 
         // Then
         var messages = Terminal.PerformanceTester.Messages.Read();
+        var folder = ResultsFolder.Read();
         var exit = Terminal.PerformanceTester.Exit.Read();
-        Asserting.That(messages).ShowsAnErrorStartingWith("EventTest failed:");
+        Asserting.That(messages)
+            .ShowsOnlyAnErrorStartingWith("EventTest failed: Inactivity timeout expired")
+            .ShowsNoOtherWarning();
+        Asserting.That(folder).HasNoReports();
         var testFailed = new ExitStatus.TestFailed();
         Asserting.That(exit).ExitedWith(testFailed);
     }

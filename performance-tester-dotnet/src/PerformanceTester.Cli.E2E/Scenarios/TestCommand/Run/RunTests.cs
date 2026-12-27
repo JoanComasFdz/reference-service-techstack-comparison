@@ -33,8 +33,12 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
             events, apiDuration, port, database, resultsFolder, warmupEvents, warmupApiCalls, inactivityTimeout);
         Asserting.That(results)
             .ShowsAThroughputForEveryPhase()
-            .ShowsEveryApiCallSucceeded();
-        Asserting.That(messages).ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}");
+            .ShowsEveryApiCallSucceeded()
+            .ShowsTheRequestsTheServiceServed(ReferenceService, warmupApiCalls);
+        Asserting.That(messages)
+            .ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}")
+            .ShowsNoOtherWarning()
+            .ShowsNoError();
         Asserting.That(folder).HasTheReportsOfOneTestRun();
         var success = new ExitStatus.Success();
         Asserting.That(exit).ExitedWith(success);
@@ -142,7 +146,45 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
         var exit = Terminal.PerformanceTester.Exit.Read();
         Asserting.That(messages)
             .ShowsTheWarning("API test aborted after 3 consecutive failed requests")
-            .ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}");
+            .ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}")
+            .ShowsNoOtherWarning("API test aborted after 3 consecutive failed requests")
+            .ShowsNoError();
+        Asserting.That(folder).HasTheReportsOfOneTestRun();
+        var partial = new ExitStatus.Partial();
+        Asserting.That(exit).ExitedWith(partial);
+    }
+
+    [Fact]
+    public async Task UserGetsAPartialRunWithAWarning_AgainstAWriteApiThatKeepsFailing()
+    {
+        // Given
+        ReferenceService.FailsEveryWrite();
+        await ReferenceService.IsRunningAsync();
+
+        // When
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        var events = new Option.Events(50);
+        var apiDuration = new Option.ApiDuration(TimeSpan.FromSeconds(5));
+        var warmupEvents = new Option.WarmupEvents(10);
+        var warmupApiCalls = new Option.WarmupApiCalls(0);
+        var maxApiFailures = new Option.MaxApiFailures(3);
+        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
+        await Terminal.PerformanceTester.RunAsync(
+            test, port, database, events, apiDuration, warmupEvents, warmupApiCalls, maxApiFailures, resultsFolder);
+        await Terminal.PerformanceTester.WaitUntilFinishedAsync();
+
+        // Then
+        // The read API test runs its 5 s; the write API test is aborted, so its numbers are partial and it exits 4.
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var folder = ResultsFolder.Read();
+        var exit = Terminal.PerformanceTester.Exit.Read();
+        Asserting.That(messages)
+            .ShowsTheWarning("Write API test aborted after 3 consecutive failed requests")
+            .ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}")
+            .ShowsNoOtherWarning("Write API test aborted after 3 consecutive failed requests")
+            .ShowsNoError();
         Asserting.That(folder).HasTheReportsOfOneTestRun();
         var partial = new ExitStatus.Partial();
         Asserting.That(exit).ExitedWith(partial);
