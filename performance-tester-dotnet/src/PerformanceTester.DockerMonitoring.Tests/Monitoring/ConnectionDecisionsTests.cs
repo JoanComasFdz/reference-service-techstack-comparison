@@ -5,7 +5,7 @@ using PerformanceTester.Infrastructure.ValueObjects;
 
 namespace PerformanceTester.DockerMonitoring.Tests.Monitoring;
 
-public sealed class ConnectionDeciderTests
+public sealed class ConnectionDecisionsTests
 {
     private static readonly ContainerName Postgres = ContainerName.Parse("performance-tester-postgres").OrThrow();
 
@@ -68,7 +68,7 @@ public sealed class ConnectionDeciderTests
         {
             var starting = new ConnectionState.Starting();
             var resolved = new Resolution.Resolved(OldId);
-            var step = ConnectionDecider.Decide(starting, resolved, Postgres);
+            var step = ConnectionDecisions.Decide(starting, resolved, Postgres);
             var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
             var expectedState = new ConnectionState.Connecting(OldId, AttemptCount.Zero, ReconnectPolicy.InitialBackoff, SampleCount.Zero);
             var connecting = new DockerMonitorProgress.Connecting(Postgres, AttemptCount.Zero);
@@ -82,7 +82,7 @@ public sealed class ConnectionDeciderTests
         {
             var starting = new ConnectionState.Starting();
             var notFound = new Resolution.NotFound("No such container");
-            var step = ConnectionDecider.Decide(starting, notFound, Postgres);
+            var step = ConnectionDecisions.Decide(starting, notFound, Postgres);
             var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
             var failed = new DockerMonitorProgress.Failed(Postgres, "Failed to resolve container: No such container");
             IReadOnlyList<MonitorAction> expected =
@@ -98,7 +98,7 @@ public sealed class ConnectionDeciderTests
         {
             var starting = new ConnectionState.Starting();
             var cancelled = new Resolution.Cancelled();
-            var step = ConnectionDecider.Decide(starting, cancelled, Postgres);
+            var step = ConnectionDecisions.Decide(starting, cancelled, Postgres);
             var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
             IReadOnlyList<MonitorAction> expected = [ReportCompleted(0)];
             Assert.Equal(expected, stop.Actions);
@@ -112,7 +112,7 @@ public sealed class ConnectionDeciderTests
             var connecting = BuildConnectingAfter(failures: 0, samples: 0);
             var first = BuildMetrics();
             var received = new StreamRead.Received(first);
-            var step = ConnectionDecider.Decide(connecting, Stream, received, Postgres);
+            var step = ConnectionDecisions.Decide(connecting, Stream, received, Postgres);
             var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
             var one = ParseSamples(1);
             var expectedState = new ConnectionState.Streaming(Stream, one);
@@ -135,7 +135,7 @@ public sealed class ConnectionDeciderTests
             var connecting = BuildConnectingAfter(failures: 2, samples: 5);
             var first = BuildMetrics();
             var received = new StreamRead.Received(first);
-            var step = ConnectionDecider.Decide(connecting, Stream, received, Postgres);
+            var step = ConnectionDecisions.Decide(connecting, Stream, received, Postgres);
             var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
             var six = ParseSamples(6);
             var connectedProgress = new DockerMonitorProgress.Connected(Postgres);
@@ -155,7 +155,7 @@ public sealed class ConnectionDeciderTests
             var connecting = BuildConnectingAfter(failures: 2, samples: 3);
             var error = new Option<Exception>.Some(StreamError);
             var dropped = new StreamRead.Dropped(error);
-            var step = ConnectionDecider.Decide(connecting, Stream, dropped, Postgres);
+            var step = ConnectionDecisions.Decide(connecting, Stream, dropped, Postgres);
             var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
             var three = ParseAttempts(3);
             var expectedState = new ConnectionState.Reconnecting(three, connecting.Backoff, connecting.Samples);
@@ -175,7 +175,7 @@ public sealed class ConnectionDeciderTests
             var connecting = BuildConnectingAfter(failures: ReconnectPolicy.MaxAttempts.Value, samples: 3);
             var noError = new Option<Exception>.None();
             var dropped = new StreamRead.Dropped(noError);
-            var step = ConnectionDecider.Decide(connecting, Stream, dropped, Postgres);
+            var step = ConnectionDecisions.Decide(connecting, Stream, dropped, Postgres);
             var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
             var eleven = ParseAttempts(11);
             var failed = new DockerMonitorProgress.Failed(Postgres, "Connection failed permanently after 11 attempts");
@@ -193,7 +193,7 @@ public sealed class ConnectionDeciderTests
             var connecting = BuildConnectingAfter(failures: ReconnectPolicy.MaxAttempts.Value, samples: 0);
             var noError = new Option<Exception>.None();
             var dropped = new StreamRead.Dropped(noError);
-            var step = ConnectionDecider.Decide(connecting, Stream, dropped, Postgres);
+            var step = ConnectionDecisions.Decide(connecting, Stream, dropped, Postgres);
             var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
             var failed = new DockerMonitorProgress.Failed(Postgres, "Connection failed permanently after 11 attempts");
             IReadOnlyList<MonitorAction> expected =
@@ -209,7 +209,7 @@ public sealed class ConnectionDeciderTests
         {
             var connecting = BuildConnectingAfter(failures: 1, samples: 3);
             var cancelled = new StreamRead.Cancelled();
-            var step = ConnectionDecider.Decide(connecting, Stream, cancelled, Postgres);
+            var step = ConnectionDecisions.Decide(connecting, Stream, cancelled, Postgres);
             var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
             IReadOnlyList<MonitorAction> expected = [ReportCompleted(3)];
             Assert.Equal(expected, stop.Actions);
@@ -223,7 +223,7 @@ public sealed class ConnectionDeciderTests
             var streaming = BuildStreamingAfter(samples: 4);
             var metrics = BuildMetrics();
             var received = new StreamRead.Received(metrics);
-            var step = ConnectionDecider.Decide(streaming, received, Postgres);
+            var step = ConnectionDecisions.Decide(streaming, received, Postgres);
             var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
             var five = ParseSamples(5);
             var expectedState = new ConnectionState.Streaming(Stream, five);
@@ -243,7 +243,7 @@ public sealed class ConnectionDeciderTests
             var streaming = BuildStreamingAfter(samples: 4);
             var noError = new Option<Exception>.None();
             var dropped = new StreamRead.Dropped(noError);
-            var step = ConnectionDecider.Decide(streaming, dropped, Postgres);
+            var step = ConnectionDecisions.Decide(streaming, dropped, Postgres);
             var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
             var one = ParseAttempts(1);
             var expected = new ConnectionState.Reconnecting(one, ReconnectPolicy.InitialBackoff, streaming.Samples);
@@ -255,7 +255,7 @@ public sealed class ConnectionDeciderTests
         {
             var streaming = BuildStreamingAfter(samples: 4);
             var cancelled = new StreamRead.Cancelled();
-            var step = ConnectionDecider.Decide(streaming, cancelled, Postgres);
+            var step = ConnectionDecisions.Decide(streaming, cancelled, Postgres);
             var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
             IReadOnlyList<MonitorAction> expected = [ReportCompleted(4)];
             Assert.Equal(expected, stop.Actions);
@@ -268,7 +268,7 @@ public sealed class ConnectionDeciderTests
         {
             var reconnecting = BuildReconnectingAfter(failures: 2);
             var resolved = new Resolution.Resolved(NewId);
-            var step = ConnectionDecider.Decide(reconnecting, resolved, Postgres);
+            var step = ConnectionDecisions.Decide(reconnecting, resolved, Postgres);
             var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
             var backoff = FourSeconds * 2;
             var expectedState = new ConnectionState.Connecting(NewId, reconnecting.Failures, backoff, reconnecting.Samples);
@@ -283,7 +283,7 @@ public sealed class ConnectionDeciderTests
         {
             var reconnecting = BuildReconnectingAfter(failures: 2);
             var notFound = new Resolution.NotFound("No such container");
-            var step = ConnectionDecider.Decide(reconnecting, notFound, Postgres);
+            var step = ConnectionDecisions.Decide(reconnecting, notFound, Postgres);
             var keep = Assert.IsType<MonitorStep.KeepMonitoring>(step);
             var three = ParseAttempts(3);
             var backoff = FourSeconds * 2;
@@ -303,7 +303,7 @@ public sealed class ConnectionDeciderTests
         {
             var reconnecting = BuildReconnectingAfter(failures: ReconnectPolicy.MaxAttempts.Value);
             var notFound = new Resolution.NotFound("No such container");
-            var step = ConnectionDecider.Decide(reconnecting, notFound, Postgres);
+            var step = ConnectionDecisions.Decide(reconnecting, notFound, Postgres);
             var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
             var eleven = ParseAttempts(11);
             var failed = new DockerMonitorProgress.Failed(Postgres, "Connection failed permanently after 11 attempts");
@@ -320,7 +320,7 @@ public sealed class ConnectionDeciderTests
         {
             var reconnecting = BuildReconnectingAfter(failures: 2);
             var cancelled = new Resolution.Cancelled();
-            var step = ConnectionDecider.Decide(reconnecting, cancelled, Postgres);
+            var step = ConnectionDecisions.Decide(reconnecting, cancelled, Postgres);
             var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
             IReadOnlyList<MonitorAction> expected = [ReportCompleted(3)];
             Assert.Equal(expected, stop.Actions);

@@ -86,7 +86,7 @@ Everything the CLI prints (numbers, durations, rates, percentages) is in the inv
 | `Testing/TestCommand.cs` | Shell: the `test` command, its options and its action: runs the `Orchestrator`, drives the progress line, prints the ending. |
 | `Testing/TestOptionValues.cs`, `TestRequest.cs`, `TestOutcome.cs` | Data: the options as typed; the validated request; how the run ended (union: measured, failed, cancelled). |
 | `Testing/TestOptions.cs` | Pure: the configuration and the options into a `TestRequest`, or every reason they can't be used (`Validation.Combine`). The API's options and the container options go to Orchestration as typed (`ApiSettings.Parse`, `ContainerOverrides.Parse`): the CLI never sees a slice's value objects. |
-| `Testing/TestOutput.cs`, `ConfigurationTable.cs`, `ResultsTable.cs`, `Durations.cs` | Pure: the lines the `test` command prints, and its exit code. |
+| `Testing/TestOutput.cs`, `ConfigurationTable.cs`, `ResultsTable.cs` | Pure: the lines the `test` command prints, and its exit code. |
 | `Comparing/CompareCommand.cs` | Shell: the `compare` command; reads the reports and writes the comparison through Reporting's static classes. |
 | `Comparing/CompareOutcome.cs`, `CompareOutput.cs` | Data (union: saved, unwritable, nothing to compare, unreadable, cancelled) and pure: the lines and the exit code. |
 | `Progress/ProgressBar.cs` | Pure: a `TestRunProgress` into the progress line to show, hide or leave. |

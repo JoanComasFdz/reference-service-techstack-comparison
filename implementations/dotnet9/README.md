@@ -1,10 +1,14 @@
 # .NET 9 reference service
 
-ASP.NET Core 9 minimal API (`net9.0`) with Entity Framework Core (Npgsql.EntityFrameworkCore.PostgreSQL 9.0.4) and RabbitMQ.Client 7.3.1. The event types come from [`dotnet.events`](../dotnet.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation.
+ASP.NET Core 9 minimal API (`net9.0`) with Entity Framework Core (Npgsql.EntityFrameworkCore.PostgreSQL 9.0.4) and RabbitMQ.Client 7.3.1. The event types come from [`dotnet.events`](../dotnet.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service).
 
 The Native AOT variant of this service is [`dotnet9aot`](../dotnet9aot).
 
 On startup it creates the table `dotnet9_instrument_status` (with an index on `timestamp`) through `EnsureCreated` if it is missing.
+
+## Deviations
+
+None.
 
 ## Configuration
 

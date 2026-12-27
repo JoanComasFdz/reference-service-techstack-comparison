@@ -97,7 +97,7 @@ The rules every implementation follows to keep the comparison fair, and the allo
 
 The [performance tester](performance-tester-dotnet/README.md) runs each service through:
 
-1. **Warmup:** events, then calls to each API, in batches until the rate stops improving (at most 30,000 events and 60,000 calls to each API by default), not measured. Every service gets the same rule, and the comparison ranks how long each took to reach a steady rate; see [how much warmup a JIT service needs](docs/jit-warmup-sizing.md).
+1. **Warmup:** events, then calls to each API, in batches until the rate stops improving (up to the limits set by [`--warmup-events` and `--warmup-api-calls`](performance-tester-dotnet/src/PerformanceTester.Cli/README.md#test)), not measured. Every service gets the same rule, and the comparison ranks how long each took to reach a steady rate; see [how much warmup a JIT service needs](docs/jit-warmup-sizing.md).
 2. **Event test:** publishes N events as fast as RabbitMQ accepts them and waits until the service has published N `instrumentstatus.kpi.updated` events back. The service processes them one at a time, so this is the fastest one consumer goes on that stack. Reports publish and consume throughput.
 3. **API test:** k6 calls `GET /kpi` for a set duration, with one worker that sends each call when the previous one has answered, so the service waits for the client. Reports throughput, success rate and response times (average, p95, p99).
 4. **Write API test:** k6 posts events to `POST /instrument-status` for the same duration. Reports the same measures as the API test.
@@ -170,7 +170,7 @@ The toolchains take several GB under `~/.local/share/mise`, and the built servic
 
 <br>
 
-Follow the [specification](#reference-service-specification) and [the rules](implementations/README.md), document any deviation in the service's README, give it an unused port, database and queue, and add it to `create-databases.sql`, `run-all-tests.sh`, `test-all-builds.sh`, `clean-binaries.sh` and the [implementations table](#implementations).
+Follow the [specification](#reference-service-specification), [the rules](implementations/README.md) and the steps in [`.claude/skills/add-implementation/SKILL.md`](.claude/skills/add-implementation/SKILL.md), which list every file a new service is added to.
 
 </details>
 

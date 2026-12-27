@@ -9,6 +9,10 @@ How it differs from `dotnet10`, so that it compiles with Native AOT:
 - The project sets `PublishAot`, `IsAotCompatible` and `InvariantGlobalization` to `true`.
 - On startup it creates the table `dotnet10aot_instrument_status` (with an index on `timestamp`) with `CREATE TABLE IF NOT EXISTS`.
 
+## Deviations
+
+None.
+
 ## Configuration
 
 Defaults are in `appsettings.json`; environment variables override them (`__` separates the levels, e.g. `Postgres__Host` for `Postgres:Host`). `.env.example` lists them.

@@ -6,7 +6,7 @@ namespace PerformanceTester.DockerMonitoring.Monitoring;
 
 /// <summary>
 /// The states the monitoring loop acts on. Each state implies the effect the shell carries out next.
-/// Stopping is not a state: <see cref="ConnectionDecider"/> returns <see cref="MonitorStep.StopMonitoring"/> instead.
+/// Stopping is not a state: <see cref="ConnectionDecisions"/> returns <see cref="MonitorStep.StopMonitoring"/> instead.
 /// </summary>
 [Union]
 internal partial record ConnectionState

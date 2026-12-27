@@ -1,6 +1,6 @@
 # Bun reference service
 
-TypeScript on Bun, with `Bun.serve` for HTTP, Prisma 6 (`@prisma/client` ^6.19.3) for PostgreSQL and amqplib ^0.10.9 for RabbitMQ (versions in `package.json`). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service), with two deviations.
+TypeScript on Bun, with `Bun.serve` for HTTP, Prisma 6 (`@prisma/client` ^6.19.3) for PostgreSQL and amqplib ^0.10.9 for RabbitMQ (versions in `package.json`). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service).
 
 ## Deviations
 

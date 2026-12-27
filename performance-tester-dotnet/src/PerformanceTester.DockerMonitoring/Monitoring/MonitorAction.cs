@@ -5,7 +5,7 @@ using PerformanceTester.Functional;
 namespace PerformanceTester.DockerMonitoring.Monitoring;
 
 /// <summary>
-/// An effect <see cref="ConnectionDecider"/> asks the shell to carry out. Describes the effect; does not perform it.
+/// An effect <see cref="ConnectionDecisions"/> asks the shell to carry out. Describes the effect; does not perform it.
 /// </summary>
 [Union]
 internal partial record MonitorAction

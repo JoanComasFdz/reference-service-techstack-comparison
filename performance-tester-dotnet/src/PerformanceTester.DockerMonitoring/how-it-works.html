@@ -159,7 +159,7 @@
 <p>
   <code>DockerMonitor</code> is the public class consumers use: <code>StartAsync</code> starts a recording
   (Infrastructure's <code>Recording&lt;T&gt;</code>) that runs one <code>ContainerMonitor</code> per container, side by side; each is the shell of its own loop. Every decision is a pure static function the shells
-  call with values: what to do after each observation (<code>ConnectionDecider</code>), how long to wait and when to
+  call with values: what to do after each observation (<code>ConnectionDecisions</code>), how long to wait and when to
   give up (<code>ReconnectPolicy</code>), and how a Docker push becomes a sample (<code>DockerStats</code>).
   <code>DockerStatsClient</code> is the only class that talks to Docker.
 </p>
@@ -193,7 +193,7 @@
 
   <text x="370" y="168" text-anchor="middle" class="small">decide</text>
   <rect class="box-pure" x="260" y="176" width="220" height="48" rx="6"></rect>
-  <text x="370" y="205" text-anchor="middle">ConnectionDecider</text>
+  <text x="370" y="205" text-anchor="middle">ConnectionDecisions</text>
   <rect class="box-pure" x="260" y="254" width="220" height="48" rx="6"></rect>
   <text x="370" y="283" text-anchor="middle">ReconnectPolicy</text>
   <path class="edge" d="M370,224 L370,252" marker-end="url(#arrow)"></path>
@@ -323,7 +323,7 @@
 </svg>
 </div>
 
-<p>Click an observation to see what <code>ConnectionDecider.Decide</code> returns for that state:</p>
+<p>Click an observation to see what <code>ConnectionDecisions.Decide</code> returns for that state:</p>
 <div class="panel">
   <table class="dt2" id="dt">
     <tr><th>State</th><th colspan="3">Observation</th></tr>
@@ -341,7 +341,7 @@
 <h2>4. One step: gather, decide, act</h2>
 <p>
   Each turn of the loop is one <em>impureim sandwich</em>: <code>StepAsync</code> <strong>gathers</strong> the
-  observation the state calls for and passes it to the pure <code>ConnectionDecider.Decide</code>, which
+  observation the state calls for and passes it to the pure <code>ConnectionDecisions.Decide</code>, which
   <strong>decides</strong> and returns a <code>MonitorStep</code>; the loop then <strong>acts</strong> by carrying
   out its <code>MonitorAction</code>s in order. The shell makes no decision of its own: it never looks at what it
   observed.
@@ -467,9 +467,9 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>DockerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>The public slice class: <code>StartAsync</code> starts a recording that runs every container's monitor, and returns their samples when stopped.</td></tr>
-  <tr><td><code>Monitoring/ContainerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>One container: the loop (gather, call <code>ConnectionDecider.Decide</code>, carry out the actions), the first-sample signal, the samples.</td></tr>
+  <tr><td><code>Monitoring/ContainerMonitor.cs</code></td><td><span class="pill shell">shell</span></td><td>One container: the loop (gather, call <code>ConnectionDecisions.Decide</code>, carry out the actions), the first-sample signal, the samples.</td></tr>
   <tr><td><code>Monitoring/ContainerMonitorLogs.cs</code></td><td><span class="pill shell">shell</span></td><td>The log events of <code>ContainerMonitor</code>: one <code>[LoggerMessage]</code> extension method on <code>ILogger</code> per event.</td></tr>
-  <tr><td><code>Monitoring/ConnectionDecider.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>, one overload per state: the whole decision table of section 3.</td></tr>
+  <tr><td><code>Monitoring/ConnectionDecisions.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Decide</code>, one overload per state: the whole decision table of section 3.</td></tr>
   <tr><td><code>Monitoring/ReconnectPolicy.cs</code></td><td><span class="pill pure">pure</span></td><td>Initial and maximum backoff, maximum attempts, <code>CanRetry</code>, <code>CalculateNextBackoff</code>.</td></tr>
   <tr><td><code>Monitoring/ConnectionState.cs</code></td><td><span class="pill data">data</span></td><td>Union of the states the loop acts on: Starting, Connecting, Streaming, Reconnecting.</td></tr>
   <tr><td><code>Monitoring/Resolution.cs</code>, <code>StreamRead.cs</code></td><td><span class="pill data">data</span></td><td>The observation unions: resolving the container (Starting, Reconnecting) and reading the stream (Connecting, Streaming).</td></tr>
@@ -495,7 +495,7 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduceMotion) { document.querySelectorAll("svg animateMotion").forEach(motion => motion.parentElement.remove()); }
 
-  // ---- The decision table, mirrored from ConnectionDecider and ReconnectPolicy ----
+  // ---- The decision table, mirrored from ConnectionDecisions and ReconnectPolicy ----
   const INITIAL = 1, MAX_BACKOFF = 30, MAX_ATTEMPTS = 10;
   const canRetry = failures => failures <= MAX_ATTEMPTS;
   const nextBackoff = current => Math.min(current * 2, MAX_BACKOFF);

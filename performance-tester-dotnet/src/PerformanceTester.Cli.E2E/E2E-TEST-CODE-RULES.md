@@ -16,54 +16,7 @@ Run them with `dotnet test src/PerformanceTester.Cli.E2E` (Docker running, k6 in
 
 ## Example
 
-```csharp
-namespace PerformanceTester.Cli.E2E.Scenarios.TestCommand;
-
-/// <summary>A full test run against a reference service: what it shows, what it writes, what it monitors.</summary>
-public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
-{
-    [Fact]
-    public async Task UserGetsTheServiceMeasuredAndItsReports_AfterATestRun()
-    {
-        // Given
-        await ReferenceService.IsRunningAsync();
-
-        // When
-        var test = new Command.Test();
-        var port = new Option.Port(ReferenceService.Port);
-        var database = new Option.Database(ReferenceService.Database);
-        var events = new Option.Events(50);
-        var apiDuration = new Option.ApiDuration(TimeSpan.FromSeconds(2));
-        var warmupEvents = new Option.WarmupEvents(10);
-        var warmupApiCalls = new Option.WarmupApiCalls(2);
-        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
-        await Terminal.PerformanceTester.RunAsync(
-            test, port, database, events, apiDuration, warmupEvents, warmupApiCalls, resultsFolder);
-        await Terminal.PerformanceTester.WaitUntilFinishedAsync();
-
-        // Then
-        var configuration = Terminal.PerformanceTester.ConfigurationTable.Read();
-        var results = Terminal.PerformanceTester.ResultsTable.Read();
-        var messages = Terminal.PerformanceTester.Messages.Read();
-        var folder = ResultsFolder.Read();
-        var exit = Terminal.PerformanceTester.Exit.Read();
-        var inactivityTimeout = new Option.InactivityTimeout(TimeSpan.FromMinutes(2));
-        Asserting.That(configuration).ShowsTheSettings(
-            events, apiDuration, port, database, resultsFolder, warmupEvents, warmupApiCalls, inactivityTimeout);
-        Asserting.That(results)
-            .ShowsAThroughputForEveryPhase()
-            .ShowsEveryApiCallSucceeded()
-            .ShowsTheRequestsTheServiceServed(ReferenceService, warmupApiCalls);
-        Asserting.That(messages)
-            .ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}")
-            .ShowsNoOtherWarning()
-            .ShowsNoError();
-        Asserting.That(folder).HasTheReportsOfOneTestRun();
-        var success = new ExitStatus.Success();
-        Asserting.That(exit).ExitedWith(success);
-    }
-}
-```
+`UserGetsTheServiceMeasuredAndItsReports_AfterATestRun` in [`Scenarios/TestCommand/Run/RunTests.cs`](Scenarios/TestCommand/Run/RunTests.cs) is the reference scenario: a Given, the command typed as vocabulary cases, a wait, then every part of the output read into variables and asserted in the CLI's words. Read it next to these rules.
 
 ## a. Test shape
 
