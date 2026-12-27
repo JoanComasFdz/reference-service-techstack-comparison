@@ -45,7 +45,8 @@ Each phase hands its output to the next, and the first failure ends the run with
 | Path | Role |
 |---|---|
 | `Orchestrator.cs` | Shell: the run. The slices are constructor dependencies; each phase is a private method taking the configuration and the token; `RunPhaseAsync` reports a phase and turns its failure into the run's error. |
-| `OrchestratorLogs.cs` | The log events of `Orchestrator`: one `[LoggerMessage]` extension method on `ILogger` per event. |
+| `OrchestratorLogs.cs` | The log events of `Orchestrator`: one `[LoggerMessage]` extension method on `ILogger` per event. The run's first line (`LogRunStarting`) has the tester's version and the settings; its last says it completed, failed or was cancelled (`LogRunCancelled`, written before the cancellation is rethrown to the CLI). |
+| `Results/TesterVersion.cs` | The tester's version, for the report's `tester_version` and the run's first line. |
 | `TestConfiguration.cs`, `TestRunProgress.cs`, `TestRunError.cs`, `TestPhase.cs` | Public data: the settings, the progress union, the failure, the phases. |
 | `ApiSettings.cs`, `MonitoredContainers.cs`, `ContainerOverrides.cs`, `PostgresServer.cs` | Public data, with `Parse` (pure) from plain values: the API tests' settings, the containers to monitor, the containers a run names instead, the PostgreSQL server. |
 | `ServiceCollectionExtensions.cs` | `AddOrchestration(...)`: registers every slice and `Orchestrator`. |

@@ -28,13 +28,13 @@ public sealed partial class ConsumerConnection : IAsyncDisposable
     [LoggerMessage(Level = LogLevel.Information, Message = "✓ Target count reached: {Received}/{EventCount} events")]
     private partial void LogTargetReached(int received, EventCount eventCount);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "EventConsumer disconnecting from RabbitMQ...")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Disconnecting the consumer from RabbitMQ")]
     private partial void LogDisconnecting();
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "RabbitMQ connection was already closed")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "RabbitMQ consumer connection was already closed")]
     private partial void LogConnectionAlreadyClosed(Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "✓ EventConsumer disconnected")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Consumer disconnected from RabbitMQ")]
     private partial void LogDisconnected();
 
     private readonly ChannelConnection<IConnection, IChannel> _open;

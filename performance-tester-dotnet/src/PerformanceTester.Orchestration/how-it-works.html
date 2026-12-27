@@ -577,7 +577,7 @@
     if (!measured) {
       node("Reporting", "off");
       $("rn-out").innerHTML = thrown
-        ? '<div class="result throw">throws OperationCanceledException (after Teardown)</div>'
+        ? '<div class="result throw">logs "run … was cancelled", throws OperationCanceledException (after Teardown)</div>'
         : `<div class="result fail">${esc(failure)}</div>`;
     } else {
       node("Reporting", "active");

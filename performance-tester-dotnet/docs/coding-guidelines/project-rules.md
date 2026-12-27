@@ -53,12 +53,12 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 ## Logging
 
 - **A log event is a `[LoggerMessage]` method.** A class with up to 5 keeps them as `private partial void Log…`, in one block at the top of the class, before its fields, never interleaved with the code that calls them. A class with 6 or more moves them to a sibling file, `<Class>Logs.cs`: an `internal static partial class <Class>Logs` of `ILogger` extension methods, called as `_logger.LogRunStarting(…)` (`OrchestratorLogs`, `ApiLoadTesterLogs`).
-- **No Log method is shared:** two places that log, even with the same words, have two methods (`LogEventTestCpuCoarse`, `LogApiTestCpuCoarse`).
+- **Two log events never share a text,** so a search for a line's text finds one function, and the baseline's one caller is the place: say what differs (`RabbitMQ publisher connection was already closed`, `… consumer …`). (checked)
+- **A run's first line says what ran:** `LogRunStarting` carries the tester's version and the settings that change the result, never a connection string. Its last line says how it ended: `LogRunCompleted`, `LogRunFailed`, or `LogRunCancelled`, which the Orchestrator writes and rethrows, because the CLI only shows a cancellation and the run's id is in the log context only there.
 - **A field's name says its unit** when it has one (`{DurationSeconds}`, `{TimeoutSeconds}`); a value object field logs its `ToString()`, which never shows a password.
 - **A failure a slice returns is logged once,** by the Orchestrator's `LogRunFailed` where the run ends; the slice doesn't log it too. A failure the slice handles itself (a retry, a skipped read) is logged by the slice.
 - **The log file adds the run and the phase** to every line of a test run (`[run <id>] [<Phase>]`, from the `TestRunId` and `Phase` the Orchestrator pushes into the log context); the terminal shows the line without them.
 - **A log that can't be written never ends a command.** Serilog drops a line its sink can't write; `Program` records the first such failure from Serilog's `SelfLog`, catches the `IOException` closing the log can throw (a full disk), keeps the command's exit code and ends with one `[WARN]` line.
-- **`Program`'s one bootstrap line uses Serilog's static `Log`:** it is written before a host, and so an `ILogger`, exists.
 
 ## Arguments
 
@@ -109,6 +109,7 @@ None of these is suppressed or baselined: fix the code.
 | Tests mirror folders; no test project references another | `Architecture.Tests`: `TestFolders`, `TestProjectReferences` |
 | No warning properties in projects | `Architecture.Tests`: `WarningSettings` |
 | One clock for measurements | `Architecture.Tests`: `WallClockReads` |
+| Two log events never share a text | `Architecture.Tests`: `LogTexts` |
 | Docs name only `.cs` files that exist | `Architecture.Tests`: `DocReferences` |
 | XML doc comments | CS1591 with `GenerateDocumentationFile` |
 | Formatting | `dotnet format --verify-no-changes` in CI |
