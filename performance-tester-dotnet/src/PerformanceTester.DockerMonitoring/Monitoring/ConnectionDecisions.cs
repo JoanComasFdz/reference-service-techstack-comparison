@@ -22,7 +22,7 @@ namespace PerformanceTester.DockerMonitoring.Monitoring;
 /// <item><term>any + Cancelled</term><description>Stop; report MonitoringCompleted.</description></item>
 /// </list>
 /// </remarks>
-internal static class ConnectionDecider
+internal static class ConnectionDecisions
 {
     /// <summary>Decides what follows resolving the container.</summary>
     public static MonitorStep Decide(ConnectionState.Starting state, Resolution resolution, ContainerName containerName) =>

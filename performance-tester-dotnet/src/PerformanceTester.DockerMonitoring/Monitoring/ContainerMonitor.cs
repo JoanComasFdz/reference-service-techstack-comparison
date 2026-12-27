@@ -7,7 +7,7 @@ using PerformanceTester.Infrastructure.ValueObjects;
 namespace PerformanceTester.DockerMonitoring.Monitoring;
 
 /// <summary>
-/// Monitors one container: the shell around <see cref="ConnectionDecider"/>. Each turn of its loop observes what
+/// Monitors one container: the shell around <see cref="ConnectionDecisions"/>. Each turn of its loop observes what
 /// the current state calls for, lets the decider choose the next step, and carries out the actions it returned.
 /// </summary>
 internal sealed class ContainerMonitor
@@ -88,7 +88,7 @@ internal sealed class ContainerMonitor
     private async Task<MonitorStep> StepFromStartingAsync(ConnectionState.Starting state, CancellationToken stopping)
     {
         var resolution = await ResolveAsync(stopping);
-        return ConnectionDecider.Decide(state, resolution, _containerName);
+        return ConnectionDecisions.Decide(state, resolution, _containerName);
     }
 
     private async Task<MonitorStep> StepFromConnectingAsync(ConnectionState.Connecting state, CancellationToken stopping)
@@ -96,13 +96,13 @@ internal sealed class ContainerMonitor
         var metrics = _client.StreamMetricsAsync(state.ContainerId, _containerName, stopping);
         var stream = metrics.GetAsyncEnumerator(stopping);
         var first = await ReadNextAsync(stream);
-        return ConnectionDecider.Decide(state, stream, first, _containerName);
+        return ConnectionDecisions.Decide(state, stream, first, _containerName);
     }
 
     private async Task<MonitorStep> StepFromStreamingAsync(ConnectionState.Streaming state)
     {
         var read = await ReadNextAsync(state.Stream);
-        return ConnectionDecider.Decide(state, read, _containerName);
+        return ConnectionDecisions.Decide(state, read, _containerName);
     }
 
     private async Task<MonitorStep> StepFromReconnectingAsync(ConnectionState.Reconnecting state, CancellationToken stopping)
@@ -112,7 +112,7 @@ internal sealed class ContainerMonitor
 
         // A cancelled wait leaves the token cancelled, so resolving gives Resolution.Cancelled.
         var resolution = await ResolveAsync(stopping);
-        return ConnectionDecider.Decide(state, resolution, _containerName);
+        return ConnectionDecisions.Decide(state, resolution, _containerName);
     }
 
     private void CarryOut(

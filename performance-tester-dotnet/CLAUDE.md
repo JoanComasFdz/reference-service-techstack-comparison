@@ -5,7 +5,7 @@ Run from `performance-tester-dotnet/`. There is no solution file here: a bare `d
 - Build everything: `dotnet build src/PerformanceTester.sln`
 - Test everything (Docker running): `dotnet test src/PerformanceTester.sln`
 - One test project: `dotnet test src/PerformanceTester.Infrastructure.Tests`
-- One test class or method: `dotnet test src/PerformanceTester.Functional.Tests --filter "FullyQualifiedName~ResultTaskLinqExtensionsTests.Query_WhenEveryStepSucceeds_ShouldSeeEveryValue"`
+- One test class or method: `dotnet test src/PerformanceTester.Functional.Tests --filter "FullyQualifiedName~ResultTaskLinqExtensionsTests+SelectMany.QueryWhereEveryStepSucceeds_SeesEveryValue"`
 - See integration test logs: add `--logger "console;verbosity=detailed"`
 - Formatting check, as CI runs it: `dotnet format src/PerformanceTester.sln --verify-no-changes`
 - End-to-end CLI tests (Docker running, k6 installed): `dotnet test src/PerformanceTester.Cli.E2E`
@@ -17,7 +17,6 @@ Run from `performance-tester-dotnet/`. There is no solution file here: a bare `d
 - Use `Docker.DotNet.Enhanced`, not `Docker.DotNet` (unmaintained).
 - Don't add `System.CommandLine.Hosting`; `CommandHost` builds a host per command and never starts it: nothing is a hosted service (the Orchestrator connects and disconnects the event consumer itself).
 - Don't add FluentAssertions (v8 needs a paid license); tests use xUnit `Assert` and `JoanComasFdz.AssertingThat`.
-- A change to a slice's behaviour or structure updates its README and `how-it-works.html` in the same PR (the `how-it-works-page` skill).
 
 ## Gotchas
 

@@ -1,10 +1,14 @@
 # Java 25 Spring Boot reference service
 
-Spring Boot 4.2.1 on the JVM (Java 25): Spring Web MVC, Spring Data JPA (Hibernate) with the PostgreSQL JDBC driver, and Spring AMQP (versions in `pom.xml`). The event types come from [`java25.events`](../java25.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service) without deviation. The listener acknowledges each message manually after the row is stored.
+Spring Boot 4.2.1 on the JVM (Java 25): Spring Web MVC, Spring Data JPA (Hibernate) with the PostgreSQL JDBC driver, and Spring AMQP (versions in `pom.xml`). The event types come from [`java25.events`](../java25.events). It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service). The listener acknowledges each message manually after the row is stored.
 
 On startup Hibernate (`ddl-auto: update`) creates the table `java25springboot_instrument_status`. It adds missing columns but doesn't change or drop existing ones.
 
 Spring Data's `save()` runs in a transaction, so an insert sends `BEGIN`, `INSERT`, `COMMIT`; that default stays. Spring AMQP publishes persistent messages by default, so the KPI publish sets them non-persistent, as the [common rules](../README.md#rules-for-every-service) ask. On the JVM it runs on the GraalVM CE JDK, whose top-tier JIT compiler is Graal, not HotSpot's C2 ([runtimes and memory](../README.md#runtimes-and-memory)).
+
+## Deviations
+
+None.
 
 ## Configuration
 

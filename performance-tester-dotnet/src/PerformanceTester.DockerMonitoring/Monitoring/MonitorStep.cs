@@ -3,7 +3,7 @@ using Dunet;
 namespace PerformanceTester.DockerMonitoring.Monitoring;
 
 /// <summary>
-/// What <see cref="ConnectionDecider"/> returns: whether to keep monitoring, and the actions to carry out now.
+/// What <see cref="ConnectionDecisions"/> returns: whether to keep monitoring, and the actions to carry out now.
 /// </summary>
 [Union]
 internal partial record MonitorStep

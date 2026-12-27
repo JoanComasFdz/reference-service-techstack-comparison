@@ -21,7 +21,7 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 
 ## Loops
 
-- **A long-running loop is a Stateful Shell** ([Axiom 28](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-28-stateful-shell.md)): the monitors, the event tracker, the warmup batches and the progress line. Each turn gathers what the current state needs, calls a pure `Decide(state, observation)` that returns the next step and an action union, and carries those out. The shell has no `if` on what it observed. ProcessMonitoring's `Sampler` is the reference.
+- **A long-running loop is a Stateful Shell** ([Axiom 28](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-28-stateful-shell.md)): the monitors, the event tracker, the warmup batches and the progress line. Each turn gathers what the current state needs, calls a pure decision that returns the next step and an action union, and carries those out. The decision is a static `Decide(state, observation)` (`Sampler.Decide`) or a method on the state record (`EventTracking.Decide`); the progress line is driven by commands, so it is the baseline's `Transition(state, command)` (`ProgressLine.Transition`). The shell has no `if` on what it observed. ProcessMonitoring's `Sampler` is the reference.
 - **"The first one that works" is a lazy async query,** not a loop: `ToAsyncEnumerable()`, then `Select` or `Where` with the effect, then `FirstOrDefaultAsync` (`ServiceDiscovery.FindFirstAsync`, `ApiLoadTester.FindK6Async`). The next candidate runs only when the ones before it failed.
 - **A loop inside one call stays a plain loop** when its shape is one LINQ doesn't name: waiting between attempts (`Retry`), counting failures in a row (`ApiWarmup`), sending in batches (`EventPublisher`).
 
@@ -30,12 +30,12 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 - **`Result` and `Option` come from `PerformanceTester.Functional`.** Use `Match` or the combinators (`ValueOr`, `OrThrow`, `MapError`, `Ensure`, `Tap`, the LINQ railway); `IsSuccess` and the like are internal. A missing combinator is added to `Functional`.
 - **The baseline's `Map` and `Bind` are LINQ's `Select` and `SelectMany`,** so a railway reads as a query (`from … in … select`); `BindAsync` chains a step that returns a `Task<Result>`.
 - **A side effect on one case is `Tap`,** not a `Match` with an empty arm.
-- **`using static` shortens construction** in a file that builds `Result`s: `using static PerformanceTester.Functional.Result<System.TimeSpan, DurationParseError>;` then `return new Success(…)`. Fully qualify the types.
+- **`using static` shortens construction** in a file that builds `Result`s: `using static PerformanceTester.Functional.Result<PerformanceTester.Infrastructure.ValueObjects.ProcessId, string>;` then `return new Success(…)`. Fully qualify the types.
 
 ## Value objects
 
 - **Every primitive with a rule is a value object,** measured numbers, configuration and names included. A primitive with no rule (a timestamp, a raw CPU time) stays primitive.
-- **The boundary is a slice's public API:** its records hold value objects; a step's internal record may stay primitive. Reporting's types are plain numbers, the report files' shape.
+- **The boundary is a slice's public API:** its records hold value objects; a step's internal record may stay primitive. Reporting's types are plain numbers, the report files' shape. SystemMonitoring's machine description (`Machine`, `MachineCpu`, `MachineRam`, `MachineDisk`) is labels read from the operating system for people, with no rule, so it stays primitive.
 - **No back doors.** A value derived from a valid one comes from an operation that can't fail (`SampleCount.Zero`, `count.Next()`). A value whose source guarantees the rule is `Parse(…).OrThrow()`, with a comment that says why it can't fail; tests build values the same way. Input that can be invalid is parsed and its `Result` composed.
 - **A pure function that builds a value object may be a static method on it** (`ServiceName.FromCommandLine`).
 - **`ToString()` returns the underlying value;** unwrap `.Value` only where a primitive-typed API needs it.
@@ -48,7 +48,7 @@ What performance-tester-dotnet adds to [coding-rules-csharp.md](coding-rules-csh
 - **Cancellation follows the baseline:** a long-running loop ends normally, one-shot work lets the exception propagate. The test is whether anyone uses what was done so far: a monitor's samples are used, half a tracked event count isn't (`EventConsumer.TrackEventsAsync` throws).
 - **A loop wraps each framework wait once,** where it is called (`ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing)`, `AwaitCancellationAsNoneAsync()`), and returns what was gathered. A fault is rethrown.
 - **The run's cancellation throws** `OperationCanceledException`, documented with `<exception>`; only the CLI catches it, to report the command as cancelled.
-- **The one catch-all** fails whoever waits on the work (a `TaskCompletionSource`) and rethrows.
+- **No catch-all:** every `catch` names the exceptions it expects, by type or with a `when` filter.
 
 ## Logging
 
@@ -86,7 +86,7 @@ Code reads top to bottom, so an argument that computes something gets its own li
 ## Documentation
 
 - **Public members of the data-collection slices, Setup and Infrastructure have XML doc comments.** (checked: CS1591)
-- **Each slice has a README and a `how-it-works.html`;** a change to a slice's behaviour or structure updates both in the same PR. How to write the page: the `how-it-works-page` skill (`.claude/skills/how-it-works-page/SKILL.md`).
+- **The ten slices have a README and a `how-it-works.html`:** Cli, Orchestration, Setup, EventPublishing, EventConsuming, ApiLoadTesting, ProcessMonitoring, DockerMonitoring, SystemMonitoring and Reporting. The kernel (Functional, Infrastructure) and the tools (Analyzers, IntegrationTesting, Testing) have a README and no page. A change to a project's behaviour or structure updates its README, and a slice's page, in the same PR. How to write the page: the `how-it-works-page` skill (`.claude/skills/how-it-works-page/SKILL.md`).
 
 ## What the build checks
 

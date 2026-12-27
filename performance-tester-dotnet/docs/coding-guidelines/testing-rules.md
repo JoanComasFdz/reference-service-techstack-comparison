@@ -20,7 +20,7 @@ Tests are named by what they test, as [Chapter 4 of the Coding Playbook](https:/
 
 ## Rules
 
-- **Test code follows the same rules as production code:** the [baseline](coding-rules-csharp.md), [architecture.md](architecture.md) and [project-rules.md](project-rules.md), with the exceptions stated there.
+- **Test code follows the same rules as production code:** the [baseline](coding-rules-csharp.md), [architecture.md](architecture.md) and [project-rules.md](project-rules.md), with the exceptions stated there. Naming included, with one exception: a class that builds test data is `<Type>Builder` (`SystemInfoBuilder`), as builders are named everywhere.
 - **A test's name is `Situation_Outcome`,** as [Chapter 4](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter4/02-readable-tests.md#a-test-name-states-a-fact) names it: both parts always, the outcome in the third person, no `Should`, `When` or `Given`.
   - A function test sits in a nested class named after the function, and names the rule: `SamplerTests+Decide.StartingAndExited_StopsAndReportsExitedWithNoSamples`. Tests of data or properties stay in the outer class.
   - A component test names what the caller of its API sees, in a class named after the component: `EventConsumerTests.TrackingWhenNoEventsArrive_FailsWithTheInactivityTimeout`.
@@ -49,7 +49,7 @@ public static async Task DatabaseTableHasRows(
 await Asserting.That(System.PostgreSQL).DatabaseTableHasRows(dbName, "test_table");
 ```
 
-not `Asserting.That(rowCount).HasRows()`: the row count is something the test gathered, not what the call under test returned. The same goes for a slice (`Asserting.That(System.EventConsuming.Consumer).HasValidThroughputSamples()`), for the task of a call that returns a `Result` (`await Asserting.That(tracking).Succeeds()`) and for a `ProgressRecorder<T>`.
+not `Asserting.That(rowCount).HasRows()`: the row count is something the test gathered, not what the call under test returned. The same goes for a slice (`Asserting.That(System.EventConsuming).FailedToConnectBecauseRabbitMqIsUnreachable()`), for the task of a call that returns a `Result` (`await Asserting.That(tracking).Succeeds()`) and for a `ProgressRecorder<T>`.
 
 ## How the tests run
 
@@ -94,6 +94,6 @@ A change to a report's format fails these tests with a diff. To accept it, run t
 UPDATE_GOLDEN_FILES=1 dotnet test src/PerformanceTester.Reporting.IntegrationTests --filter "FullyQualifiedName~Golden"
 ```
 
-The format started as a main file and seven supplementary files; readers of it ignore fields they don't know. The .NET tester added `results.phase0_warmup`, `was_aborted` and `abort_reason`, the measured response times, `elapsed_seconds` in the metrics samples and `….write-api-throughput.json`, then (Dec 2026) wrote the whole `TestReport` as one file, samples included and without the summaries the comparison computes anyway. After deleting or renaming a golden file, rebuild the test project from clean (or delete its `bin/…/GoldenFiles/`): the build copies the folder but doesn't remove files from the copy.
+The format started as a main file and seven supplementary files; readers of it ignore fields they don't know. The .NET tester added `results.phase0_warmup`, `was_aborted` and `abort_reason`, the measured response times, `elapsed_seconds` in the metrics samples and `….write-api-throughput.json`, then (Dec 2026) wrote the whole `TestReport` as one file, samples included, with the `summary` the comparison and the chart read. After deleting or renaming a golden file, rebuild the test project from clean (or delete its `bin/…/GoldenFiles/`): the build copies the folder but doesn't remove files from the copy.
 
 The fixture's values are already rounded as the files keep them, so the report `TestReportLoader` reads back equals the one written, field by field (`TestReportLoaderTests`, and `ReportFilesTests` in `PerformanceTester.Reporting.Tests`): round-trip tests compare whole records with `Assert.Equivalent(..., strict: true)`, not a few chosen fields.

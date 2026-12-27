@@ -1,12 +1,14 @@
 # Java 21 Quarkus reference service
 
-Quarkus 3.35.4 (Java 21): Quarkus REST with Jackson, Hibernate ORM with Panache over the PostgreSQL JDBC driver, and SmallRye Reactive Messaging for RabbitMQ (versions in `pom.xml`). The event types come from [`java21.events`](../java21.events). It runs as a GraalVM native executable for benchmarks, or as a JAR on the JVM for quick runs. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service), with one deviation.
-
-**`@Transactional` handler.** The message handler (`StatusChangedHandler.java`) is `@Transactional`: Hibernate ORM in Quarkus writes only inside a transaction (Panache's `persist` fails without one). It is also `@Blocking`, so the database write runs on a worker thread.
+Quarkus 3.35.4 (Java 21): Quarkus REST with Jackson, Hibernate ORM with Panache over the PostgreSQL JDBC driver, and SmallRye Reactive Messaging for RabbitMQ (versions in `pom.xml`). The event types come from [`java21.events`](../java21.events). It runs as a GraalVM native executable for benchmarks, or as a JAR on the JVM for quick runs. It implements the [reference service specification](../../README.md#reference-service-specification) and follows the [common rules](../README.md#rules-for-every-service).
 
 - `ReflectionConfiguration.java` registers the event classes for reflection, so Jackson can deserialize them in the native executable.
 - On startup Hibernate (`quarkus.hibernate-orm.database.generation=update`) creates the table `java21quarkusgraal_instrument_status`.
 - The database is `java21quarkus_db`, not `java21quarkusgraal_db`.
+
+## Deviations
+
+**`@Transactional` handler.** The message handler (`StatusChangedHandler.java`) is `@Transactional`: Hibernate ORM in Quarkus writes only inside a transaction (Panache's `persist` fails without one). It is also `@Blocking`, so the database write runs on a worker thread.
 
 ## Configuration
 

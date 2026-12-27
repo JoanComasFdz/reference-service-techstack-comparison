@@ -4,7 +4,7 @@ Every service implements the [reference service specification](../README.md#refe
 
 ## Rules for every service
 
-The services must stay comparable. A change to one service's behaviour or configuration applies to all of them, or is recorded as a deviation in that service's README.
+The services must stay comparable. A change to one service's behaviour or configuration applies to all of them, or is recorded as a deviation in that service's README, under its `## Deviations` heading (which says None when there is none).
 
 - Use the framework's defaults and idiomatic patterns: no tuning, no batching (one message, one `INSERT`), no caching.
 - No explicit transactions in the code: one `INSERT` is atomic on its own. Where the framework wraps a write in a transaction by default (GORM, Spring Data's `save()`), that default stays; [what each service sends](#what-each-service-sends) shows which do. The exceptions in the code are Python, where SQLAlchemy needs `commit()` / `rollback()`, and Quarkus, where Panache's `persist` needs `@Transactional`.
