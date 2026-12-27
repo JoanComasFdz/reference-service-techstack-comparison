@@ -1,6 +1,6 @@
 # PerformanceTester.ProcessMonitoring
 
-Samples the CPU, memory and thread count of the service under test while the event test runs.
+Samples the CPU, memory and thread count of the service under test while a run is measured, from the event test to the end of the write API test.
 
 <a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/ProcessMonitoring/"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
@@ -45,13 +45,10 @@ A recording is one measured window: each `StartAsync` starts a new one, so there
 
 ## Structure
 
-| Path | Role |
+| Folder | Role |
 |---|---|
-| `ProcessMonitor.cs` | Shell: the public slice class. `StartAsync` starts a recording whose loop opens the process, then samples: observe what the state calls for, call `Sampler.Decide`, carry out the actions it returns. The loop keeps its samples and returns them when the recording stops. |
-| `ProcessMonitorLogs.cs` | The log events of `ProcessMonitor`: one `[LoggerMessage]` extension method on `ILogger` per event. |
-| `ProcessMetrics.cs`, `ProcessMonitorProgress.cs` | Public data: one sample, and the progress events. |
-| `ServiceCollectionExtensions.cs` | `AddProcessMonitoring()` and `AddProcessMonitoring(SamplingInterval)`. |
-| `Sampling/` | The sampler state machine. `Sampler.cs` and `CpuUsage.cs` are pure (`Sampler.Decide` holds the loop's whole decision table); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions; `CpuSample` and `SamplingTarget` are records. |
-| `ValueObjects/` | `ThreadCount` and `ServiceName`, whose static `FromCommandLine` (pure) finds the service name in a command line. A service name is always one line: Linux allows line breaks in a file name, so `Parse` and `FromCommandLine` turn each run of control characters into a space (`ControlCharacters.Clean`, in Infrastructure); a name of nothing but control characters is `ServiceName.Unknown`. `SampleCount`, `SamplingInterval`, `CpuPercent`, `MemoryMB` and `CpuCount` come from `PerformanceTester.Infrastructure`, shared with other slices. |
+| (root) | The public API: `ProcessMonitor` (registered by `AddProcessMonitoring()`), and its data (`ProcessMetrics`, `ProcessMonitorProgress`). |
+| `Sampling/` | The sampler's state machine (pure: `Sampler.Decide`) and the CPU formula. |
+| `ValueObjects/` | `ThreadCount` and `ServiceName` (with `FromCommandLine`, pure; always one line). The sample count, interval, CPU and memory come from Infrastructure. |
 
-The pure functions are unit-tested in `PerformanceTester.ProcessMonitoring.Tests`. Integration tests (`PerformanceTester.ProcessMonitoring.IntegrationTests`) monitor the test process itself.
+The pure code is unit-tested in `PerformanceTester.ProcessMonitoring.Tests`; the integration tests monitor the test process itself.

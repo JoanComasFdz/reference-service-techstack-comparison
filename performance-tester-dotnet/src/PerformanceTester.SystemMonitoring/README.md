@@ -1,6 +1,6 @@
 # PerformanceTester.SystemMonitoring
 
-Samples the whole system's CPU and memory usage while the event test runs: the machine's background load, next to the service's own (ProcessMonitoring) and the containers' (DockerMonitoring). It also detects the machine itself (operating system, CPU, RAM, disks) for the report.
+Samples the whole system's CPU and memory usage while a run is measured, from the event test to the end of the write API test: the machine's background load, next to the service's own (ProcessMonitoring) and the containers' (DockerMonitoring). It also detects the machine itself (operating system, CPU, RAM, disks) for the report.
 
 <a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/SystemMonitoring/"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
@@ -27,11 +27,15 @@ var detector = provider.GetRequiredService<IMachineDetector>();
 var machine = await detector.GetMachineAsync(); // Machine: always a description, detected once
 ```
 
-`monitor.CpuCount` and `monitor.IsWsl2` describe the machine for the report. Each `StartAsync` starts a new recording (`Recording<T>`, from `PerformanceTester.Infrastructure`); cancelling `ct` while waiting for the first sample stops it and throws `OperationCanceledException`. The interval is a `SamplingInterval` (always positive): build one with `SamplingInterval.Parse(timeSpan)`, or use `SamplingInterval.Default`. `AddSystemMonitoring` throws `PlatformNotSupportedException` on anything but Linux or Windows.
+- `monitor.CpuCount` and `monitor.IsWsl2` describe the machine for the report.
+- Each `StartAsync` starts a new `Recording<T>` (Infrastructure). It fails, with the reason, when the system can't be read before the first sample; cancelling `ct` before then throws `OperationCanceledException`.
+- The interval is a `SamplingInterval` (`SamplingInterval.Parse(timeSpan)`, or `SamplingInterval.Default`, 500 ms).
+- `AddSystemMonitoring` throws `PlatformNotSupportedException` on anything but Linux or Windows.
+- `GetMachineAsync` always returns a description: a part it can't detect is unknown (`Undetected`).
 
 ## Where the metrics come from
 
-Decided once, when the slice is registered. WSL1 or WSL2 comes from `/proc/version` and `/run/WSL` (`WslKernel`); the machine detector uses the same answer.
+Decided once, when the slice is first resolved. WSL1 or WSL2 comes from `/proc/version` and `/run/WSL` (`WslKernel`); the machine detector uses the same answer.
 
 | Where the tester runs | Source |
 |---|---|
@@ -45,38 +49,32 @@ Decided once, when the slice is registered. WSL1 or WSL2 comes from `/proc/versi
 
 ## The machine
 
-`IMachineDetector` describes the machine a run was measured on (`Machine`: the operating system, `MachineCpu`, `MachineRam`, the `MachineDisk`s); Orchestration copies it into the report's `SystemInfo`. It is the slice's one interface, because there are two implementations, and `AddSystemMonitoring` picks one, once:
+`IMachineDetector` describes the machine (`Machine`: the operating system, `MachineCpu`, `MachineRam`, the `MachineDisk`s); Orchestration copies it into the report. It has two implementations, so it is the slice's one interface, and `AddSystemMonitoring` picks one:
 
-- **`LinuxMachineDetector`** reads `/etc/os-release` (the distribution's name), `/proc/cpuinfo` and `/proc/meminfo` (`ProcMeminfo.ParseRam`, the parser the sampler uses), and runs `lsblk`; the WSL version is the one `PlatformDetection` found. Under WSL2 the RAM and the disks are the Windows host's, asked of PowerShell (`Win32_PhysicalMemory`, `Get-PhysicalDisk`), because WSL only sees its virtual machine; when PowerShell can't tell, they come from `/proc/meminfo` and `lsblk`. The `Machine` says where each was read (`RamSource`, `DisksSource`: `HardwareSource.ThisMachine`, `WindowsHost` or `Wsl`), so the report can say when they are WSL's.
-- **`WindowsMachineDetector`** asks WMI for the CPU and RAM (`Win32_Processor`, `Win32_PhysicalMemory`) and PowerShell's `Get-PhysicalDisk` for the disks, or WMI's `Win32_DiskDrive` when PowerShell can't tell. WMI is only compiled in when the project is built on Windows.
+- **`LinuxMachineDetector`** reads `/etc/os-release`, `/proc/cpuinfo`, `/proc/meminfo` and `lsblk`. Under WSL2 the RAM and the disks are the Windows host's, asked of PowerShell, and the `Machine` says where each was read (`RamSource`, `DisksSource`).
+- **`WindowsMachineDetector`** asks WMI (compiled in only on Windows) and PowerShell's `Get-PhysicalDisk`.
 
-The detectors are shells: they read files and run commands (through Infrastructure's `CommandRunner`, with a time limit), and pure parsers (`ProcCpuinfo`, `ProcMeminfo`, `OsRelease`, `Lsblk`, `PhysicalDisks`, `PhysicalMemory`, `WmiHardware`) decide what the text says. A read or a command that fails is a `Result` failure with the reason (not there, not readable, not installed, timed out, exited with an error): the detector logs it as a warning and falls back, and with nothing left the part is unknown (`Undetected`: "Unknown CPU", no RAM, no disks). So `GetMachineAsync` always returns a description; it is detected at the first call and shared by every later one. Numbers are read and written in the invariant culture, and the text the machine reports (the CPU's model, the distribution, a disk's name, the manufacturer) is cleaned where it enters with `ControlCharacters.Clean`, so it stays on one line; listed disks are whole disks of at least 500 GiB (not virtual ones on Windows), their size written as "931.5G" or "1.9T".
-
-`PlatformDetection` is a `static` class that reads files, the environment and PowerShell: an exception to the project's rule that a static class is pure. It runs once, when `DetectedPlatform` is first resolved, and a class around it would add only wiring.
+A read or command that fails is logged as a warning and the detector falls back; with nothing left the part is unknown. The machine is detected at the first call and shared after it. Its text is cleaned where it enters (`ControlCharacters.Clean`); listed disks are whole disks of at least 500 GiB.
 
 ## Sampling
 
-The loop is a state machine. `Starting` reads the system at once, for the CPU baseline. `Sampling` waits for each tick, then reads and records a sample. When the recording stops, the tick is cancelled and the loop stops: there is no final sample, because a read right after the last one measures almost no time, and the reports only use the samples inside the test. If the system can't be read (a file, a query, a timeout), that read is skipped and logged: the state keeps its CPU baseline, so the next read that works covers the longer interval, as in the process sampler. A blip doesn't stop monitoring, and Orchestration's 5 s gap rule still flags a real hole in the series. Three failed reads in a row (`FailedReads.Limit`) stop monitoring. Before the first sample, the caller waiting in `StartAsync` then gets the reason as a failure, and Orchestration stops the run, which can't be measured without system metrics; the sampler doesn't log it, since Orchestration logs the failed run. After it, the series ends there, the sampler logs it as an error and the progress reports `Failed`: the run still ends, its system figures cover part of it, and the `test` command shows a `[WARN]` saying so.
+A state machine (`Sampling/Sampler`): `Starting` reads the CPU baseline, then `Sampling` reads and records a sample at each tick, until the recording stops (no final sample). A read that fails is skipped and logged, and the next one covers the longer interval. Three failed reads in a row (`FailedReads.Limit`) stop monitoring: before the first sample `StartAsync` fails; after it the series ends there, progress reports `Failed`, and the run goes on with a `[WARN]` that its system figures cover part of it.
 
 ## Progress
+
 
 `SystemMonitorProgress` is a Dunet union: `MonitoringRequested`, `FirstSampleCollected` (once, before its `SampleCollected`), `SampleCollected` for every sample, `Failed` (reason), and `MonitoringStopped` (always last).
 
 ## Structure
 
-| Path | Role |
+| Folder | Role |
 |---|---|
-| `SystemMonitor.cs` | Shell: the public slice class. `StartAsync` starts a recording whose loop observes what the state calls for (read `/proc`, or ask the PowerShell session), calls `Sampler.Decide` and carries out the actions; it keeps its samples and returns them when the recording stops. |
-| `SystemMonitorLogs.cs` | The log events of `SystemMonitor`: one `[LoggerMessage]` extension method on `ILogger` per event. |
-| `SystemMetrics.cs`, `SystemMonitorProgress.cs` | Public data: one sample, and the progress events. |
-| `IMachineDetector.cs`, `Machine.cs`, `MachineCpu.cs`, `MachineRam.cs`, `MachineDisk.cs`, `HardwareSource.cs` | The detector's interface and the machine it describes, with where its RAM and disks were read (public data). |
-| `ServiceCollectionExtensions.cs` | `AddSystemMonitoring()` and `AddSystemMonitoring(SamplingInterval)`: registers `DetectedPlatform` (from `PlatformDetection`, run on first resolve), `SystemMonitor` and the platform's `IMachineDetector`. |
-| `Platform/` | `PlatformDetection` (shell, once, when `SystemMonitor` or `IMachineDetector` is first resolved, not at registration: detects the container and the WSL version, finds PowerShell with `CommandRunner`, chooses the source) and its result `DetectedPlatform`; `SystemSource` (union: `/proc` or the Windows host), `WslKernel` (pure: WSL1 or WSL2 from `/proc/version`), `PlatformSignals` (pure: what `/proc/1/cgroup` says). |
-| `Reading/` | Pure parsers: `ProcStat` (CPU counters), `ProcMeminfo` (memory, and the machine's RAM), `WindowsQueries` (the PowerShell script and its output). Shell: `PowerShellSession`, the one PowerShell process the Windows host is read through. Records: `CpuCounters`, `MemoryUsage`; union `CpuReading` (counters or a load). |
-| `Sampling/` | The sampler state machine. `Sampler` (pure: the whole decision table) and `CpuUsage` (pure: the CPU formula); `SamplerState`, `Observation`, `SamplerStep` and `SamplerAction` are its unions; `FailedReads` counts the failed reads in a row. |
-| `Linux/` | `LinuxMachineDetector` (shell); `ProcCpuinfo`, `OsRelease`, `Lsblk`, `TextLines` (pure: what the files and `lsblk` say). |
-| `Windows/` | `WindowsMachineDetector` (shell); `PhysicalDisks`, `PhysicalMemory`, `PowerShellJson`, `PowerShell`, `WmiHardware` (pure: the PowerShell queries and what their JSON says; what WMI says); `PhysicalDisk`, `WmiProcessor`, `WmiMemoryModule`, `WmiDiskDrive` (data). `System.Management` (WMI) is only referenced when the project is built on Windows. |
-| `Hardware/` | `DiskSize`, `VirtualDisks`, `DiskType`, `MemoryType`, `MemoryModules`, `Undetected` (pure: which disks are listed and how, the disk and memory types, the RAM a list of modules makes, an undetected part); `MemoryModule` (data). Both Windows paths, WMI on Windows and PowerShell from WSL2, describe the RAM with `MemoryModules` and leave virtual disks out with `VirtualDisks`, so they can't drift apart. |
-| `ValueObjects/` | `MemoryPercent`. `SampleCount`, `SamplingInterval`, `CpuCount`, `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`. |
+| (root) | The public API: `SystemMonitor` (registered by `AddSystemMonitoring()`), `IMachineDetector`, and their data (`SystemMetrics`, `SystemMonitorProgress`, `Machine` and its parts). |
+| `Platform/` | `PlatformDetection` (a static shell, run once when the slice is first resolved): the container, the WSL version, PowerShell, and so the source. |
+| `Reading/` | Pure parsers of `/proc` and of the PowerShell output; `PowerShellSession`, the one PowerShell process the Windows host is read through. |
+| `Sampling/` | The sampler's state machine (pure) and the CPU formula. |
+| `Linux/`, `Windows/` | The two machine detectors (shells) and the pure parsers of what they read. |
+| `Hardware/` | Pure rules both Windows paths share: which disks are listed and how, the memory a list of modules makes. |
+| `ValueObjects/` | `MemoryPercent`; the sample count, interval, CPU count and percent, and memory come from Infrastructure. |
 
-The pure code is unit-tested in `PerformanceTester.SystemMonitoring.Tests`. Integration tests (`PerformanceTester.SystemMonitoring.IntegrationTests`) read the real system, detect the machine they run on, and run `PowerShellSession` against `pwsh` when it is installed.
+The pure code is unit-tested in `PerformanceTester.SystemMonitoring.Tests`; the integration tests read the real system, detect the machine they run on, and run `PowerShellSession` against `pwsh` when it is installed.

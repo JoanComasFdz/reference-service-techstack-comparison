@@ -21,9 +21,9 @@ Each slice is a project under `src/`, with a README and a `how-it-works.html` pa
 | [DockerMonitoring](src/PerformanceTester.DockerMonitoring/README.md) | Samples the PostgreSQL and RabbitMQ containers. |
 | [SystemMonitoring](src/PerformanceTester.SystemMonitoring/README.md) | Samples the machine's CPU and memory. |
 | [Reporting](src/PerformanceTester.Reporting/README.md) | Writes the report files and chart, and the comparison. |
-| `Functional` | `Result<TSuccess, TFailure>`, `Option<T>` and their combinators. |
+| [Functional](src/PerformanceTester.Functional/README.md) | `Result<TSuccess, TFailure>`, `Option<T>` and their combinators. |
 | `Analyzers` | PT0001, PT0002 and PT0003, the project's own analyzers ([README](src/PerformanceTester.Analyzers/README.md)). |
-| `IntegrationTesting`, `Testing` | Shared test helpers ([testing rules](docs/coding-guidelines/testing-rules.md#how-the-tests-run)). |
+| `IntegrationTesting`, `Testing` | Shared test helpers ([IntegrationTesting](src/PerformanceTester.IntegrationTesting/README.md), [Testing](src/PerformanceTester.Testing/README.md)). |
 
 Every slice has a `.Tests` project for its pure code and, except the CLI, an `.IntegrationTests` project; the CLI has `Cli.E2E`. `Architecture.Tests` and `Analyzers.Tests` test the source tree and the analyzers.
 

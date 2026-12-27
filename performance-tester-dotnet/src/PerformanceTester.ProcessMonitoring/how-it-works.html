@@ -129,7 +129,7 @@
 
 <h1>How ProcessMonitoring works</h1>
 <p class="lede">
-  While the event test runs, <code>ProcessMonitor</code> measures the service under test every 500&nbsp;ms:
+  While a run is measured, from the event test to the end of the write API test, <code>ProcessMonitor</code> measures the service under test every 500&nbsp;ms:
   how much CPU it used, how much memory it holds and how many threads it runs. This page walks through the
   lifecycle, the sampler state machine, one sampling step, the CPU formula and how the service name is found.
   The animations are simulations written in this page; they do not run the real code.

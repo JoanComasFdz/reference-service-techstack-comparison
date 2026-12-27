@@ -47,14 +47,11 @@ The call returns its own samples when it reaches the target; the consumer keeps 
 
 ## Structure
 
-| Path | Role |
+| Folder | Role |
 |---|---|
-| `EventConsumer.cs` | Shell: `ConnectAsync` opens a connection, subscribes the queue and hands it over as a `ConsumerConnection`. Its constants `DefaultQueueName` and `EventType` (`instrumentstatus.kpi.updated`) are what the test report records. |
-| `ConsumerConnection.cs` | Shell: one open connection; runs the tracking loop on a 500 ms `PeriodicTimer` and closes the connection (`DisposeAsync`). |
-| `EventConsumerProgress.cs`, `EventThroughputSample.cs` | Public data: the progress events, and one throughput sample. |
-| `ServiceCollectionExtensions.cs` | `AddEventConsuming(connectionString, queueName)`. |
-| `Tracking/` | `EventTracking` (pure: the call, its samples, and what `Decide` decides at each tick), `Tick` (record: the count and the last event's time, read at a tick), `TrackingDecision` (union: waiting, reached, timed out), `TargetSignal` (wakes the loop at the target). |
-| `RabbitMq/` | `Deliveries` (counts events on RabbitMQ's callback, no lock: `Interlocked`, and wakes the loop at the target), `Subscription` (routing key, prefetch), `BrokerErrors` (pure: which RabbitMQ.Client and network exceptions mean the connection closed, turned into failures; the same list as EventPublishing's, which it can't share). The exchange name (`ReferenceServiceExchange`) and the connection-and-channel owner (`ChannelConnection`) come from `PerformanceTester.Infrastructure`, shared with EventPublishing. |
-| `ValueObjects/` | `QueueName`. `RabbitMqConnectionString` and `EventCount` come from `PerformanceTester.Infrastructure`. |
+| (root) | The public API: `EventConsumer` (registered by `AddEventConsuming(...)`), the `ConsumerConnection` it hands over, which runs the tracking loop, and their data (`EventConsumerProgress`, `EventThroughputSample`). |
+| `Tracking/` | Pure: what one tracking call decides at each tick, and its samples. |
+| `RabbitMq/` | Counting deliveries on RabbitMQ's callback, the queue's subscription, and which broker errors are expected (`BrokerErrors`: the same list as EventPublishing's, which it can't share, since slices don't reference each other and Infrastructure references no package). |
+| `ValueObjects/` | `QueueName`; the connection string and event count come from Infrastructure. |
 
-The pure code is unit-tested in `PerformanceTester.EventConsuming.Tests`. Integration tests (`PerformanceTester.EventConsuming.IntegrationTests`) consume from a Testcontainers RabbitMQ, publishing with the production EventPublisher.
+The pure code is unit-tested in `PerformanceTester.EventConsuming.Tests`; the integration tests consume from a Testcontainers RabbitMQ.

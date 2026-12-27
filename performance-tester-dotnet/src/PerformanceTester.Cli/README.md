@@ -77,24 +77,15 @@ Everything the CLI prints (numbers, durations, rates, percentages) is in the inv
 
 ## Structure
 
-| Path | Role |
+| Folder | Role |
 |---|---|
-| `Program.cs` | Shell: `Main`. The bootstrap log and closing it, the configuration (read once, parsed by `AppConfiguration.Parse`), the commands, and System.CommandLine's invocation. |
-| `Hosting/CommandHost.cs` | Shell: builds a host per command with only its services, and is the composition root (the one place that resolves a service: the `Orchestrator` the `test` command runs). It never starts the host: no command has a hosted service (the Orchestrator connects the event consumer in Setup and disconnects it in Teardown). |
-| `Hosting/ServiceCollectionExtensions.cs` | `AddTestRun(request)`: Orchestration, which registers the `Orchestrator`. `compare` has no host: Reporting's loader and comparison writer are static. |
-| `Configuration/AppConfiguration.cs` | Data, and `Parse` (pure): the configuration's values into the PostgreSQL server (Orchestration's `PostgresServer`), the RabbitMQ connection string and the containers to monitor (`MonitoredContainers.Parse`). |
-| `Testing/TestCommand.cs` | Shell: the `test` command, its options and its action: runs the `Orchestrator`, drives the progress line, prints the ending. |
-| `Testing/TestOptionValues.cs`, `TestRequest.cs`, `TestOutcome.cs` | Data: the options as typed; the validated request; how the run ended (union: measured, failed, cancelled). |
-| `Testing/TestOptions.cs` | Pure: the configuration and the options into a `TestRequest`, or every reason they can't be used (`Validation.Combine`). The API's options and the container options go to Orchestration as typed (`ApiSettings.Parse`, `ContainerOverrides.Parse`): the CLI never sees a slice's value objects. |
-| `Testing/TestOutput.cs`, `ConfigurationTable.cs`, `ResultsTable.cs` | Pure: the lines the `test` command prints, and its exit code. |
-| `Comparing/CompareCommand.cs` | Shell: the `compare` command; reads the reports and writes the comparison through Reporting's static classes. |
-| `Comparing/CompareOutcome.cs`, `CompareOutput.cs` | Data (union: saved, unwritable, nothing to compare, unreadable, cancelled) and pure: the lines and the exit code. |
-| `Progress/ProgressBar.cs` | Pure: a `TestRunProgress` into the progress line to show, hide or leave. |
-| `Screen/ConsoleScreen.cs` | Shell: the one console, for the commands' lines and the progress line. |
-| `Screen/ProgressLine.cs` | Pure: the progress line's state machine (`Transition(state, command)` → next state and console actions). |
-| `Screen/ConsoleLine.cs`, `ConsoleText.cs`, `ConsoleLines.cs`, `ScreenCommand.cs`, `ScreenAction.cs`, `ProgressLineState.cs`, `ScreenStep.cs` | Data, and pure builders for each kind of line (`[OK]`, `[WARN]`, `[ERROR]`, headings, table rows). |
-| `Ending/CommandEnding.cs`, `ExitCode.cs` | Data: the lines a command ends with, and its exit code. |
-| `Logging/LogWriteFailures.cs` | Shell: the first time the log couldn't be written, from Serilog's `SelfLog` or from closing the log in `Program`. |
-| `Logging/IncompleteLog.cs` | Pure: that failure into the `[WARN]` line the command ends with. |
+| (root) | `Program.cs`: `Main`, the bootstrap log, the configuration (read once, parsed by `AppConfiguration.Parse`), the commands and System.CommandLine's invocation. |
+| `Hosting/` | `CommandHost`, the composition root: a host per command with only its services, never started, which resolves the class a command runs (the `test` command's `Orchestrator`). |
+| `Configuration/` | The configuration's values parsed into what Orchestration takes. |
+| `Testing/` | The `test` command (shell): its options parsed into a `TestRequest` with every reason they can't be used (pure), the run, and the lines and exit code it ends with (pure). |
+| `Comparing/` | The `compare` command (shell) and its outcome's lines and exit code (pure). |
+| `Progress/`, `Screen/` | The progress bar (pure), the console (`ConsoleScreen`, the one shell that writes to it) and the progress line's state machine (`ProgressLine.Transition`, pure). |
+| `Ending/` | The lines a command ends with, and its exit code. |
+| `Logging/` | The first failure to write the log, and the `[WARN]` it ends the command with. |
 
 The pure code is unit-tested in `PerformanceTester.Cli.Tests`. `PerformanceTester.Cli.E2E` runs the real CLI against a fake reference service, with RabbitMQ and PostgreSQL in Testcontainers (rules: [E2E-TEST-CODE-RULES.md](../PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md)).

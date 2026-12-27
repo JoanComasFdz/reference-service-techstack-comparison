@@ -45,16 +45,13 @@ var purged = await queueCleaner.ClearAllAsync(ct);                   // Result<U
 
 ## Structure
 
-| Path | Role |
+| Folder | Role |
 |---|---|
-| `ServiceDiscovery.cs`, `DatabaseCleaner.cs`, `RowCounter.cs`, `QueueCleaner.cs` | Shells: the four public classes of the run. Each reads from the outside world (the OS, PostgreSQL, the Management API), calls pure code, and returns a `Result`. |
-| `DatabaseCleanerLogs.cs` | The log events of `DatabaseCleaner`: one `[LoggerMessage]` extension method on `ILogger` per event. |
-| `ClearDatabaseError.cs` | Public data: why clearing a database failed. |
-| `ServiceCollectionExtensions.cs` | `AddSetup(…)`: takes both connection strings and the Management API port already parsed, detects the platform, works out the Management API, then registers the four classes and Infrastructure's `CommandRunner` (if no slice has yet). |
-| `ProcessFinding/` | `ListeningProcessQuery` (pure union: the command for each platform and how to read its output), `SupportedPlatform` (union: Linux or Windows, detected once by `AddSetup`). |
-| `Database/` | `TruncateStatement` (pure: the table query, and the `TRUNCATE` with each name safely quoted), `CountStatement` (the query that adds up the rows of every table). |
-| `Queues/` | `ManagementApi` (pure: the API's address, credentials and vhost from the connection string, and its URLs), `PurgeSummary` (pure: the result of purging every queue), `QueuePurge` and `QueueInfo` (records). |
-| `Polling/` | `Retry` (runs an attempt until it succeeds, a fixed number of times, waiting between attempts; a failure it isn't told to retry ends it at once; the caller passes in what a retry logs). |
-| `ValueObjects/` | `PostgresConnectionString` and `RowCount`, see above. |
+| (root) | The public API: `ServiceDiscovery`, `DatabaseCleaner`, `RowCounter` and `QueueCleaner` (registered by `AddSetup(...)`), and `ClearDatabaseError`. |
+| `ProcessFinding/` | Pure: the command that lists listening ports on each platform, and how to read its output. |
+| `Database/` | Pure: the statements that list, truncate and count the tables. |
+| `Queues/` | Pure: the Management API's address and URLs, and what a purge returned. |
+| `Polling/` | `Retry`: runs an attempt until it succeeds, waiting between attempts. |
+| `ValueObjects/` | `PostgresConnectionString` and `RowCount`. |
 
-The pure code is unit-tested in `PerformanceTester.Setup.Tests`. Integration tests (`PerformanceTester.Setup.IntegrationTests`) run against Testcontainers PostgreSQL and RabbitMQ, and a TCP listener the test opens.
+The pure code is unit-tested in `PerformanceTester.Setup.Tests`; the integration tests run against Testcontainers PostgreSQL and RabbitMQ.
