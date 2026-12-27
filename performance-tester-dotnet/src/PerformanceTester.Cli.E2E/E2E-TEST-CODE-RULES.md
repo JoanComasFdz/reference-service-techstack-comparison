@@ -4,6 +4,14 @@ The rules for `PerformanceTester.Cli.E2E`, on top of the [testing rules](../../d
 
 Run them with `dotnet test src/PerformanceTester.Cli.E2E` (Docker running, k6 installed).
 
+## The scope: everything the CLI did
+
+**The scope of an E2E test is exactly everything the system under test did: the CLI, from the moment the command is typed until the prompt is back.** This is the design rule every other rule here serves.
+
+- **Nothing the CLI did is out of scope.** Its setup, its measured phases, its own work between and after them (reading the service's CPU time, counting the stored rows, stopping the monitors, writing the reports) and its teardown are all part of what a scenario checks.
+- **A scenario is never narrowed to leave a part of the run out.** When the CLI does something its output doesn't account for, such as a sample taken after the run it reports has ended, the CLI is fixed, not the scenario: the run's total runtime ends when the monitors stop for that reason.
+- **Nothing the CLI didn't do is in scope.** The reference service, the containers and the terminal are the world BaseE2E gives the scenario (rule b): a scenario sets them up, and checks only what the CLI showed, wrote and returned.
+
 ## Example
 
 ```csharp

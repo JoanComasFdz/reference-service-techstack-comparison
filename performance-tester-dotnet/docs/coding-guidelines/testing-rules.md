@@ -10,7 +10,7 @@ Tests are named by what they test, as [Chapter 4 of the Coding Playbook](https:/
 |---|---|---|
 | Function test | Pure code: values in, values out, no fakes and no mocking library. | `PerformanceTester.<Slice>.Tests` |
 | Component test | A slice's shell, through its public API registered with its `AddXxx()`, as a consumer would use it, against real PostgreSQL and RabbitMQ (Testcontainers). Never a mock. | `PerformanceTester.<Slice>.IntegrationTests` |
-| Product test | The CLI as a user runs it: the real executable against a fake reference service. | `PerformanceTester.Cli.E2E` |
+| Product test | The CLI as a user runs it: the real executable against a fake reference service. Its scope is exactly everything the CLI did, from the command typed to the prompt back ([E2E rules](../../src/PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md#the-scope-everything-the-cli-did)). | `PerformanceTester.Cli.E2E` |
 
 - **Test every behaviour of the public API,** the expected failures included. There is no coverage target. A flaky test is fixed, never retried.
 - **A trivial value object has no test** (a range or emptiness check); only complex parsing is tested.
