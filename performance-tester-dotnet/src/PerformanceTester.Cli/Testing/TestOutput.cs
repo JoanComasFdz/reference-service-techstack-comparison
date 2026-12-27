@@ -64,9 +64,7 @@ internal static class TestOutput
     private static ConsoleLine FormatWarning(RunWarning warning)
     {
         var text = warning.Match(
-            coarse => string.Create(
-                CultureInfo.InvariantCulture,
-                $"{coarse.Test}: the service's CPU time is only {coarse.Steps:F0} steps of the {coarse.StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {coarse.ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures"),
+            FormatCoarseCpuTime,
             notStored => string.Create(
                 CultureInfo.InvariantCulture,
                 $"The service stored {notStored.Rows:N0} rows for {notStored.EventCount:N0} events: the comparison won't rank this run"),
@@ -75,6 +73,27 @@ internal static class TestOutput
                 $"{unreadable.Test}: {unreadable.Lines:N0} lines of k6's output couldn't be read, so their measurements are missing from the results"),
             incomplete => $"The {incomplete.Monitor} monitor stopped: {incomplete.Reason}; its figures cover only part of the run");
         return ConsoleLines.FormatWarning(text);
+    }
+
+    /// <summary>
+    /// The coarse CPU time's line. A CPU time of no step has no share it can be off by (two steps of nothing is
+    /// infinite), so its line says that no CPU per unit can be given.
+    /// </summary>
+    private static string FormatCoarseCpuTime(RunWarning.CpuTimeCoarse coarse)
+    {
+        var invariant = CultureInfo.InvariantCulture;
+        if (coarse.Steps == 0)
+        {
+            return string.Create(
+                invariant,
+                $"{coarse.Test}: the service's CPU time is only 0 steps of the {coarse.StepMilliseconds} ms CPU clock, too little to give its CPU per unit; run more events or a longer API test for finer CPU figures");
+        }
+
+        var steps = coarse.Steps.ToString("F0", invariant);
+        var unit = steps == "1" ? "step" : "steps";
+        return string.Create(
+            invariant,
+            $"{coarse.Test}: the service's CPU time is only {steps} {unit} of the {coarse.StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {coarse.ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures");
     }
 
     private static CommandEnding DescribeFailure(TestRunError error)
