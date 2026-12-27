@@ -226,6 +226,7 @@ internal static class TestReportContent
             WasAborted = result.Outcome is ApiLoadTestOutcome.Aborted,
             AbortReason = abortReason,
             CpuSeconds = output.CpuTime.TotalSeconds,
+            UnreadableK6Lines = result.UnreadableLines.Value,
         };
     }
 

@@ -27,7 +27,7 @@ internal static partial class ApiLoadTesterLogs
     [LoggerMessage(Level = LogLevel.Information, Message = "Starting k6: k6 run --quiet --summary-mode=disabled --out json=- {Path}")]
     public static partial void LogK6Starting(this ILogger logger, string path);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "{UnreadableLines} lines of k6's output couldn't be read: their measurements, perhaps requests, are missing from the results")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{UnreadableLines} lines of k6's output couldn't be read: their measurements, perhaps requests, are missing from the results")]
     public static partial void LogOutputUnreadable(this ILogger logger, int unreadableLines);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "k6 exited with code {ExitCode}")]
