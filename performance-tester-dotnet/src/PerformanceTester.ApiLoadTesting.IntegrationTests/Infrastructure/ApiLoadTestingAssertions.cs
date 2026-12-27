@@ -57,8 +57,8 @@ public static class ApiLoadTestingAssertions
     }
 
     /// <summary>
-    /// Asserts that the load test counts the reads <paramref name="server"/> received and the ones it failed: as many,
-    /// or fewer by at most one per virtual user (a read still in flight when k6 stops isn't counted by k6, nor its failure).
+    /// Asserts that the load test counts the reads <paramref name="server"/> received and the ones it failed, exactly: k6
+    /// lets the read each virtual user has in flight when the duration ends finish, and counts it.
     /// </summary>
     public static async Task CountsTheReadsTheServerReceived(
         this AssertingThat<ApiLoadTester> assertingThat,
@@ -66,15 +66,14 @@ public static class ApiLoadTestingAssertions
         FakeReferenceService server)
     {
         var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
-        var inFlight = loadTest.VirtualUsers.Value;
         Assert.True(result.FailedRequests > 0, "Expected the server to fail some reads");
-        Assert.InRange(server.ReadsReceived, result.TotalRequests.Value, result.TotalRequests.Value + inFlight);
-        Assert.InRange(server.ReadsFailed, result.FailedRequests.Value, result.FailedRequests.Value + inFlight);
+        Assert.Equal(result.TotalRequests.Value, server.ReadsReceived);
+        Assert.Equal(result.FailedRequests.Value, server.ReadsFailed);
     }
 
     /// <summary>
-    /// Asserts that the load test counts as successful the writes <paramref name="server"/> confirmed: as many, or fewer
-    /// by at most one per virtual user (in flight when k6 stopped), and none failed.
+    /// Asserts that the load test counts as successful exactly the writes <paramref name="server"/> confirmed, the one
+    /// each virtual user had in flight when the duration ended included, and none failed.
     /// </summary>
     public static async Task CountsTheWritesTheServerConfirmed(
         this AssertingThat<ApiLoadTester> assertingThat,
@@ -82,10 +81,9 @@ public static class ApiLoadTestingAssertions
         FakeReferenceService server)
     {
         var result = await SucceedsAsync(assertingThat.InstanceToAssert, loadTest, _ => { });
-        var inFlight = loadTest.VirtualUsers.Value;
         var successful = result.TotalRequests.Value - result.FailedRequests.Value;
         Assert.Equal(RequestCount.Zero, result.FailedRequests);
-        Assert.InRange(server.WritesConfirmed, successful, successful + inFlight);
+        Assert.Equal(successful, server.WritesConfirmed);
     }
 
     /// <summary>
