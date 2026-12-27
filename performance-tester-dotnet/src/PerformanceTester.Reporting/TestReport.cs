@@ -13,7 +13,8 @@ public sealed record TestReport
     public required DateTime TestDate { get; init; }
 
     /// <summary>
-    /// Total test runtime in seconds (from start to final metric collected).
+    /// Total test runtime in seconds: from the start of Setup until the monitors stopped, right after the write API test
+    /// (in reports written before 27 Dec 2026, until the end of the write API test, a few milliseconds earlier).
     /// </summary>
     public required double TotalRuntimeSeconds { get; init; }
 

@@ -1,6 +1,7 @@
 using PerformanceTester.DockerMonitoring;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Recordings;
+using PerformanceTester.Infrastructure.Time;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.SystemMonitoring;
 
@@ -39,15 +40,16 @@ internal sealed class MonitorRecordings : IAsyncDisposable
     }
 
     /// <summary>
-    /// Stops every recording and returns what each recorded, and why any stopped on its own; one that never started
-    /// recorded nothing.
+    /// Stops every recording and returns what each recorded, why any stopped on its own, and when the last one stopped;
+    /// one that never started recorded nothing.
     /// </summary>
     public async Task<MonitorSamples> StopAsync()
     {
         var process = await StopAsync(_process);
         var system = await StopAsync(_system);
         var docker = await StopAsync(_docker);
-        return new MonitorSamples(process, system, docker, Stops);
+        var stoppedAt = RunClock.UtcNow.UtcDateTime;
+        return new MonitorSamples(process, system, docker, Stops, stoppedAt);
     }
 
     /// <summary>Stops every recording that still runs, without its samples.</summary>
