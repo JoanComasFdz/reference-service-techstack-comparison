@@ -48,7 +48,7 @@ jobs:
         with:
           fetch-depth: 0 # the selection step diffs against the pull request's base or the previous push
 
-      - name: Test the selection script
+      - name: Test the CI scripts, and check the service READMEs
         working-directory: ${{ github.workspace }}
         run: python3 -I -m unittest discover -s .github/scripts -p '*_test.py' -v
 

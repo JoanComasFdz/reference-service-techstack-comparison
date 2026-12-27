@@ -21,6 +21,19 @@ internal static class SourceFiles
         return files.Select(path => (path, ReadText(src, path))).ToList();
     }
 
+    /// <summary>The text of every <c>.cs</c>, project and <c>.props</c> file under <c>src/</c>, build output left out: every name the code and the build use.</summary>
+    public static IReadOnlyList<string> ReadCodeAndProjectsUnderSrc()
+    {
+        var src = FindSrcFolder();
+        string[] patterns = ["*.cs", "*.csproj", "*.props"];
+        return patterns
+            .SelectMany(pattern => Directory.EnumerateFiles(src, pattern, SearchOption.AllDirectories))
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Select(File.ReadAllText)
+            .ToList();
+    }
+
     private static string ReadText(string src, string path)
     {
         var file = Path.Combine(src, path);

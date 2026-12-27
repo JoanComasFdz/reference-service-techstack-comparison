@@ -6,7 +6,10 @@ namespace PerformanceTester.Architecture.Tests;
 /// Pure: every source file a document names (<c>Orchestrator.cs</c>, <c>Queues/ManagementApi.cs:60</c>,
 /// <c>../src/PerformanceTester.Cli/Program.cs</c>) exists under <c>src/</c>, so a rename or a delete that misses a
 /// README or a how-it-works page fails the build. A name with folders matches the end of a file's path; a bare name
-/// matches a file of that name in any folder.
+/// matches a file of that name. A document inside a project (<c>src/PerformanceTester.Setup/README.md</c>) names that
+/// project's files, or its test projects': a file of another project is named with its project
+/// (<c>PerformanceTester.Infrastructure/Messaging/ChannelConnection.cs</c>), so a file that moved to another project
+/// isn't found under its old name. Documents outside a project may name any file.
 /// </summary>
 public static partial class DocReferences
 {
@@ -24,9 +27,34 @@ public static partial class DocReferences
             from doc in docs
             from match in FileName().Matches(doc.Text)
             let named = match.Groups["path"].Value
-            where !Examples.Contains(named) && !Exists(named, sourceFiles)
+            let candidates = SelectCandidates(doc, named, sourceFiles)
+            where !Examples.Contains(named) && !Exists(named, candidates)
             select $"{doc.RelativePath}: {named}";
         return missing.Distinct().ToList();
+    }
+
+    // A name written with its project, or one in a document outside a project, may be any file; otherwise only the
+    // files of the document's project and its test projects ("PerformanceTester.Cli/", "PerformanceTester.Cli.E2E/").
+    private static IReadOnlyList<string> SelectCandidates(DocFile doc, string named, IReadOnlyList<string> sourceFiles)
+    {
+        var project = ReadProject(doc.RelativePath);
+        var path = Normalize(named);
+        if (project.Length == 0 || path.StartsWith("PerformanceTester.", StringComparison.Ordinal))
+        {
+            return sourceFiles;
+        }
+
+        return sourceFiles
+            .Where(file => file.StartsWith($"{project}/", StringComparison.Ordinal) || file.StartsWith($"{project}.", StringComparison.Ordinal))
+            .ToList();
+    }
+
+    // "src/PerformanceTester.Setup/README.md" → "PerformanceTester.Setup"; a document outside a project → "".
+    private static string ReadProject(string relativePath)
+    {
+        var parts = relativePath.Split('/');
+        var isInAProject = parts.Length > 2 && parts[0] == "src" && parts[1].StartsWith("PerformanceTester.", StringComparison.Ordinal);
+        return isInAProject ? parts[1] : string.Empty;
     }
 
     private static bool Exists(string named, IReadOnlyList<string> sourceFiles)
