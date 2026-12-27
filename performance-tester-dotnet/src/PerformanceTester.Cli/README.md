@@ -73,13 +73,13 @@ Only `test` checks these values; `compare` ignores them. An `appsettings.json` t
 | `4` | The test run finished and saved its reports, but the API or write API test was aborted after `--max-api-failures` consecutive failed requests: `[WARN] API test aborted after …`. Its API numbers are partial; the reports record the abort and `compare` ranks the run last. |
 | `130` | Ctrl+C (or SIGTERM). The run stops, disconnects in Teardown and prints `[WARN] Test cancelled by user`; it has up to 30 s for that (`Program.CancellationGrace`, System.CommandLine's default of 2 s cut it off) before the process ends anyway. |
 
-Everything the CLI prints (numbers, durations, rates, percentages) is in the invariant culture, whatever the machine's, and so is the log, on the console and in the log file (`logs/performance-tester-<date>.log`). The log file's lines of a test run also carry the run and its phase: `2026-12-26 10:15:02.114 +01:00 [INF] [run 7f3a…] [Teardown] Teardown complete`. The help and System.CommandLine's own messages are in English on every machine: `Main` sets the UI culture to the invariant culture, which System.CommandLine would otherwise follow (`Optionen:` on a German machine).
+Everything the CLI prints (numbers, durations, rates, percentages) is in the invariant culture, whatever the machine's, and so is the log, on the console and in the log file (`logs/performance-tester-<date>.log`). The log file's lines of a test run also carry the run and its phase: `2026-12-26 10:15:02.114 +01:00 [INF] [run 7f3a…] [Teardown] Teardown complete`. A log that can't be written (a full disk, a `logs` folder that can't be created) never changes how a command ends: the command finishes with its own exit code, and one last line says `[WARN] The log file couldn't be written, so the log is incomplete: <reason>`. The help and System.CommandLine's own messages are in English on every machine: `Main` sets the UI culture to the invariant culture, which System.CommandLine would otherwise follow (`Optionen:` on a German machine).
 
 ## Structure
 
 | Path | Role |
 |---|---|
-| `Program.cs` | Shell: `Main`. The bootstrap log, the configuration (read once, parsed by `AppConfiguration.Parse`), the commands, and System.CommandLine's invocation. |
+| `Program.cs` | Shell: `Main`. The bootstrap log and closing it, the configuration (read once, parsed by `AppConfiguration.Parse`), the commands, and System.CommandLine's invocation. |
 | `Hosting/CommandHost.cs` | Shell: builds a host per command with only its services, and is the composition root (the one place that resolves a service: the `Orchestrator` the `test` command runs). It never starts the host: no command has a hosted service (the Orchestrator connects the event consumer in Setup and disconnects it in Teardown). |
 | `Hosting/ServiceCollectionExtensions.cs` | `AddTestRun(request)`: Orchestration, which registers the `Orchestrator`. `compare` has no host: Reporting's loader and comparison writer are static. |
 | `Configuration/AppConfiguration.cs` | Data, and `Parse` (pure): the configuration's values into the PostgreSQL server (Orchestration's `PostgresServer`), the RabbitMQ connection string and the containers to monitor (`MonitoredContainers.Parse`). |
@@ -94,5 +94,7 @@ Everything the CLI prints (numbers, durations, rates, percentages) is in the inv
 | `Screen/ProgressLine.cs` | Pure: the progress line's state machine (`Transition(state, command)` → next state and console actions). |
 | `Screen/ConsoleLine.cs`, `ConsoleText.cs`, `ConsoleLines.cs`, `ScreenCommand.cs`, `ScreenAction.cs`, `ProgressLineState.cs`, `ScreenStep.cs` | Data, and pure builders for each kind of line (`[OK]`, `[WARN]`, `[ERROR]`, headings, table rows). |
 | `Ending/CommandEnding.cs`, `ExitCode.cs` | Data: the lines a command ends with, and its exit code. |
+| `Logging/LogWriteFailures.cs` | Shell: the first time the log couldn't be written, from Serilog's `SelfLog` or from closing the log in `Program`. |
+| `Logging/IncompleteLog.cs` | Pure: that failure into the `[WARN]` line the command ends with. |
 
 The pure code is unit-tested in `PerformanceTester.Cli.Tests`. `PerformanceTester.Cli.E2E` runs the real CLI against a fake reference service, with RabbitMQ and PostgreSQL in Testcontainers (rules: [E2E-TEST-CODE-RULES.md](../PerformanceTester.Cli.E2E/E2E-TEST-CODE-RULES.md)).

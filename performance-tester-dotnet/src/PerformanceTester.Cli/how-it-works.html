@@ -343,6 +343,13 @@
   rates and percentages are written in the invariant culture, so a German machine prints <code>10,000</code> and
   <code>12.5s</code> like any other.
 </p>
+<p>
+  A log that can't be written never changes how a command ends. Serilog drops a line it can't write and reports it
+  through its <code>SelfLog</code>; closing the log file at the end (a full disk fails the last write there) is caught in
+  <code>Program</code>. The first such failure becomes one more line after the command's own,
+  <code>[WARN] The log file couldn't be written, so the log is incomplete: …</code>, and the exit code stays the
+  command's.
+</p>
 
 <h2>The files</h2>
 <div class="table-wrap">
@@ -365,6 +372,8 @@
     <tr><td><code>Screen/ConsoleLines.cs</code></td><td><span class="pill pure">pure</span></td><td>Each kind of line: <code>[OK]</code>, <code>[WARN]</code>, <code>[ERROR]</code>, headings, rows.</td></tr>
     <tr><td><code>Screen/ConsoleLine.cs</code>, <code>ConsoleText.cs</code>, <code>ScreenCommand.cs</code>, <code>ScreenAction.cs</code>, <code>ProgressLineState.cs</code>, <code>ScreenStep.cs</code></td><td><span class="pill data">data</span></td><td>Lines in coloured pieces; what the console is asked and what it does.</td></tr>
     <tr><td><code>Ending/CommandEnding.cs</code>, <code>ExitCode.cs</code></td><td><span class="pill data">data</span></td><td>The lines a command ends with, and its exit code.</td></tr>
+    <tr><td><code>Logging/LogWriteFailures.cs</code></td><td><span class="pill shell">shell</span></td><td>The first time the log couldn't be written.</td></tr>
+    <tr><td><code>Logging/IncompleteLog.cs</code></td><td><span class="pill pure">pure</span></td><td>The warning that the log is incomplete.</td></tr>
   </tbody>
 </table>
 </div>
