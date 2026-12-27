@@ -16,6 +16,7 @@ using PerformanceTester.Orchestration.Results;
 using PerformanceTester.Orchestration.Run;
 using PerformanceTester.Orchestration.ValueObjects;
 using PerformanceTester.Orchestration.Warmup;
+using PerformanceTester.Orchestration.Warnings;
 using PerformanceTester.ProcessMonitoring;
 using PerformanceTester.Reporting;
 using PerformanceTester.Reporting.ValueObjects;
@@ -102,9 +103,9 @@ public sealed class Orchestrator
     /// <summary>
     /// Runs the test described by <paramref name="config"/>, and writes its report to the results folder.
     /// </summary>
-    /// <returns>The report; or the phase that failed, and why.</returns>
+    /// <returns>The report and what the user should know about the run; or the phase that failed, and why.</returns>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
-    public async Task<Result<TestReport, TestRunError>> RunAsync(
+    public async Task<Result<MeasuredRun, TestRunError>> RunAsync(
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken = default)
@@ -128,7 +129,7 @@ public sealed class Orchestrator
         {
             var reported = await MeasureAndReportAsync(testRunId, config, reportProgress, cancellationToken);
             reported.Match(
-                report => _logger.LogRunCompleted(testRunId, report.Value.TotalRuntimeSeconds),
+                run => _logger.LogRunCompleted(testRunId, run.Value.Report.TotalRuntimeSeconds),
                 failure => _logger.LogRunFailed(testRunId, failure.Error.Phase, failure.Error.Message));
             return reported;
         }
@@ -143,7 +144,7 @@ public sealed class Orchestrator
     }
 
     /// <summary>Setup, the measured phases and Teardown, then Reporting: the run's railway.</summary>
-    private async Task<Result<TestReport, TestRunError>> MeasureAndReportAsync(
+    private async Task<Result<MeasuredRun, TestRunError>> MeasureAndReportAsync(
         Guid testRunId,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
@@ -163,13 +164,25 @@ public sealed class Orchestrator
             service,
             reportProgress,
             cancellationToken));
-        var reported = await measured.BindAsync(run => RunPhaseAsync(
+        var reported = await measured.BindAsync(run => RunReportingAsync(run, config, reportProgress, cancellationToken));
+        return reported;
+    }
+
+    /// <summary>Reporting: writes the report, and adds what the user should know about the run.</summary>
+    private async Task<Result<MeasuredRun, TestRunError>> RunReportingAsync(
+        RunResult run,
+        TestConfiguration config,
+        Action<TestRunProgress> reportProgress,
+        CancellationToken cancellationToken)
+    {
+        var reported = await RunPhaseAsync(
             TestPhase.Reporting,
             "Starting metrics collection and report generation",
             () => ReportAsync(run, config, cancellationToken),
             _ => ToPhaseCompleted(TestPhase.Reporting, "Report generation complete"),
-            reportProgress));
-        return reported;
+            reportProgress);
+        var warnings = RunWarnings.Find(run, config.EventCount, ProcessMonitor.CpuTimeResolution);
+        return reported.Select(report => new MeasuredRun(report, warnings));
     }
 
     private static readonly TestRunError Stopped = new(TestPhase.Setup, "The run stopped before it was measured");

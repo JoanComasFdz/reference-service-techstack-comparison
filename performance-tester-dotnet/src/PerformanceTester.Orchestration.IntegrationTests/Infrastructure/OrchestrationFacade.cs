@@ -63,7 +63,7 @@ public sealed class OrchestrationFacade : IDisposable
     /// <summary>
     /// Runs the test through the slice's <see cref="Orchestrator"/>.
     /// </summary>
-    public Task<Result<TestReport, TestRunError>> RunTestAsync(
+    public Task<Result<MeasuredRun, TestRunError>> RunTestAsync(
         TestConfiguration config,
         Action<TestRunProgress>? progress = null,
         CancellationToken cancellationToken = default)

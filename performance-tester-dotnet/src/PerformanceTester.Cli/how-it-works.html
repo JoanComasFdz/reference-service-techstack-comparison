@@ -253,12 +253,13 @@
 
 <h2>A test run's progress line</h2>
 <p>
-  While a test runs, the log scrolls and one <strong>progress line</strong> stays at the bottom. The orchestrator
+  While a test runs, one <strong>progress line</strong> stays at the bottom. The log goes to its file only, never to
+  the terminal: the terminal shows the settings, the progress line and how the run ended. The orchestrator
   reports <code>TestRunProgress</code>; <code>ProgressBar.Render</code> (pure) turns it into a command for the console:
   show a line, hide it, or leave it. <code>ConsoleScreen</code> holds the one console and asks
   <code>ProgressLine.Transition</code> (pure) what each command does in the current state; it then erases and writes
-  what it was told. A log line that arrives while a progress line is shown is written <em>above</em> it: erase the
-  line, write the log, write the line again. Step through a short run:
+  what it was told. Lines printed while a progress line is shown are written <em>above</em> it: erase the line, write
+  them, write the line again. Step through a short run:
 </p>
 <div class="panel">
   <div class="controls">
@@ -326,6 +327,7 @@
   <thead><tr><th>Outcome</th><th>Last lines</th><th>Exit</th></tr></thead>
   <tbody>
     <tr><td><code>TestOutcome.Measured</code></td><td>the results table, <code>[OK] Reports saved to: …</code></td><td>0</td></tr>
+    <tr><td><code>TestOutcome.Measured</code>, with the run's warnings</td><td>the results table, one <code>[WARN]</code> line per <code>RunWarning</code> (a coarse CPU figure, events the service didn't store, k6 lines that couldn't be read), <code>[OK] Reports saved to: …</code></td><td>0</td></tr>
     <tr><td><code>TestOutcome.Measured</code>, an API test aborted</td><td>the results table, <code>[WARN] API test aborted after 3 consecutive failed requests</code> (or <code>Write API</code>), <code>[OK] Reports saved to: …</code>; the reports record the abort and its API numbers are partial</td><td>4</td></tr>
     <tr><td><code>TestOutcome.Failed</code></td><td><code>[ERROR] Setup failed: No process found listening on port 8094</code> (the phase, and why)</td><td>3</td></tr>
     <tr><td><code>TestOutcome.Cancelled</code></td><td><code>[WARN] Test cancelled by user</code> (Ctrl+C or SIGTERM; Teardown and these lines get up to 30 s, <code>Program.CancellationGrace</code>)</td><td>130</td></tr>
@@ -367,7 +369,7 @@
     <tr><td><code>Comparing/CompareCommand.cs</code></td><td><span class="pill shell">shell</span></td><td>The <code>compare</code> command: reads the reports and writes the comparison.</td></tr>
     <tr><td><code>Comparing/CompareOutput.cs</code></td><td><span class="pill pure">pure</span></td><td>The lines and the exit code of each <code>CompareOutcome</code> (data).</td></tr>
     <tr><td><code>Progress/ProgressBar.cs</code></td><td><span class="pill pure">pure</span></td><td><code>TestRunProgress</code> into show, hide or leave the progress line.</td></tr>
-    <tr><td><code>Screen/ConsoleScreen.cs</code>, <code>ProgressAwareConsoleSink.cs</code></td><td><span class="pill shell">shell</span></td><td>The one console, shared by the log and the commands.</td></tr>
+    <tr><td><code>Screen/ConsoleScreen.cs</code></td><td><span class="pill shell">shell</span></td><td>The one console: the commands' lines and the progress line.</td></tr>
     <tr><td><code>Screen/ProgressLine.cs</code></td><td><span class="pill pure">pure</span></td><td>The progress line's state machine.</td></tr>
     <tr><td><code>Screen/ConsoleLines.cs</code></td><td><span class="pill pure">pure</span></td><td>Each kind of line: <code>[OK]</code>, <code>[WARN]</code>, <code>[ERROR]</code>, headings, rows.</td></tr>
     <tr><td><code>Screen/ConsoleLine.cs</code>, <code>ConsoleText.cs</code>, <code>ScreenCommand.cs</code>, <code>ScreenAction.cs</code>, <code>ProgressLineState.cs</code>, <code>ScreenStep.cs</code></td><td><span class="pill data">data</span></td><td>Lines in coloured pieces; what the console is asked and what it does.</td></tr>
@@ -457,7 +459,7 @@
   };
   const scenarios = {
     test: [
-      ["e1", "You type <code>performance-tester test --port 8094 …</code>. <code>Program.Main</code> starts the log and reads the configuration once."],
+      ["e1", "You type <code>performance-tester test --port 8094 …</code>. <code>Program.Main</code> reads the configuration once. The log will go to its file, never to the terminal."],
       ["e2", "The configuration's values go to <code>AppConfiguration.Parse</code> (pure): connection strings and container names, or every value that isn't valid."],
       ["e3", "System.CommandLine parses the command line and calls <code>TestCommand</code>'s action. Help, version and syntax errors stop here, without a host."],
       ["e4", "The parsed configuration (a <code>Result</code>) is handed to the option parser: if it failed, that is the only error."],
@@ -468,7 +470,7 @@
       ["e9", "<code>TestCommand</code> runs the <code>Orchestrator</code>: Setup (find the service, then connect the event consumer; an unreachable RabbitMQ fails here), Warmup, EventTest, ApiTest, WriteApiTest, Teardown (disconnects the publisher and the consumer), Reporting."],
       ["e10", "While it runs, the orchestrator reports <code>TestRunProgress</code>: <code>ProgressBar.Render</code> (pure) decides to show, hide or leave the line."],
       ["e11", "<code>ProgressLine.Transition</code> (pure) decides what that does to the console in the current state: erase, write."],
-      ["e12", "<code>ConsoleScreen</code> carries it out, under one lock shared with the log, so the line stays at the bottom."],
+      ["e12", "<code>ConsoleScreen</code> carries it out, under one lock, so the line stays at the bottom whichever thread reports."],
       ["e13", "The run ends: the report, the failed phase, or a cancellation, as a <code>TestOutcome</code>."],
       ["e14", "<code>TestOutput.DescribeEnding</code> (pure) turns the outcome into the results table and <code>[OK] Reports saved to: …</code>, and exit code 0."],
       ["e15", "<code>ConsoleScreen</code> writes those lines; the host is disposed."],
@@ -789,7 +791,6 @@
       L.row("Inactivity Timeout", formatDuration(p.inactivity)),
       L.blank(),
       ...L.heading("Running Performance Test"),
-      L.plain("[10:00:00 INF] Starting performance test run … with tester 1.0.0+…: port " + p.port + ", database " + p.database + ", …"),
       L.plain("… then the run, and how it ends (see below)"),
     ];
     clTerminal.innerHTML = "";
@@ -831,7 +832,6 @@
     if (state.name !== "Active") {
       switch (command.kind) {
         case "print": return { state: state, actions: writes(command.lines) };
-        case "log": return { state: state, actions: writes([L.plain(command.message)]) };
         case "start": return state.name === "NotStarted" ? { state: { name: "Active", shown: null }, actions: [] } : { state: state, actions: [] };
         default: return { state: state, actions: [] };
       }
@@ -839,7 +839,6 @@
     const shown = state.shown;
     switch (command.kind) {
       case "print": return { state: state, actions: shown ? [{ kind: "erase" }, ...writes(command.lines), plainWrite(shown)] : writes(command.lines) };
-      case "log": return { state: state, actions: shown ? [{ kind: "erase" }, ...writes([L.plain(command.message)]), plainWrite(shown)] : writes([L.plain(command.message)]) };
       case "start": return { state: state, actions: [] };
       case "show": return { state: { name: "Active", shown: command.line }, actions: shown ? [{ kind: "erase" }, plainWrite(command.line)] : [plainWrite(command.line)] };
       case "hide": return { state: { name: "Active", shown: null }, actions: shown ? [{ kind: "erase" }] : [] };
@@ -862,11 +861,9 @@
   const script = [
     { say: "TestCommand prints the settings (Print); no run yet, so they are written as they are.", command: { kind: "print", lines: configLines } },
     { say: "TestCommand starts the progress line (StartProgress).", command: { kind: "start" } },
-    { say: "A log line: nothing shown, so it is just written.", command: { kind: "log", message: "[10:00:01 INF] Service discovered: PID 4242" } },
     { say: "PhaseStarted(EventTest): ProgressBar.Render says hide; nothing is shown, so nothing happens.", progress: { type: "PhaseStarted", phase: "EventTest" } },
     { say: "EventsConsumed(1,200 of 10,000): show the event line.", progress: { type: "EventsConsumed", received: 1200, expected: 10000 } },
     { say: "EventsConsumed(4,800 of 10,000): the new line replaces the one shown (erase, write).", progress: { type: "EventsConsumed", received: 4800, expected: 10000 } },
-    { say: "A log line arrives while the line is shown: it goes above it (erase, write the log, write the line again).", command: { kind: "log", message: "[10:00:04 INF] Published 10000 events in 1.90s" } },
     { say: "EventsConsumed(10,000 of 10,000): every event is in, nothing to wait for: hide.", progress: { type: "EventsConsumed", received: 10000, expected: 10000 } },
     { say: "PhaseCompleted(EventTest): hide; already hidden, so nothing happens.", progress: { type: "PhaseCompleted", phase: "EventTest" } },
     { say: "ApiRequestsCounted(7.5 of 30 s, 3,012 requests): show the API line.", progress: { type: "ApiRequestsCounted", elapsed: 7.5, duration: 30, requests: 3012 } },
@@ -906,7 +903,6 @@
   function describe(command) {
     switch (command.kind) {
       case "print": return "Print(" + command.lines.length + " lines)";
-      case "log": return "Log(\"" + command.message + "\")";
       case "start": return "StartProgress";
       case "show": return "ShowProgress(\"" + command.line.trim() + "\")";
       case "hide": return "HideProgress";

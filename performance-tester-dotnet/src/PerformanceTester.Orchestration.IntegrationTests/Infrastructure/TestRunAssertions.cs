@@ -15,17 +15,18 @@ public static class TestRunAssertions
     /// Asserts that the run succeeds, and returns its report for the assertions that follow.
     /// </summary>
     public static async Task<TestReport> Succeeds(
-        this AssertingThat<Task<Result<TestReport, TestRunError>>> assertingThat)
+        this AssertingThat<Task<Result<MeasuredRun, TestRunError>>> assertingThat)
     {
         var result = await assertingThat.InstanceToAssert;
-        return result.ValueOr(error => throw new XunitException($"Expected the run to succeed, but it failed: {error.Message}"));
+        var run = result.ValueOr(error => throw new XunitException($"Expected the run to succeed, but it failed: {error.Message}"));
+        return run.Report;
     }
 
     /// <summary>
     /// Asserts that the run fails in <paramref name="expectedPhase"/>, and returns its error for the assertions that follow.
     /// </summary>
     public static async Task<TestRunError> FailsIn(
-        this AssertingThat<Task<Result<TestReport, TestRunError>>> assertingThat,
+        this AssertingThat<Task<Result<MeasuredRun, TestRunError>>> assertingThat,
         TestPhase expectedPhase)
     {
         var result = await assertingThat.InstanceToAssert;
@@ -40,7 +41,7 @@ public static class TestRunAssertions
     /// Asserts that the run fails, in any phase, and returns its error for the assertions that follow.
     /// </summary>
     public static async Task<TestRunError> Fails(
-        this AssertingThat<Task<Result<TestReport, TestRunError>>> assertingThat)
+        this AssertingThat<Task<Result<MeasuredRun, TestRunError>>> assertingThat)
     {
         var result = await assertingThat.InstanceToAssert;
         return result.Match(
@@ -53,7 +54,7 @@ public static class TestRunAssertions
     /// <see cref="TaskCanceledException"/>, depending on which component sees the cancellation first).
     /// </summary>
     public static async Task IsCancelled(
-        this AssertingThat<Task<Result<TestReport, TestRunError>>> assertingThat)
+        this AssertingThat<Task<Result<MeasuredRun, TestRunError>>> assertingThat)
     {
         var run = assertingThat.InstanceToAssert;
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);

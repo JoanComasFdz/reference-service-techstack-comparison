@@ -7,7 +7,7 @@ The `performance-tester` command line: `test` runs a performance test against on
   <img alt="The big picture of the CLI, from its how-it-works page" src="how-it-works-preview-light.webp">
 </picture></a>
 
-[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/Cli/) of what happens when you type a command, how the options are parsed, how the progress line stays at the bottom while the log scrolls, and how each command ends. Its source is [how-it-works.html](how-it-works.html).
+[Open the animated walkthrough](https://joancomasfdz.github.io/reference-service-techstack-comparison/Cli/) of what happens when you type a command, how the options are parsed, how the progress line stays at the bottom, and how each command ends. Its source is [how-it-works.html](how-it-works.html).
 
 ## Usage
 
@@ -73,7 +73,7 @@ Only `test` checks these values; `compare` ignores them. An `appsettings.json` t
 | `4` | The test run finished and saved its reports, but the API or write API test was aborted after `--max-api-failures` consecutive failed requests: `[WARN] API test aborted after …`. Its API numbers are partial; the reports record the abort and `compare` ranks the run last. |
 | `130` | Ctrl+C (or SIGTERM). The run stops, disconnects in Teardown and prints `[WARN] Test cancelled by user`; it has up to 30 s for that (`Program.CancellationGrace`, System.CommandLine's default of 2 s cut it off) before the process ends anyway. |
 
-Everything the CLI prints (numbers, durations, rates, percentages) is in the invariant culture, whatever the machine's, and so is the log, on the console and in the log file (`logs/performance-tester-<date>.log`). The log file's lines of a test run also carry the run and its phase: `2026-12-26 10:15:02.114 +01:00 [INF] [run 7f3a…] [Teardown] Teardown complete`. A log that can't be written (a full disk, a `logs` folder that can't be created) never changes how a command ends: the command finishes with its own exit code, and one last line, on standard error, says `[WARN] The log file couldn't be written, so the log is incomplete: <reason>`. The help and System.CommandLine's own messages are in English on every machine: `Main` sets the UI culture to the invariant culture, which System.CommandLine would otherwise follow (`Optionen:` on a German machine).
+Everything the CLI prints (numbers, durations, rates, percentages) is in the invariant culture, whatever the machine's, and so is the log. The log goes to its file only (`logs/performance-tester-<date>.log`), never to the terminal: the terminal shows the settings, the progress line, the results and what you should know about the run, as `[WARN]` lines (a coarse CPU figure, events the service didn't store, k6 lines that couldn't be read). The log file's lines of a test run also carry the run and its phase: `2026-12-26 10:15:02.114 +01:00 [INF] [run 7f3a…] [Teardown] Teardown complete`. A log that can't be written (a full disk, a `logs` folder that can't be created) never changes how a command ends: the command finishes with its own exit code, and one last line, on standard error, says `[WARN] The log file couldn't be written, so the log is incomplete: <reason>`. The help and System.CommandLine's own messages are in English on every machine: `Main` sets the UI culture to the invariant culture, which System.CommandLine would otherwise follow (`Optionen:` on a German machine).
 
 ## Structure
 
@@ -90,7 +90,7 @@ Everything the CLI prints (numbers, durations, rates, percentages) is in the inv
 | `Comparing/CompareCommand.cs` | Shell: the `compare` command; reads the reports and writes the comparison through Reporting's static classes. |
 | `Comparing/CompareOutcome.cs`, `CompareOutput.cs` | Data (union: saved, unwritable, nothing to compare, unreadable, cancelled) and pure: the lines and the exit code. |
 | `Progress/ProgressBar.cs` | Pure: a `TestRunProgress` into the progress line to show, hide or leave. |
-| `Screen/ConsoleScreen.cs`, `ProgressAwareConsoleSink.cs` | Shell: the one console, shared by the log's sink and the commands. |
+| `Screen/ConsoleScreen.cs` | Shell: the one console, for the commands' lines and the progress line. |
 | `Screen/ProgressLine.cs` | Pure: the progress line's state machine (`Transition(state, command)` → next state and console actions). |
 | `Screen/ConsoleLine.cs`, `ConsoleText.cs`, `ConsoleLines.cs`, `ScreenCommand.cs`, `ScreenAction.cs`, `ProgressLineState.cs`, `ScreenStep.cs` | Data, and pure builders for each kind of line (`[OK]`, `[WARN]`, `[ERROR]`, headings, table rows). |
 | `Ending/CommandEnding.cs`, `ExitCode.cs` | Data: the lines a command ends with, and its exit code. |

@@ -3,12 +3,11 @@ using PerformanceTester.Functional;
 namespace PerformanceTester.Cli.Screen;
 
 /// <summary>
-/// The console the CLI writes to: the commands' lines, the log's lines and the test run's progress line, one at a
-/// time. Shell: <see cref="ProgressLine.Transition"/> decides, this class writes.
+/// The console the CLI writes to: the commands' lines and the test run's progress line, one at a time. Shell: <see cref="ProgressLine.Transition"/> decides, this class writes.
 /// </summary>
 /// <remarks>
-/// One instance for the whole process, shared by the log's sink (<see cref="ProgressAwareConsoleSink"/>, which writes
-/// from any thread) and the commands, so the progress line stays at the bottom whoever writes.
+/// One instance for the whole process, shared by the commands and the run's progress reports (which come from any
+/// thread), so the progress line stays at the bottom whoever writes.
 /// </remarks>
 internal sealed class ConsoleScreen
 {
@@ -39,13 +38,6 @@ internal sealed class ConsoleScreen
                 Write(Console.Error, line);
             }
         }
-    }
-
-    /// <summary>Writes a formatted log line.</summary>
-    public void Log(string message)
-    {
-        var log = new ScreenCommand.Log(message);
-        Apply(log);
     }
 
     /// <summary>Carries out <paramref name="command"/>: moves the progress line on and writes what it decided.</summary>

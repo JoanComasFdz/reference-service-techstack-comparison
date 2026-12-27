@@ -22,12 +22,14 @@ public sealed class ProgressLineTests
     public sealed class Transition
     {
         [Fact]
-        public void ALogLineComesBeforeTheRun_WritesIt()
+        public void LinesArePrintedBeforeTheRun_WritesThem()
         {
-            var log = new ScreenCommand.Log("[12:00:00 INF] starting");
-            IReadOnlyList<string> expected = ["write: [12:00:00 INF] starting"];
+            var heading = ConsoleLines.FormatPlain("starting");
+            IReadOnlyList<ConsoleLine> lines = [heading];
+            var print = new ScreenCommand.Print(lines);
+            IReadOnlyList<string> expected = ["write: starting"];
 
-            var step = ProgressLine.Transition(NotStarted, log);
+            var step = ProgressLine.Transition(NotStarted, print);
             Assert.Equal(NotStarted, step.State);
             var shown = Shown.DescribeActions(step.Actions);
             Assert.Equal(expected, shown);
@@ -66,18 +68,6 @@ public sealed class ProgressLineTests
 
             var step = ProgressLine.Transition(ActiveWithLine, show);
             Assert.Equal(expectedState, step.State);
-            var shown = Shown.DescribeActions(step.Actions);
-            Assert.Equal(expected, shown);
-        }
-
-        [Fact]
-        public void ALogLineComesWhileALineIsShown_WritesItAboveTheLine()
-        {
-            var log = new ScreenCommand.Log("[12:00:01 INF] publishing");
-            IReadOnlyList<string> expected = ["erase", "write: [12:00:01 INF] publishing", $"write: {Progress}"];
-
-            var step = ProgressLine.Transition(ActiveWithLine, log);
-            Assert.Equal(ActiveWithLine, step.State);
             var shown = Shown.DescribeActions(step.Actions);
             Assert.Equal(expected, shown);
         }

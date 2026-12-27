@@ -242,7 +242,7 @@ internal sealed class TestCommand : Command
         {
             var run = await orchestrator.RunAsync(config, ShowProgress, cancellationToken);
             return run.Match<TestOutcome>(
-                report => new TestOutcome.Measured(report.Value),
+                measured => new TestOutcome.Measured(measured.Value.Report, measured.Value.Warnings),
                 failure => new TestOutcome.Failed(failure.Error));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

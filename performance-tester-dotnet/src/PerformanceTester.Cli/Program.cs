@@ -38,14 +38,12 @@ public static class Program
         CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
 
-        // One console for the whole process: the log's lines and the commands' lines go through it, so a test run's
-        // progress line stays at the bottom.
+        // One console for the whole process: the commands' lines go through it, so a test run's progress line stays at
+        // the bottom. The log goes to its file only (appsettings.json), never to the console.
         var screen = new ConsoleScreen();
-        var sink = new ProgressAwareConsoleSink(screen);
-        Log.Logger = new LoggerConfiguration()
-            .MinimumLevel.Information()
-            .WriteTo.Sink(sink)
-            .CreateBootstrapLogger();
+        // A reloadable logger, which the command's host configures: the host then leaves closing it to
+        // CloseLogAsync, which catches a last write that fails, instead of closing it when it is disposed.
+        Log.Logger = new LoggerConfiguration().CreateBootstrapLogger();
 
         // A log that can't be written never ends the command: Serilog drops the line and reports it here, and the
         // user is told once, at the end, on standard error.
