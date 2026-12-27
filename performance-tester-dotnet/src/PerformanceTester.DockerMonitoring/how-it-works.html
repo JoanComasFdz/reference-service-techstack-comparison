@@ -140,7 +140,7 @@
 
 <h1>How DockerMonitoring works</h1>
 <p class="lede">
-  While the event test runs, <code>DockerMonitor</code> records how much CPU and memory the RabbitMQ and PostgreSQL
+  While a run is measured, from the event test to the end of the write API test, <code>DockerMonitor</code> records how much CPU and memory the RabbitMQ and PostgreSQL
   containers use, from the stats Docker pushes about once a second. This page walks through the lifecycle, the
   connection state machine that survives dropped streams and restarted containers, one step of its loop, the CPU
   formula and the reconnect backoff. The animations are simulations written in this page; they do not run the real

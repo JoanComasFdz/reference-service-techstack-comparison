@@ -41,16 +41,11 @@ await connection.DisposeAsync();
 
 ## Structure
 
-| Path | Role |
+| Folder | Role |
 |---|---|
-| `EventPublisher.cs` | Shell: opens a connection (`ConnectAsync`) and hands it over as a `PublisherConnection`. |
-| `PublisherConnection.cs` | Shell: one open connection; publishes on it and closes it (`DisposeAsync`). Draws the device and status change (from a `Random` with a fixed seed, new for every call), the event ID and time, then hands them to the pure event builder. Its constant `EventType` (`instrument.status.changed`) is what the test report records. |
-| `PublisherConnectionLogs.cs` | The log events of `PublisherConnection`: one `[LoggerMessage]` extension method on `ILogger` per event. |
-| `PublishMetrics.cs` | Public data: how a publish run went. |
-| `ServiceCollectionExtensions.cs` | `AddEventPublishing(connectionString)`. |
-| `CloudEvents/` | `InstrumentStatusChangedEvent` (pure: builds and serializes the event), `StatusChanges` (the device count, `DEVICE-NNN` IDs, and the six status changes as string pairs to pick from). |
-| `Metrics/` | `Throughput` (pure): the metrics for a count and an elapsed time. |
-| `RabbitMq/` | `Exchange` (exchange name and routing key), `BrokerErrors` (pure: which exceptions mean the broker is unreachable or the connection closed), The connection-and-channel owner (`ChannelConnection`) and the exchange name (`ReferenceServiceExchange`, which `Exchange.Name` uses) come from `PerformanceTester.Infrastructure`, shared with EventConsuming. |
-| (value objects) | None of its own: `RabbitMqConnectionString` (an `amqp://` or `amqps://` URI, masked when shown), `EventCount` and `EventsPerSecond` come from `PerformanceTester.Infrastructure`, shared with other slices. |
+| (root) | The public API: `EventPublisher` (registered by `AddEventPublishing(...)`), the `PublisherConnection` it hands over, which publishes, and `PublishMetrics`. |
+| `CloudEvents/` | Pure: building and serializing the event, the devices and status changes to pick from. |
+| `Metrics/` | Pure: the throughput of a run. |
+| `RabbitMq/` | The exchange and routing key, and which broker errors are expected. The connection owner (`ChannelConnection`) and the exchange name come from Infrastructure. |
 
-The pure functions and the value objects are unit-tested in `PerformanceTester.EventPublishing.Tests`. Integration tests (`PerformanceTester.EventPublishing.IntegrationTests`) publish to a Testcontainers RabbitMQ.
+The pure code is unit-tested in `PerformanceTester.EventPublishing.Tests`; the integration tests publish to a Testcontainers RabbitMQ. The slice has no value objects of its own: the connection string, event count and rate come from Infrastructure.

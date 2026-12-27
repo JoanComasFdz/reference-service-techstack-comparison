@@ -87,6 +87,7 @@ Code reads top to bottom, so an argument that computes something gets its own li
 
 - **Public members of the data-collection slices, Setup and Infrastructure have XML doc comments.** (checked: CS1591)
 - **The ten slices have a README and a `how-it-works.html`:** Cli, Orchestration, Setup, EventPublishing, EventConsuming, ApiLoadTesting, ProcessMonitoring, DockerMonitoring, SystemMonitoring and Reporting. The kernel (Functional, Infrastructure) and the tools (Analyzers, IntegrationTesting, Testing) have a README and no page. A change to a project's behaviour or structure updates its README, and a slice's page, in the same PR. How to write the page: the `how-it-works-page` skill (`.claude/skills/how-it-works-page/SKILL.md`).
+- **A project's README is its contract:** what it does, then Usage (the registration and the calls a consumer makes, and how each fails), the facts a consumer or a report's reader needs (Reporting's report file and comparison, a monitor's metrics), Progress for a slice that reports it, and Structure: one row per folder, the root being the public API. Each file's role is in its XML `<summary>`, next to the code, not in the README.
 
 ## What the build checks
 

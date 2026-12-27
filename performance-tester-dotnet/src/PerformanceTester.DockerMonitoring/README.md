@@ -1,6 +1,6 @@
 # PerformanceTester.DockerMonitoring
 
-Collects the CPU and memory usage of the RabbitMQ and PostgreSQL containers while the event test runs, from the stats Docker pushes.
+Collects the CPU and memory usage of the RabbitMQ and PostgreSQL containers while a run is measured (from the event test to the end of the write API test), from the stats Docker pushes.
 
 <a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/DockerMonitoring/"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
@@ -55,13 +55,11 @@ After 10 failed attempts in a row it gives up and reports `Failed`. Before its f
 
 ## Structure
 
-| Path | Role |
+| Folder | Role |
 |---|---|
-| `DockerMonitor.cs` | Shell: the public slice class. `StartAsync` starts a recording that runs one `ContainerMonitor` per container, and succeeds once each has its first sample. |
-| `DockerMetrics.cs`, `DockerMonitorProgress.cs` | Public data: one sample, and the progress events. |
-| `ServiceCollectionExtensions.cs` | `AddDockerMonitoring(rabbitMq, postgres)`. |
-| `Monitoring/` | The connection state machine. `ContainerMonitor.cs` is the shell for one container: observe what the state calls for, call `ConnectionDecisions.Decide`, carry out the actions it returns; it returns its samples when the recording stops. `ConnectionDecisions` and `ReconnectPolicy` are pure (`Decide` holds the loop's whole decision table). `ConnectionState`, `MonitorStep` and `MonitorAction` are its unions; `Resolution` (Starting, Reconnecting) and `StreamRead` (Connecting, Streaming) are the observations. `ContainerMonitorLogs.cs` holds its log events. |
-| `Stats/` | Docker access. `DockerStatsClient` wraps the Docker client; `DockerStats` (pure) turns a Docker push into `DockerMetrics`. |
-| `ValueObjects/` | `ContainerId`, `ContainerName` (any monitored container: what the monitor, its progress and `DockerMetrics` carry), `RabbitMqContainerName` and `PostgresContainerName` (their own types so the two can't be swapped; each has `ToContainerName()`), `AttemptCount`. `SampleCount`, `CpuPercent` and `MemoryMB` come from `PerformanceTester.Infrastructure`, shared with other slices. |
+| (root) | The public API: `DockerMonitor` (registered by `AddDockerMonitoring(...)`), which runs one container monitor per container, and its data (`DockerMetrics`, `DockerMonitorProgress`). |
+| `Monitoring/` | The connection state machine: `ContainerMonitor` (the shell for one container), `ConnectionDecisions` (pure: the whole decision table) and `ReconnectPolicy` (pure: the backoff), with their unions. |
+| `Stats/` | Docker access: `DockerStatsClient` wraps the Docker client; `DockerStats` (pure) turns a push into a sample. |
+| `ValueObjects/` | The container ID and names: `ContainerName` for any monitored container, `RabbitMqContainerName` and `PostgresContainerName` for the two the slice is given. |
 
-The pure functions are unit-tested in `PerformanceTester.DockerMonitoring.Tests`. Integration tests (`PerformanceTester.DockerMonitoring.IntegrationTests`) monitor the Testcontainers RabbitMQ and PostgreSQL containers.
+The pure code is unit-tested in `PerformanceTester.DockerMonitoring.Tests`; the integration tests monitor Testcontainers containers.

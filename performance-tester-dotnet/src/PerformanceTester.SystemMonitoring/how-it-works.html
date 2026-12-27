@@ -216,7 +216,7 @@
 
 <h1>How SystemMonitoring works</h1>
 <p class="lede">
-  While the event test runs, <code>SystemMonitor</code> samples the whole machine's CPU and memory every 500&nbsp;ms:
+  While a run is measured, from the event test to the end of the write API test, <code>SystemMonitor</code> samples the whole machine's CPU and memory every 500&nbsp;ms:
   the background load, next to what the service itself uses (ProcessMonitoring) and what the RabbitMQ and PostgreSQL
   containers use (DockerMonitoring). It also describes the machine itself for the report: its operating system, CPU,
   RAM and disks. This page shows where the metrics come from, the sampling loop, the CPU formula, the parsers and the
