@@ -10,7 +10,9 @@ Run them with `dotnet test src/PerformanceTester.Cli.E2E` (Docker running, k6 in
 
 - **Nothing the CLI did is out of scope.** Its setup, its measured phases, its own work between and after them (reading the service's CPU time, counting the stored rows, stopping the monitors, writing the reports) and its teardown are all part of what a scenario checks.
 - **A scenario is never narrowed to leave a part of the run out.** When the CLI does something its output doesn't account for, such as a sample taken after the run it reports has ended, the CLI is fixed, not the scenario: the run's total runtime ends when the monitors stop for that reason.
-- **Nothing the CLI didn't do is in scope.** The reference service, the containers and the terminal are the world BaseE2E gives the scenario (rule b): a scenario sets them up, and checks only what the CLI showed, wrote and returned.
+- **Nothing the CLI didn't do is in scope.** The reference service, the containers and the terminal are the world BaseE2E gives the scenario (rule b): a scenario sets them up, and checks only what the CLI showed, wrote and returned. Where the CLI shows what it did to that world, the scenario checks it against what the world counted (the requests shown against the ones the reference service served).
+- **What the CLI shows is checked whole.** A run that succeeds shows no `[ERROR]` and no `[WARN]` the scenario didn't expect, and a run that fails shows only its one error. The coarse CPU time warning is the one `[WARN]` a scenario always lets through: whether it shows depends on how much CPU the machine gives the service, not on the scenario.
+- **Two exceptions.** The log file isn't checked: log lines are never tested (the [baseline](../../docs/coding-guidelines/coding-rules-csharp.md), *Core and shell*). Teardown only closes connections, which the CLI doesn't show: a scenario checks it through how the CLI ends, its exit code and its last lines, after a cancelled run too.
 
 ## Example
 
@@ -50,8 +52,12 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
             events, apiDuration, port, database, resultsFolder, warmupEvents, warmupApiCalls, inactivityTimeout);
         Asserting.That(results)
             .ShowsAThroughputForEveryPhase()
-            .ShowsEveryApiCallSucceeded();
-        Asserting.That(messages).ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}");
+            .ShowsEveryApiCallSucceeded()
+            .ShowsTheRequestsTheServiceServed(ReferenceService, warmupApiCalls);
+        Asserting.That(messages)
+            .ShowsTheSuccess($"Reports saved to: {ResultsFolder.Path}")
+            .ShowsNoOtherWarning()
+            .ShowsNoError();
         Asserting.That(folder).HasTheReportsOfOneTestRun();
         var success = new ExitStatus.Success();
         Asserting.That(exit).ExitedWith(success);
@@ -88,7 +94,8 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 - **`Terminal.PerformanceTester`**: the CLI. One class per part of its output the user reads: `Help`, `ConfigurationTable`, `ResultsTable`, `Messages` (the `[OK]`, `[WARN]` and `[ERROR]` lines) and `Exit` (the exit code).
 - Acting on the CLI and waiting for it are async, with an `Async` suffix; reading what it showed isn't, because by then the output is in memory:
   - **Act:** `RunAsync(command, options…)` types the command and presses Enter.
-  - **Wait:** `WaitUntilFinishedAsync()` waits until the prompt is back.
+  - **Act:** `PressCtrlC()` sends Ctrl+C. It only sends a signal, so it isn't async, as `Export` isn't.
+  - **Wait:** `WaitUntilFinishedAsync()` waits until the prompt is back; `WaitUntilTheApiTestRunsAsync()` until the progress shows the read API test.
   - **Read:** `Read()` returns an immutable record snapshot of that part: vocabulary values (rule e) where it shows one kind of thing (an option, a command, an exit status), the shown text where it composes a line.
 - Snapshots don't wait: a scenario waits until the CLI has finished before it reads, and a read before that throws.
 - Parsing the output is private to the part that shows it (`OutputLines`, with the progress line's cursor movements removed). A scenario never sees a raw line.
@@ -96,7 +103,7 @@ public sealed class RunTests(ITestOutputHelper output) : BaseE2E(output)
 ## d. Assertions
 
 - Each snapshot record has its own static `<Type>Assertions` class next to it (`ExitSnapshotAssertions.cs` next to `ExitSnapshot.cs`), with extension methods on `AssertingThat<T>` in the CLI's language: `ListsTheCommands(…)`, `ShowsTheSettings(…)`, `ExitedWith(…)`, `HasTheReportsOfOneTestRun()`; never `TextIs(…)`.
-- "Must not be there" has its own assertion: `ShowsNoError()`, `HasNoReports()`.
+- "Must not be there" has its own assertion: `ShowsNoError()`, `ShowsNoOtherWarning(…)`, `HasNoReports()`, `IsNotShown()`.
 - They return the `AssertingThat<T>` for chaining and use xUnit's `Assert` inside. Their message says what the user sees against what was expected: "The CLI exited with 3, but 0 was expected."
 
 ## e. Vocabulary

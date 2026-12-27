@@ -17,17 +17,25 @@ public sealed class ResultsTable
         var publishThroughput = ReadNumber(rows, "Publish Throughput");
         var consumeThroughput = ReadNumber(rows, "Consume Throughput");
         var apiThroughput = ReadNumber(rows, "API Throughput");
+        var totalRequests = ReadNumber(rows, "Total Requests");
         var successRate = ReadNumber(rows, "Success Rate");
+        var writeThroughput = ReadNumber(rows, "Write Throughput");
+        var writeRequests = ReadNumber(rows, "Write Requests");
+        var writeSuccessRate = ReadNumber(rows, "Write Success Rate");
         var snapshot = new ResultsTableSnapshot(
             Shown: rows,
             PublishThroughput: publishThroughput,
             ConsumeThroughput: consumeThroughput,
             ApiThroughput: apiThroughput,
-            SuccessRate: successRate);
+            TotalRequests: totalRequests,
+            SuccessRate: successRate,
+            WriteThroughput: writeThroughput,
+            WriteRequests: writeRequests,
+            WriteSuccessRate: writeSuccessRate);
         return snapshot;
     }
 
-    // "871.1 events/sec", "1,177.8 req/sec", "100.0%": the number the row starts with.
+    // "871.1 events/sec", "1,177.8 req/sec", "1,204", "100.0%": the number the row starts with ("-" has none).
     private static PerformanceTester.Functional.Option<double> ReadNumber(IReadOnlyDictionary<string, string> rows, string label)
     {
         if (!rows.TryGetValue(label, out var shown))

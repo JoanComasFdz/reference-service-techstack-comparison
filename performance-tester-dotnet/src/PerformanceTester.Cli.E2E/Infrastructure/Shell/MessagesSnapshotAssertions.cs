@@ -29,12 +29,6 @@ public static class MessagesSnapshotAssertions
         string expected) =>
         ShowsOneStartingWith(assertingThat, "[WARN]", assertingThat.InstanceToAssert.Warnings, expected);
 
-    /// <summary>An [ERROR] line that starts with <paramref name="expected"/>: the rest is the CLI's detail.</summary>
-    public static AssertingThat<MessagesSnapshot> ShowsAnErrorStartingWith(
-        this AssertingThat<MessagesSnapshot> assertingThat,
-        string expected) =>
-        ShowsOneStartingWith(assertingThat, "[ERROR]", assertingThat.InstanceToAssert.Errors, expected);
-
     /// <summary>The one [ERROR] line <paramref name="expected"/>, and no other.</summary>
     public static AssertingThat<MessagesSnapshot> ShowsOnlyTheError(
         this AssertingThat<MessagesSnapshot> assertingThat,
@@ -53,6 +47,36 @@ public static class MessagesSnapshotAssertions
         Assert.True(
             shownSorted.SequenceEqual(expectedSorted),
             $"The terminal shows the [ERROR] lines {Quote(shown)}, but only {expectedText} was expected.");
+        return assertingThat;
+    }
+
+    /// <summary>One [ERROR] line, which starts with <paramref name="expected"/> (the rest is the CLI's detail), and no other.</summary>
+    public static AssertingThat<MessagesSnapshot> ShowsOnlyAnErrorStartingWith(
+        this AssertingThat<MessagesSnapshot> assertingThat,
+        string expected)
+    {
+        var shown = assertingThat.InstanceToAssert.Errors;
+        Assert.True(
+            shown.Count == 1 && shown[0].StartsWith(expected, StringComparison.Ordinal),
+            $"The terminal shows the [ERROR] lines {Quote(shown)}, but only one starting with \"{expected}\" was expected.");
+        return assertingThat;
+    }
+
+    /// <summary>
+    /// No [WARN] line but <paramref name="expected"/>, and the coarse CPU time ones: those depend on how much CPU the
+    /// machine running the scenario gives the service, not on what the scenario does, so any of them may show.
+    /// </summary>
+    public static AssertingThat<MessagesSnapshot> ShowsNoOtherWarning(
+        this AssertingThat<MessagesSnapshot> assertingThat,
+        params string[] expected)
+    {
+        var shown = assertingThat.InstanceToAssert.Warnings;
+        var unexpected = shown
+            .Where(line => !expected.Contains(line) && !IsCoarseCpuTime(line))
+            .ToList();
+        Assert.True(
+            unexpected.Count == 0,
+            $"The terminal shows the [WARN] lines {Quote(unexpected)}, but none other than {Quote(expected)} was expected.");
         return assertingThat;
     }
 
@@ -88,6 +112,10 @@ public static class MessagesSnapshotAssertions
             $"The terminal shows the {tag} lines {Quote(shown)}, but one starting with \"{expected}\" was expected.");
         return assertingThat;
     }
+
+    // "Event test: the service's CPU time is only 2 steps of the 10 ms CPU clock, so …"
+    private static bool IsCoarseCpuTime(string line) =>
+        line.Contains(": the service's CPU time is only ", StringComparison.Ordinal);
 
     private static string Quote(IReadOnlyList<string> lines)
     {

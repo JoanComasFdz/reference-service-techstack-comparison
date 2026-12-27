@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Xunit.Abstractions;
 
@@ -12,6 +13,7 @@ internal sealed partial class CliRun : IAsyncDisposable
     private readonly Process _process;
     private readonly List<string> _lines = [];
     private readonly ITestOutputHelper _output;
+    private readonly List<(string Start, TaskCompletionSource Shown)> _awaitedLines = [];
 
     private CliRun(Process process, ITestOutputHelper output)
     {
@@ -74,6 +76,50 @@ internal sealed partial class CliRun : IAsyncDisposable
         _output.WriteLine($"[exit {_process.ExitCode}]");
     }
 
+    /// <summary>
+    /// Waits until the CLI has shown a line that starts with <paramref name="start"/>; fails if it exits without
+    /// showing one.
+    /// </summary>
+    public async Task WaitUntilShownAsync(string start)
+    {
+        var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_lines)
+        {
+            if (_lines.Any(shownLine => StartsWith(shownLine, start)))
+            {
+                return;
+            }
+
+            _awaitedLines.Add((start, shown));
+        }
+
+        using var timeout = new CancellationTokenSource(s_longestRun);
+        var exited = _process.WaitForExitAsync(timeout.Token);
+        var first = await Task.WhenAny(shown.Task, exited);
+        if (first != shown.Task)
+        {
+            throw new InvalidOperationException($"The CLI ended without showing a line starting with \"{start}\".");
+        }
+    }
+
+    /// <summary>
+    /// What Ctrl+C does in a terminal: SIGINT to the CLI. <c>dotnet performance-tester.dll</c> runs the CLI in the
+    /// <c>dotnet</c> process itself, so the signal reaches it.
+    /// </summary>
+    public void Interrupt()
+    {
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
+        {
+            throw new PlatformNotSupportedException("Ctrl+C is sent as SIGINT, which only Linux and macOS have.");
+        }
+
+        var result = SendSignal(_process.Id, SigInt);
+        if (result != 0)
+        {
+            throw new InvalidOperationException($"SIGINT couldn't be sent to the CLI (errno {Marshal.GetLastPInvokeError()}).");
+        }
+    }
+
     public int ExitCode => _process.ExitCode;
 
     /// <summary>The lines the terminal shows, without the cursor movements that redraw the progress line.</summary>
@@ -99,6 +145,12 @@ internal sealed partial class CliRun : IAsyncDisposable
         lock (_lines)
         {
             _lines.Add(shown);
+            var awaited = _awaitedLines.Where(awaitedLine => StartsWith(shown, awaitedLine.Start)).ToList();
+            foreach (var awaitedLine in awaited)
+            {
+                awaitedLine.Shown.TrySetResult();
+                _awaitedLines.Remove(awaitedLine);
+            }
         }
 
         _output.WriteLine(shown);
@@ -114,6 +166,14 @@ internal sealed partial class CliRun : IAsyncDisposable
 
         _process.Dispose();
     }
+
+    private static bool StartsWith(string line, string start) =>
+        line.TrimStart().StartsWith(start, StringComparison.Ordinal);
+
+    private const int SigInt = 2;
+
+    [DllImport("libc", EntryPoint = "kill", SetLastError = true)]
+    private static extern int SendSignal(int pid, int signal);
 
     [GeneratedRegex(@"\x1b\[[0-9;]*[A-Za-z]")]
     private static partial Regex AnsiEscape();

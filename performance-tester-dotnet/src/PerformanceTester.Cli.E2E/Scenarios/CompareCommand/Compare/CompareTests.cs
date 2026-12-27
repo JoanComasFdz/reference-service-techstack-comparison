@@ -28,6 +28,48 @@ public sealed class CompareTests(ITestOutputHelper output) : BaseE2E(output)
     }
 
     [Fact]
+    public async Task UserGetsTheRunTheyJustMeasuredCompared_AfterATestRun()
+    {
+        // Given
+        await ReferenceService.IsRunningAsync();
+
+        // When
+        var test = new Command.Test();
+        var port = new Option.Port(ReferenceService.Port);
+        var database = new Option.Database(ReferenceService.Database);
+        var events = new Option.Events(50);
+        var apiDuration = new Option.ApiDuration(TimeSpan.FromSeconds(2));
+        var warmupEvents = new Option.WarmupEvents(10);
+        var warmupApiCalls = new Option.WarmupApiCalls(2);
+        var resultsFolder = new Option.ResultsFolder(ResultsFolder.Path);
+        await Terminal.PerformanceTester.RunAsync(
+            test, port, database, events, apiDuration, warmupEvents, warmupApiCalls, resultsFolder);
+        await Terminal.PerformanceTester.WaitUntilFinishedAsync();
+
+        // Then
+        var testExit = Terminal.PerformanceTester.Exit.Read();
+        var success = new ExitStatus.Success();
+        Asserting.That(testExit).ExitedWith(success);
+
+        // When
+        var compare = new Command.Compare();
+        var folderOption = new Option.Folder(ResultsFolder.Path);
+        await Terminal.PerformanceTester.RunAsync(compare, folderOption);
+        await Terminal.PerformanceTester.WaitUntilFinishedAsync();
+
+        // Then
+        var messages = Terminal.PerformanceTester.Messages.Read();
+        var folder = ResultsFolder.Read();
+        var compareExit = Terminal.PerformanceTester.Exit.Read();
+        Asserting.That(messages)
+            .ShowsASuccessStartingWith($"Comparison report saved to: {ResultsFolder.Path}")
+            .ShowsNoOtherWarning()
+            .ShowsNoError();
+        Asserting.That(folder).HasTheReportsOfOneTestRunAndTheirComparison();
+        Asserting.That(compareExit).ExitedWith(success);
+    }
+
+    [Fact]
     public async Task UserComparesTestRuns_WithoutRabbitMqOrPostgres()
     {
         // Given
