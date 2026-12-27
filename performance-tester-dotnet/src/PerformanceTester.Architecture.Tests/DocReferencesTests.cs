@@ -31,10 +31,42 @@ public sealed class DocReferencesTests
         }
 
         [Fact]
-        public void ABareName_MatchesAFileInAnyFolder()
+        public void ABareNameOutsideAProject_MatchesAFileInAnyFolder()
         {
             IReadOnlyList<DocFile> docs = [new DocFile("docs/testing.md", "`Orchestrator.cs` runs the phases.")];
             IReadOnlyList<string> sourceFiles = ["PerformanceTester.Orchestration/Orchestrator.cs"];
+
+            var missing = DocReferences.FindMissing(docs, sourceFiles);
+            Assert.Empty(missing);
+        }
+
+        [Fact]
+        public void ABareNameInAProjectsDoc_IsLookedUpInThatProjectAndItsTests()
+        {
+            IReadOnlyList<DocFile> docs =
+            [
+                new DocFile("src/PerformanceTester.Cli/README.md", "`Program.cs`, `RunTests.cs` and `Durations.cs`."),
+            ];
+            IReadOnlyList<string> sourceFiles =
+            [
+                "PerformanceTester.Cli/Program.cs",
+                "PerformanceTester.Cli.E2E/Scenarios/TestCommand/Run/RunTests.cs",
+                "PerformanceTester.Analyzers/Arguments/Durations.cs",
+            ];
+            IReadOnlyList<string> expected = ["src/PerformanceTester.Cli/README.md: Durations.cs"];
+
+            var missing = DocReferences.FindMissing(docs, sourceFiles);
+            Assert.Equal(expected, missing);
+        }
+
+        [Fact]
+        public void ANameWithItsProject_MatchesAFileOfThatProject()
+        {
+            IReadOnlyList<DocFile> docs =
+            [
+                new DocFile("src/PerformanceTester.EventConsuming/how-it-works.html", "<code>PerformanceTester.Infrastructure/Messaging/ChannelConnection.cs</code>"),
+            ];
+            IReadOnlyList<string> sourceFiles = ["PerformanceTester.Infrastructure/Messaging/ChannelConnection.cs"];
 
             var missing = DocReferences.FindMissing(docs, sourceFiles);
             Assert.Empty(missing);

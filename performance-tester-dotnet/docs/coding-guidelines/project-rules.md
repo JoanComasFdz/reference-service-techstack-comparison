@@ -107,7 +107,8 @@ None of these is suppressed or baselined: fix the code.
 | No warning properties in projects | `Architecture.Tests`: `WarningSettings` |
 | One clock for measurements | `Architecture.Tests`: `WallClockReads` |
 | Two log events never share a text | `Architecture.Tests`: `LogTexts` |
-| Docs name only `.cs` files that exist | `Architecture.Tests`: `DocReferences` |
+| Docs name only `.cs` files that exist, in their own project unless they name another | `Architecture.Tests`: `DocReferences` |
+| Docs quote only code names that exist (not the copied baseline) | `Architecture.Tests`: `DocIdentifiers` |
 | XML doc comments | CS1591 with `GenerateDocumentationFile` |
 | Formatting | `dotnet format --verify-no-changes` in CI |
 
