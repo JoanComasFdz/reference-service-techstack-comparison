@@ -48,4 +48,29 @@ public sealed class SideEffectExtensionsTests
             Assert.Same(none, option);
         }
     }
+
+    public sealed class TapFailure
+    {
+        [Fact]
+        public void Failure_RunsActionAndPassesTheResultThrough()
+        {
+            var captured = string.Empty;
+            Result<int, string> failure = new Result<int, string>.Failure("e");
+
+            var result = failure.TapFailure(error => captured = error);
+            Assert.Equal("e", captured);
+            Assert.Same(failure, result);
+        }
+
+        [Fact]
+        public void Success_DoesNotRunAction()
+        {
+            var actionRan = false;
+            Result<int, string> success = new Result<int, string>.Success(7);
+
+            var result = success.TapFailure(_ => actionRan = true);
+            Assert.False(actionRan);
+            Assert.Same(success, result);
+        }
+    }
 }

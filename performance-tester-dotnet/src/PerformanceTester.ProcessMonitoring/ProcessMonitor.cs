@@ -95,7 +95,7 @@ public sealed class ProcessMonitor
         var process = OpenProcess(processId);
         await process.Match(
             some => SampleAsync(some.Value, processId, reportProgress, signalFirstSample, samples, stopping),
-            none => ReportProcessNotFound(processId, reportProgress));
+            none => ReportProcessNotFound(processId, reportProgress, signalFirstSample));
 
         // A count of stored samples is never negative.
         var count = SampleCount.Parse(samples.Count).OrThrow();
@@ -154,18 +154,32 @@ public sealed class ProcessMonitor
                 recordSample => samples.Add(recordSample.Metrics),
                 report => reportProgress(report.Progress),
                 signal => signalFirstSample(Sampled),
+                signalStartFailed => FailToStart(signalStartFailed.Reason, signalFirstSample),
                 logProcessExited => _logger.LogProcessExited(logProcessExited.ProcessId),
-                logReadFailed => _logger.LogProcessReadFailed(logReadFailed.Error, logReadFailed.ProcessId));
+                logReadSkipped => _logger.LogSampleSkipped(logReadSkipped.Error, logReadSkipped.ProcessId));
         }
     }
 
-    private Task ReportProcessNotFound(ProcessId processId, Action<ProcessMonitorProgress> reportProgress)
+    /// <summary>
+    /// Reports that <paramref name="processId"/> doesn't exist, and fails the start with that reason. Not logged here:
+    /// the run that asked for the monitoring logs its failure.
+    /// </summary>
+    private static Task ReportProcessNotFound(
+        ProcessId processId,
+        Action<ProcessMonitorProgress> reportProgress,
+        Action<Result<Unit, string>> signalFirstSample)
     {
-        _logger.LogProcessNotFound(processId);
         var notFound = new ProcessMonitorProgress.ProcessNotFound(processId);
         reportProgress(notFound);
+        FailToStart($"process {processId} not found", signalFirstSample);
 
         return Task.CompletedTask;
+    }
+
+    private static void FailToStart(string reason, Action<Result<Unit, string>> signalFirstSample)
+    {
+        var failed = new Result<Unit, string>.Failure(reason);
+        signalFirstSample(failed);
     }
 
     /// <summary>

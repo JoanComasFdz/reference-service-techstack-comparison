@@ -21,6 +21,6 @@ internal static partial class PublisherConnectionLogs
     [LoggerMessage(Level = LogLevel.Information, Message = "Publisher disconnected from RabbitMQ")]
     public static partial void LogConnectionClosed(this ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "RabbitMQ publisher connection was already closed")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "RabbitMQ publisher connection was already closed")]
     public static partial void LogConnectionAlreadyClosed(this ILogger logger, Exception exception);
 }

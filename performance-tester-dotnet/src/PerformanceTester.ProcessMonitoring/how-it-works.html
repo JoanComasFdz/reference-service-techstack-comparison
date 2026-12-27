@@ -261,8 +261,8 @@
 
 <p>
   <code>StartAsync</code> does not return straight away: it waits until the loop signals its first sample, and
-  returns the running recording. If the loop ends without any sample (process not found, or it exited first), it
-  returns a failure, so the caller never waits forever and learns that nothing was measured. Each call starts a new
+  returns the running recording. If the loop ends without any sample (process not found, unreadable, or it exited
+  first), it returns a failure, with the reason where the loop knows it, so the caller never waits forever and learns that nothing was measured. Each call starts a new
   recording with its own samples, so there is no second start to guard against.
 </p>
 
@@ -497,7 +497,7 @@
   <tr><td><code>Sampling/SamplerState.cs</code></td><td><span class="pill data">data</span></td><td>Union of the states the loop acts on: Starting, Sampling.</td></tr>
   <tr><td><code>Sampling/Observation.cs</code></td><td><span class="pill data">data</span></td><td>Union of what the shell observed: Running, Exited, Unreadable, Cancelled.</td></tr>
   <tr><td><code>Sampling/SamplerStep.cs</code></td><td><span class="pill data">data</span></td><td>Union of what <code>Decide</code> returns: KeepSampling (next state, actions) or StopSampling (actions).</td></tr>
-  <tr><td><code>Sampling/SamplerAction.cs</code></td><td><span class="pill data">data</span></td><td>Union of the effects the shell carries out: RecordSample, Report, SignalFirstSample, LogProcessExited, LogReadFailed.</td></tr>
+  <tr><td><code>Sampling/SamplerAction.cs</code></td><td><span class="pill data">data</span></td><td>Union of the effects the shell carries out: RecordSample, Report, SignalFirstSample, SignalStartFailed, LogProcessExited, LogReadSkipped.</td></tr>
   <tr><td><code>ProcessMonitorProgress.cs</code></td><td><span class="pill data">data</span></td><td>Union of the progress events in section 7.</td></tr>
   <tr><td><code>ProcessMetrics.cs</code></td><td><span class="pill data">data</span></td><td>Record: one sample, as consumers receive it.</td></tr>
   <tr><td><code>Sampling/CpuSample.cs</code>, <code>Sampling/SamplingTarget.cs</code></td><td><span class="pill data">data</span></td><td>Records: one CPU reading, and the facts that stay fixed for a recording.</td></tr>
@@ -600,7 +600,7 @@ the integration tests, which monitor the test process itself.</p>
     if (state.kind === "Starting") {
       if (obs.kind === "Running") return { keep: true, next: { kind: "Sampling", prev: { cpu: obs.cpu, t: obs.t }, count: 0 }, actions: [] };
       if (obs.kind === "Exited") return exited(0);
-      return { keep: false, actions: ["LogReadFailed"] };
+      return { keep: false, actions: ["SignalStartFailed(reason)"] };
     }
     if (obs.kind === "Running") {
       const count = state.count + 1;
@@ -613,7 +613,7 @@ the integration tests, which monitor the test process itself.</p>
       return { keep: true, next: { kind: "Sampling", prev: { cpu: obs.cpu, t: obs.t }, count }, actions, sample, pct };
     }
     if (obs.kind === "Exited") return exited(state.count);
-    return { keep: true, next: state, actions: ["LogReadFailed"] };
+    return { keep: true, next: state, actions: ["LogReadSkipped"] };
   }
 
   const fmtState = s => s.kind === "Starting" ? ["Starting", ""] : ["Sampling(", `cpu ${s.prev.cpu} ms @ ${s.prev.t} ms, count ${s.count})`];

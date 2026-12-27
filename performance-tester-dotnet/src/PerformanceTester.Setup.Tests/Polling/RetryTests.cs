@@ -111,12 +111,31 @@ public sealed class RetryTests
                     return Fail("final");
                 },
                 error => error != "final",
+                (number, error) => { },
                 maxAttempts: 5,
                 OneMillisecond,
                 CancellationToken.None);
             var failure = Assert.IsType<Result<int, string>.Failure>(result);
             Assert.Equal("final", failure.Error);
             Assert.Equal(onlyTheFirst, attempts);
+        }
+
+        [Fact]
+        public async Task FailuresThatAreRetried_ReachOnRetryButTheReturnedOneDoesNot()
+        {
+            (int Attempt, string Error)[] theRetriedOnes = [(1, "fail 1"), (2, "fail 2")];
+
+            var retried = new List<(int Attempt, string Error)>();
+            var result = await Retry.RunUntilSuccessAsync(
+                (attempt, _) => Fail($"fail {attempt}"),
+                error => true,
+                (number, error) => retried.Add((number, error)),
+                maxAttempts: 3,
+                OneMillisecond,
+                CancellationToken.None);
+            var failure = Assert.IsType<Result<int, string>.Failure>(result);
+            Assert.Equal("fail 3", failure.Error);
+            Assert.Equal(theRetriedOnes, retried);
         }
 
         [Fact]

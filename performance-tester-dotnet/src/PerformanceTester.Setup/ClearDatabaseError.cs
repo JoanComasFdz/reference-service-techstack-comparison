@@ -25,4 +25,11 @@ public partial record ClearDatabaseError
             serverUnreachable => $"PostgreSQL server unreachable: {serverUnreachable.Error.Message}",
             databaseNotFound => $"Database '{databaseNotFound.Name}' not found",
             retriesExhausted => $"All {retriesExhausted.Attempts} attempts failed: {retriesExhausted.Last.Message}");
+
+    /// <summary>What went wrong in the attempt itself, without how many attempts failed: PostgreSQL's message.</summary>
+    public string DescribeCause() =>
+        Match(
+            serverUnreachable => serverUnreachable.Error.Message,
+            databaseNotFound => $"Database '{databaseNotFound.Name}' not found",
+            retriesExhausted => retriesExhausted.Last.Message);
 }

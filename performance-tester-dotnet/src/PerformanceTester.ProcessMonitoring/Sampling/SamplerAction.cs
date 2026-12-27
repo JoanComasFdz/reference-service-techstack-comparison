@@ -19,9 +19,15 @@ internal partial record SamplerAction
     /// <summary>Release the caller waiting in <see cref="ProcessMonitor.StartAsync"/>.</summary>
     partial record SignalFirstSample;
 
+    /// <summary>
+    /// Fail the caller waiting in <see cref="ProcessMonitor.StartAsync"/> with <paramref name="Reason"/>: sampling
+    /// can't start.
+    /// </summary>
+    partial record SignalStartFailed(string Reason);
+
     /// <summary>Log that the process exited.</summary>
     partial record LogProcessExited(ProcessId ProcessId);
 
-    /// <summary>Log that reading the process failed.</summary>
-    partial record LogReadFailed(ProcessId ProcessId, Win32Exception Error);
+    /// <summary>Log that reading the process failed, so this sample is skipped.</summary>
+    partial record LogReadSkipped(ProcessId ProcessId, Win32Exception Error);
 }

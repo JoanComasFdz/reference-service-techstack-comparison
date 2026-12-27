@@ -13,10 +13,10 @@ namespace PerformanceTester.ProcessMonitoring.Sampling;
 /// <listheader><term>State + observation</term><description>Step</description></listheader>
 /// <item><term>Starting + Running</term><description>Keep sampling from this baseline; no actions.</description></item>
 /// <item><term>Starting + Exited</term><description>Stop; log and report ProcessExited.</description></item>
-/// <item><term>Starting + Unreadable</term><description>Stop; log. Without a baseline nothing can be measured.</description></item>
+/// <item><term>Starting + Unreadable</term><description>Stop; fail the start with the reason. Without a baseline nothing can be measured.</description></item>
 /// <item><term>Sampling + Running</term><description>Keep sampling; record the sample and report it (the first one also releases the caller).</description></item>
 /// <item><term>Sampling + Exited</term><description>Stop; log and report ProcessExited.</description></item>
-/// <item><term>Sampling + Unreadable</term><description>Keep the same state; log. The next sample covers the longer interval.</description></item>
+/// <item><term>Sampling + Unreadable</term><description>Keep the same state; log that the sample is skipped. The next sample covers the longer interval.</description></item>
 /// <item><term>any + Cancelled</term><description>Stop; no actions.</description></item>
 /// </list>
 /// <para>
@@ -107,13 +107,14 @@ internal static class Sampler
         SamplingTarget target,
         Observation.Unreadable unreadable)
     {
-        IReadOnlyList<SamplerAction> actions = [new SamplerAction.LogReadFailed(target.ProcessId, unreadable.Error)];
+        IReadOnlyList<SamplerAction> actions = [new SamplerAction.LogReadSkipped(target.ProcessId, unreadable.Error)];
         return new SamplerStep.KeepSampling(state, actions);
     }
 
     private static SamplerStep StopBecauseUnreadable(SamplingTarget target, Observation.Unreadable unreadable)
     {
-        IReadOnlyList<SamplerAction> actions = [new SamplerAction.LogReadFailed(target.ProcessId, unreadable.Error)];
+        var reason = $"process {target.ProcessId} can't be read: {unreadable.Error.Message}";
+        IReadOnlyList<SamplerAction> actions = [new SamplerAction.SignalStartFailed(reason)];
         return new SamplerStep.StopSampling(actions);
     }
 

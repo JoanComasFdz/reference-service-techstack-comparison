@@ -31,7 +31,7 @@ public sealed partial class ConsumerConnection : IAsyncDisposable
     [LoggerMessage(Level = LogLevel.Information, Message = "Disconnecting the consumer from RabbitMQ")]
     private partial void LogDisconnecting();
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "RabbitMQ consumer connection was already closed")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "RabbitMQ consumer connection was already closed")]
     private partial void LogConnectionAlreadyClosed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Consumer disconnected from RabbitMQ")]
