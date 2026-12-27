@@ -83,4 +83,28 @@ public sealed class RunWarningsTests
             Assert.Equal(expected, found);
         }
     }
+
+    public sealed class FindMonitoringIncomplete
+    {
+        [Fact]
+        public void AMonitorStoppedOnItsOwn_WarnsWithTheMonitorAndWhy()
+        {
+            var reason = new Option<string>.Some("the system couldn't be read: Couldn't read /proc/stat");
+            var incomplete = new RunWarning.MonitoringIncomplete("system", "the system couldn't be read: Couldn't read /proc/stat");
+            var expected = new Option<RunWarning>.Some(incomplete);
+
+            var found = RunWarnings.FindMonitoringIncomplete("system", reason);
+            Assert.Equal(expected, found);
+        }
+
+        [Fact]
+        public void AMonitorRanToTheEnd_DoesNotWarn()
+        {
+            var noReason = new Option<string>.None();
+            var expected = new Option<RunWarning>.None();
+
+            var found = RunWarnings.FindMonitoringIncomplete("system", noReason);
+            Assert.Equal(expected, found);
+        }
+    }
 }

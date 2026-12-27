@@ -106,18 +106,20 @@ public sealed class TestOutputTests
             var coarse = new RunWarning.CpuTimeCoarse("Event test", 40, 10, 5);
             var notStored = new RunWarning.EventsNotAllStored(9998, 10000);
             var unreadable = new RunWarning.K6LinesUnreadable("API test", 3);
-            IReadOnlyList<RunWarning> warnings = [coarse, notStored, unreadable];
+            var incomplete = new RunWarning.MonitoringIncomplete("system", "the system couldn't be read: Couldn't read /proc/stat");
+            IReadOnlyList<RunWarning> warnings = [coarse, notStored, unreadable, incomplete];
             var measured = new TestOutcome.Measured(report, warnings);
             IReadOnlyList<string> expected =
             [
                 "{Yellow:[WARN] Event test: the service's CPU time is only 40 steps of the 10 ms CPU clock, so its CPU per unit can be off by up to 5.0 %; run more events or a longer API test for finer CPU figures}",
                 "{Yellow:[WARN] The service stored 9,998 rows for 10,000 events: the comparison won't rank this run}",
                 "{Yellow:[WARN] API test: 3 lines of k6's output couldn't be read, so their measurements are missing from the results}",
+                "{Yellow:[WARN] The system monitor stopped: the system couldn't be read: Couldn't read /proc/stat; its figures cover only part of the run}",
                 "{Green:[OK] Reports saved to: ./test-results}",
             ];
 
             var ending = Cultures.Under(Cultures.German, () => TestOutput.DescribeEnding(measured, Config));
-            var shown = Shown.ReadTexts(ending.Lines).TakeLast(4);
+            var shown = Shown.ReadTexts(ending.Lines).TakeLast(5);
             Assert.Equal(expected, shown);
             Assert.Equal(ExitCode.Success, ending.ExitCode);
         }

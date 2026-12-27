@@ -428,6 +428,8 @@ while (step is MonitorStep.KeepMonitoring keepMonitoring)
   <code>ReconnectPolicy</code> holds the numbers. The first wait is 1&nbsp;s. Each failed attempt doubles the wait,
   up to 30&nbsp;s. After 10
   failed attempts in a row (<code>CanRetry</code> is false at 11) the monitor gives up and reports <code>Failed</code>.
+  Before the first sample it fails the start with the reason, which the caller reports, and logs nothing; after it, it
+  logs that it gave up.
   This is the worst case: Docker stays down after a working stream dropped.
 </p>
 <div class="panel">
@@ -507,7 +509,10 @@ the integration tests, which monitor the Testcontainers RabbitMQ and PostgreSQL 
 
   function disconnect(failures, backoff, samples, log) {
     if (!canRetry(failures)) {
-      return stop([act(`LogGaveUp(${failures})`), report(`Failed("Connection failed permanently after ${failures} attempts")`)]);
+      const failed = report(`Failed("Connection failed permanently after ${failures} attempts")`);
+      return samples === 0
+        ? stop([failed, act(`FailFirstSample("… gave up: Connection failed permanently after ${failures} attempts")`)])
+        : stop([act(`LogGaveUp(${failures})`), failed]);
     }
     return keep({ kind: "reconnecting", failures, backoff, samples },
       [act(log), report(`Disconnected(${failures}, retry in ${s(backoff)})`)]);

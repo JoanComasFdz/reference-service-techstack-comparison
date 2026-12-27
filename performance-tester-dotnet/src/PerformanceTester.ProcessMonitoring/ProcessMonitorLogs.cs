@@ -25,7 +25,7 @@ internal static partial class ProcessMonitorLogs
     [LoggerMessage(Level = LogLevel.Information, Message = "ProcessMonitor completed: {SampleCount} samples collected")]
     public static partial void LogMonitoringCompleted(this ILogger logger, SampleCount sampleCount);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Process {ProcessId} has exited")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Process {ProcessId} has exited")]
     public static partial void LogProcessExited(this ILogger logger, ProcessId processId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reading process {ProcessId} failed: this sample is skipped")]

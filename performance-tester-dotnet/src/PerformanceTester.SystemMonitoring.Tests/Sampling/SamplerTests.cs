@@ -50,6 +50,15 @@ public sealed class SamplerTests
         [
             new SamplerAction.LogReadFailed("Couldn't read /proc/stat: denied"),
             new SamplerAction.Report(failed),
+        ];
+    }
+
+    private static IReadOnlyList<SamplerAction> BuildStartFailed()
+    {
+        var failed = new SystemMonitorProgress.Failed("Couldn't read /proc/stat: denied");
+        return
+        [
+            new SamplerAction.Report(failed),
             new SamplerAction.FailFirstSample("Couldn't read /proc/stat: denied"),
         ];
     }
@@ -89,13 +98,13 @@ public sealed class SamplerTests
         }
 
         [Fact]
-        public void StartingAndTheThirdReadInARowIsUnreadable_StopsAndFailsTheCaller()
+        public void StartingAndTheThirdReadInARowIsUnreadable_StopsAndFailsTheCallerWithoutLoggingIt()
         {
             var starting = new SamplerState.Starting(TwoFailed);
 
             var step = Sampler.Decide(starting, Unreadable);
             var stop = Assert.IsType<SamplerStep.StopSampling>(step);
-            var expected = BuildStoppedBecauseUnreadable();
+            var expected = BuildStartFailed();
             Assert.Equal(expected, stop.Actions);
         }
 
@@ -193,7 +202,18 @@ public sealed class SamplerTests
         }
 
         [Fact]
-        public void SamplingAndTheThirdReadInARowIsUnreadable_StopsAndReportsIt()
+        public void SamplingBeforeTheFirstSampleAndTheThirdReadInARowIsUnreadable_StopsAndFailsTheCallerWithoutLoggingIt()
+        {
+            var sampling = BuildSamplingAfter(0) with { FailedInARow = TwoFailed };
+
+            var step = Sampler.Decide(sampling, Unreadable);
+            var stop = Assert.IsType<SamplerStep.StopSampling>(step);
+            var expected = BuildStartFailed();
+            Assert.Equal(expected, stop.Actions);
+        }
+
+        [Fact]
+        public void SamplingAndTheThirdReadInARowIsUnreadable_StopsAndLogsIt()
         {
             var sampling = BuildSamplingAfter(5) with { FailedInARow = TwoFailed };
 
