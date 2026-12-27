@@ -160,7 +160,7 @@ internal static class ConnectionDecider
     {
         if (!ReconnectPolicy.CanRetry(failures))
         {
-            return GiveUp(failures, containerName);
+            return GiveUp(failures, samples, containerName);
         }
 
         var reconnecting = new ConnectionState.Reconnecting(failures, backoff, samples);
@@ -173,15 +173,25 @@ internal static class ConnectionDecider
         return new MonitorStep.KeepMonitoring(reconnecting, actions);
     }
 
-    private static MonitorStep GiveUp(AttemptCount attempts, ContainerName containerName)
+    /// <summary>
+    /// Stops for good. Before the first sample the caller still waits, so the start fails with the reason and the
+    /// caller reports it; after it, the run goes on without this container, so the monitor logs that it gave up.
+    /// </summary>
+    private static MonitorStep GiveUp(AttemptCount attempts, SampleCount samples, ContainerName containerName)
     {
-        var failed = new DockerMonitorProgress.Failed(containerName, $"Connection failed permanently after {attempts} attempts");
-        IReadOnlyList<MonitorAction> actions =
-        [
-            new MonitorAction.LogGaveUp(attempts),
-            new MonitorAction.Report(failed),
-        ];
-        return new MonitorStep.StopMonitoring(actions);
+        var reason = $"Connection failed permanently after {attempts} attempts";
+        var failed = new DockerMonitorProgress.Failed(containerName, reason);
+        var report = new MonitorAction.Report(failed);
+        if (samples.Value == 0)
+        {
+            var failStart = new MonitorAction.FailFirstSample($"Docker monitoring of container {containerName.Value} gave up: {reason}");
+            IReadOnlyList<MonitorAction> failing = [report, failStart];
+            return new MonitorStep.StopMonitoring(failing);
+        }
+
+        var log = new MonitorAction.LogGaveUp(attempts);
+        IReadOnlyList<MonitorAction> giving = [log, report];
+        return new MonitorStep.StopMonitoring(giving);
     }
 
     private static MonitorStep Reconnect(

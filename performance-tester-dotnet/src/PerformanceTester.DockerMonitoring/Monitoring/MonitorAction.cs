@@ -19,6 +19,12 @@ internal partial record MonitorAction
     /// <summary>Release the caller waiting in <see cref="DockerMonitor.StartAsync"/> for this container.</summary>
     partial record SignalFirstSample;
 
+    /// <summary>
+    /// Fail the caller waiting in <see cref="DockerMonitor.StartAsync"/> for this container, with
+    /// <paramref name="Reason"/>. The caller reports the failure, so it isn't logged here.
+    /// </summary>
+    partial record FailFirstSample(string Reason);
+
     /// <summary>Log that resolving the container failed.</summary>
     partial record LogResolveFailed(string Error);
 

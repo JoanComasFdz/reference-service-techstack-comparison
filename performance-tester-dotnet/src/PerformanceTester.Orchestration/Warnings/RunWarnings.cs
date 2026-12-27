@@ -13,10 +13,17 @@ internal static class RunWarnings
 {
     /// <summary>
     /// Every warning for <paramref name="run"/>, in the order of its phases: a coarse CPU time, events the service
-    /// didn't store, and k6 lines that couldn't be read.
+    /// didn't store, and k6 lines that couldn't be read; then each monitor that stopped on its own.
     /// </summary>
-    public static IReadOnlyList<RunWarning> Find(RunResult run, EventCount eventCount, TimeSpan cpuResolution)
+    public static IReadOnlyList<RunWarning> Find(
+        RunResult run,
+        EventCount eventCount,
+        TimeSpan cpuResolution,
+        MonitoredContainers containers)
     {
+        var stops = run.Samples.Stops;
+        var rabbitMqStop = stops.FindContainerStop(containers.RabbitMq);
+        var postgresStop = stops.FindContainerStop(containers.Postgres);
         IReadOnlyList<Option<RunWarning>> found =
         [
             FindCoarseCpuTime("Event test", run.EventTest.CpuTime, cpuResolution),
@@ -25,6 +32,10 @@ internal static class RunWarnings
             FindUnreadableLines("API test", run.ApiTest.Result.UnreadableLines),
             FindCoarseCpuTime("Write API test", run.WriteApiTest.Api.CpuTime, cpuResolution),
             FindUnreadableLines("Write API test", run.WriteApiTest.Api.Result.UnreadableLines),
+            FindMonitoringIncomplete("service", stops.Service),
+            FindMonitoringIncomplete("system", stops.System),
+            FindMonitoringIncomplete($"container {containers.RabbitMq}", rabbitMqStop),
+            FindMonitoringIncomplete($"container {containers.Postgres}", postgresStop),
         ];
         return found.Choose(warning => warning).ToList();
     }
@@ -61,4 +72,8 @@ internal static class RunWarnings
         var unreadable = new RunWarning.K6LinesUnreadable(test, unreadableLines.Value);
         return new Option<RunWarning>.Some(unreadable);
     }
+
+    /// <summary>A warning when <paramref name="monitor"/> stopped on its own, with why.</summary>
+    public static Option<RunWarning> FindMonitoringIncomplete(string monitor, Option<string> stopReason) =>
+        stopReason.Select<string, RunWarning>(reason => new RunWarning.MonitoringIncomplete(monitor, reason));
 }

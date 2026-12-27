@@ -27,4 +27,11 @@ public partial record RunWarning
     /// are missing from the results.
     /// </summary>
     public partial record K6LinesUnreadable(string Test, int Lines);
+
+    /// <summary>
+    /// <paramref name="Monitor"/>'s monitor ("service", "system", "container performancetest-rabbitmq") stopped on its
+    /// own before the run ended, because <paramref name="Reason"/>: its figures cover only part of the run. The report
+    /// records it in <c>monitoring</c>, and the comparison marks the run when it is the service or the system.
+    /// </summary>
+    public partial record MonitoringIncomplete(string Monitor, string Reason);
 }

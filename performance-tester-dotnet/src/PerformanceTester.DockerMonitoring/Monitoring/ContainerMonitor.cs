@@ -127,6 +127,7 @@ internal sealed class ContainerMonitor
                 recordSample => samples.Add(recordSample.Metrics),
                 report => reportProgress(report.Progress),
                 signalFirstSample => firstSample.TrySetResult(Sampled),
+                failFirstSample => FailFirstSample(firstSample, failFirstSample.Reason),
                 logResolveFailed => _logger.LogResolveFailed(_containerName, logResolveFailed.Error),
                 logDisconnected => logDisconnected.Error.Match(
                     error => _logger.LogStreamFailed(error.Value, _containerName, logDisconnected.RetryIn.TotalSeconds, logDisconnected.Failures, ReconnectPolicy.MaxAttempts),
@@ -134,6 +135,12 @@ internal sealed class ContainerMonitor
                 logNotFoundOnReconnect => _logger.LogNotFoundOnReconnect(_containerName, logNotFoundOnReconnect.Error, logNotFoundOnReconnect.RetryIn.TotalSeconds, logNotFoundOnReconnect.Failures, ReconnectPolicy.MaxAttempts),
                 logGaveUp => _logger.LogGaveUp(_containerName, logGaveUp.Attempts));
         }
+    }
+
+    private static void FailFirstSample(TaskCompletionSource<Result<Unit, string>> firstSample, string reason)
+    {
+        var failed = new Result<Unit, string>.Failure(reason);
+        firstSample.TrySetResult(failed);
     }
 
     private async Task ReadSnapshotAsync(ContainerId containerId, CancellationToken ct)

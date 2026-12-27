@@ -419,8 +419,9 @@
 </div>
 <div class="note">
   <strong>Failures are values.</strong> A read that fails doesn't throw out of the loop, which would end the recording
-  with an error: it is skipped and logged, and after three in a row monitoring stops by itself, reports
-  <code>Failed</code>, and the caller gets the reason. A <code>/proc/stat</code> read that fails is a failure too, never a silent 0&nbsp;% CPU.
+  with an error: it is skipped and logged, and after three in a row monitoring stops by itself and reports
+  <code>Failed</code>. Before the first sample the caller gets the reason as a failure and reports it, so nothing is
+  logged here; after it, the stop is logged as an error, and the <code>test</code> command shows a <code>[WARN]</code>. A <code>/proc/stat</code> read that fails is a failure too, never a silent 0&nbsp;% CPU.
 </div>
 
 <!-- ============================================================ -->
@@ -658,7 +659,7 @@
   const skipOrStop = (state, keep, released) => {
     const failed = state.failed + 1;
     return failed >= limit
-      ? { stop: true, actions: ["LogReadFailed", "Report Failed(reason)", released ? "FailFirstSample(reason)  (no effect once released)" : "FailFirstSample(reason)"], to: "stop" }
+      ? { stop: true, actions: released ? ["LogReadFailed", "Report Failed(reason)"] : ["Report Failed(reason)", "FailFirstSample(reason)"], to: "stop" }
       : { keep: keep(failed), actions: [`LogReadSkipped(reason, ${failed})`], to: state.kind };
   };
   const decide = (state, obs) => {

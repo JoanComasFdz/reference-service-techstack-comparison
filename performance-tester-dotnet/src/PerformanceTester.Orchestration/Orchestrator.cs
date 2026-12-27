@@ -181,7 +181,7 @@ public sealed class Orchestrator
             () => ReportAsync(run, config, cancellationToken),
             _ => ToPhaseCompleted(TestPhase.Reporting, "Report generation complete"),
             reportProgress);
-        var warnings = RunWarnings.Find(run, config.EventCount, ProcessMonitor.CpuTimeResolution);
+        var warnings = RunWarnings.Find(run, config.EventCount, ProcessMonitor.CpuTimeResolution, config.Containers);
         return reported.Select(report => new MeasuredRun(report, warnings));
     }
 

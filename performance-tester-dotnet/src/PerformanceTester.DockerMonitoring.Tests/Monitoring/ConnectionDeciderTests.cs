@@ -188,6 +188,23 @@ public sealed class ConnectionDeciderTests
         }
 
         [Fact]
+        public void ConnectingPastTheLimitBeforeTheFirstSample_FailsTheStartWithoutLoggingIt()
+        {
+            var connecting = BuildConnectingAfter(failures: ReconnectPolicy.MaxAttempts.Value, samples: 0);
+            var noError = new Option<Exception>.None();
+            var dropped = new StreamRead.Dropped(noError);
+            var step = ConnectionDecider.Decide(connecting, Stream, dropped, Postgres);
+            var stop = Assert.IsType<MonitorStep.StopMonitoring>(step);
+            var failed = new DockerMonitorProgress.Failed(Postgres, "Connection failed permanently after 11 attempts");
+            IReadOnlyList<MonitorAction> expected =
+            [
+                new MonitorAction.Report(failed),
+                new MonitorAction.FailFirstSample($"Docker monitoring of container {Postgres.Value} gave up: Connection failed permanently after 11 attempts"),
+            ];
+            Assert.Equal(expected, stop.Actions);
+        }
+
+        [Fact]
         public void ConnectingIsCancelled_StopsAndReportsTheSamplesSoFar()
         {
             var connecting = BuildConnectingAfter(failures: 1, samples: 3);

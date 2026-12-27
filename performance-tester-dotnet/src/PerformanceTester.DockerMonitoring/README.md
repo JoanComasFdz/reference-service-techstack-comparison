@@ -39,7 +39,7 @@ Docker pushes stats about once a second over a long-lived stream. When the strea
 2. resolves the container again by name, so a container restarted under a new ID is found;
 3. reconnects to it. If the container isn't found, that counts as one more failed attempt, and the monitor waits again.
 
-After 10 failed attempts in a row it gives up and reports `Failed`. The count starts again at 1 when a stream that was delivering stats drops.
+After 10 failed attempts in a row it gives up and reports `Failed`. Before its first sample that fails the start, with the reason, which the caller reports; after it, the monitor logs that it gave up (an error: the container's figures cover part of the run) and the `test` command shows a `[WARN]`. The count starts again at 1 when a stream that was delivering stats drops.
 
 ## Progress
 
