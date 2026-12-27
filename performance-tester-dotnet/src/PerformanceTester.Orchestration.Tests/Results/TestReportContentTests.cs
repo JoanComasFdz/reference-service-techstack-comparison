@@ -124,7 +124,8 @@ public sealed class TestReportContentTests
         var storedWrites = RowCount.Parse(4499).OrThrow();
         var writeApiTest = new WriteApiTestOutput(writeApi, storedWrites);
         var stops = new MonitorStops();
-        var samples = new MonitorSamples([], [], [], stops);
+        var monitorsStopped = Start.AddSeconds(192.5);
+        var samples = new MonitorSamples([], [], [], stops, monitorsStopped);
         return new RunResult(Guid.Empty, Start, processId, warmup, eventTest, apiTest, writeApiTest, samples);
     }
 
@@ -188,6 +189,16 @@ public sealed class TestReportContentTests
         }
 
         [Fact]
+        public void TotalRuntime_EndsWhenTheMonitorsStopped()
+        {
+            var completed = new ApiLoadTestOutcome.Completed();
+            var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
+
+            var report = BuildReport(run, [], []);
+            Assert.Equal(192.5, report.TotalRuntimeSeconds);
+        }
+
+        [Fact]
         public void PhaseTimes_ArePlacedInSecondsSinceTheStart()
         {
             var completed = new ApiLoadTestOutcome.Completed();
@@ -206,7 +217,6 @@ public sealed class TestReportContentTests
 
             var report = BuildReport(run, [], []);
             Assert.Equal(expected, report.PhaseTimestamps);
-            Assert.Equal(192, report.TotalRuntimeSeconds);
             Assert.Equal(200, report.Results.Phase2Consume.ThroughputEventsPerSec);
             Assert.Equal("90s", report.Configuration.ApiDuration);
             Assert.Equal("http://localhost:8094/kpi", report.Configuration.ApiEndpoint);
