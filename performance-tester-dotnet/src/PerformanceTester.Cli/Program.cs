@@ -48,7 +48,7 @@ public static class Program
             .CreateBootstrapLogger();
 
         // A log that can't be written never ends the command: Serilog drops the line and reports it here, and the
-        // user is told once, at the end, on the console.
+        // user is told once, at the end, on standard error.
         var logFailures = new LogWriteFailures();
         SelfLog.Enable(logFailures.Record);
         int exitCode;
@@ -66,7 +66,7 @@ public static class Program
 
         var failure = logFailures.First;
         var warning = failure.Select(IncompleteLog.Describe);
-        warning.Tap(screen.Print);
+        warning.Tap(screen.PrintToStandardError);
         return exitCode;
     }
 

@@ -26,6 +26,21 @@ internal sealed class ConsoleScreen
         Apply(print);
     }
 
+    /// <summary>
+    /// Writes <paramref name="lines"/> to standard error, for what the user must see even when standard output is
+    /// redirected: that the log is incomplete.
+    /// </summary>
+    public void PrintToStandardError(IReadOnlyList<ConsoleLine> lines)
+    {
+        lock (_lock)
+        {
+            foreach (var line in lines)
+            {
+                Write(Console.Error, line);
+            }
+        }
+    }
+
     /// <summary>Writes a formatted log line.</summary>
     public void Log(string message)
     {
@@ -44,7 +59,7 @@ internal sealed class ConsoleScreen
             {
                 action.Match(
                     erase => EraseLastLine(),
-                    write => Write(write.Line));
+                    write => Write(Console.Out, write.Line));
             }
         }
     }
@@ -55,15 +70,15 @@ internal sealed class ConsoleScreen
         Console.Write(ClearLine);
     }
 
-    private static void Write(ConsoleLine line)
+    private static void Write(TextWriter writer, ConsoleLine line)
     {
         foreach (var part in line.Parts)
         {
             part.Color.Tap(color => Console.ForegroundColor = color);
-            Console.Write(part.Text);
+            writer.Write(part.Text);
             part.Color.Tap(_ => Console.ResetColor());
         }
 
-        Console.WriteLine();
+        writer.WriteLine();
     }
 }
