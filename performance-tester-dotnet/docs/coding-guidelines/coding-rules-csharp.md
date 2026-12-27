@@ -52,11 +52,12 @@ The first five sections can be checked by reading the code. The last one can't, 
 - **A lifecycle with more than two states is a finite state machine:** a pure `Transition(state, command)` returning the event. A repeated command returns `NoChange`, not an error. ([Axiom 26][A26])
 - **A long-running process is a loop around `Transition`:** read the state, carry out its effect, wait for the event, transition, repeat. Cancelling it ends the loop normally, with what it has done so far; a one-shot unit of work lets the cancellation exception propagate. ([Axiom 28][A28])
 - **A session's working memory is a context object, passed explicitly.** Owned by the shell, never seen by the core, never static, ambient or `AsyncLocal`. ([Axiom 27][A27])
-- **Every log event has its own function, next to the code that uses it.** Everything the event needs is a typed parameter (`LogUserLoggedIn(logger, userId, method)`). Only what every line of a unit of work carries, such as a correlation ID, goes in the logging context, set once by the entry point's plumbing. ([Chapter 6][C6])
-- **A log function is called from one place,** so its text leads to where it was written. A second caller means a different event, which gets its own function, or the same work written twice, which moves into a use case. ([Chapter 6][C6o])
-- **Each case of a decision is logged where the shell handles it, before it is carried out.** A returned failure is logged where it is handled; an exception once, where it is caught for good, never logged and thrown again, and as a parameter of its own, never inside the text. ([Chapter 6][C6e])
-- **A log line is an event with fields.** The text is constant, never an interpolated string; the values are fields, with the same name in every line. ([Chapter 6][C6s])
-- **Logging is synchronous by default, to the console or a local file.** Never straight to a database or across the network. Async only on a hot path where writing the line was measured to be the problem, with an explicit choice to wait or drop when the queue is full. An audit trail is never async. ([Chapter 6][C6w])
+- **Every log event has its own function, next to the code that uses it:** a private method of the class that logs. When a class feels crowded with them, they may move to a sibling class with the same name and the suffix `Logs` (`Refund`, `RefundLogs`). Everything the event needs is a typed parameter (`LogUserLoggedIn(logger, userId, method)`). Only what every line of a unit of work carries, such as a correlation ID, goes in the logging context, set once where that work, or that part of it, starts. ([Chapter 6][C6])
+- **A log function is called from one place, and no two share a text,** so a line's text leads to where it was written. A second caller means a different event, which gets its own function, or the same work written twice, which moves into a use case, or into one gather or act step when only a part is repeated. A helper with many callers, such as a retry, doesn't log: the caller passes in what to do. ([Chapter 6][C6o])
+- **Each case of a decision is logged where the shell handles it, before it is carried out.** A returned failure is logged where it is handled; an exception once, where it is caught for good, never logged and thrown again, and as a parameter of its own, never inside the text. A wrapper that turns an exception into a `Result` doesn't log it. Only a cancellation is logged and thrown again, by the code that knows what was cancelled. ([Chapter 6][C6e])
+- **A log line is an event with fields.** The text is constant, never an interpolated string; the values are fields, with the same name in every line, and a number's name says its unit (`DurationSeconds`). ([Chapter 6][C6s])
+- **Logging is synchronous by default, to the console or a local file.** Never straight to a database or across the network. Async only on a hot path where writing the line was measured to be the problem, with an explicit choice to wait or drop when the queue is full. A log that can't be written or closed never breaks the work: say so once, on standard error. An audit trail is never async. ([Chapter 6][C6w])
+- **Output for the user is not a log line.** What a command-line tool prints for the person running it has its own API (`screen.ShowSkippedFiles(3)`), never goes through the logger, and is tested. ([Chapter 6][C6u])
 - **Log lines are never tested. An audit trail is not a log line:** it has its own API and storage (`RecordRefundApproved`, not `LogRefundApproved`), it is tested, and if the record can't be written, the work doesn't happen. ([Chapter 6][C6a])
 
 ## Judgment calls
@@ -71,7 +72,7 @@ These can't be checked from the code alone. Whoever writes the code, a person or
 - **One round of gather, decide, act per unit of work.** A second round, for a read that depends on a decision, is a smell: try reading everything up front, or splitting the unit of work, before keeping it. ([Axiom 14][A14])
 - **Eliminate an error before you return it.** If a narrower type can make it impossible, it isn't an outcome. ([Axiom 18][A18l])
 - **An error is a `string` until a caller branches on it.** Then it gets a named case. ([Axiom 20][A20])
-- **Use typestate when each state has its own set of operations.** When most operations are valid in most states, use a state machine. ([Axiom 29][A29])
+- **Use typestate when each state has its own set of operations.** When most operations are valid in most states, use a state machine. An injected service that has to connect first returns the connection (`EventPublisher.ConnectAsync`), and only the connection has the work. ([Axiom 29][A29])
 - **Hide only a decision likely to change,** behind a small surface in domain words. Never hide inputs, effects or failures. ([Axiom 1][A1])
 
 [A0]: https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/axiom-00-ubiquitous-language.md
@@ -110,13 +111,14 @@ These can't be checked from the code alone. Whoever writes the code, a person or
 [C3]: https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter3/01-naming.md#functions-every-one-gets-a-verb
 [C3t]: https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter3/02-formatting.md#a-nested-type-is-private-to-its-file
 [C4]: https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter4/02-readable-tests.md#a-test-name-states-a-fact
-
----
-
-← [Chapter 2 Contents](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/README.md)
 [C6]: https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter6/README.md#one-function-per-event
 [C6e]: https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter6/README.md#which-events-get-a-line
 [C6s]: https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter6/README.md#a-line-is-an-event-with-fields
 [C6w]: https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter6/README.md#sync-by-default-async-on-a-hot-path
 [C6o]: https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter6/README.md#one-function-one-caller
 [C6a]: https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter6/README.md#an-audit-trail-is-not-a-log-line
+[C6u]: https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter6/README.md#output-for-the-user-is-not-a-log-line
+
+---
+
+← [Chapter 2 Contents](https://github.com/JoanComasFdz/coding-playbook/blob/main/book/chapter2/README.md)
