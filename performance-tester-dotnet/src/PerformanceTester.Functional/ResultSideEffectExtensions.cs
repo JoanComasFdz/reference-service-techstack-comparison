@@ -22,4 +22,18 @@ public static class ResultSideEffectExtensions
 
         return result;
     }
+
+    /// <summary>
+    /// Runs <paramref name="onFailure"/> for its side effect when the result is a failure; the result flows through
+    /// unchanged.
+    /// </summary>
+    public static Result<T, E> TapFailure<T, E>(this Result<T, E> result, Action<E> onFailure)
+    {
+        if (result is Result<T, E>.Failure failure)
+        {
+            onFailure(failure.Error);
+        }
+
+        return result;
+    }
 }

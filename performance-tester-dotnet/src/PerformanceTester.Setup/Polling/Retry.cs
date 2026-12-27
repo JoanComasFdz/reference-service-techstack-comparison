@@ -31,18 +31,21 @@ internal static class Retry
         int maxAttempts,
         TimeSpan interval,
         CancellationToken cancellationToken) =>
-        RunUntilSuccessAsync(attempt, error => true, maxAttempts, interval, cancellationToken);
+        RunUntilSuccessAsync(attempt, error => true, (number, error) => { }, maxAttempts, interval, cancellationToken);
 
     /// <summary>
     /// Runs <paramref name="attempt"/> up to <paramref name="maxAttempts"/> times, waiting
     /// <paramref name="interval"/> after each failure that <paramref name="isRetried"/> accepts, and returns the first
     /// success, the first failure it doesn't accept, or the last failure. The attempt receives its number, from 1.
+    /// <paramref name="onRetry"/> receives each failure that is tried again, with its attempt's number, before the
+    /// wait: the caller says what a retry means (a log line). The failure that is returned never reaches it.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">When <paramref name="maxAttempts"/> is less than 1.</exception>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
     public static async Task<Result<T, TError>> RunUntilSuccessAsync<T, TError>(
         Func<int, CancellationToken, Task<Result<T, TError>>> attempt,
         Func<TError, bool> isRetried,
+        Action<int, TError> onRetry,
         int maxAttempts,
         TimeSpan interval,
         CancellationToken cancellationToken)
@@ -60,6 +63,8 @@ internal static class Retry
                 return result;
             }
 
+            var attempted = number;
+            result.TapFailure(error => onRetry(attempted, error));
             await Task.Delay(interval, cancellationToken);
         }
     }

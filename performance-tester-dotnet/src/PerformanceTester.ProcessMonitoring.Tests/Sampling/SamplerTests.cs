@@ -73,13 +73,13 @@ public sealed class SamplerTests
         }
 
         [Fact]
-        public void StartingAndUnreadable_StopsBecauseThereIsNoBaseline()
+        public void StartingAndUnreadable_StopsAndFailsTheStartWithTheReason()
         {
             var starting = new SamplerState.Starting();
             var unreadable = new Observation.Unreadable(AccessDenied);
             var step = Sampler.Decide(starting, unreadable, Target);
             var stop = Assert.IsType<SamplerStep.StopSampling>(step);
-            IReadOnlyList<SamplerAction> expected = [new SamplerAction.LogReadFailed(Pid, AccessDenied)];
+            IReadOnlyList<SamplerAction> expected = [new SamplerAction.SignalStartFailed($"process {Pid} can't be read: Permission denied")];
             Assert.Equal(expected, stop.Actions);
         }
 
@@ -156,13 +156,13 @@ public sealed class SamplerTests
         }
 
         [Fact]
-        public void SamplingAndUnreadable_KeepsTheSameStateAndLogs()
+        public void SamplingAndUnreadable_KeepsTheSameStateAndLogsTheSkippedSample()
         {
             var state = BuildSamplingAfter(5);
             var unreadable = new Observation.Unreadable(AccessDenied);
             var step = Sampler.Decide(state, unreadable, Target);
             var keep = Assert.IsType<SamplerStep.KeepSampling>(step);
-            IReadOnlyList<SamplerAction> expected = [new SamplerAction.LogReadFailed(Pid, AccessDenied)];
+            IReadOnlyList<SamplerAction> expected = [new SamplerAction.LogReadSkipped(Pid, AccessDenied)];
             Assert.Equal(state, keep.State);
             Assert.Equal(expected, keep.Actions);
         }

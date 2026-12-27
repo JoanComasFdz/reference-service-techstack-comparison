@@ -409,7 +409,8 @@ odd"name</textarea>
   Both the process search and the database clearing use <code>Retry.RunUntilSuccessAsync(attempt, maxAttempts,
   interval)</code>: run the attempt; if it fails, wait, and run it again, up to <code>maxAttempts</code> times; return
   the first success or the last failure. The database clearing also passes <code>isRetried</code>, so a failure that
-  another attempt can't fix (a missing database, an unreachable server) is returned at once. It is a plain loop: the next wait only starts if another attempt is needed, and there is no wait after the last one. The process search
+  another attempt can't fix (a missing database, an unreachable server) is returned at once. It also passes <code>onRetry</code>, which logs the failed attempt that will be tried again: the retry
+  itself doesn't log, and the last failure is the one returned, which the run logs once. It is a plain loop: the next wait only starts if another attempt is needed, and there is no wait after the last one. The process search
   turns its timeout into attempts with <code>Retry.CountAttemptsWithin(timeout, interval)</code>:
   <code>⌈timeout / interval⌉</code>, at least one. No clock is read, so a slow attempt doesn't lose a later one.
 </p>

@@ -40,6 +40,7 @@ public sealed class DatabaseCleaner
         var cleared = await Retry.RunUntilSuccessAsync(
             (attempt, ct) => ClearOnceAsync(databaseName, attempt, ct),
             IsRetried,
+            LogRetry,
             MaxAttempts,
             RetryDelay,
             cancellationToken);
@@ -52,6 +53,16 @@ public sealed class DatabaseCleaner
             serverUnreachable => false,
             databaseNotFound => false,
             retriesExhausted => true);
+
+    /// <summary>
+    /// The one attempt that is logged: one that will be tried again. The last one is the failure
+    /// <see cref="ClearAsync"/> returns, which its caller logs.
+    /// </summary>
+    private void LogRetry(int attempt, ClearDatabaseError error)
+    {
+        var reason = error.DescribeCause();
+        _logger.LogAttemptRetried(attempt, MaxAttempts, RetryDelay.TotalSeconds, reason);
+    }
 
     private async Task<Result<Unit, ClearDatabaseError>> ClearOnceAsync(
         DatabaseName databaseName,
@@ -113,7 +124,6 @@ public sealed class DatabaseCleaner
         }
         catch (NpgsqlException ex)
         {
-            _logger.LogAttemptFailed(ex, attempt, MaxAttempts);
             var failed = new ClearDatabaseError.RetriesExhausted(attempt, ex);
             return new Result<Unit, ClearDatabaseError>.Failure(failed);
         }

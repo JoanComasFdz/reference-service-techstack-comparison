@@ -12,8 +12,8 @@ internal static partial class DatabaseCleanerLogs
     [LoggerMessage(Level = LogLevel.Debug, Message = "No tables found (normal for an empty database)")]
     public static partial void LogNoTables(this ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Attempt {Attempt}/{MaxAttempts} to clear the database failed")]
-    public static partial void LogAttemptFailed(this ILogger logger, Exception exception, int attempt, int maxAttempts);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Attempt {Attempt}/{MaxAttempts} to clear the database failed, trying again in {RetryDelaySeconds} s: {Reason}")]
+    public static partial void LogAttemptRetried(this ILogger logger, int attempt, int maxAttempts, double retryDelaySeconds, string reason);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Executing: {Statement}")]
     public static partial void LogExecuting(this ILogger logger, string statement);
