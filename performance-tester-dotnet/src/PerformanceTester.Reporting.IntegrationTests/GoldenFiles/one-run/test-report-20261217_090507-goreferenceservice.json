@@ -158,7 +158,8 @@
       "p95_response_time_ms": 1.345,
       "p99_response_time_ms": 2.14,
       "was_aborted": false,
-      "cpu_seconds": 13.706
+      "cpu_seconds": 13.706,
+      "unreadable_k6_lines": 0
     },
     "phase4_write_api": {
       "duration_seconds": 30,
@@ -172,7 +173,8 @@
       "p95_response_time_ms": 6.5,
       "p99_response_time_ms": 9.75,
       "was_aborted": false,
-      "cpu_seconds": 18
+      "cpu_seconds": 18,
+      "unreadable_k6_lines": 1
     }
   },
   "summary": {

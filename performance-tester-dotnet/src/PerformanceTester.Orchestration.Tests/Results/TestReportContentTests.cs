@@ -264,6 +264,21 @@ public sealed class TestReportContentTests
         }
 
         [Fact]
+        public void K6LinesThatCouldNotBeRead_AreCountedForTheTestTheyBelongTo()
+        {
+            var completed = new ApiLoadTestOutcome.Completed();
+            var run = BuildRun(completed, totalRequests: 9000, failedRequests: 0);
+            var unreadable = LineCount.Parse(3).OrThrow();
+            var result = run.ApiTest.Result with { UnreadableLines = unreadable };
+            var apiTest = run.ApiTest with { Result = result };
+            var withUnreadable = run with { ApiTest = apiTest };
+
+            var report = BuildReport(withUnreadable, [], []);
+            Assert.Equal(3, report.Results.Phase3Api.UnreadableK6Lines);
+            Assert.Equal(0, report.Results.Phase4WriteApi?.UnreadableK6Lines);
+        }
+
+        [Fact]
         public void StoredRows_AreRecordedWithTheTestersVersion()
         {
             var completed = new ApiLoadTestOutcome.Completed();

@@ -90,4 +90,10 @@ public sealed record ApiResults
     /// together), read from the operating system at both ends. Null in a report written before it was recorded.
     /// </summary>
     public double? CpuSeconds { get; init; }
+
+    /// <summary>
+    /// The lines of k6's output that couldn't be read: their measurements, perhaps requests, are missing from these
+    /// results. 0 when every line was read; null in a report written before it was recorded.
+    /// </summary>
+    public int? UnreadableK6Lines { get; init; }
 }

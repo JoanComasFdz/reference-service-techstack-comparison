@@ -87,6 +87,7 @@ internal static class GoldenReports
         P95ResponseTimeMs = 1.345,
         P99ResponseTimeMs = 2.14,
         CpuSeconds = 13.706,
+        UnreadableK6Lines = 0,
     };
 
     private static readonly ApiResults WriteApi = new()
@@ -102,6 +103,7 @@ internal static class GoldenReports
         P95ResponseTimeMs = 6.5,
         P99ResponseTimeMs = 9.75,
         CpuSeconds = 18,
+        UnreadableK6Lines = 1,
     };
 
     private static readonly TestResults Results = new()
@@ -124,15 +126,15 @@ internal static class GoldenReports
     }
 
     /// <summary>
-    /// <see cref="BuildOneRun"/> as a tester from before the CPU times (and their clock's step), the hardware sources, the warmup's batches and time lost, and the summary wrote it: the legacy report files hold
+    /// <see cref="BuildOneRun"/> as a tester from before the CPU times (and their clock's step), the hardware sources, the unreadable k6 lines, the warmup's batches and time lost, and the summary wrote it: the legacy report files hold
     /// this.
     /// </summary>
     public static TestReport BuildLegacyOneRun()
     {
         var measured = BuildMeasured();
         var consume = measured.Results.Phase2Consume with { CpuSeconds = null };
-        var api = measured.Results.Phase3Api with { CpuSeconds = null };
-        var writeApi = measured.Results.Phase4WriteApi! with { CpuSeconds = null };
+        var api = measured.Results.Phase3Api with { CpuSeconds = null, UnreadableK6Lines = null };
+        var writeApi = measured.Results.Phase4WriteApi! with { CpuSeconds = null, UnreadableK6Lines = null };
         var warmup = measured.Results.Phase0Warmup! with
         {
             ApiSteady = false, // as the checked-in legacy file has it
