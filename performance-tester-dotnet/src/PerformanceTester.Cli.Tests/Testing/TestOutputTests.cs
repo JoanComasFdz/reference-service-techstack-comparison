@@ -100,6 +100,42 @@ public sealed class TestOutputTests
         }
 
         [Fact]
+        public void TheServiceUsedNoStepOfTheCpuClock_ShowsThatNoCpuPerUnitCanBeGiven()
+        {
+            var report = Reports.BuildMeasured();
+            var coarse = new RunWarning.CpuTimeCoarse("API test", 0, 10, double.PositiveInfinity);
+            IReadOnlyList<RunWarning> warnings = [coarse];
+            var measured = new TestOutcome.Measured(report, warnings);
+            IReadOnlyList<string> expected =
+            [
+                "{Yellow:[WARN] API test: the service's CPU time is only 0 steps of the 10 ms CPU clock, too little to give its CPU per unit; run more events or a longer API test for finer CPU figures}",
+                "{Green:[OK] Reports saved to: ./test-results}",
+            ];
+
+            var ending = TestOutput.DescribeEnding(measured, Config);
+            var shown = Shown.ReadTexts(ending.Lines).TakeLast(2);
+            Assert.Equal(expected, shown);
+        }
+
+        [Fact]
+        public void TheServiceUsedOneStepOfTheCpuClock_ShowsOneStep()
+        {
+            var report = Reports.BuildMeasured();
+            var coarse = new RunWarning.CpuTimeCoarse("API test", 1, 10, 200);
+            IReadOnlyList<RunWarning> warnings = [coarse];
+            var measured = new TestOutcome.Measured(report, warnings);
+            IReadOnlyList<string> expected =
+            [
+                "{Yellow:[WARN] API test: the service's CPU time is only 1 step of the 10 ms CPU clock, so its CPU per unit can be off by up to 200.0 %; run more events or a longer API test for finer CPU figures}",
+                "{Green:[OK] Reports saved to: ./test-results}",
+            ];
+
+            var ending = TestOutput.DescribeEnding(measured, Config);
+            var shown = Shown.ReadTexts(ending.Lines).TakeLast(2);
+            Assert.Equal(expected, shown);
+        }
+
+        [Fact]
         public void TheRunHasWarnings_ShowsEachBeforeWhereTheReportsAreAndExitWith0()
         {
             var report = Reports.BuildMeasured();
