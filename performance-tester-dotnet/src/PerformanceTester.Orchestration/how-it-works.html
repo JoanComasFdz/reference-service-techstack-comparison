@@ -242,7 +242,7 @@
   <text x="85" y="90" text-anchor="middle" class="small">RunAsync(config,</text>
   <text x="85" y="104" text-anchor="middle" class="small">progress, token)</text>
   <rect class="box-data" x="10" y="290" width="150" height="70" rx="8"></rect>
-  <text x="85" y="316" text-anchor="middle">TestReport</text>
+  <text x="85" y="316" text-anchor="middle">MeasuredRun</text>
   <text x="85" y="334" text-anchor="middle" class="small">or TestRunError</text>
   <text x="85" y="348" text-anchor="middle" class="small">(phase, message)</text>
 
@@ -460,6 +460,7 @@
   <tr><td><code>Cpu/CpuClockSteps.cs</code>, <code>Events/StoredEvents.cs</code></td><td><span class="pill pure">pure</span></td><td>Whether a phase's CPU time is too coarse to trust to 2 % (and the warning's numbers, <code>CoarseCpuTime</code>), and whether the event test stored one row per event.</td></tr>
   <tr><td><code>Progress/RunProgress.cs</code></td><td><span class="pill pure">pure</span></td><td>The slices' progress into the run's, throttled.</td></tr>
   <tr><td><code>Progress/EventProgressStep.cs</code></td><td><span class="pill data">data</span></td><td>The last report, and what to report now.</td></tr>
+  <tr><td><code>Warnings/RunWarnings.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Find</code>: what the run's user should know (<code>RunWarning</code>): a coarse CPU time, events not stored, k6 lines unreadable.</td></tr>
   <tr><td><code>Results/TestReportContent.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Build</code>: the report; <code>DurationText</code>, <code>Percentage</code>.</td></tr>
   <tr><td><code>ValueObjects/</code></td><td><span class="pill data">data</span></td><td>The configuration's value objects, each with <code>Parse</code>.</td></tr>
 </table>
@@ -591,7 +592,7 @@
         log("ev", `PhaseCompleted(Reporting, "${DONE.Reporting}")`);
         node("Reporting", "ok");
         const aborted = scenario.abort ? "WasAborted = true, AbortReason = \"Aborting: 3 consecutive failures detected\"" : "WasAborted = false";
-        $("rn-out").innerHTML = `<div class="result ok">${esc(`Success(TestReport { …, Phase3Api = { ${aborted} } })`)}</div>` +
+        $("rn-out").innerHTML = `<div class="result ok">${esc(`Success(MeasuredRun { Report = { …, Phase3Api = { ${aborted} } }, Warnings = [] })`)}</div>` +
           '<p class="hint">The JSON files and the chart are in the results folder.</p>';
       }
     }

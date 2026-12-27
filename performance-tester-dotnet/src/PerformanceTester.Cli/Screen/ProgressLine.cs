@@ -3,8 +3,8 @@ using PerformanceTester.Functional;
 namespace PerformanceTester.Cli.Screen;
 
 /// <summary>
-/// The progress line's state machine: one line kept at the bottom of the console while log lines and the command's
-/// lines scroll above it. Pure.
+/// The progress line's state machine: one line kept at the bottom of the console while the command's lines scroll
+/// above it. Pure.
 /// </summary>
 /// <remarks>
 /// A line written while a progress line is shown goes above it: the progress line is erased, the line written, and
@@ -25,7 +25,6 @@ internal static class ProgressLine
     private static ScreenStep DecideBeforeTheRun(ProgressLineState.NotStarted notStarted, ScreenCommand command) =>
         command.Match(
             print => Write(notStarted, print.Lines),
-            log => LogWithoutProgress(notStarted, log.Message),
             startProgress => Start(),
             showProgress => KeepState(notStarted),
             hideProgress => KeepState(notStarted),
@@ -34,7 +33,6 @@ internal static class ProgressLine
     private static ScreenStep DecideAfterTheRun(ProgressLineState.Stopped stopped, ScreenCommand command) =>
         command.Match(
             print => Write(stopped, print.Lines),
-            log => LogWithoutProgress(stopped, log.Message),
             startProgress => KeepState(stopped),
             showProgress => KeepState(stopped),
             hideProgress => KeepState(stopped),
@@ -43,7 +41,6 @@ internal static class ProgressLine
     private static ScreenStep DecideWhileActive(ProgressLineState.Active active, ScreenCommand command) =>
         command.Match(
             print => WriteAbove(active, print.Lines),
-            log => LogAbove(active, log.Message),
             startProgress => KeepState(active),
             showProgress => Show(active, showProgress.Line),
             hideProgress => Hide(active),
@@ -54,20 +51,6 @@ internal static class ProgressLine
         var none = new Option<string>.None();
         var active = new ProgressLineState.Active(none);
         return MoveTo(active);
-    }
-
-    private static ScreenStep LogWithoutProgress(ProgressLineState state, string message)
-    {
-        var line = ConsoleLines.FormatPlain(message);
-        IReadOnlyList<ConsoleLine> lines = [line];
-        return Write(state, lines);
-    }
-
-    private static ScreenStep LogAbove(ProgressLineState.Active active, string message)
-    {
-        var line = ConsoleLines.FormatPlain(message);
-        IReadOnlyList<ConsoleLine> lines = [line];
-        return WriteAbove(active, lines);
     }
 
     /// <summary><paramref name="lines"/> written above the progress line shown, if any.</summary>

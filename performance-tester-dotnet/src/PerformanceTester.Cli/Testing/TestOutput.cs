@@ -1,3 +1,4 @@
+using System.Globalization;
 using PerformanceTester.Cli.Ending;
 using PerformanceTester.Cli.Screen;
 using PerformanceTester.Orchestration;
@@ -51,10 +52,28 @@ internal static class TestOutput
             ? [ConsoleLines.FormatWarning($"Write API test aborted after {limit} consecutive failed requests")]
             : [];
         IReadOnlyList<ConsoleLine> aborted = [.. readAborted, .. writeAborted];
+        IReadOnlyList<ConsoleLine> warnings = measured.Warnings.Select(FormatWarning).ToList();
         var saved = ConsoleLines.FormatSuccess($"Reports saved to: {config.ResultsFolder.Value}");
-        IReadOnlyList<ConsoleLine> lines = [ConsoleLines.Blank, .. heading, .. rows, ConsoleLines.Blank, .. aborted, saved];
+        IReadOnlyList<ConsoleLine> lines =
+            [ConsoleLines.Blank, .. heading, .. rows, ConsoleLines.Blank, .. warnings, .. aborted, saved];
         var exitCode = aborted.Count == 0 ? ExitCode.Success : ExitCode.Partial;
         return new CommandEnding(lines, exitCode);
+    }
+
+    /// <summary>One <c>[WARN]</c> line for <paramref name="warning"/>, in the invariant culture.</summary>
+    private static ConsoleLine FormatWarning(RunWarning warning)
+    {
+        var text = warning.Match(
+            coarse => string.Create(
+                CultureInfo.InvariantCulture,
+                $"{coarse.Test}: the service's CPU time is only {coarse.Steps:F0} steps of the {coarse.StepMilliseconds} ms CPU clock, so its CPU per unit can be off by up to {coarse.ErrorPercent:F1} %; run more events or a longer API test for finer CPU figures"),
+            notStored => string.Create(
+                CultureInfo.InvariantCulture,
+                $"The service stored {notStored.Rows:N0} rows for {notStored.EventCount:N0} events: the comparison won't rank this run"),
+            unreadable => string.Create(
+                CultureInfo.InvariantCulture,
+                $"{unreadable.Test}: {unreadable.Lines:N0} lines of k6's output couldn't be read, so their measurements are missing from the results"));
+        return ConsoleLines.FormatWarning(text);
     }
 
     private static CommandEnding DescribeFailure(TestRunError error)

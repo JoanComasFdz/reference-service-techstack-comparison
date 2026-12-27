@@ -52,15 +52,13 @@ internal sealed class CommandHost
     }
 
     /// <summary>
-    /// The file sink comes from appsettings.json; the console goes through the <see cref="ConsoleScreen"/>, above the
-    /// progress line.
+    /// The log's sinks come from appsettings.json: a file. The console is for the command's own output, so the log
+    /// never writes to it.
     /// </summary>
-    private void ConfigureLog(IConfiguration configuration, LoggerConfiguration loggerConfig)
+    private static void ConfigureLog(IConfiguration configuration, LoggerConfiguration loggerConfig)
     {
-        var sink = new ProgressAwareConsoleSink(_screen);
         loggerConfig
             .ReadFrom.Configuration(configuration)
-            .WriteTo.Sink(sink)
             .Enrich.FromLogContext();
     }
 }
