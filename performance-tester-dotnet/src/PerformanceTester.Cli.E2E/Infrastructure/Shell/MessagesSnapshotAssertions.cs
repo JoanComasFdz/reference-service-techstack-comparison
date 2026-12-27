@@ -23,6 +23,12 @@ public static class MessagesSnapshotAssertions
         string expected) =>
         ShowsOneStartingWith(assertingThat, "[OK]", assertingThat.InstanceToAssert.Successes, expected);
 
+    /// <summary>A [WARN] line that starts with <paramref name="expected"/>: the rest is the CLI's detail.</summary>
+    public static AssertingThat<MessagesSnapshot> ShowsAWarningStartingWith(
+        this AssertingThat<MessagesSnapshot> assertingThat,
+        string expected) =>
+        ShowsOneStartingWith(assertingThat, "[WARN]", assertingThat.InstanceToAssert.Warnings, expected);
+
     /// <summary>An [ERROR] line that starts with <paramref name="expected"/>: the rest is the CLI's detail.</summary>
     public static AssertingThat<MessagesSnapshot> ShowsAnErrorStartingWith(
         this AssertingThat<MessagesSnapshot> assertingThat,

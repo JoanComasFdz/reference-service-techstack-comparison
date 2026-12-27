@@ -4,10 +4,12 @@ using Microsoft.Extensions.Configuration;
 using PerformanceTester.Cli.Comparing;
 using PerformanceTester.Cli.Configuration;
 using PerformanceTester.Cli.Hosting;
+using PerformanceTester.Cli.Logging;
 using PerformanceTester.Cli.Screen;
 using PerformanceTester.Cli.Testing;
 using PerformanceTester.Functional;
 using Serilog;
+using Serilog.Debugging;
 
 namespace PerformanceTester.Cli;
 
@@ -44,18 +46,45 @@ public static class Program
             .MinimumLevel.Information()
             .WriteTo.Sink(sink)
             .CreateBootstrapLogger();
+
+        // A log that can't be written never ends the command: Serilog drops the line and reports it here, and the
+        // user is told once, at the end, on the console.
+        var logFailures = new LogWriteFailures();
+        SelfLog.Enable(logFailures.Record);
+        int exitCode;
         try
         {
             Log.Information("Performance Tester starting...");
             var configuration = ReadConfiguration();
-            var exitCode = await configuration.Match(
+            exitCode = await configuration.Match(
                 success => RunAsync(args, success.Value, screen),
                 failure => ShowUnreadableAsync(failure.Error, screen));
-            return exitCode;
         }
         finally
         {
+            await CloseLogAsync(logFailures);
+        }
+
+        var failure = logFailures.First;
+        var warning = failure.Select(IncompleteLog.Describe);
+        warning.Tap(screen.Print);
+        return exitCode;
+    }
+
+    /// <summary>
+    /// Writes what the log still holds and closes its file. Serilog catches a sink's failure while the command logs, but
+    /// not while it closes: a full disk fails the last write here (an <see cref="IOException"/>), after the command has
+    /// done its work. That failure is recorded like the others, and the command's exit code stands.
+    /// </summary>
+    private static async Task CloseLogAsync(LogWriteFailures logFailures)
+    {
+        try
+        {
             await Log.CloseAndFlushAsync();
+        }
+        catch (IOException ex)
+        {
+            logFailures.Record(ex.Message);
         }
     }
 
