@@ -48,8 +48,8 @@ public static class FakeReferenceServiceAssertions
     }
 
     /// <summary>
-    /// Asserts that the service served the reads the report counts, plus the warmup's <paramref name="warmupCalls"/>,
-    /// and at most one more per worker: a read in flight when k6 stopped isn't counted by k6.
+    /// Asserts that the service served exactly the reads the report counts, plus the warmup's
+    /// <paramref name="warmupCalls"/>: k6 counts the read each worker had in flight when the duration ended.
     /// </summary>
     public static AssertingThat<FakeReferenceService> ServedTheReadsTheTesterCounted(
         this AssertingThat<FakeReferenceService> assertingThat,
@@ -58,15 +58,14 @@ public static class FakeReferenceServiceAssertions
     {
         var read = report.Results.Phase3Api;
         var counted = warmupCalls + read.TotalRequests;
-        var workers = report.Configuration.ApiConcurrentWorkers;
         Assert.Equal(0, read.ErrorCount);
-        Assert.InRange(assertingThat.InstanceToAssert.ReadsReceived, counted, counted + workers);
+        Assert.Equal(counted, assertingThat.InstanceToAssert.ReadsReceived);
         return assertingThat;
     }
 
     /// <summary>
-    /// Asserts that the service confirmed the writes the report counts as successful, plus the warmup's
-    /// <paramref name="warmupCalls"/>, and at most one more per worker (in flight when k6 stopped).
+    /// Asserts that the service confirmed exactly the writes the report counts as successful, plus the warmup's
+    /// <paramref name="warmupCalls"/>.
     /// </summary>
     public static AssertingThat<FakeReferenceService> ConfirmedTheWritesTheTesterCounted(
         this AssertingThat<FakeReferenceService> assertingThat,
@@ -75,9 +74,8 @@ public static class FakeReferenceServiceAssertions
     {
         var write = Assert.IsType<ApiResults>(report.Results.Phase4WriteApi);
         var counted = warmupCalls + write.SuccessCount;
-        var workers = report.Configuration.ApiConcurrentWorkers;
         Assert.Equal(0, write.ErrorCount);
-        Assert.InRange(assertingThat.InstanceToAssert.WritesConfirmed, counted, counted + workers);
+        Assert.Equal(counted, assertingThat.InstanceToAssert.WritesConfirmed);
         return assertingThat;
     }
 }

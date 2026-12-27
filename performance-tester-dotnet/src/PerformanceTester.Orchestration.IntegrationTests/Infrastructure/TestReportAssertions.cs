@@ -275,7 +275,7 @@ public static class TestReportAssertions
 
     /// <summary>
     /// Asserts that the service stored one row per event in the event test, and in the write API test one per successful
-    /// write, plus at most the one each worker had in flight when k6 stopped (k6 doesn't count it).
+    /// write: k6 counts the write each worker had in flight when the duration ended.
     /// </summary>
     public static AssertingThat<TestReport> StoredEveryEventAndWrite(this AssertingThat<TestReport> assertingThat)
     {
@@ -284,7 +284,7 @@ public static class TestReportAssertions
         Assert.Equal(report.Configuration.NumEvents, report.Results.Phase2Consume.EventsStored);
         Assert.True(write.SuccessCount > 0, "The write API test should have written");
         var rows = Assert.IsType<int>(write.RowsStored);
-        Assert.InRange(rows, write.SuccessCount, write.SuccessCount + report.Configuration.ApiConcurrentWorkers);
+        Assert.Equal(write.SuccessCount, rows);
         return assertingThat;
     }
 
