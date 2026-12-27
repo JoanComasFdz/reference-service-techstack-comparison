@@ -25,8 +25,8 @@ public sealed record Machine
     public required string OsVersion { get; init; }
 
     /// <summary>
-    /// "WSL1" or "WSL2" under WSL, otherwise none. Under WSL2, <see cref="Ram"/> and <see cref="Disks"/> are the Windows
-    /// host's.
+    /// "WSL1" or "WSL2" under WSL, otherwise none. Where <see cref="Ram"/> and <see cref="Disks"/> were read is
+    /// <see cref="RamSource"/> and <see cref="DisksSource"/>.
     /// </summary>
     public Option<string> WslVersion { get; init; } = new Option<string>.None();
 
@@ -36,13 +36,23 @@ public sealed record Machine
     public required MachineCpu Cpu { get; init; }
 
     /// <summary>
-    /// RAM information.
+    /// RAM information, or none when it couldn't be read.
     /// </summary>
-    public required MachineRam Ram { get; init; }
+    public required Option<MachineRam> Ram { get; init; }
+
+    /// <summary>
+    /// Where <see cref="Ram"/> was read, or, when it couldn't be, the last place asked.
+    /// </summary>
+    public required HardwareSource RamSource { get; init; }
 
     /// <summary>
     /// The disks of 500 GB (GiB) or more: whole disks, not partitions; on Windows, not virtual ones. Empty when none
     /// could be listed.
     /// </summary>
     public required IReadOnlyList<MachineDisk> Disks { get; init; }
+
+    /// <summary>
+    /// Where <see cref="Disks"/> were listed, or, when none could be, the last place asked.
+    /// </summary>
+    public required HardwareSource DisksSource { get; init; }
 }

@@ -31,6 +31,7 @@
     "ram": {
       "total_gb": 15.31
     },
+    "ram_source": "wsl",
     "disks": [
       {
         "name": "sdd",
@@ -38,7 +39,8 @@
         "type": "SSD",
         "model": "Virtual Disk"
       }
-    ]
+    ],
+    "disks_source": "wsl"
   },
   "configuration": {
     "num_events": 1000,

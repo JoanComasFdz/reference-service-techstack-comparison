@@ -295,8 +295,18 @@ internal static class TestReportContent
         OsVersion = machine.OsVersion,
         WslVersion = machine.WslVersion.ToNullable(),
         Cpu = ToCpuInfo(machine.Cpu),
-        Ram = ToRamInfo(machine.Ram),
+        Ram = machine.Ram.Select(ToRamInfo).ToNullable(),
+        RamSource = ToHardwareSource(machine.RamSource),
         Disks = machine.Disks.Select(ToDiskInfo).ToList(),
+        DisksSource = ToHardwareSource(machine.DisksSource),
+    };
+
+    private static Reporting.HardwareSource ToHardwareSource(SystemMonitoring.HardwareSource source) => source switch
+    {
+        SystemMonitoring.HardwareSource.ThisMachine => Reporting.HardwareSource.ThisMachine,
+        SystemMonitoring.HardwareSource.WindowsHost => Reporting.HardwareSource.WindowsHost,
+        SystemMonitoring.HardwareSource.Wsl => Reporting.HardwareSource.Wsl,
+        _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown hardware source."),
     };
 
     private static CpuInfo ToCpuInfo(MachineCpu cpu) => new()

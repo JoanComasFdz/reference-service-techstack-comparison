@@ -457,8 +457,10 @@
   running a command returns a <code>Result</code>: the text, or why it couldn't be had (the file isn't there, the
   command isn't installed, it timed out or failed). When a part fails, the detector logs the reason as a warning and
   uses a fallback. Under WSL2 that's the Linux source (<code>/proc/meminfo</code>, <code>lsblk</code>); on Windows,
-  the disks come from WMI. With no fallback left, the part is <em>unknown</em> ("Unknown CPU", 0 GB, no disks), and the
-  report is still written. So <code>GetMachineAsync</code> always returns a <code>Machine</code>, and a run is never failed for it.
+  the disks come from WMI. The machine says where its RAM and disks were read (<code>HardwareSource</code>: this
+  machine, the Windows host, or WSL), so a report read from WSL's virtual machine says so (<code>ram_source</code>,
+  <code>disks_source</code>). With no fallback left, the part is <em>unknown</em> ("Unknown CPU", no RAM in the report,
+  no disks), and the report is still written. So <code>GetMachineAsync</code> always returns a <code>Machine</code>, and a run is never failed for it.
   Watch a detection:
 </p>
 <div class="panel">
@@ -829,10 +831,10 @@
             value: { model: "AMD Ryzen 9 7950X 16-Core Processor", logical_processors: 32, physical_processors: 1, speed_mhz: 4500 } }],
           otherwise: { value: UNKNOWN_CPU(32) } },
         { key: "ram", part: "RAM", attempts: [
-          { src: "read /proc/meminfo", parser: "ProcMeminfo.ParseRam", value: { total_gb: 62.45 } }],
-          otherwise: { value: { total_gb: 0 } } },
+          { src: "read /proc/meminfo", parser: "ProcMeminfo.ParseRam", source: "this_machine", value: { total_gb: 62.45 } }],
+          otherwise: { value: undefined } },
         { key: "disks", part: "disks", attempts: [
-          { src: "run lsblk", parser: "Lsblk.ParseDisks", fault: "lsblk",
+          { src: "run lsblk", parser: "Lsblk.ParseDisks", fault: "lsblk", source: "this_machine",
             value: [{ name: "sda", size: "3.7T", type: "SSD/HDD" }, { name: "nvme0n1", size: "1.9T", type: "NVMe SSD" }] }],
           otherwise: { value: [] } },
       ],
@@ -848,16 +850,16 @@
           { src: "read /proc/cpuinfo", parser: "ProcCpuinfo.Parse",
             value: { model: "Intel(R) Core(TM) Ultra 7 255H", logical_processors: 16, physical_processors: 1, speed_mhz: 3686.4 } }] },
         { key: "ram", part: "RAM", attempts: [
-          { src: "PowerShell: Win32_PhysicalMemory (the host's)", parser: "PhysicalMemory.Parse", fault: "powershell",
+          { src: "PowerShell: Win32_PhysicalMemory (the host's)", parser: "PhysicalMemory.Parse", fault: "powershell", source: "windows_host",
             value: { total_gb: 32, speed: "6400 MHz", type: "DDR5", manufacturer: "Samsung" },
             switching: "Couldn't read the Windows host's RAM, reading WSL's instead" },
-          { src: "read /proc/meminfo (WSL's)", parser: "ProcMeminfo.ParseRam", value: { total_gb: 15.31 } }],
-          otherwise: { value: { total_gb: 0 } } },
+          { src: "read /proc/meminfo (WSL's)", parser: "ProcMeminfo.ParseRam", source: "wsl", value: { total_gb: 15.31 } }],
+          otherwise: { value: undefined } },
         { key: "disks", part: "disks", attempts: [
-          { src: "PowerShell: Get-PhysicalDisk (the host's)", parser: "PhysicalDisks.Parse", fault: "powershell",
+          { src: "PowerShell: Get-PhysicalDisk (the host's)", parser: "PhysicalDisks.Parse", fault: "powershell", source: "windows_host",
             value: [{ name: "KINGSTON SNV2S1000G", size: "931.5G", type: "SSD (NVMe)", model: "KINGSTON SNV2S1000G" }],
             switching: "Couldn't read the Windows host's disks, listing WSL's instead" },
-          { src: "run lsblk (WSL's disks)", parser: "Lsblk.ParseDisks", fault: "lsblk",
+          { src: "run lsblk (WSL's disks)", parser: "Lsblk.ParseDisks", fault: "lsblk", source: "wsl",
             value: [{ name: "sdc", size: "1.0T", type: "SSD/HDD" }, { name: "sdd", size: "1.0T", type: "SSD/HDD" }] }],
           otherwise: { value: [] } },
       ],
@@ -872,15 +874,15 @@
             value: { model: "AMD Ryzen 9 7950X 16-Core Processor", logical_processors: 32, physical_processors: 16, speed_mhz: 4501 } }],
           otherwise: { value: UNKNOWN_CPU(32) } },
         { key: "ram", part: "RAM", attempts: [
-          { src: "WMI: Win32_PhysicalMemory", parser: "WmiHardware.ParseRam", fault: "wmi",
+          { src: "WMI: Win32_PhysicalMemory", parser: "WmiHardware.ParseRam", fault: "wmi", source: "this_machine",
             value: { total_gb: 64, speed: "6000 MHz", type: "DDR5", manufacturer: "G Skill Intl" } }],
-          otherwise: { value: { total_gb: 0 } } },
+          otherwise: { value: undefined } },
         { key: "disks", part: "disks", attempts: [
-          { src: "PowerShell: Get-PhysicalDisk", parser: "PhysicalDisks.Parse", fault: "powershell",
+          { src: "PowerShell: Get-PhysicalDisk", parser: "PhysicalDisks.Parse", fault: "powershell", source: "this_machine",
             value: [{ name: "Samsung SSD 990 PRO 2TB", size: "1.9T", type: "SSD (NVMe)", model: "Samsung SSD 990 PRO 2TB" },
               { name: "WDC WD40EZAZ-00SF3B0", size: "3.7T", type: "HDD (SATA)", model: "WDC WD40EZAZ-00SF3B0" }],
             switching: "Couldn't list the disks with PowerShell, asking WMI instead" },
-          { src: "WMI: Win32_DiskDrive", parser: "WmiHardware.ToMachineDisks", fault: "wmi",
+          { src: "WMI: Win32_DiskDrive", parser: "WmiHardware.ToMachineDisks", fault: "wmi", source: "this_machine",
             value: [{ name: "Samsung SSD 990 PRO 2TB", size: "1.9T", type: "HDD", model: "Samsung SSD 990 PRO 2TB" },
               { name: "WDC WD40EZAZ-00SF3B0", size: "3.7T", type: "HDD", model: "WDC WD40EZAZ-00SF3B0" }] }],
           otherwise: { value: [] } },
@@ -929,7 +931,9 @@
     if ("os_release" in parts) { system.os_release = parts.os_release; }
     system.os_version = scenario.os_version;
     if (parts.wsl_version !== undefined) { system.wsl_version = parts.wsl_version; }
-    ["cpu", "ram", "disks"].forEach(key => { if (key in parts) { system[key] = parts[key]; } });
+    ["cpu", "ram", "ram_source", "disks", "disks_source"].forEach(key => {
+      if (parts[key] !== undefined) { system[key] = parts[key]; }
+    });
     return JSON.stringify(system, null, 2);
   }
   let detecting = false;
@@ -948,6 +952,7 @@
       const src = $(`si-src-${i}`), par = $(`si-par-${i}`), val = $(`si-val-${i}`);
       let value;
       let found = false;
+      let source = row.attempts[row.attempts.length - 1].source;
       for (const [a, attempt] of row.attempts.entries()) {
         src.innerHTML = `<b>${esc(row.part)}</b>${esc(attempt.src)}`;
         par.innerHTML = `${esc(attempt.parser)}<small> pure</small>`;
@@ -972,6 +977,7 @@
         par.classList.remove("active");
         par.classList.add("ok");
         value = attempt.value;
+        source = attempt.source;
         found = true;
         break;
       }
@@ -986,6 +992,7 @@
         }
       }
       parts[row.key] = value;
+      if (source !== undefined) { parts[`${row.key}_source`] = source; }
       val.textContent = siShort(value);
       $("si-json").textContent = siJson(scenario, parts);
       await sleep(step / 2);

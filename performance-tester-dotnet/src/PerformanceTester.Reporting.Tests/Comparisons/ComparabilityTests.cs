@@ -24,7 +24,7 @@ public sealed class ComparabilityTests
             var rust = Runs.Of("rust", runtime: 20, cpu: 10);
             var strayRun = Runs.Of("python", runtime: 5, cpu: 1);
             var configuration = strayRun.Configuration with { ApiConcurrentWorkers = 5 };
-            var ram = strayRun.System.Ram with { TotalGb = 64 };
+            var ram = new RamInfo { TotalGb = 64 };
             var system = strayRun.System with { Ram = ram, WslVersion = "WSL2" };
             var python = strayRun with { Configuration = configuration, System = system };
             IReadOnlyList<RunMetrics> runs = [Metrics.Measure(python), Metrics.Measure(go), Metrics.Measure(rust)];

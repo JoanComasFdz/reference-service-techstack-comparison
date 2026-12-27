@@ -55,7 +55,7 @@ internal sealed partial class WindowsMachineDetector : IMachineDetector
         var cpu = processor.Select(found => WmiHardware.ToMachineCpu(found, logicalProcessors));
         var ram = from read in modules
                   from described in WmiHardware.ParseRam(read)
-                  select described;
+                  select (Option<MachineRam>)new Option<MachineRam>.Some(described);
         var fromPowerShell = from output in diskQuery
                              from listed in PhysicalDisks.Parse(output)
                              select listed;
@@ -73,7 +73,9 @@ internal sealed partial class WindowsMachineDetector : IMachineDetector
             OsVersion = Environment.OSVersion.VersionString,
             Cpu = cpuInfo,
             Ram = ramInfo,
+            RamSource = HardwareSource.ThisMachine,
             Disks = disks,
+            DisksSource = HardwareSource.ThisMachine,
         };
     }
 

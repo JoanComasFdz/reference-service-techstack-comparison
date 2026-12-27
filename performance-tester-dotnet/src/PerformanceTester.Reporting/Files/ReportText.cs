@@ -32,12 +32,7 @@ internal static class ReportText
     private static SystemInfo CleanMachine(SystemInfo system)
     {
         var cpu = system.Cpu with { Model = ControlCharacters.Clean(system.Cpu.Model) };
-        var ram = system.Ram with
-        {
-            Speed = CleanOptional(system.Ram.Speed),
-            Type = CleanOptional(system.Ram.Type),
-            Manufacturer = CleanOptional(system.Ram.Manufacturer),
-        };
+        var ram = system.Ram is null ? null : CleanRam(system.Ram);
         IReadOnlyList<DiskInfo> disks = [.. system.Disks.Select(CleanDisk)];
         return system with
         {
@@ -50,6 +45,13 @@ internal static class ReportText
             Disks = disks,
         };
     }
+
+    private static RamInfo CleanRam(RamInfo ram) => ram with
+    {
+        Speed = CleanOptional(ram.Speed),
+        Type = CleanOptional(ram.Type),
+        Manufacturer = CleanOptional(ram.Manufacturer),
+    };
 
     private static DiskInfo CleanDisk(DiskInfo disk) => disk with
     {

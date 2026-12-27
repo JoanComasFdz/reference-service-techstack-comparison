@@ -20,7 +20,7 @@ internal static class TestEnvironment
         var system = reference.System;
         var tester = Comparability.ReadTesterCommit(reference.TesterVersion);
         var cores = Formatting.FormatCount(system.Cpu.LogicalProcessors);
-        var memory = DescribeMemory(system.Ram);
+        var memory = DescribeMemory(system);
         var manufacturer = DescribeManufacturer(system.Ram);
         var platform = $"- **Platform:** {system.Os} {system.OsRelease}".Trim();
         var storage = DescribeStorage(system);
@@ -43,22 +43,42 @@ internal static class TestEnvironment
         ];
     }
 
-    /// <summary>The size, then the type and speed when they are known: "31.25 GB DDR5 @ 5200 MHz".</summary>
-    private static string DescribeMemory(RamInfo ram)
+    /// <summary>
+    /// The size, then the type and speed when they are known: "31.25 GB DDR5 @ 5200 MHz"; "(WSL's share, not the
+    /// Windows host's)" after it when WSL2 couldn't ask the host; "Unknown" when it couldn't be read.
+    /// </summary>
+    private static string DescribeMemory(SystemInfo system)
     {
+        if (system.Ram is not { } ram)
+        {
+            return "Unknown";
+        }
+
         var size = ram.TotalGb.ToString("F2", CultureInfo.InvariantCulture);
         var type = string.IsNullOrEmpty(ram.Type) ? string.Empty : $" {ram.Type}";
         var speed = string.IsNullOrEmpty(ram.Speed) ? string.Empty : $" @ {ram.Speed}";
-        return $"{size} GB{type}{speed}";
+        var source = IsWsl2Share(system, system.RamSource) ? " (WSL's share, not the Windows host's)" : string.Empty;
+        return $"{size} GB{type}{speed}{source}";
     }
 
-    private static IReadOnlyList<string> DescribeManufacturer(RamInfo ram)
+    private static IReadOnlyList<string> DescribeManufacturer(RamInfo? ram)
     {
-        return string.IsNullOrEmpty(ram.Manufacturer) ? [] : [$"- **Memory Manufacturer:** {ram.Manufacturer}"];
+        return string.IsNullOrEmpty(ram?.Manufacturer) ? [] : [$"- **Memory Manufacturer:** {ram.Manufacturer}"];
     }
 
     /// <summary>
-    /// Each drive with its type, model (when known) and capacity. Under WSL the drives are the Windows host's.
+    /// Whether a part was read inside WSL2 because the Windows host couldn't be asked. A report that doesn't say where
+    /// (written before December 2026) read it from the host under WSL2.
+    /// </summary>
+    private static bool IsWsl2Share(SystemInfo system, HardwareSource? source)
+    {
+        return system.WslVersion == "WSL2" && source == HardwareSource.Wsl;
+    }
+
+    /// <summary>
+    /// Each drive with its type, model (when known) and capacity. Under WSL2 the drives are the Windows host's, unless
+    /// it couldn't be asked; then they are WSL's virtual disks. A report that doesn't say where (written before December
+    /// 2026) is read as the host's under any WSL, as it was shown then.
     /// </summary>
     private static IReadOnlyList<string> DescribeStorage(SystemInfo system)
     {
@@ -68,9 +88,13 @@ internal static class TestEnvironment
         }
 
         var count = Formatting.FormatCount(system.Disks.Count);
-        var drives = string.IsNullOrEmpty(system.WslVersion)
-            ? $"{count} drive(s)"
-            : $"{count} physical drive(s) on Windows host";
+        var source = system.DisksSource ?? (string.IsNullOrEmpty(system.WslVersion) ? HardwareSource.ThisMachine : HardwareSource.WindowsHost);
+        var drives = source switch
+        {
+            HardwareSource.WindowsHost => $"{count} physical drive(s) on Windows host",
+            HardwareSource.Wsl => $"{count} drive(s) seen by WSL, not the Windows host's",
+            _ => $"{count} drive(s)",
+        };
         var disks = system.Disks.SelectMany((disk, index) => DescribeDisk(disk, index + 1));
         return [$"**Storage ({drives}):**", string.Empty, .. disks];
     }
