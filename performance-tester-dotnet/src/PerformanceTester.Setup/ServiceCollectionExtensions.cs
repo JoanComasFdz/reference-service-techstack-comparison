@@ -18,7 +18,8 @@ public static class ServiceCollectionExtensions
 {
     /// <summary>
     /// Registers <see cref="ServiceDiscovery"/>, <see cref="DatabaseCleaner"/>, <see cref="RowCounter"/>,
-    /// <see cref="QueueCleaner"/> and the
+    /// <see cref="QueueCleaner"/>, <see cref="ServiceLauncher"/>, <see cref="DatabaseCreator"/>,
+    /// <see cref="DatabaseSeeder"/> and the
     /// <see cref="CommandRunner"/> (from Infrastructure, shared with the slices) as singletons.
     /// </summary>
     /// <param name="services">Service collection.</param>
@@ -63,6 +64,23 @@ public static class ServiceCollectionExtensions
         {
             var logger = sp.GetRequiredService<ILogger<QueueCleaner>>();
             return new QueueCleaner(managementApi, logger);
+        });
+        services.AddSingleton(sp =>
+        {
+            var commands = sp.GetRequiredService<CommandRunner>();
+            var logger = sp.GetRequiredService<ILogger<ServiceLauncher>>();
+            var loggerFactory = sp.GetRequiredService<ILoggerFactory>();
+            return new ServiceLauncher(postgresConnectionString, rabbitMqConnectionString, commands, logger, loggerFactory);
+        });
+        services.AddSingleton(sp =>
+        {
+            var logger = sp.GetRequiredService<ILogger<DatabaseCreator>>();
+            return new DatabaseCreator(postgresConnectionString, logger);
+        });
+        services.AddSingleton(sp =>
+        {
+            var logger = sp.GetRequiredService<ILogger<DatabaseSeeder>>();
+            return new DatabaseSeeder(postgresConnectionString, logger);
         });
 
         return services;

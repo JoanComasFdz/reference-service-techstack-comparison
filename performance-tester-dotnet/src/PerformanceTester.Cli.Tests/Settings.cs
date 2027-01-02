@@ -15,7 +15,7 @@ internal static class Settings
 
     private static readonly Functional.Option<string> GoDatabase = new Functional.Option<string>.Some("go_db");
 
-    private static readonly Functional.Option<Result<string, string>> ReferenceProfile = new Functional.Option<Result<string, string>>.None();
+    private static readonly Functional.Option<Result<ProfileFile, string>> ReferenceProfile = new Functional.Option<Result<ProfileFile, string>>.None();
 
     /// <summary>The options as <c>performance-tester test --database go_db</c> sees them.</summary>
     public static readonly TestOptionValues Defaults = new(

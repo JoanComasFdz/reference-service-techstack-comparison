@@ -43,7 +43,7 @@ internal static class TestOptions
     /// The profile the file names (each mistake prefixed "Profile error: "), or the reference service's when none was
     /// named.
     /// </summary>
-    private static Result<ServiceProfile, IReadOnlyList<string>> ParseProfile(Option<Result<string, string>> file) =>
+    private static Result<ServiceProfile, IReadOnlyList<string>> ParseProfile(Option<Result<ProfileFile, string>> file) =>
         file.Match(
             some => ParseProfileText(some.Value),
             none => ReferenceProfile);
@@ -51,10 +51,10 @@ internal static class TestOptions
     private static Result<ServiceProfile, IReadOnlyList<string>> ReferenceProfile { get; } =
         new Result<ServiceProfile, IReadOnlyList<string>>.Success(ServiceProfile.Reference);
 
-    private static Result<ServiceProfile, IReadOnlyList<string>> ParseProfileText(Result<string, string> read)
+    private static Result<ServiceProfile, IReadOnlyList<string>> ParseProfileText(Result<ProfileFile, string> read)
     {
-        var parsed = from text in read.MapError(ToReasons)
-                     from profile in ServiceProfile.Parse(text)
+        var parsed = from file in read.MapError(ToReasons)
+                     from profile in ServiceProfile.Parse(file.Text, file.Folder)
                      select profile;
         return parsed.MapError(PrefixProfileErrors);
     }

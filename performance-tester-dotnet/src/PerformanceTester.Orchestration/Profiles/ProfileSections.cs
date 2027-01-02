@@ -7,22 +7,24 @@ using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Payloads;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.ValueObjects;
+using PerformanceTester.Setup.ValueObjects;
+using static PerformanceTester.Orchestration.Profiles.ProfileFields;
 using Errors = System.Collections.Generic.IReadOnlyList<string>;
 
 namespace PerformanceTester.Orchestration.Profiles;
 
 /// <summary>
 /// Reads a <see cref="ServiceProfile"/> from its YAML text, as the JSON tree <see cref="ProfileYaml"/> turns it into:
-/// every field is checked, and every mistake is listed with
-/// where it is, such as <c>api.write.expectedStatus: Expected status must be between 100 and 599 (got: 2010)</c>.
+/// every field is checked, and every mistake is listed with where it is, such as
+/// <c>api.write.expectedStatus: Expected status must be between 100 and 599 (got: 2010)</c>.
 /// </summary>
 /// <remarks>
 /// A body is a mapping or a list, sent as compact JSON (placeholders go inside its strings), or a string, sent as it
 /// is (a block scalar, <c>body: |</c>, for a placeholder outside a JSON string, or a body that isn't JSON).
 /// </remarks>
-internal static class ProfileJson
+internal static class ProfileSections
 {
-    private static readonly string[] ProfileFields = ["events", "api"];
+    private static readonly string[] RootFields = ["events", "api", "service"];
 
     private static readonly string[] EventsFields = ["exchange", "publish", "replies"];
 
@@ -38,28 +40,42 @@ internal static class ProfileJson
 
     private static readonly JsonWriterOptions CompactWriting = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>The profile in <paramref name="yaml"/>, or every mistake in it.</summary>
-    public static Result<ServiceProfile, Errors> Parse(string yaml) =>
+    /// <summary>
+    /// The profile in <paramref name="yaml"/>, or every mistake in it; relative paths in its <c>service</c> section
+    /// are resolved against <paramref name="folder"/>.
+    /// </summary>
+    public static Result<ServiceProfile, Errors> Parse(string yaml, WorkingFolder folder) =>
         from tree in ProfileYaml.ToJson(yaml)
         from root in RequireObject(tree, "The profile")
-        from profile in ParseProfile(root)
+        from profile in ParseProfile(root, folder)
         select profile;
 
-    private static Result<ServiceProfile, Errors> ParseProfile(JsonElement root)
+    private static Result<ServiceProfile, Errors> ParseProfile(JsonElement root, WorkingFolder folder)
     {
-        var known = CheckFields(root, string.Empty, ProfileFields);
+        var known = CheckFields(root, string.Empty, RootFields);
         var events = from section in ObjectField(root, string.Empty, "events")
                      from parsed in ParseEvents(section)
                      select parsed;
         var api = from section in ObjectField(root, string.Empty, "api")
                   from parsed in ParseApi(section)
                   select parsed;
-        var profile = Validation.Combine(known, events, api, BuildProfile);
+        var service = ParseService(root, folder);
+        var profile = Validation.Combine(known, events, api, service, BuildProfile);
         return profile.MapError(Validation.Flatten);
     }
 
-    private static ServiceProfile BuildProfile(Unit known, EventsSection events, ApiSection api) =>
-        new(events.Exchange, events.Published, events.Replies, api.Read, api.Write);
+    private static ServiceProfile BuildProfile(Unit known, EventsSection events, ApiSection api, Option<ServiceSetup> service) =>
+        new(events.Exchange, events.Published, events.Replies, api.Read, api.Write, service);
+
+    private static Result<Option<ServiceSetup>, Errors> ParseService(JsonElement root, WorkingFolder folder)
+    {
+        var found = OptionalField(root, "service");
+        return found.Match(
+            some => from section in RequireObject(some.Value, "service")
+                    from setup in ServiceSetupSection.Parse(section, folder)
+                    select ToSome(setup),
+            none => SucceedWithNone<ServiceSetup>());
+    }
 
     private static Result<EventsSection, Errors> ParseEvents(JsonElement events)
     {
@@ -183,127 +199,6 @@ internal static class ProfileJson
 
         var bytes = stream.ToArray();
         return Encoding.UTF8.GetString(bytes);
-    }
-
-    /// <summary>The fields of <paramref name="section"/> that aren't <paramref name="known"/>, each a mistake: a typo would otherwise be ignored.</summary>
-    private static Result<Unit, Errors> CheckFields(JsonElement section, string path, IReadOnlyList<string> known)
-    {
-        Errors unknown = section.EnumerateObject()
-            .Where(property => !known.Contains(property.Name, StringComparer.Ordinal))
-            .Select(property => $"{Join(path, property.Name)}: Unknown field (known: {string.Join(", ", known)})")
-            .ToList();
-        if (unknown.Count > 0)
-        {
-            return new Result<Unit, Errors>.Failure(unknown);
-        }
-
-        return new Result<Unit, Errors>.Success(Unit.Value);
-    }
-
-    private static Result<JsonElement, Errors> ObjectField(JsonElement parent, string parentPath, string name)
-    {
-        var path = Join(parentPath, name);
-        return from element in Field(parent, parentPath, name)
-               from section in RequireObject(element, path)
-               select section;
-    }
-
-    /// <summary>A string field, parsed with <paramref name="parse"/>: a value object's <c>Parse</c>.</summary>
-    private static Result<T, Errors> StringField<T>(
-        JsonElement parent,
-        string parentPath,
-        string name,
-        Func<string, Result<T, string>> parse)
-    {
-        var path = Join(parentPath, name);
-        return from element in Field(parent, parentPath, name)
-               from text in RequireString(element, path)
-               from value in parse(text).MapError(error => ToErrors($"{path}: {error}"))
-               select value;
-    }
-
-    /// <summary>A whole-number field, parsed with <paramref name="parse"/>: a value object's <c>Parse</c>.</summary>
-    private static Result<T, Errors> IntegerField<T>(
-        JsonElement parent,
-        string parentPath,
-        string name,
-        Func<int, Result<T, string>> parse)
-    {
-        var path = Join(parentPath, name);
-        return from element in Field(parent, parentPath, name)
-               from number in RequireInteger(element, path)
-               from value in parse(number).MapError(error => ToErrors($"{path}: {error}"))
-               select value;
-    }
-
-    private static Result<JsonElement, Errors> Field(JsonElement parent, string parentPath, string name)
-    {
-        var path = Join(parentPath, name);
-        var found = OptionalField(parent, name);
-        return found.Match(
-            some => Succeed(some.Value),
-            none => Fail<JsonElement>($"{path}: Missing"));
-    }
-
-    private static Option<JsonElement> OptionalField(JsonElement parent, string name)
-    {
-        if (!parent.TryGetProperty(name, out var value))
-        {
-            return new Option<JsonElement>.None();
-        }
-
-        return new Option<JsonElement>.Some(value);
-    }
-
-    private static Result<JsonElement, Errors> RequireObject(JsonElement element, string path)
-    {
-        if (element.ValueKind != JsonValueKind.Object)
-        {
-            return Fail<JsonElement>($"{path}: Must be an object");
-        }
-
-        return Succeed(element);
-    }
-
-    private static Result<string, Errors> RequireString(JsonElement element, string path)
-    {
-        if (element.ValueKind != JsonValueKind.String)
-        {
-            return Fail<string>($"{path}: Must be a string");
-        }
-
-        var text = element.GetString() ?? string.Empty;
-        return Succeed(text);
-    }
-
-    private static Result<int, Errors> RequireInteger(JsonElement element, string path)
-    {
-        if (element.ValueKind != JsonValueKind.Number || !element.TryGetInt32(out var number))
-        {
-            return Fail<int>($"{path}: Must be a whole number");
-        }
-
-        return Succeed(number);
-    }
-
-    private static string Join(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
-
-    private static Errors ToErrors(string error) => [error];
-
-    private static Result<T, Errors> Succeed<T>(T value) => new Result<T, Errors>.Success(value);
-
-    private static Result<T, Errors> Fail<T>(string error)
-    {
-        var errors = ToErrors(error);
-        return new Result<T, Errors>.Failure(errors);
-    }
-
-    private static Option<T> ToSome<T>(T value) => new Option<T>.Some(value);
-
-    private static Result<Option<T>, Errors> SucceedWithNone<T>()
-    {
-        var none = new Option<T>.None();
-        return new Result<Option<T>, Errors>.Success(none);
     }
 
     private sealed record EventsSection(ExchangeName Exchange, EventMessage Published, RoutingKey Replies);

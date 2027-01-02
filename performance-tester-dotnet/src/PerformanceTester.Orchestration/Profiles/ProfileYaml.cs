@@ -9,7 +9,7 @@ using Errors = System.Collections.Generic.IReadOnlyList<string>;
 namespace PerformanceTester.Orchestration.Profiles;
 
 /// <summary>
-/// Turns a profile's YAML text into the JSON tree <see cref="ProfileJson"/> reads. A JSON profile is YAML too, so it
+/// Turns a profile's YAML text into the JSON tree <see cref="ProfileSections"/> reads. A JSON profile is YAML too, so it
 /// reads the same. Plain scalars take their type from YAML 1.2's core schema: <c>201</c> is a number, <c>true</c> a
 /// boolean, <c>null</c>, <c>~</c> or nothing is null, anything else a string; a quoted scalar is always a string.
 /// </summary>

@@ -34,6 +34,28 @@ public static class ResultsFolderAssertions
     }
 
     /// <summary>
+    /// Asserts that the folder holds the log of one service the run started, <c>service-*.log</c>, with each of
+    /// <paramref name="lines"/>, in order: what the service printed, and the run's notes on what it did to it.
+    /// </summary>
+    public static AssertingThat<ResultsFolder> HoldsAServiceLogShowing(
+        this AssertingThat<ResultsFolder> assertingThat,
+        params string[] lines)
+    {
+        var path = assertingThat.InstanceToAssert.Path;
+        var logs = Directory.GetFiles(path, "service-*.log");
+        var log = Assert.Single(logs);
+        var written = File.ReadAllLines(log);
+        var positions = lines.Select(line => Array.IndexOf(written, line)).ToList();
+        var shown = string.Join(Environment.NewLine, written);
+        var expected = string.Join(" | ", lines);
+        var ordered = positions.Order();
+        Assert.True(
+            positions.All(position => position >= 0) && positions.SequenceEqual(ordered),
+            $"Expected the service log to show, in order: {expected}; it shows:{Environment.NewLine}{shown}");
+        return assertingThat;
+    }
+
+    /// <summary>
     /// Asserts that the folder holds every report file: exactly one JSON report and one chart PNG.
     /// </summary>
     public static AssertingThat<ResultsFolder> HoldsEveryReportFile(

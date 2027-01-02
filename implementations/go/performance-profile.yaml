@@ -1,0 +1,51 @@
+# The Go service's profile: what the tester sends it and waits for (the reference events and APIs), and how it
+# builds and starts it, pointed at the tester's PostgreSQL, RabbitMQ and port.
+events:
+  exchange: referenceservice.comparison
+  publish:
+    routingKey: instrument.status.changed
+    body: &instrumentStatusChanged
+      specversion: "1.0"
+      id: "{{id}}"
+      source: urn:uuid:dotnet-performance-tester
+      type: instrument.status.changed
+      time: "{{now}}"
+      datacontenttype: application/json
+      dataschema: https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json
+      data:
+        deviceId: DEVICE-{{cycle:999}}
+        previousStatus: "{{pick:IDLE,RUNNING,IDLE,ERROR,RUNNING,ERROR}}"
+        currentStatus: "{{pick:RUNNING,IDLE,ERROR,IDLE,ERROR,RUNNING}}"
+        timestamp: "{{now}}"
+  replies:
+    routingKey: instrumentstatus.kpi.updated
+api:
+  read:
+    method: GET
+    path: /kpi
+    expectedStatus: 200
+  write:
+    method: POST
+    path: /instrument-status
+    body: *instrumentStatusChanged
+    expectedStatus: 201
+    integerField: id
+service:
+  build:
+    - command: go
+      arguments: [build, -o, goReferenceService, .]
+  start:
+    command: ./goReferenceService
+  environment:
+    SERVER_PORT: "{{port}}"
+    DB_HOST: "{{postgres.host}}"
+    DB_PORT: "{{postgres.port}}"
+    DB_USER: "{{postgres.user}}"
+    DB_PASSWORD: "{{postgres.password}}"
+    DB_NAME: "{{postgres.database}}"
+    RABBITMQ_HOST: "{{rabbitmq.host}}"
+    RABBITMQ_PORT: "{{rabbitmq.port}}"
+    RABBITMQ_USER: "{{rabbitmq.user}}"
+    RABBITMQ_PASSWORD: "{{rabbitmq.password}}"
+  readyLine: HTTP server listening
+  startTimeout: 120s

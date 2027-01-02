@@ -7,6 +7,8 @@ namespace PerformanceTester.Cli.Tests.Testing;
 
 public sealed class TestOptionsTests
 {
+    private static readonly string ProfileFolder = Path.GetTempPath();
+
     private static readonly Result<AppConfiguration, IReadOnlyList<string>> Configuration = new Result<AppConfiguration, IReadOnlyList<string>>.Success(Settings.App);
 
     public sealed class Parse
@@ -80,8 +82,9 @@ public sealed class TestOptionsTests
                     path: /orders
                     expectedStatus: 201
                 """;
-            var read = new Result<string, string>.Success(text);
-            var profile = new Functional.Option<Result<string, string>>.Some(read);
+            var file = new ProfileFile(text, ProfileFolder);
+            var read = new Result<ProfileFile, string>.Success(file);
+            var profile = new Functional.Option<Result<ProfileFile, string>>.Some(read);
             var typed = Settings.Defaults with { Profile = profile };
 
             var request = TestOptions.Parse(Configuration, typed).OrThrow();
@@ -92,8 +95,9 @@ public sealed class TestOptionsTests
         [Fact]
         public void TheProfileIsInvalidAndAnotherOptionIsInvalid_FailsWithBothPrefixed()
         {
-            var read = new Result<string, string>.Success("[]");
-            var profile = new Functional.Option<Result<string, string>>.Some(read);
+            var file = new ProfileFile("[]", ProfileFolder);
+            var read = new Result<ProfileFile, string>.Success(file);
+            var profile = new Functional.Option<Result<ProfileFile, string>>.Some(read);
             var typed = Settings.Defaults with { Profile = profile, Port = 0 };
             IReadOnlyList<string> expected =
             [
@@ -109,8 +113,9 @@ public sealed class TestOptionsTests
         [Fact]
         public void AMistakeThatSpansLines_IsShownOnOne()
         {
-            var read = new Result<string, string>.Success("events:\n  exchange: orders\n\tbad: tab");
-            var profile = new Functional.Option<Result<string, string>>.Some(read);
+            var file = new ProfileFile("events:\n  exchange: orders\n\tbad: tab", ProfileFolder);
+            var read = new Result<ProfileFile, string>.Success(file);
+            var profile = new Functional.Option<Result<ProfileFile, string>>.Some(read);
             var typed = Settings.Defaults with { Profile = profile };
 
             var request = TestOptions.Parse(Configuration, typed);
@@ -123,8 +128,8 @@ public sealed class TestOptionsTests
         [Fact]
         public void TheProfileCantBeRead_FailsWithWhy()
         {
-            var read = new Result<string, string>.Failure("Could not read the profile missing.json: not found");
-            var profile = new Functional.Option<Result<string, string>>.Some(read);
+            var read = new Result<ProfileFile, string>.Failure("Could not read the profile missing.json: not found");
+            var profile = new Functional.Option<Result<ProfileFile, string>>.Some(read);
             var typed = Settings.Defaults with { Profile = profile };
             IReadOnlyList<string> expected = ["Profile error: Could not read the profile missing.json: not found"];
 

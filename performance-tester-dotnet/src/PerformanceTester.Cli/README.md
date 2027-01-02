@@ -78,6 +78,30 @@ api:
 - `api`: the read and write API tests' calls, on `localhost` at `--port`. `method` is `GET`, `POST`, `PUT`, `PATCH` or `DELETE`; only `expectedStatus` counts as a success; with `integerField`, the answer must also hold a whole number in that field.
 - A body is a mapping or a list, sent as compact JSON, or a string, sent as it is (a block scalar, `body: |`, for text that isn't JSON). Plain values take YAML's types (`201` is a number, `true` a boolean, `~` null); quote one to keep it a string (`"1.0"`), and quote a value that starts with `{{` (`"{{id}}"`), which YAML would otherwise read as a mapping. An anchor (`&event`) and an alias (`*event`) send one body from both the event and an API. A JSON profile is YAML too, and reads the same. Placeholders are filled in for each event or call: `{{id}}` unique in the run, `{{seq}}` its number from 0, `{{now}}` the time (ISO 8601, UTC), `{{pick:a,b,c}}` the value at the number's place in the list, `{{cycle:n}}` 1 to `n` in turn, zero-padded (`001`).
 
+A profile can also have the tester start the service itself, with a `service` section: [`implementations/go/performance-profile.yaml`](../../../implementations/go/performance-profile.yaml) is one. The run then creates the `--database` when it is missing, runs the build steps, starts the service, waits for its ready line, loads the seed file into the database after every time it empties it, and stops the service when the run ends. The service's output goes to `service-<timestamp>.log` in the results folder.
+
+```yaml
+service:
+  build:
+    - command: go
+      arguments: [build, -o, orders, .]
+  start:
+    command: ./orders
+    folder: .
+  environment:
+    DB_HOST: "{{postgres.host}}"
+    DB_NAME: "{{postgres.database}}"
+    SERVER_PORT: "{{port}}"
+  readyLine: HTTP server listening
+  startTimeout: 120s
+  seed: seed.sql
+```
+
+- `start` is required; the rest is optional. A command's `folder`, and `seed`, are relative to the profile's folder, which is also a command's folder when it names none. A program with a `/` is relative to its folder; one without is looked up on the `PATH`. A Docker image is started as a command too: `docker run --rm --network host -e DB_HOST …`, with a `docker build` step before it.
+- `environment` tells the service where the tester's containers are (each value a string: quote it, as `"{{port}}"` or `"5432"`): `{{postgres.host}}`, `{{postgres.port}}`, `{{postgres.user}}`, `{{postgres.password}}`, `{{postgres.database}}` (the `--database`), `{{rabbitmq.host}}`, `{{rabbitmq.port}}`, `{{rabbitmq.user}}`, `{{rabbitmq.password}}`, `{{rabbitmq.vhost}}`, `{{rabbitmq.url}}` and `{{port}}` (the `--port`).
+- Without `readyLine`, the service is ready once it listens on `--port`. `startTimeout` (default `60s`) is how long it has for both.
+- The stored-row counts leave out the rows the seed file loads: the row count right after seeding is subtracted.
+
 ### `compare`
 
 `-f, --folder` (default `./test-results`; a folder that isn't there ends with `Results folder not found`, exit 1): reads every report in it and writes `test-report-<timestamp>-summary.md` next to them. It needs neither RabbitMQ nor PostgreSQL.
