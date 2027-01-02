@@ -16,8 +16,8 @@ step Set up
 step Warm up
   tester -> mq: 500 events
   mq -> svc: deliver
-  k6 -> svc: GET and POST
-  say Batches of events and API calls run until the rate is steady, so a JIT runtime reaches full speed. Nothing is measured, but the ==time lost== before full speed goes in the report.
+  tester -> svc: 1,000 calls
+  say Batches of events, then of API calls that the tester makes itself without k6, run until the rate is steady, so a JIT runtime reaches full speed. Nothing is measured, but the ==time lost== before full speed goes in the report.
 
 step Event test
   tester -> mq: N events
