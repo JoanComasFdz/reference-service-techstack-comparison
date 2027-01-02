@@ -1,13 +1,13 @@
 <h1 align="center">Reference service: tech stack performance comparison</h1>
 
 <p align="center">
-  The same small event-driven microservice, written 23 times in 6 languages, and benchmarked on the same work, as a baseline.
+  The same small event-driven microservice, written 32 times in 6 languages, and benchmarked on the same work, as a baseline.
 </p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
   <a href="https://github.com/JoanComasFdz/reference-service-techstack-comparison/actions/workflows/performance-tester-dotnet.yml"><img alt="performance-tester-dotnet build" src="https://github.com/JoanComasFdz/reference-service-techstack-comparison/actions/workflows/performance-tester-dotnet.yml/badge.svg?branch=main"></a>
-  <a href="#implementations"><img alt="23 implementations" src="https://img.shields.io/badge/implementations-23-informational"></a>
+  <a href="#implementations"><img alt="32 implementations" src="https://img.shields.io/badge/implementations-32-informational"></a>
   <a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/"><img alt="How the tester works" src="https://img.shields.io/badge/docs-how%20the%20tester%20works-8A63D2"></a>
 </p>
 
@@ -80,21 +80,26 @@ It installs every toolchain (through [mise](https://mise.jdx.dev)), verifies the
 |---|---|---|---|---|
 | <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Bun-f9f1e1?logo=bun&logoColor=black"> | Bun + Prisma | Bun executable | 8090 | [`bun`](implementations/bun/) |
 | <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 7 | JIT | 8110 | [`dotnet7`](implementations/dotnet7/) |
+| <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 7 + Dapper | JIT | 8115 | [`dotnet7dapper`](implementations/dotnet7dapper/) |
 | <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 8 | JIT / Native AOT | 8108 / 8109 | [`dotnet8`](implementations/dotnet8/), [`dotnet8aot`](implementations/dotnet8aot/) |
+| <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 8 + Dapper | JIT / Native AOT | 8116 / 8117 | [`dotnet8dapper`](implementations/dotnet8dapper/), [`dotnet8aotdapper`](implementations/dotnet8aotdapper/) |
 | <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 9 | JIT / Native AOT | 8092 / 8093 | [`dotnet9`](implementations/dotnet9/), [`dotnet9aot`](implementations/dotnet9aot/) |
+| <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 9 + Dapper | JIT / Native AOT | 8118 / 8119 | [`dotnet9dapper`](implementations/dotnet9dapper/), [`dotnet9aotdapper`](implementations/dotnet9aotdapper/) |
 | <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 10 | JIT / Native AOT | 8104 / 8105 | [`dotnet10`](implementations/dotnet10/), [`dotnet10aot`](implementations/dotnet10aot/) |
 | <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 10 + Dapper | JIT / Native AOT | 8111 / 8112 | [`dotnet10dapper`](implementations/dotnet10dapper/), [`dotnet10aotdapper`](implementations/dotnet10aotdapper/) |
 | <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 11 | JIT / Native AOT | 8106 / 8107 | [`dotnet11`](implementations/dotnet11/), [`dotnet11aot`](implementations/dotnet11aot/) |
+| <img alt="C#" src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white"> | .NET 11 + Dapper | JIT / Native AOT | 8120 / 8121 | [`dotnet11dapper`](implementations/dotnet11dapper/), [`dotnet11aotdapper`](implementations/dotnet11aotdapper/) |
 | <img alt="Go" src="https://img.shields.io/badge/Go-00ADD8?logo=go&logoColor=white"> | Go + GORM | Native | 8094 | [`go`](implementations/go/) |
 | <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white"> | Java 21 Quarkus | GraalVM native | 8096 | [`java21quarkusgraal`](implementations/java21quarkusgraal/) |
 | <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white"> | Java 21 Spring Boot | JVM / GraalVM native | 8097 / 8098 | [`java21springboot`](implementations/java21springboot/), [`java21springbootgraal`](implementations/java21springbootgraal/) |
+| <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white"> | Java 21 Spring Boot + jOOQ | JVM / GraalVM native | 8122 / 8123 | [`java21springbootjooq`](implementations/java21springbootjooq/), [`java21springbootgraaljooq`](implementations/java21springbootgraaljooq/) |
 | <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white"> | Java 25 Quarkus | GraalVM native | 8103 | [`java25quarkusgraal`](implementations/java25quarkusgraal/) |
 | <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white"> | Java 25 Spring Boot | JVM / GraalVM native | 8101 / 8102 | [`java25springboot`](implementations/java25springboot/), [`java25springbootgraal`](implementations/java25springbootgraal/) |
 | <img alt="Java" src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white"> | Java 25 Spring Boot + jOOQ | JVM / GraalVM native | 8113 / 8114 | [`java25springbootjooq`](implementations/java25springbootjooq/), [`java25springbootgraaljooq`](implementations/java25springbootgraaljooq/) |
 | <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white"> | Python + SQLAlchemy | CPython | 8099 | [`python`](implementations/python/) |
 | <img alt="Rust" src="https://img.shields.io/badge/Rust-B7410E?logo=rust&logoColor=white"> | Rust + Actix Web + SeaORM | Native | 8100 | [`rust`](implementations/rust/) |
 
-The .NET services use EF Core, except the Native AOT ones, which use raw SQL because Microsoft marks [EF Core's Native AOT support as experimental](https://learn.microsoft.com/en-us/ef/core/performance/nativeaot-and-precompiled-queries), and the Dapper ones. The Java services use Hibernate, except the jOOQ ones. The Dapper and jOOQ services are twins of `dotnet10`, `dotnet10aot`, `java25springboot` and `java25springbootgraal` that differ only in data access. Shared event models live in `implementations/dotnet.events` (one library for every .NET version), `java21.events` and `java25.events`. Without `--native`, the GraalVM services run as JARs on the JVM.
+The .NET services use EF Core, except the Native AOT ones, which use raw SQL because Microsoft marks [EF Core's Native AOT support as experimental](https://learn.microsoft.com/en-us/ef/core/performance/nativeaot-and-precompiled-queries), and the Dapper ones. The Java services use Hibernate, except the jOOQ ones. Each Dapper and jOOQ service is a twin of the .NET or Spring Boot service of the same version and runtime, and differs from it only in data access. Shared event models live in `implementations/dotnet.events` (one library for every .NET version), `java21.events` and `java25.events`. Without `--native`, the GraalVM services run as JARs on the JVM.
 
 ## Results
 

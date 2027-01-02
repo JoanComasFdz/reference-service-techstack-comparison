@@ -8,6 +8,12 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet9_db')\gexec
 SELECT 'CREATE DATABASE dotnet9aot_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet9aot_db')\gexec
 
+SELECT 'CREATE DATABASE dotnet9dapper_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet9dapper_db')\gexec
+
+SELECT 'CREATE DATABASE dotnet9aotdapper_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet9aotdapper_db')\gexec
+
 SELECT 'CREATE DATABASE dotnet10_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet10_db')\gexec
 
@@ -26,14 +32,29 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet11_db')\gexec
 SELECT 'CREATE DATABASE dotnet11aot_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet11aot_db')\gexec
 
+SELECT 'CREATE DATABASE dotnet11dapper_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet11dapper_db')\gexec
+
+SELECT 'CREATE DATABASE dotnet11aotdapper_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet11aotdapper_db')\gexec
+
 SELECT 'CREATE DATABASE dotnet8_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet8_db')\gexec
 
 SELECT 'CREATE DATABASE dotnet8aot_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet8aot_db')\gexec
 
+SELECT 'CREATE DATABASE dotnet8dapper_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet8dapper_db')\gexec
+
+SELECT 'CREATE DATABASE dotnet8aotdapper_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet8aotdapper_db')\gexec
+
 SELECT 'CREATE DATABASE dotnet7_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet7_db')\gexec
+
+SELECT 'CREATE DATABASE dotnet7dapper_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet7dapper_db')\gexec
 
 SELECT 'CREATE DATABASE python_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'python_db')\gexec
@@ -52,6 +73,12 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'java21springboot_db')
 
 SELECT 'CREATE DATABASE java21springbootgraal_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'java21springbootgraal_db')\gexec
+
+SELECT 'CREATE DATABASE java21springbootjooq_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'java21springbootjooq_db')\gexec
+
+SELECT 'CREATE DATABASE java21springbootgraaljooq_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'java21springbootgraaljooq_db')\gexec
 
 SELECT 'CREATE DATABASE java21quarkus_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'java21quarkus_db')\gexec
