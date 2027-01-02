@@ -14,6 +14,12 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet10_db')\gexec
 SELECT 'CREATE DATABASE dotnet10aot_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet10aot_db')\gexec
 
+SELECT 'CREATE DATABASE dotnet10dapper_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet10dapper_db')\gexec
+
+SELECT 'CREATE DATABASE dotnet10aotdapper_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet10aotdapper_db')\gexec
+
 SELECT 'CREATE DATABASE dotnet11_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dotnet11_db')\gexec
 
@@ -55,6 +61,12 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'java25springboot_db')
 
 SELECT 'CREATE DATABASE java25springbootgraal_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'java25springbootgraal_db')\gexec
+
+SELECT 'CREATE DATABASE java25springbootjooq_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'java25springbootjooq_db')\gexec
+
+SELECT 'CREATE DATABASE java25springbootgraaljooq_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'java25springbootgraaljooq_db')\gexec
 
 SELECT 'CREATE DATABASE java25quarkus_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'java25quarkus_db')\gexec

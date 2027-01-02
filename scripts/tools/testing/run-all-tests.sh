@@ -42,6 +42,10 @@ DOTNET_TESTER_BIN="$DOTNET_TESTER_DIR/bin/Release/net11.0/performance-tester"
 DOTNET_VERSIONS=(7 8 9 10 11)
 declare -A DOTNET_JIT_PORTS=([7]=8110 [8]=8108 [9]=8092 [10]=8104 [11]=8106)
 declare -A DOTNET_AOT_PORTS=([8]=8109 [9]=8093 [10]=8105 [11]=8107)
+# Dapper instead of EF Core (JIT) or raw Npgsql (AOT), for the versions that have it:
+# implementations/dotnet<v>dapper and dotnet<v>aotdapper, whose queues are named after their folders.
+declare -A DOTNET_DAPPER_JIT_PORTS=([10]=8111)
+declare -A DOTNET_DAPPER_AOT_PORTS=([10]=8112)
 
 # Show usage
 show_usage() {
@@ -77,9 +81,11 @@ SERVICES TESTED (in this order):
     Bun (8090)
     .NET JIT and Native AOT, one pair per version:
        .NET 7 (8110, JIT only), .NET 8 (8108 / 8109), .NET 9 (8092 / 8093), .NET 10 (8104 / 8105), .NET 11 (8106 / 8107)
+       .NET 10 with Dapper (8111 / 8112)
     Go (8094)
     Java 21: Quarkus GraalVM (8096), Spring Boot (8097), Spring Boot GraalVM (8098)
-    Java 25: Quarkus GraalVM (8103), Spring Boot (8101), Spring Boot GraalVM (8102)
+    Java 25: Quarkus GraalVM (8103), Spring Boot (8101), Spring Boot GraalVM (8102),
+       Spring Boot with jOOQ (8113), Spring Boot GraalVM with jOOQ (8114)
     Python (8099)
     Rust (8100)
 
@@ -331,11 +337,14 @@ springboot_graal_queue() { if [ "$1" = 21 ]; then echo "javaSBGraal"; else echo 
 
 # The three Java services of one Java version, after its shared events library.
 # GraalVM services run as native executables with --native, otherwise as JARs on the JVM (quick mode).
-# Usage: test_java_version <21|25> <mise_java_version> <quarkus_port> <springboot_port> <springboot_graal_port>
+# Spring Boot with jOOQ instead of Spring Data JPA exists for the Java versions given its two ports (Java 25).
+# Usage: test_java_version <21|25> <mise_java_version> <quarkus_port> <springboot_port> <springboot_graal_port> \
+#            [<springboot_jooq_port> <springboot_graal_jooq_port>]
 test_java_version() {
     local java=$1
     local version=$2
     local quarkus_port=$3 springboot_port=$4 springboot_graal_port=$5
+    local springboot_jooq_port=${6:-} springboot_graal_jooq_port=${7:-}
 
     if [ -z "$version" ]; then
         log_error "Java $java not found in mise: run ./scripts/infrastructure/setup/setup-environment.sh (or mise install java@$java)"
@@ -374,6 +383,24 @@ test_java_version() {
     else
         test_service "$springboot_graal" "$springboot_graal_port" "java${java}springbootgraal" "$(springboot_graal_queue "$java")" \
             "$mvn clean package -DskipTests" "$jvm target/${springboot_graal}.jar"
+    fi
+
+    if [ -z "$springboot_jooq_port" ]; then
+        return 0
+    fi
+
+    local springboot_jooq="java${java}SpringBootJooqReferenceService"
+    local springboot_graal_jooq="java${java}SpringBootGraalJooqReferenceService"
+
+    test_service "$springboot_jooq" "$springboot_jooq_port" "java${java}springbootjooq" "javaSB${java}Jooq" \
+        "$mvn clean package -DskipTests" "$jvm target/${springboot_jooq}.jar"
+
+    if [ "$GRAAL_MODE" = "native" ]; then
+        test_service "$springboot_graal_jooq" "$springboot_graal_jooq_port" "java${java}springbootgraaljooq" "javaSB${java}GraalJooq" \
+            "$mvn clean package -Pnative -DskipTests" "./target/${springboot_graal_jooq}"
+    else
+        test_service "$springboot_graal_jooq" "$springboot_graal_jooq_port" "java${java}springbootgraaljooq" "javaSB${java}GraalJooq" \
+            "$mvn clean package -DskipTests" "$jvm target/${springboot_graal_jooq}.jar"
     fi
 }
 
@@ -422,7 +449,15 @@ main() {
             "dotnet build -c Release -v quiet" "dotnet bin/Release/net$v.0/dotnet${v}ReferenceService.dll"
         if [ -n "${DOTNET_AOT_PORTS[$v]:-}" ]; then
             test_service "dotnet${v}AotReferenceService" "${DOTNET_AOT_PORTS[$v]}" "dotnet${v}aot" "dotnet${v}aot" \
-                "dotnet publish -c Release -v quiet" "./bin/Release/net$v.0/linux-x64/publish/dotnet${v}AotReferenceService"
+                "dotnet publish *.csproj -c Release -v quiet" "./bin/Release/net$v.0/linux-x64/publish/dotnet${v}AotReferenceService"
+        fi
+        if [ -n "${DOTNET_DAPPER_JIT_PORTS[$v]:-}" ]; then
+            test_service "dotnet${v}DapperReferenceService" "${DOTNET_DAPPER_JIT_PORTS[$v]}" "dotnet${v}dapper" "dotnet${v}dapper" \
+                "dotnet build -c Release -v quiet" "dotnet bin/Release/net$v.0/dotnet${v}DapperReferenceService.dll"
+        fi
+        if [ -n "${DOTNET_DAPPER_AOT_PORTS[$v]:-}" ]; then
+            test_service "dotnet${v}AotDapperReferenceService" "${DOTNET_DAPPER_AOT_PORTS[$v]}" "dotnet${v}aotdapper" "dotnet${v}aotdapper" \
+                "dotnet publish *.csproj -c Release -v quiet" "./bin/Release/net$v.0/linux-x64/publish/dotnet${v}AotDapperReferenceService"
         fi
     done
 
@@ -430,7 +465,7 @@ main() {
         "go build -o goReferenceService" "./goReferenceService"
 
     test_java_version 21 "$JAVA_21_VERSION" 8096 8097 8098
-    test_java_version 25 "$JAVA_25_VERSION" 8103 8101 8102
+    test_java_version 25 "$JAVA_25_VERSION" 8103 8101 8102 8113 8114
 
     # Python is interpreted: nothing to build
     test_service "pythonReferenceService" 8099 "python" "pythonFastAPI" \
