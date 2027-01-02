@@ -1,11 +1,11 @@
 story What happens in a benchmark run
 subtitle The performance tester measures one reference service, one event and one call at a time
 
-tester(laptop)[Performance tester] at 0,3
-mq(queue)[RabbitMQ] icon rabbitmq at 1,2
-svc(service)[Reference service] at 2,1
+tester(laptop)[Performance tester] at 0,0
+mq(queue)[RabbitMQ] icon rabbitmq at 1,0
+svc(service)[Reference service] at 2,0
 db(database)[PostgreSQL] icon postgres at 3,0
-k6(function)[k6] at 1,4
+k6(function)[k6] at 0,1
 
 step Set up
   tester -> svc: find by port
