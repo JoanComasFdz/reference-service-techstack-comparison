@@ -126,7 +126,7 @@ Each service:
 
 1. On startup, declares the topic exchange `referenceservice.comparison`, its own queue, and the queue's binding to `instrument.status.changed`.
 2. Consumes `instrument.status.changed` CloudEvents from that queue, with a prefetch of 50, acknowledging each message manually once it is stored.
-3. Inserts one row per event into its own PostgreSQL database (`<service>_db`, created by `scripts/infrastructure/create-databases.sql`).
+3. Inserts one row per event into its own PostgreSQL database (`<service>_db`, which the tester creates when it is missing).
 4. Publishes an `instrumentstatus.kpi.updated` event to the same exchange.
 5. Serves `GET /kpi`: the latest stored row, or 404 when there is none.
 6. Serves `POST /instrument-status`: stores the posted `instrument.status.changed` CloudEvent and returns `201` with the new row's id, or 400 when it is invalid.
@@ -162,7 +162,7 @@ Every option of `test` and `compare` is in [the CLI's README](performance-tester
 |---|---|
 | `implementations/` | The services and their shared event libraries. |
 | `performance-tester-dotnet/` | The benchmark tool. |
-| `scripts/infrastructure/` | `docker-compose.yml` (PostgreSQL, RabbitMQ), `create-databases.sql`, and `setup/` (install, verify and uninstall the toolchains). |
+| `scripts/infrastructure/` | `docker-compose.yml` (PostgreSQL, RabbitMQ) and `setup/` (install, verify and uninstall the toolchains). |
 | `scripts/tools/` | `build/test-all-builds.sh`, `build/clean-binaries.sh`, `testing/run-all-tests.sh`, and `docs/` (the how-it-works site and previews). |
 | `run.sh` | Setup, verification and the full benchmark in one command. |
 | `test.http` | Requests to every service's `GET /kpi`. |

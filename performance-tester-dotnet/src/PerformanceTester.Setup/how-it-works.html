@@ -466,7 +466,9 @@ odd"name</textarea>
   Then it waits for the first of three things: the service prints its ready line (ready), it exits (a failure), or its
   start timeout passes (a failure). Everything the steps and the service print goes to the log file, with the commands
   and what the launcher did as <code>[performance-tester]</code> lines. A service that failed is stopped before the
-  failure is returned; the run stops one that succeeded in Teardown, with <code>RunningService.StopAsync</code>. Pick what
+  failure is returned; the run stops one that succeeded in Teardown, with <code>RunningService.StopAsync</code>. Without a
+  ready line, the run then waits for the service's port through <code>RunningService.RunUnlessExitedAsync</code>, which
+  fails as soon as the service exits instead of waiting out the timeout. Pick what
   the service does (a simulation; the lines are what a Go service prints):
 </p>
 <div class="panel">
@@ -525,6 +527,7 @@ odd"name</textarea>
   <tr><td><code>DatabaseCreator.CreateIfMissingAsync</code></td><td><code>Unit</code>: the database exists, created now or before.</td><td><code>"Failed to create the database 'db': …"</code>.</td></tr>
   <tr><td><code>DatabaseSeeder.SeedAsync</code></td><td><code>Unit</code>: every statement of the file ran.</td><td><code>"Couldn't read the seed file …"</code>, or <code>"Failed to seed 'db' from …: …"</code>, nothing of the file kept.</td></tr>
   <tr><td><code>ServiceLauncher.LaunchAsync</code></td><td>The <code>RunningService</code>, ready.</td><td><code>"The build step … exited with N"</code>, <code>"… couldn't be started in …"</code>, <code>"The service exited with N before printing '…'; its output is in …"</code>, <code>"The service didn't print '…' within …; its output is in …"</code>.</td></tr>
+  <tr><td><code>RunningService.RunUnlessExitedAsync</code></td><td>What the work returned, while the service still ran.</td><td>The work's own failure, or <code>"The service exited with N before it was ready; its output is in …"</code>, the work cancelled.</td></tr>
 </table>
 </div>
 <p class="hint">All of them throw <code>OperationCanceledException</code> when their token is cancelled. Only the exceptions each API uses for an expected problem become failures (<code>NpgsqlException</code>; <code>HttpRequestException</code>, a timeout, bad JSON; a command that isn't installed); anything else is a bug and propagates.</p>
@@ -541,7 +544,7 @@ odd"name</textarea>
   <tr><td><code>RowCounter.cs</code></td><td><span class="pill shell">shell</span></td><td>Counts the rows of every table in one query.</td></tr>
   <tr><td><code>QueueCleaner.cs</code></td><td><span class="pill shell">shell</span></td><td>Lists the queues and purges them in parallel, over HTTP.</td></tr>
   <tr><td><code>DatabaseCreator.cs</code>, <code>DatabaseSeeder.cs</code></td><td><span class="pill shell">shell</span></td><td>Creates a database unless it exists; runs a seed file in one transaction.</td></tr>
-  <tr><td><code>ServiceLauncher.cs</code>, <code>RunningService.cs</code></td><td><span class="pill shell">shell</span></td><td>Runs the build steps and starts the service, waiting for its ready line; stops it and the processes it started.</td></tr>
+  <tr><td><code>ServiceLauncher.cs</code>, <code>RunningService.cs</code></td><td><span class="pill shell">shell</span></td><td>Runs the build steps and starts the service, waiting for its ready line; runs work unless the service exits; stops it and the processes it started.</td></tr>
   <tr><td><code>ServiceLaunch.cs</code>, <code>LaunchCommand.cs</code>, <code>EnvironmentSetting.cs</code></td><td><span class="pill data">data</span></td><td>How to build and start the service: its port and database, the build steps, the start command, the environment, the ready line and the start timeout.</td></tr>
   <tr><td><code>Launching/LaunchedProcess.cs</code>, <code>ProcessExit.cs</code>, <code>ProcessTree.cs</code>, <code>ServiceOutput.cs</code></td><td><span class="pill shell">shell</span></td><td>Starting a command with the launch's environment; waiting for a process to exit; the processes a service started; the log file, watched for the ready line.</td></tr>
   <tr><td><code>Launching/ConnectionValues.cs</code></td><td><span class="pill data">data</span> <span class="pill pure">pure</span></td><td>What each placeholder stands for, read from the tester's connection strings.</td></tr>
