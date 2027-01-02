@@ -36,8 +36,8 @@ No stack wins every measure: the comparison shows what you give up for what you 
 1. **Set up:** the tester finds the service by its port and clears the database and the queues.
 2. **Warm up:** events, then API calls, until the service runs at full speed. Not measured.
 3. **Event test:** the service stores each event and publishes a KPI event; the tester counts them and samples CPU and RAM.
-4. **Read API test:** k6 calls `GET /kpi`.
-5. **Write API test:** k6 calls `POST /instrument-status`.
+4. **Read API test:** [k6](https://github.com/grafana/k6) calls `GET /kpi`.
+5. **Write API test:** [k6](https://github.com/grafana/k6) calls `POST /instrument-status`.
 6. **Report:** the tester writes the JSON report and a chart.
 
 ## Quick start
