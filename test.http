@@ -33,6 +33,14 @@ Accept: application/json
 GET http://localhost:8105/kpi
 Accept: application/json
 
+### .NET 10 Dapper (8111)
+GET http://localhost:8111/kpi
+Accept: application/json
+
+### .NET 10 Native AOT Dapper (8112)
+GET http://localhost:8112/kpi
+Accept: application/json
+
 ### .NET 11 JIT (8106)
 GET http://localhost:8106/kpi
 Accept: application/json
@@ -67,6 +75,14 @@ Accept: application/json
 
 ### Java 25 Spring Boot GraalVM (8102)
 GET http://localhost:8102/kpi
+Accept: application/json
+
+### Java 25 Spring Boot jOOQ (8113)
+GET http://localhost:8113/kpi
+Accept: application/json
+
+### Java 25 Spring Boot GraalVM jOOQ (8114)
+GET http://localhost:8114/kpi
 Accept: application/json
 
 ### Python (8099)

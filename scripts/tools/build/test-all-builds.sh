@@ -155,13 +155,22 @@ main() {
     check_build "Java 25 Spring Boot (JVM)"     java25springboot      "${JAVA_25[@]}" mvn clean compile
     check_build "Java 25 Spring Boot (GraalVM)" java25springbootgraal "${JAVA_25[@]}" mvn clean compile
     check_build "Java 25 Quarkus (GraalVM)"     java25quarkusgraal    "${JAVA_25[@]}" mvn clean compile
+    check_build "Java 25 Spring Boot jOOQ (JVM)"     java25springbootjooq      "${JAVA_25[@]}" mvn clean compile
+    check_build "Java 25 Spring Boot jOOQ (GraalVM)" java25springbootgraaljooq "${JAVA_25[@]}" mvn clean compile
 
-    # .NET: a JIT implementation per version, and a Native AOT one where it exists (.NET 7 has none)
+    # .NET: a JIT implementation per version, a Native AOT one where it exists (.NET 7 has none),
+    # and their Dapper twins where they exist (.NET 10)
     local v
     for v in 7 8 9 10 11; do
         check_build ".NET $v (JIT)" "dotnet$v" dotnet build
         if [[ -d "$ROOT_DIR/implementations/dotnet${v}aot" ]]; then
             check_build ".NET $v AOT" "dotnet${v}aot" dotnet build
+        fi
+        if [[ -d "$ROOT_DIR/implementations/dotnet${v}dapper" ]]; then
+            check_build ".NET $v Dapper (JIT)" "dotnet${v}dapper" dotnet build
+        fi
+        if [[ -d "$ROOT_DIR/implementations/dotnet${v}aotdapper" ]]; then
+            check_build ".NET $v Dapper AOT" "dotnet${v}aotdapper" dotnet build
         fi
     done
 
