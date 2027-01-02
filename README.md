@@ -33,7 +33,12 @@ No stack wins every measure: the comparison shows what you give up for what you 
 
 ![An animated diagram of one run in six steps: set up (find the service by its port, clear the database and the queues), warm up (events, then API calls from the tester), event test (events through RabbitMQ, one row each in PostgreSQL, KPI events counted, CPU and RAM sampled), read API test (k6 calls GET /kpi), write API test (k6 calls POST /instrument-status), and report](docs/images/benchmark-run/benchmark-run.svg)
 
-Drawn with [Tritone](https://github.com/Felix140/tritone) from [benchmark-run.tritone](docs/images/benchmark-run/benchmark-run.tritone); to draw it again: `cd docs/images/benchmark-run && npm install && npm run render`.
+1. **Set up:** the tester finds the service by its port and clears the database and the queues.
+2. **Warm up:** events, then API calls, until the service runs at full speed. Not measured.
+3. **Event test:** the service stores each event and publishes a KPI event; the tester counts them and samples CPU and RAM.
+4. **Read API test:** k6 calls `GET /kpi`.
+5. **Write API test:** k6 calls `POST /instrument-status`.
+6. **Report:** the tester writes the JSON report and a chart.
 
 ## Quick start
 
