@@ -40,14 +40,7 @@ using (var scope = app.Services.CreateScope())
     await using var connection = await dataSource.OpenConnectionAsync();
     await using var command = connection.CreateCommand();
 
-    // NOTE: Using raw SQL instead of Entity Framework Core for AOT compatibility.
-    // EF Core has limited Native AOT support and requires:
-    // - Compile-time model building with source generators
-    // - No runtime migrations or model discovery
-    // - Severely limited LINQ query support (many queries fail at runtime)
-    // - Complex configuration and workarounds
-    // Raw SQL with Npgsql provides better performance, smaller binary size,
-    // and full AOT compatibility without limitations.
+    // Raw SQL instead of Entity Framework Core: see InstrumentStatusRepository.cs.
     command.CommandText = @"
         CREATE TABLE IF NOT EXISTS dotnet10aot_instrument_status (
             id SERIAL PRIMARY KEY,

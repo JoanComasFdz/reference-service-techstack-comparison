@@ -2,9 +2,9 @@ using Npgsql;
 
 namespace Dotnet11ReferenceServiceAoT;
 
-// Using raw SQL with Npgsql instead of Entity Framework Core for Native AOT compatibility.
-// EF Core's AOT support is limited and would require significant workarounds that negate
-// the performance benefits of AOT compilation. Raw SQL provides full control and optimal AOT performance.
+// Raw SQL with Npgsql instead of Entity Framework Core: Microsoft marks EF Core's Native AOT
+// support as experimental and not recommended for production (https://learn.microsoft.com/en-us/ef/core/performance/nativeaot-and-precompiled-queries).
+// Npgsql itself supports Native AOT.
 public class InstrumentStatusRepository : IInstrumentStatusRepository
 {
     private readonly NpgsqlDataSource _dataSource;

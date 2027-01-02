@@ -35,4 +35,6 @@ Event processing and API throughput are reported in events and calls per second 
 
 The coefficient of variation (CV%) shows how stable the throughput was: under 5% is very stable, 5–10% acceptable, 10–20% noticeably variable, above 20% inconsistent. It gets no medal: a slower service varies less, so it says whether a service works steadily or in bursts, not which is better.
 
+A pair of services on the same runtime can differ in more than the runtime. The .NET Native AOT services (`dotnet<v>aot`) use raw SQL through Npgsql, while their JIT counterparts (`dotnet<v>`) use EF Core, because Microsoft marks [EF Core's Native AOT support as experimental and not recommended for production](https://learn.microsoft.com/en-us/ef/core/performance/nativeaot-and-precompiled-queries). The gap between those two is the runtime's and the data layer's together. Each service's README lists what it uses.
+
 Compare results only between similar machines: CPU architecture and core count, memory, storage, operating system and virtualization (WSL2, VMs, containers) all change the numbers.

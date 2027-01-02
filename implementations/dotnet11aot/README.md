@@ -4,7 +4,7 @@ The [`dotnet11`](../dotnet11) service compiled ahead of time to a native executa
 
 How it differs from `dotnet11`, so that it compiles with Native AOT:
 
-- Raw SQL through `NpgsqlDataSource` (`InstrumentStatusRepository.cs`) instead of Entity Framework Core, which has limited AOT support. Keep it that way.
+- Raw SQL through `NpgsqlDataSource` (`InstrumentStatusRepository.cs`) instead of Entity Framework Core, whose Native AOT support Microsoft marks as [experimental and not recommended for production](https://learn.microsoft.com/en-us/ef/core/performance/nativeaot-and-precompiled-queries). Keep it that way.
 - Source-generated JSON (`AppJsonSerializerContext.cs`), used for the HTTP response and for (de)serializing the RabbitMQ messages, instead of reflection.
 - The project sets `PublishAot`, `IsAotCompatible` and `InvariantGlobalization` to `true`.
 - On startup it creates the table `dotnet11aot_instrument_status` (with an index on `timestamp`) with `CREATE TABLE IF NOT EXISTS`.
