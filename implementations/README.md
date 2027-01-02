@@ -14,7 +14,7 @@ The services must stay comparable. A change to one service's behaviour or config
 - Publish the `instrumentstatus.kpi.updated` event as a transient message (not persistent) with content type `application/json`, and don't wait for a publisher confirm.
 - `POST /instrument-status` validates the event, stores it with the same single `INSERT`, and publishes nothing; it answers `201` with `{"id": n}`, or `400` for malformed JSON or an empty or missing `deviceId`, `previousStatus` or `currentStatus`.
 - Read every connection setting from environment variables, with defaults that match `scripts/infrastructure/docker-compose.yml` (user and password `admin`, host `localhost`), and list them in the service's `.env.example`. Use the names the framework expects (`Postgres__Host` in .NET, `DB_HOST` in Go, `DATABASE_URL` in Rust); `run-all-tests.sh` sets each of them.
-- The Native AOT services (`dotnet<v>aot`) use raw SQL through `NpgsqlDataSource` and source-generated JSON, because EF Core's Native AOT support is limited.
+- The Native AOT services (`dotnet<v>aot`) use raw SQL through `NpgsqlDataSource` and source-generated JSON, because Microsoft marks EF Core's Native AOT support as [experimental and not recommended for production](https://learn.microsoft.com/en-us/ef/core/performance/nativeaot-and-precompiled-queries).
 - Log at INFO: one line per stored event, whether it came from RabbitMQ or `POST /instrument-status` (`Saved instrument status to database with ID: …`), nothing else per HTTP request, and no SQL statements. Where a framework logs more by default, that log is switched off (SeaORM's statement log in Rust, uvicorn's access log in Python).
 - Builds have no warnings.
 
