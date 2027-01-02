@@ -1,5 +1,6 @@
 using PerformanceTester.Cli.Configuration;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Text;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration;
 using PerformanceTester.Orchestration.ValueObjects;
@@ -61,7 +62,14 @@ internal static class TestOptions
     private static IReadOnlyList<string> ToReasons(string reason) => [reason];
 
     private static IReadOnlyList<string> PrefixProfileErrors(IReadOnlyList<string> reasons) =>
-        reasons.Select(reason => $"Profile error: {reason}").ToList();
+        reasons.Select(ToProfileError).ToList();
+
+    /// <summary>A mistake in the profile, on one line: YAML's messages, and values quoted from the file, may span several.</summary>
+    private static string ToProfileError(string reason)
+    {
+        var cleaned = ControlCharacters.Clean(reason);
+        return $"Profile error: {cleaned}";
+    }
 
     /// <summary>The event test and the service under test: what is published, where, and how long to wait.</summary>
     private static Result<ServiceOptions, IReadOnlyList<string>> ParseService(TestOptionValues typed)

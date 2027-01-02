@@ -110,7 +110,7 @@ internal sealed class TestCommand : Command
     // No default: without it, the reference service's profile, built into the tester.
     private readonly TextOption _profile = new("--profile")
     {
-        Description = "Service profile file (JSON): the events to publish and wait for, and the APIs to call [default: the reference service's]"
+        Description = "Service profile file (YAML): the events to publish and wait for, and the APIs to call [default: the reference service's]"
     };
 
     private readonly CommandHost _host;
@@ -193,16 +193,16 @@ internal sealed class TestCommand : Command
     }
 
     /// <summary>
-    /// The profile file's text, cleaned, or why it couldn't be read. A profile is JSON, where control characters are
-    /// only whitespace, so cleaning them keeps its meaning. Read once, before the run: it is a few kilobytes.
+    /// The profile file's text, or why it couldn't be read. It isn't cleaned of control characters: YAML's line breaks
+    /// and indentation are its structure, and YAML rejects the other control characters. The mistakes found in it are
+    /// cleaned before they are shown (<see cref="TestOptions"/>). Read once, before the run: it is a few kilobytes.
     /// </summary>
     private static Result<string, string> ReadProfile(string path)
     {
         try
         {
             var text = File.ReadAllText(path);
-            var cleaned = ControlCharacters.Clean(text);
-            return new Result<string, string>.Success(cleaned);
+            return new Result<string, string>.Success(text);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

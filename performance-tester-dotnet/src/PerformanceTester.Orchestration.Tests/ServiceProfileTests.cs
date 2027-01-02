@@ -7,22 +7,44 @@ namespace PerformanceTester.Orchestration.Tests;
 public sealed class ServiceProfileTests
 {
     private const string MinimalProfile = """
+        events:
+          exchange: orders
+          publish:
+            routingKey: order.placed
+            body:
+              orderId: "{{id}}"
+              line: "{{seq}}"
+          replies:
+            routingKey: order.priced
+        api:
+          read:
+            method: GET
+            path: /orders/1
+            expectedStatus: 200
+          write:
+            method: PUT
+            path: /orders
+            body: id={{id}}
+            expectedStatus: 204
+        """;
+
+    private const string JsonProfile = """
         {
           "events": {
             "exchange": "orders",
-            "publish": { "routingKey": "order.placed", "body": { "orderId": "{{id}}", "line": "{{seq}}" } },
+            "publish": { "routingKey": "order.placed", "body": { "orderId": "{{id}}" } },
             "replies": { "routingKey": "order.priced" }
           },
           "api": {
             "read": { "method": "GET", "path": "/orders/1", "expectedStatus": 200 },
-            "write": { "method": "PUT", "path": "/orders", "body": "id={{id}}", "expectedStatus": 204 }
+            "write": { "method": "PUT", "path": "/orders", "expectedStatus": 204 }
           }
         }
         """;
 
     private static readonly DateTimeOffset Now = new(2027, 1, 2, 4, 50, 35, TimeSpan.Zero);
 
-    private static IReadOnlyList<string> ParseErrors(string json) => ServiceProfile.Parse(json).Match(
+    private static IReadOnlyList<string> ParseErrors(string yaml) => ServiceProfile.Parse(yaml).Match(
         success => throw new Xunit.Sdk.XunitException("Expected the profile to be rejected"),
         failure => failure.Error);
 
@@ -75,12 +97,89 @@ public sealed class ServiceProfileTests
         }
 
         [Fact]
-        public void TextThatIsNotJson_IsRejected()
+        public void AJsonProfile_IsReadAsYaml()
         {
-            var errors = ParseErrors("{ not json");
+            var profile = ServiceProfile.Parse(JsonProfile).OrThrow();
+            var values = new PayloadValues(7, "abc", Now);
+
+            var body = profile.Published.Body.Render(values);
+            Assert.Equal("""{"orderId":"abc"}""", body);
+        }
+
+        [Fact]
+        public void ABlockScalarBody_IsSentAsItIs()
+        {
+            var yaml = MinimalProfile.Replace("    body: id={{id}}", "    body: |\n      id={{id}}\n      seq={{seq}}");
+            var profile = ServiceProfile.Parse(yaml).OrThrow();
+            var values = new PayloadValues(3, "abc", Now);
+
+            var body = profile.Write.Body.Match(some => some.Value.Render(values), none => "none");
+            Assert.Equal("id=abc\nseq=3\n", body);
+        }
+
+        [Fact]
+        public void ABodyReusedThroughAnAnchor_IsSentTheSameForBoth()
+        {
+            var yaml = MinimalProfile
+                .Replace("    body:\n      orderId", "    body: &order\n      orderId")
+                .Replace("    body: id={{id}}", "    body: *order");
+            var profile = ServiceProfile.Parse(yaml).OrThrow();
+            var values = new PayloadValues(7, "abc", Now);
+
+            var published = profile.Published.Body.Render(values);
+            var written = profile.Write.Body.Match(some => some.Value.Render(values), none => "none");
+            Assert.Equal(published, written);
+        }
+
+        [Fact]
+        public void PlainScalars_TakeTheirTypeAndQuotedOnesAreStrings()
+        {
+            var yaml = MinimalProfile
+                .Replace("line: \"{{seq}}\"", "count: 3\n      ratio: 0.5\n      done: true\n      none: ~\n      code: \"3\"");
+            var profile = ServiceProfile.Parse(yaml).OrThrow();
+            var values = new PayloadValues(0, "abc", Now);
+
+            var body = profile.Published.Body.Render(values);
+            Assert.Equal("""{"orderId":"abc","count":3,"ratio":0.5,"done":true,"none":null,"code":"3"}""", body);
+        }
+
+        [Fact]
+        public void TextThatIsNotYaml_IsRejected()
+        {
+            var errors = ParseErrors("events: [unclosed");
 
             var error = Assert.Single(errors);
-            Assert.StartsWith("The profile is not valid JSON: ", error);
+            Assert.StartsWith("The profile is not valid YAML: ", error);
+        }
+
+        [Fact]
+        public void AFieldGivenTwice_IsRejected()
+        {
+            var yaml = MinimalProfile.Replace("  exchange: orders\n", "  exchange: orders\n  exchange: payments\n");
+
+            var errors = ParseErrors(yaml);
+
+            var error = Assert.Single(errors);
+            Assert.StartsWith("The profile is not valid YAML: ", error);
+        }
+
+        [Fact]
+        public void SeveralYamlDocuments_AreRejected()
+        {
+            string[] expected = ["The profile must be one YAML document (found: 2)"];
+
+            var errors = ParseErrors("a: 1\n---\nb: 2\n");
+            Assert.Equal(expected, errors);
+        }
+
+        [Fact]
+        public void AKeyThatIsNotAName_IsRejectedWithWhereItIs()
+        {
+            var yaml = MinimalProfile.Replace("    routingKey: order.priced", "    routingKey: order.priced\n    [a, b]: c");
+            string[] expected = ["events.replies: A key must be a name"];
+
+            var errors = ParseErrors(yaml);
+            Assert.Equal(expected, errors);
         }
 
         [Fact]
@@ -95,14 +194,14 @@ public sealed class ServiceProfileTests
         [Fact]
         public void SeveralMistakes_AreAllListedWithWhereTheyAre()
         {
-            var json = MinimalProfile
-                .Replace("\"exchange\": \"orders\",", "")
-                .Replace("\"expectedStatus\": 204", "\"expectedStatus\": 2040")
-                .Replace("\"path\": \"/orders/1\"", "\"path\": \"orders\"")
-                .Replace("\"method\": \"PUT\"", "\"method\": \"TRACE\"")
+            var yaml = MinimalProfile
+                .Replace("  exchange: orders\n", "")
+                .Replace("expectedStatus: 204", "expectedStatus: 2040")
+                .Replace("path: /orders/1", "path: orders")
+                .Replace("method: PUT", "method: TRACE")
                 .Replace("{{seq}}", "{{sequence}}");
 
-            var errors = ParseErrors(json);
+            var errors = ParseErrors(yaml);
 
             Assert.Equal(5, errors.Count);
             Assert.Contains("events.exchange: Missing", errors);
@@ -115,22 +214,22 @@ public sealed class ServiceProfileTests
         [Fact]
         public void AnUnknownField_IsRejectedWithTheKnownOnes()
         {
-            var json = MinimalProfile.Replace("\"replies\": {", "\"reply\": {}, \"replies\": {");
+            var yaml = MinimalProfile.Replace("  replies:\n", "  reply: {}\n  replies:\n");
 
             string[] expected = ["events.reply: Unknown field (known: exchange, publish, replies)"];
 
-            var errors = ParseErrors(json);
+            var errors = ParseErrors(yaml);
             Assert.Equal(expected, errors);
         }
 
         [Fact]
         public void AFieldOfTheWrongKind_IsRejected()
         {
-            var json = MinimalProfile.Replace("\"expectedStatus\": 200", "\"expectedStatus\": \"200\"");
+            var yaml = MinimalProfile.Replace("expectedStatus: 200", "expectedStatus: \"200\"");
 
             string[] expected = ["api.read.expectedStatus: Must be a whole number"];
 
-            var errors = ParseErrors(json);
+            var errors = ParseErrors(yaml);
             Assert.Equal(expected, errors);
         }
     }

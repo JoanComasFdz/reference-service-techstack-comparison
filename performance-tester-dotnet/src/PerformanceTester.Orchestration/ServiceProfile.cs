@@ -25,15 +25,16 @@ public sealed record ServiceProfile(
 {
     /// <summary>
     /// The reference service's profile, the one every implementation in <c>implementations/</c> follows:
-    /// <c>Profiles/reference-service.json</c>, built into the tester.
+    /// <c>Profiles/reference-service.yaml</c>, built into the tester.
     /// </summary>
     public static ServiceProfile Reference { get; } = ReferenceProfile.Load();
 
     /// <summary>
-    /// Parses a profile from its JSON text. Fails, listing every mistake with where it is (<c>events.publish.body</c>),
-    /// when the text isn't JSON, a field is missing, unknown or of the wrong kind, or a value is invalid.
+    /// Parses a profile from its YAML text (JSON is YAML too). Fails, listing every mistake with where it is
+    /// (<c>events.publish.body</c>), when the text isn't one YAML document, a field is missing, unknown or of the wrong
+    /// kind, or a value is invalid.
     /// </summary>
-    public static Result<ServiceProfile, IReadOnlyList<string>> Parse(string json) => ProfileJson.Parse(json);
+    public static Result<ServiceProfile, IReadOnlyList<string>> Parse(string yaml) => ProfileJson.Parse(yaml);
 
     /// <summary>The events the consumer counts.</summary>
     public ServiceEvents ToServiceEvents() => new(Exchange, Replies);

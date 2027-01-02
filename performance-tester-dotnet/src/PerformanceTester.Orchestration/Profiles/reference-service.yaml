@@ -1,0 +1,33 @@
+# The reference service's profile: what every implementation in implementations/ receives and answers.
+# Placeholders: {{id}} a new GUID, {{now}} the time, {{cycle:N}} the event number cycling 1..N,
+# {{pick:a,b,...}} a value picked in turn by the event number.
+events:
+  exchange: referenceservice.comparison
+  publish:
+    routingKey: instrument.status.changed
+    body: &instrumentStatusChanged
+      specversion: "1.0"
+      id: "{{id}}"
+      source: urn:uuid:dotnet-performance-tester
+      type: instrument.status.changed
+      time: "{{now}}"
+      datacontenttype: application/json
+      dataschema: https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json
+      data:
+        deviceId: DEVICE-{{cycle:999}}
+        previousStatus: "{{pick:IDLE,RUNNING,IDLE,ERROR,RUNNING,ERROR}}"
+        currentStatus: "{{pick:RUNNING,IDLE,ERROR,IDLE,ERROR,RUNNING}}"
+        timestamp: "{{now}}"
+  replies:
+    routingKey: instrumentstatus.kpi.updated
+api:
+  read:
+    method: GET
+    path: /kpi
+    expectedStatus: 200
+  write:
+    method: POST
+    path: /instrument-status
+    body: *instrumentStatusChanged
+    expectedStatus: 201
+    integerField: id

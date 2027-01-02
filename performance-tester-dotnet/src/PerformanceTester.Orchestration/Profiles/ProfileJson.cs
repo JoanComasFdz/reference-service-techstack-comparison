@@ -12,12 +12,13 @@ using Errors = System.Collections.Generic.IReadOnlyList<string>;
 namespace PerformanceTester.Orchestration.Profiles;
 
 /// <summary>
-/// Reads a <see cref="ServiceProfile"/> from its JSON text: every field is checked, and every mistake is listed with
+/// Reads a <see cref="ServiceProfile"/> from its YAML text, as the JSON tree <see cref="ProfileYaml"/> turns it into:
+/// every field is checked, and every mistake is listed with
 /// where it is, such as <c>api.write.expectedStatus: Expected status must be between 100 and 599 (got: 2010)</c>.
 /// </summary>
 /// <remarks>
-/// A body is a JSON value, sent compacted (placeholders go inside its strings), or a string, sent as it is (for a
-/// placeholder outside a JSON string, or a body that isn't JSON).
+/// A body is a mapping or a list, sent as compact JSON (placeholders go inside its strings), or a string, sent as it
+/// is (a block scalar, <c>body: |</c>, for a placeholder outside a JSON string, or a body that isn't JSON).
 /// </remarks>
 internal static class ProfileJson
 {
@@ -37,24 +38,12 @@ internal static class ProfileJson
 
     private static readonly JsonWriterOptions CompactWriting = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>The profile in <paramref name="json"/>, or every mistake in it.</summary>
-    public static Result<ServiceProfile, Errors> Parse(string json) =>
-        from root in ReadRoot(json)
+    /// <summary>The profile in <paramref name="yaml"/>, or every mistake in it.</summary>
+    public static Result<ServiceProfile, Errors> Parse(string yaml) =>
+        from tree in ProfileYaml.ToJson(yaml)
+        from root in RequireObject(tree, "The profile")
         from profile in ParseProfile(root)
         select profile;
-
-    private static Result<JsonElement, Errors> ReadRoot(string json)
-    {
-        try
-        {
-            var root = JsonElement.Parse(json);
-            return RequireObject(root, "The profile");
-        }
-        catch (JsonException ex)
-        {
-            return Fail<JsonElement>($"The profile is not valid JSON: {ex.Message}");
-        }
-    }
 
     private static Result<ServiceProfile, Errors> ParseProfile(JsonElement root)
     {
@@ -176,7 +165,7 @@ internal static class ProfileJson
         from field in ResponseField.Parse(text).MapError(error => ToErrors($"{path}: {error}"))
         select ToSome(field);
 
-    /// <summary>A body: a JSON string is the template's text as it is, any other JSON value is sent compacted.</summary>
+    /// <summary>A body: a string is the template's text as it is, any other value is sent as compact JSON.</summary>
     private static Result<PayloadTemplate, Errors> ParseBody(JsonElement body, string path)
     {
         var text = body.ValueKind == JsonValueKind.String ? body.GetString() ?? string.Empty : WriteCompact(body);

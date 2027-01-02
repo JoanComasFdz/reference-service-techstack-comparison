@@ -62,17 +62,23 @@ public sealed class TestOptionsTests
         public void AProfileIsNamed_RunsWithIt()
         {
             var text = """
-                {
-                  "events": {
-                    "exchange": "orders",
-                    "publish": { "routingKey": "order.placed", "body": { "id": "{{id}}" } },
-                    "replies": { "routingKey": "order.priced" }
-                  },
-                  "api": {
-                    "read": { "method": "GET", "path": "/orders", "expectedStatus": 200 },
-                    "write": { "method": "POST", "path": "/orders", "expectedStatus": 201 }
-                  }
-                }
+                events:
+                  exchange: orders
+                  publish:
+                    routingKey: order.placed
+                    body:
+                      id: "{{id}}"
+                  replies:
+                    routingKey: order.priced
+                api:
+                  read:
+                    method: GET
+                    path: /orders
+                    expectedStatus: 200
+                  write:
+                    method: POST
+                    path: /orders
+                    expectedStatus: 201
                 """;
             var read = new Result<string, string>.Success(text);
             var profile = new Functional.Option<Result<string, string>>.Some(read);
@@ -98,6 +104,20 @@ public sealed class TestOptionsTests
             var request = TestOptions.Parse(Configuration, typed);
             var errors = Results.ReadError(request);
             Assert.Equal(expected, errors);
+        }
+
+        [Fact]
+        public void AMistakeThatSpansLines_IsShownOnOne()
+        {
+            var read = new Result<string, string>.Success("events:\n  exchange: orders\n\tbad: tab");
+            var profile = new Functional.Option<Result<string, string>>.Some(read);
+            var typed = Settings.Defaults with { Profile = profile };
+
+            var request = TestOptions.Parse(Configuration, typed);
+            var errors = Results.ReadError(request);
+            var error = Assert.Single(errors);
+            Assert.StartsWith("Profile error: The profile is not valid YAML: ", error);
+            Assert.DoesNotContain('\n', error);
         }
 
         [Fact]
