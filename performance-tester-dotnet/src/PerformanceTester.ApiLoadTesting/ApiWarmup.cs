@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.Payloads;
 
 namespace PerformanceTester.ApiLoadTesting;
 
@@ -30,12 +31,6 @@ public sealed partial class ApiWarmup : IDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "Warmup {Api} call {Call} timed out")]
     private partial void LogCallTimedOut(Exception exception, string api, int call);
 
-    // One instrument.status.changed event, in the shape the tester publishes, for the write API's warmup calls. k6's
-    // script builds its own per call (K6Script), with a random device and status.
-    private const string WriteBody = """
-        {"specversion":"1.0","id":"warmup","source":"urn:uuid:dotnet-performance-tester","type":"instrument.status.changed","time":"2025-01-01T00:00:00.000Z","datacontenttype":"application/json","dataschema":"https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json","data":{"deviceId":"DEVICE-001","previousStatus":"IDLE","currentStatus":"RUNNING","timestamp":"2025-01-01T00:00:00.000Z"}}
-        """;
-
     /// <summary>How long one warmup call waits for its answer.</summary>
     public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(2);
 
@@ -51,8 +46,8 @@ public sealed partial class ApiWarmup : IDisposable
     }
 
     /// <summary>
-    /// Sends <paramref name="request"/> <paramref name="count"/> times, one call at a time: <c>GET</c> for a read,
-    /// <c>POST</c> of one fixed event for a write.
+    /// Makes <paramref name="request"/>'s call <paramref name="count"/> times, one call at a time, each body rendered
+    /// from its template as the load test renders it.
     /// </summary>
     /// <returns>
     /// How many of the calls failed; or a failure, once <see cref="MaxUnansweredInARow"/> calls in a row got no answer
@@ -94,7 +89,7 @@ public sealed partial class ApiWarmup : IDisposable
     {
         try
         {
-            using var response = await SendAsync(request, cancellationToken);
+            using var response = await SendAsync(request, call, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 LogCallRefused(name, call, response.StatusCode);
@@ -115,21 +110,32 @@ public sealed partial class ApiWarmup : IDisposable
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(LoadRequest request, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAsync(LoadRequest request, int call, CancellationToken cancellationToken)
     {
-        var url = request.Target.Value;
-        return await request.Match(
-            read => _client.GetAsync(url, cancellationToken),
-            write => PostWriteAsync(url, cancellationToken));
+        var apiCall = request.ToApiCall();
+        using var message = BuildMessage(apiCall, call);
+        return await _client.SendAsync(message, cancellationToken);
     }
 
-    private async Task<HttpResponseMessage> PostWriteAsync(string url, CancellationToken cancellationToken)
+    /// <summary>
+    /// Call <paramref name="call"/> (from 1) of the batch, with its body rendered as k6 renders it: <c>{{seq}}</c> is
+    /// the call's number from 0. The clock is read here, as the body's label, not a measurement.
+    /// </summary>
+    private static HttpRequestMessage BuildMessage(ApiCall apiCall, int call)
     {
-        using var content = new StringContent(WriteBody, Encoding.UTF8, "application/json");
-        return await _client.PostAsync(url, content, cancellationToken);
+        var message = new HttpRequestMessage(apiCall.Method, apiCall.Url.Value);
+        var now = DateTimeOffset.UtcNow;
+        var values = new PayloadValues(call - 1, $"warmup-{call}", now);
+        apiCall.Body.Tap(template => message.Content = BuildContent(template, values));
+        return message;
     }
 
-    /// <summary>How the service answered one call.</summary>
+    private static StringContent BuildContent(PayloadTemplate template, PayloadValues values)
+    {
+        var body = template.Render(values);
+        return new StringContent(body, Encoding.UTF8, "application/json");
+    }
+
     private enum Answer
     {
         /// <summary>A success status.</summary>

@@ -51,6 +51,41 @@ public sealed class ValidationTests
         }
     }
 
+    public sealed class All
+    {
+        [Fact]
+        public void EveryResultSucceeds_ListsTheirValuesInOrder()
+        {
+            IReadOnlyList<Result<int, string>> results = [One, Two, Three];
+            IReadOnlyList<int> expected = [1, 2, 3];
+
+            var all = Validation.All(results);
+
+            Assert.Equal(expected, all.SuccessValue);
+        }
+
+        [Fact]
+        public void SeveralResultsFail_ListsEveryFailureInOrder()
+        {
+            IReadOnlyList<Result<int, string>> results = [FirstFailure, Two, SecondFailure];
+            IReadOnlyList<string> expected = ["first", "second"];
+
+            var all = Validation.All(results);
+
+            Assert.Equal(expected, all.FailureError);
+        }
+
+        [Fact]
+        public void NoResults_SucceedsWithNoValues()
+        {
+            IReadOnlyList<Result<int, string>> results = [];
+
+            var all = Validation.All(results);
+
+            Assert.Empty(all.SuccessValue);
+        }
+    }
+
     public sealed class Flatten
     {
         [Fact]

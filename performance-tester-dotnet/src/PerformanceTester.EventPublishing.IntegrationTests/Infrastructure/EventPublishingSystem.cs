@@ -32,7 +32,7 @@ public sealed class EventPublishingSystem : IntegrationTesting.VhostIsolatedSyst
         await base.InitializeSystemAsync();
         var host = BuildHost(base.RabbitMQ.ConnectionString);
         var publisher = host.Services.GetRequiredService<EventPublisher>();
-        var connected = await publisher.ConnectAsync();
+        var connected = await publisher.ConnectAsync(ReferenceEvents.Exchange);
         Publisher = connected.Match(
             success => success.Value,
             failure => throw new InvalidOperationException($"Test setup: {failure.Error}"));

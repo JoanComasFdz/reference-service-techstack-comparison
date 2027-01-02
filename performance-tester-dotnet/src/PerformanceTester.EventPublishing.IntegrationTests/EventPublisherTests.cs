@@ -82,8 +82,8 @@ public sealed class EventPublisherTests(ITestOutputHelper output) : IntegrationT
     [Fact]
     public async Task ACancelledPublish_ThrowsOperationCanceledException()
     {
-        // A large count, so the cancellation happens while publishing.
-        var largeEventCount = EventCount.Parse(10000).OrThrow();
+        // A count far larger than 100 ms of publishing, so the cancellation happens while publishing.
+        var largeEventCount = EventCount.Parse(1_000_000).OrThrow();
         using var cts = new CancellationTokenSource();
         cts.CancelAfter(TimeSpan.FromMilliseconds(100));
         await Asserting.That(System.Publisher).ThrowsOperationCanceledWhilePublishing(largeEventCount, cts.Token);

@@ -632,6 +632,7 @@
     { name: "--rabbitmq-container", type: "string", def: null },
     { name: "--postgres-container", type: "string", def: null },
     { name: "--max-api-failures", type: "int", def: 3 },
+    { name: "--profile", type: "string", def: null },
   ];
   const compareOptions = [{ name: "--folder", alias: "-f", type: "string", def: "./test-results" }];
 
@@ -693,7 +694,7 @@
   const nonEmpty = (v, name) => v.trim() !== "" ? { value: v.trim() } : { error: name + " cannot be empty" };
 
   // TestOptions.Parse: the options don't depend on each other, so every one is checked and every failure is
-  // listed, in the order of the C# groups (Validation.Combine): service, API, warmup, containers.
+  // listed, in the order of the C# groups (Validation.Combine): service, API, warmup, containers, profile.
   function apiDuration(text) {
     const r = duration(text, "API duration");
     return r.error || r.value > 0 ? r : { error: "Invalid API duration: '" + text + "' is too short" };
@@ -714,6 +715,8 @@
       ["warmupFixed", () => ({ value: v["--warmup-fixed"] })],
       ["rabbitMq", () => v["--rabbitmq-container"] === null ? { value: "performancetest-rabbitmq (configuration)" } : nonEmpty(v["--rabbitmq-container"], "RabbitMQ container name")],
       ["postgres", () => v["--postgres-container"] === null ? { value: "performancetest-postgres (configuration)" } : nonEmpty(v["--postgres-container"], "PostgreSQL container name")],
+      // The page can't read a file: any name stands for a profile that was read and parsed.
+      ["profile", () => v["--profile"] === null ? { value: "the reference services' (built in)" } : { value: v["--profile"].trim() + " (read and parsed before the run)" }],
     ];
     const parsed = {};
     const errors = [];
@@ -776,7 +779,7 @@
       return;
     }
     const p = r.parsed;
-    clParsed.textContent = typed + "\n\nTestOptions.Parse → Success: a TestRequest.\nContainers monitored: " + p.rabbitMq + ", " + p.postgres + ".";
+    clParsed.textContent = typed + "\n\nTestOptions.Parse → Success: a TestRequest.\nContainers monitored: " + p.rabbitMq + ", " + p.postgres + ".\nService profile: " + p.profile + ".";
     const lines = [
       ...L.heading("Performance Test Configuration"),
       L.row("Events", thousands(p.events)),

@@ -1,0 +1,54 @@
+{
+  "events": {
+    "exchange": "referenceservice.comparison",
+    "publish": {
+      "routingKey": "instrument.status.changed",
+      "body": {
+        "specversion": "1.0",
+        "id": "{{id}}",
+        "source": "urn:uuid:dotnet-performance-tester",
+        "type": "instrument.status.changed",
+        "time": "{{now}}",
+        "datacontenttype": "application/json",
+        "dataschema": "https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json",
+        "data": {
+          "deviceId": "DEVICE-{{cycle:999}}",
+          "previousStatus": "{{pick:IDLE,RUNNING,IDLE,ERROR,RUNNING,ERROR}}",
+          "currentStatus": "{{pick:RUNNING,IDLE,ERROR,IDLE,ERROR,RUNNING}}",
+          "timestamp": "{{now}}"
+        }
+      }
+    },
+    "replies": {
+      "routingKey": "instrumentstatus.kpi.updated"
+    }
+  },
+  "api": {
+    "read": {
+      "method": "GET",
+      "path": "/kpi",
+      "expectedStatus": 200
+    },
+    "write": {
+      "method": "POST",
+      "path": "/instrument-status",
+      "body": {
+        "specversion": "1.0",
+        "id": "{{id}}",
+        "source": "urn:uuid:dotnet-performance-tester",
+        "type": "instrument.status.changed",
+        "time": "{{now}}",
+        "datacontenttype": "application/json",
+        "dataschema": "https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json",
+        "data": {
+          "deviceId": "DEVICE-{{cycle:999}}",
+          "previousStatus": "{{pick:IDLE,RUNNING,IDLE,ERROR,RUNNING,ERROR}}",
+          "currentStatus": "{{pick:RUNNING,IDLE,ERROR,IDLE,ERROR,RUNNING}}",
+          "timestamp": "{{now}}"
+        }
+      },
+      "expectedStatus": 201,
+      "integerField": "id"
+    }
+  }
+}

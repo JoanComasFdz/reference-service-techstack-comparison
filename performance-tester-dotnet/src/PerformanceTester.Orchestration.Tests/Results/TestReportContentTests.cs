@@ -57,7 +57,7 @@ public sealed class TestReportContentTests
         var limit = ConsecutiveFailureLimit.Parse(3).OrThrow();
         var api = new ApiSettings(apiDuration, workers, limit);
         var containers = new MonitoredContainers(rabbitMq, postgres);
-        return new TestConfiguration(eventCount, api, port, warmupEvents, warmupCalls, database, folder, containers, timeout, warmupTimeout);
+        return new TestConfiguration(eventCount, api, port, warmupEvents, warmupCalls, database, folder, containers, timeout, warmupTimeout, ServiceProfile.Reference);
     }
 
     private static ApiLoadTestResult BuildApiResult(

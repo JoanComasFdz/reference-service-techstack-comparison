@@ -30,12 +30,38 @@ internal static class TestOptions
         var api = ApiSettings.Parse(typed.ApiDuration, typed.ApiWorkers, typed.MaxApiFailures);
         var warmup = ParseWarmup(typed);
         var containers = ContainerOverrides.Parse(typed.RabbitMqContainer, typed.PostgresContainer);
-        var request = Validation.Combine(app, service, api, warmup, containers, BuildRequest);
+        var profile = ParseProfile(typed.Profile);
+        var request = Validation.Combine(app, service, api, warmup, containers, profile, BuildRequest);
         return request.MapError(Validation.Flatten);
     }
 
     private static IReadOnlyList<string> PrefixConfigurationErrors(IReadOnlyList<string> reasons) =>
         reasons.Select(reason => $"Configuration error: {reason}").ToList();
+
+    /// <summary>
+    /// The profile the file names (each mistake prefixed "Profile error: "), or the reference service's when none was
+    /// named.
+    /// </summary>
+    private static Result<ServiceProfile, IReadOnlyList<string>> ParseProfile(Option<Result<string, string>> file) =>
+        file.Match(
+            some => ParseProfileText(some.Value),
+            none => ReferenceProfile);
+
+    private static Result<ServiceProfile, IReadOnlyList<string>> ReferenceProfile { get; } =
+        new Result<ServiceProfile, IReadOnlyList<string>>.Success(ServiceProfile.Reference);
+
+    private static Result<ServiceProfile, IReadOnlyList<string>> ParseProfileText(Result<string, string> read)
+    {
+        var parsed = from text in read.MapError(ToReasons)
+                     from profile in ServiceProfile.Parse(text)
+                     select profile;
+        return parsed.MapError(PrefixProfileErrors);
+    }
+
+    private static IReadOnlyList<string> ToReasons(string reason) => [reason];
+
+    private static IReadOnlyList<string> PrefixProfileErrors(IReadOnlyList<string> reasons) =>
+        reasons.Select(reason => $"Profile error: {reason}").ToList();
 
     /// <summary>The event test and the service under test: what is published, where, and how long to wait.</summary>
     private static Result<ServiceOptions, IReadOnlyList<string>> ParseService(TestOptionValues typed)
@@ -69,7 +95,8 @@ internal static class TestOptions
         ServiceOptions service,
         ApiSettings api,
         WarmupOptions warmup,
-        ContainerOverrides containers)
+        ContainerOverrides containers,
+        ServiceProfile profile)
     {
         var monitored = app.Containers.With(containers);
         var warmupMode = warmup.Fixed ? WarmupMode.Fixed : WarmupMode.UntilSteady;
@@ -84,6 +111,7 @@ internal static class TestOptions
             monitored,
             service.InactivityTimeout,
             warmup.InactivityTimeout,
+            profile,
             warmupMode);
         return new TestRequest(app, test);
     }

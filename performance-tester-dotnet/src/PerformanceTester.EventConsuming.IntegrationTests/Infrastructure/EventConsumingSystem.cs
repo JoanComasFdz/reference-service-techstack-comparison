@@ -34,7 +34,7 @@ public sealed class EventConsumingSystem : IntegrationTesting.VhostIsolatedSyste
     /// </summary>
     public async Task PublishEvents(EventCount count, CancellationToken cancellationToken = default)
     {
-        var published = await Publisher.PublishEventsAsync(count, cancellationToken);
+        var published = await Publisher.PublishEventsAsync(count, ReferenceEvents.StatusChange, cancellationToken);
         published.Match(
             success => Unit.Value,
             failure => throw new InvalidOperationException($"Test setup: {failure.Error}"));
@@ -77,7 +77,7 @@ public sealed class EventConsumingSystem : IntegrationTesting.VhostIsolatedSyste
         _eventPublisherHost = builder.Build();
 
         var eventPublisher = _eventPublisherHost.Services.GetRequiredService<EventPublisher>();
-        var connected = await eventPublisher.ConnectAsync();
+        var connected = await eventPublisher.ConnectAsync(ReferenceEvents.Exchange);
         this.Publisher = connected.Match(
             success => success.Value,
             failure => throw new InvalidOperationException($"Test setup: {failure.Error}"));

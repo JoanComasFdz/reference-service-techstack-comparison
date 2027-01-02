@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Profiles\reference-service.json" LogicalName="PerformanceTester.Orchestration.Profiles.reference-service.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="PerformanceTester.Orchestration.Tests" />
   </ItemGroup>
 

@@ -56,7 +56,7 @@ public static class EventPublishingAssertions
         CancellationToken cancellationToken)
     {
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => assertingThat.InstanceToAssert.PublishEventsAsync(count, cancellationToken));
+            () => assertingThat.InstanceToAssert.PublishEventsAsync(count, ReferenceEvents.StatusChange, cancellationToken));
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ public static class EventPublishingAssertions
     /// </summary>
     public static async Task FailsToConnect(this AssertingThat<EventPublisher> assertingThat)
     {
-        var connected = await assertingThat.InstanceToAssert.ConnectAsync();
+        var connected = await assertingThat.InstanceToAssert.ConnectAsync(ReferenceEvents.Exchange);
         var error = connected.Match(success => "", failure => failure.Error);
         Assert.StartsWith("Failed to connect to RabbitMQ", error);
     }
@@ -157,7 +157,7 @@ public static class EventPublishingAssertions
 
     private static async Task<PublishMetrics> PublishSuccessfullyAsync(PublisherConnection publisher, EventCount count)
     {
-        var published = await publisher.PublishEventsAsync(count);
+        var published = await publisher.PublishEventsAsync(count, ReferenceEvents.StatusChange);
         var metrics = published.Match(
             success => success.Value,
             failure => throw new Xunit.Sdk.XunitException($"Expected publishing to succeed, but it failed: {failure.Error}"));

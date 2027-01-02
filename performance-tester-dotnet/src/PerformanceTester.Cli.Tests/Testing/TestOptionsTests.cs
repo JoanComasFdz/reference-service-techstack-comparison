@@ -52,6 +52,68 @@ public sealed class TestOptionsTests
         }
 
         [Fact]
+        public void NoProfileIsNamed_RunsWithTheReferenceProfile()
+        {
+            var request = TestOptions.Parse(Configuration, Settings.Defaults).OrThrow();
+            Assert.Equal(ServiceProfile.Reference, request.Test.Profile);
+        }
+
+        [Fact]
+        public void AProfileIsNamed_RunsWithIt()
+        {
+            var text = """
+                {
+                  "events": {
+                    "exchange": "orders",
+                    "publish": { "routingKey": "order.placed", "body": { "id": "{{id}}" } },
+                    "replies": { "routingKey": "order.priced" }
+                  },
+                  "api": {
+                    "read": { "method": "GET", "path": "/orders", "expectedStatus": 200 },
+                    "write": { "method": "POST", "path": "/orders", "expectedStatus": 201 }
+                  }
+                }
+                """;
+            var read = new Result<string, string>.Success(text);
+            var profile = new Functional.Option<Result<string, string>>.Some(read);
+            var typed = Settings.Defaults with { Profile = profile };
+
+            var request = TestOptions.Parse(Configuration, typed).OrThrow();
+            Assert.Equal("orders", request.Test.Profile.Exchange.Value);
+            Assert.Equal("/orders", request.Test.Profile.Read.Path.Value);
+        }
+
+        [Fact]
+        public void TheProfileIsInvalidAndAnotherOptionIsInvalid_FailsWithBothPrefixed()
+        {
+            var read = new Result<string, string>.Success("[]");
+            var profile = new Functional.Option<Result<string, string>>.Some(read);
+            var typed = Settings.Defaults with { Profile = profile, Port = 0 };
+            IReadOnlyList<string> expected =
+            [
+                "Port must be between 1 and 65535 (got: 0)",
+                "Profile error: The profile: Must be an object",
+            ];
+
+            var request = TestOptions.Parse(Configuration, typed);
+            var errors = Results.ReadError(request);
+            Assert.Equal(expected, errors);
+        }
+
+        [Fact]
+        public void TheProfileCantBeRead_FailsWithWhy()
+        {
+            var read = new Result<string, string>.Failure("Could not read the profile missing.json: not found");
+            var profile = new Functional.Option<Result<string, string>>.Some(read);
+            var typed = Settings.Defaults with { Profile = profile };
+            IReadOnlyList<string> expected = ["Profile error: Could not read the profile missing.json: not found"];
+
+            var request = TestOptions.Parse(Configuration, typed);
+            var errors = Results.ReadError(request);
+            Assert.Equal(expected, errors);
+        }
+
+        [Fact]
         public void NoDatabaseIsTyped_FailsSayingItIsRequired()
         {
             var notTyped = new Functional.Option<string>.None();

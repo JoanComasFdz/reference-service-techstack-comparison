@@ -1,0 +1,40 @@
+using PerformanceTester.EventConsuming;
+using PerformanceTester.EventPublishing;
+using PerformanceTester.Functional;
+using PerformanceTester.Infrastructure.ValueObjects;
+using PerformanceTester.Orchestration.Profiles;
+
+namespace PerformanceTester.Orchestration;
+
+/// <summary>
+/// What the run sends to the service under test and what it waits for: the events it publishes, the events the service
+/// publishes back for each one, and the two APIs it calls. Without a profile of their own, runs use
+/// <see cref="Reference"/>, the reference service's.
+/// </summary>
+/// <param name="Exchange">The exchange both kinds of events go through.</param>
+/// <param name="Published">The event the run publishes, with its body template.</param>
+/// <param name="Replies">The routing key of the events the service publishes back, one per event it processed.</param>
+/// <param name="Read">The API the read test calls.</param>
+/// <param name="Write">The API the write test calls.</param>
+public sealed record ServiceProfile(
+    ExchangeName Exchange,
+    EventMessage Published,
+    RoutingKey Replies,
+    ApiEndpoint Read,
+    ApiEndpoint Write)
+{
+    /// <summary>
+    /// The reference service's profile, the one every implementation in <c>implementations/</c> follows:
+    /// <c>Profiles/reference-service.json</c>, built into the tester.
+    /// </summary>
+    public static ServiceProfile Reference { get; } = ReferenceProfile.Load();
+
+    /// <summary>
+    /// Parses a profile from its JSON text. Fails, listing every mistake with where it is (<c>events.publish.body</c>),
+    /// when the text isn't JSON, a field is missing, unknown or of the wrong kind, or a value is invalid.
+    /// </summary>
+    public static Result<ServiceProfile, IReadOnlyList<string>> Parse(string json) => ProfileJson.Parse(json);
+
+    /// <summary>The events the consumer counts.</summary>
+    public ServiceEvents ToServiceEvents() => new(Exchange, Replies);
+}

@@ -174,8 +174,9 @@
 <h2>1. The big picture</h2>
 <p>
   <code>EventPublisher</code> is the class consumers inject. It is the shell: it holds the connection and its channel
-  in a private field, reads what isn’t pure (a device and a status change from a fixed-seed <code>Random</code>, an event ID, the clock) and talks to RabbitMQ.
-  Everything it decides is pure: how an event looks (<code>InstrumentStatusChangedEvent</code>), how fast it went
+  in a private field, reads what isn’t pure (an event ID and the clock) and talks to RabbitMQ. What to publish is the
+  caller's: an <code>EventMessage</code>, a routing key and a body template, which Orchestration takes from the service's profile.
+  Everything it decides is pure: how an event's body looks (<code>PayloadTemplate.Render</code>, from Infrastructure), how fast it went
   (<code>Throughput</code>), and which exceptions mean "the broker is gone" rather than a bug (<code>BrokerErrors</code>).
 </p>
 
@@ -196,15 +197,15 @@
   <rect class="box-shell" x="230" y="10" width="490" height="330" rx="10"></rect>
   <text x="475" y="34" text-anchor="middle" style="font-weight:700">EventPublisher → PublisherConnection</text>
   <text x="475" y="51" text-anchor="middle" class="small">shell: opens a connection from a RabbitMqConnectionString; the connection</text>
-  <text x="475" y="65" text-anchor="middle" class="small">draws the seeded picks, the GUID and the clock, and publishes</text>
+  <text x="475" y="65" text-anchor="middle" class="small">reads the event's number, a GUID and the clock, and publishes</text>
 
   <!-- Row 1: the publish path -->
   <rect class="box-data" x="245" y="80" width="150" height="56" rx="6"></rect>
-  <text x="320" y="103" text-anchor="middle">StatusChanges</text>
-  <text x="320" y="121" text-anchor="middle" class="small">999 devices, 6 changes</text>
+  <text x="320" y="103" text-anchor="middle">EventMessage</text>
+  <text x="320" y="121" text-anchor="middle" class="small">routing key, template</text>
   <rect class="box-pure" x="415" y="80" width="150" height="56" rx="6"></rect>
-  <text x="490" y="103" text-anchor="middle">InstrumentStatus-</text>
-  <text x="490" y="121" text-anchor="middle">ChangedEvent</text>
+  <text x="490" y="103" text-anchor="middle">PayloadTemplate</text>
+  <text x="490" y="121" text-anchor="middle">.Render</text>
   <rect class="box-shell" x="585" y="80" width="120" height="56" rx="6"></rect>
   <text x="645" y="103" text-anchor="middle">channel</text>
   <text x="645" y="121" text-anchor="middle" class="small">ChannelConnection</text>
@@ -237,17 +238,19 @@
   <!-- RabbitMQ -->
   <rect class="box-os" x="760" y="50" width="230" height="270" rx="10"></rect>
   <text x="875" y="74" text-anchor="middle" style="font-weight:700">RabbitMQ</text>
-  <rect class="box-os" x="780" y="86" width="190" height="44" rx="6"></rect>
+  <rect class="box-os" x="780" y="86" width="190" height="60" rx="6"></rect>
   <text x="875" y="106" text-anchor="middle">exchange</text>
-  <text x="875" y="122" text-anchor="middle" class="small">referenceservice.comparison</text>
+  <text x="875" y="122" text-anchor="middle" class="small">the profile's, such as</text>
+  <text x="875" y="136" text-anchor="middle" class="small">referenceservice.comparison</text>
   <rect class="box-os" x="780" y="190" width="88" height="66" rx="6"></rect>
   <text x="824" y="215" text-anchor="middle" class="small">go queue</text>
   <rect class="box-os" x="882" y="190" width="88" height="66" rx="6"></rect>
   <text x="926" y="215" text-anchor="middle" class="small">rust queue</text>
-  <path id="q1" class="edge" d="M840,130 L824,188" marker-end="url(#arrow)"></path>
-  <path id="q2" class="edge" d="M910,130 L926,188" marker-end="url(#arrow)"></path>
+  <path id="q1" class="edge" d="M840,146 L824,188" marker-end="url(#arrow)"></path>
+  <path id="q2" class="edge" d="M910,146 L926,188" marker-end="url(#arrow)"></path>
   <text x="875" y="282" text-anchor="middle" class="small">queues bound with routing key</text>
-  <text x="875" y="298" text-anchor="middle" class="small">instrument.status.changed</text>
+  <text x="875" y="298" text-anchor="middle" class="small">the message's, such as</text>
+  <text x="875" y="312" text-anchor="middle" class="small">instrument.status.changed</text>
 
   <!-- Between the boxes -->
   <path id="p-call" class="edge" d="M180,60 L228,60" marker-end="url(#arrow)"></path>
@@ -257,7 +260,7 @@
   <text x="20" y="214" class="small">the caller</text>
 
   <!-- Moving dots: one event along the publish path, metrics along the result path -->
-  <path id="p-flow" d="M320,108 L490,108 L645,108 L778,108 L830,130 L824,188" fill="none" stroke="none"></path>
+  <path id="p-flow" d="M320,108 L490,108 L645,108 L778,108 L830,146 L824,188" fill="none" stroke="none"></path>
   <path id="p-result" d="M490,220 L490,250 L490,280 L397,280 L245,280 C150,280 95,200 95,102" fill="none" stroke="none"></path>
   <circle r="5" fill="var(--shell)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p-call"></mpath></animateMotion></circle>
   <circle r="6" fill="var(--data)"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#p-flow"></mpath></animateMotion></circle>
@@ -279,8 +282,8 @@
 </p>
 <div class="panel">
   <div class="controls">
-    <button id="cn-connect" class="primary">publisher.ConnectAsync()</button>
-    <button id="cn-publish">connection.PublishEventsAsync(10)</button>
+    <button id="cn-connect" class="primary">publisher.ConnectAsync(exchange)</button>
+    <button id="cn-publish">connection.PublishEventsAsync(10, message)</button>
     <button id="cn-disconnect">connection.DisposeAsync()</button>
     <label class="hint"><input type="checkbox" id="cn-down"> broker unreachable</label>
   </div>
@@ -318,16 +321,15 @@
 <!-- ============================================================ -->
 <h2>3. One publish run: gather, decide, act</h2>
 <p>
-  For every event, the shell <strong>gathers</strong> what isn't pure (the next device and status change from a
-  <code>Random</code> with a fixed seed, new for every call, so every service gets the same events; a new GUID; the
-  clock), the pure <code>InstrumentStatusChangedEvent.Create</code> and <code>Serialize</code>
-  <strong>decide</strong> the bytes, and the shell <strong>acts</strong>: <code>BasicPublishAsync</code>. Publishes
+  For every event, the shell <strong>gathers</strong> what isn't pure (a new GUID and the clock; the event's number in
+  the call, from 0, is what makes every call publish the same sequence), the pure <code>PayloadTemplate.Render</code>
+  <strong>decides</strong> the body, which is encoded as UTF-8, and the shell <strong>acts</strong>: <code>BasicPublishAsync</code>. Publishes
   are pipelined: the publisher starts up to 100 before waiting for them, instead of waiting for each one. At the end,
   the pure <code>Throughput.Measure</code> turns the count and the elapsed time into <code>PublishMetrics</code>.
 </p>
 <pre class="code">for (var published = 1; published &lt;= count.Value; published++)
 {
-    var body = BuildEventBody(random);                  // gather (seeded picks, GUID, clock) + pure Create, Serialize
+    var body = BuildEventBody(message.Body, published - 1); // gather (GUID, clock) + pure Render
     inFlight.Add(channel.BasicPublishAsync(…, body));  // act: started, not awaited yet
     if (inFlight.Count == BatchSize)                   // 100 in flight: wait for all of them
     {
@@ -368,21 +370,23 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
 <!-- ============================================================ -->
 <h2>4. Building an event</h2>
 <p>
-  <code>InstrumentStatusChangedEvent.Create(deviceId, transition, id, time)</code> is pure: the same inputs always give
-  the same event, so it is unit-tested byte for byte. The randomness, the GUID and the clock are inputs, read by the
-  shell. <code>StatusChanges</code> holds what the shell picks from: <code>DEVICE-001</code> to <code>DEVICE-999</code>
-  and the six changes between two different statuses. Change the inputs and watch the JSON body:
+  <code>PayloadTemplate.Render(values)</code> is pure: the same event number, ID and time always give the same body, so
+  it is unit-tested byte for byte. The GUID and the clock are inputs, read by the shell. The template is the profile's:
+  literal text with placeholders, <code>{{id}}</code>, <code>{{seq}}</code> (the number, from 0), <code>{{now}}</code>
+  (ISO 8601, UTC), <code>{{pick:a,b,…}}</code> (the value at the number's place in the list) and
+  <code>{{cycle:n}}</code> (1 to <em>n</em> in turn, zero-padded). The reference profile's body is below: change the
+  event's number and watch the device and the status change move, or edit the template.
 </p>
 <div class="panel">
-  <div class="slider" style="grid-template-columns: 210px 1fr 110px"><label for="ev-device">Device</label><input type="range" id="ev-device" min="1" max="999" step="1" value="42"><span id="ev-device-v"></span></div>
+  <div class="slider" style="grid-template-columns: 210px 1fr 110px"><label for="ev-seq">Event number ({{seq}})</label><input type="range" id="ev-seq" min="0" max="2000" step="1" value="41"><span id="ev-seq-v"></span></div>
   <div class="controls">
-    <label for="ev-transition">Status change:</label>
-    <select id="ev-transition"></select>
     <button id="ev-id">New GUID</button>
     <button id="ev-now">Time: now</button>
+    <button id="ev-reset">Reference template</button>
   </div>
+  <textarea id="ev-template" aria-label="Body template" spellcheck="false" rows="4" style="width:100%;font-family:ui-monospace,Menlo,monospace;font-size:12px"></textarea>
   <div class="log json" id="ev-json" style="height:auto"></div>
-  <p class="hint">Structured mode: the CloudEvents attributes and the data in one JSON body, as the reference services parse it. <code>System.Text.Json</code> writes the <code>+</code> of the offset as <code>\u002B</code>.</p>
+  <p class="hint">A simulation: the page's JavaScript mirrors <code>PayloadTemplate.Parse</code> and <code>Render</code>. An unknown or malformed placeholder is a failure, listed as the tester lists it.</p>
 </div>
 
 <!-- ============================================================ -->
@@ -443,15 +447,15 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
 <table>
   <tr><th>File</th><th>Role</th><th>What it holds</th></tr>
   <tr><td><code>EventPublisher.cs</code></td><td><span class="pill shell">shell</span></td><td>Opens a connection and hands it over as a <code>PublisherConnection</code>.</td></tr>
-  <tr><td><code>PublisherConnection.cs</code></td><td><span class="pill shell">shell</span></td><td>One open connection: publish with pipelined batches, close. Reads the seeded picks (same sequence every call), the GUID and the clock. Its constant <code>EventType</code> is what the test report records.</td></tr>
+  <tr><td><code>PublisherConnection.cs</code></td><td><span class="pill shell">shell</span></td><td>One open connection, for one exchange: publish an <code>EventMessage</code> with pipelined batches, close. Reads the GUID and the clock for each body.</td></tr>
+  <tr><td><code>EventMessage.cs</code></td><td><span class="pill data">data</span></td><td>Record: the routing key and the body template of the events to publish.</td></tr>
   <tr><td><code>PublisherConnectionLogs.cs</code></td><td><span class="pill shell">shell</span></td><td>The log events of <code>PublisherConnection</code>: one <code>[LoggerMessage]</code> extension method on <code>ILogger</code> per event.</td></tr>
-  <tr><td><code>CloudEvents/InstrumentStatusChangedEvent.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Create</code>: the CloudEvent from a device, a status change, an ID and a time. <code>Serialize</code>: its JSON body.</td></tr>
-  <tr><td><code>CloudEvents/StatusChanges.cs</code></td><td><span class="pill data">data</span></td><td>The 999 devices (<code>FormatDeviceId(index)</code> gives <code>DEVICE-NNN</code>) and the six status changes the publisher picks from, as pairs of <code>IDLE</code>, <code>RUNNING</code> and <code>ERROR</code>.</td></tr>
+  <tr><td><code>PerformanceTester.Infrastructure/Payloads/PayloadTemplate.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Parse</code>: a body template's text into parts. <code>Render</code>: the body for an event's number, ID and time. Shared with ApiLoadTesting.</td></tr>
   <tr><td><code>Metrics/Throughput.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Measure</code>: the metrics for a count and an elapsed time.</td></tr>
   <tr><td><code>RabbitMq/BrokerErrors.cs</code></td><td><span class="pill pure">pure</span></td><td><code>IsExpected</code>: which exceptions mean the broker is unreachable or the connection closed.</td></tr>
-  <tr><td><code>RabbitMq/Exchange.cs</code></td><td><span class="pill data">data</span></td><td>The exchange name and routing key, also pre-encoded for publishing.</td></tr>
+  <tr><td><code>PerformanceTester.Infrastructure/Messaging/TopicExchange.cs</code></td><td><span class="pill data">data</span></td><td>How the exchange is declared: topic, durable, not auto-deleted; shared with EventConsuming.</td></tr>
   <tr><td><code>PerformanceTester.Infrastructure/Messaging/ChannelConnection.cs</code></td><td><span class="pill data">data</span></td><td>The connection and its channel, opened and closed together; shared with EventConsuming.</td></tr>
-  <tr><td>(value objects)</td><td><span class="pill data">data</span></td><td>None of its own. The connection string (an <code>amqp://</code> or <code>amqps://</code> URI shown with its credentials masked), event count and events per second come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
+  <tr><td>(value objects)</td><td><span class="pill data">data</span></td><td>None of its own. The connection string (an <code>amqp://</code> or <code>amqps://</code> URI shown with its credentials masked), exchange name, routing key, event count and events per second come from <code>PerformanceTester.Infrastructure</code>.</td></tr>
   <tr><td><code>PublishMetrics.cs</code></td><td><span class="pill data">data</span></td><td>Record: count, duration, events per second.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddEventPublishing(connectionString)</code>: takes the parsed connection string and registers the publisher as a singleton.</td></tr>
 </table>
@@ -469,19 +473,54 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
   // ---- Pure functions, mirrored from the C# ----
-  const TRANSITIONS = [["IDLE", "RUNNING"], ["RUNNING", "IDLE"], ["IDLE", "ERROR"], ["ERROR", "IDLE"], ["RUNNING", "ERROR"], ["ERROR", "RUNNING"]];
-  const deviceId = index => `DEVICE-${String(index).padStart(3, "0")}`;
-  const isoSeconds = d => d.toISOString().replace(/\.\d{3}Z$/, "Z");
-  const isoTicks = d => d.toISOString().replace(/\.(\d{3})Z$/, ".$10000\\u002B00:00");
-  function eventJson(device, transition, id, time) {
-    return `{"specversion":"1.0","id":"${id}","source":"urn:uuid:dotnet-performance-tester","type":"instrument.status.changed",` +
-      `"time":"${isoSeconds(time)}","datacontenttype":"application/json",` +
-      `"dataschema":"https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json",` +
-      `"data":{"deviceId":"${device}","previousStatus":"${transition[0]}","currentStatus":"${transition[1]}","timestamp":"${isoTicks(time)}"}}`;
+  const REFERENCE_TEMPLATE = '{"specversion":"1.0","id":"{{id}}","source":"urn:uuid:dotnet-performance-tester","type":"instrument.status.changed","time":"{{now}}","datacontenttype":"application/json","dataschema":"https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json","data":{"deviceId":"DEVICE-{{cycle:999}}","previousStatus":"{{pick:IDLE,RUNNING,IDLE,ERROR,RUNNING,ERROR}}","currentStatus":"{{pick:RUNNING,IDLE,ERROR,IDLE,ERROR,RUNNING}}","timestamp":"{{now}}"}}';
+  // PayloadTemplate.Parse: literal text and placeholders; every mistake is listed.
+  function parseTemplate(text) {
+    const pieces = text.split(/\{\{(.*?)\}\}/);
+    const parts = [];
+    const errors = [];
+    pieces.forEach((piece, index) => {
+      if (index % 2 === 0) {
+        if (piece.includes("{{")) { errors.push("A placeholder opened with {{ is never closed with }}"); }
+        else if (piece !== "") { parts.push({ kind: "text", value: piece }); }
+        return;
+      }
+      const name = piece;
+      if (name === "id" || name === "seq" || name === "now") { parts.push({ kind: name }); return; }
+      if (name.startsWith("pick:")) {
+        const values = name.slice(5).split(",").map(v => v.trim()).filter(v => v !== "");
+        if (values.length === 0) { errors.push("{{pick:…}} needs at least one value, such as {{pick:IDLE,RUNNING}}"); } else { parts.push({ kind: "pick", values }); }
+        return;
+      }
+      if (name.startsWith("cycle:")) {
+        const count = Number(name.slice(6));
+        if (!Number.isInteger(count) || count < 1) { errors.push(`{{cycle:${name.slice(6)}}} needs a whole number of at least 1, such as {{cycle:999}}`); } else { parts.push({ kind: "cycle", count }); }
+        return;
+      }
+      errors.push(`Unknown placeholder {{${name}}} (known: {{id}}, {{seq}}, {{now}}, {{pick:a,b}}, {{cycle:n}})`);
+    });
+    return errors.length ? { ok: false, errors } : { ok: true, parts };
   }
+  // PayloadTemplate.Render: DateTimeOffset "O" in UTC has seven fractional digits and +00:00.
+  const isoTicks = d => d.toISOString().replace(/\.(\d{3})Z$/, ".$10000+00:00");
+  function renderTemplate(parts, sequence, id, time) {
+    return parts.map(part => {
+      switch (part.kind) {
+        case "text": return part.value;
+        case "id": return id;
+        case "seq": return String(sequence);
+        case "now": return isoTicks(time);
+        case "pick": return part.values[sequence % part.values.length];
+        case "cycle": return String(sequence % part.count + 1).padStart(String(part.count).length, "0");
+      }
+      return "";
+    }).join("");
+  }
+  const REFERENCE_PARTS = parseTemplate(REFERENCE_TEMPLATE).parts;
   function pretty(json, highlight) {
-    const obj = JSON.parse(json.replace(/\\u002B/g, "+"));
-    let text = JSON.stringify(obj, null, 2).replace(/\+00:00/g, "\\u002B00:00");
+    let obj;
+    try { obj = JSON.parse(json); } catch { return esc(json); }
+    let text = JSON.stringify(obj, null, 2);
     text = esc(text).replace(/"([a-zA-Z]+)":/g, '<span class="k">"$1"</span>:').replace(/: "([^"]*)"/g, ': <span class="s">"$1"</span>');
     for (const key of highlight ?? []) {
       const field = new RegExp(`(<span class="k">"${key}"</span>: )<span class="s">`);
@@ -489,8 +528,6 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
     }
     return text;
   }
-  // Whole seconds, so the page shows exactly what the formatter writes.
-  const nowToTheSecond = () => new Date(Math.floor(Date.now() / 1000) * 1000);
   const measure = (count, ms) => ms > 0 ? count / (ms / 1000) : 0;
   function parseConnectionString(value) {
     const trimmed = value.trim();
@@ -601,9 +638,8 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
       started++;
     }
     if (run.started > 0) {
-      const transition = TRANSITIONS[Math.floor(Math.random() * TRANSITIONS.length)];
-      const device = deviceId(1 + Math.floor(Math.random() * 999));
-      $("run-last").innerHTML = pretty(eventJson(device, transition, guid(), nowToTheSecond()), ["deviceId", "previousStatus", "currentStatus"]);
+      const body = renderTemplate(REFERENCE_PARTS, run.started - 1, guid(), new Date());
+      $("run-last").innerHTML = pretty(body, ["deviceId", "previousStatus", "currentStatus"]);
     }
     // A full window (or the last partial one) is awaited: the broker confirms it, then it is cleared.
     const windowFull = run.inFlight === BATCH || run.started === run.count;
@@ -661,24 +697,25 @@ var metrics = Throughput.Measure(count, stopwatch.Elapsed);</pre>
   resetRun();
 
   // ---- Section 4: event builder ----
-  const sel = $("ev-transition");
-  TRANSITIONS.forEach((t, i) => {
-    const o = document.createElement("option");
-    o.value = String(i);
-    o.textContent = `${t[0]} → ${t[1]}`;
-    sel.appendChild(o);
-  });
   let evId = "6f1c2b0e-8a4d-4c3e-9b7a-1d2e3f405162";
   let evTime = new Date(Date.UTC(2026, 11, 17, 10, 30, 0));
+  const evTemplate = $("ev-template");
+  evTemplate.value = REFERENCE_TEMPLATE;
   function renderEvent(changed) {
-    const device = deviceId(+$("ev-device").value);
-    $("ev-device-v").textContent = device;
-    $("ev-json").innerHTML = pretty(eventJson(device, TRANSITIONS[+sel.value], evId, evTime), changed);
+    const sequence = +$("ev-seq").value;
+    $("ev-seq-v").textContent = String(sequence);
+    const parsed = parseTemplate(evTemplate.value);
+    if (!parsed.ok) {
+      $("ev-json").innerHTML = `<div class="result fail">${esc(parsed.errors.join("; "))}</div>`;
+      return;
+    }
+    $("ev-json").innerHTML = pretty(renderTemplate(parsed.parts, sequence, evId, evTime), changed);
   }
-  $("ev-device").addEventListener("input", () => renderEvent(["deviceId"]));
-  sel.addEventListener("change", () => renderEvent(["previousStatus", "currentStatus"]));
+  $("ev-seq").addEventListener("input", () => renderEvent(["deviceId", "previousStatus", "currentStatus"]));
+  evTemplate.addEventListener("input", () => renderEvent([]));
   $("ev-id").addEventListener("click", () => { evId = guid(); renderEvent(["id"]); });
-  $("ev-now").addEventListener("click", () => { evTime = nowToTheSecond(); renderEvent(["time", "timestamp"]); });
+  $("ev-now").addEventListener("click", () => { evTime = new Date(); renderEvent(["time", "timestamp"]); });
+  $("ev-reset").addEventListener("click", () => { evTemplate.value = REFERENCE_TEMPLATE; renderEvent([]); });
   renderEvent([]);
 
   // ---- Section 5: throughput ----

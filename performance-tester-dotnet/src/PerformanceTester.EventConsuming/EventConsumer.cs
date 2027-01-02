@@ -21,13 +21,10 @@ public sealed partial class EventConsumer
     private partial void LogConnecting(RabbitMqConnectionString connectionString);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "✓ Consuming queue '{QueueName}', bound to '{Exchange}' with routing key '{RoutingKey}'")]
-    private partial void LogConsuming(QueueName queueName, string exchange, string routingKey);
+    private partial void LogConsuming(QueueName queueName, ExchangeName exchange, RoutingKey routingKey);
 
     /// <summary>The queue the consumer declares and reads, unless <c>AddEventConsuming</c> is given another.</summary>
     public const string DefaultQueueName = "performancetesterdotnet";
-
-    /// <summary>The type of the events consumed, also their routing key.</summary>
-    public const string EventType = Subscription.RoutingKey;
 
     private readonly RabbitMqConnectionString _connectionString;
     private readonly QueueName _queueName;
@@ -41,19 +38,24 @@ public sealed partial class EventConsumer
     }
 
     /// <summary>
-    /// Connects to RabbitMQ, declares and binds the queue, and starts consuming: events published after this returns
-    /// are counted. Each call opens a connection of its own.
+    /// Connects to RabbitMQ, declares <paramref name="events"/>' exchange (a durable topic exchange,
+    /// <see cref="TopicExchange"/>) and the queue, binds the queue with their routing key, and starts consuming: events
+    /// published after this returns are counted. Each call opens a connection of its own.
     /// </summary>
+    /// <param name="events">The service's events to count.</param>
+    /// <param name="cancellationToken">Cancels connecting.</param>
     /// <returns>
     /// The open connection, which the caller disposes; or a failure when RabbitMQ can't be reached or closes the
     /// connection.
     /// </returns>
     /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
-    public async Task<Result<ConsumerConnection, string>> ConnectAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<ConsumerConnection, string>> ConnectAsync(
+        ServiceEvents events,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            var consumer = await OpenAsync(cancellationToken);
+            var consumer = await OpenAsync(events, cancellationToken);
             return new Result<ConsumerConnection, string>.Success(consumer);
         }
         catch (BrokerUnreachableException ex)
@@ -66,7 +68,7 @@ public sealed partial class EventConsumer
         }
     }
 
-    private async Task<ConsumerConnection> OpenAsync(CancellationToken cancellationToken)
+    private async Task<ConsumerConnection> OpenAsync(ServiceEvents events, CancellationToken cancellationToken)
     {
         LogConnecting(_connectionString);
         var factory = new ConnectionFactory { Uri = _connectionString.ToUri() };
@@ -74,21 +76,25 @@ public sealed partial class EventConsumer
         var deliveries = new Deliveries(_logger);
         var channel = await ChannelOpening.OpenOrCloseAsync(
             connection,
-            (opened, ct) => SubscribeAsync(opened, deliveries, ct),
+            (opened, ct) => SubscribeAsync(opened, events, deliveries, ct),
             cancellationToken);
         var open = new ChannelConnection<IConnection, IChannel>(connection, channel);
-        LogConsuming(_queueName, ReferenceServiceExchange.Name, Subscription.RoutingKey);
+        LogConsuming(_queueName, events.Exchange, events.RoutingKey);
         return new ConsumerConnection(open, deliveries, _logger);
     }
 
-    private async Task<IChannel> SubscribeAsync(IConnection connection, Deliveries deliveries, CancellationToken cancellationToken)
+    private async Task<IChannel> SubscribeAsync(
+        IConnection connection,
+        ServiceEvents events,
+        Deliveries deliveries,
+        CancellationToken cancellationToken)
     {
         var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
         await channel.ExchangeDeclareAsync(
-            exchange: ReferenceServiceExchange.Name,
-            type: ReferenceServiceExchange.Type,
-            durable: ReferenceServiceExchange.Durable,
-            autoDelete: ReferenceServiceExchange.AutoDelete,
+            exchange: events.Exchange.Value,
+            type: TopicExchange.Type,
+            durable: TopicExchange.Durable,
+            autoDelete: TopicExchange.AutoDelete,
             arguments: null,
             cancellationToken: cancellationToken);
         await channel.QueueDeclareAsync(
@@ -100,13 +106,13 @@ public sealed partial class EventConsumer
             cancellationToken: cancellationToken);
         await channel.QueueBindAsync(
             queue: _queueName.Value,
-            exchange: ReferenceServiceExchange.Name,
-            routingKey: Subscription.RoutingKey,
+            exchange: events.Exchange.Value,
+            routingKey: events.RoutingKey.Value,
             arguments: null,
             cancellationToken: cancellationToken);
         await channel.BasicQosAsync(
             prefetchSize: 0,
-            prefetchCount: Subscription.PrefetchCount,
+            prefetchCount: Prefetch.Count,
             global: false,
             cancellationToken: cancellationToken);
         var consumer = new AsyncEventingBasicConsumer(channel);

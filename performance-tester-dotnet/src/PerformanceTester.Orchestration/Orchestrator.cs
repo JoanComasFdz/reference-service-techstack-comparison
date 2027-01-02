@@ -359,7 +359,7 @@ public sealed class Orchestrator
         TestConfiguration config,
         CancellationToken cancellationToken) =>
         from processId in FindServiceAsync(config, cancellationToken)
-        from consumer in ConnectConsumerAsync(cancellationToken)
+        from consumer in ConnectConsumerAsync(config, cancellationToken)
         from service in PrepareOrDisconnectAsync(processId, consumer, config, cancellationToken)
         select service;
 
@@ -380,7 +380,7 @@ public sealed class Orchestrator
                 from dockerWarmedUp in WarmUpDockerAsync(cancellationToken)
                 from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database", cancellationToken)
                 from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues", cancellationToken)
-                from publisher in ConnectPublisherAsync(cancellationToken)
+                from publisher in ConnectPublisherAsync(config, cancellationToken)
                 select new ServiceUnderTest(processId, consumer, publisher));
             return prepared;
         }
@@ -407,10 +407,11 @@ public sealed class Orchestrator
 
     /// <summary>Connects the event consumer to RabbitMQ: from here on, it counts the service's events.</summary>
     /// <returns>A failure when RabbitMQ can't be reached.</returns>
-    private async Task<Result<ConsumerConnection, string>> ConnectConsumerAsync(CancellationToken cancellationToken)
+    private async Task<Result<ConsumerConnection, string>> ConnectConsumerAsync(TestConfiguration config, CancellationToken cancellationToken)
     {
         _logger.LogConnectingConsumer();
-        var connected = await _eventConsumer.ConnectAsync(cancellationToken);
+        var events = config.Profile.ToServiceEvents();
+        var connected = await _eventConsumer.ConnectAsync(events, cancellationToken);
         connected.Tap(_ => _logger.LogConsumerConnected());
         return connected;
     }
@@ -439,10 +440,10 @@ public sealed class Orchestrator
         return cleared;
     }
 
-    private Task<Result<PublisherConnection, string>> ConnectPublisherAsync(CancellationToken cancellationToken)
+    private Task<Result<PublisherConnection, string>> ConnectPublisherAsync(TestConfiguration config, CancellationToken cancellationToken)
     {
         _logger.LogConnectingPublisher();
-        return _eventPublisher.ConnectAsync(cancellationToken);
+        return _eventPublisher.ConnectAsync(config.Profile.Exchange, cancellationToken);
     }
 
     // ---- Warmup ----
@@ -460,8 +461,8 @@ public sealed class Orchestrator
         var start = RunClock.UtcNow.UtcDateTime;
         var eventsPlan = new WarmupPlan(config.WarmupEventCount.Value, SteadyRate.EventBatch, config.WarmupMode);
         var apiPlan = new WarmupPlan(config.WarmupApiCallCount.Value, SteadyRate.ApiCallBatch, config.WarmupMode);
-        var read = new LoadRequest.Read(config.ApiUrl);
-        var write = new LoadRequest.Write(config.WriteApiUrl);
+        var read = new LoadRequest.Read(config.ReadCall);
+        var write = new LoadRequest.Write(config.WriteCall);
         var warmedUp = from events in RunInBatchesAsync("events", eventsPlan, size => WarmUpEventsAsync(config, service, size, cancellationToken))
                        from apiCalls in RunInBatchesAsync("API calls", apiPlan, size => CallApiAsync(read, size, cancellationToken))
                        from writeApiCalls in RunInBatchesAsync("write API calls", apiPlan, size => CallApiAsync(write, size, cancellationToken))
@@ -511,7 +512,7 @@ public sealed class Orchestrator
         var count = EventCount.Parse(size).OrThrow();
         var warmedUp = await PublishWhileTracking.RunAsync(
             trackingToken => service.Consumer.TrackEventsAsync(count, config.WarmupInactivityTimeout, _ => { }, trackingToken),
-            () => service.Publisher.PublishEventsAsync(count, cancellationToken).MapError(error => $"Warmup: {error}"),
+            () => service.Publisher.PublishEventsAsync(count, config.Profile.Published, cancellationToken).MapError(error => $"Warmup: {error}"),
             (_, _) => Unit.Value,
             cancellationToken);
         return warmedUp.Select(_ => Unit.Value);
@@ -639,7 +640,7 @@ public sealed class Orchestrator
 
         return PublishWhileTracking.RunAsync(
             trackingToken => service.Consumer.TrackEventsAsync(config.EventCount, config.InactivityTimeout, RelayEventProgress, trackingToken),
-            () => service.Publisher.PublishEventsAsync(config.EventCount, cancellationToken),
+            () => service.Publisher.PublishEventsAsync(config.EventCount, config.Profile.Published, cancellationToken),
             (published, samples) => new ConsumedEvents(published, samples),
             cancellationToken);
     }
@@ -654,7 +655,8 @@ public sealed class Orchestrator
     // ---- API test ----
 
     /// <summary>
-    /// The read API test: pauses (<see cref="SettleTime"/>), then k6 calls <c>GET /kpi</c> inside the measured window
+    /// The read API test: pauses (<see cref="SettleTime"/>), then k6 calls the profile's read API (the reference
+    /// service's <c>GET /kpi</c>) inside the measured window
     /// (<see cref="MeasureInWindowAsync{T}"/>).
     /// </summary>
     private async Task<Result<ApiTestOutput, string>> RunApiTestAsync(
@@ -663,7 +665,7 @@ public sealed class Orchestrator
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        var request = new LoadRequest.Read(config.ApiUrl);
+        var request = new LoadRequest.Read(config.ReadCall);
         var tested = from settled in SettleAsync("API test", cancellationToken)
                      from api in MeasureInWindowAsync(processId, () => LoadApiAsync(request, "API test", config, reportProgress, cancellationToken))
                      select new ApiTestOutput(api.Output, api.Start, api.End, api.CpuTime);
@@ -681,7 +683,7 @@ public sealed class Orchestrator
 
     /// <summary>
     /// The write API test: clears the database, so every service's test starts from an empty table, pauses
-    /// (<see cref="SettleTime"/>), then k6 posts events to <c>/instrument-status</c> inside the measured window
+    /// (<see cref="SettleTime"/>), then k6 calls the profile's write API (the reference service's <c>POST /instrument-status</c>) inside the measured window
     /// (<see cref="MeasureInWindowAsync{T}"/>), then the rows the service stored are counted.
     /// </summary>
     private async Task<Result<WriteApiTestOutput, string>> RunWriteApiTestAsync(
@@ -690,7 +692,7 @@ public sealed class Orchestrator
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
-        var request = new LoadRequest.Write(config.WriteApiUrl);
+        var request = new LoadRequest.Write(config.WriteCall);
         var tested = from cleared in ClearDatabaseAsync(config, "Failed to clear database before the write API test", cancellationToken)
                      from settled in SettleAsync("write API test", cancellationToken)
                      from api in MeasureInWindowAsync(processId, () => LoadApiAsync(request, "Write API test", config, reportProgress, cancellationToken))

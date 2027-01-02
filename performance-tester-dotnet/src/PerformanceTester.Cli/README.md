@@ -42,8 +42,31 @@ dotnet run --project src/PerformanceTester.Cli -- test --help
 | `--rabbitmq-container` | `PERFTEST_RABBITMQ_CONTAINER` (see [Configuration](#configuration)) | not empty |
 | `--postgres-container` | `PERFTEST_POSTGRES_CONTAINER` | not empty |
 | `--max-api-failures` | `3` | not negative; `0` never aborts |
+| `--profile` | none: the reference services' | a service profile file (JSON, see below); read before the run, and every mistake in it is a reason the command is rejected (`Profile error: …`) |
 
 It shows the settings, runs Setup → Warmup → EventTest → ApiTest → WriteApiTest → Teardown → Reporting (see [Orchestration](../PerformanceTester.Orchestration/README.md)) with a progress line during the event and API tests, then prints the results table and where the reports are. The container options choose the containers monitored and reported for this run.
+
+#### Service profiles
+
+A profile tells the tester what to send the service and what to wait for. Without `--profile` a run uses the reference services' profile, built in ([`reference-service.json`](../PerformanceTester.Orchestration/Profiles/reference-service.json)). Every field is required except a body and `integerField`; unknown fields are rejected.
+
+```json
+{
+  "events": {
+    "exchange": "orders",
+    "publish": { "routingKey": "order.placed", "body": { "orderId": "{{id}}", "line": "{{cycle:20}}" } },
+    "replies": { "routingKey": "order.priced" }
+  },
+  "api": {
+    "read": { "method": "GET", "path": "/orders/latest", "expectedStatus": 200 },
+    "write": { "method": "POST", "path": "/orders", "body": { "orderId": "{{id}}" }, "expectedStatus": 201, "integerField": "id" }
+  }
+}
+```
+
+- `events`: the topic exchange (declared durable), the event the run publishes, and the routing key of the events the service publishes back, one for each event it processed: the event test waits for as many as it published.
+- `api`: the read and write API tests' calls, on `localhost` at `--port`. `method` is `GET`, `POST`, `PUT`, `PATCH` or `DELETE`; only `expectedStatus` counts as a success; with `integerField`, the answer must also hold a whole number in that field.
+- A body is a JSON value, sent compacted, or a string, sent as it is. Placeholders are filled in for each event or call: `{{id}}` unique in the run, `{{seq}}` its number from 0, `{{now}}` the time (ISO 8601, UTC), `{{pick:a,b,c}}` the value at the number's place in the list, `{{cycle:n}}` 1 to `n` in turn, zero-padded (`001`).
 
 ### `compare`
 
