@@ -9,6 +9,10 @@ Accept: application/json
 GET http://localhost:8110/kpi
 Accept: application/json
 
+### .NET 7 Dapper (8115)
+GET http://localhost:8115/kpi
+Accept: application/json
+
 ### .NET 8 JIT (8108)
 GET http://localhost:8108/kpi
 Accept: application/json
@@ -17,12 +21,28 @@ Accept: application/json
 GET http://localhost:8109/kpi
 Accept: application/json
 
+### .NET 8 Dapper (8116)
+GET http://localhost:8116/kpi
+Accept: application/json
+
+### .NET 8 Native AOT Dapper (8117)
+GET http://localhost:8117/kpi
+Accept: application/json
+
 ### .NET 9 JIT (8092)
 GET http://localhost:8092/kpi
 Accept: application/json
 
 ### .NET 9 Native AOT (8093)
 GET http://localhost:8093/kpi
+Accept: application/json
+
+### .NET 9 Dapper (8118)
+GET http://localhost:8118/kpi
+Accept: application/json
+
+### .NET 9 Native AOT Dapper (8119)
+GET http://localhost:8119/kpi
 Accept: application/json
 
 ### .NET 10 JIT (8104)
@@ -49,6 +69,14 @@ Accept: application/json
 GET http://localhost:8107/kpi
 Accept: application/json
 
+### .NET 11 Dapper (8120)
+GET http://localhost:8120/kpi
+Accept: application/json
+
+### .NET 11 Native AOT Dapper (8121)
+GET http://localhost:8121/kpi
+Accept: application/json
+
 ### Go (8094)
 GET http://localhost:8094/kpi
 Accept: application/json
@@ -63,6 +91,14 @@ Accept: application/json
 
 ### Java 21 Spring Boot GraalVM (8098)
 GET http://localhost:8098/kpi
+Accept: application/json
+
+### Java 21 Spring Boot jOOQ (8122)
+GET http://localhost:8122/kpi
+Accept: application/json
+
+### Java 21 Spring Boot GraalVM jOOQ (8123)
+GET http://localhost:8123/kpi
 Accept: application/json
 
 ### Java 25 Quarkus GraalVM (8103)

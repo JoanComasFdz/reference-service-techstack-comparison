@@ -152,6 +152,8 @@ main() {
     check_build "Java 21 Spring Boot (JVM)"     java21springboot      "${JAVA_21[@]}" mvn clean compile
     check_build "Java 21 Spring Boot (GraalVM)" java21springbootgraal "${JAVA_21[@]}" mvn clean compile
     check_build "Java 21 Quarkus (GraalVM)"     java21quarkusgraal    "${JAVA_21[@]}" mvn clean compile
+    check_build "Java 21 Spring Boot jOOQ (JVM)"     java21springbootjooq      "${JAVA_21[@]}" mvn clean compile
+    check_build "Java 21 Spring Boot jOOQ (GraalVM)" java21springbootgraaljooq "${JAVA_21[@]}" mvn clean compile
     check_build "Java 25 Spring Boot (JVM)"     java25springboot      "${JAVA_25[@]}" mvn clean compile
     check_build "Java 25 Spring Boot (GraalVM)" java25springbootgraal "${JAVA_25[@]}" mvn clean compile
     check_build "Java 25 Quarkus (GraalVM)"     java25quarkusgraal    "${JAVA_25[@]}" mvn clean compile
@@ -159,7 +161,7 @@ main() {
     check_build "Java 25 Spring Boot jOOQ (GraalVM)" java25springbootgraaljooq "${JAVA_25[@]}" mvn clean compile
 
     # .NET: a JIT implementation per version, a Native AOT one where it exists (.NET 7 has none),
-    # and their Dapper twins where they exist (.NET 10)
+    # and their Dapper twins
     local v
     for v in 7 8 9 10 11; do
         check_build ".NET $v (JIT)" "dotnet$v" dotnet build
