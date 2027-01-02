@@ -1,13 +1,11 @@
 story What happens in a benchmark run
 subtitle The performance tester measures one reference service, one event and one call at a time
 
-tester(laptop)[Performance tester]
-mq(queue)[RabbitMQ]
-svc(service)[Reference service]
-db(database)[PostgreSQL]
-k6(function)[k6]
-mon(chart)[Monitors]
-report(document)[Report]
+tester(laptop)[Performance tester] at 0,3
+mq(queue)[RabbitMQ] icon rabbitmq at 1,2
+svc(service)[Reference service] at 2,1
+db(database)[PostgreSQL] icon postgres at 3,0
+k6(function)[k6] at 1,4
 
 step Set up
   tester -> svc: find by port
@@ -27,8 +25,8 @@ step Event test
   svc -> db: INSERT row
   svc -> mq: kpi.updated
   mq --> tester: counted
-  and mon -> svc: CPU, RAM
-  say The service stores each event as one row and publishes a KPI event, which the tester counts. The monitors sample CPU and RAM.
+  and tester -> svc: CPU, RAM
+  say The service stores each event as one row and publishes a KPI event, which the tester counts. Meanwhile the tester samples the service's CPU and RAM, through the API tests too.
   set Measured = ==events/s==, CPU per event
 
 step Read API test
@@ -49,7 +47,7 @@ step Write API test
   say The same, for writes: each call stores one row, and the tester counts the rows stored.
 
 step Report
-  mon --> tester: samples
-  tester -> report: JSON and chart
-  say The monitors stop, and the tester writes one JSON report and a chart. The ==compare== command ranks the reports of every stack.
+  note tester: JSON report + chart
+  pop tester: 📄
+  say The tester stops sampling and writes one JSON report and a chart. The ==compare== command ranks the reports of every stack.
   idea Every stack does the same work on its defaults: a baseline, not a race.
