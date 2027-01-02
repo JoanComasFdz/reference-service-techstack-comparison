@@ -134,7 +134,8 @@ public class TestConfigurationBuilder
                 resultsFolder,
                 containers,
                 inactivityTimeout,
-                warmupInactivityTimeout);
+                warmupInactivityTimeout,
+                ServiceProfile.Reference);
         return configuration.OrThrow();
     }
 

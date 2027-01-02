@@ -451,6 +451,8 @@
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddOrchestration</code>: every slice, and <code>Orchestrator</code>.</td></tr>
   <tr><td><code>TestConfiguration.cs</code>, <code>TestRunProgress.cs</code>, <code>TestRunError.cs</code>, <code>TestPhase.cs</code>, <code>WarmupMode.cs</code></td><td><span class="pill data">data</span></td><td>The settings; the progress union; the failure; the phases; whether the warmup stops once steady or runs to its limits.</td></tr>
   <tr><td><code>ApiSettings.cs</code>, <code>MonitoredContainers.cs</code>, <code>ContainerOverrides.cs</code>, <code>PostgresServer.cs</code></td><td><span class="pill data">data</span></td><td>The API tests' settings, the containers to monitor, the containers a run names instead, the PostgreSQL server: each parsed here from plain values into the slices' own value objects, so the CLI never needs a slice's type.</td></tr>
+  <tr><td><code>ServiceProfile.cs</code>, <code>ApiEndpoint.cs</code></td><td><span class="pill data">data</span></td><td>What the run sends the service and waits for: the exchange, the event it publishes, the routing key of the service's replies, and the read and write APIs. <code>Parse</code> reads a profile's YAML; <code>Reference</code> is the reference services', built in.</td></tr>
+  <tr><td><code>Profiles/ProfileYaml.cs</code>, <code>Profiles/ProfileJson.cs</code>, <code>Profiles/ReferenceProfile.cs</code>, <code>Profiles/reference-service.yaml</code></td><td><span class="pill pure">pure</span></td><td>Reading a profile's YAML as a JSON tree, then its fields, listing every mistake with where it is; the reference profile, embedded in the assembly.</td></tr>
   <tr><td><code>Run/Measured.cs</code>, <code>RunResult.cs</code>, <code>WarmupOutput.cs</code>, <code>WarmupAmount.cs</code>, <code>WarmupBatch.cs</code>, <code>EventTestOutput.cs</code>, <code>ApiTestOutput.cs</code>, <code>WriteApiTestOutput.cs</code>, <code>RecordedPhases.cs</code>, <code>MonitorSamples.cs</code></td><td><span class="pill data">data</span></td><td>What the warmup and the measured phases produced, with their times, the rows the service stored and what the monitors recorded.</td></tr>
   <tr><td><code>Run/ServiceUnderTest.cs</code></td><td><span class="pill data">data</span></td><td>What Setup hands over: the service's process ID, the <code>ConsumerConnection</code> and the <code>PublisherConnection</code>. Teardown closes both.</td></tr>
   <tr><td><code>Run/MonitorRecordings.cs</code></td><td><span class="pill shell">shell</span></td><td>The run's monitor recordings while they run: the event test adds them, <code>StopAsync</code> stops them together after the write API test and returns their <code>MonitorSamples</code>, with when they stopped: where the run's total runtime ends, and disposing it stops them when the run ends some other way.</td></tr>
@@ -617,7 +619,7 @@
       steps: [
         "Events in batches of 500: for each, <code>EventConsumer.TrackEventsAsync</code> (started first so none is missed), <code>EventPublisher.PublishEventsAsync</code>, and wait until they are consumed or the warmup inactivity timeout expires; a failed publish stops the wait at once. Each batch is timed.",
         "<code>WarmupBatcher.Decide</code> (pure) picks the next step from the batch's time: another batch, or stop once the rate is steady (<code>SteadyRate</code>: the median of the last 6 batches is less than 3 % above the median of the 6 before) or the limit is reached. With <code>WarmupMode.Fixed</code> it always runs to the limit. When it stops, <code>WarmupCost</code> works out from the batches the time the part lost before full speed, for the report.",
-        "The same for each API, in batches of 1,000 calls through ApiLoadTesting's <code>ApiWarmup</code> (one <code>HttpClient</code>): <code>GET /kpi</code>, then <code>POST /instrument-status</code>. A failed or timed-out call is logged, not a failure: the API tests measure failures. Each call waits up to 2&nbsp;s, and 10 calls in a row without an answer fail the warmup: the service has stopped answering.",
+        "The same for each API, in batches of 1,000 calls through ApiLoadTesting's <code>ApiWarmup</code> (one <code>HttpClient</code>): the profile's read API, then its write API (for the reference services, <code>GET /kpi</code> and <code>POST /instrument-status</code>). A failed or timed-out call is logged, not a failure: the API tests measure failures. Each call waits up to 2&nbsp;s, and 10 calls in a row without an answer fail the warmup: the service has stopped answering.",
         "Clear the database and the queues again, so the measured test starts empty.",
       ],
       note: "Not measured: it warms the service, the broker and the database up. Every service gets the same rule, so a JIT runtime warms up for longer than a native one. How much each part did, how long it took and whether it was steady goes into the report, so the comparison can rank the time each service needs to warm up.",
@@ -634,7 +636,7 @@
     ApiTest: {
       steps: [
         "Pause for <code>SettleTime</code>, so the event test's leftover work doesn't land in this test's CPU time and throughput. The monitors keep recording; the summaries leave the pause out.",
-        "<code>ApiLoadTester.RunAsync</code>: k6 against <code>/kpi</code>, its script written to the results folder.",
+        "<code>ApiLoadTester.RunAsync</code>: k6 against the profile's read API (<code>GET /kpi</code> for the reference services), its script written to the results folder.",
         "An abort after consecutive failures is a result, not a failure: reported as <code>PhaseFailed</code>, and the run goes on.",
       ],
       note: "The read test: it reads the rows the event test stored.",
@@ -642,7 +644,7 @@
     WriteApiTest: {
       steps: [
         "Clear the database, so every service's write test starts from an empty table, then pause for <code>SettleTime</code>.",
-        "<code>ApiLoadTester.RunAsync</code> with a <code>LoadRequest.Write</code>: k6 posts a new <code>instrument.status.changed</code> event to <code>/instrument-status</code> in a loop, for the same duration and workers, and expects <code>201</code> with the new id.",
+        "<code>ApiLoadTester.RunAsync</code> with a <code>LoadRequest.Write</code>: k6 makes the profile's write call in a loop, for the same duration and workers (for the reference services, it posts a new <code>instrument.status.changed</code> event to <code>/instrument-status</code> and expects <code>201</code> with the new id).",
         "Its result goes into the report apart from the read test (<code>Phase4WriteApi</code>); an abort is handled as in ApiTest.",
       ],
       note: "The write API test's end is the end of the measured run: right after it, <code>MonitorRecordings.StopAsync</code> stops the three recordings and their samples go into the run's result.",

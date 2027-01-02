@@ -172,6 +172,23 @@ public static class Validation
     }
 
     /// <summary>
+    /// The values of every result in <paramref name="results"/>, in order; or every failure among them, in order. For a
+    /// list of independent inputs of the same kind, such as the placeholders of a template.
+    /// </summary>
+    public static Result<IReadOnlyList<T>, IReadOnlyList<TError>> All<T, TError>(IEnumerable<Result<T, TError>> results)
+    {
+        var all = results.ToList();
+        IReadOnlyList<TError> errors = all.SelectMany(CollectErrors).ToList();
+        if (errors.Count > 0)
+        {
+            return new Result<IReadOnlyList<T>, IReadOnlyList<TError>>.Failure(errors);
+        }
+
+        IReadOnlyList<T> values = all.Select(result => result.SuccessValue).ToList();
+        return new Result<IReadOnlyList<T>, IReadOnlyList<TError>>.Success(values);
+    }
+
+    /// <summary>
     /// The failures of combined groups as one list, in order: for a <see cref="Combine{A,B,R,TError}"/> over results
     /// that are themselves combined.
     /// </summary>

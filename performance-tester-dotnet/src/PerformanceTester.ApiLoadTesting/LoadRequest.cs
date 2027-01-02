@@ -4,25 +4,27 @@ using PerformanceTester.ApiLoadTesting.ValueObjects;
 namespace PerformanceTester.ApiLoadTesting;
 
 /// <summary>
-/// What each virtual user sends in its loop, and what counts as success.
+/// Which of a run's two API tests each virtual user runs in its loop, and the call it makes: the read test or the
+/// write test.
 /// </summary>
 [Union]
 public partial record LoadRequest
 {
-    /// <summary>
-    /// The read path: <c>GET</c> <paramref name="Url"/> (the service's <c>/kpi</c>), expecting <c>200</c>.
-    /// </summary>
-    partial record Read(TargetUrl Url);
+    /// <summary>The read test: <paramref name="Call"/>, such as <c>GET /kpi</c> expecting <c>200</c>.</summary>
+    partial record Read(ApiCall Call);
 
     /// <summary>
-    /// The write path: <c>POST</c> a new <c>instrument.status.changed</c> CloudEvent to <paramref name="Url"/> (the
-    /// service's <c>/instrument-status</c>), expecting <c>201</c> and a body with the stored row's numeric <c>id</c>.
+    /// The write test: <paramref name="Call"/>, such as <c>POST /instrument-status</c> with a new event, expecting
+    /// <c>201</c> and the stored row's numeric <c>id</c>.
     /// </summary>
-    partial record Write(TargetUrl Url);
+    partial record Write(ApiCall Call);
 
     /// <summary>The endpoint the request goes to.</summary>
-    public TargetUrl Target => Match(read => read.Url, write => write.Url);
+    public TargetUrl Target => ToApiCall().Url;
 
-    /// <summary>The HTTP method: <c>GET</c> to read, <c>POST</c> to write.</summary>
-    public string Method => Match(read => "GET", write => "POST");
+    /// <summary>The HTTP method, such as <c>GET</c>.</summary>
+    public string Method => ToApiCall().Method.Method;
+
+    /// <summary>The call the test makes.</summary>
+    public ApiCall ToApiCall() => Match(read => read.Call, write => write.Call);
 }

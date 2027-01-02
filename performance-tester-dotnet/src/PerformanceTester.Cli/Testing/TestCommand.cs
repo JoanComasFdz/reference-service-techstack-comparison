@@ -107,6 +107,12 @@ internal sealed class TestCommand : Command
         Description = "Maximum consecutive API failures before aborting (0 = disabled)"
     };
 
+    // No default: without it, the reference service's profile, built into the tester.
+    private readonly TextOption _profile = new("--profile")
+    {
+        Description = "Service profile file (YAML): the events to publish and wait for, and the APIs to call [default: the reference service's]"
+    };
+
     private readonly CommandHost _host;
     private readonly ConsoleScreen _screen;
     private readonly Result<AppConfiguration, IReadOnlyList<string>> _configuration;
@@ -132,6 +138,7 @@ internal sealed class TestCommand : Command
         Options.Add(_rabbitMqContainer);
         Options.Add(_postgresContainer);
         Options.Add(_maxApiFailures);
+        Options.Add(_profile);
         SetAction(RunAsync);
     }
 
@@ -145,7 +152,10 @@ internal sealed class TestCommand : Command
         return (int)exitCode;
     }
 
-    /// <summary>The options' values; text comes from outside, so it is cleaned here, where it enters.</summary>
+    /// <summary>
+    /// The options' values, and the text of the profile file <c>--profile</c> names; text comes from outside, so it is
+    /// cleaned here, where it enters.
+    /// </summary>
     private TestOptionValues Gather(ParseResult parseResult)
     {
         var events = parseResult.GetValue(_events);
@@ -162,6 +172,8 @@ internal sealed class TestCommand : Command
         var rabbitMqContainer = ReadOptionalText(parseResult, _rabbitMqContainer);
         var postgresContainer = ReadOptionalText(parseResult, _postgresContainer);
         var maxApiFailures = parseResult.GetValue(_maxApiFailures);
+        var profilePath = ReadOptionalText(parseResult, _profile);
+        var profile = profilePath.Select(ReadProfile);
         return new TestOptionValues(
             events,
             apiDuration,
@@ -176,7 +188,27 @@ internal sealed class TestCommand : Command
             warmupInactivityTimeout,
             rabbitMqContainer,
             postgresContainer,
-            maxApiFailures);
+            maxApiFailures,
+            profile);
+    }
+
+    /// <summary>
+    /// The profile file's text, or why it couldn't be read. It isn't cleaned of control characters: YAML's line breaks
+    /// and indentation are its structure, and YAML rejects the other control characters. The mistakes found in it are
+    /// cleaned before they are shown (<see cref="TestOptions"/>). Read once, before the run: it is a few kilobytes.
+    /// </summary>
+    private static Result<string, string> ReadProfile(string path)
+    {
+        try
+        {
+            var text = File.ReadAllText(path);
+            return new Result<string, string>.Success(text);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            var reason = ControlCharacters.Clean(exception.Message);
+            return new Result<string, string>.Failure($"Could not read the profile {path}: {reason}");
+        }
     }
 
     // An option with a default always has a value.

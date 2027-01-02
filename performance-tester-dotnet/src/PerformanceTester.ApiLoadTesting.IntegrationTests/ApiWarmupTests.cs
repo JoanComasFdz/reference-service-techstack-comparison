@@ -19,7 +19,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
         server.HasStoredAnEvent();
         await server.IsRunningAsync();
         var url = ParseUrl(server.BaseUrl);
-        var request = new LoadRequest.Read(url);
+        var request = ReferenceCalls.Read(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CallsWithoutFailures(request, count: 5, server);
     }
 
@@ -30,7 +30,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
         await using var server = new FakeReferenceService();
         await server.IsRunningAsync();
         var url = ParseUrl(server.BaseUrl);
-        var request = new LoadRequest.Read(url);
+        var request = ReferenceCalls.Read(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CountsEveryCallAsFailed(request, count: 3);
     }
 
@@ -40,7 +40,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
         await using var server = new FakeReferenceService();
         await server.IsRunningAsync();
         var url = ParseUrl(server.BaseUrl);
-        var request = new LoadRequest.Write(url);
+        var request = ReferenceCalls.Write(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CallsWithoutFailures(request, count: 5, server);
     }
 
@@ -52,7 +52,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
         server.FailsEveryWrite();
         await server.IsRunningAsync();
         var url = ParseUrl(server.BaseUrl);
-        var request = new LoadRequest.Write(url);
+        var request = ReferenceCalls.Write(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CountsEveryCallAsFailed(request, count: 3);
     }
 
@@ -60,7 +60,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     public async Task WarmingUpWhereNothingListens_CountsEveryCallAsFailed()
     {
         var url = ParseUrl("http://localhost:9014/");
-        var request = new LoadRequest.Read(url);
+        var request = ReferenceCalls.Read(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).CountsEveryCallAsFailed(request, count: 2);
     }
 
@@ -68,7 +68,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
     public async Task WarmingUpWhereNothingListensForTooManyCallsInARow_FailsTheBatch()
     {
         var url = ParseUrl("http://localhost:9014/");
-        var request = new LoadRequest.Read(url);
+        var request = ReferenceCalls.Read(url);
         var count = ApiWarmup.MaxUnansweredInARow + 5;
         await Asserting.That(System.ApiLoadTesting.Warmup).FailsAfterTooManyUnansweredCalls(request, count);
     }
@@ -81,7 +81,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
         server.HangsOnReads();
         await server.IsRunningAsync();
         var url = ParseUrl(server.BaseUrl);
-        var request = new LoadRequest.Read(url);
+        var request = ReferenceCalls.Read(url);
         var count = ApiWarmup.MaxUnansweredInARow + 5;
         await Asserting.That(System.ApiLoadTesting.Warmup).FailsAfterTooManyUnansweredCalls(request, count);
         Asserting.That(server).ReceivedRequests(ApiWarmup.MaxUnansweredInARow);
@@ -93,7 +93,7 @@ public sealed class ApiWarmupTests(ITestOutputHelper output) : IntegrationTest(o
         await using var server = new FakeReferenceService();
         await server.IsRunningAsync();
         var url = ParseUrl(server.BaseUrl);
-        var request = new LoadRequest.Read(url);
+        var request = ReferenceCalls.Read(url);
         await Asserting.That(System.ApiLoadTesting.Warmup).ThrowsWhenCancelled(request);
     }
 

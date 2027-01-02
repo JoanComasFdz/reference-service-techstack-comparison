@@ -1,4 +1,4 @@
-using PerformanceTester.ApiLoadTesting.ValueObjects;
+using PerformanceTester.ApiLoadTesting;
 using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.ValueObjects;
 using PerformanceTester.Orchestration.ValueObjects;
@@ -19,6 +19,7 @@ namespace PerformanceTester.Orchestration;
 /// <param name="DatabaseName">PostgreSQL database name for the service (non-empty)</param>
 /// <param name="ResultsFolder">Directory to save test results (may be created if it doesn't exist)</param>
 /// <param name="Containers">The RabbitMQ and PostgreSQL Docker containers to monitor</param>
+/// <param name="Profile">What the run sends the service and waits for: its events and APIs (<see cref="ServiceProfile.Reference"/> for the reference services)</param>
 /// <param name="WarmupMode">Whether the warmup stops once its rate is steady (default) or always runs to its limits</param>
 public record TestConfiguration(
     EventCount EventCount,
@@ -31,17 +32,12 @@ public record TestConfiguration(
     MonitoredContainers Containers,
     InactivityTimeout InactivityTimeout,
     InactivityTimeout WarmupInactivityTimeout,
+    ServiceProfile Profile,
     WarmupMode WarmupMode = WarmupMode.UntilSteady)
 {
-    /// <summary>
-    /// The endpoint the API load test calls: <c>/kpi</c> on the service's port.
-    /// </summary>
-    // A localhost URL with a valid port is a valid absolute URL.
-    internal TargetUrl ApiUrl => TargetUrl.Parse($"http://localhost:{ServicePort.Value}/kpi").OrThrow();
+    /// <summary>The call the read API test makes: the profile's read API on the service's port.</summary>
+    internal ApiCall ReadCall => Profile.Read.ToApiCall(ServicePort);
 
-    /// <summary>
-    /// The endpoint the write API load test posts to: <c>/instrument-status</c> on the service's port.
-    /// </summary>
-    // A localhost URL with a valid port is a valid absolute URL.
-    internal TargetUrl WriteApiUrl => TargetUrl.Parse($"http://localhost:{ServicePort.Value}/instrument-status").OrThrow();
+    /// <summary>The call the write API test makes: the profile's write API on the service's port.</summary>
+    internal ApiCall WriteCall => Profile.Write.ToApiCall(ServicePort);
 }

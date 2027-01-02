@@ -16,7 +16,8 @@ internal static partial class WallClockReads
     [
         // The clock: reads the wall time once, then moves it with Stopwatch.
         "PerformanceTester.Infrastructure/Time/RunClock.cs",
-        // The CloudEvent's `time`: content, never measured.
+        // The `{{now}}` of an event's or a warmup call's body: content, never measured.
+        "PerformanceTester.ApiLoadTesting/ApiWarmup.cs",
         "PerformanceTester.EventPublishing/PublisherConnection.cs",
         // When the comparison was generated: a label.
         "PerformanceTester.Reporting/ComparisonReportGenerator.cs",

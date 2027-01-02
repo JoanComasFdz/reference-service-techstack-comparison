@@ -126,12 +126,12 @@ internal static class TestReportContent
             ApiConcurrentWorkers = config.Api.Workers,
             WarmupEvents = config.WarmupEventCount.Value,
             WarmupApiCalls = config.WarmupApiCallCount.Value,
-            RabbitmqExchange = ReferenceServiceExchange.Name,
+            RabbitmqExchange = config.Profile.Exchange.Value,
             ConsumerQueue = EventConsumer.DefaultQueueName,
-            ApiEndpoint = config.ApiUrl.Value,
-            WriteApiEndpoint = config.WriteApiUrl.Value,
-            PublishEventType = EventPublisher.EventType,
-            ConsumeEventType = EventConsumer.EventType,
+            ApiEndpoint = config.ReadCall.Url.Value,
+            WriteApiEndpoint = config.WriteCall.Url.Value,
+            PublishEventType = config.Profile.Published.RoutingKey.Value,
+            ConsumeEventType = config.Profile.Replies.Value,
         };
     }
 

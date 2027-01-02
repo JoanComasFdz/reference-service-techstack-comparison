@@ -15,6 +15,8 @@ internal static class Settings
 
     private static readonly Functional.Option<string> GoDatabase = new Functional.Option<string>.Some("go_db");
 
+    private static readonly Functional.Option<Result<string, string>> ReferenceProfile = new Functional.Option<Result<string, string>>.None();
+
     /// <summary>The options as <c>performance-tester test --database go_db</c> sees them.</summary>
     public static readonly TestOptionValues Defaults = new(
         Events: 10000,
@@ -30,7 +32,8 @@ internal static class Settings
         WarmupInactivityTimeout: "30s",
         RabbitMqContainer: NotTyped,
         PostgresContainer: NotTyped,
-        MaxApiFailures: 3);
+        MaxApiFailures: 3,
+        Profile: ReferenceProfile);
 
     private static readonly IReadOnlyDictionary<string, string> NoValues = new Dictionary<string, string>();
 

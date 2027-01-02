@@ -1,6 +1,6 @@
 # PerformanceTester.EventConsuming
 
-Consumes the events the service under test publishes after processing each one (`instrumentstatus.kpi.updated`), counts them, and measures their throughput. The event test publishes N events and waits here until the service has processed all N.
+Consumes the events the service under test publishes after processing each one (for the reference services, `instrumentstatus.kpi.updated`; the caller names them, Orchestration from the service's profile), counts them, and measures their throughput. The event test publishes N events and waits here until the service has processed all N.
 
 <a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/EventConsuming/"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="how-it-works-preview-dark.webp">
@@ -14,7 +14,8 @@ Consumes the events the service under test publishes after processing each one (
 ```csharp
 builder.Services.AddEventConsuming(rabbitMqConnectionString); // a RabbitMqConnectionString; optional 2nd: the queue name (default EventConsumer.DefaultQueueName, "performancetesterdotnet")
 var consumer = builder.Build().Services.GetRequiredService<EventConsumer>();
-var connected = await consumer.ConnectAsync(ct);   // Result<ConsumerConnection, string>: connected, queue bound, consuming; or why not
+var events = new ServiceEvents(exchange, routingKey);  // an ExchangeName and a RoutingKey
+var connected = await consumer.ConnectAsync(events, ct); // Result<ConsumerConnection, string>: connected, queue bound, consuming; or why not
 // then, on the connection:
 var tracked = await connection.TrackEventsAsync(count, inactivityTimeout, progress => { /* EventConsumerProgress */ }, ct);
 // Result<IReadOnlyList<EventThroughputSample>, string>: the call's throughput samples, oldest first, when count
@@ -24,7 +25,7 @@ await connection.DisposeAsync();      // the consumer can open a new connection 
 ```
 
 - `AddEventConsuming` throws `ArgumentException` for a connection string that isn't an `amqp://` or `amqps://` URI, or an empty queue name.
-- `ConnectAsync` fails (`RabbitMQ can't be reached: …`) when RabbitMQ can't be reached. It binds the queue before it returns, so call it before anyone publishes. Each call opens a new connection, with its own count starting at zero, which its caller owns and disposes.
+- `ConnectAsync` fails (`RabbitMQ can't be reached: …`) when RabbitMQ can't be reached. It declares the exchange (a durable topic exchange, Infrastructure's `TopicExchange`) and binds the queue with the routing key before it returns, so call it before anyone publishes. Each call opens a new connection, with its own count starting at zero, which its caller owns and disposes.
 - Tracking needs a connection, so it can't be called before connecting or after closing.
 - `TrackEventsAsync` takes the shared kernel's `InactivityTimeout` (parsed from `30s`, `2m`, …, so never negative) and throws `OperationCanceledException` when its token is cancelled. One tracking call at a time.
 
@@ -49,9 +50,9 @@ The call returns its own samples when it reaches the target; the consumer keeps 
 
 | Folder | Role |
 |---|---|
-| (root) | The public API: `EventConsumer` (registered by `AddEventConsuming(...)`), the `ConsumerConnection` it hands over, which runs the tracking loop, and their data (`EventConsumerProgress`, `EventThroughputSample`). |
+| (root) | The public API: `EventConsumer` (registered by `AddEventConsuming(...)`), the `ConsumerConnection` it hands over, which runs the tracking loop, and their data (`ServiceEvents`, `EventConsumerProgress`, `EventThroughputSample`). |
 | `Tracking/` | Pure: what one tracking call decides at each tick, and its samples. |
-| `RabbitMq/` | Counting deliveries on RabbitMQ's callback, the queue's subscription, and which broker errors are expected (`BrokerErrors`: the same list as EventPublishing's, which it can't share, since slices don't reference each other and Infrastructure references no package). |
-| `ValueObjects/` | `QueueName`; the connection string and event count come from Infrastructure. |
+| `RabbitMq/` | Counting deliveries on RabbitMQ's callback, the prefetch, and which broker errors are expected (`BrokerErrors`: the same list as EventPublishing's, which it can't share, since slices don't reference each other and Infrastructure references no package). |
+| `ValueObjects/` | `QueueName`; the connection string, exchange name, routing key and event count come from Infrastructure. |
 
 The pure code is unit-tested in `PerformanceTester.EventConsuming.Tests`; the integration tests consume from a Testcontainers RabbitMQ.

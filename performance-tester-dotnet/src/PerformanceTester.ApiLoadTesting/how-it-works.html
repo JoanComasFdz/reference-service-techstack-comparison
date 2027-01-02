@@ -209,8 +209,10 @@
 <h1>How ApiLoadTesting works</h1>
 <p class="lede">
   After the event test, <code>ApiLoadTester</code> loads the service's API with <a href="https://grafana.com/docs/k6/latest/" target="_blank" rel="noopener">k6</a>, twice: virtual
-  users read <code>GET /kpi</code> in a loop for a set duration (<code>LoadRequest.Read</code>), then post events to
-  <code>POST /instrument-status</code> for the same duration (<code>LoadRequest.Write</code>). The result says how many requests were made, how many failed, how long
+  users call the service's read API in a loop for a set duration (<code>LoadRequest.Read</code>; for the reference
+  services, <code>GET /kpi</code>), then its write API for the same duration (<code>LoadRequest.Write</code>; <code>POST
+  /instrument-status</code>). Each is an <code>ApiCall</code> from the service's profile: method, URL, body template,
+  expected status and, optionally, a field of the answer that must hold a whole number. The result says how many requests were made, how many failed, how long
   they took and how fast they went. This page shows a run step by step, how k6's output is read while it runs, the
   script, the summary and k6's exit codes. The animations are simulations written in this page; they do not run k6 or
   the real code.
@@ -411,13 +413,16 @@
 <!-- ============================================================ -->
 <h2>4. The script</h2>
 <p>
-  <code>K6Script.Render</code> fills a template. Each virtual user sends the request in a loop and checks the answer: a
-  read <code>GET</code>s the URL and expects <code>200</code>; a write <code>POST</code>s a new
-  <code>instrument.status.changed</code> CloudEvent, in the shape the tester publishes to RabbitMQ, and expects
-  <code>201</code> with a numeric <code>id</code>. Only the expected status (<code>200</code> or <code>201</code>) counts
+  <code>K6Script.Render</code> fills a template. Each virtual user makes the call in a loop and checks the answer: the
+  call's method and URL, with its body template (Infrastructure's <code>PayloadTemplate</code>) rendered in JavaScript
+  for each call, as the tester renders event bodies (<code>{{seq}}</code> is the call's number in the test,
+  <code>{{id}}</code> the virtual user and its iteration). It expects the call's status and, when the call names an
+  integer field, a whole number in it: the reference services' read expects <code>200</code>, their write
+  <code>POST</code>s an <code>instrument.status.changed</code> CloudEvent and expects <code>201</code> with a numeric
+  <code>id</code>. Only the expected status counts
   as a success in the <code>expected_response</code> tag, the one tag k6 writes on its points. After as many failed requests in a row as the limit, it calls <code>exec.test.abort</code>, and k6
-  exits with code 108. A limit of 0 never aborts. The URL is written as a JSON string, so a quote in it can't break the
-  script. The duration is whole seconds, or milliseconds when it isn't a whole number of seconds.
+  exits with code 108. A limit of 0 never aborts. The URL, the method and the body's parts are written as JSON literals, so a quote in them can't break
+  the script. The duration is whole seconds, or milliseconds when it isn't a whole number of seconds.
 </p>
 <div class="panel">
   <div class="form">
@@ -511,7 +516,8 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
   <tr><td><code>ApiLoadTesterLogs.cs</code></td><td><span class="pill shell">shell</span></td><td>The log events of <code>ApiLoadTester</code>: one <code>[LoggerMessage]</code> extension method on <code>ILogger</code> per event.</td></tr>
     <tr><td><code>ApiWarmup.cs</code></td><td><span class="pill shell">shell</span></td><td>The unmeasured warmup before the tests: sends a <code>LoadRequest</code> a number of times, one call at a time, with one <code>HttpClient</code> (no k6). Each call waits up to 2&nbsp;s. A failed or timed-out call is logged and counted, never thrown; after 10 calls in a row got no answer (a connection error or a timeout), the batch stops and fails.</td></tr>
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddApiLoadTesting</code>: registers <code>ApiLoadTester</code> and <code>ApiWarmup</code> as singletons.</td></tr>
-  <tr><td><code>LoadRequest.cs</code></td><td><span class="pill data">data</span></td><td>What to send (union): <code>Read</code> or <code>Write</code>, each with its URL.</td></tr>
+  <tr><td><code>LoadRequest.cs</code></td><td><span class="pill data">data</span></td><td>Which test (union): <code>Read</code> or <code>Write</code>, each with its <code>ApiCall</code>.</td></tr>
+  <tr><td><code>ApiCall.cs</code></td><td><span class="pill data">data</span></td><td>Record: the method, URL, optional body template, expected status and optional integer field of one call.</td></tr>
   <tr><td><code>K6/K6Script.cs</code></td><td><span class="pill pure">pure</span></td><td>The script's text, and the duration as k6 reads it.</td></tr>
   <tr><td><code>K6/K6Output.cs</code></td><td><span class="pill pure">pure</span></td><td><code>ParseLine</code>: a JSON line into a <code>K6Point</code>, or why it was skipped. <code>IsUnusedPoint</code>: whether a line's bytes are a point of an unused metric.</td></tr>
   <tr><td><code>K6/K6Exit.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Interpret</code>: the exit code into an outcome or a failure; <code>AbortReason</code>.</td></tr>
@@ -592,35 +598,36 @@ time="2026-12-17T19:25:29Z" level=error msg="test aborted: Aborting: 3 consecuti
     return JSON.stringify(text).replace(/'/g, "\\u0027").replace(/&/g, "\\u0026").replace(/</g, "\\u003C")
       .replace(/>/g, "\\u003E").replace(/\+/g, "\\u002B");
   }
-  const READ_REQUEST = `
-// Only 200 counts as a success in expected_response, as in the check.
-http.setResponseCallback(http.expectedStatuses(200));
-
-function send() {
-  let response = http.get(url);
-  return check(response, {
-    'status is 200': (r) => r.status === 200,
-  });
-}
-`;
-  const WRITE_REQUEST = `
-// Only 201 counts as a success in expected_response, as in the check.
-http.setResponseCallback(http.expectedStatuses(201));
+  const READ_CALL = `const method = "GET";
+const expectedStatus = 200;
+const integerField = null;
+const bodyParts = null;`;
+  const WRITE_CALL = `const method = "POST";
+const expectedStatus = 201;
+const integerField = "id";
+const bodyParts = [{ kind: 'text', value: "{\\u0022specversion\\u0022:\\u00221.0\\u0022,\\u0022id\\u0022:\\u0022" },
+  { kind: 'id' }, …, { kind: 'cycle', count: 999 }, …, { kind: 'pick', values: ["IDLE", "RUNNING", "IDLE", "ERROR", "RUNNING", "ERROR"] }, …];`;
+  const SEND = `
+// Only the expected status counts as a success in expected_response, as in the check.
+http.setResponseCallback(http.expectedStatuses(expectedStatus));
 
 const params = { headers: { 'Content-Type': 'application/json' } };
-const transitions = [ ['IDLE', 'RUNNING'], ['RUNNING', 'IDLE'], … ];
 
-function statusChangedEvent() {
-  // an instrument.status.changed CloudEvent: id \${vu}-\${iteration},
-  // data: { deviceId: 'DEVICE-NNN', previousStatus, currentStatus, timestamp }
+function renderBody() {
+  // the body's parts, filled in as PayloadTemplate.Render fills them: the sequence is
+  // exec.scenario.iterationInTest, the id \${vu}-\${iteration}, now the time
+}
+
+const checks = { [\`status is \${expectedStatus}\`]: (r) => r.status === expectedStatus };
+if (integerField !== null) {
+  checks[\`body has the \${integerField}\`] = (r) => hasInteger(r);
 }
 
 function send() {
-  let response = http.post(url, statusChangedEvent(), params);
-  return check(response, {
-    'status is 201': (r) => r.status === 201,
-    'body has the id': (r) => hasId(r),
-  });
+  let response = bodyParts === null
+    ? http.request(method, url, null)
+    : http.request(method, url, renderBody(), params);
+  return check(response, checks);
 }
 `;
   function renderScript(kind, url, ms, vus, limit) {
@@ -631,6 +638,7 @@ import exec from 'k6/execution';
 let consecutiveFailures = 0;
 const maxConsecutiveFailures = ${limit};
 const url = ${jsonLiteral(url)};
+${kind === "write" ? WRITE_CALL : READ_CALL}
 
 export let options = {
   duration: '${formatDuration(ms)}',
@@ -639,7 +647,7 @@ export let options = {
   // others made up half the bytes.
   systemTags: ['expected_response'],
 };
-${kind === "write" ? WRITE_REQUEST : READ_REQUEST}
+${SEND}
 export default function() {
   let success = send();
 

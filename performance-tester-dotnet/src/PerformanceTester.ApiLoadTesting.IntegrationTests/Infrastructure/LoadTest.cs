@@ -24,12 +24,12 @@ public sealed record LoadTest(
         var duration = LoadDuration.Parse(time).OrThrow();
         var users = ValueObjects.VirtualUsers.Parse(virtualUsers).OrThrow();
         var limit = ConsecutiveFailureLimit.Parse(failureLimit).OrThrow();
-        var read = new LoadRequest.Read(targetUrl);
+        var read = ReferenceCalls.Read(targetUrl);
         return new LoadTest(read, duration, users, limit, ApiLoadTester.DefaultScriptDirectory);
     }
 
     /// <summary>The same load test, posting events to the server instead of reading from it.</summary>
-    public LoadTest Writing() => this with { Request = new LoadRequest.Write(Request.Target) };
+    public LoadTest Writing() => this with { Request = ReferenceCalls.Write(Request.Target) };
 
     /// <summary>The same load test, writing its script to <paramref name="directory"/>.</summary>
     public LoadTest WritingScriptTo(DirectoryInfo directory) => this with { ScriptDirectory = directory };

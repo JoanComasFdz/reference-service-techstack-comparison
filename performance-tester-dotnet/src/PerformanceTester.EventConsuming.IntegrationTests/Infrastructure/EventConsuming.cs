@@ -13,6 +13,9 @@ namespace PerformanceTester.EventConsuming.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class EventConsuming : IDisposable
 {
+    // The reference service's replies: the tests publish to the queue directly, so any routing key would do.
+    private static readonly ServiceEvents Replies = new(ReferenceEvents.Exchange, ReferenceEvents.KpiUpdated);
+
     private readonly IHost _host;
     private Option<ConsumerConnection> _connection = new Option<ConsumerConnection>.None();
 
@@ -53,7 +56,7 @@ public sealed class EventConsuming : IDisposable
     /// </summary>
     public async Task<Result<ConsumerConnection, string>> ConnectAsync(CancellationToken cancellationToken = default)
     {
-        var connected = await Consumer.ConnectAsync(cancellationToken);
+        var connected = await Consumer.ConnectAsync(Replies, cancellationToken);
         Connected = new Option<Result<ConsumerConnection, string>>.Some(connected);
         connected.Tap(connection => _connection = new Option<ConsumerConnection>.Some(connection));
         return connected;
