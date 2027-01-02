@@ -9,7 +9,7 @@ namespace PerformanceTester.Cli.Testing;
 /// <param name="RabbitMqContainer">The container <c>--rabbitmq-container</c> names; none: the configuration's.</param>
 /// <param name="WarmupFixed">Whether <c>--warmup-fixed</c> was given: the warmup always runs to its limits.</param>
 /// <param name="Profile">
-/// The text of the file <c>--profile</c> names, or why it couldn't be read; none: the reference service's profile.
+/// The file <c>--profile</c> names, or why it couldn't be read; none: the reference service's profile.
 /// </param>
 /// <param name="PostgresContainer">The container <c>--postgres-container</c> names; none: the configuration's.</param>
 internal sealed record TestOptionValues(
@@ -27,4 +27,4 @@ internal sealed record TestOptionValues(
     Option<string> RabbitMqContainer,
     Option<string> PostgresContainer,
     int MaxApiFailures,
-    Option<Result<string, string>> Profile);
+    Option<Result<ProfileFile, string>> Profile);

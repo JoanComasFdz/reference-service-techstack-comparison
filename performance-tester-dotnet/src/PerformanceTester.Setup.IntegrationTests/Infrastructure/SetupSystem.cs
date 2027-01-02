@@ -10,8 +10,8 @@ namespace PerformanceTester.Setup.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// System under test for Setup integration tests: the production <see cref="ServiceDiscovery"/>,
-/// <see cref="DatabaseCleaner"/>, <see cref="RowCounter"/> and
-/// <see cref="QueueCleaner"/>, built through <c>AddSetup</c> against the
+/// <see cref="DatabaseCleaner"/>, <see cref="RowCounter"/>, <see cref="QueueCleaner"/>,
+/// <see cref="ServiceLauncher"/>, <see cref="DatabaseCreator"/> and <see cref="DatabaseSeeder"/>, built through <c>AddSetup</c> against the
 /// test's PostgreSQL and RabbitMQ vhost.
 /// </summary>
 public sealed class SetupSystem : IntegrationTesting.VhostIsolatedSystem
@@ -29,6 +29,15 @@ public sealed class SetupSystem : IntegrationTesting.VhostIsolatedSystem
 
     /// <summary>Empties the queues of the test's vhost.</summary>
     public QueueCleaner QueueCleaner { get; private set; } = null!;
+
+    /// <summary>Builds and starts services, pointed at the test's PostgreSQL and RabbitMQ.</summary>
+    public ServiceLauncher ServiceLauncher { get; private set; } = null!;
+
+    /// <summary>Creates the test's databases.</summary>
+    public DatabaseCreator DatabaseCreator { get; private set; } = null!;
+
+    /// <summary>Loads seed files into the test's databases.</summary>
+    public DatabaseSeeder DatabaseSeeder { get; private set; } = null!;
 
     /// <summary>
     /// A second set of services, for tests of unreachable servers: built for <paramref name="postgresConnectionString"/>
@@ -50,6 +59,9 @@ public sealed class SetupSystem : IntegrationTesting.VhostIsolatedSystem
         DatabaseCleaner = host.Services.GetRequiredService<DatabaseCleaner>();
         RowCounter = host.Services.GetRequiredService<RowCounter>();
         QueueCleaner = host.Services.GetRequiredService<QueueCleaner>();
+        ServiceLauncher = host.Services.GetRequiredService<ServiceLauncher>();
+        DatabaseCreator = host.Services.GetRequiredService<DatabaseCreator>();
+        DatabaseSeeder = host.Services.GetRequiredService<DatabaseSeeder>();
     }
 
     public override void Dispose()

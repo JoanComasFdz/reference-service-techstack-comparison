@@ -42,9 +42,11 @@ public sealed class ServiceProfileTests
         }
         """;
 
+    private static readonly string ProfileFolder = Path.GetTempPath();
+
     private static readonly DateTimeOffset Now = new(2027, 1, 2, 4, 50, 35, TimeSpan.Zero);
 
-    private static IReadOnlyList<string> ParseErrors(string yaml) => ServiceProfile.Parse(yaml).Match(
+    private static IReadOnlyList<string> ParseErrors(string yaml) => ServiceProfile.Parse(yaml, ProfileFolder).Match(
         success => throw new Xunit.Sdk.XunitException("Expected the profile to be rejected"),
         failure => failure.Error);
 
@@ -53,7 +55,7 @@ public sealed class ServiceProfileTests
         [Fact]
         public void AValidProfile_HasEveryField()
         {
-            var profile = ServiceProfile.Parse(MinimalProfile).OrThrow();
+            var profile = ServiceProfile.Parse(MinimalProfile, ProfileFolder).OrThrow();
 
             Assert.Equal("orders", profile.Exchange.Value);
             Assert.Equal("order.placed", profile.Published.RoutingKey.Value);
@@ -68,7 +70,7 @@ public sealed class ServiceProfileTests
         [Fact]
         public void AnObjectBody_IsSentCompactedWithItsPlaceholdersFilledIn()
         {
-            var profile = ServiceProfile.Parse(MinimalProfile).OrThrow();
+            var profile = ServiceProfile.Parse(MinimalProfile, ProfileFolder).OrThrow();
             var values = new PayloadValues(7, "abc", Now);
 
             var body = profile.Published.Body.Render(values);
@@ -78,7 +80,7 @@ public sealed class ServiceProfileTests
         [Fact]
         public void AStringBody_IsSentAsItIs()
         {
-            var profile = ServiceProfile.Parse(MinimalProfile).OrThrow();
+            var profile = ServiceProfile.Parse(MinimalProfile, ProfileFolder).OrThrow();
             var values = new PayloadValues(0, "abc", Now);
 
             var body = profile.Write.Body.Match(some => some.Value.Render(values), none => "none");
@@ -88,7 +90,7 @@ public sealed class ServiceProfileTests
         [Fact]
         public void AnEndpointWithoutABodyOrAnIntegerField_HasNeither()
         {
-            var profile = ServiceProfile.Parse(MinimalProfile).OrThrow();
+            var profile = ServiceProfile.Parse(MinimalProfile, ProfileFolder).OrThrow();
 
             var hasBody = profile.Read.Body.Match(some => true, none => false);
             var hasField = profile.Read.IntegerField.Match(some => true, none => false);
@@ -99,7 +101,7 @@ public sealed class ServiceProfileTests
         [Fact]
         public void AJsonProfile_IsReadAsYaml()
         {
-            var profile = ServiceProfile.Parse(JsonProfile).OrThrow();
+            var profile = ServiceProfile.Parse(JsonProfile, ProfileFolder).OrThrow();
             var values = new PayloadValues(7, "abc", Now);
 
             var body = profile.Published.Body.Render(values);
@@ -110,7 +112,7 @@ public sealed class ServiceProfileTests
         public void ABlockScalarBody_IsSentAsItIs()
         {
             var yaml = MinimalProfile.Replace("    body: id={{id}}", "    body: |\n      id={{id}}\n      seq={{seq}}");
-            var profile = ServiceProfile.Parse(yaml).OrThrow();
+            var profile = ServiceProfile.Parse(yaml, ProfileFolder).OrThrow();
             var values = new PayloadValues(3, "abc", Now);
 
             var body = profile.Write.Body.Match(some => some.Value.Render(values), none => "none");
@@ -123,7 +125,7 @@ public sealed class ServiceProfileTests
             var yaml = MinimalProfile
                 .Replace("    body:\n      orderId", "    body: &order\n      orderId")
                 .Replace("    body: id={{id}}", "    body: *order");
-            var profile = ServiceProfile.Parse(yaml).OrThrow();
+            var profile = ServiceProfile.Parse(yaml, ProfileFolder).OrThrow();
             var values = new PayloadValues(7, "abc", Now);
 
             var published = profile.Published.Body.Render(values);
@@ -136,7 +138,7 @@ public sealed class ServiceProfileTests
         {
             var yaml = MinimalProfile
                 .Replace("line: \"{{seq}}\"", "count: 3\n      ratio: 0.5\n      done: true\n      none: ~\n      code: \"3\"");
-            var profile = ServiceProfile.Parse(yaml).OrThrow();
+            var profile = ServiceProfile.Parse(yaml, ProfileFolder).OrThrow();
             var values = new PayloadValues(0, "abc", Now);
 
             var body = profile.Published.Body.Render(values);
@@ -231,6 +233,143 @@ public sealed class ServiceProfileTests
 
             var errors = ParseErrors(yaml);
             Assert.Equal(expected, errors);
+        }
+
+        private const string ServiceSection = """
+            service:
+              build:
+                - command: go
+                  arguments: [build, -o, orders, .]
+                  folder: src
+              start:
+                command: ./orders
+              environment:
+                DB_HOST: "{{postgres.host}}"
+                SERVER_PORT: "{{port}}"
+              readyLine: listening
+              seed: seed/orders.sql
+            """;
+
+        private static string WithService(string section) => MinimalProfile + "\n" + section;
+
+        private static ServiceSetup ParseSetup(string yaml)
+        {
+            var profile = ServiceProfile.Parse(yaml, ProfileFolder).OrThrow();
+            return profile.Service.Match(
+                some => some.Value,
+                none => throw new Xunit.Sdk.XunitException("Expected the profile to have a service"));
+        }
+
+        [Fact]
+        public void AProfileWithoutAService_HasNone()
+        {
+            var profile = ServiceProfile.Parse(MinimalProfile, ProfileFolder).OrThrow();
+
+            var hasService = profile.Service.Match(some => true, none => false);
+            Assert.False(hasService);
+        }
+
+        [Fact]
+        public void AService_HasItsFoldersAndFilesRelativeToTheProfile()
+        {
+            var yaml = WithService(ServiceSection);
+            string[] expectedArguments = ["build", "-o", "orders", "."];
+            var expectedBuildFolder = Path.Combine(ProfileFolder, "src");
+            var expectedStartFolder = Path.GetFullPath(ProfileFolder);
+            var expectedSeed = Path.Combine(ProfileFolder, "seed", "orders.sql");
+
+            var setup = ParseSetup(yaml);
+
+            var build = Assert.Single(setup.Build);
+            Assert.Equal("go", build.Command.Value);
+            Assert.Equal(expectedArguments, build.Arguments);
+            Assert.Equal(expectedBuildFolder, build.Folder.Value);
+            Assert.Equal("./orders", setup.Start.Command.Value);
+            Assert.Equal(expectedStartFolder, setup.Start.Folder.Value);
+            var seed = setup.Seed.Match(some => some.Value.Value, none => "none");
+            Assert.Equal(expectedSeed, seed);
+        }
+
+        [Fact]
+        public void AService_HasItsEnvironmentReadyLineAndTheDefaultStartTimeout()
+        {
+            var yaml = WithService(ServiceSection);
+            string[] expectedNames = ["DB_HOST", "SERVER_PORT"];
+            string[] expectedTemplates = ["{{postgres.host}}", "{{port}}"];
+
+            var setup = ParseSetup(yaml);
+
+            var names = setup.Environment.Select(setting => setting.Name.Value);
+            Assert.Equal(expectedNames, names);
+            var templates = setup.Environment.Select(setting => setting.Value.Template);
+            Assert.Equal(expectedTemplates, templates);
+            var readyLine = setup.ReadyLine.Match(some => some.Value.Value, none => "none");
+            Assert.Equal("listening", readyLine);
+            Assert.Equal(TimeSpan.FromSeconds(60), setup.StartTimeout.Value);
+        }
+
+        [Fact]
+        public void AServiceWithOnlyAStartCommand_HasNoBuildEnvironmentReadyLineOrSeed()
+        {
+            var yaml = WithService("service:\n  start:\n    command: orders\n");
+
+            var setup = ParseSetup(yaml);
+
+            Assert.Empty(setup.Build);
+            Assert.Empty(setup.Start.Arguments);
+            Assert.Empty(setup.Environment);
+            var hasReadyLine = setup.ReadyLine.Match(some => true, none => false);
+            var hasSeed = setup.Seed.Match(some => true, none => false);
+            Assert.False(hasReadyLine);
+            Assert.False(hasSeed);
+        }
+
+        [Fact]
+        public void SeveralMistakesInAService_AreAllListedWithWhereTheyAre()
+        {
+            var yaml = WithService("""
+                service:
+                  build:
+                    - command: ""
+                    - make
+                  environment:
+                    1DB: x
+                    DB_HOST: "{{postgres.hots}}"
+                    PORT: 8094
+                  startTimeout: 0s
+                  ports: 8094
+                """);
+
+            var errors = ParseErrors(yaml);
+
+            Assert.Equal(8, errors.Count);
+            Assert.Contains(errors, error => error.StartsWith("service.ports: Unknown field (known: build, start, ", StringComparison.Ordinal));
+            Assert.Contains("service.start: Missing", errors);
+            Assert.Contains(errors, error => error.StartsWith("service.build[0].command: ", StringComparison.Ordinal));
+            Assert.Contains("service.build[1]: Must be an object", errors);
+            Assert.Contains(errors, error => error.StartsWith("service.environment.1DB: ", StringComparison.Ordinal));
+            Assert.Contains(errors, error => error.StartsWith("service.environment.DB_HOST: Unknown placeholder {{postgres.hots}}", StringComparison.Ordinal));
+            Assert.Contains("service.environment.PORT: Must be a string", errors);
+            Assert.Contains(errors, error => error.StartsWith("service.startTimeout: ", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void EveryImplementationsProfile_IsValid()
+        {
+            var profiles = ImplementationProfiles.Find();
+
+            var invalid = profiles.SelectMany(FindMistakes).ToList();
+            Assert.NotEmpty(profiles);
+            Assert.Empty(invalid);
+        }
+
+        private static IEnumerable<string> FindMistakes(string path)
+        {
+            var yaml = File.ReadAllText(path);
+            var folder = Path.GetDirectoryName(path) ?? path;
+            var parsed = ServiceProfile.Parse(yaml, folder);
+            var errors = parsed.Match(success => [], failure => failure.Error);
+            return errors.Select(error => $"{path}: {error}");
         }
     }
 

@@ -268,11 +268,11 @@
   <rect class="box-pure" x="420" y="276" width="180" height="56" rx="6"></rect>
   <text x="510" y="299" text-anchor="middle">TestReportContent</text>
   <text x="510" y="317" text-anchor="middle" class="small">.Build</text>
-  <text x="410" y="372" text-anchor="middle" class="small">Recordings: EventTest → WriteApiTest; Teardown: disconnect (finally)</text>
+  <text x="410" y="372" text-anchor="middle" class="small">Recordings: EventTest → WriteApiTest; Teardown: disconnect, stop (finally)</text>
   <text x="410" y="390" text-anchor="middle" class="small">Reporting: collect samples, write JSON and chart</text>
 
   <g id="slices">
-    <rect class="box-os" x="680" y="14" width="310" height="40" rx="6"></rect><text x="835" y="39" text-anchor="middle">Setup: find, clear</text>
+    <rect class="box-os" x="680" y="14" width="310" height="40" rx="6"></rect><text x="835" y="39" text-anchor="middle">Setup: start, find, clear, seed</text>
     <rect class="box-os" x="680" y="64" width="310" height="40" rx="6"></rect><text x="835" y="89" text-anchor="middle">EventPublisher / EventConsumer</text>
     <rect class="box-os" x="680" y="114" width="310" height="40" rx="6"></rect><text x="835" y="139" text-anchor="middle">Process, System, Docker monitors</text>
     <rect class="box-os" x="680" y="164" width="310" height="40" rx="6"></rect><text x="835" y="189" text-anchor="middle">ApiLoadTester (k6)</text>
@@ -311,13 +311,15 @@
   output to the next (Setup's process ID to the event test, every phase's times to the report). The first failure ends
   the run with a <code>TestRunError</code> naming the phase. Setup hands over both connections in a
   <code>ServiceUnderTest</code>, and only when it succeeds; when a later Setup step fails, it closes the consumer it
-  opened. Teardown runs in a <code>finally</code> after a successful Setup: once, whatever ended the measured phases,
-  and not cancellable, so both connections always close. The monitors'
+  opened, and stops the service it started. Teardown runs in a <code>finally</code> after a successful Setup: once,
+  whatever ended the measured phases, and not cancellable, so both connections always close and a service the run
+  started always stops. The monitors'
   recordings live in <code>MonitorRecordings</code> from the event test to the end of the write API test, and an
   <code>await using</code> stops them however those phases end.
   Reporting runs only after a measured run. The event test and the write test each end by counting the rows the service
-  stored (Setup's <code>RowCounter</code>): both start from an emptied database, so the count should be one row per event
-  and one per successful write. It goes in the report, and a count that doesn't match is a warning, not a failure:
+  stored (Setup's <code>RowCounter</code>): both start from an emptied database, holding only the profile's seed rows,
+  which the count leaves out (<code>StoredRows</code>), so the count should be one row per event and one per successful
+  write. It goes in the report, and a count that doesn't match is a warning, not a failure:
   <code>compare</code> shows the run but doesn't rank it. Pick what happens:
 </p>
 <div class="panel">
@@ -451,10 +453,11 @@
   <tr><td><code>ServiceCollectionExtensions.cs</code></td><td><span class="pill shell">shell</span></td><td><code>AddOrchestration</code>: every slice, and <code>Orchestrator</code>.</td></tr>
   <tr><td><code>TestConfiguration.cs</code>, <code>TestRunProgress.cs</code>, <code>TestRunError.cs</code>, <code>TestPhase.cs</code>, <code>WarmupMode.cs</code></td><td><span class="pill data">data</span></td><td>The settings; the progress union; the failure; the phases; whether the warmup stops once steady or runs to its limits.</td></tr>
   <tr><td><code>ApiSettings.cs</code>, <code>MonitoredContainers.cs</code>, <code>ContainerOverrides.cs</code>, <code>PostgresServer.cs</code></td><td><span class="pill data">data</span></td><td>The API tests' settings, the containers to monitor, the containers a run names instead, the PostgreSQL server: each parsed here from plain values into the slices' own value objects, so the CLI never needs a slice's type.</td></tr>
-  <tr><td><code>ServiceProfile.cs</code>, <code>ApiEndpoint.cs</code></td><td><span class="pill data">data</span></td><td>What the run sends the service and waits for: the exchange, the event it publishes, the routing key of the service's replies, and the read and write APIs. <code>Parse</code> reads a profile's YAML; <code>Reference</code> is the reference services', built in.</td></tr>
-  <tr><td><code>Profiles/ProfileYaml.cs</code>, <code>Profiles/ProfileJson.cs</code>, <code>Profiles/ReferenceProfile.cs</code>, <code>Profiles/reference-service.yaml</code></td><td><span class="pill pure">pure</span></td><td>Reading a profile's YAML as a JSON tree, then its fields, listing every mistake with where it is; the reference profile, embedded in the assembly.</td></tr>
+  <tr><td><code>ServiceProfile.cs</code>, <code>ApiEndpoint.cs</code>, <code>ServiceSetup.cs</code></td><td><span class="pill data">data</span></td><td>What the run sends the service and waits for: the exchange, the event it publishes, the routing key of the service's replies, and the read and write APIs; and, optionally, how the run builds, starts and seeds the service itself. <code>Parse</code> reads a profile's YAML; <code>Reference</code> is the reference services', built in.</td></tr>
+  <tr><td><code>Profiles/ProfileYaml.cs</code>, <code>Profiles/ProfileSections.cs</code>, <code>Profiles/ServiceSetupSection.cs</code>, <code>Profiles/ProfileFields.cs</code>, <code>Profiles/ReferenceProfile.cs</code>, <code>Profiles/reference-service.yaml</code></td><td><span class="pill pure">pure</span></td><td>Reading a profile's YAML as a JSON tree, then its fields and its <code>service</code> section, listing every mistake with where it is; the reference profile, embedded in the assembly.</td></tr>
   <tr><td><code>Run/Measured.cs</code>, <code>RunResult.cs</code>, <code>WarmupOutput.cs</code>, <code>WarmupAmount.cs</code>, <code>WarmupBatch.cs</code>, <code>EventTestOutput.cs</code>, <code>ApiTestOutput.cs</code>, <code>WriteApiTestOutput.cs</code>, <code>RecordedPhases.cs</code>, <code>MonitorSamples.cs</code></td><td><span class="pill data">data</span></td><td>What the warmup and the measured phases produced, with their times, the rows the service stored and what the monitors recorded.</td></tr>
-  <tr><td><code>Run/ServiceUnderTest.cs</code></td><td><span class="pill data">data</span></td><td>What Setup hands over: the service's process ID, the <code>ConsumerConnection</code> and the <code>PublisherConnection</code>. Teardown closes both.</td></tr>
+  <tr><td><code>Run/ServiceUnderTest.cs</code></td><td><span class="pill data">data</span></td><td>What Setup hands over: the service's process ID, the <code>ConsumerConnection</code> and the <code>PublisherConnection</code>, the service the run started, and the seeded rows. Teardown closes both connections and stops the service.</td></tr>
+  <tr><td><code>Run/StoredRows.cs</code></td><td><span class="pill pure">pure</span></td><td><code>Subtract</code>: the rows counted after a phase, less the seeded ones.</td></tr>
   <tr><td><code>Run/MonitorRecordings.cs</code></td><td><span class="pill shell">shell</span></td><td>The run's monitor recordings while they run: the event test adds them, <code>StopAsync</code> stops them together after the write API test and returns their <code>MonitorSamples</code>, with when they stopped: where the run's total runtime ends, and disposing it stops them when the run ends some other way.</td></tr>
   <tr><td><code>Warmup/WarmupBatcher.cs</code>, <code>SteadyRate.cs</code></td><td><span class="pill pure">pure</span></td><td>Batch by batch, whether a part of the warmup stops; <code>SteadyRate</code> is the stop rule. The Orchestrator's <code>RunInBatchesAsync</code> runs and times the batches.</td></tr>
   <tr><td><code>Warmup/WarmupCost.cs</code></td><td><span class="pill pure">pure</span></td><td>The time a part lost before full speed: its batches' time minus the time the same work takes at the median rate of its last 6 batches, with a 95 % margin. Goes in the report.</td></tr>
@@ -573,7 +576,7 @@
     // Teardown: always, in a finally
     node("Teardown", "active");
     if (measured) { log("ev", `PhaseStarted(Teardown, "${STARTS.Teardown}")`); }
-    else { log("muted", "cleanup, not reported: Teardown closes both connections, or Setup closed the consumer's if Setup failed"); }
+    else { log("muted", "cleanup, not reported: Teardown closes both connections and stops a service the run started, or Setup closed and stopped them if Setup failed"); }
     await sleep(step);
     if (measured) { log("ev", `PhaseCompleted(Teardown, "${DONE.Teardown}")`); }
     node("Teardown", "ok");
@@ -606,21 +609,22 @@
   const DETAILS = {
     Setup: {
       steps: [
-        "<code>ServiceDiscovery.FindProcessIdAsync</code>: the process listening on the service's port, waiting up to 30&nbsp;s.",
+        "Only when the profile has a <code>service</code> section: <code>DatabaseCreator.CreateIfMissingAsync</code> for the run's database, then <code>ServiceLauncher.LaunchAsync</code>: the build steps, then the service, with the environment's placeholders filled in, until it prints its ready line. Its output goes to <code>service-&lt;timestamp&gt;.log</code> in the results folder. If a step below fails, Setup stops it.",
+        "<code>ServiceDiscovery.FindProcessIdAsync</code>: the process listening on the service's port, waiting up to 30&nbsp;s (the profile's start timeout for a service the run started).",
         "<code>EventConsumer.ConnectAsync</code>: a <code>ConsumerConnection</code> to RabbitMQ, its queue bound (if it can't connect, Setup fails). If a step below fails, Setup closes it.",
         "<code>DockerMonitor.WarmUpAsync</code>: the first Docker API call is slow, so it is made now, not while measuring.",
-        "<code>DatabaseCleaner.ClearAsync</code>: empty the service's tables.",
+        "<code>DatabaseCleaner.ClearAsync</code>: empty the service's tables; then <code>DatabaseSeeder.SeedAsync</code> loads the profile's seed file, when it has one, and <code>RowCounter</code> counts the seeded rows.",
         "<code>QueueCleaner.ClearAllAsync</code>, then 500&nbsp;ms for the consumers to recover.",
         "<code>EventPublisher.ConnectAsync</code>: a <code>PublisherConnection</code>.",
       ],
-      note: "One LINQ query over these steps: the first failure ends Setup with its reason. Its output is a <code>ServiceUnderTest</code>: the process ID and both connections.",
+      note: "One LINQ query over these steps: the first failure ends Setup with its reason. Its output is a <code>ServiceUnderTest</code>: the process ID, both connections, the service the run started and the seeded rows.",
     },
     Warmup: {
       steps: [
         "Events in batches of 500: for each, <code>EventConsumer.TrackEventsAsync</code> (started first so none is missed), <code>EventPublisher.PublishEventsAsync</code>, and wait until they are consumed or the warmup inactivity timeout expires; a failed publish stops the wait at once. Each batch is timed.",
         "<code>WarmupBatcher.Decide</code> (pure) picks the next step from the batch's time: another batch, or stop once the rate is steady (<code>SteadyRate</code>: the median of the last 6 batches is less than 3 % above the median of the 6 before) or the limit is reached. With <code>WarmupMode.Fixed</code> it always runs to the limit. When it stops, <code>WarmupCost</code> works out from the batches the time the part lost before full speed, for the report.",
         "The same for each API, in batches of 1,000 calls through ApiLoadTesting's <code>ApiWarmup</code> (one <code>HttpClient</code>): the profile's read API, then its write API (for the reference services, <code>GET /kpi</code> and <code>POST /instrument-status</code>). A failed or timed-out call is logged, not a failure: the API tests measure failures. Each call waits up to 2&nbsp;s, and 10 calls in a row without an answer fail the warmup: the service has stopped answering.",
-        "Clear the database and the queues again, so the measured test starts empty.",
+        "Clear (and seed) the database and the queues again, so the measured test starts from the same rows.",
       ],
       note: "Not measured: it warms the service, the broker and the database up. Every service gets the same rule, so a JIT runtime warms up for longer than a native one. How much each part did, how long it took and whether it was steady goes into the report, so the comparison can rank the time each service needs to warm up.",
     },
@@ -643,7 +647,7 @@
     },
     WriteApiTest: {
       steps: [
-        "Clear the database, so every service's write test starts from an empty table, then pause for <code>SettleTime</code>.",
+        "Clear (and seed) the database, so every service's write test starts from the same rows, then pause for <code>SettleTime</code>.",
         "<code>ApiLoadTester.RunAsync</code> with a <code>LoadRequest.Write</code>: k6 makes the profile's write call in a loop, for the same duration and workers (for the reference services, it posts a new <code>instrument.status.changed</code> event to <code>/instrument-status</code> and expects <code>201</code> with the new id).",
         "Its result goes into the report apart from the read test (<code>Phase4WriteApi</code>); an abort is handled as in ApiTest.",
       ],
@@ -652,7 +656,8 @@
     Teardown: {
       steps: [
         "<code>service.Publisher.DisposeAsync</code>: closes the publisher's connection.",
-        "<code>service.Consumer.DisposeAsync</code>: closes the consumer's. The monitors stopped already, at the end of the write API test. Nothing is left running, so the same Orchestrator can run again.",
+        "<code>service.Consumer.DisposeAsync</code>: closes the consumer's. The monitors stopped already, at the end of the write API test.",
+        "<code>RunningService.StopAsync</code>, when the run started the service: <code>SIGTERM</code> to it and the processes it started, a kill 10&nbsp;s later if it hasn't ended. Nothing is left running, so the same Orchestrator can run again.",
       ],
       note: "Runs in a finally, once, with no token: after a failure or Ctrl+C too, so nothing keeps running. Reported as a phase only after a measured run.",
     },

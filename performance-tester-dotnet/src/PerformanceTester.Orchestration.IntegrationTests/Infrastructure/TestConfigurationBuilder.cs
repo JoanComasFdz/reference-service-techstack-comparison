@@ -26,6 +26,7 @@ public class TestConfigurationBuilder
     private int _warmupApiCallCount = 5;
     private TimeSpan _warmupInactivityTimeout = TimeSpan.FromSeconds(30);
     private int _maxConsecutiveApiFailures = 3;
+    private ServiceProfile _profile = ServiceProfile.Reference;
 
     public TestConfigurationBuilder WithEventCount(int eventCount)
     {
@@ -105,6 +106,12 @@ public class TestConfigurationBuilder
         return this;
     }
 
+    public TestConfigurationBuilder WithProfile(ServiceProfile profile)
+    {
+        _profile = profile;
+        return this;
+    }
+
     /// <summary>
     /// Parses every value into its value object, as the CLI does: the first invalid one throws, with its reason.
     /// </summary>
@@ -135,7 +142,7 @@ public class TestConfigurationBuilder
                 containers,
                 inactivityTimeout,
                 warmupInactivityTimeout,
-                ServiceProfile.Reference);
+                _profile);
         return configuration.OrThrow();
     }
 

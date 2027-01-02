@@ -110,7 +110,7 @@ internal sealed class TestCommand : Command
     // No default: without it, the reference service's profile, built into the tester.
     private readonly TextOption _profile = new("--profile")
     {
-        Description = "Service profile file (YAML): the events to publish and wait for, and the APIs to call [default: the reference service's]"
+        Description = "Service profile file (YAML): the events to publish and wait for, the APIs to call, and optionally how to build, start and seed the service [default: the reference service's]"
     };
 
     private readonly CommandHost _host;
@@ -193,21 +193,25 @@ internal sealed class TestCommand : Command
     }
 
     /// <summary>
-    /// The profile file's text, or why it couldn't be read. It isn't cleaned of control characters: YAML's line breaks
-    /// and indentation are its structure, and YAML rejects the other control characters. The mistakes found in it are
-    /// cleaned before they are shown (<see cref="TestOptions"/>). Read once, before the run: it is a few kilobytes.
+    /// The profile file's text and its folder, or why it couldn't be read. The text isn't cleaned of control characters:
+    /// YAML's line breaks and indentation are its structure, and YAML rejects the other control characters. The mistakes
+    /// found in it are cleaned before they are shown (<see cref="TestOptions"/>). Read once, before the run: it is a few
+    /// kilobytes.
     /// </summary>
-    private static Result<string, string> ReadProfile(string path)
+    private static Result<ProfileFile, string> ReadProfile(string path)
     {
         try
         {
             var text = File.ReadAllText(path);
-            return new Result<string, string>.Success(text);
+            var fullPath = Path.GetFullPath(path);
+            var folder = Path.GetDirectoryName(fullPath) ?? fullPath;
+            var file = new ProfileFile(text, folder);
+            return new Result<ProfileFile, string>.Success(file);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             var reason = ControlCharacters.Clean(exception.Message);
-            return new Result<string, string>.Failure($"Could not read the profile {path}: {reason}");
+            return new Result<ProfileFile, string>.Failure($"Could not read the profile {path}: {reason}");
         }
     }
 

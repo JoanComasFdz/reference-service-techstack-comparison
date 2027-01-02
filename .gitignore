@@ -146,6 +146,7 @@ Desktop.ini
 
 # Tester
 performance-tester-dotnet/test-results/
+performance-tester-dotnet/go-service-check/
 
 # Orchestration script outputs
 /test-results-*/

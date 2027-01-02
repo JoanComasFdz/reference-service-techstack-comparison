@@ -17,7 +17,8 @@ internal static class ReferenceProfile
             ?? throw new InvalidOperationException($"The embedded resource {ResourceName} is missing");
         using var reader = new StreamReader(stream);
         var yaml = reader.ReadToEnd();
-        // ReferenceProfileTests parse the same file: it is valid, or the build's tests fail.
-        return ServiceProfile.Parse(yaml).OrThrow();
+        // ServiceProfileTests parse the same file: it is valid, or the build's tests fail. It has no service section,
+        // so no path in it is resolved against its folder.
+        return ServiceProfile.Parse(yaml, AppContext.BaseDirectory).OrThrow();
     }
 }

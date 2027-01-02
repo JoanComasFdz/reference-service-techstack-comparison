@@ -44,6 +44,7 @@ public sealed class Orchestrator
 {
     private static readonly TimeSpan ServiceDiscoveryTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan QueueRecoveryDelay = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan OneMillisecond = TimeSpan.FromMilliseconds(1);
 
     /// <summary>
     /// How long the run pauses before each measured phase (the event test, the read API test, the write API test), so
@@ -52,6 +53,9 @@ public sealed class Orchestrator
     /// </summary>
     public static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(2);
 
+    private readonly ServiceLauncher _serviceLauncher;
+    private readonly DatabaseCreator _databaseCreator;
+    private readonly DatabaseSeeder _databaseSeeder;
     private readonly ServiceDiscovery _serviceDiscovery;
     private readonly DatabaseCleaner _databaseCleaner;
     private readonly RowCounter _rowCounter;
@@ -69,6 +73,9 @@ public sealed class Orchestrator
 
     /// <summary>Creates the orchestrator; <see cref="ServiceCollectionExtensions.AddOrchestration"/> registers it.</summary>
     public Orchestrator(
+        ServiceLauncher serviceLauncher,
+        DatabaseCreator databaseCreator,
+        DatabaseSeeder databaseSeeder,
         ServiceDiscovery serviceDiscovery,
         DatabaseCleaner databaseCleaner,
         RowCounter rowCounter,
@@ -84,6 +91,9 @@ public sealed class Orchestrator
         ChartGenerator chartGenerator,
         ILogger<Orchestrator> logger)
     {
+        _serviceLauncher = serviceLauncher;
+        _databaseCreator = databaseCreator;
+        _databaseSeeder = databaseSeeder;
         _serviceDiscovery = serviceDiscovery;
         _databaseCleaner = databaseCleaner;
         _rowCounter = rowCounter;
@@ -154,7 +164,7 @@ public sealed class Orchestrator
         var setUp = await RunPhaseAsync(
             TestPhase.Setup,
             "Starting service discovery and infrastructure setup",
-            () => RunSetupAsync(config, cancellationToken),
+            () => RunSetupAsync(config, testStartTime, cancellationToken),
             found => ToPhaseCompleted(TestPhase.Setup, $"Setup complete, service PID: {found.ProcessId}"),
             reportProgress);
         var measured = await setUp.BindAsync(service => MeasureThenTearDownAsync(
@@ -262,7 +272,7 @@ public sealed class Orchestrator
                        from writeApiTest in RunPhaseAsync(
                            TestPhase.WriteApiTest,
                            writeApiTestStarting,
-                           () => RunWriteApiTestAsync(processId, config, reportProgress, cancellationToken),
+                           () => RunWriteApiTestAsync(service, config, reportProgress, cancellationToken),
                            output => ToApiTestEnded(TestPhase.WriteApiTest, output.Api),
                            reportProgress)
                        select (eventTest, apiTest, writeApiTest);
@@ -352,24 +362,118 @@ public sealed class Orchestrator
     // ---- Setup ----
 
     /// <summary>
-    /// Finds the service, connects the event consumer, then prepares the rest. Setup hands over both connections only
-    /// when it succeeds; otherwise it has closed the consumer's itself.
+    /// Starts the service when the profile says how, finds it, connects the event consumer, then prepares the rest.
+    /// Setup hands over both connections, and the service it started, only when it succeeds; otherwise it has closed
+    /// and stopped them itself.
     /// </summary>
-    private Task<Result<ServiceUnderTest, string>> RunSetupAsync(
+    private async Task<Result<ServiceUnderTest, string>> RunSetupAsync(
         TestConfiguration config,
-        CancellationToken cancellationToken) =>
-        from processId in FindServiceAsync(config, cancellationToken)
-        from consumer in ConnectConsumerAsync(config, cancellationToken)
-        from service in PrepareOrDisconnectAsync(processId, consumer, config, cancellationToken)
-        select service;
+        DateTime testStartTime,
+        CancellationToken cancellationToken)
+    {
+        var launched = await LaunchServiceAsync(config, testStartTime, cancellationToken);
+        return await launched.BindAsync(service => SetUpOrStopAsync(service, config, cancellationToken));
+    }
 
     /// <summary>
-    /// Warms Docker up, clears the database and the queues, and connects the publisher. When any of them fails, or the
-    /// run is cancelled, it closes <paramref name="consumer"/>: no Teardown runs for a run that wasn't set up.
+    /// Creates the service's database when it is missing, then builds and starts the service, when the profile says
+    /// how. Its output goes to <c>service-{timestamp}.log</c> in the results folder.
+    /// </summary>
+    private Task<Result<Option<RunningService>, string>> LaunchServiceAsync(
+        TestConfiguration config,
+        DateTime testStartTime,
+        CancellationToken cancellationToken) =>
+        config.Profile.Service.Match(
+            some => CreateDatabaseAndLaunchAsync(some.Value, config, testStartTime, cancellationToken),
+            none => SucceedWithoutLaunchAsync());
+
+    private Task<Result<Option<RunningService>, string>> CreateDatabaseAndLaunchAsync(
+        ServiceSetup setup,
+        TestConfiguration config,
+        DateTime testStartTime,
+        CancellationToken cancellationToken)
+    {
+        var launch = setup.ToLaunch(config.ServicePort, config.DatabaseName);
+        var logFile = ToServiceLogFile(config, testStartTime);
+        return from created in _databaseCreator.CreateIfMissingAsync(config.DatabaseName, cancellationToken)
+               from service in _serviceLauncher.LaunchAsync(launch, logFile, cancellationToken)
+               select (Option<RunningService>)new Option<RunningService>.Some(service);
+    }
+
+    private static Task<Result<Option<RunningService>, string>> SucceedWithoutLaunchAsync()
+    {
+        var none = new Option<RunningService>.None();
+        Result<Option<RunningService>, string> succeeded = new Result<Option<RunningService>, string>.Success(none);
+        return Task.FromResult(succeeded);
+    }
+
+    private static ServiceLogFile ToServiceLogFile(TestConfiguration config, DateTime testStartTime)
+    {
+        var folder = Path.GetFullPath(config.ResultsFolder.Value);
+        var name = string.Create(CultureInfo.InvariantCulture, $"service-{testStartTime:yyyyMMdd_HHmmss}.log");
+        var path = Path.Combine(folder, name);
+        // A full path, with a file name.
+        return ServiceLogFile.Parse(path).OrThrow();
+    }
+
+    /// <summary>
+    /// Finds the service, connects the event consumer, then prepares the rest. When any of them fails, or the run is
+    /// cancelled, it stops the service the run started.
+    /// </summary>
+    private async Task<Result<ServiceUnderTest, string>> SetUpOrStopAsync(
+        Option<RunningService> launched,
+        TestConfiguration config,
+        CancellationToken cancellationToken)
+    {
+        Result<ServiceUnderTest, string> setUp = new Result<ServiceUnderTest, string>.Failure("Setup was cancelled");
+        try
+        {
+            var timeout = FindDiscoveryTimeout(config);
+            setUp = await (
+                from processId in FindServiceAsync(config, timeout, cancellationToken)
+                from consumer in ConnectConsumerAsync(config, cancellationToken)
+                from service in PrepareOrDisconnectAsync(processId, consumer, launched, config, cancellationToken)
+                select service);
+            return setUp;
+        }
+        finally
+        {
+            // Not cancellable: the service the run started must stop, whatever stopped Setup.
+            await setUp.TapFailureAsync(_ => StopServiceAsync(launched));
+        }
+    }
+
+    /// <summary>
+    /// How long the service has to listen on its port: a service the run started has its profile's start timeout, as
+    /// its build may have just finished.
+    /// </summary>
+    private static TimeSpan FindDiscoveryTimeout(TestConfiguration config) =>
+        config.Profile.Service.Match(
+            some => some.Value.StartTimeout.Value,
+            none => ServiceDiscoveryTimeout);
+
+    private async Task StopServiceAsync(Option<RunningService> launched)
+    {
+        await launched.Match(
+            some => StopLaunchedServiceAsync(some.Value),
+            none => Task.CompletedTask);
+    }
+
+    private async Task StopLaunchedServiceAsync(RunningService service)
+    {
+        _logger.LogStoppingService();
+        await service.StopAsync();
+    }
+
+    /// <summary>
+    /// Warms Docker up, empties and seeds the database, clears the queues, and connects the publisher. When any of them
+    /// fails, or the run is cancelled, it closes <paramref name="consumer"/>: no Teardown runs for a run that wasn't set
+    /// up.
     /// </summary>
     private async Task<Result<ServiceUnderTest, string>> PrepareOrDisconnectAsync(
         ProcessId processId,
         ConsumerConnection consumer,
+        Option<RunningService> launched,
         TestConfiguration config,
         CancellationToken cancellationToken)
     {
@@ -378,10 +482,11 @@ public sealed class Orchestrator
         {
             prepared = await (
                 from dockerWarmedUp in WarmUpDockerAsync(cancellationToken)
-                from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database", cancellationToken)
+                from databaseReset in ResetDatabaseAsync(config, "Failed to clear database", cancellationToken)
+                from seededRows in CountSeededRowsAsync(config, cancellationToken)
                 from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues", cancellationToken)
                 from publisher in ConnectPublisherAsync(config, cancellationToken)
-                select new ServiceUnderTest(processId, consumer, publisher));
+                select new ServiceUnderTest(processId, consumer, publisher, launched, seededRows));
             return prepared;
         }
         finally
@@ -397,10 +502,10 @@ public sealed class Orchestrator
         await consumer.DisposeAsync();
     }
 
-    private async Task<Result<ProcessId, string>> FindServiceAsync(TestConfiguration config, CancellationToken cancellationToken)
+    private async Task<Result<ProcessId, string>> FindServiceAsync(TestConfiguration config, TimeSpan timeout, CancellationToken cancellationToken)
     {
         _logger.LogDiscoveringService();
-        var found = await _serviceDiscovery.FindProcessIdAsync(config.ServicePort, ServiceDiscoveryTimeout, cancellationToken);
+        var found = await _serviceDiscovery.FindProcessIdAsync(config.ServicePort, timeout, cancellationToken);
         found.Tap(_logger.LogServiceDiscovered);
         return found;
     }
@@ -430,6 +535,43 @@ public sealed class Orchestrator
         return _databaseCleaner.ClearAsync(config.DatabaseName, cancellationToken)
             .MapError(error => $"{failurePrefix} '{config.DatabaseName}': {error.Describe()}");
     }
+
+    /// <summary>
+    /// Empties the database, then loads the profile's seed file into it, when it has one: every phase starts from the
+    /// same rows.
+    /// </summary>
+    private Task<Result<Unit, string>> ResetDatabaseAsync(TestConfiguration config, string failurePrefix, CancellationToken cancellationToken) =>
+        from cleared in ClearDatabaseAsync(config, failurePrefix, cancellationToken)
+        from seeded in SeedDatabaseAsync(config, cancellationToken)
+        select seeded;
+
+    private Task<Result<Unit, string>> SeedDatabaseAsync(TestConfiguration config, CancellationToken cancellationToken)
+    {
+        var seed = FindSeedFile(config);
+        return seed.Match(
+            some => _databaseSeeder.SeedAsync(config.DatabaseName, some.Value, cancellationToken),
+            none => Task.FromResult(NothingToDo));
+    }
+
+    /// <summary>The rows the seed file loads, which the stored-row counts leave out: zero without one.</summary>
+    private Task<Result<RowCount, string>> CountSeededRowsAsync(TestConfiguration config, CancellationToken cancellationToken)
+    {
+        var seed = FindSeedFile(config);
+        return seed.Match(
+            some => _rowCounter.CountAsync(config.DatabaseName, cancellationToken),
+            none => Task.FromResult(NoRows));
+    }
+
+    private static Option<SeedFile> FindSeedFile(TestConfiguration config) =>
+        from setup in config.Profile.Service
+        from file in setup.Seed
+        select file;
+
+    private static readonly Result<Unit, string> NothingToDo = new Result<Unit, string>.Success(Unit.Value);
+
+    // Zero is a valid count.
+    private static readonly RowCount ZeroRows = RowCount.Parse(0).OrThrow();
+    private static readonly Result<RowCount, string> NoRows = new Result<RowCount, string>.Success(ZeroRows);
 
     /// <summary>Purges the queues, then gives the consumers a moment to recover.</summary>
     private async Task<Result<Unit, string>> ClearQueuesAsync(string failurePrefix, CancellationToken cancellationToken)
@@ -466,7 +608,7 @@ public sealed class Orchestrator
         var warmedUp = from events in RunInBatchesAsync("events", eventsPlan, size => WarmUpEventsAsync(config, service, size, cancellationToken))
                        from apiCalls in RunInBatchesAsync("API calls", apiPlan, size => CallApiAsync(read, size, cancellationToken))
                        from writeApiCalls in RunInBatchesAsync("write API calls", apiPlan, size => CallApiAsync(write, size, cancellationToken))
-                       from databaseCleared in ClearDatabaseAsync(config, "Failed to clear database during warmup", cancellationToken)
+                       from databaseReset in ResetDatabaseAsync(config, "Failed to clear database during warmup", cancellationToken)
                        from queuesCleared in ClearQueuesAsync("Failed to clear RabbitMQ queues during warmup", cancellationToken)
                        select (Events: events, ApiCalls: apiCalls, WriteApiCalls: writeApiCalls);
         var amounts = await warmedUp;
@@ -545,7 +687,7 @@ public sealed class Orchestrator
         var tested = from settled in SettleAsync("event test", cancellationToken)
                      from recording in StartRecordingsAsync(processId, recordings, config, cancellationToken)
                      from events in MeasureInWindowAsync(processId, () => PublishAndTrackAsync(service, config, reportProgress, cancellationToken))
-                     from rows in CountStoredEventsAsync(config, cancellationToken)
+                     from rows in CountStoredRowsAsync(service, config, cancellationToken)
                      let consumed = events.Output
                      select new EventTestOutput(consumed.Published, events.Start, events.End, events.CpuTime, rows, consumed.ThroughputSamples);
         var measured = await tested;
@@ -646,11 +788,13 @@ public sealed class Orchestrator
     }
 
     /// <summary>
-    /// Counts the rows the service stored in the event test, which started from an empty database: one per event when
-    /// it did the work it answered for. A count that doesn't match is recorded, not a failure: the report shows it.
+    /// Counts the rows the service stored in a phase, which started from an empty database, or one holding only the
+    /// seeded rows: one per event or write when it did the work it answered for. A count that doesn't match is
+    /// recorded, not a failure: the report shows it.
     /// </summary>
-    private Task<Result<RowCount, string>> CountStoredEventsAsync(TestConfiguration config, CancellationToken cancellationToken) =>
-        _rowCounter.CountAsync(config.DatabaseName, cancellationToken);
+    private Task<Result<RowCount, string>> CountStoredRowsAsync(ServiceUnderTest service, TestConfiguration config, CancellationToken cancellationToken) =>
+        from counted in _rowCounter.CountAsync(config.DatabaseName, cancellationToken)
+        select StoredRows.Subtract(counted, service.SeededRows);
 
     // ---- API test ----
 
@@ -682,21 +826,22 @@ public sealed class Orchestrator
     }
 
     /// <summary>
-    /// The write API test: clears the database, so every service's test starts from an empty table, pauses
+    /// The write API test: empties and seeds the database, so every service's test starts from the same rows, pauses
     /// (<see cref="SettleTime"/>), then k6 calls the profile's write API (the reference service's <c>POST /instrument-status</c>) inside the measured window
     /// (<see cref="MeasureInWindowAsync{T}"/>), then the rows the service stored are counted.
     /// </summary>
     private async Task<Result<WriteApiTestOutput, string>> RunWriteApiTestAsync(
-        ProcessId processId,
+        ServiceUnderTest service,
         TestConfiguration config,
         Action<TestRunProgress> reportProgress,
         CancellationToken cancellationToken)
     {
+        var processId = service.ProcessId;
         var request = new LoadRequest.Write(config.WriteCall);
-        var tested = from cleared in ClearDatabaseAsync(config, "Failed to clear database before the write API test", cancellationToken)
+        var tested = from reset in ResetDatabaseAsync(config, "Failed to clear database before the write API test", cancellationToken)
                      from settled in SettleAsync("write API test", cancellationToken)
                      from api in MeasureInWindowAsync(processId, () => LoadApiAsync(request, "Write API test", config, reportProgress, cancellationToken))
-                     from rows in _rowCounter.CountAsync(config.DatabaseName, cancellationToken)
+                     from rows in CountStoredRowsAsync(service, config, cancellationToken)
                      let output = new ApiTestOutput(api.Output, api.Start, api.End, api.CpuTime)
                      select new WriteApiTestOutput(output, rows);
         var written = await tested;
@@ -720,7 +865,15 @@ public sealed class Orchestrator
     private async Task<Result<Unit, string>> SettleAsync(string phase, CancellationToken cancellationToken)
     {
         _logger.LogSettling(SettleTime.TotalSeconds, phase);
+        var settled = RunClock.UtcNow + SettleTime;
         await Task.Delay(SettleTime, cancellationToken);
+        // Task.Delay's timer counts whole milliseconds, so it can end a few before the pause has passed by the clock the
+        // phases are timed with: wait out the rest.
+        while (RunClock.UtcNow < settled)
+        {
+            await Task.Delay(OneMillisecond, cancellationToken);
+        }
+
         return new Result<Unit, string>.Success(Unit.Value);
     }
 
@@ -780,7 +933,7 @@ public sealed class Orchestrator
     // ---- Teardown ----
 
     /// <summary>
-    /// Disconnects the publisher, then the event consumer. The monitors' recordings
+    /// Disconnects the publisher, then the event consumer, then stops the service the run started. The monitors' recordings
     /// stopped already, at the end of the write API test. Reported as a phase only after a measured run; after a
     /// failure or a cancellation it is cleanup.
     /// </summary>
@@ -795,6 +948,7 @@ public sealed class Orchestrator
         _logger.LogDisconnecting();
         await service.Publisher.DisposeAsync();
         await service.Consumer.DisposeAsync();
+        await StopServiceAsync(service.Launched);
         _logger.LogTeardownCompleted();
         var completed = ToPhaseCompleted(TestPhase.Teardown, "Teardown complete");
         measured.Tap(_ => reportProgress(completed));
