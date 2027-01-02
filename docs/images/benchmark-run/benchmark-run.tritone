@@ -1,0 +1,53 @@
+story What happens in a benchmark run
+subtitle The performance tester measures one reference service, one event and one call at a time
+
+tester(laptop)[Performance tester] at 0,0
+mq(queue)[RabbitMQ] icon rabbitmq at 1,0
+svc(service)[Reference service] at 2,0
+db(database)[PostgreSQL] icon postgres at 3,0
+k6(function)[k6] at 0,1
+
+step Set up
+  tester -> svc: find by port
+  tester -> db: clear tables
+  and tester -> mq: purge queues
+  say The tester finds the service's process by its port, then empties the database and the queues so every run starts the same.
+
+step Warm up
+  tester -> mq: 500 events
+  mq -> svc: deliver
+  tester -> svc: 1,000 calls
+  say Batches of events, then of API calls that the tester makes itself without k6, run until the rate is steady, so a JIT runtime reaches full speed. Nothing is measured, but the ==time lost== before full speed goes in the report.
+
+step Event test
+  tester -> mq: N events
+  mq -> svc: prefetch 50
+  svc -> db: INSERT row
+  svc -> mq: kpi.updated
+  mq --> tester: counted
+  and tester -> svc: CPU, RAM
+  say The service stores each event as one row and publishes a KPI event, which the tester counts. Meanwhile the tester samples the service's CPU and RAM, through the API tests too.
+  set Measured = ==events/s==, CPU per event
+
+step Read API test
+  tester -> k6: run 30 s
+  k6 -> svc: GET /kpi
+  svc -> db: SELECT
+  svc --> k6: 200 OK
+  k6 --> tester: calls/s
+  say One k6 client calls the API and waits for each answer before the next.
+  set Measured = ==calls/s==, CPU per call
+
+step Write API test
+  tester -> db: clear tables
+  tester -> k6: run 30 s
+  k6 -> svc: POST /instrument-status
+  svc -> db: INSERT row
+  svc --> k6: 201 Created
+  say The same, for writes: each call stores one row, and the tester counts the rows stored.
+
+step Report
+  note tester: JSON report + chart
+  pop tester: 📄
+  say The tester stops sampling and writes one JSON report and a chart. The ==compare== command ranks the reports of every stack.
+  idea Every stack does the same work on its defaults: a baseline, not a race.

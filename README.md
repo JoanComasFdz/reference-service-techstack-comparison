@@ -29,6 +29,12 @@ No stack wins every measure: the comparison shows what you give up for what you 
   <img alt="The performance tester publishes N instrument.status.changed events to RabbitMQ, which delivers them to the reference service with a prefetch of 50; the service inserts one row per event into PostgreSQL and publishes N instrumentstatus.kpi.updated events, which the tester counts. The tester also runs k6, which calls GET /kpi on the service." src="docs/images/architecture-light.svg">
 </picture>
 
+### What happens in a run
+
+![An animated diagram of one run in six steps: set up (find the service by its port, clear the database and the queues), warm up (events, then API calls from the tester), event test (events through RabbitMQ, one row each in PostgreSQL, KPI events counted, CPU and RAM sampled), read API test (k6 calls GET /kpi), write API test (k6 calls POST /instrument-status), and report](docs/images/benchmark-run/benchmark-run.svg)
+
+Drawn with [Tritone](https://github.com/Felix140/tritone) from [benchmark-run.tritone](docs/images/benchmark-run/benchmark-run.tritone); to draw it again: `cd docs/images/benchmark-run && npm install && npm run render`.
+
 ## Quick start
 
 With Docker running:
