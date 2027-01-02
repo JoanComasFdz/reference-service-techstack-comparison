@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using PerformanceTester.Functional;
 using PerformanceTester.Infrastructure.Commands;
 using PerformanceTester.Setup.Launching;
+using PerformanceTester.Setup.ValueObjects;
 
 namespace PerformanceTester.Setup;
 
@@ -27,16 +29,52 @@ public sealed partial class RunningService : IAsyncDisposable
 
     private readonly Process _process;
     private readonly ServiceOutput _output;
+    private readonly ServiceLogFile _logFile;
     private readonly CommandRunner _commands;
     private readonly ILogger<RunningService> _logger;
     private bool _stopped;
 
-    internal RunningService(Process process, ServiceOutput output, CommandRunner commands, ILogger<RunningService> logger)
+    internal RunningService(
+        Process process,
+        ServiceOutput output,
+        ServiceLogFile logFile,
+        CommandRunner commands,
+        ILogger<RunningService> logger)
     {
         _process = process;
         _output = output;
+        _logFile = logFile;
         _commands = commands;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> while the service runs: when the service exits first, the work is cancelled and
+    /// the result is a failure that says so, instead of the work waiting for a service that is gone (a wait for its
+    /// port, for example, until its timeout).
+    /// </summary>
+    /// <returns>What <paramref name="work"/> returned, or a failure with the service's exit code and its log file.</returns>
+    /// <exception cref="OperationCanceledException">When <paramref name="cancellationToken"/> is cancelled.</exception>
+    public async Task<Result<T, string>> RunUnlessExitedAsync<T>(
+        Func<CancellationToken, Task<Result<T, string>>> work,
+        CancellationToken cancellationToken)
+    {
+        using var exitedOrCancelled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var exited = ProcessExit.WaitAsync(_process, exitedOrCancelled.Token);
+        var working = work(exitedOrCancelled.Token);
+        var first = await Task.WhenAny(working, exited);
+        await exitedOrCancelled.CancelAsync();
+        await exited.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (first == working)
+        {
+            return await working;
+        }
+
+        // The work ends once it sees the cancellation; what it returned or threw no longer matters.
+        await ((Task)working).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        cancellationToken.ThrowIfCancellationRequested();
+        var exitCode = _process.ExitCode.ToString(CultureInfo.InvariantCulture);
+        return new Result<T, string>.Failure($"The service exited with {exitCode} before it was ready; its output is in {_logFile}");
     }
 
     /// <summary>

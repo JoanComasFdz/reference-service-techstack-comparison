@@ -1,0 +1,51 @@
+# The dotnet10 service's profile: what the tester sends it and waits for (the reference events and APIs), and
+# how it builds and starts it, pointed at the tester's PostgreSQL, RabbitMQ and port.
+events:
+  exchange: referenceservice.comparison
+  publish:
+    routingKey: instrument.status.changed
+    body: &instrumentStatusChanged
+      specversion: "1.0"
+      id: "{{id}}"
+      source: urn:uuid:dotnet-performance-tester
+      type: instrument.status.changed
+      time: "{{now}}"
+      datacontenttype: application/json
+      dataschema: https://github.com/jcomasfz/performance-tester/schemas/instrument-status-changed-v1.json
+      data:
+        deviceId: DEVICE-{{cycle:999}}
+        previousStatus: "{{pick:IDLE,RUNNING,IDLE,ERROR,RUNNING,ERROR}}"
+        currentStatus: "{{pick:RUNNING,IDLE,ERROR,IDLE,ERROR,RUNNING}}"
+        timestamp: "{{now}}"
+  replies:
+    routingKey: instrumentstatus.kpi.updated
+api:
+  read:
+    method: GET
+    path: /kpi
+    expectedStatus: 200
+  write:
+    method: POST
+    path: /instrument-status
+    body: *instrumentStatusChanged
+    expectedStatus: 201
+    integerField: id
+service:
+  build:
+    - command: dotnet
+      arguments: [build, "-c", Release, "-v", quiet]
+  start:
+    command: dotnet
+    arguments: [bin/Release/net10.0/dotnet10ReferenceService.dll]
+  environment:
+    Kestrel__Endpoints__Http__Url: "http://localhost:{{port}}"
+    Postgres__Host: "{{postgres.host}}"
+    Postgres__Port: "{{postgres.port}}"
+    Postgres__Database: "{{postgres.database}}"
+    Postgres__Username: "{{postgres.user}}"
+    Postgres__Password: "{{postgres.password}}"
+    RabbitMQ__Host: "{{rabbitmq.host}}"
+    RabbitMQ__Port: "{{rabbitmq.port}}"
+    RabbitMQ__Username: "{{rabbitmq.user}}"
+    RabbitMQ__Password: "{{rabbitmq.password}}"
+  startTimeout: 180s

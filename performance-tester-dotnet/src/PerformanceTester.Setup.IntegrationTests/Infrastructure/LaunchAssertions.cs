@@ -35,6 +35,35 @@ public static class LaunchAssertions
         Assert.Equal(expected, error);
     }
 
+    /// <summary>
+    /// Asserts that <paramref name="work"/>, run while the service runs, is cancelled once the service exits, and
+    /// fails with <paramref name="expected"/>.
+    /// </summary>
+    public static async Task CancelsWorkOnceItExits(
+        this AssertingThat<RunningService> assertingThat,
+        Func<CancellationToken, Task<Result<int, string>>> work,
+        string expected)
+    {
+        var ran = await assertingThat.InstanceToAssert.RunUnlessExitedAsync(work, CancellationToken.None);
+        var error = ran.Match(
+            success => throw new Xunit.Sdk.XunitException($"Expected the work to fail once the service exited, but it returned {success.Value}"),
+            failure => failure.Error);
+        Assert.Equal(expected, error);
+    }
+
+    /// <summary>Asserts that <paramref name="work"/>, run while the service runs, returns <paramref name="expected"/>.</summary>
+    public static async Task ReturnsWhatTheWorkReturned(
+        this AssertingThat<RunningService> assertingThat,
+        Func<CancellationToken, Task<Result<int, string>>> work,
+        int expected)
+    {
+        var ran = await assertingThat.InstanceToAssert.RunUnlessExitedAsync(work, CancellationToken.None);
+        var value = ran.Match(
+            success => success.Value,
+            failure => throw new Xunit.Sdk.XunitException($"Expected the work's result, but: {failure.Error}"));
+        Assert.Equal(expected, value);
+    }
+
     /// <summary>Asserts that creating <paramref name="databaseName"/> succeeds.</summary>
     public static async Task Creates(this AssertingThat<DatabaseCreator> assertingThat, DatabaseName databaseName)
     {

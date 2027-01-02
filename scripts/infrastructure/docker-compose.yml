@@ -31,8 +31,8 @@ services:
     volumes:
       # PostgreSQL 18+ keeps each major version's cluster in /var/lib/postgresql/<major>/docker and is mounted at
       # /var/lib/postgresql. A volume of its own: an older major's data can't be reused without pg_upgrade (the old
-      # one can be removed: docker volume rm infrastructure_performancetest_postgres_data). A fresh cluster needs
-      # its databases: scripts/infrastructure/create-databases.sql.
+      # one can be removed: docker volume rm infrastructure_performancetest_postgres_data). The tester creates
+      # each service's database when it is missing.
       - performancetest_postgres18plus_data:/var/lib/postgresql
     networks:
       - performance-infra

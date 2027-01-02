@@ -53,6 +53,52 @@ public sealed class OrchestratorServiceSetupTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public async Task ARunWhoseServiceExitsBeforeItListens_FailsInSetupAsSoonAsItExits()
+    {
+        // The start timeout is a minute: the run fails with the service's exit code well before it, not with
+        // "No service found" once it has passed.
+        System.ReferenceService.IsNotRunning();
+        var folder = Directory.CreateTempSubdirectory("service-setup-test-").FullName;
+        var profile = BuildCrashingProfile(folder);
+        var resultsFolder = Path.Combine(folder, "results");
+        var config = new TestConfigurationBuilder()
+            .WithEventCount(10)
+            .WithServicePort(System.ReferenceService.Port)
+            .WithResultsFolder(resultsFolder)
+            .WithProfile(profile)
+            .Build();
+        var results = new ResultsFolder(resultsFolder);
+
+        try
+        {
+            var run = System.Orchestration.RunTestAsync(config);
+            var failure = await Asserting.That(run).FailsIn(TestPhase.Setup);
+
+            Asserting.That(failure)
+                .Mentions("The service exited with 4 before it was ready");
+            Asserting.That(results).HoldsAServiceLogShowing("crashing");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static ServiceProfile BuildCrashingProfile(string folder)
+    {
+        var command = CommandName.Parse("sh").OrThrow();
+        var workingFolder = WorkingFolder.Parse(folder).OrThrow();
+        IReadOnlyList<string> arguments = ["-c", "echo crashing; sleep 0.5; exit 4"];
+        var start = new LaunchCommand(command, arguments, workingFolder);
+        var timeout = StartTimeout.Parse("60s").OrThrow();
+        var noReadyLine = new Option<ReadyLine>.None();
+        var noSeed = new Option<SeedFile>.None();
+        var setup = new ServiceSetup([], start, [], noReadyLine, timeout, noSeed);
+        var service = new Option<ServiceSetup>.Some(setup);
+        return ServiceProfile.Reference with { Service = service };
+    }
+
     private static ServiceProfile BuildProfile(string folder, string seedPath)
     {
         var command = CommandName.Parse("sh").OrThrow();

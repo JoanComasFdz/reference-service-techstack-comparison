@@ -430,7 +430,7 @@ public sealed class Orchestrator
         {
             var timeout = FindDiscoveryTimeout(config);
             setUp = await (
-                from processId in FindServiceAsync(config, timeout, cancellationToken)
+                from processId in FindServiceUnlessExitedAsync(config, launched, timeout, cancellationToken)
                 from consumer in ConnectConsumerAsync(config, cancellationToken)
                 from service in PrepareOrDisconnectAsync(processId, consumer, launched, config, cancellationToken)
                 select service);
@@ -501,6 +501,19 @@ public sealed class Orchestrator
         _logger.LogSetupDisconnectingConsumer();
         await consumer.DisposeAsync();
     }
+
+    /// <summary>
+    /// Finds the service on its port. A service the run started fails the search as soon as it exits, rather than
+    /// when the timeout ends.
+    /// </summary>
+    private Task<Result<ProcessId, string>> FindServiceUnlessExitedAsync(
+        TestConfiguration config,
+        Option<RunningService> launched,
+        TimeSpan timeout,
+        CancellationToken cancellationToken) =>
+        launched.Match(
+            some => some.Value.RunUnlessExitedAsync(token => FindServiceAsync(config, timeout, token), cancellationToken),
+            none => FindServiceAsync(config, timeout, cancellationToken));
 
     private async Task<Result<ProcessId, string>> FindServiceAsync(TestConfiguration config, TimeSpan timeout, CancellationToken cancellationToken)
     {

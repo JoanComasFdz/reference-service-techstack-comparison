@@ -169,7 +169,7 @@ public sealed partial class ServiceLauncher
         CancellationToken cancellationToken)
     {
         var runningLogger = _loggerFactory.CreateLogger<RunningService>();
-        var service = new RunningService(process, output, _commands, runningLogger);
+        var service = new RunningService(process, output, logFile, _commands, runningLogger);
         var startedAt = RunClock.UtcNow;
         Result<Unit, string> ready;
         try

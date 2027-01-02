@@ -134,7 +134,46 @@ public sealed class ServiceLauncherTests(ITestOutputHelper output) : Integration
         Assert.Contains("[performance-tester] $ sh -c", log);
     }
 
+    [Fact]
+    public async Task AServiceThatExitsWhileWorkWaitsForIt_FailsTheWorkWithItsExitCode()
+    {
+        var launch = new ServiceLaunchBuilder(_folder)
+            .Running("sleep 0.3; exit 5")
+            .Build();
+        var logFile = ToLogFile();
+        var expected = $"The service exited with 5 before it was ready; its output is in {logFile}";
+
+        await using var service = await Asserting.That(System.ServiceLauncher).Launches(launch, logFile);
+
+        await Asserting.That(service).CancelsWorkOnceItExits(WaitForeverAsync, expected);
+    }
+
+    [Fact]
+    public async Task WorkThatEndsWhileTheServiceRuns_ReturnsWhatTheWorkReturned()
+    {
+        var launch = new ServiceLaunchBuilder(_folder)
+            .Running(StoppableService)
+            .Build();
+        var logFile = ToLogFile();
+
+        await using var service = await Asserting.That(System.ServiceLauncher).Launches(launch, logFile);
+
+        await Asserting.That(service).ReturnsWhatTheWorkReturned(ReturnAnswerAsync, 42);
+    }
+
     public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private static async Task<Result<int, string>> WaitForeverAsync(CancellationToken cancellationToken)
+    {
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        return new Result<int, string>.Success(0);
+    }
+
+    private static Task<Result<int, string>> ReturnAnswerAsync(CancellationToken cancellationToken)
+    {
+        var answer = new Result<int, string>.Success(42);
+        return Task.FromResult<Result<int, string>>(answer);
+    }
 
     private ServiceLogFile ToLogFile()
     {

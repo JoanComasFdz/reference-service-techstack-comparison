@@ -3,11 +3,10 @@
 
 - Tools are pinned in `.mise.toml`. In a shell where mise isn't activated, run them through it, `mise exec -- <tool> ...` (for example `mise exec -- dotnet --version`), or `eval "$(mise activate bash)"` once.
 - Start PostgreSQL and RabbitMQ: `mise run infra-up`; stop: `mise run infra-down`.
-- Create the databases that are missing (idempotent): `docker exec -i performancetest-postgres psql -U admin -d postgres < scripts/infrastructure/create-databases.sql`
 - Check every implementation compiles: `./scripts/tools/build/test-all-builds.sh` (`--verbose`, `--stop-on-error`).
-- Build and benchmark every service, quick run: `./scripts/tools/testing/run-all-tests.sh --events 100 --duration 5s`. Add `--native` for GraalVM native executables (each takes minutes to build). Results go to `performance-tester-dotnet/test-results/` unless `--results-folder`.
+- Build and benchmark every service from its `implementations/<service>/performance-profile.yaml` (the tester creates the database, builds, starts, seeds and stops the service), quick run: `./scripts/tools/testing/run-all-tests.sh --events 100 --duration 5s`. Add `--native` for GraalVM native executables (each takes minutes to build). Results go to `performance-tester-dotnet/test-results/` unless `--results-folder`.
 - List every service with its port: `./scripts/tools/testing/run-all-tests.sh --help`
-- Benchmark one running service, from `performance-tester-dotnet/`: `dotnet run --project src/PerformanceTester.Cli -- test --port 8094 --database go_db --events 1000 --api-duration 30s`. It exits 0 when measured, 4 when an API test was aborted (reports saved, API numbers partial), 3 when a phase failed (all codes: `performance-tester-dotnet/src/PerformanceTester.Cli/README.md`).
+- Benchmark one service, from `performance-tester-dotnet/`: `dotnet run --project src/PerformanceTester.Cli -- test --profile ../implementations/go/performance-profile.yaml --port 8094 --database go_db --events 1000 --api-duration 30s` (without `--profile`, it measures a service already running). It exits 0 when measured, 4 when an API test was aborted (reports saved, API numbers partial), 3 when a phase failed (all codes: `performance-tester-dotnet/src/PerformanceTester.Cli/README.md`).
 - Compare results: `dotnet run --project src/PerformanceTester.Cli -- compare --folder <results folder>` (from `performance-tester-dotnet/`; writes `test-report-<timestamp>-summary.md` into that folder).
 - Remove build artifacts: `./scripts/tools/build/clean-binaries.sh`
 - Query a service by hand: `curl http://localhost:8094/kpi` (404 until it has stored an event).
@@ -23,7 +22,7 @@
 
 ## Gotchas
 
-- The tester's `test` command requires `--database`, the service's database, as listed in `scripts/infrastructure/create-databases.sql` (Quarkus: `java21quarkus_db`, not `java21quarkusgraal_db`).
+- The tester's `test` command requires `--database`: `run-all-tests.sh` names it after the service, `<service name without ReferenceService, lowercased>_db` (Quarkus: `java21quarkus_db`, not `java21quarkusgraal_db`).
 - Run Maven through the matching JDK, `mise exec java@21 -- mvn ...` or `java@25`: the `java` on PATH is not GraalVM, and a Java 21 service built with Java 25 fails ("Java 25 (69) is not supported by Byte Buddy").
 - A Java service needs its events library installed first, with the same JDK: `mise exec java@21 -- mvn -q clean install` in `implementations/java21.events` (and `java25.events` for Java 25). The .NET events libraries build through their `ProjectReference`.
 - `run.sh`, `setup-environment.sh` and `uninstall-environment.sh` install or remove tools and edit `~/.bashrc` / `~/.zshrc`; ask before running them.

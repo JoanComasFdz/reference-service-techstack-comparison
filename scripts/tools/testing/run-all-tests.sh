@@ -1,7 +1,8 @@
 #!/bin/bash
 
 # Master Test Automation Script
-# Builds, starts, tests and stops every reference service, one after another, then writes the comparison.
+# Tests every reference service, one after another, from its profile (implementations/<service>/performance-profile.yaml):
+# the tester creates its database, builds and starts it, measures it and stops it. Then writes the comparison.
 # A service that fails to build or test is recorded and the run goes on; the script exits 1 at the end.
 # A service whose API load test was aborted (the tester exits 4: reports saved, API numbers partial) is listed as
 # partial; with partial services and no failures, the script exits 4.
@@ -27,7 +28,6 @@ NUM_EVENTS=10000
 API_DURATION="30s"
 API_WORKERS=1
 GRAAL_MODE="jar"  # Default to jar for quick testing; use --native for native executables
-MAX_SERVICE_STARTUP_WAIT=90  # Maximum time (in seconds) to wait for a service to answer HTTP
 RESULTS_FOLDER=""  # Set after argument parsing
 FAILED_SERVICES=()  # Services that failed to build or test; the run goes on and exits non-zero at the end
 PARTIAL_SERVICES=()  # Services whose API load test was aborted (tester exit 4): reports saved, API numbers partial
@@ -59,8 +59,8 @@ OPTIONS:
     -d, --duration TIME     API test duration (e.g., 5s, 1m, 2h) (default: 30s)
     -w, --workers NUM       Number of concurrent API workers (default: 1, the baseline;
                             runs with more aren't ranked against 1-worker runs)
-    -n, --native            Build GraalVM services as native executables (default: jar mode)
-                            Note: Native builds take ~10 minutes but provide better benchmarks
+    -n, --native            Build GraalVM services as native executables (default: jar mode), with their
+                            performance-profile-native.yaml. Native builds take ~10 minutes but benchmark better
     -r, --results-folder    Folder to save test results (default: ./performance-tester-dotnet/test-results)
     -h, --help              Show this help message
 
@@ -161,14 +161,6 @@ start_infrastructure() {
     log_success "Docker infrastructure is ready"
 }
 
-# Create the databases that don't exist yet (create-databases.sql is idempotent)
-ensure_databases() {
-    log_section "Ensuring All Databases Exist"
-    docker exec -i "$POSTGRES_CONTAINER" psql -U "$DB_USER" -d postgres \
-        < "$ROOT_DIR/scripts/infrastructure/create-databases.sql" > /dev/null
-    log_success "All databases are ready"
-}
-
 # Delete and recreate the vhost: removes every queue and exchange an earlier (aborted) run left behind
 clear_rabbitmq() {
     log_section "Clearing RabbitMQ Queues"
@@ -197,7 +189,8 @@ kill_process() {
     fi
 }
 
-# Kill whatever listens on a port (a launcher's children included, e.g. `mise exec ... java`)
+# Kill whatever listens on a port, so the service the tester starts can take it (a run interrupted earlier may have
+# left one behind)
 kill_by_port() {
     local port=$1
     local pids
@@ -211,124 +204,55 @@ kill_by_port() {
     done
 }
 
-# Wait until the service answers HTTP. Any response counts, 404 included: /kpi returns 404 while the database is
-# empty. Without --fail, curl exits 0 for any HTTP response and non-zero when nothing answers.
-wait_for_service() {
-    local port=$1
-    local deadline=$((SECONDS + MAX_SERVICE_STARTUP_WAIT))
-    log_info "Waiting for the service on port $port to answer HTTP (max ${MAX_SERVICE_STARTUP_WAIT}s)"
-    until curl -s -o /dev/null --max-time 2 "http://localhost:$port/kpi"; do
-        if (( SECONDS >= deadline )); then
-            log_error "Nothing answered on port $port within ${MAX_SERVICE_STARTUP_WAIT}s"
-            return 1
-        fi
-        sleep 1
-    done
-    log_success "Service is responding on port $port"
-}
-
-# Start a built service, test it, stop it.
-# Usage: run_test <service_name> <port> <start_command> <app_dir> <queue_name>
+# Test one service from its profile: the tester creates its database, builds it, starts it on the port, measures it
+# and stops it. With --native, a GraalVM service's performance-profile-native.yaml builds the native executable.
+# Usage: test_service <service_name> <port> <implementation_dir> <queue_name>
 # On success the service's queue is deleted; on failure (recorded in FAILED_SERVICES) it is kept for debugging but
 # unbound. Either way it stops collecting the next services' events, which RabbitMQ would otherwise route and store
 # on the same machine during their measured windows (the tester only purges queues, it doesn't delete them).
-run_test() {
+test_service() {
     local service_name=$1
     local port=$2
-    local start_command=$3
-    local app_dir=$4
-    local queue_name=$5
-    local log_file="/tmp/performancetest-${service_name}.log"
+    local app_dir="$ROOT_DIR/implementations/$3"
+    local queue_name=$4
+    local profile="$app_dir/performance-profile.yaml"
+    if [ "$GRAAL_MODE" = "native" ] && [ -f "$app_dir/performance-profile-native.yaml" ]; then
+        profile="$app_dir/performance-profile-native.yaml"
+    fi
 
-    log_section "Testing: $service_name (Port: $port)"
-
-    # Kill any existing process on the port
-    kill_by_port "$port"
-
-    log_info "Starting $service_name: $start_command (in $app_dir)"
-    cd "$app_dir"
-
-    # Each service has its own database (lowercase to match create-databases.sql)
+    # Each service has its own database, which the tester creates when it is missing
     local db_name="${service_name%ReferenceService}_db"
     db_name="${db_name,,}"
 
-    # Only the infrastructure hosts are passed on: they differ inside a container (detect_container_environment).
-    # Everything else (ports, credentials, database names) uses each service's defaults, which match
-    # docker-compose.yml, or whatever the caller exported.
-    export POSTGRES_HOST RABBITMQ_HOST
-    export DB_HOST="$POSTGRES_HOST"           # Go
-    export Postgres__Host="$POSTGRES_HOST"    # .NET
-    export RabbitMQ__Host="$RABBITMQ_HOST"    # .NET
-    # Rust reads only URLs; Bun prefers DATABASE_URL over its POSTGRES_* variables
-    export DATABASE_URL="postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin}@${POSTGRES_HOST}:${POSTGRES_PORT:-5432}/${db_name}"
-    export RABBITMQ_URL="amqp://${RABBITMQ_USER:-admin}:${RABBITMQ_PASSWORD:-admin}@${RABBITMQ_HOST}:${RABBITMQ_PORT:-5672}"
+    log_section "Testing: $service_name (Port: $port, profile: ${profile#"$ROOT_DIR"/})"
+    kill_by_port "$port"
 
-    eval "$start_command" > "$log_file" 2>&1 &
-    local app_pid=$!
-    log_info "Service started with PID: $app_pid"
+    local tester_exit=0
+    "$DOTNET_TESTER_BIN" test \
+        --profile "$profile" \
+        --port "$port" \
+        --database "$db_name" \
+        --events "$NUM_EVENTS" \
+        --api-duration "$API_DURATION" \
+        --api-workers "$API_WORKERS" \
+        --results-folder "$RESULTS_FOLDER" || tester_exit=$?
 
-    local failure=""
-    local partial=false
-    if ! wait_for_service "$port"; then
-        failure="did not start (log: $log_file)"
-        cat "$log_file" || true
-    else
-        local tester_exit=0
-        "$DOTNET_TESTER_BIN" test \
-            --port "$port" \
-            --events "$NUM_EVENTS" \
-            --api-duration "$API_DURATION" \
-            --api-workers "$API_WORKERS" \
-            --results-folder "$RESULTS_FOLDER" \
-            --database "$db_name" || tester_exit=$?
-        if [ "$tester_exit" -eq "$TESTER_EXIT_PARTIAL" ]; then
-            partial=true
-        elif [ "$tester_exit" -ne 0 ]; then
-            failure="test failed with exit code $tester_exit (log: $log_file)"
-        fi
-    fi
-
-    log_info "Stopping $service_name..."
-    kill_process "$app_pid"
-    kill_by_port "$port"  # in case the process spawned children
-
-    if [ -n "$failure" ]; then
-        log_error "$service_name: $failure"
+    if [ "$tester_exit" -ne 0 ] && [ "$tester_exit" -ne "$TESTER_EXIT_PARTIAL" ]; then
+        log_error "$service_name: test failed with exit code $tester_exit (service log: $RESULTS_FOLDER/service-*.log)"
         FAILED_SERVICES+=("$service_name")
         unbind_queue "$queue_name" || true
         return 0
     fi
 
     delete_queue "$queue_name" || true
-    if [ "$partial" = true ]; then
-        log_warn "$service_name: API test aborted, its API numbers are partial (log: $log_file)"
+    if [ "$tester_exit" -eq "$TESTER_EXIT_PARTIAL" ]; then
+        log_warn "$service_name: API test aborted, its API numbers are partial"
         PARTIAL_SERVICES+=("$service_name")
         echo ""
         return 0
     fi
     log_success "Completed testing $service_name"
     echo ""
-}
-
-# Build a service, then run_test it; a failed build is recorded and the service skipped.
-# Usage: test_service <service_name> <port> <implementation_dir> <queue_name> <build_command> <start_command>
-test_service() {
-    local service_name=$1
-    local port=$2
-    local app_dir="$ROOT_DIR/implementations/$3"
-    local queue_name=$4
-    local build_command=$5
-    local start_command=$6
-
-    log_section "Building $service_name"
-    log_info "Command: $build_command"
-    if ! (cd "$app_dir" && eval "$build_command"); then
-        log_error "Failed to build $service_name"
-        FAILED_SERVICES+=("$service_name (build)")
-        return 0
-    fi
-
-    run_test "$service_name" "$port" "$start_command" "$app_dir" "$queue_name"
 }
 
 # Queue names, as each Java implementation declares them
@@ -338,7 +262,7 @@ springboot_graal_queue() { if [ "$1" = 21 ]; then echo "javaSBGraal"; else echo 
 springboot_jooq_queue() { if [ "$1" = 21 ]; then echo "javaSBJooq"; else echo "javaSB$1Jooq"; fi; }
 springboot_graal_jooq_queue() { if [ "$1" = 21 ]; then echo "javaSBGraalJooq"; else echo "javaSB$1GraalJooq"; fi; }
 
-# The three Java services of one Java version, after its shared events library.
+# The Java services of one Java version. Each profile builds its version's shared events library first.
 # GraalVM services run as native executables with --native, otherwise as JARs on the JVM (quick mode).
 # Spring Boot with jOOQ instead of Spring Data JPA runs when its two ports are given.
 # Usage: test_java_version <21|25> <mise_java_version> <quarkus_port> <springboot_port> <springboot_graal_port> \
@@ -355,56 +279,16 @@ test_java_version() {
         return 0
     fi
 
-    local mvn="mise exec java@$version -- mvn -q"
-    local jvm="mise exec java@$version -- java -jar"
-
-    log_section "Building Shared Java $java Library (Java $version)"
-    if ! (cd "$ROOT_DIR/implementations/java${java}.events" && $mvn clean install); then
-        log_error "Failed to build java${java}.events"
-        FAILED_SERVICES+=("Java $java services (java${java}.events build)")
-        return 0
-    fi
-
-    local quarkus="java${java}QuarkusReferenceService"
-    local springboot="java${java}SpringBootReferenceService"
-    local springboot_graal="java${java}SpringBootGraalReferenceService"
-
-    if [ "$GRAAL_MODE" = "native" ]; then
-        test_service "$quarkus" "$quarkus_port" "java${java}quarkusgraal" "$(quarkus_queue "$java")" \
-            "$mvn clean package -Pnative -DskipTests" "./target/${quarkus}-runner"
-    else
-        test_service "$quarkus" "$quarkus_port" "java${java}quarkusgraal" "$(quarkus_queue "$java")" \
-            "$mvn clean package -DskipTests" "$jvm target/${quarkus}.jar"
-    fi
-
-    test_service "$springboot" "$springboot_port" "java${java}springboot" "$(springboot_queue "$java")" \
-        "$mvn clean package -DskipTests" "$jvm target/${springboot}.jar"
-
-    if [ "$GRAAL_MODE" = "native" ]; then
-        test_service "$springboot_graal" "$springboot_graal_port" "java${java}springbootgraal" "$(springboot_graal_queue "$java")" \
-            "$mvn clean package -Pnative -DskipTests" "./target/${springboot_graal}"
-    else
-        test_service "$springboot_graal" "$springboot_graal_port" "java${java}springbootgraal" "$(springboot_graal_queue "$java")" \
-            "$mvn clean package -DskipTests" "$jvm target/${springboot_graal}.jar"
-    fi
+    test_service "java${java}QuarkusReferenceService" "$quarkus_port" "java${java}quarkusgraal" "$(quarkus_queue "$java")"
+    test_service "java${java}SpringBootReferenceService" "$springboot_port" "java${java}springboot" "$(springboot_queue "$java")"
+    test_service "java${java}SpringBootGraalReferenceService" "$springboot_graal_port" "java${java}springbootgraal" "$(springboot_graal_queue "$java")"
 
     if [ -z "$springboot_jooq_port" ]; then
         return 0
     fi
 
-    local springboot_jooq="java${java}SpringBootJooqReferenceService"
-    local springboot_graal_jooq="java${java}SpringBootGraalJooqReferenceService"
-
-    test_service "$springboot_jooq" "$springboot_jooq_port" "java${java}springbootjooq" "$(springboot_jooq_queue "$java")" \
-        "$mvn clean package -DskipTests" "$jvm target/${springboot_jooq}.jar"
-
-    if [ "$GRAAL_MODE" = "native" ]; then
-        test_service "$springboot_graal_jooq" "$springboot_graal_jooq_port" "java${java}springbootgraaljooq" "$(springboot_graal_jooq_queue "$java")" \
-            "$mvn clean package -Pnative -DskipTests" "./target/${springboot_graal_jooq}"
-    else
-        test_service "$springboot_graal_jooq" "$springboot_graal_jooq_port" "java${java}springbootgraaljooq" "$(springboot_graal_jooq_queue "$java")" \
-            "$mvn clean package -DskipTests" "$jvm target/${springboot_graal_jooq}.jar"
-    fi
+    test_service "java${java}SpringBootJooqReferenceService" "$springboot_jooq_port" "java${java}springbootjooq" "$(springboot_jooq_queue "$java")"
+    test_service "java${java}SpringBootGraalJooqReferenceService" "$springboot_graal_jooq_port" "java${java}springbootgraaljooq" "$(springboot_graal_jooq_queue "$java")"
 }
 
 ################################################################################
@@ -436,46 +320,35 @@ main() {
     echo ""
 
     start_infrastructure
-    ensure_databases
     clear_rabbitmq
 
     log_section "Building Performance Tester (Release)"
     dotnet build "$DOTNET_TESTER_DIR" -c Release -v quiet
     log_success "Performance tester built successfully"
 
-    test_service "bunReferenceService" 8090 "bun" "bun" \
-        "bun install && bunx prisma generate && bun run build" "./bunReferenceService"
+    test_service "bunReferenceService" 8090 "bun" "bun"
 
     local v
     for v in "${DOTNET_VERSIONS[@]}"; do
-        test_service "dotnet${v}ReferenceService" "${DOTNET_JIT_PORTS[$v]}" "dotnet$v" "dotnet$v" \
-            "dotnet build -c Release -v quiet" "dotnet bin/Release/net$v.0/dotnet${v}ReferenceService.dll"
+        test_service "dotnet${v}ReferenceService" "${DOTNET_JIT_PORTS[$v]}" "dotnet$v" "dotnet$v"
         if [ -n "${DOTNET_AOT_PORTS[$v]:-}" ]; then
-            test_service "dotnet${v}AotReferenceService" "${DOTNET_AOT_PORTS[$v]}" "dotnet${v}aot" "dotnet${v}aot" \
-                "dotnet publish *.csproj -c Release -v quiet" "./bin/Release/net$v.0/linux-x64/publish/dotnet${v}AotReferenceService"
+            test_service "dotnet${v}AotReferenceService" "${DOTNET_AOT_PORTS[$v]}" "dotnet${v}aot" "dotnet${v}aot"
         fi
         if [ -n "${DOTNET_DAPPER_JIT_PORTS[$v]:-}" ]; then
-            test_service "dotnet${v}DapperReferenceService" "${DOTNET_DAPPER_JIT_PORTS[$v]}" "dotnet${v}dapper" "dotnet${v}dapper" \
-                "dotnet build -c Release -v quiet" "dotnet bin/Release/net$v.0/dotnet${v}DapperReferenceService.dll"
+            test_service "dotnet${v}DapperReferenceService" "${DOTNET_DAPPER_JIT_PORTS[$v]}" "dotnet${v}dapper" "dotnet${v}dapper"
         fi
         if [ -n "${DOTNET_DAPPER_AOT_PORTS[$v]:-}" ]; then
-            test_service "dotnet${v}AotDapperReferenceService" "${DOTNET_DAPPER_AOT_PORTS[$v]}" "dotnet${v}aotdapper" "dotnet${v}aotdapper" \
-                "dotnet publish *.csproj -c Release -v quiet" "./bin/Release/net$v.0/linux-x64/publish/dotnet${v}AotDapperReferenceService"
+            test_service "dotnet${v}AotDapperReferenceService" "${DOTNET_DAPPER_AOT_PORTS[$v]}" "dotnet${v}aotdapper" "dotnet${v}aotdapper"
         fi
     done
 
-    test_service "goReferenceService" 8094 "go" "go" \
-        "go build -o goReferenceService" "./goReferenceService"
+    test_service "goReferenceService" 8094 "go" "go"
 
     test_java_version 21 "$JAVA_21_VERSION" 8096 8097 8098 8122 8123
     test_java_version 25 "$JAVA_25_VERSION" 8103 8101 8102 8113 8114
 
-    # Python is interpreted: nothing to build
-    test_service "pythonReferenceService" 8099 "python" "pythonFastAPI" \
-        ":" "./pythonReferenceService"
-
-    test_service "rustReferenceService" 8100 "rust" "rustActix" \
-        "cargo build --release -q" "./target/release/rustReferenceService"
+    test_service "pythonReferenceService" 8099 "python" "pythonFastAPI"
+    test_service "rustReferenceService" 8100 "rust" "rustActix"
 
     log_section "All Tests Completed!"
     log_success "Test results are available in: $RESULTS_FOLDER"
@@ -504,7 +377,7 @@ main() {
         for failed in "${FAILED_SERVICES[@]}"; do
             log_error "  - $failed"
         done
-        log_error "Service logs are in /tmp/performancetest-<service>.log; failed services' queues were kept, unbound, for debugging"
+        log_error "Service logs are in $RESULTS_FOLDER/service-*.log; failed services' queues were kept, unbound, for debugging"
         exit 1
     fi
     if [ ${#PARTIAL_SERVICES[@]} -gt 0 ]; then

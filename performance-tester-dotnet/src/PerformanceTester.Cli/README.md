@@ -32,7 +32,7 @@ dotnet run --project src/PerformanceTester.Cli -- test --help
 | `-d, --api-duration` | `30s` | `<number><unit>`, unit `s`, `m` or `h` |
 | `-w, --api-workers` | `1` | 1–1000 |
 | `-p, --port` | `8080` | 1–65535 |
-| `-b, --database` | none: required | not empty; the service's database, as in `scripts/infrastructure/create-databases.sql`. Without it the command is rejected |
+| `-b, --database` | none: required | not empty; the service's database; with a profile's `service` section, the tester creates it when it is missing. Without it the command is rejected |
 | `-r, --results-folder` | `./test-results` | not empty; created if missing |
 | `--warmup-events` | `30000` | 0–100000; the most events the warmup publishes. It stops sooner once the event rate is steady. `compare` ranks only runs with the same limit; `0` skips this part, and its time lost is not measured |
 | `--warmup-api-calls` | `60000` | 0–200000; the most calls the warmup makes to each API. It stops sooner once the rate is steady. `compare` ranks only runs with the same limit; `0` skips these parts, and their time lost is not measured |
