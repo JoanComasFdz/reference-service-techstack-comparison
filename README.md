@@ -29,6 +29,39 @@ No stack wins every measure: the comparison shows what you give up for what you 
   <img alt="The performance tester publishes N instrument.status.changed events to RabbitMQ, which delivers them to the reference service with a prefetch of 50; the service inserts one row per event into PostgreSQL and publishes N instrumentstatus.kpi.updated events, which the tester counts. The tester also runs k6, which calls GET /kpi on the service." src="docs/images/architecture-light.svg">
 </picture>
 
+### What happens in a run
+
+![An animated diagram of one run in six steps: set up (find the service by its port, clear the database and the queues), warm up (events, then API calls from the tester), event test (events through RabbitMQ, one row each in PostgreSQL, KPI events counted, CPU and RAM sampled), read API test (k6 calls GET /kpi), write API test (k6 calls POST /instrument-status), and report](docs/images/benchmark-run/benchmark-run.svg)
+
+1. **Set up:** the [tester](performance-tester-dotnet/README.md) finds the service by its port and clears the database and the queues.
+2. **Warm up:** events, then API calls, until the service runs at full speed ([why](docs/jit-warmup-sizing.md)). Not measured.
+3. **Event test:** the service stores each event and publishes a KPI event; the tester counts them and samples CPU and RAM.
+4. **Read API test:** [k6](https://github.com/grafana/k6) calls `GET /kpi`.
+5. **Write API test:** [k6](https://github.com/grafana/k6) calls `POST /instrument-status`.
+6. **Report:** the tester writes the JSON report and a chart.
+
+During steps 3 to 5 the tester also samples PostgreSQL, RabbitMQ and the machine. `compare` turns a folder of reports into one comparison, and ranks only runs made with the same settings on the same machine.
+
+### How the tester works
+
+Each part of the tester has an animated, interactive page: [all of them](https://joancomasfdz.github.io/reference-service-techstack-comparison/), or
+[Cli](https://joancomasfdz.github.io/reference-service-techstack-comparison/Cli/),
+[Orchestration](https://joancomasfdz.github.io/reference-service-techstack-comparison/Orchestration/),
+[Setup](https://joancomasfdz.github.io/reference-service-techstack-comparison/Setup/),
+[EventPublishing](https://joancomasfdz.github.io/reference-service-techstack-comparison/EventPublishing/),
+[EventConsuming](https://joancomasfdz.github.io/reference-service-techstack-comparison/EventConsuming/),
+[ApiLoadTesting](https://joancomasfdz.github.io/reference-service-techstack-comparison/ApiLoadTesting/),
+[ProcessMonitoring](https://joancomasfdz.github.io/reference-service-techstack-comparison/ProcessMonitoring/),
+[DockerMonitoring](https://joancomasfdz.github.io/reference-service-techstack-comparison/DockerMonitoring/),
+[SystemMonitoring](https://joancomasfdz.github.io/reference-service-techstack-comparison/SystemMonitoring/),
+[Reporting](https://joancomasfdz.github.io/reference-service-techstack-comparison/Reporting/).
+Orchestration's page follows one test from setup to report:
+
+<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/Orchestration/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="performance-tester-dotnet/src/PerformanceTester.Orchestration/how-it-works-preview-dark.webp">
+  <img alt="The big picture of Orchestration, from its how-it-works page" src="performance-tester-dotnet/src/PerformanceTester.Orchestration/how-it-works-preview-light.webp">
+</picture></a>
+
 ## Quick start
 
 With Docker running:
@@ -92,39 +125,6 @@ Each service:
 6. Serves `POST /instrument-status`: stores the posted `instrument.status.changed` CloudEvent and returns `201` with the new row's id, or 400 when it is invalid.
 
 The rules every implementation follows to keep the comparison fair, and the allowed exceptions, are in [implementations/README.md](implementations/README.md).
-
-## What the benchmark measures
-
-The [performance tester](performance-tester-dotnet/README.md) runs each service through:
-
-1. **Warmup:** events, then calls to each API, in batches until the rate stops improving (up to the limits set by [`--warmup-events` and `--warmup-api-calls`](performance-tester-dotnet/src/PerformanceTester.Cli/README.md#test)), not measured. Every service gets the same rule, and the comparison ranks how long each took to reach a steady rate; see [how much warmup a JIT service needs](docs/jit-warmup-sizing.md).
-2. **Event test:** publishes N events as fast as RabbitMQ accepts them and waits until the service has published N `instrumentstatus.kpi.updated` events back. The service processes them one at a time, so this is the fastest one consumer goes on that stack. Reports publish and consume throughput.
-3. **API test:** k6 calls `GET /kpi` for a set duration, with one worker that sends each call when the previous one has answered, so the service waits for the client. Reports throughput, success rate and response times (average, p95, p99).
-4. **Write API test:** k6 posts events to `POST /instrument-status` for the same duration. Reports the same measures as the API test.
-
-Throughout, it samples the service process (CPU, memory, threads), the PostgreSQL and RabbitMQ containers, and the machine. Each run writes one JSON report (samples included) and a PNG chart; `compare` turns a folder of runs into one Markdown comparison.
-
-What the numbers are for is in [What this comparison is for](#what-this-comparison-is-for). Beyond what it lists, it does not measure tuned production configurations, batching, caching, connection-pool tuning or horizontal scaling. `--workers` above 1 goes beyond the baseline, and the comparison doesn't rank such runs against 1-worker runs.
-
-### How the tester works
-
-Each part of the tester has an animated, interactive page: [all of them](https://joancomasfdz.github.io/reference-service-techstack-comparison/), or
-[Cli](https://joancomasfdz.github.io/reference-service-techstack-comparison/Cli/),
-[Orchestration](https://joancomasfdz.github.io/reference-service-techstack-comparison/Orchestration/),
-[Setup](https://joancomasfdz.github.io/reference-service-techstack-comparison/Setup/),
-[EventPublishing](https://joancomasfdz.github.io/reference-service-techstack-comparison/EventPublishing/),
-[EventConsuming](https://joancomasfdz.github.io/reference-service-techstack-comparison/EventConsuming/),
-[ApiLoadTesting](https://joancomasfdz.github.io/reference-service-techstack-comparison/ApiLoadTesting/),
-[ProcessMonitoring](https://joancomasfdz.github.io/reference-service-techstack-comparison/ProcessMonitoring/),
-[DockerMonitoring](https://joancomasfdz.github.io/reference-service-techstack-comparison/DockerMonitoring/),
-[SystemMonitoring](https://joancomasfdz.github.io/reference-service-techstack-comparison/SystemMonitoring/),
-[Reporting](https://joancomasfdz.github.io/reference-service-techstack-comparison/Reporting/).
-Orchestration's page follows one test from setup to report:
-
-<a href="https://joancomasfdz.github.io/reference-service-techstack-comparison/Orchestration/"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="performance-tester-dotnet/src/PerformanceTester.Orchestration/how-it-works-preview-dark.webp">
-  <img alt="The big picture of Orchestration, from its how-it-works page" src="performance-tester-dotnet/src/PerformanceTester.Orchestration/how-it-works-preview-light.webp">
-</picture></a>
 
 ## Running the benchmark
 

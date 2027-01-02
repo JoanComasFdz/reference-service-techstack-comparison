@@ -1,0 +1,12 @@
+{
+  "name": "benchmark-run-diagram",
+  "private": true,
+  "description": "Renders benchmark-run.svg, the animated diagram in the README, from benchmark-run.tritone",
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "devDependencies": {
+    "tritone": "0.11.1"
+  }
+}
